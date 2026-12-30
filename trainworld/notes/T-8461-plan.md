@@ -1,4 +1,7 @@
 # T-8461: Exact has a train count for each way
+
+**Call made mid-build, 12-30 14:12 (orchestrator, to t8461):** Good. The Opus review runs now, beside you; meanwhile finish what doesn't need it: WASM (agent_cargo.py wasm, --min 2), typecheck, the filters the plan names, and one game run on Anita's Shenzhen copy (Line 1, 243 and 245): the panel at desktop and at phone width into artifacts/trainworld/review/t8461-desktop.png and t8461-phone.png; press + on one way and see that only that number and its departures change, then - brings the old state back; switch another line from Simple to Exact and read both numbers. The full Rust suite stays the landing's. The sideSwitch.ask mismatch is master's, leave it. Changelog text: shorter and lower case, two items: 'in Exact, you can set the number of trains for each direction separately' and 'switching to Exact starts with the same number of trains each way'. Commit nothing; the review's points, if any, come in a later note. The orchestrator session may change meanwhile.
+
 Written 2026-12-30, by reading tree t8454 and running master's sim in Node. No builds, no game opened. Line numbers are t8454's. Lands after T-8454 and T-8458 (all three change `SchedulePanel.tsx`).
 Hers, 13:08: "ok we can just have two boxes, one each way. probably ismpler." And yes to equal counts when a line switches.
 
