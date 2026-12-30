@@ -1,6 +1,6 @@
 //! Building line runs and profiles, capacity updates, and moved-run spans.
 
-use super::{LineSvc, Run, Service, ServiceDirty, Span, Visit};
+use super::{Call, LineSvc, Run, Service, ServiceDirty, Span, Visit};
 use std::ops::Range;
 use std::sync::Arc;
 use crate::track::capacity;
@@ -103,10 +103,16 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let mut row_of = Vec::new();
     let mut at = Vec::with_capacity(rows.len());
     for (j, row) in rows.iter().enumerate() {
-        let mut served = row.clone().filter(|&i| visits.served[i]).map(|i| visits.at[i] as usize);
-        at.push(served.next());
+        let mut served = row.clone().filter(|&i| visits.served[i]).map(|i| {
+            let seconds = if i == 0 { None } else { c.exact[r][i].stop_s }.unwrap_or(0).max(c.turn_s.dwell_s as u32);
+            (visits.at[i] as usize, Call { stop: i as u32, seconds })
+        });
+        let first = served.next();
+        at.push(first.map(|x| x.0));
+        run.calls.push(first.map_or(Call { stop: 0, seconds: c.turn_s.dwell_s as u32 }, |x| x.1));
         if !row_of.is_empty() { row_of.push(j); }
-        for k in served {
+        for (k, call) in served {
+            run.calls.push(call);
             if row_of.is_empty() { row_of.extend(0..=j); }
             row_of.push(j);
             at.push(Some(k));
@@ -296,7 +302,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     }
     run.limits = profile::widen(&raw, run.len, train_len / 2.0);
     let TurnCosts { terminus_s: turn, dwell_s: dwell } = c.turn_s;
-    let dw = stand_times(&run, dwell, turn);
+    let dw = stand_times(&run, turn);
     run.hops = match with_ends(&run, &dw, dwell, turn) {
         None => profile::hops(&run.limits, &run.stop_s, &run.jump, run.motion),
         Some((s, jump, ..)) => profile::hops(&run.limits, &s, &jump, run.motion),
@@ -313,9 +319,10 @@ fn group_visits(run: &mut Run, row_of: &[usize], count: usize) {
     for (i, &j) in row_of.iter().enumerate() {
         if i > 0 && row_of[i - 1] == j && !run.passes(j) {
             if !run.passes(i) {
-                run.revisits.push(Visit { row: j, idx: run.stop_idx[i], s: run.stop_s[i], jump: run.jump[i], turn: run.turn[i] });
+                run.revisits.push(Visit { call: run.calls[i], row: j, idx: run.stop_idx[i], s: run.stop_s[i], jump: run.jump[i], turn: run.turn[i] });
             }
         } else {
+            run.calls[j] = run.calls[i];
             run.stop_idx[j] = run.stop_idx[i];
             run.stop_s[j] = run.stop_s[i];
             run.jump[j] = run.jump[i];
@@ -323,6 +330,7 @@ fn group_visits(run: &mut Run, row_of: &[usize], count: usize) {
             if !run.pass.is_empty() { run.pass[j] = run.pass[i]; }
         }
     }
+    run.calls.truncate(count);
     run.stop_idx.truncate(count);
     run.stop_s.truncate(count);
     run.jump.truncate(count);
@@ -417,7 +425,7 @@ fn with_ends(run: &Run, dw: &[f64], dwell: f64, turn: f64) -> Option<(Vec<f64>, 
         s.push(visit.s);
         jump.push(visit.jump);
         stand.push(if visit.idx == run.stop_idx[j] { dw.get(j).copied().unwrap_or(0.0) }
-            else if visit.turn { turn } else { dwell });
+            else if visit.turn { turn } else { visit.call.seconds as f64 });
         keep.push(Some(j));
     }
     Some((s, jump, stand, keep))
@@ -448,11 +456,11 @@ fn check_visits(net: &Network, c: &CycleRuns, l: u32, r: usize, paths: [&[PathEn
 
 /// Scheduled standing time per stop: the dwell, or the turnaround where trains reverse (T-797);
 /// none at the ends or where trains pass (T-3332).
-fn stand_times(run: &Run, dwell: f64, turn: f64) -> Vec<f64> {
+fn stand_times(run: &Run, turn: f64) -> Vec<f64> {
     let n = run.stop_s.len();
     let last = n.saturating_sub(1);
     let repeated_end = run.revisits.last().is_some_and(|v| v.row == last);
-    (0..n).map(|i| if i == 0 || (i == last && !repeated_end) || run.passes(i) { 0.0 } else if run.turn[i] { turn } else { dwell }).collect()
+    (0..n).map(|i| if i == 0 || (i == last && !repeated_end) || run.passes(i) { 0.0 } else if run.turn[i] { turn } else { run.calls[i].seconds as f64 }).collect()
 }
 
 /// How far short of a run end's middle a running train stands so its front stays on built track.
@@ -485,9 +493,12 @@ pub(crate) fn build_line(net: &Network, l: u32) -> LineSvc {
     };
     for r in 0..ls.live_runs() {
         let run = &ls.runs[r];
-        ls.dwell_stops += (1..run.stop_s.len().saturating_sub(1)).filter(|&j| !run.turn[j] && !run.passes(j)).count()
-            + run.revisits.iter().filter(|v| !v.turn).count()
-            + usize::from(ls.carries_on[r]);
+        ls.dwell_seconds += if ls.bus.is_some() || ls.ferry {
+            let stops = (1..run.stop_s.len().saturating_sub(1)).filter(|&j| !run.passes(j)).count();
+            (stops + usize::from(ls.carries_on[r])) as f64 * ls.stand.dwell_s
+        } else {
+            ls.stop_times(r).map(|v| v.call.seconds as f64).sum::<f64>()
+        };
     }
     ls.loop_meet = loop_meet(&ls);
     ls.running = ls.built && !crate::track::inactive::line_inactive(net, l, &ls);
@@ -821,20 +832,20 @@ thread_local! {
 /// T-4431: two builds of a line alike in what a build lays (not the holds or profiles an update gives them).
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
-        ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
+        ok: _, built: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_seconds: _, one_way: _, asymmetric: _, runs: _,
         stand: _, cars: _, car_crush: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
         brt: _, train: _, timed: _, only: _,
     } = a;
     let run = |x: &Run, y: &Run| {
         let Run {
-            segs: _, seg_off: _, nodes: _, node_s: _, len: _, stop_idx: _, revisits: _, stop_s: _, turn: _, jump: _,
+            segs: _, seg_off: _, nodes: _, node_s: _, len: _, stop_idx: _, calls: _, revisits: _, stop_s: _, turn: _, jump: _,
             pass: _, away: _, ends: _, end_back: _, shunts: _, limits: _, hops: _, motion: _, free: _, holds: _,
             stop_holds: _, prof: _, vars: _, pattern: _,
         } = x;
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
-    a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way && a.asymmetric == b.asymmetric && a.dwell_stops == b.dwell_stops
+    a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way && a.asymmetric == b.asymmetric && a.dwell_seconds == b.dwell_seconds
         && a.stand == b.stand && a.cars == b.cars && a.car_crush == b.car_crush && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && a.train == b.train && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 
@@ -846,7 +857,7 @@ pub(crate) fn laid_afresh(net: &Network, l: u32, ls: &LineSvc) -> bool {
 
 /// T-4431: two rail runs alike in all their profiles read (`profile_for`, beside their holds and the line's dwell and turnaround).
 fn same_track(a: &Run, b: &Run) -> bool {
-    a.stop_s == b.stop_s && a.stop_idx == b.stop_idx && a.jump == b.jump && a.turn == b.turn && a.pass == b.pass && a.ends == b.ends && a.limits == b.limits
+    a.calls == b.calls && a.stop_s == b.stop_s && a.stop_idx == b.stop_idx && a.jump == b.jump && a.turn == b.turn && a.pass == b.pass && a.ends == b.ends && a.limits == b.limits
         && a.motion == b.motion && a.revisits == b.revisits && a.end_back == b.end_back
 }
 
@@ -866,7 +877,7 @@ fn profile_with(stand: TurnCosts, run: &Run, stop_holds: &[f64], holds: &[Hold])
 /// `profile_with` for holds already planned (`hold_plan`).
 pub(crate) fn profile_with_plan(stand: TurnCosts, run: &Run, stop_holds: &[f64], plan: &profile::HoldPlan) -> Profile {
     let TurnCosts { terminus_s: turn, dwell_s: dwell } = stand;
-    let mut dw = stand_times(run, dwell, turn);
+    let mut dw = stand_times(run, turn);
     for (d, h) in dw.iter_mut().zip(stop_holds) {
         *d += h;
     }

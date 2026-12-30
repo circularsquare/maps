@@ -97,7 +97,7 @@ export interface SnapshotLine {
   /** T-6632: per run (0, 1), the run trains carry on into at its last stop, or -1 where they turn
    * back (`TrackApi.line_runs_on`), and the stand there (`onS`, s); both absent where no run carries on */
   runsOn?: [number, number];
-  onS?: number;
+  onS?: [number, number];
   /** cars per train (20 m each); a bus line's by its size (game/buses.ts `BUSES`); a ferry line's its boat's (1, 2 or 8,
    * game/boats.ts `BOATS`) */
   cars: number;

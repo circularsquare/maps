@@ -34,7 +34,7 @@ export const soundOf: Record<EditOp["op"], BuildSound | null> = {
   turnEnd: "pop", openLoop: "pop", setTrainCount: "pop", setHeadway: "pop", weekendShare: "pop",
   weekendShareAll: "pop", setPeriods: "pop", setRowTrains: "pop", setRowHeadways: "pop", setHours: "pop",
   rowWeekend: "pop", nudgeRow: "pop", moveTrain: "pop", resetMoves: "pop", autoSpace: "pop",
-  setDailyMode: "pop", setDailyCount: "pop", stepDailyCount: "pop", addDailyTrain: "pop", removeDailyTrain: "pop",
+  setStopTime: "pop", setDailyMode: "pop", setDailyCount: "pop", stepDailyCount: "pop", addDailyTrain: "pop", removeDailyTrain: "pop",
   moveDailyTrain: "pop", setDailyWeekendSame: "pop", removeLine: "pop", lineCars: "pop", lineType: "pop",
   lineTypes: "pop", lineOneWay: "pop", lineLimit: "pop", groupMembers: "pop",
 };

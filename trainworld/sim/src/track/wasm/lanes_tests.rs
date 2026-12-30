@@ -136,7 +136,7 @@ fn t6487_setting_a_way_keeps_the_link() {
 }
 
 /// Two single pieces meeting at a plain joint b, west (W) and east (E). Pointing into each other or
-/// away from each other flags b; one way through, or a station at b, does not. A one-way branch off
+/// away from each other flags b, a station there or not; one way through does not. A one-way branch off
 /// a through double flags its junction only where the track it meets can't feed its way (an unlinked
 /// branch, R13), and bare ends never do.
 #[test]
@@ -173,9 +173,12 @@ fn t3164_one_way_pieces_no_train_can_use() {
         // the snapshot's flags column carries it
         let col = a.nodes_info().chunks_exact(10).find(|c| c[0] == b as f64).unwrap()[6] as u8;
         assert_eq!(col >> 2, UNUSABLE_OUT);
-        // a station at b says nothing (a line may end there; old-save node station)
+        // T-8401: at a station at b (an old save's node station) no train turns on either too; one through or both ways says nothing
         crate::track::wasm::test_util::old_node_station(&mut a, b, 200, "S");
-        assert_eq!(flag(&a), 0, "a station");
+        for (ways, want) in [([3 - wi, 3 - ei], UNUSABLE_OUT), ([wi, ei], UNUSABLE_IN), ([wi, 3 - ei], 0), ([3, 3], 0)] {
+            assert_eq!(a.set_edges_oneway(&[w, e], &ways), 0, "{}", a.issues());
+            assert_eq!((flag(&a), a.unusable_at(b).len()), (want, if want == 0 { 0 } else { 2 }), "a station, ways {ways:?}");
+        }
     }
     // T-6146: an unlinked branch off a through double meets only its side's track (north), so R58 flags the junction where that track can't feed its way.
     for right_hand in [true, false] {

@@ -238,7 +238,7 @@ pub(crate) fn read_lte<const WINDOWED: bool>(r: &mut R, c: &mut DecodeCtx) -> Re
 // --- LRS1 ---
 
 /// T-5416: per-run stored `RunStop` lists for every rail line: count, then per line its dense index
-/// and two runs, each a count followed by `(nid, flags[0..2=side, 2=pinned, 3=has_serves, 4=one, 5=list], slot_or_255, [serves_nid], [count, (nid, slot)...])`,
+/// and two runs, each a count followed by `(nid, flags[0..2=side, 2=pinned, 3=has_serves, 4=one, 5=list, 6=seconds], slot_or_255, [serves_nid], [count, (nid, slot)...], [seconds])`,
 /// the list the stop's platforms (`RunStop::lit`) in slot order.
 pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     let node = |n: u32| c.node_id.get(n as usize).copied().unwrap_or(u32::MAX);
@@ -246,7 +246,8 @@ pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     w.list(tag, picked(c.lines, runs), |w, (i, runs)| {
         w.u(i);
         for run in runs {
-            w.count(run, |w, rs| {
+            w.count(run.iter().enumerate(), |w, (i, rs)| {
+                let seconds = rs.stop_s.filter(|_| i > 0);
                 let mut list: Vec<u8> = (0..16).filter(|&p| rs.lights(p)).filter_map(|p| plat_slot(c.net, rs.node, p)).collect();
                 list.sort_unstable();
                 let has_serves = rs.serves != rs.node;
@@ -254,7 +255,8 @@ pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
                     | (rs.is_pinned() as u8) << 2
                     | (has_serves as u8) << 3
                     | (rs.one as u8) << 4
-                    | (!list.is_empty() as u8) << 5;
+                    | (!list.is_empty() as u8) << 5
+                    | (seconds.is_some() as u8) << 6;
                 let nid = node(rs.node);
                 let place = rs.place.filter(|_| nid != u32::MAX && c.net.is_station(rs.node));
                 w.all([nid, flags as u32, place.and_then(|p| plat_slot(c.net, rs.node, p)).unwrap_or(255) as u32]);
@@ -262,6 +264,7 @@ pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
                 if !list.is_empty() {
                     w.count(list, |w, slot| w.all([nid, slot as u32]));
                 }
+                w.all(seconds);
             });
         }
     });
@@ -271,13 +274,15 @@ pub(crate) fn read_lrs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         let rail = c.whole_rail(i);
+        let times = rail && c.net.stop_times_allowed(i as u32);
         let mut runs: Runs = [vec![], vec![]];
         for run in &mut runs {
             for _ in 0..r.u()? {
                 let (node, flags, mut slot) = (r.u()?, r.u()?, r.u()?);
                 let serves_raw = if flags & 8 != 0 { Some(r.u()?) } else { None };
                 let mut side = (flags & 3) as u8;
-                let bad_flags = (flags >> 6) != 0 || side > EXACT_ONLY;
+                if flags >> 7 != 0 { return Err("LRS1 flags".into()); }
+                let bad_flags = side > EXACT_ONLY;
                 let pin = if flags & 4 != 0 { Pin::Pinned } else { Pin::Auto };
                 let n = if rail && !bad_flags { c.saved_node(node) } else { None };
                 let mut lit = 0;
@@ -294,13 +299,20 @@ pub(crate) fn read_lrs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
                         (side, slot, lit) = (EXACT_ONLY, 255, u16::MAX);
                     }
                 }
+                let stop_s = if flags & 64 != 0 {
+                    let seconds = r.u()?.min(u64::from(crate::track::daily::MAX_STOP_S)) as u32;
+                    if seconds == 0 || run.is_empty() || !times {
+                        return Err("LRS1 stop time".into());
+                    }
+                    Some(seconds)
+                } else { None };
                 let serves = match serves_raw {
                     Some(s) if n.is_some() => c.saved_node(s),
                     _ => n,
                 };
                 match (n, serves, c.saved_place(n, slot)) {
                     (Some(node), Some(serves), Some(place)) => {
-                        let mut stop = RunStop { node, side, place, pin, lit: 0, one: flags & 16 != 0, serves };
+                        let mut stop = RunStop { stop_s, node, side, place, pin, lit: 0, one: flags & 16 != 0, serves };
                         if lit != 0 {
                             stop.light(lit);
                         }

@@ -322,7 +322,6 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         assert_eq!(pass.last_stop(pass.k0 + 1), (1, 0, 0, true));
         assert_eq!(pass.last_stop(pass.layers.len()), (1, open_r1.len() - 1, open_r1.len() - 1, true));
     });
-    capped_search_repeats_only_over_blueprint();
 }
 
 /// Where no round trip closes, the search is told so early; where a train only gets to its stop's platform by an odd way,
@@ -386,38 +385,60 @@ fn t7618_no_way_is_proved() {
     assert_eq!(early, late, "a shift-click's turn on the first stretch");
 }
 
-/// A built-first search stopped at the limit is made once where all is built, and again where it came to blueprint: the
-/// line then waits for the way it finds there.
-fn capped_search_repeats_only_over_blueprint() {
-    use crate::track::tests::{edge_with, node, single, station, world};
-    // Built the long way around from A to B, with a short way in blueprint where `drawn`.
-    let ring = |drawn: bool| {
+#[test]
+fn t8418_hour_detour_between_stops() {
+    use crate::track::compile::WAY_AB;
+    use crate::track::tests::{edge_with, node, piece_data, single, station, world};
+    use crate::track::tracks::Join;
+    use crate::track::wasm::test_util::lay_piece;
+    let ring = |shortcut: Option<(Tracks, TrackKind, bool)>| {
         let mut w = world();
+        let mut long = 0;
         let around = [0.0, -500.0, -1000.0, -1500.0, 3500.0, 3000.0, 2500.0, 2000.0].map(|x| node(&mut w, x, 0.0, 0));
         for (i, p) in around.windows(2).enumerate() {
-            let bends: &[(f64, f64)] = if i == 3 { &[(-4000.0, 0.0), (-4000.0, 4000.0), (6000.0, 4000.0), (6000.0, 0.0)] } else { &[] };
-            single(&mut w, p[0], p[1], bends, 0).unwrap();
+            let bends: &[(f64, f64)] = if i == 3 { &[(-4000.0, 0.0), (-4000.0, 120000.0), (6000.0, 120000.0), (6000.0, 0.0)] } else { &[] };
+            let piece = single(&mut w, p[0], p[1], bends, 0).unwrap();
+            if i == 3 { long = piece; }
         }
         let (a, b) = (around[0], around[7]);
         station(&mut w, a, 200);
         station(&mut w, b, 200);
-        if drawn {
-            edge_with(&mut w, a, b, &[], 0, Tracks::new(1), false).unwrap();
+        if let Some((tracks, kind, built)) = shortcut {
+            // Rail and tram track can meet only away from station platforms.
+            let (a, b) = if kind == TrackKind::Tram {
+                let left = node(&mut w, 500.0, 0.0, 0);
+                let right = node(&mut w, 1500.0, 0.0, 0);
+                single(&mut w, a, left, &[], 0).unwrap();
+                single(&mut w, right, b, &[], 0).unwrap();
+                (left, right)
+            } else {
+                (a, b)
+            };
+            let id = w.net.alloc_edge();
+            let mut data = piece_data(a, b, &[], tracks, built);
+            data.kind = kind;
+            w.apply(lay_piece(&w.net, id, data)).unwrap();
         }
-        (w, a, b)
+        (w, a, b, long)
     };
-    let route = |(w, a, b): &(crate::track::world::TrackWorld, u32, u32), view: View, cap: usize| {
+    let search = |(w, a, b, long): &(crate::track::world::TrackWorld, u32, u32, u32), view: View, cap: usize, via: bool| {
         let (net, out, back) = (&w.net, [*a, *b], [*b, *a]);
+        let waypoint = [(0, (*long, 0, 500_000))];
         Network::take_search_counts();
         let c = CycleRuns {
-            runs: [&out, &back], vias: [&[], &[]], one_way: false, tram: false, motion: Default::default(), line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            runs: [&out, &back], vias: [&[], if via { &waypoint } else { &[] }], one_way: false, tram: false, motion: Default::default(), line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view, own: [&[], &[]],
         };
-        let found = net.route_cycle_in(&c, None, cap, f64::INFINITY).map(|p| p.cycle.past);
+        let found = net.route_cycle_in(&c, None, cap, f64::INFINITY).map(|p| p.cycle);
         let (_, stopped, _, labels) = Network::take_search_counts();
-        (found, stopped, labels)
+        (found, stopped, labels, net.route_reach(&c))
     };
-    let (all_built, drawn) = (ring(false), ring(true));
+    let route = |r, view, cap| {
+        let (found, stopped, labels, _) = search(r, view, cap, false);
+        (found.map(|c| c.past), stopped, labels)
+    };
+    let all_built = ring(None);
+    let drawn = ring(Some((Tracks::new(1), TrackKind::Regular, false)));
     let quickest = View { built_only: false, ..View::AsBuilt };
     let (found, _, labels) = route(&drawn, quickest, CYCLE_SETTLE_MAX);
     assert_eq!(found, Some(false), "the drawn way is a cycle");
@@ -427,4 +448,62 @@ fn capped_search_repeats_only_over_blueprint() {
     assert_eq!((found, stopped), (None, 1), "all built: no way within the limit");
     let (found, stopped, _) = route(&drawn, View::AsBuilt, cap);
     assert_eq!((found, stopped), (Some(true), 1), "blueprint met: a second search, and the line waits");
+
+    let built = |r: &_, via| search(r, View::AsBuilt, CYCLE_SETTLE_MAX, via).0;
+    let tram = ring(Some((Tracks::new(1), TrackKind::Tram, true)));
+    for r in [&drawn, &tram] {
+        let cycle = built(r, false).unwrap();
+        assert!(!cycle.past);
+        assert!(cycle.runs.iter().all(|run| run.iter().any(|&p| path_edge(p) == r.3)));
+    }
+    let both = ring(Some((Tracks::new(1), TrackKind::Regular, true)));
+    assert!(built(&both, false).unwrap().runs.iter().all(|run| run.len() == 1));
+    let one = ring(Some((Tracks::single(WAY_AB, [Join::Auto; 2]), TrackKind::Regular, true)));
+    assert!(built(&one, false).is_none());
+    assert!(built(&one, true).unwrap().runs[1].iter().any(|&p| path_edge(p) == one.3));
+
+    // With the long side in one piece, the departure label already holds the whole detour.
+    let speed = TrackKind::Regular.v_cap();
+    let width = 80.0 * 60.0 * speed;
+    let oval = |height: f64| {
+        let mut w = world();
+        let [a, b, c] = [0.0, width / 2.0, width].map(|x| node(&mut w, x, 0.0, 0));
+        for (from, to) in [(a, b), (b, c)] {
+            edge_with(&mut w, from, to, &[], 0, Tracks::single(WAY_AB, [Join::Auto; 2]), true).unwrap();
+        }
+        let bends = [(width + 4000.0, 0.0), (width + 4000.0, height), (-4000.0, height), (-4000.0, 0.0)];
+        let long = single(&mut w, c, a, &bends, 0).unwrap();
+        for n in [a, b, c] {
+            station(&mut w, n, 200);
+        }
+        ((w, a, c, long), b)
+    };
+    // Changing the two vertical straights leaves the four curves and their speeds alone.
+    let height = 120_000.0;
+    let ((w, _, _, long), _) = oval(height);
+    let height_for = |seconds: f64| height + (seconds - w.net.edge_time[long as usize]) * speed / 2.0;
+    for extra in [-60.0, 60.0] {
+        let (mut r, _) = oval(height_for(width / speed + HOP_LATE_S + extra));
+        let detour = r.0.net.edge_time[r.3 as usize] - width / speed;
+        assert!((detour - HOP_LATE_S - extra).abs() < 20.0, "detour {detour}s, offset {extra}s");
+        for run in [1, 0] {
+            for ask in [1, usize::MAX] {
+                let was = ASK_AT.replace(ask);
+                let (found, _, _, reach) = search(&r, View::AsBuilt, CYCLE_SETTLE_MAX, false);
+                ASK_AT.set(was);
+                assert_eq!(found.is_some(), extra < 0.0, "from {}, extra {extra}, ask {ask}", r.1);
+                if extra > 0.0 {
+                    assert_eq!(reach, Some(Reach::Fails { run, stop: 0, next: 1, turn: false }));
+                }
+            }
+            std::mem::swap(&mut r.1, &mut r.2);
+        }
+    }
+    let ((w, a, c, long), b) = oval(height_for(3.0 * 3600.0));
+    let lap = CycleRuns {
+        runs: [&[a, b, c, a], &[]], vias: [&[], &[]], one_way: true, tram: false, motion: Default::default(), line: None,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Circle,
+        no_partway: false, is_exact: false, view: View::AsBuilt, own: [&[], &[]],
+    };
+    assert!(w.net.route_cycle(&lap).unwrap().runs[0].iter().any(|&p| path_edge(p) == long));
 }

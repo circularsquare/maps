@@ -479,6 +479,13 @@ fn t6855_an_open_line_carries_riders_through_a_carry_on_end_only() {
     saturdays[PERIODS + 3..].iter_mut().for_each(|x| *x *= 2.0);
     b.set_riders_day(&saturdays, 1);
     assert_eq!(b.line_alight(&w.net, &w.svc, l as usize, 0, midnight)[0], 2.0 * friday[0]);
+    assert_eq!(s.a.set_line_daily_mode(l, true), 0);
+    assert_eq!(s.a.set_stop_time(l, 0, 2, 240), 0);
+    assert_eq!(s.a.line_closing_stands(l), [240.0, 180.0]);
+    let w = &s.a.w;
+    b.ensure(&w.net, &w.svc);
+    let acc = b.accounts[0][l as usize].as_ref().unwrap();
+    assert!(acc.runs[1].load.chunks_exact(n).any(|train| train[0] > 0.0));
 }
 
 #[test]

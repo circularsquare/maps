@@ -163,7 +163,7 @@ export interface Service {
    * stand there, s (T-6632); `back`: run 1's stations where a stop's way back is at a platform beside it
    * (T-3348, `SnapshotLine.backStops`); `backRun`: T-4897 asymmetric exact line's return run in travel order,
    * packed as a second one-way line */
-  lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[]; hopS: number[][]; dwellS: number[][]; hopKm: number[]; passFares?: number[][]; span?: number[]; gaps?: number[]; islands?: number[] }; tph: number[]; runCost: number[]; hopS: number[][][]; hopKm?: number[][]; railFare?: import("../game/fareCurve").RailFare; ferry?: boolean; boat?: 0 | 2; brt?: boolean; tram?: boolean; cable?: true; fareDist?: boolean; passFares?: number[][][]; dwellS: number[][][]; runsOn?: [number, number]; onS?: number; cars: number; span?: number[]; gaps?: number[]; islands?: number[]; catches?: number[][] }[];
+  lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[]; hopS: number[][]; dwellS: number[][]; hopKm: number[]; passFares?: number[][]; span?: number[]; gaps?: number[]; islands?: number[] }; tph: number[]; runCost: number[]; hopS: number[][][]; hopKm?: number[][]; railFare?: import("../game/fareCurve").RailFare; ferry?: boolean; boat?: 0 | 2; brt?: boolean; tram?: boolean; cable?: true; fareDist?: boolean; passFares?: number[][][]; dwellS: number[][][]; runsOn?: [number, number]; onS?: [number, number]; cars: number; span?: number[]; gaps?: number[]; islands?: number[]; catches?: number[][] }[];
   /** station pairs joined by a passage (T-1281) */
   passages?: [string, string][];
   /** T-4048: station pairs the player separated */

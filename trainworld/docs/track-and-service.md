@@ -715,6 +715,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   speed. A direct single-track draw with no corners whose ends fall on the same track of the same piece is refused
   (`CrossingOverlap`) instead of laying an overlapping rail; non-adjacent tracks outside stations fall back as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
+
+##### Detours and crossover offers
+
+- **Time between stops** (R123, `HOP_LATE_S`). Check the chosen round trip of an out-and-back line. Between consecutive stops without a waypoint, allow at most one hour extra compared with the quickest track in either direction. Count turns and stands along the way. Exclude the stand and turn at departure and charges for laying crossovers. Loops are exempt. Compare only track of a kind the line can use. For a built route count built pieces, the line's own crossovers and any planned crossovers allowed for the edit. For a planned route or a route already waiting on blueprint, include blueprint too. Without a comparison there is no limit. A search rejects the whole trip if any segment exceeds the limit. It does not try a more expensive trip or a blueprint alternative behind a rejected built trip. A caller that allows new crossovers can still try them. Saved routes keep their paths until routed again.
 - **Long detours** (T-7681, T-7851, `TrackApi::line_detours`). A line has a detour when its trains go much farther between two stops in a row than they need to on your tracks: more than 1.5 times as far, and over 2 km extra. Count the distance trains really go. The shorter way has to be track they may run on in that direction, even if a missing crossover keeps them off it. It is not a detour if the longer way is quicker, or if a waypoint sends them that way. Skip broken lines and one-way circles. Mark a junction only if allowing a track change there lets the train follow the shorter way from its arriving track and continue on the line's route to the following stop, if any. After an edit, a line with a detour is routed again when the shorter way passes track the edit opened (a crossover opens the track it is on), and moves if that hop gets shorter and the round trip quicker (T-7960); a running line waits until the track is constructed.
 - **Crossover offers** (T-3975, T-5054, T-5055; `wasm/crossovers.rs`, `wasm/detour.rs`, `app/src/game/crossoverOffer.ts`): when a rail line's own stop, platform or waypoint edit fails to reach a track without a crossover (`Auto-build crossovers` off) or routes a changed hop on 2+ track pieces `>= 1.5x` as long or `>= 2` minutes slower than a direct crossover route, the game previews the planned S-curve crossover(s) and offers to build them (with the minutes saved on a detour, and `Keep this way` to decline). With `Auto-build crossovers` on, every edit of a line (its stops, platforms and waypoints, turning its end) lays every crossover that saves the round trip more than 20 s (D1), in the middle of a run as at its ends. With it off, a stop goes where trains reach it on existing track if they can, unless that is over 2 minutes slower than its quickest place; a clicked platform is tried only at the place the stop would take. New crossovers lead onto unbuilt track only where no way over built track, with new crossovers there, serves the stops. With it off, a click that adds a platform at a line's end offers what trains lack to get in and out of it and what the line lacks to run on that platform alone (`offer_way_to_platform`), so the others can come off in any order. While the platform is in the list, those crossovers count as used and leaving Edit stops keeps them (`alone_crossovers`). Where a crossover was deleted since, the click that needs it offers it again. The price shown is what you pay for the new blueprint, junctions included, and the note about too little money to build them on leaving Edit stops names all that edit needs, trains included. Track edits lay a mid-run crossover only for a line that can't run without it, and never offer one. Drawing track that connects a broken line's stops and waypoints again lays the crossovers the line needs to run, as blueprint and in the same undo step (`relay_connected`); a line that still can't run gets none.
 - **Old crossovers** (T-338, design notes/T-334.md; gone with T-3974): the tool that made two diagonals between two
@@ -723,6 +727,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   left out of the legacy bundle search (`Network::loaded_crossovers`, cleared after it), so its trains run as before. The pieces
   are priced, built, removed and kept as any other track (nothing is paired any more); a crossing between the two diagonals is an
   ordinary flat crossing.
+
+##### Junctions and flyovers
+
 - **Junctions** (T-080): with the ramp switch off, a new junction is built flat (the branch crosses
   the other direction's track at the same level: cheaper, trains may wait for each other).
 - **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-5246, T-8221, `wasm/flyover.rs`): with the ramp switch on, a
@@ -2539,6 +2546,15 @@ Greedy on
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to
   about half a minute where every other train of a 30 min row moves 6 min, and riders see it only at shared stops (6.3 above,
   demand-rules.md M124).
+- **Stop time** (T-8314). In Exact, select a station above the departures board to set the minimum for each arriving
+  train or tram visit separately, in seconds, minutes and seconds or a duration such as `5min`, up to one hour.
+  Every departure on both
+  kinds of day uses the longer of that time and the current vehicle type's normal dwell. Entering the normal time
+  clears the choice. Passing waits come on top. A continuing end counts once, on arrival, and trains cannot leave
+  early out of the extra time set there. Reversals keep their turnaround. The platform counts the full stop and
+  its usual margin. Overload can add delay and require more trains but leaves Exact departures in place.
+  The choice stays with the visit through edits and changes of train type (`LRS1` flag 64, seconds after the platform
+  list). New visits and copies start without one. Confirming Simple drops all choices with the daily schedule.
 - **Exact daily trains** (T-5116, pairing with T-3346 Exact mode; `track/daily.rs`, `Network::line_daily`, `Op::DailySchedule`):
   a rail line may switch from Simple (period-based) mode to Exact mode in the schedule panel, storing explicit sorted local-day
   departure times (`0..86400` s, up to 1440 per direction per day) for each direction (`run 0`, `run 1`; run 0 alone on a one-way

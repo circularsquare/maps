@@ -113,13 +113,19 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
     let mut d = net.line_data(line)?;
     let closing = !closed(&d.stops);
     // Both of the open line's runs supply platform choices for the first lap.
-    let old = d.circuit.runs().clone();
+    let mut old = d.circuit.runs().clone();
+    if !closing {
+        // Autofill reserves the last visit for the closing arrival, now at the new start.
+        crate::track::runs::rotate_lap(&mut old[0], t.stops[0]);
+    }
     let mut runs = crate::track::runs::autofill(net, &old, &t.stops, true, crate::track::runs::PathHint::Stops(&t.lap));
     if d.one_way {
         let [lap, _] = runs;
         d.circuit.run_once(net, lap);
     } else {
-        runs[1] = crate::track::runs::return_lap(net, &runs[0], &old.concat(), &t.lap);
+        // Both laps can reach a stem stop on the same side. Its own arrival owns the time, even when unset.
+        let [out, back] = old;
+        runs[1] = crate::track::runs::return_lap(net, &runs[0], &[back, out].concat(), &t.lap);
         d.circuit.set_runs(net, runs);
     }
     d.path = t.lap.clone();

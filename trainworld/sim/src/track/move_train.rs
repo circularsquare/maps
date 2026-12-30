@@ -19,7 +19,6 @@
 use super::gap_pass::Hypo;
 use super::moves::{self, Move, MoveKind, Train, MAX_MOVE_S, MIN_MOVE_S};
 use super::service::move_dep;
-use super::params::TURN_MIN_S;
 use super::net::LoopKind;
 use super::params::WEEKDAYS;
 use std::collections::BTreeMap;
@@ -136,7 +135,7 @@ impl TrackWorld {
         // a step starts from the player's stored move: not the game's own (the gap's, auto-space's), and not what a train that
         // has left ran
         let cur = self.svc.lattice(net, l).map_or(me.moved as f64, |lat| lat.secs_now(&moves::player(&self.svc.moves_of(l)), me, row));
-        let stand = |r: u8| ls.close_stand(r as usize).min(TURN_MIN_S);
+        let stand = |r: u8| ls.min_stand(r as usize);
         let stops = net.line_stops(line);
         let (first, last) = if run == 0 { (stops.first(), stops.last()) } else { (stops.last(), stops.first()) };
         let (first, last) = (first.copied().unwrap_or(u32::MAX), last.copied().unwrap_or(u32::MAX));

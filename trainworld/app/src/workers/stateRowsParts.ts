@@ -162,7 +162,7 @@ export interface LineKept {
 export type LineOwn = Omit<LineRead, "i" | "id" | "ok" | "running" | "bus" | "prev" | "fresh" | "heavy" | "upkeep">;
 
 /** a node's own calls (`nodeOwnOf`); `anchor`: the piece a station stands inside (T-4037) */
-export type NodeOwn = { port: boolean; brtStation: boolean; kind: number; oneHeading: number | undefined; anchor: number | undefined; anchorM: number | undefined; slotsOn: number | undefined; placeSlots: number[] | undefined; slots: number[] | undefined; slotOffs: number[] | undefined; plannedSlots: number[] | undefined; plannedFrame?: ClockNode["plannedFrame"]; faces: number[] | undefined; legacy: boolean; line: Float32Array | undefined; lineOffs?: Float32Array };
+export type NodeOwn = { port: boolean; brtStation: boolean; kind: number; oneHeading: number | undefined; anchor: number | undefined; anchorM: number | undefined; slotsOn: number | undefined; placeSlots: number[] | undefined; slots: number[] | undefined; slotOffs: number[] | undefined; plannedSlots: number[] | undefined; plannedFrame?: ClockNode["plannedFrame"]; faces: number[] | undefined; legacy: boolean; line: Float32Array | undefined; lineOffs?: Float32Array; unusableAt?: ClockNode["unusableAt"] };
 /** what a node row is made of beyond its `nodes_info` numbers and its own calls */
 export type NodeFields = { complex?: number; dots?: number; beside?: [number | null, number | null]; stationOff: boolean; upgrades: number; name: string; named: boolean; own: string; one: 0 | 1 | 2; onePlatform: boolean; fare: number; upgradeUpkeep: number };
 
@@ -604,16 +604,19 @@ export function nodeOwnOf(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<nu
     const { station } = heldBox(a.planned_platform_box(id));
     plannedFrame = heldFrame(station);
   }
-  return { plannedFrame, port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line: line?.line, lineOffs: line?.lineOffs };
+  // T-8401: asked only at a station whose track is marked
+  const mark = platform > 0 && ni[i + NODE_COL.flags] >> 2 & 3 ? a.unusable_at(id) : NO_OFFSETS;
+  const unusableAt = mark.length ? env.lngLat(mark[0], mark[1]) : undefined;
+  return { plannedFrame, port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line: line?.line, lineOffs: line?.lineOffs, unusableAt };
 }
 
 /** a node's row from its `nodes_info` numbers at `ni[i]`, before names are folded (T-4214: the one place a row is made) */
 export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<number>, i: number, f: NodeFields, o: NodeOwn): ClockNode {
   const flying = (ni[i + NODE_COL.flags] & 1) === 1, crosses = (ni[i + NODE_COL.flags] & 2) === 2, geomCrosses = (ni[i + NODE_COL.flags] & 16) === 16, unusable = ((ni[i + NODE_COL.flags] >> 2) & 3) as 0 | 1 | 2 | 3;
-  const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line, lineOffs } = o;
+  const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line, lineOffs, unusableAt } = o;
   const [lng, lat] = env.lngLat(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
   const berth = port ? a.port_berth(id) : null;
-  return { id, ...(f.complex !== undefined ? { complex: f.complex } : {}), ...(f.dots !== undefined ? { dots: f.dots } : {}), x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], lng, lat, level: ni[i + NODE_COL.level], ports: ni[i + NODE_COL.ports], builtPorts: ni[i + NODE_COL.builtPorts], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + NODE_COL.platform], stationBuilt: ni[i + NODE_COL.built] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + NODE_COL.heading], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(lineOffs ? { lineOffs } : {}), ...(kind ? { kind } : {}),
+  return { id, ...(f.complex !== undefined ? { complex: f.complex } : {}), ...(f.dots !== undefined ? { dots: f.dots } : {}), x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], lng, lat, level: ni[i + NODE_COL.level], ports: ni[i + NODE_COL.ports], builtPorts: ni[i + NODE_COL.builtPorts], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), ...(unusableAt ? { unusableAt } : {}), platform: ni[i + NODE_COL.platform], stationBuilt: ni[i + NODE_COL.built] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + NODE_COL.heading], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(lineOffs ? { lineOffs } : {}), ...(kind ? { kind } : {}),
     ...(one ? { one } : {}), ...(oneHeading !== undefined ? { oneHeading } : {}), ...(onePlatform ? { onePlatform: true as const } : {}), ...(anchor !== undefined ? { anchor, anchorM } : {}), ...(slotsOn !== undefined ? { slotsOn } : {}), ...(placeSlots ? { placeSlots } : {}), ...(slots ? { slots } : {}), ...(slotOffs ? { slotOffs } : {}), ...(plannedSlots ? { plannedSlots, plannedFrame: o.plannedFrame } : {}), ...(faces ? { faces } : {}), ...(f.beside ? { beside: f.beside } : {}), ...(legacy ? { legacy: true as const } : {}), ...(upgradeUpkeep ? { upgradeUpkeep } : {}),
     ...(berth && berth.length === 2 ? { port: env.lngLat(berth[0], berth[1]) } : {}), ...(brtStation ? { brtStation: true as const } : {}) };
 }
@@ -628,7 +631,7 @@ export function nodeSame(r: ClockNode, ni: ArrayLike<number>, i: number, f: Node
       && r.plannedFrame.beside?.[0] === o.plannedFrame.beside?.[0] && r.plannedFrame.beside?.[1] === o.plannedFrame.beside?.[1]
       && sameBytes(r.plannedFrame.line, o.plannedFrame.line) && sameBytes(r.plannedFrame.lineOffs, o.plannedFrame.lineOffs)))
     && (r.own ?? "") === f.own && Object.is(r.heading, ni[i + NODE_COL.heading]) && r.line === o.line && r.lineOffs === o.lineOffs && !!r.port === o.port && !!r.brtStation === o.brtStation && (r.kind ?? 0) === o.kind && (r.one ?? 0) === f.one
-    && r.oneHeading === o.oneHeading && r.anchor === o.anchor && r.anchorM === o.anchorM && r.slotsOn === o.slotsOn && sameNumbers(r.placeSlots ?? NO_OFFSETS, o.placeSlots ?? NO_OFFSETS) && sameNumbers(r.slots ?? NO_OFFSETS, o.slots ?? NO_OFFSETS) && sameNumbers(r.slotOffs ?? NO_OFFSETS, o.slotOffs ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, o.plannedSlots ?? NO_OFFSETS) && sameNumbers(r.faces ?? NO_OFFSETS, o.faces ?? NO_OFFSETS) && !!r.legacy === o.legacy && !!r.onePlatform === f.onePlatform && (r.fare ?? 0) === f.fare && (r.upgradeUpkeep ?? 0) === f.upgradeUpkeep;
+    && r.oneHeading === o.oneHeading && r.anchor === o.anchor && r.anchorM === o.anchorM && r.slotsOn === o.slotsOn && sameNumbers(r.placeSlots ?? NO_OFFSETS, o.placeSlots ?? NO_OFFSETS) && sameNumbers(r.slots ?? NO_OFFSETS, o.slots ?? NO_OFFSETS) && sameNumbers(r.slotOffs ?? NO_OFFSETS, o.slotOffs ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, o.plannedSlots ?? NO_OFFSETS) && sameNumbers(r.faces ?? NO_OFFSETS, o.faces ?? NO_OFFSETS) && sameNumbers(r.unusableAt ?? NO_OFFSETS, o.unusableAt ?? NO_OFFSETS) && !!r.legacy === o.legacy && !!r.onePlatform === f.onePlatform && (r.fare ?? 0) === f.fare && (r.upgradeUpkeep ?? 0) === f.upgradeUpkeep;
 }
 
 /** the touched nodes and edges (`take_touched`), for the regions to move */

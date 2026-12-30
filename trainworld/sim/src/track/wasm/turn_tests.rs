@@ -81,6 +81,49 @@ fn open_between_loops() -> (TrackApi, u32, [u32; 3]) {
 
 #[test]
 fn t6677_second_turn_keeps_one_way() {
+    let (mut a, id, [a0, b, m]) = open_between_loops();
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.set_line_daily_mode(id, true), 0);
+    for (r, seconds) in [240, 90].into_iter().enumerate() {
+        assert_eq!(a.w.net.line_runs(id)[r][1].node, b);
+        assert_eq!(a.set_stop_time(id, r as u32, 1, seconds), 0);
+    }
+    assert_eq!(a.set_stop_time(id, 0, 2, 120), 0);
+    let original = a.w.net.line_runs(id).clone();
+    let mut rotated = original.clone();
+    for lap in &mut rotated {
+        crate::track::runs::rotate_lap(lap, b);
+        crate::track::runs::rotate_lap(lap, a0);
+    }
+    assert_eq!(rotated, original);
+    assert_eq!(a.turn_end(id, b), 0, "{}", a.issues());
+    a.settle_owed();
+    for (r, seconds) in [240, 90].into_iter().enumerate() {
+        let run = &a.w.net.line_runs(id)[r];
+        let times = |node| run[1..].iter().filter(|s| s.node == node).filter_map(|s| s.stop_s).collect::<Vec<_>>();
+        assert_eq!(times(b), [seconds], "{run:?}");
+        assert_eq!(times(m), if r == 0 { vec![120] } else { vec![] }, "{run:?}");
+    }
+    assert_eq!(a.undo(), 0);
+    a.settle_owed();
+    assert_eq!(a.w.net.line_runs(id), &original);
+    let back = original[0].len() - 2;
+    assert_eq!(original[0][back].node, b);
+    assert_eq!(a.set_stop_time(id, 0, back as u32, 90), 0);
+    assert_eq!(a.take_stop(id, a0), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.w.net.line_runs(id)[0].last().unwrap().stop_s, Some(90));
+    // This layout also admits B-A-M. Restore A at the start so B has two visits again.
+    let saved = a.save();
+    assert!(a.load(&saved));
+    let order: Vec<_> = original[0].iter().map(|s| s.serves).collect();
+    assert_eq!(a.set_stops(id, &order), 0, "{}", a.issues());
+    a.settle_owed();
+    let lap = &a.w.net.line_runs(id)[0];
+    assert_eq!((lap[1].node, lap[1].stop_s), (b, None), "{lap:?}");
+    assert_eq!((lap[back].node, lap[back].stop_s), (b, Some(90)), "{lap:?}");
+
     let (mut a, id, [_, b, m]) = open_between_loops();
     assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());

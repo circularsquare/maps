@@ -14,7 +14,7 @@ use std::sync::Arc;
 use super::capacity::{line_flags, ResKind};
 use super::net::{path_edge, Network};
 use super::overtake::Outcome;
-use super::params::{SLOTS, TERMINUS_MARGIN_S, TURN_MIN_S};
+use super::params::{SLOTS, TERMINUS_MARGIN_S};
 use super::profile;
 use super::service::Service;
 
@@ -416,13 +416,14 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
                     });
                     // the slower line's stand at the far end of its run here beyond what `timing::floor` asks
                     let (slow, slow_run) = if behind > 0.0 { (x.0 .0, x.0 .1) } else { (l, x.0 .2) };
-                    let close = svc.lines[slow as usize].close_stand(slow_run as usize);
+                    let line = &svc.lines[slow as usize];
+                    let room = line.close_stand(slow_run as usize) - line.min_stand(slow_run as usize);
                     let spare = svc.spare(net, slow as usize, lev);
                     let (slack, spare) = if behind > 0.0 {
                         let s = split[slow as usize][lev] as f64;
-                        (close - TURN_MIN_S.min(close) + if slow_run == 0 { s } else { 1.0 - s } * spare, 0.0)
+                        (room + if slow_run == 0 { s } else { 1.0 - s } * spare, 0.0)
                     } else {
-                        (close - TURN_MIN_S.min(close), spare)
+                        (room, spare)
                     };
                     Meet { a, b, hb: 3600.0 / net.line_tph[x.0 .0 as usize][lev] as f64, behind, weight: x.4, clear: x.5, run: x.0 .2, plan, slack, spare }
                 })

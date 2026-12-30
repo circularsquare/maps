@@ -1354,6 +1354,8 @@ fn t7883_what_a_cable_refuses() {
     assert!(a.passing_cost(&[further[0]]).is_nan());
     assert_ne!(a.add_passing_tracks(&[further[0]]), 0);
     assert_ne!(a.set_line_daily_mode(cable_line, true), 0);
+    assert!(a.line_stop_times(cable_line).is_empty());
+    assert_ne!(a.set_stop_time(cable_line, 0, 1, 240), 0);
     assert_ne!(a.set_line_daily_count(cable_line, 2, false), 0);
     let is_pair = |i: &Issue| matches!(i, Issue::Cable { why: "Pair", .. });
     let is_branch = |i: &Issue| matches!(i, Issue::Cable { why: "Branch", .. });
