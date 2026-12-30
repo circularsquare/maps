@@ -26,7 +26,10 @@ export function gateDeletes(dir, tasks) {
 const py = 'venv/Scripts/python.exe';
 const cargo = 'trainworld/tools/agent_cargo.py';
 const wasm = `${py} ${cargo} wasm`;
-const checkTools = new Set([cargo, 'trainworld/tools/twpaths.py', 'trainworld/tools/progress.py', 'trainworld/tools/win_pin.py']);
+const checkInputs = new Set([
+  cargo, 'trainworld/tools/twpaths.py', 'trainworld/tools/progress.py', 'trainworld/tools/win_pin.py',
+  'trainworld/pipeline/readsave.py', 'trainworld/docs/demand-rules.md',
+]);
 const appFile = f => f.startsWith('trainworld/app/');
 const pipelineFile = f => f.startsWith('trainworld/pipeline/');
 
@@ -45,7 +48,7 @@ export function restarts(paths, own, tables, deletes = false) {
   return paths.find(file => {
     if (own.includes(file) || (deletes && deletionSource(file))) return true;
     if (file === TRACK_RULES) return checksTrackRules(own);
-    if (simFile(file) || checkTools.has(file) || file === 'trainworld/pipeline/readsave.py') return true;
+    if (simFile(file) || checkInputs.has(file)) return true;
     if (file.endsWith('.md') || /^trainworld\/(notes|docs|wiki|changelog)\//.test(file)) return false;
     if (!file.startsWith('trainworld/')) return !file.includes('/');
     if (tables.has(file)) return pipeline || (app && appFile(file));
