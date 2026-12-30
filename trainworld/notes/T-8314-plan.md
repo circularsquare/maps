@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-30 08:33 (orchestrator, to t8314):** Opus checked your mends (C:/Users/anita/projects/maps/trainworld/notes/T-8314-review-2.md): all right but one, and the 718 s hold is right too. Mend: runs.rs:747-752, turning a two-way loop line's other end gives lap 1 the time set on lap 0, since the search takes the first match in old.concat(). Search the old run 1 before run 0 for lap 1, and test it: different times on each lap at the same station, then turn_end; an unset stop stays unset. Also a test that Op::StopTime itself refuses over an hour. An agent is trying your tree's page right now for the browser part (scratch/looks132): don't rebuild the WASM or restart its page; do those after it is done, I write you. Then report.
 
+**Call made mid-build, 12-30 08:37 (orchestrator, answering t8314's question 1):** Changed modules and check here, as you recommend; the landing runs --full on GitHub. If the browser look isn't through when you are done, report; I resume you with what it found. Question: "TW_WORKER_REVIEW_PENDING is still set and agent_cargo refuses test --full until review, while the resume footer requests it. Should I run the changed-module tests and check here and leave --full to landing as in your earlier message, or wait for a session cleared for --full? I recommend changed modules and check here. I will hold WASM and browser work until your all-clear."
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
