@@ -381,10 +381,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8441 [P2] {L:small-fixes} {waits:t8403 and t8314 on master (style files)} Pinching on a phone zooms the map, never the panels
+- T-8441 [P2] {L:small-fixes} {waits:t8403 and t8314 on master (style files)} Pinching on a phone zooms the map, never the panels (taking, 2026-12-30, agent t8441)
   - Context: A player on Discord, passed on by Anita 12-30: 'the mobile web app zooms the ui on pinch which is easy to accidentally trigger, maybe zoom should be limited to map zoom'. Panel and text size in Settings (80 to 120%) stays the way to make text bigger.
   - Goal: On a phone or tablet a pinch or double tap never zooms the page, and the map, charts and scrolling panels work as before
-- T-8444 [P3] {L:timetables} {waits:T-8314 on master (same chart file)} The timetable chart opens where its trains are
+- T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
 - T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
