@@ -1,5 +1,7 @@
 # T-8183 plan, landing 2: lines and stations waiting on moved track are drawn where Construct will put them
 
+**Call made mid-build, 12-30 00:10 (orchestrator, to t8183b):** The plan is settled: notes/T-8183-plan-L2.md has 'After the check (this wins over the steps)' at its top (b8a1d2fb2 on master; read it there, trainworld/notes in the main tree). You were right that lines_over walks every return route; the track lead counted it: 9,319 entries on the big save, about 0.3 ms, once per edit and only while a move waits, so lines_over stays and you use it. Build landing 2 now. No cores within ten minutes: Code written, with the commands under Left.
+
 By the track lead, 12-29, on master c7e4d5d49. Checked (`T-8183-check3.md`, pass with fixes, worked in). [R] = read, [I] = inferred, nothing run. Sim paths under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. Rows: 0 added, 0 removed, 0 changed (R37 and E-rows already say it). Goals Lines 2 and Track 8 stay true. No new refusal.
 
 ## After the check (this wins over the steps)
