@@ -22,8 +22,8 @@ impl Network {
                 let Some((a, b)) = self.path_window(p) else { continue };
                 if a <= bounds[0] && b >= bounds[1] {
                     let extra = if seed == 0 { b - bounds[1] } else { bounds[0] - a };
-                    // (how the train came here isn't known: it may have come off a single)
-                    for way in [self.way_from_stop(p), Way::Over] {
+                    // (how the train came here isn't known, and the other two ways may go nowhere these can't)
+                    for way in self.ways_on(p).filter(|way| matches!(way, Way::Own | Way::Over)) {
                         heap.push(Reverse((extra.to_bits(), p, way, false)));
                     }
                 }
@@ -41,6 +41,8 @@ impl Network {
                     view: crate::track::net::View::AsBuilt.into(),
                 };
                 self.train_steps(cache.entry(p).or_default(), p, rules, |step| {
+                    // (it may not stop at a station it can't come through)
+                    if step.way == Way::Owes && self.at_station(step.q) { return; }
                     let (next, shunts) = if let StepKind::Shunt { metres: extra, .. } = step.kind {
                         (metres + extra, true)
                     } else {

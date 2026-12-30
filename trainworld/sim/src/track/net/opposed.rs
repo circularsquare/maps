@@ -59,7 +59,7 @@ impl Pass<'_> {
     /// The trains setting out on each hop of the trip, up to the first hop none of them gets to the end of. None where
     /// every stop is reached, or `left` runs out. Waypoints are left out.
     fn set_out(&self, starts: &[PathEntry], left: &mut usize) -> Option<Vec<Vec<At>>> {
-        let mut out = vec![starts.iter().filter(|p| !self.barred(**p)).map(|&p| At::out(self.net, p)).collect::<Vec<At>>()];
+        let mut out = vec![starts.iter().filter(|p| !self.barred(**p)).flat_map(|&p| self.net.ways_out(p).map(move |way| At::on(p, way))).collect::<Vec<At>>()];
         for k in self.stop_layers() {
             let mut open = out[out.len() - 1].clone();
             let mut seen: HashSet<At> = open.iter().copied().collect();
@@ -67,7 +67,7 @@ impl Pass<'_> {
             while let Some(at) = open.pop() {
                 *left = left.checked_sub(1)?;
                 if !at.stands && self.stops(at.p, self.layers[k]).is_some() {
-                    there.push(At::stop(self.net, at.p));
+                    there.extend(At::stops(self.net, at.p));
                     continue;
                 }
                 let mut successors = self.successors.borrow_mut();
@@ -156,7 +156,7 @@ impl Pass<'_> {
                         return Some(Some(joint));
                     }
                     if !against {
-                        push(&mut best, &mut open, (h + 1, At::stop(net, p), false), way);
+                        At::stops(net, p).for_each(|at| push(&mut best, &mut open, (h + 1, at, false), way));
                     }
                 }
                 continue;
@@ -164,7 +164,7 @@ impl Pass<'_> {
             let run_on = |q: PathEntry| {
                 let against = net.track_of(q).is_none();
                 let m = f64::from_bits(way.1) + if against { net.entry_len(q) } else { 0.0 };
-                ((h, At::out(net, q), against), (way.0, m.to_bits(), way.2))
+                ((h, At::turned(net, q), against), (way.0, m.to_bits(), way.2))
             };
             if against {
                 for (on, way) in net.joined_ahead(p).into_iter().filter(|&q| !self.barred(q)).map(run_on) {

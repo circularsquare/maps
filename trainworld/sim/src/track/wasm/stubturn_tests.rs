@@ -166,6 +166,9 @@ fn t5415_stub_turn_arrival_side() {
     no_run_between_two_crossovers();
     the_rule_on_every_run_the_steps_offer();
     a_run_owes_its_crossover_until_its_own_track();
+    a_shunt_keeps_the_rule_over_all_its_legs();
+    a_lap_closes_as_it_set_out();
+    the_router_and_the_line_check_agree();
     each_crossover_a_line_lays_passes_its_check();
     no_line_runs_from_crossover_to_crossover();
     a_crossover_on_both_ways_track_takes_no_turn();
@@ -197,9 +200,9 @@ fn no_run_between_two_crossovers() {
                 for q in net.stub_from(p).filter(|q| !run.contains(q)) {
                     let on = [&run[..], &[q]].concat();
                     if net.turns_back(p, q) || !single(q) {
-                        assert!(net.ways_hold(on.iter().copied()), "{stations:?} {first} {second}: {on:?}");
+                        assert!(net.ways_hold(&on), "{stations:?} {first} {second}: {on:?}");
                     } else {
-                        assert!(!net.ways_hold(on.iter().copied()), "{stations:?} {first} {second}: from one crossover to the other with no turn");
+                        assert!(!net.ways_hold(&on), "{stations:?} {first} {second}: from one crossover to the other with no turn");
                         refused += 1;
                         continue;
                     }
@@ -485,6 +488,9 @@ fn t6141_one_way_crossover_used_by_stub_turn_shows_no_badge() {
 /// track against its way, B for both-ways track beside other track, O for its own way beside other track, with | for a turn
 /// and * for a station that ends a run.
 fn runs_as_kinds(net: &Network) -> std::collections::BTreeMap<String, bool> {
+    use crate::track::net::{ShuntRule, StepKind, StepRules, View};
+    use crate::track::shunt::FarTurn;
+    const SHUNT_M: f64 = 60.0;
     let kind = |p: PathEntry| match () {
         _ if net.track_of(p).is_none() => 'W',
         _ if net.line_slots(path_edge(p), false).len() == 1 => 'X',
@@ -497,13 +503,32 @@ fn runs_as_kinds(net: &Network) -> std::collections::BTreeMap<String, bool> {
         .flat_map(|p| net.windows_ahead(p).collect::<Vec<_>>()).filter(|&p| net.entry_track(p).is_some()).map(|p| (vec![p], kind(p).to_string())).collect();
     while let Some((path, kinds)) = open.pop() {
         let p = *path.last().unwrap();
-        let holds = net.ways_hold(path.iter().copied());
+        // (setting out anew)
+        let holds = net.ways_along(path[0], path[1..].iter().copied())[net.way_turned(path[0]) as usize].is_some_and(|way| way.clear().is_some());
         assert_eq!(*out.entry(kinds.clone()).or_insert(holds), holds, "{kinds}");
         // (its own one-way track ends a run)
         if path.len() >= 9 || kinds.len() > 1 && kinds.ends_with('O') {
             continue;
         }
-        let shunts = net.shunts_from(p).filter_map(|h| Some(vec![h, net.shunt_back(h)?]));
+        let shunts = net.shunts_from(p).filter_map(|h| {
+            let mut legs = net.shunt_walk(h, SHUNT_M, &[], |_| false)?.0;
+            legs.extend(legs.clone().into_iter().rev().map(|h| net.shunt_back(h).unwrap()));
+            Some(legs)
+        });
+        let shunts: Vec<Vec<PathEntry>> = shunts.collect();
+        // (the router takes a shunt as one step)
+        for way in net.ways_on(p) {
+            let rules = StepRules {
+                may_turn: false, shunt: Some(ShuntRule { slot: 0, shunt_m: SHUNT_M, stops: &[] }), from_shunt: false, way,
+                far: FarTurn { shunt_m: SHUNT_M, tram: false, mirror: &[] }, view: View::AsBuilt.into(),
+            };
+            let mut took = vec![];
+            net.train_steps(&mut Default::default(), p, rules, |s| if matches!(s.kind, StepKind::Shunt { .. }) { took.push((s.q, s.way)) });
+            let mut may: Vec<_> = shunts.iter().filter_map(|legs| Some((*legs.last().unwrap(), net.ways_along(p, legs.iter().copied())[way as usize]?))).collect();
+            took.sort_unstable();
+            may.sort_unstable();
+            assert_eq!(took, may, "{kinds} shunting as {way:?}");
+        }
         let steps = net.moves_from(p).chain(net.turns_from(p)).map(|x| x.0).chain(net.stub_from(p)).chain(net.stub_shunt_out(p)).map(|q| vec![q]);
         let mut next: Vec<Vec<PathEntry>> = steps.chain(shunts).collect();
         next.sort_unstable();
@@ -578,7 +603,7 @@ fn a_run_owes_its_crossover_until_its_own_track() {
     let (own, single) = (at(850.0, 1, true), on(single, 0, true));
     let its_way = [start[1], start[2], own].map(|p| net.track_of(p).is_some());
     assert!(net.turns_back(start[0], start[1]) && its_way == [false, true, true], "premise");
-    let holds = |then: &[PathEntry]| net.ways_hold(start.iter().chain(then).copied());
+    let holds = |then: &[PathEntry]| net.ways_hold(&[&start[..], then].concat());
     assert!(!holds(&[own]) && !holds(&[own, single]), "onto its own track with nothing crossed");
     assert!(holds(&[single]) && holds(&[single, own]), "over a crossover");
 }
@@ -688,4 +713,123 @@ fn a_crossover_on_both_ways_track_takes_no_turn() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert!(way(&a).is_some_and(|s| s <= was.unwrap() + 1e-3), "{y}: {was:?}, then {:?}", way(&a));
     }
+}
+
+/// The rule on shunts over several short pieces, each as the router takes it, in one step, and leg by leg (`runs_as_kinds`):
+/// over both-ways track and on along track whose way back is against it, and in over a single first.
+fn a_shunt_keeps_the_rule_over_all_its_legs() {
+    use crate::track::tests::{edge, node, single, world};
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    let mut a = jointed_double(&[0.0, 300.0, 600.0, 640.0, 700.0, 1100.0], &[2]);
+    draw_xo(&mut a, 500.0, 2.0, 580.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mut w = world();
+    let [west, switch, joint, east] = [-240.0, 0.0, 40.0, 600.0].map(|x| node(&mut w, x, 0.0, 0));
+    edge(&mut w, west, switch, &[], 0).unwrap();
+    single(&mut w, switch, joint, &[], 0).unwrap();
+    edge(&mut w, joint, east, &[], 0).unwrap();
+    for (net, kinds) in [
+        (&a.w.net, &[("OOB|BW", false), ("OOB|BWX", true), ("OOB|BWXO", true)][..]),
+        (&w.net, &[("OXO|WXO", true)]),
+    ] {
+        let runs = runs_as_kinds(net);
+        for (run, holds) in kinds {
+            assert_eq!(runs.get(*run), Some(holds), "{run} in {:?}", runs.keys().collect::<Vec<_>>());
+        }
+    }
+}
+
+/// T-8370: a trip closes with its run standing as it set out. So does a loop line whose trains leave their first stop against the
+/// track's way, over both-ways track and only then a crossover, and a circle from a stop only drawn on built both-ways track,
+/// that comes round to it off a single.
+fn a_lap_closes_as_it_set_out() {
+    use crate::track::net::{LapMode, Tracks};
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    let mut a = jointed_double(&[0.0, 600.0, 900.0, 4000.0], &[1]);
+    let stops = [station(&mut a, 300.0, "S"), station(&mut a, 3000.0, "E")];
+    draw_xo(&mut a, 930.0, 2.0, 1010.0, -2.0);
+    draw_xo(&mut a, 2700.0, -2.0, 2600.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[stops[0], stops[1], stops[0]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let path = net.line_path(l);
+    let single = path.iter().position(|&p| net.crossover(path_edge(p)).is_some());
+    assert!(wrong_way(net, path[0]) && net.track_of(path[1]).is_some() && single > Some(1), "premise");
+    assert!(net.check_line(l).is_ok() && a.line_running(l), "{}", a.line_issue(l));
+
+    let (mut w, n, e) = crate::track::tests::triangle_ab(Tracks::new(2));
+    for node in [n[0], n[1]] {
+        w.apply(crate::track::world::Op::Station { node, data: None }).unwrap();
+    }
+    let mut a = TrackApi::of_world(w);
+    assert_eq!(a.set_tracks_way(&[e[0], e[0]], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    let drawn = station(&mut a, 1500.0, "Drawn");
+    assert!(!a.w.net.station_built(drawn) && a.w.net.edge_built[e[0] as usize], "premise");
+    for lap in [[drawn, n[2], drawn], [n[2], drawn, n[2]]] {
+        let c = CycleRuns {
+            runs: [&lap, &[]], vias: [&[], &[]], one_way: true, tram: false, motion: Default::default(), line: None,
+            turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Circle, no_partway: false,
+            is_exact: false, view: crate::track::net::View::Planned, own: [&[], &[]],
+        };
+        let lap = a.w.net.route_cycle(&c).map(|c| c.runs[0].clone());
+        assert!(lap.is_some_and(|lap| a.w.net.lap_holds(&lap)), "from {}", a.w.net.station_name(c.runs[0][0]));
+    }
+}
+
+/// The router and the line check agree on trips between two stops, closing included: whatever the router finds holds, and where
+/// a trip that turns only at the two stops holds, the router finds one.
+fn the_router_and_the_line_check_agree() {
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    let (mut found, mut none) = (0, 0);
+    for both_ways in [&[][..], &[0], &[4], &[0, 1], &[3, 4], &[0, 1, 3], &[1, 2, 3], &[0, 1, 2, 3, 4]] {
+        for crossovers in [&[][..], &[(200.0, -2.0)], &[(200.0, 2.0)], &[(500.0, 2.0)], &[(500.0, -2.0)], &[(200.0, -2.0), (500.0, 2.0)]] {
+            for built in [true, false] {
+                let mut a = jointed_double(&[0.0, 300.0, 350.0, 450.0, 480.0, 1000.0], both_ways);
+                station(&mut a, 680.0, "Q");
+                if built {
+                    station(&mut a, 100.0, "P");
+                }
+                for &(x, y) in crossovers {
+                    draw_xo(&mut a, x, y, x + 60.0, -y);
+                }
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+                let p = if built { node_near(&a, 100.0) } else { station(&mut a, 100.0, "P") };
+                let stops = [p, node_near(&a, 680.0)];
+                let what = format!("both ways {both_ways:?}, crossovers {crossovers:?}, P built {built}");
+                let trip = cycle(&a, &stops);
+                assert!(trip.as_ref().is_none_or(|c| a.w.net.lap_holds(&c.runs.concat())), "{what}");
+                let held = trips(&a.w.net, stops).any(|lap| a.w.net.lap_holds(&lap));
+                assert_eq!(trip.is_some(), held, "{what}: the router finds a trip, and the check holds one");
+                if trip.is_some() {
+                    let l = a.new_line_id();
+                    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{what}: {}", a.issues());
+                    assert!(a.w.net.check_line(l).is_ok() && !a.line_broken(l), "{what}");
+                }
+                *if trip.is_some() { &mut found } else { &mut none } += 1;
+            }
+        }
+    }
+    assert!(found > 0 && none > 0, "premise: {found} {none}");
+}
+
+/// Every round trip by the steps of trains that turn at `stops` alone and run on no entry twice.
+fn trips(net: &Network, stops: [u32; 2]) -> impl Iterator<Item = Vec<PathEntry>> + '_ {
+    let ends = move |p: PathEntry| net.path_nodes(p).1;
+    let on = move |p: PathEntry| {
+        let steps = net.moves_from(p).chain(net.turns_from(p)).map(|x| x.0).chain(net.stub_from(p));
+        let mut on: Vec<PathEntry> = steps.filter(|&q| !net.turns_back(p, q) || stops.contains(&ends(p))).collect();
+        on.sort_unstable();
+        on.dedup();
+        on
+    };
+    let mut open: Vec<Vec<PathEntry>> = net.cycle_starts(stops[0]).into_iter().map(|p| vec![p]).collect();
+    std::iter::from_fn(move || loop {
+        let path = open.pop()?;
+        let next = on(path[path.len() - 1]);
+        open.extend(next.iter().filter(|q| !path.contains(q)).map(|&q| [&path[..], &[q]].concat()));
+        if next.contains(&path[0]) && ends(path[path.len() - 1]) == stops[0] && path.iter().any(|&p| ends(p) == stops[1]) {
+            return Some(path);
+        }
+    })
 }

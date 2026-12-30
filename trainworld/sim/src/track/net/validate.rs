@@ -681,7 +681,7 @@ impl Network {
     pub fn path_runs(&self, path: &[PathEntry]) -> bool {
         path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some() && !self.edge_busway(path_edge(p)))
             && (1..path.len()).all(|k| self.steps_on_at(path, k))
-            && self.ways_hold(path.iter().copied())
+            && self.ways_hold(path)
     }
 
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
@@ -705,13 +705,6 @@ impl Network {
         }
         if !self.path_runs(path) {
             return Err(Issue::LinePath { line: l });
-        }
-        if stops_closed(stops) {
-            let ok = path.iter().position(|&p| self.track_of(p).is_some())
-                .is_some_and(|i| self.ways_hold(path[i..].iter().chain(&path[..=i]).copied()));
-            if !ok {
-                return Err(Issue::LinePath { line: l });
-            }
         }
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
@@ -750,7 +743,8 @@ impl Network {
         let e = self.shunt_m(&own);
         let (nodes, at) = self.check_run(l, &fwd.nodes, &stands, path, rules, tram, e)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
-        if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
+        let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
+        if circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
         }
         // the return run goes round one-way track when the path back is against it (T-3094), and each
@@ -786,6 +780,10 @@ impl Network {
             let return_path = back.as_ref().map_or(&[][..], |(k, _)| k.path.as_slice());
             if let Some((run, _)) = self.line_gap(runs, path, return_path) {
                 return Err(if closed && run == 1 { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
+            }
+            // (each way round a circle is a lap of its own)
+            if !if circle { self.lap_holds(path) && self.lap_holds(return_path) } else { self.lap_holds(&[path, return_path].concat()) } {
+                return Err(Issue::LinePath { line: l });
             }
         }
         Ok(nodes)

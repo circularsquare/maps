@@ -56,8 +56,7 @@ impl Network {
     /// Shared by the cycle router (`Pass::next`) and the reach tool (`reach_from`).
     pub(in crate::track) fn train_steps(&self, cache: &mut StepCache, st: PathEntry, rules: StepRules<'_>, mut emit: impl FnMut(Step)) {
         let exit_over = |q, legs: &[PathEntry]| {
-            let ways = || Way::ALL.map(|way| self.way_along(way, st, legs.iter().copied()));
-            (!rules.far.barred(self, q) && self.entry_d(q).is_some()).then(|| (q, self.entry_time(q), ways()))
+            (!rules.far.barred(self, q) && self.entry_d(q).is_some()).then(|| (q, self.entry_time(q), self.ways_along(st, legs.iter().copied())))
         };
         let exit = |q| exit_over(q, &[q]);
         let mut offer = |&(q, time_s, ways): &Exit, kind, past: bool| {

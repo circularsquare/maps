@@ -1122,9 +1122,11 @@ impl<'a> Pass<'a> {
         };
         // Where a run turns past its first stop, its trains stand there again on the way back (`own_platform_again`).
         let stands_again = !self.circle && !self.c.is_exact;
-        for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
+        // (the trip closes on its first entry with its run standing as it set out, so each way it may stand is a start)
+        let starts: Vec<(PathEntry, Way)> = starts.iter().filter(|p| !self.barred(**p)).flat_map(|&p| net.ways_out(p).map(move |way| (p, way))).collect();
+        for (start, &(p, way)) in starts.iter().enumerate() {
             let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
-            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend, bare: None, way: net.way_from_stop(p), from_shunt: false };
+            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend, bare: None, way, from_shunt: false };
             let cost = net.entry_time(p);
             let past = net.waits_on(self.c.line_view(), p);
             met_blueprint |= past;
@@ -1217,7 +1219,7 @@ impl<'a> Pass<'a> {
                 }
                 // (an entry crossing behind a stop's platform to turn into it reverses there, and sets out anew)
                 if !at_stop && !self.circle && may_turn && st.way.single().is_some() {
-                    steps.extend(self.into_cands(parts, st.p, ku, off).into_iter().map(|(q, s, c)| (ku + 1, over(q, net.way_from_stop(q), Leaves::Back, net.entry_time(q), s, c))));
+                    steps.extend(self.into_cands(parts, st.p, ku, off).into_iter().map(|(q, s, c)| (ku + 1, over(q, net.way_turned(q), Leaves::Back, net.entry_time(q), s, c))));
                 }
             }
             drop(successors);
@@ -1273,7 +1275,7 @@ impl<'a> Pass<'a> {
                 if close && k2 > ku {
                     // (closing onto the entry it left on, already run; a circle carries straight on)
                     let c2 = c2 - net.entry_time(q) + self.c.turn_s.of(st.lend.close(rev));
-                    if q != starts[st.start] || way != net.way_from_stop(q) || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
+                    if (q, way) != starts[st.start] || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
                         continue;
                     }
                     #[cfg(test)]
@@ -1287,7 +1289,7 @@ impl<'a> Pass<'a> {
                         // (a route that lays crossovers is checked once they are laid)
                         let laid = lays || !self.fixed.is_empty();
                         #[cfg(test)]
-                        assert!(laid || self.route_to(&labels, i).is_none_or(|route| net.ways_hold(route.iter().map(|st| st.p))), "line {:?} takes a way its check refuses", self.c.line);
+                        assert!(laid || self.route_to(&labels, i).is_none_or(|route| net.lap_holds(&route.iter().map(|st| st.p).collect::<Vec<_>>())), "line {:?} takes a way its check refuses", self.c.line);
                         if laid || self.passes_vias(&labels, i) {
                             best = Some((rank, i, cand));
                         } else {
@@ -1333,7 +1335,7 @@ impl<'a> Pass<'a> {
             let (settled, stopped, proposals, most) = counts.get();
             counts.set((settled + self.settled, stopped + usize::from(self.stopped()), proposals, most.max(self.labelled)));
         });
-        self.turns = propose::turns_on(&labels, &dropped, best.as_ref().map(|&(_, i, last)| (i, last.map(|c| (c.0, starts[labels[i].st.start])))));
+        self.turns = propose::turns_on(&labels, &dropped, best.as_ref().map(|&(_, i, last)| (i, last.map(|c| (c.0, starts[labels[i].st.start].0)))));
         let ((past, cost, ..), i, last) = best?;
         let path = self.route_to(&labels, i)?;
         let steps = std::iter::successors(Some(i), |&j| labels[j].prev);
@@ -1897,7 +1899,7 @@ impl Network {
 
     /// The entries a cycle may leave its first stop `n` on: every track leaving it by a port or, at an anchor, both ways
     /// along its piece, and every stub turn's first leg turning there.
-    fn cycle_starts(&self, n: u32) -> Vec<PathEntry> {
+    pub(crate) fn cycle_starts(&self, n: u32) -> Vec<PathEntry> {
         let mut out: Vec<PathEntry> = match self.cut_at(n) {
             Some((e, k)) => self.piece_tracks(e).flat_map(|t| (0..2).map(move |dir| (t, dir))).map(|(t, dir)| with_part(self.track_entry(t, dir), if dir == 0 { k + 1 } else { k })).filter(|&p| self.track_of(p).is_some()).flat_map(|p| self.windows_ahead(p)).collect(),
             None => self.node_ports[n as usize].ends().iter().flat_map(|&c| self.port_entries(c)).flat_map(|p| self.windows_ahead(p)).collect(),

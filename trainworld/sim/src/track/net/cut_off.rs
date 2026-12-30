@@ -18,14 +18,14 @@ impl At {
         At { p, from_shunt: false, stands: false, way }
     }
 
-    /// Standing at a stop, arrived on `p`.
-    pub fn stop(net: &Network, p: PathEntry) -> At {
-        At { stands: true, ..At::on(p, net.way_at_stop(p)) }
+    /// Standing at a stop, arrived on `p`, however its run may stand.
+    pub fn stops(net: &Network, p: PathEntry) -> impl Iterator<Item = At> {
+        net.ways_at(p).map(move |way| At { stands: true, ..At::on(p, way) })
     }
 
-    /// Setting out on `p` from a stop.
-    pub fn out(net: &Network, p: PathEntry) -> At {
-        At::on(p, net.way_from_stop(p))
+    /// Setting out on `p` after a turn.
+    pub fn turned(net: &Network, p: PathEntry) -> At {
+        At::on(p, net.way_turned(p))
     }
 }
 
@@ -93,9 +93,8 @@ impl<'a> Pass<'a> {
             let (mut leads, mut dead): (HashSet<At>, HashSet<At>) = Default::default();
             let mut on = HashSet::new();
             for &a in &stopping {
-                let start = At::stop(net, a);
-                let mut from: HashMap<At, Option<At>> = HashMap::from([(start, None)]);
-                let mut open = BinaryHeap::from([std::cmp::Reverse((far(a), start))]);
+                let mut from: HashMap<At, Option<At>> = At::stops(net, a).map(|at| (at, None)).collect();
+                let mut open: BinaryHeap<_> = from.keys().map(|&at| std::cmp::Reverse((far(a), at))).collect();
                 let mut hit = None;
                 while let Some(std::cmp::Reverse((_, at))) = open.pop() {
                     let At { p, stands, .. } = at;
@@ -225,7 +224,7 @@ impl<'a> Pass<'a> {
         };
         let nearest = |stops: &mut Vec<Round>| stops.sort_by_key(|&(At { p, .. }, been)| (self.away(trip, p, been).to_bits(), p));
         let into: Vec<PathEntry> = trip.here.iter().flat_map(|s| self.into_node(s.node)).collect();
-        let mut standing: Vec<Round> = into.iter().filter(|&&p| self.stands_at(trip.here, p)).map(|&p| (At::stop(self.net, p), self.stands_at(trip.there, p))).collect();
+        let mut standing: Vec<Round> = into.iter().filter(|&&p| self.stands_at(trip.here, p)).flat_map(|&p| At::stops(self.net, p).map(move |at| (at, self.stands_at(trip.there, p)))).collect();
         nearest(&mut standing);
         if standing.into_iter().any(&mut round_from) {
             return true;
@@ -246,7 +245,7 @@ impl<'a> Pass<'a> {
     fn crossed_in(&self, parts: &mut Successors, trip: &Asked, p: PathEntry, off: &Candidates) -> (Vec<Round>, Vec<At>) {
         let n = self.net.path_nodes(p).1;
         let mut leaves = |stops: &[Stand]| -> Vec<At> {
-            stops.iter().filter(|s| s.node == n).flat_map(|s| self.crossing_in(parts, p, s, off)).map(|x| At::out(self.net, x.0)).collect()
+            stops.iter().filter(|s| s.node == n).flat_map(|s| self.crossing_in(parts, p, s, off)).map(|x| At::turned(self.net, x.0)).collect()
         };
         let (here, there) = (leaves(trip.here), leaves(trip.there));
         (here.into_iter().map(|at| (at, there.contains(&at))).collect(), there)

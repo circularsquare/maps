@@ -10,7 +10,7 @@
 //! A single that joins the track on the way (a crossover or a branch) is passed straight ahead, and the walk past it
 //! ends `THROAT_MAX_M` from X too. So the steps of two turns can join into a run against the track's way from one crossover
 //! to another with no turn in it: the table holds steps, and which of them a train may run on from each other is the rule
-//! of `way_along`. What is unbuilt never ends a walk, which only marks it.
+//! of `ways_along`. What is unbuilt never ends a walk, which only marks it.
 //! A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
@@ -116,10 +116,26 @@ impl Way {
         (self != Way::Crossed).then_some(Way::Over)
     }
 
-    /// Against its track's way.
-    pub fn against(self) -> Way {
-        if matches!(self, Way::Over | Way::Crossed) { Way::Crossed } else { Way::Owes }
+    fn onto(self, ground: Ground) -> Option<Way> {
+        match ground {
+            Ground::Against => Some(if matches!(self, Way::Over | Way::Crossed) { Way::Crossed } else { Way::Owes }),
+            Ground::Single => self.single(),
+            Ground::BothWays => Some(self),
+            Ground::Own => self.clear(),
+        }
     }
+}
+
+/// What a track entry is to a train's run.
+#[derive(Clone, Copy)]
+enum Ground {
+    Against,
+    /// The one track in use there.
+    Single,
+    /// Both-ways track beside other track.
+    BothWays,
+    /// One-way track beside other track, its way.
+    Own,
 }
 
 /// A stub walk about to run entry `p`, `m` metres from X.
@@ -589,53 +605,79 @@ impl Network {
         walks
     }
 
-    /// How the train's run stands once it goes onto entry `q`; None where it may not.
-    pub(in crate::track) fn way_onto(&self, way: Way, q: PathEntry) -> Option<Way> {
-        if self.stubs.legs.is_empty() {
-            // (no train runs against a track's way anywhere)
-            return Some(Way::Own);
-        }
-        if self.track_of(q).is_none() {
-            return Some(way.against());
-        }
+    /// What entry `q` is to a train's run.
+    fn ground(&self, q: PathEntry) -> Ground {
         let e = path_edge(q);
         let mut slots = self.line_slots(e, false);
-        if slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(q)) {
-            return way.single();
+        if self.track_of(q).is_none() {
+            Ground::Against
+        } else if slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(q)) {
+            Ground::Single
+        } else if self.track_of(flip(q)).is_some() {
+            Ground::BothWays
+        } else {
+            Ground::Own
         }
-        if self.track_of(flip(q)).is_some() { Some(way) } else { way.clear() }
+    }
+
+    /// How the train's run stands once it goes onto entry `q`; None where it may not.
+    pub(in crate::track) fn way_onto(&self, way: Way, q: PathEntry) -> Option<Way> {
+        way.onto(self.ground(q))
+    }
+
+    /// `way_onto` for a train that just turned.
+    pub(in crate::track) fn way_turned(&self, q: PathEntry) -> Way {
+        self.way_onto(Way::Own, q).expect("free to run on any track")
     }
 
     /// The rule for running against a track's way: from where a train last turned, came through a station or ran its own
     /// one-way track, up to where it next does, a stretch that runs against a track's way has a single at exactly one end.
-    /// How the run of a train on entry `p` stands once it has run on over `path`; None where it breaks the rule.
-    pub(in crate::track) fn way_along(&self, way: Way, p: PathEntry, path: impl IntoIterator<Item = PathEntry>) -> Option<Way> {
-        let on = path.into_iter().try_fold((way, p), |(way, p), q| {
-            let way = if self.turns_back(p, q) || self.at_station(p) { way.clear()? } else { way };
-            Some((self.way_onto(way, q)?, q))
+    /// For each way (as `Way::ALL`) the run of a train on entry `p` may stand, how it stands once it has run on over `path`;
+    /// None where that breaks the rule.
+    pub(in crate::track) fn ways_along(&self, p: PathEntry, path: impl IntoIterator<Item = PathEntry>) -> [Option<Way>; Way::ALL.len()] {
+        let on = path.into_iter().fold((Way::ALL.map(Some), p), |(ways, p), q| {
+            let (anew, ground) = (self.turns_back(p, q) || self.at_station(p), self.ground(q));
+            (ways.map(|way| if anew { way?.clear() } else { way }?.onto(ground)), q)
         });
-        on.map(|x| x.0)
+        on.0
     }
 
-    /// How the run of a train that sets out on `p` from a stop or a turn stands.
-    pub(in crate::track) fn way_from_stop(&self, p: PathEntry) -> Way {
-        self.way_onto(Way::Own, p).expect("free to run on any track")
+    /// Every way the run of a train on entry `p` may stand.
+    pub(in crate::track) fn ways_on(&self, p: PathEntry) -> impl Iterator<Item = Way> {
+        let ground = self.ground(p);
+        Way::ALL.into_iter().filter(move |&way| way.onto(ground) == Some(way))
     }
 
-    /// How the run of a train that stands at a stop, arrived on `p`, is taken to stand: it only turns there or runs through.
-    pub(in crate::track) fn way_at_stop(&self, p: PathEntry) -> Way {
-        if self.track_of(p).is_none() { Way::Crossed } else { self.way_from_stop(p) }
+    /// `ways_on` for a train setting out on `p` from a stop. A station only drawn on built track starts no run anew.
+    pub(in crate::track) fn ways_out(&self, p: PathEntry) -> impl Iterator<Item = Way> {
+        let n = self.path_nodes(p).0;
+        let anew = if self.station_built(n) || !self.entry_built(p) { self.way_onto(Way::Own, p) } else { None };
+        self.ways_on(p).filter(move |&way| anew.is_none_or(|x| x == way))
     }
 
-    /// Whether a train may run the whole of `path` by the rule of `way_along`.
-    pub(crate) fn ways_hold(&self, path: impl Iterator<Item = PathEntry> + Clone) -> bool {
+    /// `ways_on` for a train standing at a stop, arrived on `p`: just one where any would start anew there.
+    pub(in crate::track) fn ways_at(&self, p: PathEntry) -> impl Iterator<Item = Way> {
+        let anew = self.at_station(p);
+        self.ways_on(p).filter(move |way| !anew || way.clear().is_some()).take(if anew { 1 } else { Way::ALL.len() })
+    }
+
+    /// Whether a train that sets out on the first entry of `path` may run it all by the rule of `ways_along`.
+    pub(crate) fn ways_hold(&self, path: &[PathEntry]) -> bool {
+        let Some((&first, on)) = path.split_first() else { return true };
         // Only a leg against its track's way can break it.
-        if path.clone().all(|p| self.track_of(p).is_some()) {
-            return true;
+        path.iter().all(|&p| self.track_of(p).is_some()) || {
+            let (ends, stops) = (self.ways_along(first, on.iter().copied()), self.at_station(path[path.len() - 1]));
+            self.ways_out(first).any(|way| ends[way as usize].is_some_and(|end| !stops || end.clear().is_some()))
         }
-        let mut path = path;
-        let Some(first) = path.next() else { return true };
-        self.way_along(self.way_from_stop(first), first, path).is_some_and(|way| way != Way::Owes)
+    }
+
+    /// Whether trains may run `lap` round and round by the rule of `ways_along`: they come round standing as they set out.
+    pub(crate) fn lap_holds(&self, lap: &[PathEntry]) -> bool {
+        let Some((&first, on)) = lap.split_first() else { return true };
+        lap.iter().all(|&p| self.track_of(p).is_some()) || {
+            let round = self.ways_along(first, on.iter().copied().chain([first]));
+            self.ways_on(first).any(|way| round[way as usize] == Some(way))
+        }
     }
 
     /// The track path entry `p` runs on: its own (`track_of`), or where it is a stub turn's wrong-way leg, that leg's.
