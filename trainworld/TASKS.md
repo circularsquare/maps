@@ -319,7 +319,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:a last narrow review and a look, then the sim round after stack104} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:its look, then the sim round after T-7193} Planned moves of track draw lines and stations there too
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
-- T-8366 [P4] {L:track-rework} {waits:being built by cloud builder B} Waypoints stay put when their track is reshaped
+- T-8366 [P4] {L:track-rework} {waits:the track lead's call on how a waiting move holds a waypoint, then T-8183 on master} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8370 [P1] {L:track-rework} {after:T-7911} {waits:its count on the held saves, then the track lead's word on one shape} Trains backing out of a platform run over crossovers
@@ -419,7 +419,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} {waits:its last comparison on player-big} Hovering a new piece no longer walks the whole network
+- T-8398 [P3] {L:edit-speed} {waits:the Speed view keeps its riders, then the comparison once more} Hovering a new piece no longer walks the whole network (taking, 2026-12-30, agent t8398)
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
@@ -428,7 +428,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
-- T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line
+- T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line (taking, 2026-12-30, agent t8400)
   - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
   - Goal: Both checks stay silent after adding lines and trains
 - T-8402 [P3] {L:cleanup} {waits:reviewed and mended, in the next sim round} Every demand rule's named test fails when it is broken
