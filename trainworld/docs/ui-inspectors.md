@@ -903,7 +903,10 @@ instead.
     right with north up (west up where the track runs more north-south, by the nearest compass word), a stroke per built track in
     red where trains head right (east or north), blue the other way, grey with both arrows for two-way, each track's stopping lines
     as bullets at its right end. Blueprint platforms and track use the same shapes in pale blue, with arrowheads showing direction.
-    A complex that is just a station and its twin shows the picture under a "Platforms" heading.
+    In complex view each station's picture is under its row, and a click in it doesn't open the station. Stations that share one
+    (a station and its twin) show it once, under the station the panel is for or else the first; ports and busways have none.
+    `stationPicture.ts` holds the open pictures by station; an edit's answer brings the one the pointer was last in, and the
+    others are read again after it.
   - **Its tracks**: a mouse click selects the track. Both strokes of a passing loop select the same single track. On other tracks,
     tap a stroke on a phone to open the directions box. With a mouse, right-click to flip, Shift-click to switch between one-way
     and two-way, or Alt-click (Option-click on Mac) to restore automatic direction where available. If a track runs both ways until

@@ -117,7 +117,7 @@ fn t6566_island_on_built_double_holds_until_construct() {
             assert_eq!(a.w.net.stored_spread(m), old);
             assert_rails_kept("piece built alone", &a.w.net, &rails, 1.0);
         }
-        let planned = a.w.net.station_spread_as(m, true).unwrap();
+        let planned = if build_piece { a.w.net.planned_spread(m).1 } else { a.w.net.station_spread(m) }.unwrap();
         assert_ne!(planned, old);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert_eq!(a.w.net.stored_spread(m), planned);
@@ -4569,8 +4569,7 @@ fn t7261_inside_track_curve_is_refused() {
     assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 80.0 * kb, 120.0 * kb, 0.0], &[80.0 * kb, 0.0, 25.0, 0.0], 2, false), 0, "{}", b.issues());
 }
 
-#[test]
-fn t7261_construct_refuses_a_tight_blueprint() {
+fn tight_blueprint() -> (TrackApi, u32) {
     let (mut a, e, j, _st, len, _keys) = quad_end(TEMPLATE_SIDE);
     let (x, y) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
     let k = a.w.net.k_at(y);
@@ -4583,6 +4582,12 @@ fn t7261_construct_refuses_a_tight_blueprint() {
     assert!(a.w.sketch(op, false).is_ok());
     assert_eq!(a.w.net.built_tracks(tight), 0);
 
+    (a, tight)
+}
+
+#[test]
+fn t7261_construct_refuses_a_tight_blueprint() {
+    let (mut a, tight) = tight_blueprint();
     let before_save = a.save();
     assert_ne!(a.construct(&[tight], &[]), 0, "construct must refuse tight blueprint");
     assert!(a.issue_kinds().contains("Geom:RadiusTooSmall"), "{}", a.issue_kinds());
@@ -4592,6 +4597,19 @@ fn t7261_construct_refuses_a_tight_blueprint() {
 
     // An unrelated edit beside it is still accepted.
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 300.0, 0.0, 0.0, 0.0, 400.0, 300.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+
+    let with_bus = || {
+        let (mut a, _) = tight_blueprint();
+        crate::track::wasm::test_util::planned_brt(&mut a);
+        a
+    };
+    let before = with_bus().save();
+    let mut price = with_bus();
+    assert!(price.blueprint_quote().len() > 1);
+    let mut build = with_bus();
+    assert_ne!(build.construct_all(), 0);
+    assert!(build.issue_kinds().contains("Geom:RadiusTooSmall"), "{}", build.issue_kinds());
+    assert_eq!((price.save() == before, build.save() == before), (true, true), "refused price and Construct all");
 }
 
 /// T-8103: a crossover cuts the piece it is on twice, and the curve past it was too tight before.

@@ -175,12 +175,13 @@ export function sprite(look: Look | Mood, c = document.createElement("canvas"), 
   g.lineCap = "round";
   g.lineJoin = "round";
   const h = hair ? HAIR[l.tint % HAIR.length] : null;
-  // Only the shop pairs hair with hats drawn for bare heads.
-  const clipHair = h && acc && hats.some(hat => hat.id === acc && !hat.hair);
-  if (clipHair) {
+  const hat = h && acc && hats.find(hat => hat.id === acc);
+  if (hat) {
+    // Keep the top of the clip hidden inside the headband or brim.
+    const top = my - (hat.hair ? 22 : 14);
     g.save();
     g.beginPath();
-    g.rect(0, my - 12, SPRITE, SPRITE);
+    g.roundRect(mx - 28, top, 56, SPRITE, 16);
     g.clip();
   }
   if (h && hair === "long") drawLongBack(g, mx, my, h);
@@ -194,7 +195,7 @@ export function sprite(look: Look | Mood, c = document.createElement("canvas"), 
   g.strokeStyle = edge;
   g.stroke();
   if (h) { if (hair === "wavy") drawWavyFringe(g, mx, my, h); else drawFringe(g, mx, my, h, hair === "long"); }
-  if (clipHair) g.restore();
+  if (hat) g.restore();
   g.fillStyle = ink;
   g.strokeStyle = ink;
   g.lineWidth = 3;

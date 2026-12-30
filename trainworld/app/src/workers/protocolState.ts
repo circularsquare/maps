@@ -34,7 +34,7 @@ export interface MoneyState {
   /** T-5494: the worker's count of its own inputs to the money figures (`WorkedFigures.inputs`) */
   inputs?: number;
   /** T-3707: played in a page that is not the published game, or with a mod (`SaveHeader.modded`): never ranks */
-  modded?: boolean;
+  modded?: string[];
   /** T-4617: a sandbox's border multipliers (`SaveHeader.borders`), absent for none */
   borders?: Record<string, number>;
   /** T-3734: the game this money is (the worker's load count, `loaded`'s `game`). A load sends the new game's money
@@ -623,6 +623,8 @@ export interface ClockState {
   checkRows?: { edges: ClockEdge[]; nodes: ClockNode[]; lines: ClockLine[] };
   /** the clock worker only (T-4291): the number of the rows read its edges, nodes and lines are (workers/rowLog.ts) */
   rowsRead?: number;
+  /** Worker only. A network with the previous trains leaves their changes pending for the next post. */
+  trainsKept?: boolean;
   /** T-4149: what the edits since the last state posted touched, the one list a reader patches by: the ids of the edges,
    * nodes and lines whose rows changed or are gone, the lines whose drawn run samples or bends differ from the last network
    * posted's (`paths`), and those whose phase tables may (`phases`). `all`: everything may have changed, the state or its

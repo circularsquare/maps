@@ -294,7 +294,7 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
 impl TrackApi {
     /// Even one piece or station can put a line into service. A refused edit has no price.
     pub fn construct_cost(&mut self, edges: &[u32], stations: &[u32]) -> Option<f64> {
-        self.pay_owed();
+        if !self.begin_quote() { return None; }
         let ops = self.construct_ops(edges, stations, &[]);
         self.construct_quote(ops, None).map(|(r, buy)| r.charge + fleet_price(buy))
     }
@@ -304,7 +304,7 @@ impl TrackApi {
     }
     /// Infrastructure and fleet, US$M. Even a running line can have construction pending.
     pub fn line_costs(&mut self, line: u32) -> Vec<f64> {
-        self.pay_owed();
+        if !self.begin_quote() { return vec![0.0; 2]; }
         let Some((edges, stops, buses)) = self.line_parts(line) else { return vec![0.0; 2] };
         let ops = self.construct_ops(&edges, &stops, &buses);
         self.construct_quote(ops, None).map_or_else(|| vec![0.0; 2], |(r, buy)| vec![r.charge, fleet_price(buy)])
@@ -468,7 +468,7 @@ impl TrackApi {
     /// US$M left unbuilt, then Construct all's seven-number rows including new cars.
     pub fn blueprint_quote(&mut self) -> Vec<f64> {
         // (T-4272: the trains owed services need are bought first, as on the whole path, so the quote prices only its own)
-        self.pay_owed();
+        if !self.begin_quote() { return vec![]; }
         let ops = self.construct_all_ops();
         if ops.is_empty() { return vec![self.kept_unbuilt()]; }
         let net = &self.w.net;
@@ -479,6 +479,7 @@ impl TrackApi {
         }).collect();
         let mut bill = ConstructionBill::new(moves, ferries);
         let Some((r, buy)) = self.construct_quote(ops, Some(&mut bill)) else {
+            if self.w.net.hover.called_off() { return vec![]; }
             // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
             // to show, and a row keeps Construct pressable so the refusal reaches the player)
             let mut rows = self.w.net.blueprint_cost_items();
@@ -512,6 +513,11 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    pub(super) fn begin_quote(&mut self) -> bool {
+        crate::track::hover::without_sign(self, |a| &a.w.net.hover, Self::pay_owed);
+        !self.w.net.hover.called_off()
+    }
+
     fn line_type_op(&self, id: u32, code: u8) -> Result<Op, Issue> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(Issue::NoSuchLine { line: id }) };
         let pick = TrainType::PICKS.into_iter().find(|&t| t as u8 == code);

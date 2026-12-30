@@ -422,7 +422,15 @@ export type GameMode = "normal" | "sandbox";
 /** How a new game starts (T-728): its mode, its start zone (none for the world map), and for a
  * sandbox the start zone's real network as save bytes (T-731). */
 /** `rightHand` defaults to true for empty starts. Real networks carry their side in the save. */
-export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; names?: RealNames; rightHand?: boolean }
+export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; names?: RealNames; rightHand?: boolean; mod?: import("../game/modSettings").ModSettings }
+
+export function newGameHeader(spec?: NewGameSpec) {
+  return {
+    mode: spec?.mode ?? "normal", start: spec?.start, opened: spec?.start ? [spec.start] : [],
+    demandFine: undefined, demandBuilt: undefined, demandCosts: undefined,
+    newHeadway: spec?.mod?.newHeadway, modded: spec?.mod ? [spec.mod.name] : undefined,
+  } satisfies Partial<SaveHeader>;
+}
 
 export interface RealNames {
   stations: [old: string, xMm: number, yMm: number, name: string][];

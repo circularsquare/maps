@@ -6,12 +6,15 @@
 // Main thread, from the rows' bundle and slot (T-3949) and the drawn geometry, so a hover and a click agree.
 
 import type { TrackEdge, WorldView } from "../game/types";
+import { OCTUPLE } from "../game/placeFeats";
+import { TRACK_SPACING_MAX } from "../game/ui";
 import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
 import { plannedRails } from "./movePlan";
-import { nearestPoint, slotLines } from "./trackStrokes";
+import { HALF_GAP_M, nearestPoint, offsetsOf, slotLines } from "./trackStrokes";
+import { runTracks } from "./runRows";
 import { hidden } from "./visibility";
 
 export type TrackAsk = "whole" | "piece";
@@ -22,17 +25,20 @@ const LEVEL_WITH_M = 15;
 
 /** Each bundle's live pieces and the pieces in a bundle by id, kept per world state (the hover asks on every
  * pointer move). */
-let members: { w: WorldView | null; by: Map<number, TrackEdge[]>; ids: Map<number, TrackEdge> } = { w: null, by: new Map(), ids: new Map() };
+let members = { w: null as WorldView | null, by: new Map<number, TrackEdge[]>(), ids: new Map<number, TrackEdge>(), wide: [] as TrackEdge[] };
 function bundled(w: WorldView) {
   if (members.w === w) return members;
-  const by = new Map<number, TrackEdge[]>(), ids = new Map<number, TrackEdge>();
+  const by = new Map<number, TrackEdge[]>(), ids = new Map<number, TrackEdge>(), wide: TrackEdge[] = [];
   for (const e of w.edges) {
-    if (!e.bundle) continue;
+    if (!e.bundle) {
+      if (e.built && e.tracks >= OCTUPLE) wide.push(e);
+      continue;
+    }
     ids.set(e.id, e);
     const l = by.get(e.bundle);
     l ? l.push(e) : by.set(e.bundle, [e]);
   }
-  return (members = { w, by, ids });
+  return (members = { w, by, ids, wide });
 }
 
 /** The middle of polyline `pts` by length, local units. */
@@ -49,6 +55,78 @@ function middle(pts: Float32Array): [number, number] {
     s += d;
   }
   return [pts[0], pts[1]];
+}
+
+function beside(pieces: TrackEdge[], pts: ReadonlyMap<number, Float32Array>, e: TrackEdge, x: number, y: number, reach: number, interior: boolean) {
+  const best = new Map<number, { edge: number; distance: number; end: boolean }>();
+  for (const f of pieces) {
+    if (f.slot === e.slot) continue;
+    const fp = pts.get(f.id);
+    if (!fp || fp.length < 6) continue;
+    const [px, py, distance] = nearestPoint(fp, x, y), slot = f.slot ?? 0;
+    if (distance > reach || distance >= (best.get(slot)?.distance ?? Infinity)) continue;
+    const end = interior && ((px === fp[0] && py === fp[1]) || (px === fp[fp.length - 3] && py === fp[fp.length - 2]));
+    best.set(slot, { edge: f.id, distance, end });
+  }
+  const out = [e.id];
+  for (const b of best.values()) if (!b.end) out.push(b.edge);
+  return out;
+}
+
+export function usedAcross(w: WorldView, running: ReadonlyMap<string, unknown>, pts = live.overlay?.renderer.net?.edgePts): boolean {
+  if (!pts || !running.size) return false;
+  const used = (e: TrackEdge) => {
+    const slots = new Set<number>();
+    for (const id of e.lines) {
+      if (!running.has(id)) continue;
+      const tracks = runTracks(w.lineStats[id].runRows)?.get(e.id);
+      if (tracks) for (const run of tracks.runs) for (let i = 0; i < run.length; i += 4) {
+        if (!e.plannedSlots?.includes(run[i])) slots.add(run[i]);
+      }
+    }
+    return slots.size;
+  };
+  const { wide, by } = bundled(w);
+  for (const e of wide) if (used(e) >= OCTUPLE) return true;
+  for (const bundle of by.values()) {
+    // Cutting a corridor into shorter pieces adds no tracks across.
+    const widths = new Map<number, number>();
+    for (const e of bundle) {
+      if (!e.built) continue;
+      const slot = e.slot ?? 0;
+      widths.set(slot, Math.max(widths.get(slot) ?? 0, e.tracks - (e.plannedSlots?.length ?? 0)));
+    }
+    const width = [...widths.values()].reduce((a, b) => a + b, 0);
+    if (width < OCTUPLE) continue;
+    const pieces = bundle.filter(e => e.built);
+    let pitch = 2 * HALF_GAP_M;
+    const counts = new Map<number, number>();
+    for (const e of pieces) {
+      const n = used(e);
+      if (n >= OCTUPLE) return true;
+      counts.set(e.id, n);
+      // A single track carries no pair of offsets from which to recover the snap spacing.
+      if (e.tracks === 1) pitch = TRACK_SPACING_MAX;
+      else {
+        const offsets = offsetsOf(e);
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < offsets.length; i += 3) {
+          lo = Math.min(lo, offsets[i]);
+          hi = Math.max(hi, offsets[i]);
+        }
+        pitch = Math.max(pitch, (hi - lo) / (e.tracks - 1));
+      }
+    }
+    for (const e of pieces) {
+      if (!counts.get(e.id)) continue;
+      const p = pts.get(e.id);
+      if (!p || p.length < 6) continue;
+      const [x, y] = middle(p);
+      const across = beside(pieces, pts, e, x, y, width * pitch * kAtY(y), true);
+      if (across.reduce((n, id) => n + counts.get(id)!, 0) >= OCTUPLE) return true;
+    }
+  }
+  return false;
 }
 
 /** Whether piece `q` carries straight on from piece `e` where `e`'s end b (`eAtB`) meets `q`'s (`qAtB`): their drawn
@@ -76,16 +154,7 @@ export function tracksAt(edge: number, at: [number, number] | null, ask: TrackAs
   // the place along the bundle: the point on the picked piece nearest the pointer
   const [x, y] = at ? nearestPoint(own, at[0], at[1]) : middle(own);
   const reach = LEVEL_WITH_M * kAtY(y);
-  const best = new Map<number, [number, number]>(); // slot -> [edge, distance]
-  for (const f of bundled(w).by.get(e.bundle) ?? []) {
-    if (f.slot === e.slot) continue;
-    const fp = pts.get(f.id);
-    if (!fp || fp.length < 6) continue;
-    const d = nearestPoint(fp, x, y)[2];
-    const was = best.get(f.slot ?? 0);
-    if (d <= reach && !(was && was[1] <= d)) best.set(f.slot ?? 0, [f.id, d]);
-  }
-  return [edge, ...[...best.values()].map((b) => b[0])];
+  return beside(bundled(w).by.get(e.bundle) ?? [], pts, e, x, y, reach, false);
 }
 
 /** `tracksAt` for a pick: only the pieces built as `edge` is, since a pick holds one kind (T-829), so the piece

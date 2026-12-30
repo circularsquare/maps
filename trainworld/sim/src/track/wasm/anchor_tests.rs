@@ -162,12 +162,13 @@ fn t4037_anchor_lifecycle() {
     assert!(line_ok(&a, l));
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(bytes(&a), start, "undone to the bit");
-    // piece's west end dragged off the line: the piece reshapes, the anchor keeps its chainage and its node goes with the track
-    let mid = a.w.net.anchor_of(m).unwrap().1;
+    // piece's west end dragged off the line: the piece reshapes, the anchor goes to the point of it nearest where it stood
+    let (was, x, y) = (a.w.net.anchor_of(m).unwrap().1, a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
     let end_a = a.w.net.edge_a[piece as usize];
     let ax = a.w.net.node_x[end_a as usize];
     assert_eq!(a.move_node(end_a, ax, 400.0), 0, "{}", a.issues());
-    assert_eq!(a.w.net.anchor_of(m).unwrap(), (piece, mid));
+    let (on, mid) = a.w.net.anchor_of(m).unwrap();
+    assert!(on == piece && (mid - a.w.net.project(piece, x, y).0).abs() < 0.001 && mid > was + 30.0, "{on}, {was} to {mid}");
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(piece), mid);
     assert!((a.w.net.node_x[m as usize] - px).hypot(a.w.net.node_y[m as usize] - py) < 0.01, "its node on the reshaped track");
     assert!(a.w.net.node_y[m as usize] > 150.0);

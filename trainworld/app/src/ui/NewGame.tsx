@@ -20,6 +20,7 @@ import realNetworks from "../game/realNetworks.json";
 import { patientFetch } from "../workers/patientFetch";
 import { startRightHand } from "../game/runningSide";
 import { homeCountry } from "../game/flags";
+import { readMod, modEntries, type ModSettings } from "../game/modSettings";
 import { composing } from "../game/keys";
 
 /** The suggested starts (T-728), easy starts (T-2690); Guangzhou for Toronto, for a start outside the West with
@@ -207,9 +208,21 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
       setHere("idle");
     }, () => { window.clearTimeout(timer); fail(); }, { timeout: LOCATE_WAIT_MS });
   };
+  const picker = useRef<HTMLInputElement>(null);
+  const [mod, setMod] = useState<ModSettings>();
+  const loadMod = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    if (!file || busy) return;
+    input.value = "";
+    setBusy(true);
+    const result = await readMod(file);
+    setBusy(false);
+    if (typeof result === "string") setError(result);
+    else { setMod(result); setError(null); }
+  };
   const go = async () => {
     if (busy) return;
-    const spec: NewGameSpec = { mode, start: startId ?? undefined };
+    const spec: NewGameSpec = { mode, mod, start: startId ?? undefined };
     if (realOffered && real) {
       setBusy(true);
       try {
@@ -282,6 +295,20 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
           </select>
         </label>
       </div>}
+      <div style={{ overflowWrap: "anywhere" }}>
+        <input hidden type="file" accept=".json,application/json" ref={picker} onChange={e => void loadMod(e.currentTarget)} />
+        <button class="btn text" disabled={busy} onClick={() => picker.current?.click()}>{t("newGame.loadMod")}</button>
+        {mod && <>
+          <button class="btn text" disabled={busy} onClick={() => { setMod(undefined); setError(null); }}>{t("newGame.removeMod")}</button>
+          <div class="callout">
+            <strong>{mod.name}</strong>
+            <div class="small" dir="ltr" style={{ maxHeight: "16vh", overflowY: "auto" }}>
+              {modEntries(mod).map(entry => <div>{entry}</div>)}
+            </div>
+            {t("newGame.modWarning")}
+          </div>
+        </>}
+      </div>
       {error && <p class="callout bad">{error}</p>}
       <div class="pane-foot new-game-foot">
         <button class="btn text start-new new-game-start" disabled={busy} onClick={() => void go()}>{city ? t("newGame.startInCity", { city: shown(city) }) : t("newGame.start")}</button>

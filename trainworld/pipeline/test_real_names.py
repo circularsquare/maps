@@ -54,6 +54,56 @@ class RealNamesTest(unittest.TestCase):
         self.assertEqual(data["stations"], [["駅", 0, 0, {"en": "Station", "ru": "Станция"}]])
         self.assertNotIn("ko", data["lines"][0][2])
 
+    def test_station_spelling_needs_place_and_prefers_exact(self):
+        for a, b in (("阿佐ヶ谷", "阿佐ケ谷"), ("三ヵ月", "三カ月"), ("押上", "押上〈スカイツリー前〉"),
+                     ("仙台駅", "仙台"), ("町屋前", "町屋駅前"), ("元田中駅鞍馬方面のりば", "元田中")):
+            self.assertEqual(names.key(a), names.key(b))
+        nodes = [{"name": "押上", "x": x, "y": 0} for x in (0, 5000)]
+        stops = {1: ({"name": "押上〈スカイツリー前〉", "name:en": "Oshiage Skytree"}, 0, 0),
+                 2: ({"name": "押上", "name:en": "Oshiage"}, .001, 0)}
+        self.assertEqual(names.match_stations(nodes, stops, "jp", ["en"])[0], {0: {"en": "Oshiage"}})
+
+    def test_settings_precedence_and_country(self):
+        override = {"jp": {"大阪": {"en": "Wrong"}, "小路": {"en": "Shoji"},
+                           "Main Line": {"ja": "設定線"}, "Main Line Shoji": {"ja": "設定線 小路"}}}
+        self.save["nodes"].append({"name": "小路", "x": 9000, "y": 0})
+        self.save["lines"].append({"name": "Main Line Shoji", "stops": [0, 2]})
+        with patch.object(names, "NAMES", override):
+            data = self.build()
+            self.assertEqual([x[-1]["en"] for x in data["stations"][-2:]], ["Osaka", "Shoji"])
+            self.assertEqual(data["lines"][0][-1]["ja"], "設定線")
+            self.assertEqual(data["lines"][-1][-1]["ja"], "設定線 小路")
+            self.assertEqual(names.build(self.save, {}, {}, "kr")["stations"], [])
+
+    def test_route_without_roles_and_local_operator_initials(self):
+        self.rels[1] = ({"type": "route", "name": "JR篠栗線", "name:en": "Sasaguri Line"}, [("n", 10, "")])
+        self.save["lines"][0]["name"] = "Sasaguri Line"
+        self.assertEqual(self.build()["lines"][0][-1]["ja"], "JR篠栗線")
+
+    def test_clipped_line_still_has_both_stops_on_map_service(self):
+        self.save["nodes"][0]["name"] = "Kubinka II"
+        self.stops[10] = ({"name": "Кубинка II", "name:en": "Kubinka II"}, 0, 0)
+        self.stops[14] = ({"name": "Апрелевка", "name:en": "Aprelevka"}, 1, 0)
+        self.rels[1][1].append(("n", 14, ""))
+        self.save["lines"] = [{"name": "Aprelevka - Kubinka II", "stops": [0, 2]}]
+        data = names.build(self.save, self.stops, self.rels, "ru")
+        self.assertEqual(data["lines"][0][-1]["ru"], "Апрелевка - Кубинка II")
+
+    def test_direction_only_brackets_keep_route_and_number(self):
+        self.rels[1][0].update({"name": "上野東京ライン", "name:en": "Ueno-Tokyo Line (down)"})
+        self.save["lines"][0]["name"] = "上野東京ライン（1）"
+        self.assertEqual(self.build()["lines"][0][-1]["en"], "Ueno-Tokyo Line（1）")
+        for direction in ("(Northbound)", "（下り）", "(상행)", "(上行)", "(на север)", "(شرقاً)"):
+            self.assertEqual(names.DIRECTION.sub("", "Line (Local) " + direction), "Line (Local)")
+
+    def test_missing_names_report_excludes_codes(self):
+        self.save["lines"] = [{"name": n} for n in ("K;B", "1", "m12465878", "本線")]
+        with patch("builtins.print") as printed:
+            names.report_missing("city", self.save, {"stations": [], "lines": []}, "jp")
+        self.assertEqual([call.args[0] for call in printed.call_args_list],
+                         ["city missing en stations: 大阪", "city missing ja stations: Shoji",
+                          "city missing en lines: 本線"])
+
     def test_same_label_different_routes(self):
         self.assertEqual(self.build()["lines"], [
             [0, "Main Line", {"ja": "本線"}],

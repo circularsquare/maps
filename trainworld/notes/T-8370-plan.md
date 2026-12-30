@@ -1,5 +1,14 @@
 # T-8370: a train backing out of a platform runs straight over crossovers (track lead, 2026-12-29)
 
+## Track lead's calls, 2026-12-29, on f1114a917
+
+1. **A southern platform alone may get one nearer crossover** in the test scene: one is enough, and all seven together lay only -5 > -79. On Anita's own save each southern platform alone gets -5 > -79, and the other two then add nothing, also with Stop editing after each click.
+   What the scene doesn't ask: southern platforms added one at a time with Stop editing after each. A nearer crossover for the first could mean one more for each of the others. That goes into T-8379's count, no reason to hold this.
+2. **Crossovers past 450 m: the limit stays, no task.** 14 of 2,436 is fewer than before, and past 450 m a turn is far outside the station.
+3. **Before it lands: her save, not only the scene.** On the branch's first version (852382f64, the build in t8370c) a northern platform clicked alone on her cleaned station plans crossovers it doesn't need: platform 0 five, platforms 1 to 3 one each (`-79 > -5`), none on the line's way. Landing 6 plans none there.
+   That is what she complained about. The scene's test passes on f1114a917, so it may be mended since, but no build of that version is here. Run `WASM=<tree>/trainworld/app/src/wasm/track node artifacts/trainworld/scratch/track-lead/term1229/c3.mjs`.
+   It must say `planned -` for "alone 0" to "alone 3", and only `-5>-79` for the rest.
+
 Cause 2 of `T-7911-terminal-diagnosis.md`, read that first. Builder: Opus (cloud builder A), Opus review. Checked 2026-12-29 (`T-8370-check.md`, pass with fixes, all worked in). Base: master after T-7911 landing 6.
 
 **The rule that should hold: laying or building a crossover never takes a way away from a train that turns back within 450 m.** Today a turning train may run against
@@ -10,6 +19,23 @@ its track's way only to the nearest crossover, so each new one cuts the turns th
 At a station with many platforms a line uses the crossover that is there, and one crossover before the tracks widen serves them all. Building a planned crossover
 never leaves a line without a route.
 
+## Fourth call, 2026-12-29: the guard switches the whole change off at Anita's station
+
+**Found** on 0e6a5ebe9's WASM (the new code is in it). Her cleaned station passes: platforms 0 to 3 plan nothing. Her station **with the extra crossovers** gives exactly landing 6's answers: 52 clicks compared, none differs (`c4.mjs`). Platform 0 still plans 580 > 479 past the station; platform 1 with one crossover at 98 > 5 is refused.
+**Why:** Astoria, a plain built station, stands at -141, so there is a turning place close behind the crossover at -5 > -79, and change 3 stops every walk past the ones at 5 to 98 and further in.
+Proof: the same clicks with Astoria taken away (`c7.mjs`). Then T-8370 works: with all her extra crossovers platforms 0, 1 and 6 plan nothing (689, 694 and 732 s; landing 6: 890, 890, 660 with one planned each).
+The scene note said the next station was "far west". That was the track lead's mistake, and the reason the tests are green. A next station within 450 m of the throat is ordinary on a metro, so this is the main case.
+
+**Change 3 becomes:** where two walks would join into a run between two crossovers, **the one that turns at a Terminal stays, the other ends as today.** Ending one of the two is enough to rule the run out (the review says the same of its fix 1). Both Terminals, or neither: both end, as built now.
+- Passing Y, the walk doesn't know its own turning place yet. So it goes on marked, and is dropped at the end unless it turns at a built Terminal and nothing behind X within reach is one.
+- A walk to a plain station with a Terminal behind X within 450 m of Y ends at Y.
+- Fix 1 of the review holds beside it: an unbuilt station never decides.
+- Making a station a Terminal, or taking that off, now changes the table: the stations nearby must be compiled again, and running lines looked at as after any such edit.
+
+**Tests:** the scene gets its plain station at -141 (`T-8370-scene.md`, corrected). Both halves again with it, and the clicks themselves: with the extra crossovers built, each platform alone and all seven, nothing planned past the station. The mirror case: a line turning at the plain station keeps its turn over its nearest crossover.
+**The count needs a control:** "of 1,240 crossovers none costs a turn" can't have seen this. Run it on her save too (`term1229/ny.save`): on 0e6a5ebe9 it must find some, after the change none at the Terminal.
+**If this gets long** (over about 60 lines), stop and ask: storing whole turns, which needs no guard, is then the better way.
+
 ## Change
 
 1. `stubturn.rs` `stub_walk` goes on straight past a **built** single that links to the track it is on, and a walk that has done so ends once it is over `THROAT_MAX_M` (450 m) long: the existing
@@ -19,7 +45,7 @@ never leaves a line without a route.
    New: `Passed::Single` is recorded only for a walk over 450 m. Under that it is no obstacle now or once built.
 3. **No run between two crossovers without turning.** The tables hold pairs of steps, so a walk entered at X2 and one that leaves at X1 would share steps where each passes the other's crossover. That
    needs a turning place R within 450 m past X1 and another, R', within 450 m the other way past X2. So a walk from X to R passes a built single Y only where the track, followed on from X away from R,
-   has no turning place (built or planned) within 450 m of Y. The test gives the same answer from both sides, so neither walk passes and both end as today. It sits in `stub_walk` alone: no reader of the
+   has no built turning place within 450 m of Y (a planned one only marks the walk `Passed::Station`: a drawn station never takes a running line's turn before Construct, R33, T-8370-review.md). The test gives the same answer from both sides, so neither walk passes and both end as today. It sits in `stub_walk` alone: no reader of the
    tables (`hop_way.rs`, `order_table.rs`, `detour.rs`, `cycle.rs`, `stubs_use_single`) changes. A turning place is where `stub_walk` would end a walk: a station, or a track end.
 4. `turn_end.rs`: `track_ways` runs its own walk over the joins, already past crossovers, so it says yes to turns the router refused. Leave it; after change 1 the two agree within 450 m. Take out what landing 6
    added only because of the nearest crossover (`straight_start`'s "the one trains run against its way first", `own_turn_end`) where the tests stay green without it. Say in the report what stayed and why.

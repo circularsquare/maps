@@ -87,6 +87,8 @@ class Places(unittest.TestCase):
             self.assertEqual(realauto.save_service("x")[0], {"Southeastern", "Detkovo - Povarovo"})
 
     def test_route_labels(self):
+        self.assertEqual(realauto.pick_ref({"ref": "K;B", "name": "Karasuma Line"}), "")
+        self.assertEqual(realauto.pick_ref({"ref": "T;M"}), "T")
         tags = {"ref": "A ↔ B", "name": "Tram: A → B"}
         self.assertEqual(realauto.pick_ref(tags), "")
         self.assertEqual(realauto.line_name(tags, ""), "A - B")
@@ -142,7 +144,9 @@ class Places(unittest.TestCase):
     def test_worded_endings(self):
         for was, now in (("Central, Platform 9", "Central"), ("Epping Station, Platform 1", "Epping"),
                          ("Paris Gare du Nord – Voie 41", "Paris Gare du Nord"), ("Atocha - Vía 1", "Atocha"),
-                         ("出町柳駅1番線", "出町柳駅"), ("谷上駅4･5番線", "谷上駅")):
+                         ("出町柳駅1番線", "出町柳"), ("谷上駅4･5番線", "谷上"),
+                         ("長岡京駅4番のりば", "長岡京"), ("町屋駅前", "町屋駅前"), ("仙台駅", "仙台駅"),
+                         ("駅1番線", "駅"), ("元田中駅八瀬比叡山口・貴船口・鞍馬方面のりば", "元田中")):
             self.assertEqual(realauto.unplatformed(was), now)
 
     def test_every_name_is_cut(self):

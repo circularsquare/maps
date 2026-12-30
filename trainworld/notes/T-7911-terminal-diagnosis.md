@@ -11,6 +11,9 @@ leads to platforms 1 to 4 from the top (places 0 to 3), the bottom one to 5 to 7
 track to the top one. It alone serves platforms 1 to 4. The other leg of the same X serves 5 to 7: with both legs built, all seven platforms can be
 lit with nothing else laid (`b14.mjs`). So this station needs one crossover more than she had, for all seven platforms.
 
+**Landing 6 replayed here, 12-29 (`c1.mjs`, `c2.mjs`, build 5f2b463f9).** With the extra crossovers deleted: platforms 1 to 4 lay nothing, 5 to 7 only the other leg before the widening, all seven in six
+orders only that one, and Stop editing leaves the way alone. With the extra ones built, as in her save: platforms 1 and 2 still turn past the station (990 s), 6 and 7 still run past it. That is cause 2, T-8370.
+
 ## Causes
 
 1. **The Terminal lays crossovers trains don't need (row D2).** With the added ones deleted, a click on the top platform plans 5; none is on the line's way. The

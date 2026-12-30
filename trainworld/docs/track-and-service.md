@@ -119,7 +119,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
-  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). Dragging blueprint track that carries a built station leaves the station where it is when the new track still runs through its platform at the same level, or stages a planned move charged at Construct. notes/T-064.md.
+  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). A station on reshaped blueprint track goes to the point of the new track nearest where it stood, its platform kept clear of the ends that stop it (T-8251); a built one stays where it is when the new track still runs through its platform at the same level, or the drag stages a planned move charged at Construct. notes/T-064.md.
 - **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
   selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
@@ -3536,7 +3536,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   the station's pass within 120 m along the road, or its nearest pass once the station or the route has moved. Where the
   route can't serve it, it acts as a street stop until the route can again. Deleting the station makes it a street stop
   in the same edit. A street stop (`HandAt::Near`) within 120 m along the road of a station the route reaches is that
-  station's, one built later too, and joins the nearest. No two stops come closer than 50 m along the road, except two stations' own; adding a stop never removes one you placed, and the automatic half-way stop gives way to a stop placed within 50 m of it (`bus_stop_try` / `bus_stop_edit`, T-7748). A station the route passes twice at
+  station's, one built later too, and joins the nearest. No two stops come closer than 50 m along the road, except two stations' own; adding a stop never removes one you placed, and the automatic half-way stop gives way to a stop placed within 50 m of it (`bus_stop_try` / `put_bus_stop`, T-7748). A station the route passes twice at
   least 1 km apart along the road (`REPASS_M`, measured around the loop on a closed route) is a stop on each pass
   (Manual only; Auto and spaced lines still take the one nearest pass). A station's boarding-only or disembarking-only
   mark is keyed by station, so both passes share it. It stops at nothing else, crossings and

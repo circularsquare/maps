@@ -216,17 +216,18 @@ _NUMBER = r"(?:[0-9]{1,2}\s?[a-z]?|[a-z])"
 PLATFORM = re.compile(
     r"[\s,(\[\-–]+(?:platforms?|platfrom|voie|v[ií]a|gleis|peron)(?:\.?\s+|\.?(?=[0-9]))" + _NUMBER +
     r"(?:\s*[&/,\-–・･]\s*" + _NUMBER + r")*\s*[)\]]?$"
-    r"|[\s(（]*[0-9０-９]{1,2}(?:[・･][0-9０-９]{1,2})*\s*(?:番線|番のりば)[)）]?$", re.I)
+    r"|(?<=駅).+方面のりば$|[\s(（]*[0-9０-９]{1,2}(?:[・･][0-9０-９]{1,2})*\s*(?:番線|番のりば)[)）]?$", re.I)
 # whitespace only, no comma or bracket: "проспект, 11" is a house number, "(Line 1)" a line
 BARE = re.compile(r"^([^()（）]*[^\d\s,()（）])\s+([0-9]{1,2}[a-d]?)$", re.I)
 
 
-def unplatformed(name):
+def unplatformed(name, *, keep_eki=False):
     """`name` without an ending that says it is a platform ("Epping Station, Platform 1" is "Epping")."""
     m = PLATFORM.search(name)
     if not m or not m.start():
         return name
-    return re.sub(r"(\s+railway)?\s+station$", "", name[:m.start()], flags=re.I)
+    base = re.sub(r"(\s+railway)?\s+station$", "", name[:m.start()], flags=re.I)
+    return (base if keep_eki else base.removesuffix("駅")) or base or name
 
 
 def place_names(stops, routes, k):
@@ -305,6 +306,8 @@ def line_name(t, cc):
 
 def pick_ref(t):
     r = t.get("ref", "")
+    if ";" in r:
+        r = "" if t.get("name") or t.get("name:en") else r.partition(";")[0].strip()
     return r if r and not ARROW.search(r) and (latin(r) or r.replace(" ", "").isdigit()) else ""
 
 

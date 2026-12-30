@@ -7,7 +7,7 @@ import { useEffect } from "preact/hooks";
 import { useLatestAnswer, type ClockQuery } from "../ui/useClockQuery";
 import { t } from "../i18n";
 import { money } from "./format";
-import { queryClock } from "../workers/clockClient";
+import { queryClock, retryPrice, SKIPPED_QUERY } from "../workers/clockClient";
 import { numberedAt } from "../workers/clockSaves";
 import { world } from "./world";
 import { pendingRows } from "./pending";
@@ -40,6 +40,7 @@ const constructPrices = lastAnswers<ConstructQuote>();
 /** one answer per world version, shared by every panel asking */
 let blueprint: { v: number; now: boolean; p: Promise<BlueprintQuote | null>; got?: BlueprintQuote } | null = null;
 const quoteTick = signal(0);
+const refreshPrices = () => quoteTick.value++;
 /** T-5159: world version known by StationInspector/PlatformPicture to have a held platform-face plan, so Build's
  * Construct blueprints button enables in lockstep with Construct station before the quote round-trip finishes. */
 export const heldPlatformVersion = signal(-1);
@@ -59,7 +60,7 @@ export function dropEstimatedQuotes() {
     quotes.delete(key);
     dropped = true;
   }
-  if (dropped) quoteTick.value++;
+  if (dropped) refreshPrices();
 }
 
 export function quoteMoney(us: number, estimate: boolean): string {
@@ -96,7 +97,10 @@ export function blueprintQuote(v: number, now = false): Promise<BlueprintQuote |
       now,
       p: (now ? ask() : settled(v, ask)).then((d) => {
         if (!d?.length || blueprint !== q || !live()) {
-          if (blueprint === q) blueprint = null;
+          if (blueprint === q) {
+            blueprint = null;
+            if (d === SKIPPED_QUERY) retryPrice(refreshPrices);
+          }
           return null;
         }
         const rows = d.subarray(2);
@@ -164,7 +168,8 @@ export function useConstructQuote(target: Target | null, waitForPick = false): C
         if (quotes.get(key) !== q) return;
         if (!d?.length) {
           quotes.delete(key);
-          if (d) constructPrices.take(game, key, null);
+          if (d === SKIPPED_QUERY) retryPrice(refreshPrices);
+          else if (d) constructPrices.take(game, key, null);
           return;
         }
         const [, build, trains = 0] = d;

@@ -443,19 +443,20 @@ function checkLogged(s: ClockState, d: { ids: number[] | null }[]) {
 
 /** T-4149: a state's `touched` from its rows' deltas and the lines whose runs moved; the drawn runs' list starts again
  * once a network is posted, the phase tables' (T-4280) once a state carrying them is */
-function touchedOf(s: ClockState, ...d: { rows: { id: number }[]; gone: number[] }[]): EditTouched {
+function touchedOf(s: ClockState, kept: boolean, ...d: { rows: { id: number }[]; gone: number[] }[]): EditTouched {
   // (a line whose row is gone has no drawn runs)
   for (const id of d[2].gone) pathsMoved.add(id);
   const [edges, nodes, lines] = d.map((x) => [...x.rows.map((r) => r.id), ...x.gone]);
   const every = (kept: Set<number>) => [...new Set([...kept, ...s.lines.map((l) => l.id)])];
   const paths = pathsAllMoved ? every(pathsMoved) : [...pathsMoved];
   const phases = stateRows.phasesAll ? every(stateRows.phasesMoved) : [...stateRows.phasesMoved];
-  listsPosted(s);
+  listsPosted(s, kept);
   return { edges, nodes, lines, paths, phases };
 }
 const touchedAll = (): EditTouched => ({ all: true, edges: [], nodes: [], lines: [], paths: [], phases: [] });
 /** the lists `touched` is made from start again with what state `s` posts */
-function listsPosted(s: ClockState) {
+function listsPosted(s: ClockState, kept: boolean) {
+  if (kept) return;
   if (s.net) pathsPosted();
   if (s.net || s.service) stateRows.phasesPosted();
 }
@@ -470,6 +471,8 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   Object.assign(s, localLoads());
   const read = s.rowsRead;
   delete s.rowsRead;
+  const kept = !!s.trainsKept;
+  delete s.trainsKept;
   const body = s.moneyBody!;
   delete s.moneyBody;
   if (!posted.edgeIds.length && !posted.nodeIds.length && !posted.lineIds.length) {
@@ -478,7 +481,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
     rowsDelta(s.lines, posted.lines, posted.lineIds);
     posted.edgeIds = s.edges.map((e) => e.id); posted.nodeIds = s.nodes.map((n) => n.id); posted.lineIds = s.lines.map((l) => l.id);
     posted.read = read === undefined ? undefined : read + 1;
-    listsPosted(s);
+    listsPosted(s, kept);
     workedState(s, null);
     send({ kind: "state", state: { ...s, ...moneyPost(body), touched: touchedAll() } }, transfer);
     return;
@@ -497,7 +500,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   if (dn.ids) posted.nodeIds = dn.ids;
   if (dl.ids) posted.lineIds = dl.ids;
   const full = postCfg.patchMode === "check" ? { edges: s.edges, nodes: s.nodes, lines: s.lines } : undefined;
-  const touched = touchedOf(s, de, dn, dl);
+  const touched = touchedOf(s, kept, de, dn, dl);
   workedState(s, { edges: [...de.rows.map((r) => r.id), ...de.gone], nodes: [...dn.rows.map((r) => r.id), ...dn.gone] });
   const t1 = performance.now(), money = moneyPost(body), t2 = performance.now();
   // T-4149: the post's parts, for the edit's answer

@@ -456,6 +456,11 @@ the limited weekday result (M48). Explorer chances precede the limit.
 
 The rules and their figures are in [demand-rules.md](demand-rules.md) "Calendar"; this is how the days are worked out.
 
+For longer trips, the stored market keeps the units used to fit a week's trips. A weekday takes
+`LONGER_WEEK / (5 + Saturday rate + Sunday rate)` times the stored trips, about 1.061. The solve and
+corridor totals include this in `intercity.rs` `SHARES`. Queries starting from stored trips apply it
+in `days.rs` or `marketRule.ts` `longerShare`. Both rush days take 2.0 times the stored trips directly.
+
 **Only a weekday is solved.** Each period is solved on its own schedule level's trains, with its own shares and busiest-hour factor, so the
 three periods of high demand are three solves on the same trains. The solve has no clock: demand's period q is every region's own
 period q. Without crowding a trip's mode and route depend on its period's service only, and the solve keeps each period's loads, boardings and
@@ -616,12 +621,18 @@ The page checks the fine set when the view settles, on a click or edit, when the
 4. other zones with bubbles on screen (`nearbyZones`);
 5. every other zone reached.
 
-Zones in 1-3 are always fine. A fine zone in none of 1-3 for 10 minutes is no longer wanted fine, whatever the memory;
+Zones in 1-3 are always wanted fine. After a local edit result, an edited zone already open coarse
+waits for the idle refresh 2 minutes later to go fine. Its coarse figures include the edit. It goes
+fine at the next check if it enters 1 or 2 or if no local result remains. A newly reached zone
+still opens fine. Further edits restart the idle wait. The end of the 15 minutes alone never
+starts a solve, and waiting to go fine never causes a refresh by itself.
+
+A fine zone in none of 1-3 for 10 minutes is no longer wanted fine, whatever the memory;
 past the budget the lowest fine zone goes first (5 before 4, the least recently in 1-3 first); never one made fine
 within 5 minutes. **Nothing is solved again only because time passed**: a zone open fine and no longer wanted so waits
 (`leaving`) and goes coarse in the next idle refresh (below), or at once, with an ordinary solve, when the zones
 really open fine are over the budget. Looked at again before that, it needs no solve. The save's list is the wanted
-set, waiting zones left out.
+set, including zones waiting to go fine and excluding those waiting to go coarse.
 
 The zones of the last two builds (a station placed or a stop added; one edit's zones are one build; `builtKeep`) are
 spared both, however long ago: they stay fine however long left alone, and go only when nothing else droppable is left
@@ -1042,7 +1053,9 @@ solve owe a refresh. A cached local final starts the same wait. Allow 2 minutes 
 the last edit and solve end (`REFRESH_IDLE_MS`). Wait for no pending work and a running game or
 recalculation while paused.
 
-Reopen waiting zones coarse, then solve the same network whole in the affected periods, including
+Reopen waiting zones at their wanted levels, fine or coarse. If a zone reopening fine is in view
+or selected when the packs are ready, send an ordinary solve. Otherwise solve the same network
+whole in the affected periods, including
 periods held locally. Keep it quiet, without status or clock cap, and replace the figures on completion.
 An edit follows the [whole-solve restart rule](#a-solve-runs-to-its-end). If it must wait, show the
 refresh as an ordinary whole solve.
@@ -1187,7 +1200,9 @@ other zones put on shared lines, so the whole solve's final moves them a little 
 is untouched and its figures are the same to the bit.
 
 **The zone in view aside** (`refineAside`). With automatic detail and a firm solve (`firm`), the zone in view gone fine waits for
-that solve's final, which covers it coarse; an edit of the zone in view held behind that solve waits as long. (While a
+that solve's final, which covers it coarse. A zone still shown coarse during an idle refresh can
+also be refined aside even though the refresh covers it fine. Its final replaces the side result.
+An edit of the zone in view held behind a firm solve waits as long. (While a
 load's card is up only the edit counts: levels wait for the card.) If focus is available it serves that
 zone alone (for a held edit, 1 s after the last edit, `REFINE_QUIET_MS`, so edits arriving together start it once),
 solving it with the newest network (fine), each round shown as the zone's figures and bubbles, and as the figures of

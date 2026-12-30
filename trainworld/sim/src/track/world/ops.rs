@@ -807,7 +807,17 @@ impl TrackWorld {
                 };
                 let built = self.svc.lines.get(id as usize).is_some_and(|s| s.built);
                 let old = if restore {
-                    self.net.put_line_with_service(id, data, built)?
+                    // line_data keeps every settled slot in tph and x.tph, even when one row sets several.
+                    let slots = data.as_ref().map(|d| {
+                        let rates = places(d.tph, d.x.tph);
+                        let order = PERIOD_PLACE[ROWS_MAX - ROWS_MIN];
+                        std::array::from_fn(|s| if self.net.slot_worked(s) { rates[order[s]] } else { 0.0 })
+                    });
+                    let old = self.net.put_line_with_service(id, data, built)?;
+                    if let Some(tph) = slots {
+                        self.net.line_tph[id as usize] = tph;
+                    }
+                    old
                 } else {
                     self.net.set_line_with_service(id, data, built)?
                 };
