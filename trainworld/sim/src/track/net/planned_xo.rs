@@ -4,7 +4,8 @@
 use super::{path_edge, AltWay, CycleInput, EditFrom, EndStand, LineData, LineView, Network, PastStep, PathEntry, View};
 use crate::track::compile::TrackId;
 use crate::track::stubturn::Passed;
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 /// How near a crossover the track of a line that uses it or waits for it lies, m: well past the farthest a train goes on
 /// beyond a stop to turn.
@@ -106,9 +107,23 @@ impl Network {
         free
     }
 
-    /// The rail lines that can use one of the crossovers `xos` or wait for it: those with track it leads to (`track_from`).
+    /// The box `USED_NEAR_M` round crossover `xo`: a line that uses it or waits for it has track there.
+    fn near_box(&self, xo: u32) -> [f64; 4] {
+        let [a, b] = [self.edge_a[xo as usize] as usize, self.edge_b[xo as usize] as usize];
+        let (x, y) = ([self.node_x[a], self.node_x[b]], [self.node_y[a], self.node_y[b]]);
+        let m = USED_NEAR_M * if self.frame().scaled() { crate::track::frame::merc_k(y[0]) } else { 1.0 };
+        [x[0].min(x[1]) - m, y[0].min(y[1]) - m, x[0].max(x[1]) + m, y[0].max(y[1]) + m]
+    }
+
+    /// The rail lines with track near one of the crossovers `xos`: all that can use one or wait for it.
     fn lines_near(&self, xos: &[u32]) -> Vec<u32> {
-        let mut pieces: Vec<u32> = xos.iter().flat_map(|&xo| self.track_from(xo)).collect();
+        let mut pieces = xos.to_vec();
+        for &xo in xos {
+            match self.grid.in_box(self.near_box(xo)) {
+                Some(near) => pieces.extend(near),
+                None => return self.rail_lines().collect(),
+            }
+        }
         pieces.sort_unstable();
         pieces.dedup();
         let mut lines = self.lines_over(&pieces);
@@ -118,33 +133,22 @@ impl Network {
         lines
     }
 
-    /// The pieces that track leads to from crossover `xo` within `USED_NEAR_M`: a line that turns back over it or waits for
-    /// it runs over one of them.
-    fn track_from(&self, xo: u32) -> HashSet<u32> {
-        let (mut pieces, mut at) = (HashSet::from([xo]), HashMap::<u32, f64>::new());
-        let mut next: Vec<(u32, f64)> = [self.edge_a[xo as usize], self.edge_b[xo as usize]].map(|n| (n, 0.0)).into();
-        while let Some((n, m)) = next.pop() {
-            if m > USED_NEAR_M || at.get(&n).is_some_and(|&was| was <= m) {
-                continue;
-            }
-            at.insert(n, m);
-            let host = self.blueprint_host(n).map(|(e, _, junction)| (e, junction.chainage()));
-            let ends = self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1, if c & 1 == 0 { 0.0 } else { self.edge_len[(c >> 1) as usize] }));
-            for (e, s) in ends.chain(host) {
-                pieces.insert(e);
-                let i = e as usize;
-                let junctions = self.edge_recs[i].blueprint_nodes().iter().map(|j| (j.node, j.chainage()));
-                next.extend(junctions.chain([(self.edge_a[i], 0.0), (self.edge_b[i], self.edge_len[i])]).map(|(to, there)| (to, m + (there - s).abs())));
-            }
-        }
-        pieces
+    /// Whether a line comes back over crossover `xo` (`lines_on_edge` tells only its way out), looking at the lines on the
+    /// track the crossover joins.
+    fn on_way_back(&self, xo: u32) -> bool {
+        [self.edge_a[xo as usize], self.edge_b[xo as usize]].into_iter().any(|n| {
+            let host = self.blueprint_host(n).map(|(e, ..)| e);
+            let beside = self.node_ports[n as usize].ends().iter().map(|&c| c >> 1).chain(host);
+            beside.flat_map(|e| self.lines_on_edge(e)).any(|&l| self.keeps_back_over(l, &[xo]))
+        })
     }
 
     /// Which of the game's planned crossovers an edit can have left unused, for `unused_planned` to judge: `changed`, the
     /// pieces it changed, `lines`, those it set, and `was`, the pieces those ran over before it. One still on a line's path
-    /// stays unasked, and so does one whose lines the edit left alone: it asks no route of a line, nor looks at them all.
+    /// stays unasked, and so does one that none of that track is near and leads to: it asks no route of a line, nor looks at
+    /// them all.
     pub(in crate::track) fn planned_to_ask(&self, mut changed: HashSet<u32>, lines: &[u32], was: &HashSet<u32>) -> Vec<u32> {
-        let mut planned: Vec<u32> = self.planned_by_game().filter(|&xo| self.lines_on_edge(xo).is_empty()).collect();
+        let planned: Vec<u32> = self.planned_by_game().filter(|&xo| self.lines_on_edge(xo).is_empty()).collect();
         if planned.is_empty() {
             return planned;
         }
@@ -155,8 +159,52 @@ impl Network {
             changed.extend(self.stored_paths(l).into_iter().flatten().map(|&p| path_edge(p)));
         }
         changed.extend(was);
-        planned.retain(|&xo| was.contains(&xo) || !self.track_from(xo).is_disjoint(&changed));
-        planned
+        changed.retain(|&e| self.edge_ok(e));
+        let boxes: Vec<[f64; 4]> = changed.iter().filter_map(|&e| self.edge_box(e)).collect();
+        // (told by their middles, as track on either side of 180 degrees lies a world apart)
+        let meet = |a: &[f64; 4], b: &[f64; 4]| {
+            let apart = crate::track::frame::wrap_dx(0.5 * (a[0] + a[2] - b[0] - b[2])).abs();
+            2.0 * apart <= a[2] - a[0] + b[2] - b[0] && a[1] <= b[3] && b[1] <= a[3]
+        };
+        let near = |&xo: &u32| {
+            let q = self.near_box(xo);
+            (was.contains(&xo) || boxes.iter().any(|b| meet(&q, b))) && !self.on_way_back(xo)
+        };
+        let (mut asked, rest): (Vec<u32>, Vec<u32>) = planned.into_iter().filter(near).partition(|xo| was.contains(xo));
+        asked.extend(self.reached_from(&changed, rest));
+        asked
+    }
+
+    /// Those of the crossovers `xos` that track leads to from the pieces `from` within `USED_NEAR_M`, going out from them
+    /// all once: lines on track beside, which it doesn't join, are left alone.
+    fn reached_from(&self, from: &HashSet<u32>, mut xos: Vec<u32>) -> Vec<u32> {
+        let (mut reached, mut seen, mut next) = (vec![], HashSet::new(), BinaryHeap::new());
+        if xos.is_empty() {
+            return reached;
+        }
+        let places = |e: u32| {
+            let i = e as usize;
+            let joints = self.edge_recs[i].blueprint_nodes().iter().map(|j| (j.node, j.chainage()));
+            joints.chain([(self.edge_a[i], 0.0), (self.edge_b[i], self.edge_len[i])])
+        };
+        // (in whole mm, so that the heap can order them, the nearest first)
+        let mm = |m: f64| (m * 1000.0) as u64;
+        next.extend(from.iter().flat_map(|&e| places(e)).map(|(n, _)| Reverse((0, n))));
+        while let Some(Reverse((d, n))) = next.pop() {
+            if xos.is_empty() || d > mm(USED_NEAR_M) {
+                break;
+            }
+            if !seen.insert(n) {
+                continue;
+            }
+            let ends = self.node_ports[n as usize].ends();
+            reached.extend(xos.extract_if(.., |xo| ends.iter().any(|&c| c >> 1 == *xo)));
+            let host = self.blueprint_host(n).map(|(e, _, joint)| (e, joint.chainage()));
+            for (e, s) in ends.iter().map(|&c| (c >> 1, if c & 1 == 0 { 0.0 } else { self.edge_len[(c >> 1) as usize] })).chain(host) {
+                next.extend(places(e).filter(|x| !seen.contains(&x.0)).map(|(to, there)| Reverse((d + mm((there - s).abs()), to))));
+            }
+        }
+        reached
     }
 
     /// The crossovers line `l`'s two runs go over.

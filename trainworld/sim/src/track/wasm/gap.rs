@@ -976,7 +976,9 @@ impl TrackApi {
             let rail_parts = rail_parts.get_or_insert_with(|| Parts::new(net, false));
             let tram_parts = tram_parts.get_or_insert_with(|| Parts::new(net, true));
             let open = !exact_closed(&runs[0]);
+            // (a gap on any hop comes first: track there lays again the crossovers that turn trains at a one-way piece)
             let mut found = false;
+            let mut against = None;
             'line: for r in 0..runs.len() {
                 for i in 0..runs[r].len().saturating_sub(1) {
                     match self.pair_gap(joins, rail_parts, tram_parts, &circuit, r, i, tram) {
@@ -985,24 +987,21 @@ impl TrackApi {
                             found = true;
                             break 'line;
                         }
-                        PairGap::Joined => {
+                        PairGap::Joined if against.is_none() => {
                             let end_xo = open && i == 0 && self.w.net.turnbacks_enabled();
                             if let HopWay::Against(tk) = self.hop_way(runs[r][i].node, runs[r][i + 1].node, tram, end_xo) {
-                                let (from, to, pt) = self.opposed_place(line, station, runs)
-                                    .unwrap_or_else(|| (runs[r][i].serves, runs[r][i + 1].serves, track_middle(net, tk)));
-                                push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
-                                found = true;
-                                break 'line;
+                                against = Some((runs[r][i].serves, runs[r][i + 1].serves, tk));
                             }
                         }
-                        PairGap::Unnamed => {}
+                        PairGap::Joined | PairGap::Unnamed => {}
                     }
                 }
             }
             if found {
                 continue;
             }
-            if let Some((from, to, pt)) = self.opposed_place(line, station, runs) {
+            let one_way = self.opposed_place(line, station, runs).or_else(|| against.map(|(from, to, tk)| (from, to, track_middle(net, tk))));
+            if let Some((from, to, pt)) = one_way {
                 push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
             } else if station == u32::MAX {
                 if let Some((stop, pt)) = self.turn_place(line, runs) {

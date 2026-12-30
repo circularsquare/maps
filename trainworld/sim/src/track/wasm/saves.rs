@@ -437,7 +437,10 @@ impl TrackApi {
                     self.w.net.mark_laid_crossovers();
                 }
                 self.w.net.name_loaded_turnbacks();
-                self.w.drop_loaded_crossovers();
+                // (with automatic crossovers off, those of a line stopped by missing track wouldn't come back with the track)
+                if self.w.net.turnbacks_enabled() {
+                    self.w.drop_loaded_crossovers();
+                }
                 self.w.rebuild_service();
                 crate::progress::step("trains and stops");
                 self.joints_onto_track();

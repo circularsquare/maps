@@ -26,9 +26,9 @@ fn put_back(net: &Network, inverse: &Op, ran: &mut HashSet<u32>) -> bool {
 
 impl TrackWorld {
     /// Removes the game's planned crossovers that the edit `done` leaves unused, as part of it: its inverse brings them back.
-    /// Where the network refuses that, they stay and the edit stands.
+    /// One the network refuses to let go stays, and the edit stands.
     pub(super) fn drop_unused_crossovers(&mut self, done: Applied, trial: bool) -> Applied {
-        let (inv, mut t, mut der, mut rows) = done;
+        let (mut inv, mut t, mut der, mut rows) = done;
         if self.net.planned_by_game().next().is_none() {
             return (inv, t, der, rows);
         }
@@ -38,15 +38,23 @@ impl TrackWorld {
         }
         let unused = self.net.unused_planned(&self.net.planned_to_ask(changed, &t.lines, &ran), None);
         // (what a hover called off while it asked can't be read)
-        if unused.is_empty() || self.net.hover.signed() && self.net.hover.called_off() {
+        if self.net.hover.signed() && self.net.hover.called_off() {
             return (inv, t, der, rows);
         }
-        let ops = self.crossovers_off(&unused);
-        let how = if trial { Apply::Trial { mend: false } } else { Apply::PutBack };
-        let Ok((back, t2, der2, rows2)) = self.apply_checked_once(Op::Batch(ops), how) else { return (inv, t, der, rows) };
-        reroute::merge_derived(&mut t, &mut der, t2, der2);
-        rows.extend(rows2);
-        (Op::Batch(vec![back, inv]), t, der, rows)
+        // (all in one pass, or each in its own where the network refuses them together)
+        let mut tries = if unused.is_empty() { vec![] } else { vec![unused] };
+        while let Some(xos) = tries.pop() {
+            let ops = self.crossovers_off(&xos);
+            let how = if trial { Apply::Trial { mend: false } } else { Apply::PutBack };
+            if let Ok((back, t2, der2, rows2)) = self.apply_checked_once(Op::Batch(ops), how) {
+                reroute::merge_derived(&mut t, &mut der, t2, der2);
+                rows.extend(rows2);
+                inv = Op::Batch(vec![back, inv]);
+            } else if xos.len() > 1 {
+                tries.extend(xos.into_iter().map(|xo| vec![xo]));
+            }
+        }
+        (inv, t, der, rows)
     }
 
     /// The ops that take the crossovers `xos` off together.

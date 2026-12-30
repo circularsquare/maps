@@ -478,11 +478,9 @@ fn one_way_before_gap_reports_one_way() {
     let s3 = station(&mut b, 11000.0, 0.0, "C");
     let lid = line(&mut b, &[s1, s2, s3]);
     let p0 = edge_at(&b, 2000.0);
+    let p2 = edge_at(&b, 7500.0);
     let slot = span_slot(2, true, 0).unwrap();
     assert_eq!(b.set_tracks_way(&[p0], &[slot], &[WAY_BA]), 0, "{}", b.issues());
-    // (built, as the planned crossovers of a line go with the track it can't do without)
-    assert_eq!(b.construct_all(), 0, "{}", b.issues());
-    let p2 = edge_at(&b, 7500.0);
     assert_eq!(b.delete_edge(p2), 0, "{}", b.issues());
 
     let fs = faults(&b, &[lid], &[u32::MAX]);

@@ -3179,4 +3179,24 @@ fn t8438_unused_crossovers_go() {
     assert_eq!(planned(&b).len(), 2);
     assert!(live(&b).iter().any(|&e| (b.crossover_spot(e)[0] - a.crossover_spot(own)[0]).abs() < 1.0), "the player's own");
     assert!(!b.can_undo());
+
+    // One that holds a line stopped by missing track: with automatic crossovers off its crossovers stay, and the line runs
+    // once the track is drawn again. With them on they go, and are laid again with the track.
+    let (mut a, ..) = scene(1);
+    let marks = std::mem::take(&mut a.w.net.placed_turnbacks);
+    assert_eq!(a.delete_edge(edge_at(&a, 2500.0, 0.0)), 0, "{}", a.issues());
+    a.w.net.placed_turnbacks = marks;
+    assert_eq!(planned(&a).len(), 2, "as an older version left it");
+    let bytes = a.save();
+    for on in [false, true] {
+        let mut b = api_rich();
+        if !on {
+            auto_off(&mut b);
+        }
+        assert!(b.load(&bytes));
+        assert_eq!((planned(&b).len(), b.line_broken(0)), (if on { 0 } else { 2 }, true));
+        let ends = [2400.0, 2600.0].map(|x| at_node(&b, node_near(&b, x, 0.0))).concat();
+        assert_eq!(b.add_route(&ends, &[], 2, false), 0, "{}", b.issues());
+        assert_eq!((planned(&b).len(), b.line_broken(0)), (2, false));
+    }
 }

@@ -476,7 +476,7 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     assert_eq!(left, Some((t, end.place)));
 }
 
-/// A platform taken off asks what crossovers a line keeps, and the ways at its end, only of lines on track they lead to.
+/// A platform taken off asks what crossovers a line keeps, and the ways at its end, only of lines near them.
 fn a_click_asks_only_lines_near_its_crossovers() {
     let mut a = api();
     a.set_cash(1e9);
@@ -504,7 +504,7 @@ fn a_click_asks_only_lines_near_its_crossovers() {
     let at = asked();
     assert!(at.contains(&t) && !at.contains(&ends_beside), "{at:?}");
     let of = lines_asked();
-    assert!(of.contains(&l) && !of.contains(&beside) && !of.contains(&away), "{of:?}");
+    assert!([l, beside].iter().all(|x| of.contains(x)) && !of.contains(&away), "{of:?}");
 }
 
 /// An end open to any platform in an old save turned trains on one where there is no Terminal, a tram stop too.
