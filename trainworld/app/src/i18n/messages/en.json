@@ -1608,6 +1608,7 @@
   "exactStops.toggleTip": "Specify each stop and platform in order; stops you click stay on their platform",
   "exactStops.autoTip": "Platform chosen automatically; it may move when the track changes",
   "exactStops.pinnedTip": "You chose this platform",
+  "exactStops.change": "Change stop {n}",
   "exactStops.addStop": "Add a stop after {name}",
   "exactStops.addWaypoint": "Add a waypoint after {name}",
   "exactStops.stopAfterWaypoint": "Add a stop after this waypoint",

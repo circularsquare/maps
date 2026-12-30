@@ -1604,6 +1604,7 @@
   "exactStops.toggleTip": "Hover on the Use exact stops toggle in a line view.",
   "exactStops.autoTip": "Hover line on a stop's number in a line view's exact stop list, or on a lit platform circle on the map while a line's stops are edited, when the game picked that platform. Such a stop may move to another platform of the station when the track is edited.",
   "exactStops.pinnedTip": "Hover line on a stop's number in a line view's exact stop list, or on a lit platform circle on the map while a line's stops are edited, when the player picked that platform.",
+  "exactStops.change": "Hover and accessible label for choosing which stop to edit at a station with several numbers. n is its stop number on the map.",
   "exactStops.addStop": "Hover and screen-reader label of the per-row button in Exact stops edit mode or a ferry's Edit route to insert a stop after this row. name: station or port name.",
   "exactStops.addWaypoint": "Hover and screen-reader label of the per-row button in Exact stops edit mode that lets the player pick a track on the map to add a waypoint after this station. name: station name.",
   "exactStops.stopAfterWaypoint": "Hover and screen-reader label for inserting a station immediately after this waypoint in a rail line's stop list.",
