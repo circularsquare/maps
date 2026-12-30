@@ -1,5 +1,7 @@
 # T-5987 plan: a bus on a rail line's street drawn beside it
 
+**Call made mid-build, 12-30 02:08 (orchestrator, to t5987):** The fault you found in your own new code (thin.ts:314, the entry-side vote's sign) is yours to mend: fix it and go on, no need to stop for a failing test of new code when the test is right. Then the rest of the planned fixtures, among them: a bus that comes and leaves on one side doesn't cross the rail; a short unmoved jog doesn't switch sides; a short shared stretch stays as today. If you can read a rule twice in thin.ts, take one out: 166 new lines is the most this look should cost. Then typecheck, gates and the one New York schematic picture from the plan (before and after of the same view if it costs no second game), saved in artifacts/trainworld/scratch/t5987/. No cores within ten minutes: Code written, with the commands under Left.
+
 **Worth building:** yes. It adds one function in one file, plus a small change to a helper. Nothing was run. Pitch = the spacing between neighbouring rail lines.
 
 **How rail lines do it.** Lines between the same stations form a piece with one slot per line, a pitch apart (`layout.ts` `Piece.strokes`; `draw.ts` `drawing`, `offsetKeep`). Pieces drawn over each other are pushed apart by `besideShifts` and `apart`.
