@@ -229,6 +229,8 @@ mod t4112_tests;
 mod move_tests;
 #[path = "crossover_tests.rs"]
 pub(super) mod crossover_tests;
+#[path = "terminal_count_tests.rs"]
+mod terminal_count_tests;
 /// T-3980: exact stops.
 #[path = "exact_tests.rs"]
 pub(super) mod exact_tests;

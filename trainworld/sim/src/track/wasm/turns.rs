@@ -758,7 +758,7 @@ impl TrackApi {
     /// further in than the nearest free spot is no mate: trains would turn short of the end. A load repair still takes it,
     /// so that lines come out of a save as they always did.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn lay_turn(
+    pub(in crate::track::wasm) fn lay_turn(
         &mut self, need: &TurnNeed, start: Option<(u32, f64, bool, [usize; 2])>, facing: bool,
         built: bool, cap: Option<f64>, turn: Option<FarTurn<'_>>, walks: &[Walk<'_>],
         line: Option<[&[PathEntry]; 2]>, out: &mut Laid,
@@ -1476,7 +1476,7 @@ impl TrackApi {
     }
 
     /// Each platform of `lit_tracks` with the ways in and out of it that `view` finds.
-    fn lit_ways(&self, l: u32, r: usize, at: &EndStand, view: View) -> Vec<(usize, TrackId, [Option<AltWay>; 2])> {
+    pub(in crate::track::wasm) fn lit_ways(&self, l: u32, r: usize, at: &EndStand, view: View) -> Vec<(usize, TrackId, [Option<AltWay>; 2])> {
         let lit = self.lit_tracks(l, r, at);
         if lit.is_empty() {
             return vec![];
