@@ -1,5 +1,7 @@
 # T-8476: a station on other tracks doesn't stop trains turning back
 
+**Call made mid-build, 12-30 16:52 (orchestrator, to t8476):** The West refusal is the test's setup, found by the track lead. In `manual()`, replace `a.set_auto_crossovers(false);` with `auto_off(&mut a);` (wasm/tests/util.rs, beside `draw_xo`; import it from there). In Rust tests `set_auto_crossovers(false)` leaves auto turnbacks on, so a fourth crossover was laid beside East at 308 to 366 m and West had to push it aside. In the game the setting turns both off.  Nothing else in the scene, and nothing the test expects, changes. The track lead ran the setup on master's WASM: all placements and Construct succeed with both off.  Then finish: the regression by filter, the plan's remaining checks (notes/T-8476-plan.md), the gates, and report done. The cores are full: one run at a time. `held-saves.mjs` is run at the landing, not by you.
+
 **Answer to the builder, 12-30:** `t8476_turn_beside_another_pair` can't place West because `set_auto_crossovers(false)` leaves `auto_turnbacks` on in Rust tests, so the line lays a fourth crossover at 308 to 366 m, under West's platform. Use `auto_off(&mut a)` in `manual()`. Expectations stay.
 
 Track lead, 2026-12-30, from Anita's Mumbai save. **Second version, 15:30, after `T-8476-check.md`:** all its points are taken in; what changed is listed at the end. Read and replayed on her save; the fix itself is not built or tried. In the next update, no hotfix (hers 12-30: "next update").
