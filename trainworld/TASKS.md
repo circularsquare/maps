@@ -390,12 +390,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game (taking, 2026-12-30, agent t8449)
   - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
   - Goal: Back or Close during the download leaves the player where they were, and no game starts
-- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it (taking, 2026-12-30, agent t8450)
+- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it
   - Context: After T-8433 a bus beside a tram dips under it for a few pixels where it turns away, since the join goes to the rail's corner instead of where the shifted and the next run meet. Hong Kong Bus 1 near Jackson Rd, scratch/looks133/b-hk-after.png.
   - Goal: A bus in the schematic turns away from the side it runs on, without crossing under the rail line
 - T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
   - Context: Seen 12-30 in the start menu on a phone: the line with lines and stations goes under the download button when a save's name or place takes more rows. Picture scratch/looks133/t-phone-list-bottom.png. Not checked whether 0.5 does it too.
   - Goal: On a phone every line of a save's card can be read beside its buttons
+- T-8454 [P1] {L:timetables} Exact schedule changes work or say why
+  - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
+  - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -428,7 +431,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share
   - Context: Found 12-30 after T-8426: set_part is used by one test and its helper only, so the solve always takes all origins.
   - Goal: The commute and everyday solves have no origin shares, and trip figures are the same to the byte
-- T-8448 [P1] {L:workflow} Worktrees get a real review twice a day
+- T-8448 [P1] {L:workflow} Worktrees get a real review twice a day (taking, 2026-12-30, agent t8448)
   - Context: Anita 12-30: 'way too many worktrees. i asked you to trim these every 6 hours.' 92 trees, about 25 in use. Then: 'less regularly but more thoroughly and actually think about what we need to keep'. The hourly job skips joint trees and trees that differ from master.
   - Goal: Twice a day every tree is either kept for a named reason or removed with its unlanded files saved; the hourly job only clears build folders
 - T-8452 [P2] {L:workflow} {waits:T-8448 on master, both change agent_cargo.py; plan and check are ready} A cloud builder's full test run counts at the landing
