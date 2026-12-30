@@ -26,6 +26,8 @@
 
 **Call made mid-build, 12-30 10:10 (orchestrator, to t8314):** The look agent tried the stop time box: all works (fleet, two visits, undo, copy, Simple question, trams). Two small things while you are at the closing checks: a message under the first of two boxes stands against the second row: put it directly under its own box, with the space after it; and the button in the Simple question says 'Drop train changes' ('Drop tram changes') though it drops stop times too: make it 'Drop changes' for both, one string, and list it old -> new. No new game run for these.
 
+**Call made mid-build, 12-30 10:14 (orchestrator, answering t8314's question 3):** Yes: both expectations to the new wording, both assertions kept, one plain key for the button. Question: "trainPicks.test.ts checks both old strings literally. May I update these two expectations to the approved new wording Your moved, added and removed [trains or trams] and your stop times will be lost. and Drop changes, keeping both assertions? I recommend yes, keeping the vehicle wording check on the question and using one plain new key for the button."
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
