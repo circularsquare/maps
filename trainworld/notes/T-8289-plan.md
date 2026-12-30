@@ -28,6 +28,11 @@ passing tracks near them, the marking is too wide: fix that before anything else
 line beside passing tracks now updates the other lines' trip times right away".
 **Trees.** t7193 changes two other places in `overtake/tests.rs` (`shinkansen_joined`, a T-7658 test). T-8290 changes another function of `capacity.rs`.
 
+## After the check (this wins over the steps)
+- Lines come from both `net.lines_on_edge(e)`, which knows only the way out, and `resources_at(&[e], &[])`, so a line's way back counts too.
+- Both ends of a passing stretch are marked when either end or any piece between them is hot.
+- The docs place is track-and-service.md 6.2.
+
 ## Production files
 - `trainworld/sim/src/track/capacity/sections.rs`
 - `trainworld/sim/src/track/capacity/places.rs`

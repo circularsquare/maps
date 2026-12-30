@@ -27,6 +27,11 @@ small shift there is possible; report it.
 lines": "Lines that share track, a platform or a flat crossing are set a little apart, so their trains don't arrive together." Changelog, scheduling: "trains of
 lines that only cross each other on the level arrive at the crossing at different times when they can".
 
+## After the check (this wins over the steps)
+- No new `#[test]`: the gate counts tests without a rule name. Extend `lines_on_shared_track_leave_apart` or `trains_take_even_turns_at_a_merge`.
+- Two or more flat crossings between the same two lines: take the first along the run, never the one with the lower index. So note how many meetings are there before the crossings, skip a crossing only when one of those has the pair, and keep the smallest time among the crossings.
+- The edit-work count needs the tree's WASM, and the builders' command filter refuses its `--tree` option (T-8416): don't run it, the landing does. Give instead, from a native test or probe, how many lines are timed again by one edit on a network with crossings, before and after.
+
 ## Production files
 - `trainworld/sim/src/track/capacity.rs#push_crossing_tracks`
 - `trainworld/sim/src/track/spacing.rs`

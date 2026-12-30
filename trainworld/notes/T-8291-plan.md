@@ -27,6 +27,11 @@ gone. `agent_cargo.py test --full`, typecheck. No game run.
 "over the station limit" under the holiday share, where only an older build's kept figures remain). docs/ui-inspectors.md "Riders by purpose": drop its last
 sentence. No strings. Changelog, demand, `--fix`: "holidays and rush days now show on networks past 8,000 stations".
 
+## After the check (this wins over the steps)
+- Step 1 is run with `agent_cargo.py figures --player artifacts/trainworld/t737-japan.save` and its market ids, before and after the change in your own tree; read the peak memory from it, or say how you got it. More than a quarter above master: stop and report.
+- Figures move on networks past 8,192 connected stations only, but on more days than the rush days: weekends, days away and the Average day too, since `lean_on` also gates `pair_tour`. Give the shift for the Japan save: all riders, the ten lines that change most, each kind of day. A plain weekday must stay the same.
+- `r_avg`'s Options stay for now (T-8411 changes exports.rs); name them in the report as the clean-up left.
+
 ## Production files
 - `trainworld/sim/src/demand/intercity/pass.rs`
 - `trainworld/sim/src/demand/intercity/costs.rs#LEAN_OD_BYTES`
