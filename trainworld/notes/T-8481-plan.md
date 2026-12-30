@@ -1,5 +1,7 @@
 # T-8481: a station building can have up to 200 points
 
+**Call made mid-build, 12-30 15:57 (orchestrator, answering t8481's question 1):** 1: (a), only en.json and context; the language sweep does the rest. 2: not skipped. Take the picture in one go: a temporary trainworld/checks/t8481-probe.mjs that starts your own Vite, draws or loads one building of about 60 points, selects it, takes the shot and closes; one try, then delete that file. T-8478's builder did a game run this way today. If it fails for a reason that isn't yours, say which and leave the picture. Question: "T-8481 draft plan has two mismatches with repo rules and this session. 1) Plan item 4 says update issues.buildingCorners from 24 to 200 in every language, but Production files lists only en.json and docs/text-style.md plus docs/localization.md say never edit other languages messages/ or sources/ by hand (they go stale for l10n.mjs). Options: (a) edit only en.json and let the i18n sweep translate the 15 stale keys; (b) edit all 16 messages/ and sources/ files directly. I would pick (a) to follow docs/text-style.md and avoid breaking l10n rules. 2) Plan tests ask for one game picture of a select"
+
 Anita, 12-30: "someone requests more than 24 points for a station building. like for shaping it. is there a good reason to limit this? if not
 we can maybe juts raise it to like a couple hudnred".
 
