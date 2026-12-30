@@ -87,7 +87,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
-- T-8313 [P3] {L:edit-speed} One mouse move looks for what is under the pointer once
+- T-8313 [P3] {L:edit-speed} {waits:T-2375 on master, same main.ts} One mouse move looks for what is under the pointer once
   - Context: Several readers each pick under the pointer: 3.6 to 4.3 picks a move in Line, Speed and Level on the big save. The other two causes (a new network with fresh riders, trip results added on the page) are gone or small since T-8310, T-8338 and T-8380. Plan: notes/T-8313-plan.md.
   - Goal: At most 65 picks for 60 moves, with the same tags, lights and clicks
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -194,7 +194,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:its last mend being built, then the save lists once more} Where both stop, the slower line takes the passing track (taking, 2026-12-30, agent t7193)
+- T-7193 [P2] {L:passing-tracks} {waits:mended and cleared; the save lists once more, then in} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -313,7 +313,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:two faults from its look with the builder} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:cleared, in the next sim round} Planned moves of track draw lines and stations there too
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -410,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8411 [P3] {L:cleanup} {waits:cleared; equal trip figures on both builds, then the next sim round} The three trip calculators share fares, lines and readers
   - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 1 to 4): local, everyday and longer trips each repeat eleven readers and ten fare setters, ferries are told twice, and five exports have no caller. Every new fare rule costs three copies, and a wrong order of calls caused T-3512.
   - Goal: One set of fare inputs and one set of readers, about 300 lines fewer, every trip figure the same to the bit
-- T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open
+- T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open (taking, 2026-12-30, agent t8413a)
   - Context: Seen 12-30 by the landing agent and the track lead: trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save (161 lines) needs 393 s in the script, the same without T-7911's landing 6, while other big saves need far less. First step: one run with the time of each step on opening, and whether a second opening after saving is quick.
   - Goal: The save opens in a time like other saves of its size, or we know which step costs it and why
 - T-8414 [P3] {L:edit-speed} {waits:cleared (claude/t-8414, 60fbcd6af); R81's new words need Anita's yes} Construct all skips planned crossovers no line uses
@@ -430,7 +430,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Long games keep saving to the account
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts (taking, 2026-12-30, agent t2375)
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
-  - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
+  - Goal: The probes in their own module loaded only under ?debug, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
