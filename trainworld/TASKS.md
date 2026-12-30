@@ -447,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation (taking, 2026-12-29, agent t8350)
+- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
@@ -468,7 +468,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8356 [P2] {L:cleanup} The shader file gets room for the next change
   - Context: On master. Left: one picture with track, a station and a train, taken with the looks in tree looks1; then close.
   - Goal: The line shaders have their own file, nothing looks different
-- T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
+- T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names (taking, 2026-12-29, agent t8357)
   - Context: Code health 12-29, drawing 2, 4 and 6. Plan notes/T-8357-plan.md. Also deletes a station flag that every edit fills and nothing reads. After T-8356.
   - Goal: One copy of each, about 75 lines fewer
 - T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out

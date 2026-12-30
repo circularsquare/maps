@@ -159,9 +159,33 @@ node trainworld/checks/gates.mjs --change feature
 - `attractionsNear`: scale the cell's width by cos(latitude), as busLinks.ts does.
 - **Both thresholds are settled (Anita, 12-29): Stations world is 1,000 stations ("ok lets raise to 1000"), One seat ride is under 0.2 transfers per trip ("okay lets do 0.2").** Wherever this plan still says 300 or 0.1, these count.
 
+## Which network a result belongs to
+
+**Rule.** A trip result counts for the network on screen when no line waits for new riders and the last whole final covers the newest world in which a running line went. One owner: `game/lineFigures.ts`, which already compares each world's lines with the last and settles them by `finalWorld` (the world version the demand client gives each final). A rename, a color or a blueprint changes nothing there. No key on the page, no version compare in the achievements. This replaces "drop the queued task when the world has changed" in the call of 19:05.
+
+1. `lineFigures.ts`: beside `linesPending`, `const lineGoneAt = signal(-1)` and `export const figuresCurrent = computed(() => !demandUpdating.value && !demandHeld.value && !linesPending.value.size && finalWorld.value >= lineGoneAt.value)`. In `world.subscribe`, where a running line stopped or went (`lineStopped(); break;`), also `lineGoneAt.value = w.version`; back to -1 where a new game calls `settleAll()`. That loop runs per world already. The 8 s wait doesn't release this one: a running line that goes always changes demand's key, so its network always comes.
+2. `achievements.ts`: `finalDay` becomes `figuresCurrent.value ? settledDemand.value : null` (profits read it too). Delete the whole guard at the top of the `demandFigures` task with its comment: the effect cancels the task when `result` goes null and replaces it for a new day, so a queued task is always the current day's. Being held makes `result` null; coming true again makes a new one, which queues the check again. `result.version` stays only as the oldest drawing `drawnForResult` takes.
+3. `demandClient.ts` `submitNetwork`: a network that waited for borders or station zones is stamped with the world of the moment it goes on, which can be a later one. Set `networkWorld` at the top instead, only when `snap !== this.lastSnap` (before `lastSnap` is set), and read `wv` from it. `settleIdle` then takes the network in hand, `this.pub.netWorld.get(this.latest()!) ?? -1`, since `networkWorld` may be one still waiting.
+
+How each comes out: **delete, then undo**: the same key comes back, `finalWorld` moves on and the check runs. **Paused**: `demandHeld`, as now. **A save opened with final trips**: a game's first world marks nothing. **Late attractions or drawings**: they run the check on the same result, renamed or not.
+Left as is: joining stations marks nothing. Only Busiest station adds trips up by complex, and the next final gives nearly the same sum.
+
+Tests, each failing on the tree as it is. `achievements.test.ts` (call `startLineFigures()`, with `setTimeout` stubbed; its last-but-one case also sets `finalWorld` to 6 before the new final):
+- two lines, trips being calculated; the world with one line arrives, then the old final with `finalWorld` 5: no One line wonder; the next final at 6 gives it.
+- a final, then a rename before the queued task runs: the figures are there.
+- a final, a rename, then the attractions: Tourist. The same with `setTrackCheck`: Octuple tracks.
+- a final, a line deleted before the task runs, undone, `finalWorld` at the undone world: the figures are there.
+- `demandKept.test.ts`: a network held by `bordersPending` at world 5 and submitted again at world 6 ends with `finalWorld` 5.
+
+`npm run test:ts --prefix trainworld/app src/game/achievements.test.ts`, then `src/game/lineFigures.test.ts` and `src/workers/demandKept.test.ts` the same way.
+
 ## Production files
 
 - `trainworld/app/src/game/achievements.ts`
+- `trainworld/app/src/game/achievements.test.ts`
+- `trainworld/app/src/game/lineFigures.ts`
+- `trainworld/app/src/workers/demandClient.ts`
+- `trainworld/app/src/workers/demandKept.test.ts`
 - `trainworld/app/src/game/placeFeats.ts`
 - `trainworld/app/src/game/placeFeats.test.ts`
 - `trainworld/app/src/game/shop.ts`
