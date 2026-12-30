@@ -53,6 +53,10 @@ The click's work is in the city workers; the pin's own city makes the table twic
 Docs: `docs/ui-demand-views.md` "Travel time to here" (own walks instead of the subzone's, the finest areas of 4 px, B's blending). No strings change. A player notices, but no changelog line if it goes out in the same update as T-3418; otherwise: "the travel time map has more detail around stations".
 Waits for: T-3418 landing 2 on master; B also for Anita's pick. A can be built without it. Astra, A about 60 min, B about 40.
 
+## Anita's choice, 12-29 (this wins over the steps)
+
+"i like A": smaller hexagons, each with its own walk. Step B (blended colors) is not built, and T-3418's "no smoothing" stays.
+
 ## Production files
 - `trainworld/sim/src/demand/travel_time.rs#travel_cells`
 - `trainworld/sim/src/demand/travel_time.rs#travel_pin`
