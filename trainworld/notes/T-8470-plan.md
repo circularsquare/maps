@@ -1,5 +1,13 @@
 # T-8470: real networks use each line's own kind of train
 
+## Settled after the check (12-30, notes/T-8470-check.md; this wins over the text below)
+- **A build stops on track below its kind's lowest level.** `net.set_edge` doesn't check it and `net.validate` is only printed, so without this a
+  monorail city built before T-8474 could ship with monorail below ground. `realsave.rs` refuses any edge under `kind.spec().lowest_level`, naming the line.
+- No monorail or maglev city is rebuilt or shipped before T-8474.
+- `pick` stays `TrainType::Train` for tram, monorail and maglev lines, whose train comes from the track's family.
+- The worker's check is `agent_cargo.py test`. The orchestrator runs `realsave` on Mexico City, Taiwan and Tokyo from the tree before landing.
+- The three fleet fields stay written here. Once T-8474 has stopped reading them, the next change to `realsave.rs` (T-8405's sim part) takes them out.
+
 Hers, 12-30: "do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram".
 
 **The claim is true.** `realsave.rs` reads a line's stored `kind` only to ask whether it is a tram, and `hsr` for high speed. Metro, monorail and

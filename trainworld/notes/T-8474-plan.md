@@ -1,5 +1,13 @@
 # T-8474: real networks give monorails and maglevs their own track (pipeline part of T-8470)
 
+## Settled after the check (12-30, notes/T-8470-check.md; this wins over the text below)
+- Step 2: `fresh_split` keeps at least one pair for each bucket still to come, so a piece with three buckets gets a pair each.
+- Step 4: `cmd_gamesave`'s closing print loses its fleet figures too (it would fail on the missing key). `realsave.rs` keeps writing the three
+  fields until its next change; nothing reads them then.
+- The new tests name `docs/architecture.md` "Real networks". The worker's check is the three test files under unittest.
+- The four whole-city builds: the worker runs them through a scratch runner as T-8073's did (notes/T-8073.md). If that is refused it says so and
+  stops there, and world data runs them before landing.
+
 The reasons, counts and figures are in trainworld/notes/T-8470-plan.md. **After T-8470's sim part is on master** (an older `realsave` doesn't know
 the kind `maglev`). realauto.py is not touched, so it waits for neither T-8395 nor T-8405.
 
