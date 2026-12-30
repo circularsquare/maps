@@ -259,20 +259,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:landings 1 to 3 go in after T-8179; 4 to 8 by the 6 km rule (settled with her 12-29)} Track across the 180th meridian
-  - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 were paused 11-29; Anita 12-28: "also maybe something we could work on". Two players asked (an Aleutian line, ferries US to Japan). Read again 12-28: 21-33 builder hours in five landings, ferries and buses 6-9 more (notes/T-4248-scope-2026-12-28.md). Landing 1's plan, not checked yet: notes/T-4248-L1-plan.md; it touches about 50 sim files, so it goes when little track work is in flight. Also the refusal within 5 degrees of a pole.
-  - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
+- T-4248 [P3] {L:track-drawing} {waits:Anita's answer to a-2026-12-29-63} Track across the 180th meridian
+  - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Of the built landings (trees t4248, stack90) keep 2 to 4 and the part of 1 they use, drop 5 to 8: top of notes/T-4248-plan-2.md. No rework until she answers a-2026-12-29-63.
+  - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares over it are right
   - Other: notes/T-4248.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8265 [P3] {L:track-drawing} {waits:T-4248 and T-8368 on master first} A network can go all the way round the Earth
-  - Context: Anita 12-29: one line doesn't have to, the network should; riders change on foot at the gap. Plan notes/T-8265-plan.md with the track lead's calls: one landing, 80 minutes, after T-4248 and T-8368. The map's cut lies in an empty strip at least 60 m wide. Goal Track 4 needs a line with Anita's yes before the refusal ships.
-  - Goal: Track ends at a station on each side of a gap of at least 60 m, and riders cross it on foot
-- T-8266 [P3] {L:track-drawing} {waits:T-8265 on master first; its gap never on the 180th meridian} Drawing the last piece round the Earth adds both stations
-  - Context: Anita 12-29: ideally players just draw a track across and it builds this setup by itself. After the walkable gap; 450 to 800 lines, or the middle size, when the piece ends on existing track (notes/T-4248-auto-gap.md).
-  - Goal: Closing the ring takes one drawn piece
+- T-8265 [P3] {L:track-drawing} {waits:goes in with T-8368} Riders walk between stations on either side of 180
+  - Context: Anita 12-29: the gap stays at 180 degrees, so the planned empty strip, its refusal and the goal line are off (track lead). Left: the market has no walk over 180. T-8368's distance helper takes the short way round and its grid looks over 180; close this with it.
+  - Goal: Two stations within 300 m on either side of 180 are a walk apart, as anywhere else
+- T-8266 [P3] {L:track-drawing} {waits:T-4248 and T-8368 on master first} Drawing track over 180 adds an end on each side
+  - Context: Anita 12-29: ideally players just draw a track across and it builds this setup by itself. Always at 180, an end and a station on each side; none of T-4248-auto-gap.md's moving gap. The track lead counts it anew once T-4248 and T-8368 are in.
+  - Goal: Track drawn over 180 in one piece gets a station on each side by itself
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
