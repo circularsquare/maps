@@ -797,8 +797,6 @@ export function setDoubleTrack() {
     resetBuildWays();
   });
 }
-/** the count the browser remembers (`build.tracks`) */
-export const trackCountPicked = (): 1 | 2 | 4 => countPicked.value;
 /** T-3968: the Advanced row's track count, 1 to `MAX_TRACKS`: single, double, or More laying `n`. */
 export function setTrackCount(n: number) {
   if (n === 1) return void setSingleTrack(true);

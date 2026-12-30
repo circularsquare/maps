@@ -103,12 +103,6 @@ const hours = new Map<number, HourBays>();
 let owner: object | null = null;
 let tick = 0;
 
-/** forget everything kept (another model) */
-export function forgetBays() {
-  hours.clear();
-  owner = null;
-}
-
 /**
  * `assignBays(cur, epoch, prev, ends, times)` of the hour `epoch`, to the bit, kept by line: `versions` is each line's
  * trips' version (`TrackApi.trip_versions`), `model` the model they are the numbers of, `times` asked only if some line's

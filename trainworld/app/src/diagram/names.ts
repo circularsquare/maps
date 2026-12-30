@@ -107,16 +107,6 @@ export function pickName(members: readonly { name: string; lines: number }[]): s
   return best.trim();
 }
 
-/** a name's width in px at `fontPx`, guessed from its characters (Node checks; the page measures) */
-export function guessWidth(name: string, fontPx: number): number {
-  let w = 0;
-  for (const ch of name) {
-    const c = ch.codePointAt(0)!;
-    w += c >= 0x2e80 ? 1 : /[A-Z]/.test(ch) ? 0.68 : /[0-9]/.test(ch) ? 0.6 : ch === " " ? 0.27 : /[a-z]/.test(ch) ? 0.53 : 0.35;
-  }
-  return w * fontPx;
-}
-
 /** a name's box (x0, y0, x1, y1, layout units, y north) at `s` CSS px a layout unit, `w` by `h` px,
  * placed `dir` of its anchor, east, west, north and south of it slid along by `slide` (-1 flush with
  * the anchor's left or bottom, 1 its right or top, 0 centred); and the box tested, which runs back to

@@ -74,10 +74,6 @@ export function dateName(day: number): string {
   return t("days.dateName", { weekday: weekdayName(day), date: shortDate(day) });
 }
 
-/** The kind of day at time `t` (seconds). Callers pass local time (T-309, game/localTime.ts): a
- * line's or a view's, never the bare game clock outside New York's time zone. */
-export const dayKindAt = (t: number): DayKind => dayKindOf(Math.floor(t / 86400));
-
 /** The kind of day it is in the local time in view (T-309), kept by game/clock.ts as the minutes
  * pass and the view pans (main thread only). */
 export const currentDay = signal<DayKind>(0);
