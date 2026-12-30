@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 15:15 (orchestrator, to t8466):** Your runs go before everyone else's on the cores: pass --first on your test and check claims from now on, on the orchestrator's word. If your waiting claim can't change, leave it, it is next in line.
 
+**Call made mid-build, 12-30 15:15 (orchestrator, to t8466):** From the orchestrator: T-8466 goes before everything on the cores. Your Rust test, WASM and save runs may claim with --first, on their word. If your build is still waiting for cores, stop that waiting command and start it again with --first (and --min 2).
+
 **What happens.** `trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save` (in artifacts/trainworld/held-saves) stops
 the sim on load with an index out of range in `build_run`. It did so twice on 7e514953a; the WASM of 12-30 08:54 opens it.
 
