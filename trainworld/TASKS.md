@@ -221,7 +221,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian (taking, 2026-12-30, agent t4248c)
   - Context: Landing 1, the flat map, is in. Plan: notes/T-4248-L2-plan.md. Left is landing 2: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -336,7 +336,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8355 [P3] {L:cleanup} {waits:T-7193 on master, same files} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
-- T-8366 [P4] {L:track-rework} {after:T-8417} Waypoints stay put when their track is reshaped
+- T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8371 [P2] {L:track-rework} {after:T-7911} {waits:T-8314 and T-8418 change RunStop and the route search first} Turn back signs and arrows show together
@@ -360,9 +360,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved
-  - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
-  - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
@@ -375,10 +372,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
   - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
   - Goal: In a real network each line has the mode the map data gives it, and every line still runs
-- T-8472 [P2] {L:real-networks} Pick a real network on a map (taking, 2026-12-30, agent t8472)
+- T-8472 [P2] {L:real-networks} Pick a real network on a map
   - Context: Anita 12-30: 'instead of a dropdown, be able to select regions on a map to include? ... a little zoomable map where we can click to include zones'. First of two steps (notes/real-network-map-design.md, version A): a Real world network button opens a small map, and a click picks the network of that region or all of Taiwan.
   - Goal: In a new sandbox you pick a real network by clicking its region on a small map you can zoom
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-30, agent t8473)
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
@@ -390,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
 - T-8479 [P3] {L:track-rework} A click at the track's end joins the station there (taking, 2026-12-30, agent t8479)
@@ -402,9 +399,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8461 [P2] {L:timetables} Exact has a train count for each way
-  - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes; today it can be 1 to 3 apart), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both, while Add and Remove change one way. Plan: notes/T-8461-plan.md, after T-8454 and T-8458.
-  - Goal: In Exact each way has its own number with its own - and +, and both start equal when a line switches
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -431,9 +425,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing
-  - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
-  - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
 - T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
@@ -446,9 +437,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points (taking, 2026-12-30, agent t8481)
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
-- T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens
-  - Context: Since T-8314 (218241a4a), on master and 8800, not live. build_run in service/build.rs reads the stop time from cycle.exact[r][i], likely empty for one direction of some lines. The held Korea save (gloomilktea, day 1737) crashed twice out of two; the morning WASM of 12-30 opens it.
-  - Goal: Every held save opens, and a line without a stop list for a direction can't crash the game
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: Anita 12-30, keeping first come, first served: a cut line says 'Was 6 min' with a button to set it back, red when it is at the most its track fits, the same for headway and number of trains. Players 12-30: headways change by themselves, also on weekends only, perhaps while trips calculate. Comparison: notes/train-assignment-2026-12-30.md.
   - Goal: Nobody's number changes without saying so, and one click sets it back
@@ -695,6 +683,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md
 
 ### Track and trains
-- T-8471 [P4] {L:timetables} {after:T-8461} A loop's schedule names directions the same way everywhere
+- T-8471 [P4] {L:timetables} A loop's schedule names directions the same way everywhere
   - Context: From T-8464's plan: on a loop, the Exact tabs name a direction by one stop, while the departures columns and stop time boxes at other stations name it by the next stop. Use the tabs' names at every station, end loops too: on D E F G C B A B C D the first box says "via E" and its tab "via D".
   - Goal: On a loop, a direction has one name in the whole schedule window
