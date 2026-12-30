@@ -1394,11 +1394,20 @@ fn t7227_one_drawn_leg_gets_its_x() {
     assert_eq!((a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]), (2, len), "the second leg leaves the host whole");
 
     let check_x = |api: &TrackApi, label: &str| {
-        // (the line goes in and out over the drawn leg, so the other platform is straight on, both ways)
-        assert_end_turns_over_an_x(api, l, 0, label);
+        // (one leg takes the line's own trains over, the other those of the second platform)
+        assert_end_turns_over_an_x(api, l, 1, label);
         assert_eq!(api.w.svc.lines[l as usize].ends[0].places(), 2, "{label}: two platforms");
     };
     check_x(&a, "blueprint");
+    // T-7911: the crossover that saves over 20 s is laid at West and used at once, as at plain stations.
+    let (mut plain, e_plain, _) = built_terminal_corridor(4000.0);
+    for n in stops {
+        assert_eq!(plain.set_station_upgrade(&[n], crate::track::upgrades::TERMINAL, false), 0, "{}", plain.issues());
+    }
+    draw_crossover(&mut plain, e_plain, [1400.0, 1550.0], [0, 1]);
+    assert_eq!(plain.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", plain.issues());
+    let trip_s = |api: &TrackApi| api.round_trip_s(l, &crate::track::wasm::crossovers::Laid::default()).unwrap();
+    assert!(trip_s(&a) <= trip_s(&plain) + crate::track::params::XO_TIE_S, "{} s at Terminals, {} s at plain stations", trip_s(&a), trip_s(&plain));
     check_x(&twin, "twin");
     assert_eq!(a.line_summary(l), twin.line_summary(l));
     assert_ways_and_alt_match(&a, &twin, l);
@@ -1490,10 +1499,6 @@ fn terminal_bought_over_a_drawn_leg_makes_its_junctions_real() {
     use crate::track::upgrades::TERMINAL;
     let (mut a, e, stops) = built_terminal_corridor(4000.0);
     assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, false), 0, "{}", a.issues());
-    // (with a crossover built at West, the line runs on a track each way and needs a second leg at East)
-    let west = edge_under(&a, 1000.0, 0.0);
-    draw_crossover(&mut a, west, [450.0, 600.0], [0, 1]);
-    build(&mut a);
     let (drawn, _) = draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
@@ -2019,9 +2024,6 @@ fn t7227_undo_auto_x_keeps_other_blueprint_node() {
     let br = [2.0, e as f64, 2600.0, 0.0, 0.0, 0.0, 0.0, 2200.0, 500.0, 0.0];
     assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
     let (drawn, _) = draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
-    // (and one at West, so that the line runs on a track each way and needs a second leg at East)
-    let west = edge_under(&a, 1000.0, 0.0);
-    draw_crossover(&mut a, west, [450.0, 600.0], [0, 1]);
     let host = |a: &TrackApi| (a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]);
     let before = host(&a);
     assert_eq!(before.0, 3, "branch + 2 crossover blueprint nodes");

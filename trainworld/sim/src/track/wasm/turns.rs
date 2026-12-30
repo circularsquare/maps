@@ -1123,16 +1123,17 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, force: bool, view: View, out: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
         let mut known = seed_known(out, seed);
-        let had_path = !self.w.net.line_path(l).is_empty();
+        let (had_path, laid_before) = (!self.w.net.line_path(l).is_empty(), out.singles.len());
         if had_path {
             self.lit_turns(l, built, mid == MidRun::Lay, view, out, &mut known);
         }
         let Some(inp) = CycleInput::line(&self.w.net, l, out.line_view(view)) else { return Ok(()) };
         let before = out.mark();
         let res = self.lay_input(&inp, built, mid, refuse, out, &mut known);
-        let laid = out.singles.len() > before[5];
+        // (the lit platforms' crossovers count: they can make a quicker trip than the way a running line keeps)
+        let laid = out.singles.len() > laid_before;
         let moved = self.write_cycle_runs(l, force || !had_path || laid, view, out, &mut known);
-        if laid && !self.runs_join(l) {
+        if out.singles.len() > before[5] && !self.runs_join(l) {
             // A broken line leaves no part of a set of crossovers behind.
             self.unlay_to(out, before);
         }
