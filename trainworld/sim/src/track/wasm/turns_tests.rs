@@ -1119,7 +1119,7 @@ fn a_load_repair_lays_the_pair_for_an_old_list() {
             assert!(b.load(bytes));
             let ends = b.w.svc.lines[l as usize].ends.each_ref().map(|e| e.places());
             assert_eq!((b.line_broken(l), ends), (false, if set { [1, 1] } else { [2, 2] }), "level {level}, set {set}");
-            assert_eq!(singles(&b).len() < laid.len(), set, "level {level}: {} of {}", singles(&b).len(), laid.len());
+            assert_eq!(singles(&b).len(), if set { 2 } else { laid.len() }, "level {level}, set {set}: crossovers");
             b
         };
         let once = open(&old, 60);
