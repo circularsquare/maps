@@ -293,7 +293,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8169 [P2] {L:track-simplify} {waits:T-7911's landing 4 on master} Show and pick each line's platforms without a switch
+- T-8169 [P2] {L:track-simplify} Show and pick each line's platforms without a switch
   - Context: Anita asked for it 12-28 with the Terminals change. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
   - Goal: In Edit stops each stop shows its platforms and the lines on them, and a click picks one
 - T-8209 [P2] {L:track-simplify} {after:T-8169} {waits:T-8169 and T-8232 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
@@ -474,10 +474,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out
   - Context: Code health 12-29, game 1 (notes/code-health-2026-12-29-game.md): four tables list the kinds of price, and four kinds the game sends (12, 13, 14, 17) aren't shown by Blueprint.tsx. Check first what a player misses.
   - Goal: Every price kind is shown, and a new mode adds one row
-- T-8359 [P3] {L:cleanup} {waits:cloud builder B builds it on claude/t-8359 (12-29)} A setting reaches the simulation through one message
+- T-8359 [P3] {L:cleanup} {waits:built on claude/t-8359, in review} A setting reaches the simulation through one message
   - Context: Code health 12-29 (notes/code-health-2026-12-29-game.md), plan notes/T-8359-plan.md: the four building settings go in one message; today any display setting posts two needless ones. One table for the saved settings is dropped.
   - Goal: A new building setting is sent in one place
-- T-8360 [P3] {L:cleanup} {waits:cloud builder B builds it on claude/t-8359 (12-29)} One function decides when an edit is answered
+- T-8360 [P3] {L:cleanup} {waits:built on claude/t-8359, in review} One function decides when an edit is answered
   - Context: Code health 12-29, game 3 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags. The split of saveFile.ts is dropped: it only moves code. Not beside T-8352.
   - Goal: handleEdit picks one of six answers from one function with its own tests
 - T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements

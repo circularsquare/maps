@@ -38,5 +38,9 @@
 ## Worth it, order, cost
 Yes, for one line. Then close T-8275 with the timetable part refused for the reasons above. Waits for nothing; no tree changes this file. Astra, about 20 minutes.
 
+## After the check (this wins over the steps)
+
+- `checks/t2980-terminus.mjs` no longer exists. Take a scene from docs/test-scenes.md; if no train is held in two runs, stop and report the shape you need.
+
 ## Production files
 - `trainworld/app/src/ui/inspector/TrainStops.tsx#TrainStops`
