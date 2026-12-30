@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-30 09:30 (orchestrator, to t8433):** The review (C:/Users/anita/projects/maps/trainworld/notes/T-8433-review.md) sees one possible fault: a short shifted run that folds at an inside bend between two shifted runs gets backward chords, so the bus crosses itself in a bowtie; also a folded 90 degree approach that reverses. Your probe counted covered stretches only. With the layouts you have cached, count over the 43 saves how often a bus route after the change crosses itself or runs backwards within 3 pitches where the old drawing did not. None: say so, add nothing. Some: name them and mend the general rule (a folded shifted run between two shifted ones is skipped, its neighbors joined where their offsets meet). One core, claimed for the run and released. No picture. Then report done.
 
+**Call made mid-build, 12-30 09:59 (orchestrator, to t8433):** Your test game (port 6159) has held 3 cores since 09:30 while your own count waits for 1. You need no game for the count, and the picture is the look agent's: if nothing uses it, end it now with play.mjs stop --port 6159.
+
 T-8421 (notes/T-8421.md, code in diagram/thin.ts and draw.ts) mended Rome. On hongkong-tram-bus-day3 Bus 1 is still drawn exactly under tram Line 1 from Bonham Strand to Jackson Rd in the default view, and its blue stub west of Jackson Rd starts from nowhere. East of Jackson Rd it runs beside the tram, as it should. "Redraw with buses" is right everywhere. Pictures: artifacts/trainworld/scratch/looks130/4b-schematic-zoom.png (wrong), 4c-redraw-with-buses.png.
 
 **Rule (T-5987, T-8421).** Where a bus runs along a rail line in the schematic, it is drawn beside it for the whole shared stretch, and it is one continuous line from its first stop to its last.
