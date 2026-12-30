@@ -19,6 +19,23 @@ its track's way only to the nearest crossover, so each new one cuts the turns th
 At a station with many platforms a line uses the crossover that is there, and one crossover before the tracks widen serves them all. Building a planned crossover
 never leaves a line without a route.
 
+## Fourth call, 2026-12-29: the guard switches the whole change off at Anita's station
+
+**Found** on 0e6a5ebe9's WASM (the new code is in it). Her cleaned station passes: platforms 0 to 3 plan nothing. Her station **with the extra crossovers** gives exactly landing 6's answers: 52 clicks compared, none differs (`c4.mjs`). Platform 0 still plans 580 > 479 past the station; platform 1 with one crossover at 98 > 5 is refused.
+**Why:** Astoria, a plain built station, stands at -141, so there is a turning place close behind the crossover at -5 > -79, and change 3 stops every walk past the ones at 5 to 98 and further in.
+Proof: the same clicks with Astoria taken away (`c7.mjs`). Then T-8370 works: with all her extra crossovers platforms 0, 1 and 6 plan nothing (689, 694 and 732 s; landing 6: 890, 890, 660 with one planned each).
+The scene note said the next station was "far west". That was the track lead's mistake, and the reason the tests are green. A next station within 450 m of the throat is ordinary on a metro, so this is the main case.
+
+**Change 3 becomes:** where two walks would join into a run between two crossovers, **the one that turns at a Terminal stays, the other ends as today.** Ending one of the two is enough to rule the run out (the review says the same of its fix 1). Both Terminals, or neither: both end, as built now.
+- Passing Y, the walk doesn't know its own turning place yet. So it goes on marked, and is dropped at the end unless it turns at a built Terminal and nothing behind X within reach is one.
+- A walk to a plain station with a Terminal behind X within 450 m of Y ends at Y.
+- Fix 1 of the review holds beside it: an unbuilt station never decides.
+- Making a station a Terminal, or taking that off, now changes the table: the stations nearby must be compiled again, and running lines looked at as after any such edit.
+
+**Tests:** the scene gets its plain station at -141 (`T-8370-scene.md`, corrected). Both halves again with it, and the clicks themselves: with the extra crossovers built, each platform alone and all seven, nothing planned past the station. The mirror case: a line turning at the plain station keeps its turn over its nearest crossover.
+**The count needs a control:** "of 1,240 crossovers none costs a turn" can't have seen this. Run it on her save too (`term1229/ny.save`): on 0e6a5ebe9 it must find some, after the change none at the Terminal.
+**If this gets long** (over about 60 lines), stop and ask: storing whole turns, which needs no guard, is then the better way.
+
 ## Change
 
 1. `stubturn.rs` `stub_walk` goes on straight past a **built** single that links to the track it is on, and a walk that has done so ends once it is over `THROAT_MAX_M` (450 m) long: the existing
