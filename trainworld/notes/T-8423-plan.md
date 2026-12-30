@@ -16,7 +16,18 @@ No strings, no changelog.
 
 ## Production files
 
-- `trainworld/tools/aws/`
+- `trainworld/tools/aws/awslib.py`
+- `trainworld/tools/aws/launch.py`
+- `trainworld/tools/aws/land.py`
+- `trainworld/tools/aws/bucket.py`
+- `trainworld/tools/aws/status.py`
+- `trainworld/tools/aws/wavepack.py`
+- `trainworld/tools/aws/teardown.py`
+- `trainworld/tools/aws/bundle.py`
+- `trainworld/tools/aws/seed.py`
+- `trainworld/tools/aws/userdata/wave.sh`
+- `trainworld/tools/aws/userdata/proof.sh`
+- `trainworld/tools/aws/userdata/terrain.sh`
 - `trainworld/tools/convert_legacy_saves.mjs`
 - `trainworld/tools/ops/archive_bad_saves.py`
 - `trainworld/checks/video-record.mjs`
