@@ -342,7 +342,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks
   - Context: Anita 12-28: 'yes new cities', for 0.6, after a look at each on the map. The 23 with every line running stand in notes/T-8073.md. First each is opened in the game and looked at; the good ones ship through world data. Then menu entry, running side, names in all languages.
   - Goal: Each of the 23 can be picked as a real world network, and looks right on the map
-- T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (taking, 2026-12-30, agent t8215c)
+- T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from
   - Context: Anita said yes to the whole country as one start (12-29). Landings A, the build, and B, the New game window, are on master. Left: landing C, world data builds, judges and ships Taiwan (notes/T-8215-plan.md, 'Settled after the check' wins). Japan later.
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
@@ -354,6 +354,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8405 [P3] {L:real-networks} {waits:Anita's yes: she chose one running side for all vehicles on 11-12 (in the morning message of 12-30)} Trams and trains keep their own side in real networks
   - Context: A real network has one running side, taken from its metro. So trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid may have it too. realauto.py already counts the side per kind (report r-3bcdfda6); realsave takes one --left for all.
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
+- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
+  - Context: Jakarta's CB (Taman Mini - Cawang) and Hamburg's A3 (Henstedt-Ulzburg - Alveslohe) are drawn straight for 3.5 and 4.4 km where the track bends. Trimming at realshared.py:627 drops the bends (T-8215.md). Jakarta A and Sydney BMT are mended by T-8215.
+  - Goal: No line in Jakarta, Hamburg or Sydney runs straight over 3 km where its mapped track bends, and all three are ready to ship.
 
 ## Held features
 - T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
