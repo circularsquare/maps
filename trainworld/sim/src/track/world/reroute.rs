@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::ends::{LaidEnds, LEAD_M, MEET_M};
-use crate::track::net::{move_plan::after_cuts, LineChecks};
+use crate::track::net::LineChecks;
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
@@ -318,8 +318,7 @@ impl TrackWorld {
                 }
             }
         }
-        // T-4864: drop MovePlan entries referencing deleted, split, or merged items (so reused IDs never
-        // inherit stale moves) and re-key `off` roots, folded into `inv` so Undo restores them.
+        // Reused ids must never inherit stale moves. Keep the plan change in the same undo entry.
         if let Some((has_mp, off_items, edge_ends, anchor_pieces, moving)) = mp_snap {
             let cuts: Vec<(u32, u32, f64)> = op_cuts.iter().chain(&t.cuts).filter_map(|c| match *c {
                 super::TrackRemap::Split { edge, new_edge, len1, .. } => Some((edge, new_edge, len1)),
@@ -329,29 +328,35 @@ impl TrackWorld {
                 let mut pruned = self.net.move_plan.clone();
                 // An edit that writes the plan itself writes it for the track as it leaves it.
                 if !has_mp {
-                    // What is planned on track that itself stays follows a cut of that track to the part it is on.
                     let net = &self.net;
-                    let follows = |p: u32| cuts.iter().any(|c| c.0 == p) && !net.move_plan.edges.contains_key(&p);
-                    for (m, p, a, b, len) in anchor_pieces {
-                        let cut = follows(p);
-                        let (q, s, left) = if cut { after_cuts(&cuts, p, net.move_plan.anchors[&m], len) } else { (p, net.move_plan.anchors[&m], len) };
+                    let carried = match net.carry_moves(&moving, &cuts, &mut pruned) {
+                        Ok(carried) => carried,
+                        Err(issue) => {
+                            issues.push(net.crossover_room_issue(&moving.crossovers).unwrap_or(issue));
+                            Default::default()
+                        }
+                    };
+                    for (m, p, a, b, len) in anchor_pieces.into_iter().filter(|x| !carried.from.contains(&x.1)) {
                         let same_piece = net.node_ok(m)
-                            && net.place_on_piece(m).map(|x| x.0) == Some(q)
-                            && net.edge_ok(q)
-                            && (cut || (net.edge_a[q as usize], net.edge_b[q as usize]) == (a, b))
-                            && (net.edge_len[q as usize] - left).abs() <= if cut { 0.05 } else { 1e-3 };
-                        if same_piece { pruned.anchors.insert(m, s); } else { pruned.anchors.remove(&m); }
+                            && net.place_on_piece(m).map(|x| x.0) == Some(p)
+                            && net.edge_ok(p)
+                            && (net.edge_a[p as usize], net.edge_b[p as usize]) == (a, b)
+                            && (net.edge_len[p as usize] - len).abs() <= 1e-3;
+                        if !same_piece { pruned.anchors.remove(&m); }
                     }
-                    for (e, ends) in edge_ends {
+                    for (e, ends) in edge_ends.into_iter().filter(|x| !carried.from.contains(&x.0)) {
                         let kept = net.ends_on(e).is_some_and(|now| ends.iter().zip(now).all(|(&(n, p), (m, q))| {
-                            let on = p == q || p.zip(q).is_some_and(|(p, q)| follows(p) && cuts.iter().any(|c| c.1 == q));
-                            n == m && on && (pruned.anchors.contains_key(&n) || !net.move_plan.anchors.contains_key(&n))
+                            // (a joint on track that was cut or joined is on what that is now, or is a real junction of it)
+                            n == m && if p.is_some_and(|p| carried.from.contains(&p)) {
+                                q.map_or_else(|| carried.ends.contains(&n), |q| carried.parts.contains(&q))
+                            } else {
+                                p == q && (pruned.nodes.contains_key(&n) || pruned.anchors.contains_key(&n) || !net.move_plan.anchors.contains_key(&n))
+                            }
                         }));
                         if !kept {
                             pruned.edges.remove(&e);
                         }
                     }
-                    self.net.cut_moving(&moving, &cuts, &mut pruned);
                 }
                 pruned.prune(&self.net);
                 if !has_mp {

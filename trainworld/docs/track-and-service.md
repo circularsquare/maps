@@ -143,7 +143,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   preview solves no station, so where the push runs on into the new track, its first 30 m can move up to 25 cm on the click.
   A blueprint's elevation or type changes at the planned place too, by the rules there, and is kept in both.
   Constructing it brings the move, switched off or not; Construct all leaves it with a move that is off. Until then
-  its old place, which the map doesn't show, is in no other edit's way. Discarding the move, or deleting or cutting the moved
+  its old place, which the map doesn't show, is in no other edit's way. Split, each part keeps its share of the move.
+  Discarding the move, or deleting the moved
   constructed track, bends it back to the old place, and is refused where it doesn't fit there.
   **Several nodes together** (T-475, `move_nodes`, the Select tool's pick): each moves by the same
   offset; an edge between two of them shifts whole, PIs included; an edge to a node that stays

@@ -21,6 +21,8 @@ pub struct JoinPart {
     pub(crate) stations: Vec<u32>,
     /// How its line runs along the joined one, where its own ended beside that (`lateral::beside_s`).
     pub(crate) along: Vec<[f64; 2]>,
+    /// How far left of the joined line its own runs, m.
+    pub(crate) aside: f64,
 }
 
 impl JoinPart {
@@ -45,7 +47,7 @@ impl JoinPart {
                 *slot = onto.joined_key(recs, r.key, flip);
             }
         }
-        Self { piece, flip, len, off, base, keys, cuts, stations, along: vec![] }
+        Self { piece, flip, len, off, base, keys, cuts, stations, along: vec![], aside: 0.0 }
     }
 
     pub(crate) fn key(&self, k: u8) -> u8 {

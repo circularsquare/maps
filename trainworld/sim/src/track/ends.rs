@@ -42,6 +42,8 @@ pub struct LaidEnds {
     pub runs: Vec<Vec<u32>>,
     /// (Piece, reversed, key) in segment order, so only the added rail takes a way from its ends.
     pub added: Vec<Vec<(u32, bool, u8)>>,
+    /// Set by a removal: the pieces it keeps only to hold a platform. Read off the op (`Network::moving`), never stored.
+    pub stubs: Option<Vec<u32>>,
 }
 
 impl LaidEnds {

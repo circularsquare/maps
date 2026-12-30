@@ -95,6 +95,35 @@ pub(super) fn crossover_single_data(
     EdgeData { a, b, tracks, pis: line.corners(), ramps: line.ramps, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default(), shift }
 }
 
+impl Network {
+    pub(crate) fn crossover_room_issue(&self, crossovers: &BTreeSet<u32>) -> Option<Issue> {
+        for &x in crossovers {
+            for &line in self.lines_on_edge(x) {
+                let mut path = self.line_path(line).to_vec();
+                path.extend(self.back_path(line).unwrap_or_default());
+                if let Some(i) = path.iter().position(|&p| path_edge(p) == x) {
+                    let stops = [0, 1].map(|r| crate::track::runs::run_nodes(self.line_runs(line), self.line_stops(line), r));
+                    let (from, to) = turns::no_room_stops(self, [&stops[0], &stops[1]], &path, i);
+                    return Some(Issue::NoRoomForCrossovers { line, from, to });
+                }
+            }
+        }
+        None
+    }
+
+    pub(crate) fn across_leads(&self, [a, b]: [Pi; 2], [dir_a, dir_b]: [f64; 2]) -> Vec<Pi> {
+        let scaled = self.frame().scaled();
+        let how = LeadHow { scaled, cap: R_CAP, full: false, street: None, between: R_CAP };
+        let [la, lb] = end_leads([&|_| Some(dir_a), &|_| Some(dir_b)], [a, b], &[], &how).map(|l| l.map(|l| l.p));
+        let mut v = vec![a];
+        v.extend(la);
+        v.extend(lb);
+        v.push(b);
+        tighten_leads(&mut v, la.is_some(), lb.is_some(), R_CAP, scaled);
+        v
+    }
+}
+
 impl TrackApi {
     /// T-3974 / T-5121: the S of a crossover along its centreline pieces `pcs` (length `l`), from offset `offs[0]` at
     /// `s = 0` to `offs[1]` at `s = l` (ground m, left looking a->b), two equal curves (`geom::s_radius`) whose tangent
@@ -162,17 +191,10 @@ impl TrackApi {
             (net.track_off_at(e, key, s), x, y, geom::pos_at(net.edge_pieces(e), s).2)
         });
         let gap = (ax - bx).hypot(ay - by) / net.k_at(ay);
-        let scaled = net.frame().scaled();
-        let dir_a = if a_fwd { th_a + std::f64::consts::PI } else { th_a };
-        let dir_b = if b_fwd { th_b } else { th_b + std::f64::consts::PI };
-        let how = LeadHow { scaled, cap: R_CAP, full: false, street: None, between: R_CAP };
-        let [la, lb] = end_leads([&|_| Some(dir_a), &|_| Some(dir_b)], [Pi::new(ma.x, ma.y, 0.0, ma.level), Pi::new(mb.x, mb.y, 0.0, mb.level)], &[], &how)
-            .map(|l| l.map(|l| l.p));
-        let mut cverts = vec![Pi::new(ma.x, ma.y, 0.0, ma.level)];
-        cverts.extend(la);
-        cverts.extend(lb);
-        cverts.push(Pi::new(mb.x, mb.y, 0.0, mb.level));
-        tighten_leads(&mut cverts, la.is_some(), lb.is_some(), R_CAP, scaled);
+        let cverts = net.across_leads(
+            [Pi::new(ma.x, ma.y, 0.0, ma.level), Pi::new(mb.x, mb.y, 0.0, mb.level)],
+            [if a_fwd { th_a + PI } else { th_a }, if b_fwd { th_b } else { th_b + PI }],
+        );
         let fit = net.fit(&cverts);
         if fit.len <= 1e-6 || gap <= 0.5 || ma.level != mb.level {
             return Err(Issue::NoRoomForCrossover { edge: a_edge });

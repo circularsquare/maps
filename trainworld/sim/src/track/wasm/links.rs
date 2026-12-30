@@ -885,6 +885,8 @@ pub(super) struct SubPiece {
     pub(super) s0: f64,
     pub(super) s1: f64,
     pub(super) drop: Vec<u8>,
+    /// Whether all of it was to go, and what is left of it only holds a platform.
+    pub(super) stub: bool,
 }
 
 #[cfg(test)]
@@ -1326,6 +1328,7 @@ impl TrackApi {
         // Per target: list of `(sub_edge_id, drop, orig_n)` and `(split_node, left_id, right_id)` for surviving joins.
         let mut sub_ids_all: Vec<Vec<(u32, Vec<u8>, usize)>> = Vec::with_capacity(targets.len());
         let mut split_conns: Vec<(u32, u32, u32)> = vec![];
+        let mut stubs: Vec<u32> = vec![];
 
         for (ti, t) in targets.iter().enumerate() {
             let e = t.edge;
@@ -1356,6 +1359,7 @@ impl TrackApi {
                     split_conns.push((cut_nodes[i], ids[i], ids[i + 1]));
                 }
             }
+            stubs.extend(ids.iter().zip(subs).filter(|x| x.1.stub).map(|x| *x.0));
             sub_ids_all.push(ids.into_iter().zip(subs.iter()).map(|(id, sp)| (id, sp.drop.clone(), n)).collect());
         }
 
@@ -1378,7 +1382,8 @@ impl TrackApi {
         }
         match built {
             Ok(post_ops) => {
-                let ops = if splits.is_empty() { post_ops } else { [splits, post_ops].concat() };
+                let left = Op::Laid(crate::track::ends::LaidEnds { stubs: Some(stubs), ..Default::default() });
+                let ops = if splits.is_empty() { post_ops } else { [splits, post_ops, vec![left]].concat() };
                 Ok(RemovalPlan { ops, took, fresh: (nn, ne), stations: st })
             }
             Err(i) => {
@@ -1656,7 +1661,11 @@ pub(super) fn plan_piece_removal(
                 continue;
             }
         }
-        subs.push(SubPiece { s0: w[0], s1: w[1], drop });
+        subs.push(SubPiece { s0: w[0], s1: w[1], drop, stub: false });
+    }
+    let n = net.edge_recs[e as usize].n() as usize;
+    for sp in &mut subs {
+        sp.stub = slots.len() == n && sp.drop.len() < n && req.iter().any(|&(a, b)| a <= sp.s0 && sp.s1 <= b);
     }
     subs
 }

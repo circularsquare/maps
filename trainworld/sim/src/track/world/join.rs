@@ -71,10 +71,15 @@ pub(crate) struct Beside {
     ramps: Vec<LaidRamp>,
     /// How its own line runs along that (`beside_s`).
     along: Vec<[f64; 2]>,
-    len: f64,
+    pub(crate) len: f64,
 }
 
 impl Beside {
+    /// Where chainage `s` of its own line, turned as here, lies on the line beside it.
+    pub(crate) fn at(&self, s: f64) -> f64 {
+        beside_s(&self.along, s)
+    }
+
     /// `line`, turned round first where `flip`, `by` m to its left.
     pub(crate) fn new(net: &Network, line: Line, flip: bool, by: f64) -> Self {
         let fit = net.fit_shape(&line.v);
@@ -238,7 +243,7 @@ impl TrackWorld {
         let pieces = sides[0].iter().rev().chain([&own]).chain(&sides[1]);
         let parts: Vec<JoinPart> = pieces
             .map(|m| {
-                let p = JoinPart { along: m.on.along.clone(), ..JoinPart::new(net, &d.tracks, m.piece, m.flip, off, base) };
+                let p = JoinPart { along: m.on.along.clone(), aside: m.aside, ..JoinPart::new(net, &d.tracks, m.piece, m.flip, off, base) };
                 off += m.on.len;
                 base += p.cuts;
                 p

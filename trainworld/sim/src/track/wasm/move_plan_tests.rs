@@ -379,8 +379,49 @@ fn waiting_line_to_sliding_station() {
     assert!(rails.is_empty(), "sliding the station painted track {rails:?}");
     assert!(rows[0] > 0.0);
     assert_ne!(rows, before);
+    // The track stays, so a cut of it between the stations is no move.
+    let read = |a: &mut TrackApi| {
+        let at = a.try_with_planned_view(false, |this| Ok((this.w.net.node_x[east as usize], this.w.net.node_y[east as usize]))).unwrap();
+        (at, a.move_plan_cost())
+    };
+    let whole = read(&mut a);
+    let cut = Op::Split { edge: main, s: 2500.0, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
+    a.w.apply(cut).unwrap();
+    assert!(a.w.net.move_plan.edges.is_empty() && a.w.net.move_plan.nodes.is_empty(), "{:?}", a.w.net.move_plan);
+    assert_eq!(read(&mut a), whole);
+    assert_eq!(a.undo(), 0);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_constructed_points(&a, line, &rows);
+
+    // The track deleted, the move goes with it, though 6 m past the platform's box stays: too short to cut off.
+    assert_eq!(a.add_station(2, main, 3890.0, 0.0, 200, "Tip".into()), 0, "{}", a.issues());
+    let tip = station_named(&a, "Tip");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.move_node(tip, 3893.0, 0.0), 0, "{}", a.issues());
+    assert!(a.w.net.move_plan.anchors.contains_key(&tip));
+    assert_eq!(a.delete_edge(main), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let stub = net.anchor_of(tip).unwrap().0;
+    assert!((net.edge_len[stub as usize] - 214.0).abs() < 3.0, "{} m of track is left", net.edge_len[stub as usize]);
+    assert!(!a.has_move_plan(), "{:?}", a.w.net.move_plan);
+
+    // A platform slid to where the cut has no room goes back, whatever is deleted. One with room keeps its slide, clear of the cut.
+    for (to, part, stays_moved) in [(3897.0, None, false), (3897.0, Some(2), false), (3520.0, Some(2), true)] {
+        let (mut a, main, _, east, _) = built_straight_line();
+        assert_eq!(a.move_node(east, to, 0.0), 0, "{}", a.issues());
+        let deleted = match part {
+            None => a.delete_edge(main),
+            Some(k) => a.delete_parts(&[main], &[k], &[]),
+        };
+        assert_eq!(deleted, 0, "slid to {to}, part {part:?}: {}", a.issues());
+        assert_eq!(a.has_move_plan(), stays_moved, "slid to {to}, part {part:?}: {:?}", a.w.net.move_plan);
+        if stays_moved {
+            assert_eq!(a.construct_all(), 0, "slid to {to}, part {part:?}: {}", a.issues());
+            assert!(!a.has_move_plan());
+        }
+        let at = if stays_moved { to } else { 3500.0 };
+        assert!((a.w.net.node_x[east as usize] - at).abs() < 0.01, "slid to {to}, part {part:?}: {}", a.w.net.node_x[east as usize]);
+    }
 }
 
 fn waiting_platform_gains_neighbour() {
@@ -476,13 +517,23 @@ fn t7546_a_branch_follows_its_moved_track() {
     assert!((was.0 - now.0).abs() > 0.5, "the frames differ: {was:?} {now:?}");
     assert!((was.1 - now.1).abs() < 1e-6 && (was.2 - now.2).abs() < 1e-6, "{was:?} {now:?}");
 
-    // Cut, the piece drops its planned shape, and its branch's with it. An edit that writes the plan itself keeps what it
-    // wrote, but for the joint, which the cut makes a real junction.
     let cut = Op::Split { edge: e, s: 900.0, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
     let whole = a.w.net.move_plan.clone();
+    let host = a.w.net.fit_line(&a.w.net.planned_line(&whole, e));
+    let arm = a.w.net.fit_line(&a.w.net.planned_line(&whole, branch));
     a.w.apply(cut.clone()).unwrap();
-    assert!(whole.edges.len() == 2 && a.w.net.move_plan.edges.is_empty());
-    assert!(!a.w.net.move_plan.anchors.contains_key(&j));
+    let net = &a.w.net;
+    let plan = &net.move_plan;
+    assert!(plan.nodes.contains_key(&j) && !plan.anchors.contains_key(&j));
+    assert_eq!(plan.edges.len(), 4, "three parts and the branch");
+    for &part in plan.edges.keys() {
+        let old = if part == branch { &arm } else { &host };
+        let now = net.fit_line(&net.planned_line(plan, part));
+        for f in [0.0, 0.5, 1.0] {
+            let (x, y, _) = geom::pos_at(&now.pieces, f * now.len);
+            assert!(geom::project(&old.pieces, x, y).1 < 0.01, "part {part} at {f}");
+        }
+    }
     assert_eq!(a.undo(), 0);
     assert_eq!(a.w.net.move_plan, whole);
     a.w.apply(Op::Batch(vec![cut, Op::MovePlan(whole.clone())])).unwrap();
@@ -567,6 +618,7 @@ fn t7546_a_branch_follows_its_moved_track() {
     t7546_track_drawn_on_from_an_end_station_of_a_move();
     t7546_discarding_the_move_keeps_the_drawn_track();
     t7546_an_edit_that_ends_a_move_is_a_discard();
+    t8417_stop_crossovers_follow_a_move();
     t7546_drawn_track_cut_keeps_its_planned_shape();
     t7546_a_dragged_joint_follows_a_cut_of_its_track();
     t7546_a_crossover_lies_along_its_track_in_both_places();
@@ -763,6 +815,18 @@ fn t7546_track_drawn_on_from_an_end_station_of_a_move() {
     assert!(a.w.net.edge_built[e as usize]);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.save(), start);
+
+    // The station itself moved and its track deleted, the track left under its platform still meets it.
+    assert_eq!(a.move_node(n, 4000.0, 140.0), 0, "{}", a.issues());
+    let moved = a.w.net.move_plan.nodes[&n];
+    assert_eq!(a.delete_edge(e), 0, "{}", a.issues());
+    assert_eq!(a.w.net.move_plan.nodes[&n], moved);
+    let stub = a.w.net.node_ports[n as usize].ends()[0] >> 1;
+    let line = a.w.net.planned_line(&a.w.net.move_plan, stub);
+    assert_eq!(line.v.len(), 2, "{line:?}");
+    assert!(line.v.iter().any(|p| (p.x - moved.0).hypot(p.y - moved.1) < 0.01), "{line:?} {moved:?}");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.has_move_plan());
 }
 
 fn t7546_discarding_the_move_keeps_the_drawn_track() {
@@ -828,7 +892,80 @@ fn t7546_an_edit_that_ends_a_move_is_a_discard() {
     // The moved track cut short of the joint. The second cut's rounding shifts the joint a millimetre.
     for s in [700.0, 885.35] {
         let cut = Op::Split { edge: e, s, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
-        assert_eq!(a.w.apply(cut).map(|_| ()), Err(vec![Issue::MoveKeepsTrack]), "cut at {s}");
+        a.w.apply(cut).unwrap();
+        assert!(a.w.net.move_plan.edges.contains_key(&e) && a.w.net.move_plan.edges.contains_key(&drawn), "cut at {s}");
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), laid);
+    }
+}
+
+fn t8417_stop_crossovers_follow_a_move() {
+    use super::test_util::{ends, node_near, scenes};
+    use super::stubturn_tests::station;
+    for across in [false, true] {
+        let (mut a, west, east) = if across {
+            let mut a = super::test_util::api_rich();
+            a.set_auto_crossovers(false);
+            for (x, y) in [(40.0, 200.0), (1200.0, 3000.0)] {
+                assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            }
+            let (left, right) = (node_near(&a, 200.0, 0.0), node_near(&a, 1200.0, 0.0));
+            scenes::legs(&mut a, left, right, 700.0, 12.0, [2, 1]);
+            let (w, e) = (station(&mut a, 120.0, "W"), station(&mut a, 2600.0, "E"));
+            (a, w, e)
+        } else {
+            let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+            assert_eq!(a.set_station_upgrade(&[stations[1]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+            (a, stations[0], stations[1])
+        };
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.set_auto_crossovers(true);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[west], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        let nodes: Vec<_> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect();
+        assert_eq!(a.move_nodes(&nodes, 0.0, 140.0), 0, "{}", a.issues());
+        let before = a.w.net.move_plan.clone();
+        assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
+        let net = &a.w.net;
+        let xos: Vec<_> = (0..net.edge_count() as u32).filter(|&e| net.is_crossover_single(e)).collect();
+        if across {
+            assert!(xos.iter().any(|&x| net.stub_crossover(x, 0)));
+        } else {
+            assert!(xos.iter().any(|&x| {
+                let st = net.crossover_stretch(x).unwrap();
+                net.crossovers_on(st.edge).count() == 2
+            }));
+        }
+        let after = net.move_plan.clone();
+        let all_over = |net: &Network| for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
+            let line = net.planned_line(&net.move_plan, e);
+            let fit = net.fit_line(&line);
+            for f in [0.0, 0.5, 1.0] {
+                let (x, y, _) = geom::pos_at(net.edge_pieces(e), f * net.edge_len[e as usize]);
+                let (px, py, _) = geom::pos_at(&fit.pieces, f * fit.len);
+                assert!((x - px).hypot(y + 140.0 - py) < 0.01, "piece {e} at {f}, across {across}");
+            }
+        };
+        all_over(net);
+        // The stop clicked off again, its crossovers go and the track is one piece again, still moved.
+        let mut off = super::test_util::api_rich();
+        assert!(off.load(&a.save()), "{}", off.issues());
+        assert_eq!(off.toggle_stop(l, east), 0, "{}", off.issues());
+        assert!(xos.iter().all(|&x| !off.w.net.is_crossover_single(x)));
+        assert!(off.has_move_plan());
+        all_over(&off.w.net);
+        assert_eq!(off.construct_all(), 0, "{}", off.issues());
+        assert!(!off.has_move_plan());
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.w.net.move_plan, before);
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.w.net.move_plan, after);
+        assert_eq!(a.discard_move_plan(), 0, "{}", a.issues());
+        assert!(!a.has_move_plan() && xos.iter().all(|&e| a.w.net.edge_ok(e)));
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.w.net.move_plan, after);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(!a.has_move_plan() && xos.iter().all(|&e| a.w.net.edge_built[e as usize]));
     }
 }
 
@@ -856,6 +993,17 @@ fn t7546_a_dragged_joint_follows_a_cut_of_its_track() {
         let root = a.w.net.move_plan.groups(&a.w.net)[0].root;
         assert_eq!(a.discard_move_group(root), 0, "{}", a.issues());
         assert!((a.w.net.node_x[j as usize] - from).abs() < 0.02, "its old place is still there");
+
+        let shift = (2000.0 - from).signum() * 150.0;
+        let (edge, at) = a.w.net.place_on_piece(j).unwrap();
+        assert_eq!(a.move_node(j, from + shift, 0.0), 0, "{}", a.issues());
+        let node = a.w.net.alloc_node();
+        let s = at + shift + shift.signum() * 2.0;
+        let cut = Op::Split { edge, s, node, new_edge: a.w.net.alloc_edge() };
+        a.w.apply(cut).unwrap();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!((a.w.net.node_x[j as usize] - from - shift).abs() < 0.02);
+        assert!((a.w.net.node_x[node as usize] - a.w.net.node_x[j as usize]).abs() >= crate::track::net::SPLIT_ROOM);
     }
 }
 
@@ -912,6 +1060,16 @@ fn t7546_a_crossover_lies_along_its_track_in_both_places() {
     let (mut a, e, _) = moved_curve();
     let x = cross(&mut a, e);
     let second = lies(&mut a, x);
+    // The other leg of an X, on the same two joints.
+    let stretch = |a: &TrackApi| a.w.net.crossover_stretch(x).unwrap();
+    let mut laid = crossovers::Laid::default();
+    let fits = [([0, 1], false), ([0, 1], true)].into_iter().any(|(slots, from_hi)| a.lay_alongside(stretch(&a), slots, from_hi, true, Fit::Tight, &mut laid));
+    assert!(fits, "{}", a.issues());
+    let ops = laid.ops.clone();
+    a.unsketch_laid(&mut laid);
+    a.w.apply(Op::Batch(ops)).unwrap();
+    let other = (0..a.w.net.edge_count() as u32).find(|&y| y != x && a.w.net.is_crossover_single(y)).unwrap();
+    assert_eq!([lies(&mut a, x), lies(&mut a, other)], [[true; 2]; 2]);
     assert_eq!((first, second), ((0, [true; 2]), [true; 2]), "[old place, planned place] of a crossover drawn before the move ({why}), and onto it");
 }
 

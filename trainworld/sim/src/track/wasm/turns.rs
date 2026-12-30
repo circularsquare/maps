@@ -821,7 +821,7 @@ impl TrackApi {
     /// one where `from_hi`: parallel on a disjoint track pair, or the opposing leg of an X scissors. False where it does
     /// not fit, or where a load repair would end it at a planned junction. It cuts nothing, so it leaves planned
     /// junctions planned.
-    pub(super) fn lay_alongside(&mut self, st: XoStretch, slots: [usize; 2], from_hi: bool, built: bool, fit: Fit, out: &mut Laid) -> bool {
+    pub(in crate::track::wasm) fn lay_alongside(&mut self, st: XoStretch, slots: [usize; 2], from_hi: bool, built: bool, fit: Fit, out: &mut Laid) -> bool {
         let net = &self.w.net;
         let (e, [s0, s1]) = (st.edge, st.span);
         if (out.load_repair && st.nodes.iter().any(|&n| net.blueprint_host(n).is_some())) || !net.parallel_host_slot_free(&st, slots, fit, Some(from_hi)) {

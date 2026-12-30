@@ -9,7 +9,7 @@ use super::*;
 use super::detour::join_box;
 use crate::track::frame::wrap_dx;
 use crate::track::lateral::q64;
-use crate::track::world::Op;
+use crate::track::world::{join::Beside, JoinPart, Op};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A piece's planned corners and ramps.
@@ -278,61 +278,114 @@ fn part_boxes(p: &geom::Piece) -> impl Iterator<Item = [f64; 4]> + '_ {
     (0..n as u32).map(move |i| p.bbox_part(p.plen * f64::from(i) / n, p.plen * f64::from(i + 1) / n))
 }
 
-/// The planned track waiting to move before an edit (`Network::moving`).
+/// Two places or chainages this near are the same one, m: a cut and a join each round to the millimetre.
+const SAME_M: f64 = 0.05;
+
+/// The planned track waiting to move, and the track the edit cuts or joins, before it (`Network::moving`).
 pub(crate) struct Moving {
     pieces: Vec<(u32, EdgePlace)>,
-    /// Those the edit cuts.
-    cut: Vec<PlannedWhole>,
+    wholes: BTreeMap<u32, Whole>,
+    /// The edit's cuts (each its joint) and joins in order; a cut's place is known once it is made.
+    steps: Vec<Step>,
+    pub(crate) crossovers: BTreeSet<u32>,
+    /// Whether the edit is a removal, and the pieces it leaves only to hold a platform.
+    removal: bool,
+    stubs: BTreeSet<u32>,
 }
 
-type EdgePlace = Option<([(f64, f64, Lv); 2], Vec<Corner>, Vec<LaidRamp>)>;
+enum Step {
+    Cut(u32),
+    Join(u32, Vec<JoinPart>),
+}
+
+/// What an edit cut or joined (`Network::carry_moves`).
+#[derive(Default)]
+pub(crate) struct Carried {
+    /// The pieces before it.
+    pub(crate) from: BTreeSet<u32>,
+    /// Those now, and their end nodes, but for track that lost its move.
+    pub(crate) parts: BTreeSet<u32>,
+    pub(crate) ends: BTreeSet<u32>,
+}
+
+type Place = (f64, f64, Lv);
+type EdgePlace = Option<([Place; 2], Vec<Corner>, Vec<LaidRamp>)>;
+
+fn near(p: Place, q: Place) -> bool {
+    wrap_dx(p.0 - q.0).hypot(p.1 - q.1) < SAME_M && p.2 == q.2
+}
 
 /// Whether a piece lies where it did: a cut of the track its joint is on rounds
 /// the joint's place again, by a millimetre at most.
 fn same_place(a: &EdgePlace, b: &EdgePlace) -> bool {
-    let near = |p: (f64, f64, Lv), q: (f64, f64, Lv)| (p.0 - q.0).hypot(p.1 - q.1) < 0.05 && p.2 == q.2;
     match (a, b) {
         (Some((a, x, h)), Some((b, y, i))) => near(a[0], b[0]) && near(a[1], b[1]) && x == y && h == i,
         _ => false,
     }
 }
 
-/// Where chainage `s` of piece `e`, `len` long, is after `cuts` (piece, new piece, where): on which part, and that part's length.
-pub(crate) fn after_cuts(cuts: &[(u32, u32, f64)], e: u32, s: f64, len: f64) -> (u32, f64, f64) {
-    cuts.iter().fold((e, s, len), |(e, s, len), &(cut, new, at)| {
-        if cut != e {
-            (e, s, len)
-        } else if s > at {
-            (new, s - at, len - at)
-        } else {
-            (e, s, at)
-        }
-    })
-}
-
-struct PlannedWhole {
-    edge: u32,
-    ends: [(u32, Option<u32>); 2],
+/// A piece as laid and as planned.
+#[derive(Clone)]
+struct Whole {
+    /// Its end nodes, each with its planned place.
+    ends: [(u32, Place); 2],
+    /// Its planned line.
     line: Line,
     off_street: bool,
-    /// Its length as laid and as planned, m.
-    len: [f64; 2],
-    /// Its stations, in order: node, middle as laid and as planned, half its platform, m.
-    stops: Vec<(u32, f64, f64, f64)>,
+    /// Its length as laid, m.
+    len: f64,
+    /// Whether its own line and its ends stay where they are laid.
+    stays: bool,
+    /// What stands on it: node, laid and planned chainage, and how near a cut may come (zero for a joint).
+    marks: Vec<(u32, f64, f64, f64)>,
 }
 
-impl PlannedWhole {
-    /// Laid chainage `s` on the planned shape: a platform's edges stay as far from its middle.
-    fn planned(&self, s: f64) -> f64 {
-        let mut lo = (0.0, 0.0);
-        let edges = self.stops.iter().flat_map(|&(_, at, to, half)| [(at - half, to - half), (at + half, to + half)]);
-        for (at, to) in edges.chain([(self.len[0], self.len[1])]) {
-            if at >= s && at > lo.0 {
-                return lo.1 + (s - lo.0) * (to - lo.1) / (at - lo.0);
+/// A cut the edit made: piece, new piece, where, and the joint there.
+struct Cut {
+    e: u32,
+    new: u32,
+    at: f64,
+    node: u32,
+}
+
+impl Whole {
+    /// Where a cut goes on the planned line, `len` long: the middle of a crossover `2 * half` long, or one cut. A piece that
+    /// stays is cut where it is laid, moving only for a moved platform or joint. On one that moves, the gaps between marks stretch.
+    fn target(&self, len: f64, s: f64, half: f64, node: u32) -> Option<f64> {
+        let mut lo = (0.0, 0.0, SPLIT_ROOM);
+        let mut hi = (self.len, len, SPLIT_ROOM);
+        for &(m, at, to, radius) in &self.marks {
+            if m == node {
+                return Some(to);
             }
-            lo = (at, to);
+            let room = if radius == 0.0 { SPLIT_ROOM } else { 0.0 };
+            if at > s {
+                hi = (at - radius, to - radius, room);
+                break;
+            }
+            lo = (at + radius, to + radius, room);
         }
-        self.len[1]
+        let want = if self.stays { s } else if hi.0 > lo.0 { lo.1 + (s - lo.0) * (hi.1 - lo.1) / (hi.0 - lo.0) } else { 0.5 * (lo.1 + hi.1) };
+        // (the laid cut was checked on this very line)
+        if self.stays && lo.1 + lo.2 - SAME_M <= s - half && s + half <= hi.1 - hi.2 + SAME_M {
+            return Some(s);
+        }
+        let start = lo.1 + lo.2 + half;
+        let end = (hi.1 - hi.2).min(len - SPLIT_ROOM) - half;
+        let mut best = None;
+        let mut left = start;
+        let clear = heights::RAMP_CLEAR_M + half;
+        let vert = heights::vert(self.line.from, &self.line.ramps, len);
+        for (a, b) in geom::ramp_spans(&vert).map(|(a, b, _)| (a - clear, b + clear)).chain([(end, end)]) {
+            if left <= a.min(end) {
+                let candidate = want.clamp(left, a.min(end));
+                if best.is_none_or(|old: f64| (candidate - want).abs() < (old - want).abs()) {
+                    best = Some(candidate);
+                }
+            }
+            left = left.max(b);
+        }
+        best
     }
 }
 
@@ -420,68 +473,263 @@ impl Network {
         Some(([d.a, d.b].map(|n| (self.node_x[n as usize], self.node_y[n as usize], self.node_level[n as usize])), d.pis, d.ramps))
     }
 
-    /// The planned track waiting to move, before `op`.
+    /// The planned track waiting to move and the track `op` cuts or joins, before it.
     pub(crate) fn moving(&self, op: &Op) -> Moving {
-        fn splits(op: &Op, out: &mut BTreeSet<u32>) {
+        fn visit(net: &Network, op: &Op, named: &mut BTreeSet<u32>, steps: &mut Vec<Step>, crossovers: &mut BTreeSet<u32>, stubs: &mut Option<BTreeSet<u32>>) {
             match op {
-                Op::Batch(v) => v.iter().for_each(|o| splits(o, out)),
-                Op::Split { edge, .. } => _ = out.insert(*edge),
+                Op::Batch(v) => v.iter().for_each(|o| visit(net, o, named, steps, crossovers, stubs)),
+                Op::Split { edge, node, .. } => {
+                    named.insert(*edge);
+                    steps.push(Step::Cut(*node));
+                }
+                Op::JoinSpread { target, parts } => {
+                    named.extend(parts.iter().map(|p| p.piece));
+                    steps.push(Step::Join(*target, parts.clone()));
+                }
+                Op::Edge { id, data: Some(d) } if d.tracks.is_crossover() && !net.edge_ok(*id) => _ = crossovers.insert(*id),
+                Op::Laid(l) => l.stubs.iter().for_each(|s| stubs.get_or_insert_default().extend(s)),
                 _ => {}
             }
         }
         let plan = &self.move_plan;
-        let mut near: BTreeSet<u32> = plan.edges.keys().copied().collect();
+        let mut close: BTreeSet<u32> = plan.edges.keys().copied().collect();
         for &n in plan.nodes.keys().chain(plan.anchors.keys()).filter(|&&n| self.node_ok(n)) {
-            near.extend(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
-            near.extend(self.place_on_piece(n).map(|p| p.0));
+            close.extend(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
+            close.extend(self.place_on_piece(n).map(|p| p.0));
         }
-        near.retain(|&e| self.waits_to_move(plan, e));
-        let mut cut = BTreeSet::new();
-        splits(op, &mut cut);
-        let whole = |&edge: &u32| {
-            let i = edge as usize;
-            let mut stops: Vec<_> = self.stops_cut_on(edge).filter_map(|m| {
-                let at = self.anchor_of(m)?.1;
-                Some((m, at, plan.anchors.get(&m).copied().unwrap_or(at), self.platform_len(m) as f64 / 2.0))
+        let (mut named, mut steps, mut crossovers, mut stubs) = Default::default();
+        visit(self, op, &mut named, &mut steps, &mut crossovers, &mut stubs);
+        if named.is_disjoint(&close) {
+            named.clear();
+        }
+        // (the edit can make any joint a real junction, which cuts its piece: `apply_host_edit`)
+        named.extend(close.iter().filter(|&&e| self.edge_ok(e) && self.joints_on(e).next().is_some()));
+        let whole = |&e: &u32| {
+            if !self.edge_ok(e) {
+                return None;
+            }
+            let i = e as usize;
+            let mut marks: Vec<_> = self.stops_cut_on(e).chain(self.joints_on(e)).filter_map(|m| {
+                let at = self.place_on_piece(m)?.1;
+                let clear = if self.blueprint_host(m).is_some() { 0.0 } else { Self::platform_clear(self.platform_len(m)) + SAME_M };
+                Some((m, at, plan.anchors.get(&m).copied().unwrap_or(at), clear))
             }).collect();
-            stops.sort_by(|a, b| a.1.total_cmp(&b.1));
-            Some(PlannedWhole {
-                edge,
-                ends: self.ends_on(edge)?,
-                len: [self.edge_len[i], self.planned_fit(plan, edge).len],
-                line: self.planned_line(plan, edge),
-                off_street: plan.edges.get(&edge).is_some_and(|p| p.off_street),
-                stops,
-            })
+            marks.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let ends = [self.edge_a[i], self.edge_b[i]].map(|n| (n, self.planned_at(plan, n).unwrap_or_else(|| self.laid_at(n))));
+            Some((e, Whole {
+                stays: !plan.edges.contains_key(&e) && ends.iter().all(|&(n, to)| near(self.laid_at(n), to)),
+                ends,
+                line: self.planned_line(plan, e),
+                off_street: plan.edges.get(&e).is_some_and(|p| p.off_street),
+                len: self.edge_len[i],
+                marks,
+            }))
         };
-        Moving { cut: near.intersection(&cut).filter_map(whole).collect(), pieces: near.into_iter().map(|e| (e, self.edge_place(e))).collect() }
+        let wholes = named.iter().filter_map(whole).collect();
+        let pieces = close.into_iter().filter(|&e| self.waits_to_move(plan, e)).map(|e| (e, self.edge_place(e))).collect();
+        Moving { wholes, pieces, steps, crossovers, removal: stubs.is_some(), stubs: stubs.unwrap_or_default() }
     }
 
-    /// The track in `was` that an edit cut (`cuts`: piece, new piece, where), cut in `plan` too, its parts where the whole
-    /// piece was planned. One that can't be cut there has no planned shape any more.
-    pub(crate) fn cut_moving(&self, was: &Moving, cuts: &[(u32, u32, f64)], plan: &mut MovePlan) {
-        'pieces: for w in &was.cut {
-            let (mut rest, mut to, mut parts) = (w.line.clone(), None, vec![]);
-            for &(_, new, s) in cuts.iter().filter(|c| c.0 == w.edge) {
-                let cut = self.cut_line(&rest, w.planned(s), None, w.edge);
-                let Ok((_, first, second, at)) = cut else { continue 'pieces };
-                parts.push((new, second, at, to.replace(at)));
-                rest = first;
+    fn laid_at(&self, n: u32) -> Place {
+        let i = n as usize;
+        (self.node_x[i], self.node_y[i], self.node_level[i])
+    }
+
+    /// `w` cut as its laid line was. `far`: the other end of a crossover this is one end of, and where on `w`. The two are cut
+    /// as one, so it keeps its length. In a `removal`, a platform slid where the cut has no room goes back to its laid place.
+    fn cut_whole(&self, mut w: Whole, c: &Cut, far: Option<(u32, f64)>, removal: bool) -> Result<[Whole; 2], Issue> {
+        // (a joint that stood there already has its own planned place)
+        let far = far.filter(|f| !w.marks.iter().any(|m| m.0 == f.0 || m.0 == c.node));
+        let half = far.map_or(0.0, |f| (f.1 - c.at) / 2.0);
+        let len = self.fit_line(&w.line).len;
+        let mut mid = w.target(len, c.at + half, half.abs(), c.node);
+        if removal && mid.is_none() {
+            let i = w.marks.partition_point(|m| m.1 < c.at);
+            let end = w.marks.len().min(i + 1);
+            for m in w.marks[i.saturating_sub(1)..end].iter_mut().filter(|m| m.3 > 0.0) {
+                m.2 = m.1 * len / w.len;
             }
-            parts.push((w.edge, rest, 0.0, to));
-            let joined = |&(e, _, from, to): &(u32, Line, f64, Option<f64>)| {
-                self.ends_on(e).is_none_or(|n| (from > 0.0 || n[0] == w.ends[0]) && (to.is_some() || n[1] == w.ends[1]))
-            };
-            if !parts.iter().all(joined) {
-                continue;
+            mid = w.target(len, c.at + half, half.abs(), c.node);
+        }
+        let mid = mid.ok_or(Issue::SplitPoint { edge: c.e, what: Placing::Junction })?;
+        let to = mid - half;
+        let (joint, first, second, _) = self.cut_line(&w.line, to, Some(to), c.e)?;
+        let joint = (c.node, (joint.x, joint.y, joint.level));
+        w.marks.retain(|m| m.0 != c.node);
+        w.marks.extend(far.map(|(n, s)| (n, s, mid + half, 0.0)));
+        w.marks.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let mut high = w.marks.split_off(w.marks.partition_point(|m| m.1 < c.at));
+        for m in &mut high {
+            (m.1, m.2) = (m.1 - c.at, m.2 - to);
+        }
+        let stays = w.stays && (to - c.at).abs() < SAME_M;
+        Ok([
+            Whole { ends: [w.ends[0], joint], line: first, len: c.at, stays, marks: w.marks, ..w },
+            Whole { ends: [joint, w.ends[1]], line: second, len: w.len - c.at, stays, marks: high, ..w },
+        ])
+    }
+
+    /// `of` joined as their laid lines were (`parts`).
+    fn join_wholes(&self, parts: &[JoinPart], of: Vec<Whole>) -> Whole {
+        let (mut ends, mut marks, mut on) = (vec![], vec![], vec![]);
+        let (mut off, mut len, mut stays, mut off_street) = (0.0, 0.0f64, true, false);
+        for (p, mut w) in parts.iter().zip(of) {
+            let own = self.fit_line(&w.line).len;
+            let part = Beside::new(self, w.line, p.flip, -p.aside);
+            marks.extend(w.marks.iter().map(|m| (m.0, p.at(m.1), off + part.at(if p.flip { own - m.2 } else { m.2 }), m.3)));
+            if p.flip {
+                w.ends.reverse();
             }
-            for (e, line, from, to) in parts.into_iter().filter(|p| self.edge_ok(p.0)) {
-                let ends = [(from > 0.0, self.edge_a[e as usize], line.v[0], line.from), (to.is_some(), self.edge_b[e as usize], line.v[line.v.len() - 1], line.to())];
-                plan.nodes.extend(ends.into_iter().filter(|n| n.0).map(|(_, n, p, level)| (n, (p.x, p.y, level))));
-                plan.edges.insert(e, PlannedShape { pis: line.corners(), ramps: line.ramps, off_street: w.off_street });
-                plan.anchors.extend(w.stops.iter().filter(|m| self.anchor_of(m.0).is_some_and(|a| a.0 == e)).map(|m| (m.0, m.2 - from)));
+            ends.extend(w.ends);
+            off += part.len;
+            len = len.max(p.at(0.0)).max(p.at(w.len));
+            stays &= w.stays;
+            off_street |= w.off_street;
+            on.push(part);
+        }
+        marks.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let line = Beside::joined(self, &on.iter().collect::<Vec<_>>());
+        Whole { ends: [ends[0], ends[ends.len() - 1]], line, off_street, len, stays, marks }
+    }
+
+    /// Whether two lines are the same track.
+    fn same_line(&self, a: &Line, b: &Line) -> bool {
+        let ramps = |a: &LaidRamp, b: &LaidRamp| {
+            let (p, q) = (a.span(), b.span());
+            a.to == b.to && (p.0 - q.0).abs() < SAME_M && (p.1 - q.1).abs() < SAME_M
+        };
+        a.v.len() == b.v.len() && a.ramps.len() == b.ramps.len()
+            && a.v.iter().zip(&b.v).all(|(p, q)| near((p.x, p.y, a.from), (q.x, q.y, b.from)))
+            && a.ramps.iter().zip(&b.ramps).all(|(a, b)| ramps(a, b))
+            && self.fit_line(a).radius.iter().zip(&self.fit_line(b).radius).all(|(r, q)| (r - q).abs() < SAME_M)
+    }
+
+    /// Plan piece `e` as `line`, or not at all where it is laid there.
+    fn plan_line(&self, plan: &mut MovePlan, e: u32, line: Line, off_street: bool) {
+        if !off_street && self.same_line(&line, &self.edge_line(e)) {
+            plan.edges.remove(&e);
+        } else {
+            plan.edges.insert(e, PlannedShape { pis: line.corners(), ramps: line.ramps, off_street });
+        }
+    }
+
+    /// `plan` after an edit that cut or joined track (`cuts`: piece, new piece, where; `was`: before it): each piece's planned
+    /// line is cut and joined as its laid line was.
+    pub(crate) fn carry_moves(&self, was: &Moving, cuts: &[(u32, u32, f64)], plan: &mut MovePlan) -> Result<Carried, Issue> {
+        let mut out = Carried::default();
+        let mut wholes = was.wholes.clone();
+        // (cuts past the edit's own make planned joints real junctions)
+        let mut nodes = was.steps.iter().filter_map(|s| if let Step::Cut(n) = s { Some(*n) } else { None });
+        let cuts: Vec<Cut> = cuts.iter().map(|&(e, new, at)| Cut { e, new, at, node: nodes.next().unwrap_or_else(|| self.end_node(new, 0)) }).collect();
+        let spans: BTreeSet<(u32, u32)> = was.crossovers.iter().filter(|&&x| self.edge_ok(x))
+            .map(|&x| (self.end_node(x, 0), self.end_node(x, 1)))
+            .flat_map(|(a, b)| [(a, b), (b, a)])
+            .collect();
+        let mut left = &cuts[..];
+        for step in was.steps.iter().map(Some).chain(cuts.iter().map(|_| None)) {
+            if let Some(Step::Join(onto, parts)) = step {
+                let of: Vec<Whole> = parts.iter().filter_map(|p| wholes.remove(&p.piece)).collect();
+                out.from.extend(parts.iter().map(|p| p.piece));
+                // (track the same edit laid has no planned line, so what it is joined into has none)
+                if of.len() == parts.len() {
+                    wholes.insert(*onto, self.join_wholes(parts, of));
+                }
+            } else if let Some((c, rest)) = left.split_first() {
+                left = rest;
+                if let Some(w) = wholes.remove(&c.e) {
+                    let far = rest.iter().find(|f| spans.contains(&(c.node, f.node)) && (f.e == c.e || f.e == c.new))
+                        .map(|f| (f.node, if f.e == c.new { c.at + f.at } else { f.at }));
+                    let [low, high] = self.cut_whole(w, c, far, was.removal)?;
+                    wholes.extend([(c.e, low), (c.new, high)]);
+                    out.from.extend([c.e, c.new]);
+                }
             }
         }
+        for p in &out.from {
+            plan.edges.remove(p);
+            for m in was.wholes.get(p).into_iter().flat_map(|w| &w.marks) {
+                plan.anchors.remove(&m.0);
+            }
+        }
+        for (e, w) in wholes.into_iter().filter(|(e, _)| out.from.contains(e) && self.edge_ok(*e)) {
+            let nodes = [0, 1].map(|k| self.end_node(e, k));
+            // (a piece the edit put on another node is other track)
+            if nodes.iter().zip(&w.ends).any(|(&n, end)| end.0 != n && self.node_ok(end.0)) {
+                continue;
+            }
+            for (&n, &(old, to)) in nodes.iter().zip(&w.ends) {
+                if (old != n || cuts.iter().any(|c| c.node == n)) && !near(to, self.laid_at(n)) {
+                    plan.nodes.insert(n, to);
+                }
+            }
+            self.plan_line(plan, e, w.line, w.off_street);
+            for (m, _, to, _) in w.marks {
+                if self.place_on_piece(m).is_some_and(|(q, s)| q == e && (plan.edges.contains_key(&e) || (s - to).abs() >= SAME_M)) {
+                    plan.anchors.insert(m, to);
+                }
+            }
+            out.parts.insert(e);
+            out.ends.extend(nodes);
+        }
+
+        // What a deleted track leaves under a platform goes back, unless the platform or the track beyond it moves.
+        let moves = |e: u32, plan: &MovePlan| [0, 1].map(|k| self.end_node(e, k)).into_iter().any(|n| {
+            self.platform_len(n) > 0 && plan.nodes.contains_key(&n)
+                || self.node_ports[n as usize].ends().iter().any(|&c| !was.stubs.contains(&(c >> 1)) && plan.edges.contains_key(&(c >> 1)))
+        });
+        let back: Vec<u32> = was.stubs.iter().copied().filter(|&e| self.edge_ok(e) && !moves(e, plan)).collect();
+        for e in back {
+            plan.edges.remove(&e);
+            out.parts.remove(&e);
+            for n in [0, 1].map(|k| self.end_node(e, k)) {
+                plan.nodes.remove(&n);
+                out.ends.remove(&n);
+            }
+            for m in self.stops_cut_on(e).chain(self.joints_on(e)) {
+                plan.anchors.remove(&m);
+            }
+        }
+
+        for &x in was.crossovers.iter().filter(|&&x| self.is_crossover_single(x)) {
+            self.plan_crossover_line(plan, x)?;
+        }
+        Ok(out)
+    }
+
+    /// Plan the new crossover `x` between the planned places of its two ends: along the track it lies on, or across to other track.
+    fn plan_crossover_line(&self, plan: &mut MovePlan, x: u32) -> Result<(), Issue> {
+        let [a, b] = [0, 1].map(|w| self.end_node(x, w));
+        let host = self.node_ports[a as usize].ends().iter().copied()
+            .find(|&c| self.edge_tracks[(c >> 1) as usize] > 1 && self.end_node(c >> 1, 1 - (c & 1)) == b);
+        let moved = [a, b].map(|n| self.planned_at(plan, n));
+        if moved.iter().all(Option::is_none) && !host.is_some_and(|c| plan.edges.contains_key(&(c >> 1))) {
+            return Ok(());
+        }
+        let turned = |l: Line, flip: bool| if flip { let len = self.fit_line(&l).len; l.flipped(len) } else { l };
+        let joint = |n: u32| self.blueprint_host(n).map(|(h, _, on)| (h, plan.anchors.get(&n).copied().unwrap_or(on.chainage())));
+        let line = match (host, joint(a), joint(b)) {
+            (Some(c), ..) => turned(self.planned_line(plan, c >> 1), c & 1 == 1),
+            (_, Some((h, s)), Some((g, t))) if h == g => {
+                let (_, _, rest, from) = self.cut_line(&self.planned_line(plan, h), s.min(t), Some(s.min(t)), x)?;
+                let to = s.max(t) - from;
+                turned(self.cut_line(&rest, to, Some(to), x)?.1, s > t)
+            }
+            _ => {
+                let points = [(a, moved[0]), (b, moved[1])].map(|(n, to)| {
+                    let (x, y, level) = to.unwrap_or_else(|| self.laid_at(n));
+                    Pi::new(x, y, 0.0, level)
+                });
+                let way = |end| {
+                    let &(c, _) = self.linked_ends(x << 1 | end, 0).first()?;
+                    let f = self.planned_fit(plan, c >> 1);
+                    Some(if c & 1 == 0 { geom::pos_at(&f.pieces, 0.0).2 + PI } else { geom::pos_at(&f.pieces, f.len).2 })
+                };
+                let [Some(da), Some(db)] = [way(0), way(1)] else { return Err(Issue::NoRoomForCrossover { edge: x }) };
+                Line { v: geom::corners(&self.across_leads(points, [da, db])), from: points[0].level, ramps: vec![] }
+            }
+        };
+        self.plan_line(plan, x, line, false);
+        Ok(())
     }
 
     /// Whether planned track whose move an edit ended without building it causes a problem where it lies, one it was let off
