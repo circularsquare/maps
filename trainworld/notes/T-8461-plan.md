@@ -33,6 +33,13 @@ No new strings. Reused: "Daily trams", "to {station}", "via {station}", "5 trams
 - App: `trainPicks.test.ts` and `buildSound.test.ts`. Screenshots: long station names at 330 px and at 375 px phone width, a loop, a one-way line, German.
 - Docs: ui-windows.md "Schedule panel", track-and-service.md "Exact daily trains". Size: about 60 lines of Rust, 40 of app, plus tests. Risk: low. Money, crowding and riders read the lists as they do for Add today. Astra can build it.
 
+## From the check (12-30)
+- `even` turns true for a kind of day only when all its ways are empty, as today; one emptied way doesn't, or the next + on the other way would
+  wipe trains placed by hand. `steps` keeps its `(bool, Vec<u32>)`, so - after + gives the old state back (`t7587_plus_keeps_placed_trains_and_minus_takes_it_back`).
+- Evening out on the switch: with no departure between the first and the last, drop the last one the player hasn't moved; with none left to drop, stay unequal. The loop always ends.
+- `trainPicks.test.ts` drops its line on `schedulePanel.dailyTrainsTip`; `balloon_tests.rs` and `edit_table_tests.rs` take the new `run` argument.
+- New tests in `daily.rs` cite `docs/track-and-service.md` "Exact daily trains".
+
 ## Production files
 - `trainworld/sim/src/track/daily.rs`
 - `trainworld/sim/src/track/wasm/schedule.rs`
@@ -75,3 +82,6 @@ No new strings. Reused: "Daily trams", "to {station}", "via {station}", "5 trams
 - `trainworld/app/src/i18n/sources/zh-TW.json`
 - `trainworld/docs/track-and-service.md`
 - `trainworld/docs/ui-windows.md`
+- `trainworld/app/src/game/trainPicks.test.ts`
+- `trainworld/sim/src/track/wasm/balloon_tests.rs`
+- `trainworld/sim/src/track/wasm/edit_table_tests.rs`
