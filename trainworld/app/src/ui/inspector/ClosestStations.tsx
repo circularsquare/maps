@@ -5,12 +5,14 @@
 // it if it is off screen.
 
 import { length, minutesText } from "../../game/format";
+import { boxHolds } from "../../game/frame";
 import { t } from "../../i18n";
 import { selection } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
 import type { LineInput, StationInput } from "../../game/types";
 import { closestStations, walkMinutes } from "../../game/walks";
 import { linesAt, world } from "../../game/world";
+import { viewBox } from "../../map/geo";
 import { live } from "../../map/live";
 import { Chip } from "../widgets";
 
@@ -26,7 +28,7 @@ function chipsAt(id: string): LineInput[] {
 function open(st: StationInput) {
   selection.value = { kind: "station", station: st.id };
   const map = live.map;
-  if (map && !map.getBounds().contains([st.lng, st.lat])) map.jumpTo({ center: [st.lng, st.lat] });
+  if (map && !boxHolds(viewBox(map), st.lng, st.lat)) map.jumpTo({ center: [st.lng, st.lat] });
   live.overlay?.invalidate();
 }
 

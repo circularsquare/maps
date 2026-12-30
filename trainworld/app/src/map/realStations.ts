@@ -22,7 +22,8 @@ import { SHADES } from "../game/shadeTable";
 import { modeShown } from "../game/modes";
 import { display, mapShade, snapMode, snapping, tool } from "../game/ui";
 import { inRing, ringBox } from "../game/rings";
-import { M_PER_DEG, M_PER_DEG_LAT, metresBetween } from "../game/frame";
+import { boxHolds, boxesMeet, lonGap, M_PER_DEG, M_PER_DEG_LAT, metresBetween } from "../game/frame";
+import { viewBox } from "./geo";
 import { keepUnlessRejected, patientFetch } from "../workers/patientFetch";
 import { realExtraBase, realExtraManifest, regionsJson } from "./regionsJson";
 import { shadeColours } from "../game/shades";
@@ -349,14 +350,13 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    const b = map.getBounds(), r = radius(z), pad = 0.002;
-    const w = b.getWest() - pad, e = b.getEast() + pad, s = b.getSouth() - pad, n = b.getNorth() + pad;
+    const r = radius(z), seen = viewBox(map, 0.002);
     // 0 regular station, 1 tram stop, 2 abandoned station, 3 station under construction
     const paths = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     for (const g of drawn.values())
       for (let i = 0; i < g.st.lng.length; i++) {
         const lng = g.st.lng[i], lat = g.st.lat[i];
-        if (lng < w || lng > e || lat < s || lat > n) continue;
+        if (!boxHolds(seen, lng, lat)) continue;
         const m = mark(g, i);
         if (!m) continue;
         const p = map.project([lng, lat]), ri = m === 2 ? r * TRAM_RING : r;
@@ -367,7 +367,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
       for (const st of extraDrawn.values())
         for (let i = 0; i < st.lng.length; i++) {
           const lng = st.lng[i], lat = st.lat[i];
-          if (lng < w || lng > e || lat < s || lat > n) continue;
+          if (!boxHolds(seen, lng, lat)) continue;
           const p = map.project([lng, lat]), idx = st.extraKind![i] === "construction" ? 3 : 2;
           paths[idx].moveTo(p.x + r, p.y);
           paths[idx].arc(p.x, p.y, r, 0, 2 * Math.PI);
@@ -418,8 +418,8 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     if (!on || map.getZoom() < MIN_ZOOM) return;
     const r = await regions().catch(() => null);
     if (!r || !on) return;
-    const b = map.getBounds();
-    const inView = r.regions.filter((g) => g.boxes.some((p) => p[0] <= b.getEast() && p[2] >= b.getWest() && p[1] <= b.getNorth() && p[3] >= b.getSouth()));
+    const view = viewBox(map);
+    const inView = r.regions.filter((g) => g.boxes.some((p) => boxesMeet(p, view)));
     const hits = inView.filter((g) => !drawn.has(g.cc) && !asked.has(g.cc));
     for (const g of hits) {
       asked.add(g.cc);
@@ -462,7 +462,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     if (!placing && !DOT_TOOLS.has(tool.peek())) return null;
     const at = map.project([lng, lat]);
     const edge = map.unproject([at.x + HOVER_PX, at.y]);
-    const m = Math.abs(edge.lng - lng) * M_PER_DEG * Math.cos((lat * Math.PI) / 180);
+    const m = Math.abs(lonGap(lng, edge.lng)) * M_PER_DEG * Math.cos((lat * Math.PI) / 180);
     for (const n of nearby(lng, lat, Math.max(m, 1), shown === "all")) {
       const isExtra = !!n.st.extraKind;
       if (isExtra) {

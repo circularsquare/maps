@@ -392,3 +392,10 @@ export const levelName = (height: Level): string => {
   const l = Math.round(height);
   return t(l >= 3 ? "format.levelHighViaduct" : l > 0 ? "format.levelViaduct" : l === 0 ? "format.levelGround" : l === -1 ? "format.levelCutCover" : l === -2 ? "format.levelTunnel" : "format.levelDeepTunnel");
 };
+
+/** Local clock text for an exact train departure (`H:MM` or `H:MM:SS` when not on a whole minute). */
+export function exactTimeText(at: number, shift: number): string {
+  const s = ((Math.round(at + shift) % 86400) + 86400) % 86400;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return sec ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${h}:${String(m).padStart(2, "0")}`;
+}

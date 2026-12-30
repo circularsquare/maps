@@ -18,7 +18,8 @@ import { MAX_TRACKS, type CornerInput, type CrossoverFinalize, type EditOp, type
 /** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
 export const STATION_KIND = 2;
-import { saves } from "./slots";import { addPorts, connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
+import { saves } from "./slots";
+import { connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
 import { goneLineFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
@@ -248,8 +249,41 @@ export function apply(op: EditOp): Applied {
     freezeCheckpoint("apply-end", { op: op.op, ms: performance.now() - start });
   }
 }
+function saveFerry(a: TrackApi, op: Extract<EditOp, { op: "addFerryLine" | "ferryRoute" }>): Applied {
+  const ports = new Uint32Array(op.ports.length);
+  let added = 0;
+  const refuse = (r: number): Applied => {
+    const why = issues(); // Taking the ports back replaces the refusal.
+    for (; added > 0; added--) a.take_back();
+    return { r, why };
+  };
+  for (const [i, p] of op.ports.entries()) {
+    if ("node" in p) ports[i] = p.node;
+    else if ("again" in p) ports[i] = ports[p.again];
+    else {
+      const r = a.add_port(p.x, p.y, p.bx, p.by, p.name);
+      if (r !== 0) return refuse(r);
+      added++;
+      ports[i] = a.last_port();
+    }
+  }
+  const route = Float64Array.from(op.route);
+  if (op.op === "ferryRoute") {
+    const r = a.set_ferry_route(op.line, ports, route);
+    return r === 0 ? { r } : refuse(r);
+  }
+  const id = a.new_line_id();
+  // A long crossing starts at the long ferry's headways, as in the tool's quote.
+  const km = a.ferry_quote(0xffffffff, ports, route, 0)[0] / 1000;
+  const [h, m, l] = headwaysFor("ferry", cs.newLineHeadway, 3, km)!;
+  const r = a.set_ferry_line(id, ports, route, h, m, l, hexInt(op.colour), op.name || nextBusName(a, "Ferry ")); // i18n-ignore: a line's saved name
+  if (r !== 0) return refuse(r);
+  return newLineWeekends(a, newLineRows(a, joinAfter(a, r), id, "ferry", km));
+}
+
 function applyInner(op: EditOp): Applied {
   const a = cs.api!;
+  const result = (r: number) => ({ r, noop: r === 0 && a.last_noop() });
   a.set_game_day(Math.floor(gameNow() / 86400)); // T-2871: what this edit constructs is dated today
   switch (op.op) {
     case "route": {
@@ -259,19 +293,19 @@ function applyInner(op: EditOp): Applied {
     case "edgePis": {
       reshapeFor(a, op);
       const r = a.set_edge_pis(op.edge, cornersArr(op.pis));
-      return { r, noop: r === 0 && a.last_noop() };
+      return result(r);
     }
     case "moveNode": {
       reshapeFor(a, op);
       const r = a.move_node(op.node, op.x, op.y);
-      return { r, noop: r === 0 && a.last_noop() };
+      return result(r);
     }
     case "addPoint":
       return { r: a.add_point(op.edge, op.x, op.y) };
     case "moveNodes": {
       reshapeFor(a, op);
       const r = a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy);
-      return { r, noop: r === 0 && a.last_noop() };
+      return result(r);
     }
     case "edgesLevel":
       return pickChanged(a, a.set_edges_level(new Uint32Array(op.edges), op.level));
@@ -398,19 +432,9 @@ function applyInner(op: EditOp): Applied {
     case "busHandStop":
       if (op.on) return { r: a.put_bus_stop(op.line, op.x, op.y, !!op.exact, op.station, op.shift ? op.toward ?? 0 : undefined) };
       return { r: op.shift ? a.turn_bus_stop(op.line, op.x, op.y) : a.remove_bus_stop(op.line, op.x, op.y) };
-    case "addFerryLine": {
-      const ports = addPorts(a, op.ports);
-      if (!ports) return { r: 1 };
-      const id = a.new_line_id();
-      // T-3892: a long crossing starts at the long ferry's headways (its route's km, as the tool's quote has them)
-      const route = Float64Array.from(op.route), km = a.ferry_quote(0xffffffff, ports, route, 0)[0] / 1000;
-      const [h, m, l] = headwaysFor("ferry", cs.newLineHeadway, 3, km)!;
-      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, hexInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
-    }
-    case "ferryRoute": {
-      const ports = addPorts(a, op.ports);
-      return ports ? { r: a.set_ferry_route(op.line, ports, Float64Array.from(op.route)) } : { r: 1 };
-    }
+    case "addFerryLine":
+    case "ferryRoute":
+      return saveFerry(a, op);
     case "ferryBoat":
       return { r: a.set_ferry_boat(op.line, op.boat) };
     case "addLine": {
@@ -546,25 +570,25 @@ function applyInner(op: EditOp): Applied {
       return autoSpaceWhy ? { r, autoSpaceWhy } : { r };
     }
     case "setStopTime":
-      return { r: a.set_stop_time(op.line, op.run, op.stop, op.seconds) };
+      return result(a.set_stop_time(op.line, op.run, op.stop, op.seconds));
     case "setDailyMode":
-      return { r: a.set_line_daily_mode(op.line, op.on) };
+      return result(a.set_line_daily_mode(op.line, op.on));
     case "setDailyCount":
-      return { r: a.set_line_daily_count(op.line, op.count, !!op.weekend) };
+      return result(a.set_line_daily_count(op.line, op.count, !!op.weekend));
     case "stepDailyCount":
-      return { r: a.step_line_daily_count(op.line, op.by, !!op.weekend) };
+      return result(a.step_line_daily_count(op.line, op.by, !!op.weekend));
     case "addDailyTrain":
-      return { r: a.add_daily_train(op.line, op.run, op.sec, !!op.weekend) };
+      return result(a.add_daily_train(op.line, op.run, op.sec, !!op.weekend));
     case "removeDailyTrain":
-      return { r: a.remove_daily_train(op.line, op.run, op.sec, !!op.weekend) };
+      return result(a.remove_daily_train(op.line, op.run, op.sec, !!op.weekend));
     case "moveDailyTrain":
-      return { r: a.move_daily_train(op.line, op.run, op.fromSec, op.toSec, !!op.weekend) };
+      return result(a.move_daily_train(op.line, op.run, op.fromSec, op.toSec, !!op.weekend));
     case "setDailyWeekendSame":
-      return { r: a.set_daily_weekend_same(op.line, op.same) };
+      return result(a.set_daily_weekend_same(op.line, op.same));
     case "moveTrain": {
       const r = a.move_train(op.line, op.run, op.dep, op.by);
       const why = r === 0 ? "" : a.move_refusal(op.line, op.run, op.dep, op.by);
-      return why ? { r, why: [why] } : { r };
+      return why ? { r, why: [why] } : result(r);
     }
     case "lineLook": {
       const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? a.line_colour(op.line) : hexInt(op.colour);

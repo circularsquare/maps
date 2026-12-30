@@ -39,6 +39,7 @@ import { distance, length, moneyShort } from "../game/format";
 import { editBusRoute, newBusLine, nextFreeColour } from "../game/lineActions";
 import { ask, display, loopTap, renameLinePrompt, selection, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
+import { routeRefusal } from "../game/issues";
 import { BUS_KEY, keyIsTheirs } from "../game/keys";
 import { modeShown } from "../game/modes";
 import type { ClockClient } from "../workers/clockClient";
@@ -1204,7 +1205,7 @@ export class BusDraw implements DrawTool {
       if (line === null) {
         const a = await edit({ op: "addBusLine", route, name: "", colour: this.colour }, true);
         if (!a.ok || a.line === undefined) {
-          say(t("busDraw.addFailed"), true);
+          say(routeRefusal(a.issues, t("busDraw.addFailed")), true);
           return;
         }
         say(t("busDraw.added", { distance: distance(q.road), cost: moneyShort(q.cost * 1e6) }));
@@ -1214,7 +1215,7 @@ export class BusDraw implements DrawTool {
       } else {
         const a = await edit({ op: "busRoute", line, route }, true);
         if (!a.ok) {
-          say(t("busDraw.changeFailed"), true);
+          say(routeRefusal(a.issues, t("busDraw.changeFailed")), true);
           return;
         }
         say(t("busDraw.changed", { distance: distance(q.road) }));

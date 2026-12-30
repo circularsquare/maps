@@ -668,14 +668,6 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
   };
 }
 
-/** At least how far, CSS px, a station's shape reaches beyond its centre line's points: its half
- * width or dot, with `halfWidth` its true half width (local units) and `perLoc` CSS px per local
- * unit. A pick skips a station whose node is further than this plus its line's reach (T-724). */
-export function stationReachPx(st: StationStyle, halfWidth: number, perLoc: number): number {
-  const hw = Math.max(boxHalfLoc(st, halfWidth) * perLoc, boxHalfPxAtBoxZoom(st));
-  return 2 * Math.max(hw, st.radius[0], st.radius[1], dotCoverPx(st));
-}
-
 /** Screen-space CSS px margin beyond a station's ground AABB (platform + 4x halfWidth) for view culling and picking. */
 export function stationMarginPx(st: StationStyle, padding = 0): number {
   if (!st.boxes) {

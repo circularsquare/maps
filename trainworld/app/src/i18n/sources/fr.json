@@ -1261,7 +1261,6 @@
   "issues.internal": "That edit failed and was undone.",
   "issues.levelRange": "Levels go from −30 to +30.",
   "issues.linePath": "No track joins these stations in this order.",
-  "issues.lineSchedule": "Trains per hour cannot be negative.",
   "issues.lineStops": "A line needs at least two different stations.",
   "issues.maglevJoin": "Maglev track can only join other maglev track.",
   "issues.moneyBuild": "Not enough money to build this. It costs {cost}.",

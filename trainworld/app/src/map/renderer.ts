@@ -18,7 +18,6 @@ import { ST_ROOM, BOX_WIDTH_ZOOM, PLATFORM_POINTS, platformPoints, TRAINS_ZOOM, 
 import { shadeColours } from "../game/shades";
 import type { BoardHour, CrowdedStretch } from "../game/boarding";
 import { stepSince, timed } from "../game/stepTimes";
-import { checkPatches } from "../game/worldDiff";
 import { PlatformCrowds } from "./platformCrowds";
 import { TransferBubbles } from "./transferBubbles";
 import { BusLayer } from "./busLayer";
@@ -50,9 +49,8 @@ export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts"
 import { texture, buffer, attrib, strokes, strokePlaces, drawsPlaces, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
 import { drawFrame } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
-import { drawnShapeOf, lotAt, selectedShapes, selectedStationAt, stationAt, stationReachStep, stationShapeOf, upgradeAt, type StationReach } from "./rendererSelect";
+import { drawnShapeOf, lotAt, selectedShapes, selectedStationAt, stationAt, stationShapeOf, upgradeAt } from "./rendererSelect";
 import { sameBytes } from "../same";
-export { reachWork, stationReachStep, type StationReach } from "./rendererSelect";
 import { hideStations, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
 import { checkTrains, flushStaged, probe, putTrain, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
 
@@ -209,7 +207,6 @@ export class NetworkRenderer {
   stationShapeOf(i: number, project: Project, plain = false): StationShape { return stationShapeOf(this, i, project, plain); }
   hotList = new Int32Array(HOT_STATIONS);
   stationAt(px: number, py: number, project: Project, padding = 7): number { return stationAt(this, px, py, project, padding); }
-  reachOf: StationReach | null = null;
   selectedShapes(project: Project, offFloors = false): StationShape[] { return selectedShapes(this, project, offFloors); }
   upgradeAt(i: number, px: number, py: number, project: Project): number { return upgradeAt(this, i, px, py, project); }
   lotAt(px: number, py: number, project: Project): number { return lotAt(this, px, py, project); }
@@ -848,11 +845,6 @@ export class NetworkRenderer {
       for (let i = 0; i < n.stationCount; i++)
         line.set(platformPoints(platformShapeAt(n, i, false)), i * P2);
       n.stationLine = line;
-    }
-    // T-4314: keep `reachOf` chained across edits once asked for, so it stays patched even between hovers
-    if (this.reachOf) {
-      if (n.patch?.stations && this.reachOf.net.serial === n.patch.base) timed("station.reach", () => (this.reachOf = stationReachStep(n, this.reachOf, this.checkPatch || checkPatches())));
-      else this.reachOf = null;
     }
     put("platformOffsets", "platformOffsets", () => [n.platformOffsets ?? new Float32Array(2), "rg32f", TEX_W]);
     put("stationLine", "stationLine", () => [n.stationLine!.length ? n.stationLine! : new Float32Array(2), "rg32f", TEX_W]);

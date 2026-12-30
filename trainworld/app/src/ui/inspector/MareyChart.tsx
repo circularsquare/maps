@@ -180,7 +180,7 @@ const placedPath = (r: Run, k: number, x0: number) => {
 };
 
 export interface DailyMove {
-  drop(): void;
+  drop(): Promise<boolean>;
   tip(live: () => boolean): Promise<string>;
 }
 

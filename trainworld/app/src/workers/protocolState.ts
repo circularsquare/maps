@@ -708,7 +708,7 @@ export interface ClockState {
   /** Built rails and boxes moved by held stations (`TrackApi.held_rails_rows`); absent when nothing to update */
   heldPatch?: ReturnType<typeof import("./heldRails").parseHeldRails>;
   /** the draw anchor its local units are relative to (T-307, map/geo.ts) */
-  anchor?: { lng: number; lat: number; version: number };
+  anchor?: { lng: number; lat: number; version: number; round: boolean };
 }
 
 /** T-3844: what a paid edit paid for, so its money lands in that region when the world shows no change
@@ -829,6 +829,7 @@ export type FromClock =
     }
   | {
       kind: "edited";
+      noop?: boolean;
       seq: number;
       ok: boolean;
       issues: string[];

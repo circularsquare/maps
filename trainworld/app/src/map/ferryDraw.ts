@@ -37,7 +37,7 @@ import { lngLatToPack } from "../game/coords";
 import { doubleClick, PICK_KEEP_PX } from "./toolParts";
 import { closed, collapseLoopBack, endIndex, finishesAt, isSeam, joinAt, looped, openLoop, rightAction, type DrawTool } from "./drawTool";
 import { distance, moneyShort } from "../game/format";
-import { describeIssues } from "../game/issues";
+import { describeIssues, routeRefusal } from "../game/issues";
 import { newFerryLine, nextFreeColour } from "../game/lineActions";
 import { moneyState } from "../game/money";
 import { ask, loopTap, renameLinePrompt, selection, stopRowAdd, tool } from "../game/ui";
@@ -1100,7 +1100,7 @@ export class FerryDraw implements DrawTool {
       if (line === null) {
         const a = await edit({ op: "addFerryLine", ports, route, name: "", colour: this.colour }, true);
         if (!a.ok || a.line === undefined) {
-          say((a.issues.length && describeIssues(a.issues, undefined, true)) || t("ferryDraw.addFailed"), true);
+          say(routeRefusal(a.issues, t("ferryDraw.addFailed")), true);
           return;
         }
         say(t("ferryDraw.added", { distance: distance(r.m), cost: moneyShort(cost * 1e6) }));
@@ -1110,7 +1110,7 @@ export class FerryDraw implements DrawTool {
       } else {
         const a = await edit({ op: "ferryRoute", line, ports, route }, true);
         if (!a.ok) {
-          say((a.issues.length && describeIssues(a.issues, undefined, true)) || t("ferryDraw.changeFailed"), true);
+          say(routeRefusal(a.issues, t("ferryDraw.changeFailed")), true);
           return;
         }
         say(t("ferryDraw.changed", { distance: distance(r.m) }));
@@ -1154,7 +1154,7 @@ export class FerryDraw implements DrawTool {
       return false;
     }
     const a = await edit({ op: "ferryRoute", line, ports: ports.map((p) => ({ node: p.node })), route: routeArray(r) }, true);
-    if (!a.ok) say(t("ferryDraw.changeFailed"), true);
+    if (!a.ok) say(routeRefusal(a.issues, t("ferryDraw.changeFailed")), true);
     return a.ok;
   }
 

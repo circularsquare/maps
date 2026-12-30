@@ -19,7 +19,7 @@ import { BRT_STATION, IN_BUILDING } from "../game/upgrades";
 import { type NewHeadways } from "./saveFile";
 import { upgradesOf } from "./stateRows";
 import { NO_KEEP, type KeepInput } from "../game/types";
-import type { ClockBus, ClockNode, EditOp, FerryPortIn, FerryRow, NetworkSnapshot } from "./protocol";
+import type { ClockBus, ClockNode, EditOp, FerryRow, NetworkSnapshot } from "./protocol";
 import { TRAITS } from "./editTraits";
 import { demandFares, tidyLineFares } from "./clockFares";
 import { followUp, followUpState, whenNoneWaits } from "./clockFollowUp";
@@ -730,24 +730,6 @@ function ferryRow(a: TrackApi, id: number): ClockBus {
     ports.push({ node: nodes[p], landing: packLngLat(ni[row + NODE_COL.x], ni[row + NODE_COL.y]), berth: [routeLL[2 * i], routeLL[2 * i + 1]] });
   });
   return { built: r[0] === 1, route, kinds, roadM: a.ferry_m(id), stops, street: [], spacing: 0, hand: false, firstOff: false, brt: false, brtBp: false, lanes: [], townM: 0, newM: 0, laneM: 0, reach: [], routeLL, streetLL: [], ferry: { speeds, ports, boat: a.ferry_boat(id) as Boat } };
-}
-
-/** T-2194: a ferry line's ports as the network's nodes, new ones added first as blueprint ports; null
- * when one is refused (those added before it are taken back). */
-export function addPorts(a: TrackApi, ports: FerryPortIn[]): Uint32Array | null {
-  const out: number[] = [];
-  let added = 0;
-  for (const p of ports) {
-    if ("node" in p) { out.push(p.node); continue; }
-    if ("again" in p) { out.push(out[p.again]); continue; }
-    if (a.add_port(p.x, p.y, p.bx, p.by, p.name) !== 0) {
-      for (; added > 0; added--) a.undo();
-      return null;
-    }
-    added++;
-    out.push(a.last_port());
-  }
-  return Uint32Array.from(out);
 }
 
 /** A new line's edits' answer: the first's, and where more than one edit made it, every edit's charges. */

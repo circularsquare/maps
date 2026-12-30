@@ -149,7 +149,7 @@ export const TRAITS: Record<OpName, Traits> = {
   setHours: SIMPLE,
   rowWeekend: SIMPLE,
   nudgeRow: { ...SERVICE, simple: true },
-  moveTrain: SERVICE,
+  moveTrain: { ...SERVICE, ...TRAINS },
   resetMoves: SERVICE,
   autoSpace: { ...SERVICE, simple: true },
   setStopTime: { ...SERVICE, ...TRAINS },

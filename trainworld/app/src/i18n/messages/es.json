@@ -1261,7 +1261,6 @@
   "issues.internal": "Esa edición falló y se deshizo.",
   "issues.levelRange": "Los niveles van de −30 a +30.",
   "issues.linePath": "Ninguna vía une estas estaciones en este orden.",
-  "issues.lineSchedule": "Los trenes por hora no pueden ser negativos.",
   "issues.lineStops": "Una línea necesita al menos dos estaciones distintas.",
   "issues.maglevJoin": "Las vías de maglev solo pueden unirse a otras vías de maglev.",
   "issues.moneyBuild": "No tienes fondos suficientes para construir esto. Cuesta {cost}.",

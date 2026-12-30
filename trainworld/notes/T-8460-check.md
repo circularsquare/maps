@@ -1,0 +1,35 @@
+VERDICT: simplest
+
+1. **Simplest model + rule.**
+   - Reuses stored `net.line_broken[id]` ([net.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net.rs#L1547)), `added_behind` ([circuit.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/circuit.rs#L419-L422), [vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L285-L289)), `route_via_cand` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L188-L200)), and `via_trip_ok` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L330-L335)) in one branch of `via_slot`, matching Anita's choice (`a-2026-12-30-30`, [asks-log.jsonl](file:///C:/Users/anita/projects/maps/trainworld/notes/asks-log.jsonl#L3749)). No parallel system, cache, or repair step.
+   - `rule:` On a stopped line, a free waypoint click goes between the nearest two stops (on the way out, unless only the way back gets the line running again), and a row click stays in that hop, with no auto-laid crossovers; `exceptions:`
+     - row click keeps its own hop instead of nearest two stops — **keep** (player named the hop explicitly).
+     - drag tries its own direction first on a tie — **keep** (preserves the player's dragged direction on equal distance; see gap in #6).
+     - running lines keep quickest round trip + crossovers — **keep** (R53, as Anita asked).
+
+2. **edit time ok**
+   - Running lines are untouched. Stopped lines drop from `places.len()` unbounded searches + `propose_cycle` calls (104 on line 29) to at most 2 searches (1 for a row click) and 0 crossover proposals. `added_m` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/vias.rs#L146-L150)) is symmetric (`d(p, xy) + d(xy, q) - d(p, q)`), so out and back tie bit-for-bit.
+
+3. **derived state: none**
+   - Reads the already-maintained `net.line_broken[id]` ([derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L373), [load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L574), [history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L690)) and reuses `StopMemo.via` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L60-L71)), `route_via_cand`, and `via_trip_ok`.
+
+4. **visible: as asked**
+   - No UI or string changes; R53's stopped-line rule has Anita's yes (`a-2026-12-30-30`, [asks-log.jsonl](file:///C:/Users/anita/projects/maps/trainworld/notes/asks-log.jsonl#L3749)).
+
+5. **limits: refusal loosening needs its neighboring-case check noted; word count and stop rules are ok.**
+   - **Stop rules:** No fixed seconds or memory numbers; uses `take_search_counts` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1438)) and `edit-work.mjs` against master.
+   - **R53 word count:** The proposed R53 ([T-8460-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8460-plan.md#L16)) is **30 words**, 1 sentence (one `;`), 0 conditions — passes `MAX_WORDS = 30` in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L10-L121) (do not add a word).
+   - **Refusal loosened:** Skipping [vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L275-L282) on a stopped line lets through a row click (`put_via` with `by: Some(...)`) on one-way track where the opposite run could have routed the line (previously refused `ViaSlot::WrongWay` -> `Issue::OneWayReach`). `wasm/edit_table_tests.rs` has no waypoint rows; note the neighboring-case refusal test (`one_way_bypass_routes_matching_direction_only_and_never_loops`, [vias_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias_tests.rs#L840-L851)) that still refuses `OneWayReach` on a running line.
+
+6. **gaps: three implementation details in `via_slot` and one save-path detail.**
+   - **Drag `prefer` claim is inaccurate on master:** Plan line 11 says *"on a tie its own direction is tried first (`prefer`, as today)"*. On master, `hops` is `(0..2).flat_map(|r| run_hop_cands(r, &own[r], prefer))` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L177-L183), [vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L247)), which always puts all of run 0 before run 1 even when `prefer == Some((1, hop))`. To actually try the dragged waypoint's own direction first on a tie, put `prefer`'s run first (or tie-break by `prefer` in the sort).
+   - **Hover cooperative pausing:** `price_vias` wraps each `route_via_cand` in `net.hover.step(...)` and returns `None` on `net.hover.paused()` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L392-L402)). The stopped-line branch should also wrap its 1–2 `route_via_cand` calls in `net.hover.step` (reusing `ViaTripAsk { place, under: f64::INFINITY }`) and return `None` if paused, so hover stays pausable and shares search 1's step with the click.
+   - **`left_out` retry & tie cap:** If `try_places` re-enters `via_slot` with `!left_out.is_empty()` ([vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L85)), the stopped-line branch should return `None` once the nearest-tie candidates are exhausted rather than falling through to farther hops or `Unrouted`. Also cap/clarify "the first and any as near" vs "at most two searches" ([T-8460-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8460-plan.md#L9), [T-8460-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8460-plan.md#L15)) in case a line has >2 places tied at identical `added_behind`.
+   - **Verified ok:** `via_slot` is private to [vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L63-L85); all 3 tests are extensions of existing tests (`t6022_unreachable_waypoint_breaks_line` on R25, helper `t7785_broken_line_waypoint_survives_stop_edit_and_save` called from it at [vias_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias_tests.rs#L1023), and `t7618_a_waypoint_click_builds_what_its_hover_showed` on R53 -> 0 new unnamed track tests); all budget commands (`agent_cargo.py test`, `agent_cargo.py wasm`, `node trainworld/checks/edit-work.mjs <tree> --saves typical|big`) match the `Edit speed` row ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L120)) and [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L295-L506). Note the save path for line 29 (`artifacts/trainworld/held-saves/saves/trainsworld-polska-day-15922.save`).
+
+## Goals
+
+- T-8460 has no `{goal:...}` head tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L413).
+- **goals: none further away** (no new refusals or rollbacks for Track 4/9; waypoints stay where placed and remain draggable for Track 6; R53 is rewritten in place with no new row or `except`/`unless` clause for Track 8).
+
+CHECK: PASS WITH FIXES

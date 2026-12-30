@@ -190,6 +190,10 @@ for (const [i, click] of clicks.entries()) {
   const pass = net?.detail.changed === false || (net && net.at - click.at > 20000) ? undefined : passes.find((p) => p.arrived >= (net?.at ?? click.at) - 50);
   const final = pass && finalFor(pass);
   const head = `#${i + 1} ${op}${line !== undefined ? ' line ' + line : ''}  at ${rel(click.at)} into the session`;
+  if (answer?.detail.issues?.length) {
+    console.log(head + '\n  refused: ' + answer.detail.issues.join(', '));
+    continue;
+  }
   if (!pass) {
     const why = net && net.at - click.at > 20000 ? 'no network reached demand within 20 s (a change demand does not read, or its network came with a later edit)' : net?.detail.changed === false ? `its network reached demand ${sec(net.at - click.at)} later and changed nothing demand reads (no calculating)` : 'no demand pass followed (still waiting, or the recording ends first)';
     console.log(head + '\n  ' + why);

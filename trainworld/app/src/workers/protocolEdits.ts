@@ -289,8 +289,8 @@ export type EditOp =
    * negative, within half its headway (`TrackApi.nudge_row`). Undoable; buys nothing */
   | { op: "nudgeRow"; line: number; row: number; by: number; weekend?: boolean }
   /** T-4597: line `line`'s train of run `run` leaving at `dep` in its pattern (`lineTrips`' `at`) moved `by` seconds later,
-   * earlier when negative, as far as it and the trains timed with it may go (`TrackApi.move_train`). Undoable; buys
-   * nothing. Refused at a limit with `TrainMove:<why>:<limit>:<node>:<at>` (`TrackApi.move_refusal`) */
+   * earlier when negative, as far as it and the trains timed with it may go (`TrackApi.move_train`). Exact edits the daily list and can buy vehicles.
+   * Simple is refused at a limit with `TrainMove:<why>:<limit>:<node>:<at>` (`TrackApi.move_refusal`) */
   | { op: "moveTrain"; line: number; share?: number; run: number; dep: number; by: number }
   /** T-4612: every train the player moved on line `line` back to its pattern, as one edit (`TrackApi.reset_moves`). Undoable */
   | { op: "resetMoves"; line: number }
@@ -305,7 +305,7 @@ export type EditOp =
   | { op: "stepDailyCount"; line: number; by: number; weekend?: boolean }
   /** T-5116: add one daily departure on `run` at local second `sec` (`TrackApi.add_daily_train`). Undoable */
   | { op: "addDailyTrain"; line: number; run: number; sec: number; weekend?: boolean }
-  /** T-5116: remove one daily departure on `run` near local second `sec` (`TrackApi.remove_daily_train`). Undoable */
+  /** T-5116: remove one daily departure on `run` at local second `sec` (`TrackApi.remove_daily_train`). Undoable */
   | { op: "removeDailyTrain"; line: number; run: number; sec: number; weekend?: boolean }
   /** T-5116: move one daily departure on `run` from `fromSec` to `toSec` (`TrackApi.move_daily_train`). Undoable */
   | { op: "moveDailyTrain"; line: number; run: number; fromSec: number; toSec: number; weekend?: boolean }
@@ -515,7 +515,7 @@ export type ToClock =
   | { kind: "epoch"; epoch: number }
   /** the draw anchor moved (T-307, map/geo.ts): rebuild every drawn position relative to it and send
    * a full state */
-  | { kind: "anchor"; lng: number; lat: number; version: number }
+  | { kind: "anchor"; lng: number; lat: number; version: number; round: boolean }
   /** the game clock (main thread, game/clock.ts) whenever it is set, paused, resumed or changes
    * speed, and when the worker asks ("clockAsk"): game seconds `t` at wall time `at` (performance.timeOrigin + performance.now(), the
    * clock game/clock.ts runs on, never Date.now(): T-488), moving `rate` game s per wall s (0

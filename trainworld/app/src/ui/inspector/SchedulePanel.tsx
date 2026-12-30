@@ -25,6 +25,7 @@ import { tipKeys } from "../tip";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
 import { useModalDialog, useOutsideClose } from "../Modal";
+import { WindowNotice } from "../WindowNotice";
 import { useClockQuery, useFirstAsk, useLatestAnswer } from "../useClockQuery";
 import { Chip, Icon, Segmented, Stepper } from "../widgets";
 import { holdsTrack } from "../../game/trainTypes";
@@ -352,7 +353,8 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
         <span class="sp-periods-label" data-tip={t("schedulePanel.dailyTrainsTip", { vehicle })}>{label}</span>
         <Stepper quiet value={dailyCount(counts, st)} label={label} jump
           onStep={step}
-          type={{ text: one === null ? "" : String(one), set: setCount }} />
+          type={{ text: one === null ? "" : String(one), set: setCount,
+            tip: one === null ? t("schedulePanel.dailyEachWay", { vehicle, count: counts[0], back: tNumber(counts[1]) }) : undefined }} />
         <span class="muted sp-exact-fleet">{t("schedulePanel.dailyFleet", { count: daily.fleet, vehicle })}</span>
       </div>
       <div class="sp-exact-row">
@@ -371,13 +373,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
   const rv = vehicleOf(st);
   const asker = useRef(null);
   const [adding, setAdding] = useState(false);
-  const [autoSpaceAlert, setAutoSpaceAlert] = useState<string | null>(null);
-  useEffect(() => { setAdding(false); setAutoSpaceAlert(null); }, [l.num, daily.isDaily]);
-  useEffect(() => {
-    if (!autoSpaceAlert) return;
-    const timer = setTimeout(() => setAutoSpaceAlert(null), 7000);
-    return () => clearTimeout(timer);
-  }, [autoSpaceAlert]);
+  useEffect(() => { setAdding(false); }, [l.num, daily.isDaily]);
   const readLimits = (d: Float64Array) => ({ limits: limitsFrom(d, rv), caps: capsFrom(d) });
   const weekday = useClockQuery({ what: "lineHeld", line: l.num }, [l.num, w.version, rv], readLimits);
   const limits = weekday?.limits ?? NO_LIMITS;
@@ -398,13 +394,13 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
         <Board key={l.num} l={l} st={st} exact={daily.isDaily} />
       </div>
       <div class="sp-right">
-        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} alert={autoSpaceAlert}
+        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H}
           exact={daily.isDaily} ownWeekends={daily.hasWeekend} adding={daily.isDaily && adding}
           onAddAt={daily.isDaily ? (run, sec, weekend) => { setAdding(false); void edit({ op: "addDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
           onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => {
             const move = { line: l.num, run, fromSec, toSec, weekend };
             return {
-              drop: () => { void edit({ op: "moveDailyTrain", ...move }); },
+              drop: async () => (await edit({ op: "moveDailyTrain", ...move })).ok,
               tip: async (live) => {
                 const answer = await queryClock({ what: "movedFleet", ...move, asker }, false, live);
                 if (!answer?.length) return "";
@@ -419,7 +415,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
           onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
           tools={daily.isDaily
             ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain", { vehicle: rv })}</button><OthersToggle any={any} /></>
-            : <><AutoSpace l={l} vehicle={rv} shares={any} onAlert={setAutoSpaceAlert} /><ResetMoves l={l} vehicle={rv} /><OthersToggle any={any} /></>} />
+            : <><AutoSpace l={l} vehicle={rv} shares={any} /><ResetMoves l={l} vehicle={rv} /><OthersToggle any={any} /></>} />
       </div>
     </div>
   );
@@ -476,6 +472,7 @@ function Frame({ label, title, mode, actions, word, cls, children }: { label: st
         <div class="saves-head sp-title">
           <h2>{title}<span class="sp-word">{word ?? t("schedulePanel.schedule")}</span></h2>
           {mode}
+          <WindowNotice />
           {actions}
           <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={close}><Icon.cross /></button>
         </div>

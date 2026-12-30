@@ -320,6 +320,22 @@ class FunctionOverlap(OverlapRepo):
         self.make_repo({RS_FILE: RS_BASE, TS_FILE: TS_BASE})
         self.board([{"name": "a", "tree": "a"}, {"name": "b", "tree": "b"}])
 
+    def test_shared_tip_excludes_inherited_files_and_hunks(self):
+        self.git("worktree", "add", "-q", "-b", "tw/parent", str(self.tree("parent")), "master")
+        shared = RS_BASE.replace("walk(x)", "walk(x + 1)")
+        self.write(self.tree("parent"), RS_FILE, shared)
+        self.write(self.tree("parent"), TS_FILE, TS_BASE.replace("return 1;", "return 10;"))
+        self.git("-C", str(self.tree("parent")), "commit", "-q", "-am", "shared tip")
+        for name in ("a", "b"):
+            self.git("-C", str(self.tree(name)), "merge", "-q", "--ff-only", "tw/parent")
+        self.write(self.tree("a"), RS_FILE, shared.replace("        1\n", "        10\n"))
+        self.write(self.tree("b"), RS_FILE, shared.replace("        2\n", "        20\n"))
+        self.assertEqual(json.loads(self.node("--json").stdout), [])
+        self.assertEqual(self.node("launch", "a", "--files", RS_FILE + "#outer," + TS_FILE + "#*").returncode, 0)
+        self.assertEqual(self.node("launch", "a", "--files", RS_FILE + "#c_fn").returncode, 1)
+        self.write(self.tree("b"), RS_FILE, shared.replace("        1\n", "        11\n"))
+        self.assertEqual(json.loads(self.node("--json").stdout), [{"file": RS_FILE, "owners": ["a", "b"], "fns": ["b_fn"]}])
+
     def test_a_const_is_a_part_and_so_is_what_stands_above_the_first(self):
         table = RS_BASE + "\npub const TABLE: [u8; 1] = [1];\nstatic mut COUNT: u8 = 0;\n"
         self.write(self.maps, RS_FILE, table)

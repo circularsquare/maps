@@ -3,6 +3,7 @@
 import { TRACK_SPECS } from "./trackSpecs";
 import type { StationInput } from "./types";
 import {
+  complexUpgradeStations,
   packStationUpgradeCost,
   packUpgradeCosts,
   passingFromBatchCosts,
@@ -26,6 +27,10 @@ function station(num: number, extra: Partial<StationInput> = {}): StationInput {
     ...extra,
   } as StationInput;
 }
+
+const complex = [station(1), station(2, { port: [0, 0] }), station(3, { brt: true })];
+assert(complexUpgradeStations(complex, UPGRADE.parkRide).map(s => s.num).join() === "1", "parking at the train station only");
+assert(complexUpgradeStations(complex, UPGRADE.waitingRoom).map(s => s.num).join() === "1,2", "waiting rooms exclude the built-in one");
 
 const cable = station(0, { kind: TRACK_SPECS.cable.id });
 for (const bit of [UPGRADE.terminal, UPGRADE.passing, UPGRADE.waitingRoom, UPGRADE.parkRide]) {
