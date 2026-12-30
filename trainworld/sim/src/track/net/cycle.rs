@@ -1777,7 +1777,7 @@ impl Network {
             } else {
                 vec![]
             };
-            for &(k, m) in &spans {
+            for &(k, m, _) in &spans {
                 for u in path[k - m..k - 1].iter().filter_map(|&h| cut(h)) {
                     if visit(Some(Passed::Station(u)), PastStep::Shunt { at: (r, k - m) }) {
                         return;
@@ -1785,8 +1785,7 @@ impl Network {
                 }
             }
             for (i, to, q) in stubs {
-                let shunts = |&(k, m): &(usize, usize)| (k - m - 1..k + m - 1).contains(&i) || (i == k + m - 1 && self.shunt_out_ok(path[i], q));
-                if !spans.iter().any(shunts)
+                if !self.shunt_move(&spans, i, path[i], q)
                     && self.stub_move_passed(path[i], q).any(|u| visit(Some(u).filter(through), PastStep::Stub { from: (r, i), to }))
                 {
                     return;

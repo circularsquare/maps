@@ -872,7 +872,8 @@ fn t7326_shunt_turn_keeps_throat_length() {
     let mut arr = a.w.svc.lines[l as usize].runs[0].clone();
     let path = arr.piece_path(net);
     let k = arr.shunts[0] as usize;
-    assert_eq!(net.shunt_span(&path, k), Some(1));
+    let stops = net.line_run_stops(l);
+    assert!(matches!(net.reversal(net.shunt_m(&stops), &stops[0], &path, k), crate::track::shunt::Reversal::Shunt { span: 1, .. }));
     assert!(net.entry_len(path[k]) > arr.seg_off[k + 1] - arr.seg_off[k] + 100.0);
     // Give the run a stop after path[0] (opposite track of path[k + 2]) so arr_lo = 1 and path[k] is the parting entry.
     arr.stop_idx.insert(1, 1);

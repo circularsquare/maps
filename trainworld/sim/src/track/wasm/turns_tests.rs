@@ -123,8 +123,7 @@ fn t5951_a_shunt_continues_across_two_single_track_pieces() {
     assert_eq!(legs.iter().copied().map(path_edge).collect::<Vec<_>>(), [first, second]);
     assert!((rem - 119.0).abs() < 1e-6);
     let path = [arrival, h, legs[1], net.shunt_back(legs[1]).unwrap(), net.shunt_back(h).unwrap()];
-    assert_eq!(net.shunt_span(&path, 3), Some(2));
-    assert_eq!(net.shunt_len_at(240.0, &path, 3), Some(rem));
+    assert_eq!(net.reversal(240.0, &[], &path, 3), crate::track::shunt::Reversal::Shunt { span: 2, rem });
 }
 
 #[test]
@@ -1659,7 +1658,7 @@ fn t7359_shunt_before_an_unbuilt_station() {
     assert!(!net.cycle_past(&input.runs(), &cy.runs), "the shunt never reaches U");
     let back = &cy.runs[1];
     let e = net.shunt_m(&input.runs);
-    let &[(k, m)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
+    let &[(k, m, _)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
     assert_eq!(net.path_nodes(back[k - 1]).1, u, "the shunt's leg ends at U");
     assert!(net.stub_move_past(back[k - m - 1], back[k - m]), "a walk past U offers the way in too");
     assert!(!cy.past && !a.rests_on_unbuilt(0) && a.waited_ends(0, None).unwrap_or_default().is_empty());
@@ -1798,6 +1797,9 @@ fn t7443_a_train_turns_past_a_switch_before_a_dead_end() {
         });
         assert!((secs[0] - secs[1]).abs() < 0.1, "tail {tail} m: {secs:?} s");
     }
+    t8021_a_shunt_is_measured_from_the_first_switch_with_room();
+    t8021_return_through_both_switches();
+    t8021_shunt_over_a_slow_stub_move();
     t7443_a_track_end_is_a_turn_of_its_own();
     t7447_a_load_repair_lays_no_crossover_at_a_dead_end();
     t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover();
@@ -2112,4 +2114,105 @@ fn t7359_unbuilt_station_before_the_first_one_way_leg() {
     assert!(a.rests_on_unbuilt(0));
     assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
     assert_eq!(a.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
+}
+
+fn shunt_switches(gap: f64) -> TrackApi {
+    use crate::track::wasm::test_util::{at_node, ends};
+
+    let mut a = scenes::straight(1, 1000.0, &[]).a;
+    let joint = at_node(&a, node_near(&a, 1000.0));
+    assert_eq!(a.add_route(&ends(joint, free(3000.0 + gap, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    for (x, y) in [(2000.0, 500.0), (2000.0 + gap, -500.0)] {
+        let join = on(scenes::piece_near(&a, x, 0.0), x, 0.0);
+        assert_eq!(a.add_route(&ends(join, free(x - 1500.0, y)), &[], 1, false), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a
+}
+
+fn t8021_a_shunt_is_measured_from_the_first_switch_with_room() {
+    use crate::track::shunt::Reversal;
+    let a = shunt_switches(72.0);
+    let net = &a.w.net;
+    let approach = [500.0, 1500.0, 2036.0, 2500.0].map(|x| {
+        let e = scenes::piece_near(&a, x, 0.0);
+        let t = net.piece_tracks(e).next().unwrap();
+        net.track_entry(t, u32::from(net.node_x[net.edge_a[e as usize] as usize] > x))
+    });
+    let path: Vec<_> = approach.into_iter().chain(approach.iter().rev().map(|&p| net.shunt_back(p).unwrap())).collect();
+    assert_eq!(net.reversal(220.0, &[], &path, 4), Reversal::Shunt { span: 2, rem: 148.0 });
+    assert_eq!(net.reversal(60.0, &[], &path, 4), Reversal::Shunt { span: 1, rem: 60.0 });
+    let stop = net.path_nodes(approach[2]).1;
+    assert!(!matches!(net.reversal(220.0, &[stop], &path, 4), Reversal::Shunt { span: 2, .. }));
+}
+
+fn shunt_station(a: &mut TrackApi, x: f64, y: f64, len: u16) -> u32 {
+    let e = scenes::piece_near(a, x, y);
+    assert_eq!(a.add_station_as(3, e, x, y, len, format!("S{x}-{y}"), scenes::TEMPLATE_SINGLE, 1, x, y), 0, "{}", a.issues());
+    a.last_stations()[0]
+}
+
+fn check_shunt_price(a: &TrackApi) {
+    let net = &a.w.net;
+    let input = CycleInput::line(net, 0, View::Planned).unwrap();
+    let cy = net.route_cycle(&input.runs()).unwrap();
+    input.runs().assert_price(cy.cost_s, route_secs(a, 0), None);
+}
+
+fn t8021_return_through_both_switches() {
+    use crate::track::wasm::test_util::{at_node, ends, place_of};
+    let mut a = shunt_switches(72.0);
+    let joint = at_node(&a, node_near(&a, 1000.0));
+    assert_eq!(a.add_route(&ends(joint, free(0.0, 300.0)), &[], 1, false), 0, "{}", a.issues());
+    let west = shunt_station(&mut a, 400.0, 0.0, 180);
+    let branch = shunt_station(&mut a, 400.0, 180.0, 180);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, west, branch);
+    // The waypoint makes the train pass the branch and come back to it.
+    let approach = scenes::piece_near(&a, 1500.0, 0.0);
+    assert_eq!(a.put_via(0, approach, 0, 0.5, None, Some(place_of(&a, 0, 0, 0)), false), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(a.w.svc.lines[0].running, "{}", a.issues());
+    let net = &a.w.net;
+    let path = net.line_path(0);
+    let &[k] = net.path_reversals(path).as_slice() else { panic!("{path:?}") };
+    assert_eq!(path_edge(path[k - 3]), approach);
+    assert_eq!(net.shunt_back(path[k - 3]), Some(path[k + 2]));
+    let run = &a.w.svc.lines[0].runs[0];
+    assert!((run.seg_len(k - 1) - 148.0).abs() < 1e-6);
+    check_shunt_price(&a);
+
+    let station = shunt_station(&mut a, 2036.0, 0.0, 60);
+    a.settle_owed();
+    let net = &a.w.net;
+    assert!(!net.station_built(station));
+    let stops = net.line_run_stops(0);
+    let spans = net.shunt_spans(net.shunt_m(&stops), &stops[0], net.line_path(0));
+    assert!(matches!(spans.as_slice(), [(_, 1, _)]), "{spans:?}");
+}
+
+fn t8021_shunt_over_a_slow_stub_move() {
+    use crate::track::wasm::test_util::{at_node, ends};
+    let mut a = scenes::straight(2, 4000.0, &[(2700.0, "East")]).a;
+    let join = on(edge_at(&a, 2000.0), 2000.0, 2.0);
+    a.set_route_join(&[2000.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(join, free(1928.0, 12.0)), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    let switch = at_node(&a, a.route_end());
+    for y in [12.0, 512.0] {
+        assert_eq!(a.add_route(&ends(switch, free(428.0, y)), &[], 1, false), 0, "{}", a.issues());
+    }
+    let west = shunt_station(&mut a, 728.0, 12.0, 180);
+    let branch = shunt_station(&mut a, 728.0, 412.0, 180);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, west, branch);
+    let net = &a.w.net;
+    let path = net.line_path(0);
+    let &[k] = net.path_reversals(path).as_slice() else { panic!("{path:?}") };
+    let stops = net.line_run_stops(0);
+    let e = net.shunt_m(&stops);
+    assert!(matches!(net.reversal(e, &stops[0], path, k), crate::track::shunt::Reversal::Shunt { span: 2, .. }));
+    assert!(net.stub_w(path[k - 2], path[k - 1]).is_some_and(|w| w.slow_s > 0.0));
+    assert!(net.wrong_cost(e, &stops[0], path).all(|(_, s)| s == 0.0));
+    check_shunt_price(&a);
 }
