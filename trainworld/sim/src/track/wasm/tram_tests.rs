@@ -704,6 +704,17 @@ fn t7319_blueprint_station_waited_crossover_lifecycle() {
     assert!(!extra.is_empty(), "plan2 lays its own blueprint crossover distinct from waited");
     a.w.apply(Op::Line { id: plan2, data: None }).unwrap();
     assert!(extra.iter().any(|xo| live(&a).contains(xo)), "raw delete leaves plan2's crossover unwanted");
+    // T-8414: Construct all leaves it planned, and the prices shown before are what is charged
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    b.set_cash(1e6);
+    b.set_fleets(&a.fleets());
+    let quote: f64 = b.blueprint_quote()[1..].chunks_exact(7).map(|r| r[6]).sum();
+    let parts: f64 = b.blueprint_piece_costs().chunks_exact(5).filter(|r| r[4] > 0.5).map(|r| r[3]).sum();
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert!((quote - b.last_charge()).abs() < 1e-6 && (parts + b.last_trains - quote).abs() < 1e-6, "quote {quote}, parts {parts}, charge {}", b.last_charge());
+    let built = |xo: u32| b.w.net.edge_built[xo as usize];
+    assert!(built(waited) && !extra.iter().any(|&xo| built(xo)));
     let fin = a.finalize_line_crossovers(l);
     assert!(fin[5] >= 1.0, "finalize_line_crossovers must clean up unwanted crossover (cleaned={})", fin[5]);
     assert_eq!(bp_xos(&a, mid_xo), vec![waited], "only the waited crossover remains");
@@ -2031,7 +2042,12 @@ fn t7337_running_line_takes_drawn_crossover_when_constructed(reload: bool, auto:
     assert_eq!(ways_run(&a, l), ways, "the same route while the crossover is planned");
     assert!((a.w.svc.lines[l as usize].round_trip[0] - trip).abs() < 1e-6, "the same round trip while it is planned");
 
-    t7337_construct_all_as_quoted(&mut a);
+    if auto {
+        // (Construct all leaves it: no line uses it, T-8414)
+        assert_eq!(a.construct(&[drawn], &[]), 0, "{}", a.issues());
+    } else {
+        t7337_construct_all_as_quoted(&mut a);
+    }
     assert!(a.w.net.edge_built[drawn as usize]);
     t7337_assert_runs_on_built_track(&mut a, l);
     let trip_now = a.w.svc.lines[l as usize].round_trip[0];

@@ -405,7 +405,11 @@ impl TrackApi {
 
     pub(super) fn construct_blueprint_ops(&self, buses: &[u32]) -> Vec<Op> {
         let net = &self.w.net;
-        self.construct_ops_with_plan(&net.blueprint_edges(), &net.blueprint_stations(), buses, true)
+        let mut edges = net.blueprint_edges();
+        // T-8414: a crossover the game planned and no line uses any more stays planned: leaving Edit stops takes it away
+        let unneeded = self.unneeded_turnbacks(&edges);
+        edges.retain(|e| !unneeded.contains(e));
+        self.construct_ops_with_plan(&edges, &net.blueprint_stations(), buses, true)
     }
 
     fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all: bool) -> Vec<Op> {

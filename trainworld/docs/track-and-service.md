@@ -2831,7 +2831,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   ignores it). A station and each piece of track under it keep their own built state and their own
   on/off switch: Disable and Enable change only what is picked, a new station starts enabled even
   over disabled track, and a platform added to a station takes that station's setting.
-  Construct all and its quote build what is switched on and leave out what is switched off. A junction or crossing
+  Construct all and its quote build what is switched on and leave out what is switched off, and a crossover the game
+  planned that no line uses any more (T-8414, `unneeded_turnbacks`); one laid by hand is always built. A junction or crossing
   is priced only when the included pieces complete it. Lines can still plan over disabled track
   and the player can reshape it. Construct on a line, station or piece builds the selection even
   if disabled, clearing the switches on what it builds. Constructing a line also constructs the
