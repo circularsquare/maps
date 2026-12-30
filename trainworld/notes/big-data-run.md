@@ -28,6 +28,7 @@ World data, read-only plan. Code first: `T-791-plan.md`. Tables: `../artifacts/t
 ## 2. Hours
 Measured: solves and re-gates of 141 units, 43,150 s for 3,106 zones, at 2 to 6 cores, mostly 3 to 5. India's whole job took 190 minutes at 6 cores, Pakistan's 94 at 6, Europe's 275 at 5, China's 420 at 3 (60 of them lost on routed drives).
 Every batch also pays about 1-1.4 hours once for market rows, fit board, outlines, place index and freeze (3,666 to 7,585 s in four logs). So few, large batches.
+- T-8341 (ced4893ab, weekend trips) touched demand code the `market_pack` program may be built from. If so, batch 1 works out every zone's market row again, once. Its figures should not change: before batch 1 ships, compare the rows of zones outside the batch and its neighbours with the undo copy. Any difference there is T-8341 or an older row, not the jobs rule: find out which first.
 
 | Batch, in order | Zones | Solves (h) | All, 4 cores | 6 cores |
 |---|---|---|---|---|
