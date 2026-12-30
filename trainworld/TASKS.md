@@ -457,9 +457,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8388 [P3] {L:track-rework} {waits:reviewed, goes in with the next sim round} Removing all stops of a running line shows an error
   - Context: Seen on looks2 12-29 (not checked on master): Edit stops with Use exact stops, all stops of a running line removed: '[invariant] line.empty-run: running with 1 stops and 0 path entries'. The sim still calls a one stop line running.
   - Goal: A line with fewer than two stops isn't running, in either stops mode, and no error shows
-- T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
-  - Context: On master and checked in the game: seven planned stations leave the money as it was, construction counts it anew, profit colors are the same after loading. Nothing left, close it.
-  - Goal: A planned station no line uses costs the page no more than a piece of track
 - T-8392 [P2] {L:map-look} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
