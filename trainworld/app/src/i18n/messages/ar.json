@@ -2336,7 +2336,6 @@
   "schedulePanel.continues": "يواصل إلى {station}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, zero {لا حاجة إلى ترام} one {يلزم ترام واحد} two {يلزم ترامان} few {يلزم # عربات ترام} many {يلزم # ترام} other {يلزم # ترام}}} other {{count, plural, zero {لا حاجة لقطارات} one {يلزم قطار واحد} two {يلزم قطاران} few {يلزم # قطارات} many {يلزم # قطاراً} other {يلزم # قطار}}}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {عربات الترام اليومية} other {القطارات اليومية}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {عدد عربات الترام يومياً في كل اتجاه} other {عدد القطارات يومياً في كل اتجاه}}",
   "schedulePanel.dailyWeekendsCustom": "مخصّص",
   "schedulePanel.dailyWeekendsSame": "مثل أيام الأسبوع",
   "schedulePanel.departures": "المغادرات",

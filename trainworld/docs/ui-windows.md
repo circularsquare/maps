@@ -579,9 +579,9 @@ notes/T-3817.md]
   games panel's frame; closed by its close button, Esc or a click outside it. Heading: the
   line's bullet and name, "schedule" in grey, then on a rail or tram line the Simple / Exact choice. On an Exact line
   the line panel has no steppers and no Trains / Headway switch: under its Schedule heading and buttons is
-  the window's count of daily trains for today's kind of day: one number, or both ways' where they differ, the way out first
-  (`dailyCount`; a one-way loop's is its one way's). The window's count has - and + and can be typed (track-and-service.md
-  "Exact daily trains"); where the ways differ its box opens empty and the hover gives the count each way.
+  the count of daily trains for today's kind of day, one number or both counts in timetable tab order if they differ
+  (`dailyCount`). The window has a typed count with - and + for each direction, in the same order and with the same
+  names as the tabs. A one-way line has one box. The fleet needed is for the whole line (track-and-service.md "Exact daily trains").
   The departures board, timetable and chart show each Exact line's stored departures, including past hours. With Add armed, a click
   in the time area of the table or chart places a departure. A refused edit gives its reason. Only a change plays the success sound.
 - **Left**: the line panel's schedule table, its steppers, dots and hovers, under a "Set by" Trains / Headway

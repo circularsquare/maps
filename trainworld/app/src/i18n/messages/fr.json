@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "Exact",
   "schedulePanel.exactTip": "{vehicle, select, tram {Déplacer, ajouter et supprimer des trams un par un} other {Déplacer, ajouter et supprimer des trains un par un}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Trams par jour} other {Trains par jour}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Trams par jour dans chaque sens} other {Trains par jour dans chaque sens}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {Aucun tram nécessaire} one {# tram nécessaire} other {# trams nécessaires}}} other {{count, plural, =0 {Aucun train nécessaire} one {# train nécessaire} other {# trains nécessaires}}}}",
   "schedulePanel.dailyWeekendsSame": "Comme en semaine",
   "schedulePanel.dailyWeekendsCustom": "Personnalisé",

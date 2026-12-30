@@ -2553,17 +2553,21 @@ Greedy on
   departure times (`0..86400` s, up to 1440 per direction per day) for each direction (`run 0`, `run 1`; run 0 alone on a one-way
   loop) and optionally a separate custom weekend list. Switching to Exact keeps the line's trains (T-7586): it takes the current
   departures in whole seconds, without those its trains can't make (at a change of period the pattern has some that no train
-  runs). A train moved by more than about 30 s can still cost one more. Leaving Exact asks before dropping them and restoring period mode. Until then no edit to the line itself changes the
+  runs). On each kind of day with departures both ways, it balances the counts by removing one departure at a time
+  from the longer list and checking the fleet again. It takes an interior departure with the closest neighbours,
+  preferring one the player hasn't moved. With just two left it takes the last unmoved one, stopping if both moved.
+  A train moved by more than about 30 s can still cost one more. Leaving Exact asks before dropping them and restoring period mode. Until then no edit to the line itself changes the
   Simple schedule it goes back to (`Traits.simple`), a change of train kind included; settings for every line (periods, hours,
   the weekend percent) still do. **Changing the count** (T-7587; `set_line_daily_count`, `step_line_daily_count`) never moves a train
   the player placed. A kind of day that is empty, or whose trains were spaced by their count with none moved, added or removed
-  since (`Mark::even`, kept and saved, never worked out from the times), is spaced evenly at the new count (1 at 08:00; 2 at 08:00
+  since (`Mark::even`, kept and saved, never worked out from the times), spaces only the chosen direction evenly at its new count (1 at 08:00; 2 at 08:00
   and 17:00; 3-16 across 06:00-22:00; 17-36 across 05:00-23:00; >36 across 24 h), with run 1 offset by run 0's trip and turnaround.
-  On any other day, one switched from Simple included, + adds one train each way: in the middle of the widest gap between that
+  On any other day, one switched from Simple included, + adds one train in the chosen direction in the middle of the widest gap between that
   way's first and last trains (the earliest of equals), or of the night where no such gap has 30 s, an empty way's at 08:00. - takes
-  back what + added, press by press (`Mark::steps`; any other change to that day, or a reload, forgets them), then takes out one
-  train each way, the one whose neighbours are closest together, never the first or last (of two trains, the later). A typed
-  number adds or takes out until each way has that many; 0, then a number, spaces a changed day evenly. An exact line in an older
+  back what + added in that direction, press by press (`Mark::steps`). Typing a count, adding, removing or moving a train
+  on that day, or reloading, clears both histories. With no + left, - takes out the train whose neighbours are closest
+  together, never the first or last (of two trains, the later). A typed number adds or takes out until that direction
+  has that many. Emptying all directions lets the next count space trains evenly again. An exact line in an older
   save counts as changed. The schedule window uses the stored second for each departure, even after it has left.
   The board inside the schedule window follows it. Running trains on the map and the separate station window keep their history. Individual trains may be added on the timetable or chart
   (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap; close to one where it meets a train coming the other way at

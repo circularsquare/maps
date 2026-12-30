@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "Tam",
   "schedulePanel.exactTip": "{vehicle, select, tram {Tek tek tramvayları taşı, ekle ve kaldır} other {Tek tek trenleri taşı, ekle ve kaldır}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Günlük tramvay} other {Günlük tren}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Her yönde günlük tramvay sayısı} other {Her yönde günlük tren sayısı}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {Tramvay gerekmez} one {# tramvay gerekir} other {# tramvay gerekir}}} other {{count, plural, =0 {Tren gerekmez} one {# tren gerekir} other {# tren gerekir}}}}",
   "schedulePanel.dailyWeekendsSame": "Hafta içi ile aynı",
   "schedulePanel.dailyWeekendsCustom": "Özel",

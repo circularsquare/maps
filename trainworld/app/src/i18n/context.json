@@ -4328,8 +4328,6 @@
   "schedulePanel.exact": "Segmented button label for Exact schedule mode (editing individual trains).",
   "schedulePanel.exactTip": "Tooltip for the Exact schedule mode button. {vehicle}: tram or train (other).",
   "schedulePanel.dailyTrains": "Label beside an Exact timetable's count of vehicles each way per day, in the schedule window and the line panel. {vehicle}: tram or train (other).",
-  "schedulePanel.dailyTrainsTip": "Hover on the \"Daily trains\" label beside the count. {vehicle}: tram or train (other).",
-  "schedulePanel.dailyEachWay": "Hover on unequal daily counts. {vehicle} is tram or train (other). {count} is the outward count, {back} the formatted return count.",
   "schedulePanel.dailyFleet": "Fleet size note in Daily trains mode. {count} is the number of vehicles needed (e.g. 4). {vehicle}: tram or train (other).",
   "schedulePanel.dailyWeekendsSame": "Segmented option in Daily trains mode to use the weekday count on weekends too.",
   "schedulePanel.dailyWeekendsCustom": "Segmented option in Daily trains mode to set a separate weekend train count.",

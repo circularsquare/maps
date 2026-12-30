@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "Точное",
   "schedulePanel.exactTip": "{vehicle, select, tram {Сдвигайте, добавляйте и удаляйте отдельные трамваи} other {Сдвигайте, добавляйте и удаляйте отдельные поезда}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Трамваев в день} other {Поездов в день}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Трамваев в день в каждую сторону} other {Поездов в день в каждую сторону}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {Трамваи не нужны} one {Нужен # трамвай} few {Нужно # трамвая} many {Нужно # трамваев} other {Нужно # трамвая}}} other {{count, plural, =0 {Поезда не нужны} one {Нужен # поезд} few {Нужно # поезда} many {Нужно # поездов} other {Нужно # поезда}}}}",
   "schedulePanel.dailyWeekendsSame": "Как в будни",
   "schedulePanel.dailyWeekendsCustom": "Свои",

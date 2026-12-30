@@ -33,8 +33,8 @@ pub struct DailySchedule {
 pub struct Mark {
     /// Its trains were spaced by their count, and none was moved, added or removed since.
     pub even: bool,
-    /// The day (`even`, its lists) before each + since its last other change, newest last. Not saved.
-    steps: Vec<Rc<(bool, [Vec<u32>; 2])>>,
+    /// Each way remembers its own list before each +. Spacing belongs to both ways together.
+    steps: [Vec<Rc<Vec<u32>>>; 2],
 }
 
 /// What even spacing reads of a line.
@@ -118,64 +118,54 @@ impl DailySchedule {
         self.marks[row].even || self.deps_on(row)[..sp.ways()].iter().all(|w| w.is_empty())
     }
 
-    /// `count` trains each way on kind of day `row`: spaced evenly where the day is, else added or taken out one by one with
-    /// the rest left alone.
-    pub fn set_count(&mut self, row: usize, count: u32, sp: &Spacing) {
+    pub fn set_count(&mut self, row: usize, run: usize, count: u32, sp: &Spacing) {
         self.own_day(row);
         let n = (count as usize).min(MAX_DAILY_DEPS);
-        if self.spaces(row, sp) {
-            *self.deps_on_mut(row) = sp.day(n);
-            self.marks[row].even = true;
-        } else if self.deps_on(row)[..sp.ways()].iter().any(|w| w.len() != n) {
-            for way in &mut self.deps_on_mut(row)[..sp.ways()] {
-                while way.len() < n {
+        let even = self.spaces(row, sp);
+        let way = &mut self.deps_on_mut(row)[run];
+        if even {
+            *way = sp.way(run, n);
+        } else {
+            while way.len() < n {
+                add_one(way);
+            }
+            while way.len() > n {
+                drop_one(way);
+            }
+        }
+        self.marks[row].even = even;
+        self.normalize(sp.one_way);
+    }
+
+    pub fn step(&mut self, row: usize, run: usize, by: i32, sp: &Spacing) {
+        self.own_day(row);
+        for _ in 0..by.unsigned_abs().min(MAX_DAILY_DEPS as u32) {
+            let n = self.deps_on(row)[run].len();
+            if by > 0 {
+                if n >= MAX_DAILY_DEPS {
+                    break;
+                }
+                let even = self.spaces(row, sp);
+                let way = &mut self.lists_mut(row)[run];
+                let was = if even {
+                    std::mem::replace(way, sp.way(run, n + 1))
+                } else {
+                    let was = way.clone();
                     add_one(way);
-                }
-                while way.len() > n {
-                    drop_one(way);
-                }
+                    was
+                };
+                let mark = &mut self.marks[row];
+                mark.steps[run].push(Rc::new(was));
+                mark.even = even;
+            } else if let Some(kept) = self.marks[row].steps[run].pop() {
+                self.lists_mut(row)[run] = Rc::unwrap_or_clone(kept);
+            } else if self.marks[row].even {
+                self.lists_mut(row)[run] = sp.way(run, n.saturating_sub(1));
+            } else {
+                drop_one(&mut self.lists_mut(row)[run]);
             }
         }
         self.normalize(sp.one_way);
-    }
-
-    /// `by` trains more each way on kind of day `row`, one after another, or fewer when negative. Fewer takes back what more
-    /// added before anything else.
-    pub fn step(&mut self, row: usize, by: i32, sp: &Spacing) {
-        self.own_day(row);
-        for _ in 0..by.unsigned_abs().min(MAX_DAILY_DEPS as u32) {
-            if by > 0 { self.more(row, sp) } else { self.fewer(row, sp) }
-        }
-        self.normalize(sp.one_way);
-    }
-
-    fn more(&mut self, row: usize, sp: &Spacing) {
-        let mut next = self.deps_on(row).clone();
-        let ways = &mut next[..sp.ways()];
-        if ways.iter().all(|w| w.len() >= MAX_DAILY_DEPS) {
-            return;
-        }
-        let even = self.spaces(row, sp);
-        if even {
-            next = sp.day(longest(ways) + 1);
-        } else {
-            ways.iter_mut().for_each(add_one);
-        }
-        let was = std::mem::replace(self.lists_mut(row), next);
-        let mark = &mut self.marks[row];
-        mark.steps.push(Rc::new((mark.even, was)));
-        mark.even = even;
-    }
-
-    fn fewer(&mut self, row: usize, sp: &Spacing) {
-        if let Some(kept) = self.marks[row].steps.pop() {
-            self.marks[row].even = kept.0;
-            *self.lists_mut(row) = kept.1.clone();
-        } else if self.marks[row].even {
-            *self.lists_mut(row) = sp.day(longest(&self.deps_on(row)[..sp.ways()]).saturating_sub(1));
-        } else {
-            self.lists_mut(row)[..sp.ways()].iter_mut().for_each(drop_one);
-        }
     }
 
     /// The two ways' lists in each other's place, for a line whose stops are reversed.
@@ -185,7 +175,7 @@ impl DailySchedule {
             w.swap(0, 1);
         }
         for m in &mut self.marks {
-            m.steps.clear();
+            m.steps = Default::default();
         }
     }
 
@@ -272,7 +262,7 @@ impl DailySchedule {
 
     /// A line's current timetable (`lat`) as exact daily departure lists in whole seconds, without the departures its
     /// `trains` can't make (`run_day`, `turn` as in `fleet_needed`): the pattern has some that no train runs, at a change of period.
-    /// Which ones stay is decided on the pattern's own times, and the player's moves `mv` made after, so a moved train is never left out.
+    /// Which ones stay is decided on the pattern's own times, and the player's moves `mv` made after, so moving a train cannot make it miss its turn.
     pub fn from_lattice(lat: &Lattice, mv: &[Move], one_way: bool, is_loop: bool, trains: u32, turn: impl Fn(usize, u32) -> f64) -> DailySchedule {
         let sample = |row: usize| -> [Vec<u32>; 2] {
             let day = super::timing::DAY_REF;
@@ -290,16 +280,7 @@ impl DailySchedule {
                     ((sec(d), r), sec(d + moves::secs(mv, r, g, hw, l.shift + l.lead, l.row_at(g))))
                 }));
             }
-            deps.sort_unstable();
-            loop {
-                let own: Vec<(u32, usize)> = deps.iter().map(|d| d.0).collect();
-                let missed = run_day(&own, &turn, one_way || is_loop, trains).1;
-                if !missed.contains(&true) {
-                    break;
-                }
-                deps = deps.into_iter().zip(missed).filter(|x| !x.1).map(|x| x.0).collect();
-            }
-            [0, 1].map(|r| deps.iter().filter(|d| d.0 .1 == r).map(|d| d.1).collect())
+            switch_day(deps, one_way || is_loop, trains, &turn)
         };
         let deps = sample(WEEKDAYS);
         let weekend = if lat.rest_on {
@@ -344,7 +325,7 @@ impl Spacing {
     /// Run 1 departures are offset by `trip0` (rounded up to 60 s)
     /// so the returning train can turn around cleanly, or half a headway at `loop_meet` for a
     /// two-way loop whose laps share same-direction track.
-    fn day(&self, n: usize) -> [Vec<u32>; 2] {
+    fn way(&self, run: usize, n: usize) -> Vec<u32> {
         let n = n.min(MAX_DAILY_DEPS);
         if n == 0 {
             return Default::default();
@@ -369,20 +350,42 @@ impl Spacing {
                 (0..n).map(|i| snap60((i * DAY_U as usize) / n)).collect()
             }
         };
+        if run == 0 {
+            return run0;
+        }
         let off = if let Some(meet) = self.loop_meet {
             let h = if run0.len() >= 2 { (run0[1] - run0[0]) as f64 } else { DAY_F };
             snap60(super::service::loop_meet_offset(meet, h).round() as usize)
         } else {
             ((self.trip0.max(600.0) / 60.0).ceil() as u32) * 60
         };
-        let mut run1: Vec<u32> = if self.one_way { vec![] } else { run0.iter().map(|&t| (t + off) % DAY_U).collect() };
+        let mut run1: Vec<u32> = run0.into_iter().map(|t| (t + off) % DAY_U).collect();
         run1.sort_unstable();
-        [run0, run1]
+        run1
     }
 }
 
-fn longest(ways: &[Vec<u32>]) -> usize {
-    ways.iter().map(Vec::len).max().unwrap_or(0)
+fn switch_day(mut deps: Vec<((u32, usize), u32)>, one_pool: bool, trains: u32, turn: impl Fn(usize, u32) -> f64) -> [Vec<u32>; 2] {
+    deps.sort_unstable();
+    loop {
+        let own: Vec<_> = deps.iter().map(|d| d.0).collect();
+        let missed = run_day(&own, &turn, one_pool, trains).1;
+        if missed.contains(&true) {
+            deps = deps.into_iter().zip(missed).filter(|x| !x.1).map(|x| x.0).collect();
+            continue;
+        }
+        // Removing a departure can leave its train at the wrong end for the next one.
+        let out = own.iter().filter(|d| d.1 == 0).count();
+        let back = own.len() - out;
+        if out == back || out == 0 || back == 0 {
+            break;
+        }
+        let run = usize::from(back > out);
+        let way: Vec<_> = (0..own.len()).filter(|&i| own[i].1 == run).collect();
+        let Some(i) = removal(&way, |&i| own[i].0, |&i| own[i].0 != deps[i].1) else { break };
+        deps.remove(way[i]);
+    }
+    [0, 1].map(|r| deps.iter().filter(|d| d.0 .1 == r).map(|d| d.1).collect())
 }
 
 /// Adds a train to `way` (sorted): in the middle of the widest gap between its first and last trains, the earliest of
@@ -403,10 +406,15 @@ fn add_one(way: &mut Vec<u32>) {
 
 /// Takes the train whose neighbours are closest together out of `way` (sorted), never the first or last; of two trains the later.
 fn drop_one(way: &mut Vec<u32>) {
-    match (1..way.len().saturating_sub(1)).min_by_key(|&i| way[i + 1] - way[i - 1]) {
-        Some(i) => drop(way.remove(i)),
-        None => drop(way.pop()),
+    if let Some(i) = removal(way, |&sec| sec, |_| false) {
+        way.remove(i);
     }
+}
+
+fn removal<T>(way: &[T], sec: impl Fn(&T) -> u32, moved: impl Fn(&T) -> bool) -> Option<usize> {
+    (1..way.len().saturating_sub(1))
+        .min_by_key(|&i| (moved(&way[i]), sec(&way[i + 1]) - sec(&way[i - 1])))
+        .or_else(|| way.iter().rposition(|d| !moved(d)))
 }
 
 fn snap60(s: usize) -> u32 {
@@ -471,6 +479,18 @@ mod tests {
     use crate::track::tests::{edge, node, station, world};
     use crate::track::wasm::TrackApi;
 
+    impl TrackApi {
+        fn set_both(&mut self, l: u32, n: u32, weekend: bool) -> u32 {
+            assert_eq!(self.set_line_daily_count(l, 0, n, weekend), 0);
+            self.set_line_daily_count(l, 1, n, weekend)
+        }
+
+        fn step_both(&mut self, l: u32, by: i32, weekend: bool) -> u32 {
+            assert_eq!(self.step_line_daily_count(l, 0, by, weekend), 0);
+            self.step_line_daily_count(l, 1, by, weekend)
+        }
+    }
+
     fn test_api() -> (TrackApi, u32) {
         let mut w = world();
         let a = node(&mut w, 0.0, 0.0, 0);
@@ -505,6 +525,7 @@ mod tests {
 
     #[test]
     fn t7586_exact_keeps_one_train() {
+        switching_balances_the_day_and_keeps_a_moved_train();
         keeps_its_trains(3, |api, l| assert_eq!(api.set_line_row_trains(l, vec![1, 1, 1]), 0));
     }
 
@@ -528,7 +549,7 @@ mod tests {
         let (mut api, l) = test_api();
         assert!(!api.line_daily_mode(l));
         // Set exact count of 2 trains/day each way
-        assert_eq!(api.set_line_daily_count(l, 2, false), 0);
+        assert_eq!(api.set_both(l, 2, false), 0);
         assert!(api.line_daily_mode(l));
         let deps = api.line_daily_deps(l, false);
         assert_eq!(deps[0], 1.0, "in exact daily mode");
@@ -574,13 +595,13 @@ mod tests {
     fn exact_daily_save_roundtrip_and_fleet() {
         let (mut api, l) = test_api();
         // Two simultaneous departures at 08:00 and 08:01 need 2 trains
-        assert_eq!(api.set_line_daily_count(l, 1, false), 0);
+        assert_eq!(api.set_both(l, 1, false), 0);
         assert_eq!(api.line_daily_deps(l, false)[2], 1.0, "1 train for 1 round trip");
         assert_eq!(api.add_daily_train(l, 0, 8 * 3600 + 60, false), 0);
         assert_eq!(api.line_daily_deps(l, false)[2], 2.0, "2 trains when two overlap");
         // Custom weekend schedule
         assert_eq!(api.set_daily_weekend_same(l, false), 0);
-        assert_eq!(api.set_line_daily_count(l, 3, true), 0);
+        assert_eq!(api.set_both(l, 3, true), 0);
         assert_eq!(api.line_daily_deps(l, true)[1], 1.0, "has custom weekend");
         assert_eq!(api.line_daily_deps(l, true)[3], 3.0, "3 weekend outbound trains");
         // Save and reload
@@ -660,7 +681,7 @@ mod tests {
         assert!(!api.line_autospace(l1));
         assert!(api.w.svc.moves_of(l1 as usize).is_empty(), "gap pass must not move Exact trains");
         // Set l1 to exact 08:00 matching a shared-track neighbour; l1 stays at 08:00 unmoved
-        assert_eq!(api.set_line_daily_count(l1, 1, false), 0);
+        assert_eq!(api.set_line_daily_count(l1, 0, 1, false), 0);
         assert!(api.w.svc.moves_of(l1 as usize).is_empty());
         // Undo back to Simple restores stored moves and auto-space
         assert_eq!(api.undo(), 0);
@@ -689,7 +710,7 @@ mod tests {
         assert_eq!(api.set_line_weekend_share(l, 50), 0);
         assert_eq!(api.set_line_weekend_share(l2, 50), 0);
         assert!(api.w.net.rest_solved);
-        assert_eq!(api.set_line_daily_count(l, 1, false), 0);
+        assert_eq!(api.set_both(l, 1, false), 0);
         // Even with l2 keeping rest_solved true, l's weekend slot rates must match its Exact weekday rates
         assert!(api.w.net.rest_solved);
         for s in 0..crate::track::params::SLOTS {
@@ -711,7 +732,7 @@ mod tests {
         assert!(api.w.svc.lines[l as usize].trains.iter().any(|&t| t == expected_fleet));
 
         let (mut api, l) = test_api();
-        assert_eq!(api.set_line_daily_count(l, 2, false), 0);
+        assert_eq!(api.set_both(l, 2, false), 0);
         assert_eq!(api.set_daily_weekend_same(l, false), 0);
         for (weekend, to, fleet) in [(false, 16 * H, 1.0), (false, 8 * H + 60, 2.0), (true, 8 * H + 60, 2.0)] {
             let before = api.line_daily_deps(l, weekend);
@@ -731,6 +752,60 @@ mod tests {
 
     const H: u32 = 3600;
 
+    // docs/track-and-service.md "Exact daily trains"
+    fn switching_balances_the_day_and_keeps_a_moved_train() {
+        let turn = |_, _| 600.0;
+        let deps = vec![((H, 0), H), ((2 * H, 0), 2 * H + 15), ((3 * H, 0), 3 * H), ((6 * H, 0), 6 * H),
+                        ((4 * H, 1), 4 * H), ((5 * H, 1), 5 * H), ((7 * H, 1), 7 * H)];
+        let day = DailySchedule { deps: super::switch_day(deps, false, 1, turn), ..Default::default() };
+        assert_eq!(day.deps, [vec![H, 2 * H + 15, 6 * H], vec![4 * H, 5 * H, 7 * H]]);
+        assert_eq!(day.fleet_needed(0, turn, false, false), 1);
+        let short = vec![((H, 0), H), ((2 * H, 0), 2 * H + 15), ((3 * H, 1), 3 * H)];
+        assert_eq!(super::switch_day(short, false, 1, turn), [vec![2 * H + 15], vec![3 * H]]);
+    }
+
+    // docs/track-and-service.md "Exact daily trains"
+    fn counts_and_plus_history_belong_to_one_way() {
+        let (mut api, l) = test_api();
+        assert_eq!(api.set_line_daily_mode(l, true), 0);
+        assert_eq!(api.set_both(l, 0, false), 0);
+        assert_eq!(api.step_both(l, 1, false), 0);
+        assert_eq!(api.step_line_daily_count(l, 0, -1, false), 0);
+        assert_eq!(api.set_line_daily_count(l, 0, 10, false), 0);
+        let sp = Spacing { trip0: 600.0, one_way: false, loop_meet: None };
+        assert_eq!(kept(&api, l).deps[0], sp.way(0, 10));
+
+        let (mut api, l) = test_api();
+        assert_eq!(api.set_both(l, 3, false), 0);
+        for weekend in [false, true] {
+            let weekdays = kept(&api, l).deps;
+            if weekend {
+                assert_eq!(api.set_daily_weekend_same(l, false), 0);
+                assert_eq!(api.add_daily_train(l, 1, 9 * H, true), 0);
+            }
+            let row = usize::from(weekend);
+            let before = kept(&api, l).deps_on(row).clone();
+            assert_eq!(api.step_line_daily_count(l, 1, 1, weekend), 0);
+            assert_eq!(kept(&api, l).deps_on(row)[0], before[0]);
+            assert_eq!(api.step_line_daily_count(l, 1, -1, weekend), 0);
+            assert_eq!(kept(&api, l).deps_on(row), &before);
+            assert_eq!(api.step_line_daily_count(l, 0, 1, weekend), 0);
+            assert_eq!(api.step_line_daily_count(l, 1, 1, weekend), 0);
+            let back = kept(&api, l).deps_on(row)[1].clone();
+            assert_eq!(api.step_line_daily_count(l, 0, -1, weekend), 0);
+            assert_eq!(kept(&api, l).deps_on(row), &[before[0].clone(), back.clone()]);
+            assert_eq!(api.set_line_daily_count(l, 0, 0, weekend), 0);
+            assert_eq!(kept(&api, l).deps_on(row)[1], back);
+            if weekend {
+                assert_eq!(api.step_line_daily_count(l, 1, 1, true), 0);
+                assert!(kept(&api, l).deps_on(row)[1].contains(&(9 * H)));
+                assert_eq!(kept(&api, l).deps, weekdays);
+            } else {
+                assert_eq!(api.set_line_daily_count(l, 0, 3, false), 0);
+            }
+        }
+    }
+
     fn kept(api: &TrackApi, l: u32) -> DailySchedule {
         (**api.w.net.daily_of(l as usize).unwrap()).clone()
     }
@@ -742,6 +817,7 @@ mod tests {
 
     #[test]
     fn t7587_plus_keeps_placed_trains_and_minus_takes_it_back() {
+        counts_and_plus_history_belong_to_one_way();
         let remove = |api: &mut TrackApi, l: u32, i: usize| {
             for r in 0..2 {
                 let sec = dep(api, l, r as usize, i);
@@ -750,30 +826,30 @@ mod tests {
         };
         let days: [(&str, bool, &dyn Fn(&mut TrackApi, u32)); 7] = [
             ("even, return trains past midnight", true, &|api, l| {
-                assert_eq!(api.set_line_daily_count(l, 200, false), 0);
+                assert_eq!(api.set_both(l, 200, false), 0);
                 assert!(dep(api, l, 1, 0) < dep(api, l, 0, 1), "a return train after midnight");
             }),
             ("a moved train", false, &|api, l| {
-                assert_eq!(api.set_line_daily_count(l, 10, false), 0);
+                assert_eq!(api.set_both(l, 10, false), 0);
                 assert_eq!(api.move_daily_train(l, 0, 6 * H, 7 * H + 900, false), 0);
             }),
             ("switched from Simple", false, &|api, l| assert_eq!(api.set_line_daily_mode(l, true), 0)),
             ("more trains one way, two of them 15 s apart", false, &|api, l| {
-                assert_eq!(api.set_line_daily_count(l, 1, false), 0);
+                assert_eq!(api.set_both(l, 1, false), 0);
                 assert_eq!(api.add_daily_train(l, 0, 8 * H + 15, false), 0);
             }),
             ("three without the middle one", false, &|api, l| {
-                assert_eq!(api.set_line_daily_count(l, 3, false), 0);
+                assert_eq!(api.set_both(l, 3, false), 0);
                 remove(api, l, 1);
             }),
             ("placed on the pattern for two", false, &|api, l| {
-                assert_eq!(api.set_line_daily_count(l, 1, false), 0);
+                assert_eq!(api.set_both(l, 1, false), 0);
                 let off = dep(api, l, 1, 0) - 8 * H;
                 assert_eq!(api.add_daily_train(l, 0, 17 * H, false), 0);
                 assert_eq!(api.add_daily_train(l, 1, 17 * H + off, false), 0);
             }),
             ("empty", true, &|api, l| {
-                assert_eq!(api.set_line_daily_count(l, 1, false), 0);
+                assert_eq!(api.set_both(l, 1, false), 0);
                 remove(api, l, 0);
             }),
         ];
@@ -783,7 +859,7 @@ mod tests {
             let before = kept(&api, l);
             for _ in 0..5 {
                 let was = kept(&api, l);
-                assert_eq!(api.step_line_daily_count(l, 1, false), 0, "{name}");
+                assert_eq!(api.step_both(l, 1, false), 0, "{name}");
                 let now = kept(&api, l);
                 assert_eq!(now.marks[0].even, spaced, "{name}");
                 for r in 0..2 {
@@ -792,61 +868,71 @@ mod tests {
                 }
             }
             for _ in 0..5 {
-                assert_eq!(api.step_line_daily_count(l, -1, false), 0, "{name}");
+                assert_eq!(api.step_both(l, -1, false), 0, "{name}");
             }
-            assert_eq!(kept(&api, l), before, "{name}");
-            assert_eq!(api.step_line_daily_count(l, 5, false), 0);
-            assert_eq!(api.step_line_daily_count(l, -5, false), 0);
-            assert_eq!(kept(&api, l), before, "{name}, five at a time");
+            let restored = |now: DailySchedule| {
+                if name == "empty" {
+                    assert_eq!(now.deps, before.deps, "{name}");
+                } else {
+                    assert_eq!(now, before, "{name}");
+                }
+            };
+            restored(kept(&api, l));
+            assert_eq!(api.step_both(l, 5, false), 0);
+            assert_eq!(api.step_both(l, -5, false), 0);
+            restored(kept(&api, l));
         }
     }
 
     #[test]
     fn t7587_a_change_after_plus_stays() {
         let (mut api, l) = test_api();
-        assert_eq!(api.set_line_daily_count(l, 4, false), 0);
-        assert_eq!(api.step_line_daily_count(l, 1, false), 0);
+        assert_eq!(api.set_both(l, 4, false), 0);
+        assert_eq!(api.step_both(l, 1, false), 0);
         // 6, 10, 14, 18, 22: the drag leaves 14:00 and 18:00 with the closest neighbours
         assert_eq!(api.move_daily_train(l, 0, 6 * H, 5 * H, false), 0);
-        assert_eq!(api.step_line_daily_count(l, -1, false), 0);
+        assert_eq!(api.step_both(l, -1, false), 0);
         assert_eq!(kept(&api, l).deps[0], vec![5 * H, 10 * H, 18 * H, 22 * H]);
 
         let sp = Spacing { trip0: 600.0, one_way: false, loop_meet: None };
         let mut d = DailySchedule::default();
-        d.set_count(0, 3, &sp);
+        d.set_count(0, 0, 3, &sp);
+        d.set_count(0, 1, 3, &sp);
         d.deps_on_mut(0)[0].push(23 * H);
-        d.step(0, 1, &sp);
+        d.step(0, 0, 1, &sp);
+        d.step(0, 1, 1, &sp);
         d.swap_ways();
         let mut want = d.clone();
         want.deps_on_mut(0).iter_mut().for_each(super::drop_one);
-        d.step(0, -1, &sp);
+        d.step(0, 0, -1, &sp);
+        d.step(0, 1, -1, &sp);
         assert_eq!(d, want, "reversed");
 
         d.set_weekend_same(false);
-        d.step(1, 3, &sp);
+        d.step(1, 0, 3, &sp);
         d.set_weekend_same(true);
         d.set_weekend_same(false);
-        d.step(1, -1, &sp);
+        d.step(1, 0, -1, &sp);
         assert_eq!(d.deps_on(1)[0].len(), d.deps[0].len() - 1, "the weekend's older day is gone");
     }
 
     #[test]
     fn t7587_a_typed_count_keeps_a_changed_day() {
         let (mut api, l) = test_api();
-        assert_eq!(api.set_line_daily_count(l, 6, false), 0);
+        assert_eq!(api.set_both(l, 6, false), 0);
         assert_eq!(api.add_daily_train(l, 0, 7 * H, false), 0);
         let was = kept(&api, l);
-        assert_eq!(api.set_line_daily_count(l, 9, false), 0);
+        assert_eq!(api.set_both(l, 9, false), 0);
         let now = kept(&api, l);
         for r in 0..2 {
             assert_eq!(now.deps[r].len(), 9);
             assert!(was.deps[r].iter().all(|s| now.deps[r].contains(s)));
         }
-        assert_eq!(api.set_line_daily_count(l, 2, false), 0);
+        assert_eq!(api.set_both(l, 2, false), 0);
         assert_eq!(kept(&api, l).deps[0], vec![was.deps[0][0], was.deps[0][6]], "the first and last stay");
         // 0, then a number: evenly spaced again
-        assert_eq!(api.set_line_daily_count(l, 0, false), 0);
-        assert_eq!(api.set_line_daily_count(l, 3, false), 0);
+        assert_eq!(api.set_both(l, 0, false), 0);
+        assert_eq!(api.set_both(l, 3, false), 0);
         assert_eq!(kept(&api, l).deps[0], vec![6 * H, 14 * H, 22 * H]);
         assert!(kept(&api, l).marks[0].even);
     }
@@ -855,7 +941,7 @@ mod tests {
     fn t7587_a_save_keeps_which_days_are_even() {
         for changed_weekend in [false, true] {
             let (mut api, l) = test_api();
-            assert_eq!(api.set_line_daily_count(l, 5, false), 0);
+            assert_eq!(api.set_both(l, 5, false), 0);
             assert_eq!(api.set_daily_weekend_same(l, false), 0);
             assert_eq!(api.add_daily_train(l, 0, 7 * H, changed_weekend), 0);
             let mut again = TrackApi::new(-73.985, 40.758, true);
@@ -870,10 +956,10 @@ mod tests {
     fn t7587_a_one_way_loop_counts_run_0_alone() {
         let sp = Spacing { trip0: 600.0, one_way: true, loop_meet: None };
         let mut d = DailySchedule::default();
-        d.step(0, 3, &sp);
+        d.step(0, 0, 3, &sp);
         d.deps_on_mut(0)[0][1] += 60;
-        d.step(0, 2, &sp);
-        d.set_count(0, 7, &sp);
+        d.step(0, 0, 2, &sp);
+        d.set_count(0, 0, 7, &sp);
         assert_eq!((d.deps[0].len(), d.deps[1].len()), (7, 0));
     }
 
@@ -883,8 +969,8 @@ mod tests {
         both.deps_on_mut(0)[1].push(9 * H);
         let sp = Spacing { trip0: 600.0, one_way: true, loop_meet: None };
         let (mut typed, mut stepped) = (both.clone(), both);
-        typed.set_count(0, 3, &sp);
-        stepped.step(0, 3, &sp);
+        typed.set_count(0, 0, 3, &sp);
+        stepped.step(0, 0, 3, &sp);
         for d in [typed, stepped] {
             assert_eq!(d.deps, [vec![6 * H, 14 * H, 22 * H], vec![]]);
             assert!(d.marks[0].even);
@@ -917,7 +1003,7 @@ mod tests {
         let (a, l) = (&mut scene.a, scene.line);
         assert_eq!(a.set_line_daily_mode(l, true), 0);
         // A four-minute stop overloads Mid at the scene's peak rate. Leave room for it without a hold.
-        assert_eq!(a.set_line_daily_count(l, 144, false), 0);
+        assert_eq!(a.set_both(l, 144, false), 0);
         let turn = |a: &TrackApi, sec| a.w.svc.exact_turn(&a.w.net, l as usize)(0, sec);
         let before = [8, 12].map(|h| turn(a, h * 3600));
         assert_eq!(a.set_stop_time(l, 0, 1, 240), 0);
@@ -976,7 +1062,7 @@ mod tests {
         let evening = daily.fleet_needed(WEEKDAYS, |r, _| ls.trip_len(r, MEDIUM), ls.one_way, ls.is_loop()) as usize;
         assert!(evening < most, "evening-length fleet {evening}, drawn at once {most}");
         let mut s = crate::track::wasm::test_util::scenes::double_line();
-        assert_eq!(s.a.set_line_daily_count(s.line, 144, false), 0);
+        assert_eq!(s.a.set_both(s.line, 144, false), 0);
         let before = s.a.line_daily_deps(s.line, false);
         assert_eq!(s.a.set_stop_time(s.line, 0, 1, 1200), 0);
         let after = s.a.line_daily_deps(s.line, false);

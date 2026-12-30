@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "Pasti",
   "schedulePanel.exactTip": "{vehicle, select, tram {Geser, tambah, dan hapus trem satu per satu} other {Geser, tambah, dan hapus kereta satu per satu}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Trem harian} other {Kereta harian}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Trem per arah tiap hari} other {Kereta per arah tiap hari}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {Tidak perlu trem} other {Perlu # trem}}} other {{count, plural, =0 {Tidak perlu kereta} other {Perlu # kereta}}}}",
   "schedulePanel.dailyWeekendsSame": "Sama dengan hari kerja",
   "schedulePanel.dailyWeekendsCustom": "Kustom",

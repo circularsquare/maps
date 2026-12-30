@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "個別",
   "schedulePanel.exactTip": "{vehicle, select, tram {トラムを1本ずつ移動・追加・削除します} other {列車を1本ずつ移動・追加・削除します}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {1日のトラム本数} other {1日の本数}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {トラムの1日あたりの片道の本数} other {1日あたりの片道の本数}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {トラム不要} other {トラムが#編成必要}}} other {{count, plural, =0 {列車不要} other {#編成必要}}}}",
   "schedulePanel.dailyWeekendsSame": "平日と同じ",
   "schedulePanel.dailyWeekendsCustom": "個別に設定",

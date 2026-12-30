@@ -2336,7 +2336,6 @@
   "schedulePanel.continues": "Continues to {station}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {No trams needed} one {# tram needed} other {# trams needed}}} other {{count, plural, =0 {No trains needed} one {# train needed} other {# trains needed}}}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Daily trams} other {Daily trains}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Trams each way per day} other {Trains each way per day}}",
   "schedulePanel.dailyWeekendsCustom": "Custom",
   "schedulePanel.dailyWeekendsSame": "Same as weekdays",
   "schedulePanel.departures": "Departures",

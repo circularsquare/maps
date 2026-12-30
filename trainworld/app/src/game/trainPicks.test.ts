@@ -39,7 +39,6 @@ for (const vehicle of ["train", "tram"]) {
     same(new IntlMessageFormat(en[key], "en").format({ vehicle, count, wait: "2.5 min", station: "Park", time: "8:15", lines: count === 1 ? "Red" : "Red and Blue" }), expected, `${key} for ${vehicle}`);
   check("schedulePanel.exactTip", `Move, add and remove single ${plural}`);
   check("schedulePanel.dailyTrains", `Daily ${plural}`);
-  check("schedulePanel.dailyTrainsTip", `${capital} each way per day`);
   check("schedulePanel.dailyFleet", `No ${plural} needed`, 0);
   check("schedulePanel.dailyFleet", `1 ${vehicle} needed`, 1);
   check("schedulePanel.dailyFleet", `2 ${plural} needed`);

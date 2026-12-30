@@ -605,15 +605,15 @@ impl TrackApi {
         self.run(op)
     }
 
-    /// T-5116: set line `id` to `count` daily trains each way (run 0 alone on a one-way loop; `DailySchedule::set_count`),
+    /// T-5116: set line `id` to `count` daily trains on `run` (run 0 alone on a one-way loop; `DailySchedule::set_count`),
     /// on weekends' own list when `weekend`. Switches the line into Exact daily mode if not already. One undoable edit.
-    pub fn set_line_daily_count(&mut self, id: u32, count: u32, weekend: bool) -> u32 {
-        self.edit_daily_count(id, weekend, |d, row, sp| d.set_count(row, count, sp))
+    pub fn set_line_daily_count(&mut self, id: u32, run: u32, count: u32, weekend: bool) -> u32 {
+        self.edit_daily_count(id, run, weekend, |d, row, sp| d.set_count(row, run as usize, count, sp))
     }
 
-    /// T-7587: `by` more daily trains each way on line `id` (fewer when negative; `DailySchedule::step`), as `set_line_daily_count`.
-    pub fn step_line_daily_count(&mut self, id: u32, by: i32, weekend: bool) -> u32 {
-        let result = self.edit_daily_count(id, weekend, |d, row, sp| d.step(row, by, sp));
+    /// T-7587: `by` more daily trains on `run` on line `id` (fewer when negative; `DailySchedule::step`), as `set_line_daily_count`.
+    pub fn step_line_daily_count(&mut self, id: u32, run: u32, by: i32, weekend: bool) -> u32 {
+        let result = self.edit_daily_count(id, run, weekend, |d, row, sp| d.step(row, run as usize, by, sp));
         if by > 0 && result == 0 && self.last_noop() {
             return self.refuse(Issue::DailyFull { line: id });
         }
@@ -722,7 +722,7 @@ impl TrackApi {
         Ok(next)
     }
 
-    fn edit_daily_count(&mut self, id: u32, weekend: bool, change: impl Fn(&mut DailySchedule, usize, &Spacing)) -> u32 {
+    fn edit_daily_count(&mut self, id: u32, run: u32, weekend: bool, change: impl Fn(&mut DailySchedule, usize, &Spacing)) -> u32 {
         let net = &self.w.net;
         let l = id as usize;
         if !net.line_ok(id) || !net.line_holds_track(id) {
@@ -734,6 +734,9 @@ impl TrackApi {
             one_way: self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way),
             loop_meet: ls.and_then(|ls| ls.loop_meet_times(MEDIUM)),
         };
+        if run > 1 || (run == 1 && sp.one_way) {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
         let was = net.daily_of(l);
         let mut next = was.map(|d| (**d).clone()).unwrap_or_default();
         change(&mut next, if weekend { WEEKEND } else { WEEKDAYS }, &sp);

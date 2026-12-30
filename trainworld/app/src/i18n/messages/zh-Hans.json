@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "精确",
   "schedulePanel.exactTip": "{vehicle, select, tram {移动、添加和移除单趟有轨电车} other {移动、添加和移除单趟列车}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {每日有轨电车班次} other {每日班次}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {每天每个方向的有轨电车班次} other {每天每个方向的班次}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {无需有轨电车} other {需要#辆有轨电车}}} other {{count, plural, =0 {无需列车} other {需要#列列车}}}}",
   "schedulePanel.dailyWeekendsSame": "与工作日相同",
   "schedulePanel.dailyWeekendsCustom": "自定义",

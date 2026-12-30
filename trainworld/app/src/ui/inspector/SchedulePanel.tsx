@@ -35,7 +35,7 @@ import { dayViewRow, dayViewStart, TrainTable, useRelated } from "./TrainTable";
 import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
-import { dailyCount, headwaySets, NO_LIMITS, oneCount, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
+import { dailyRuns, headwaySets, NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
 import { stopEditor, type StopError } from "./stopTime";
 import { runsOf, runStops } from "../../game/lineRuns";
@@ -335,28 +335,36 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
   const vehicle = vehicleOf(st);
   const label = t("schedulePanel.dailyTrains", { vehicle });
   const weekend = viewingWeekend && daily.hasWeekend;
-  const counts = [daily.run0.length, daily.run1.length] as const;
-  const one = oneCount(counts, st) ? counts[0] : null;
-  const step = (by: number) => {
-    pickedTrain.value = null;
-    void edit({ op: "stepDailyCount", line: l.num, by, weekend });
-  };
-  const setCount = (to: number) => {
-    const count = Math.max(0, Math.min(1440, Math.round(to)));
-    if (count === one) return;
-    pickedTrain.value = null;
-    void edit({ op: "setDailyCount", line: l.num, count, weekend });
+  const runs = dailyRuns(l, st);
+  const direction = (run: number) => depDirection(world.value!, l, st, run);
+  const stepper = (run: number, name: string) => {
+    const n = (run === 0 ? daily.run0 : daily.run1).length;
+    const step = (by: number) => {
+      pickedTrain.value = null;
+      void edit({ op: "stepDailyCount", line: l.num, run, by, weekend });
+    };
+    const set = (to: number) => {
+      const count = Math.max(0, Math.min(1440, Math.round(to)));
+      if (count === n) return;
+      pickedTrain.value = null;
+      void edit({ op: "setDailyCount", line: l.num, run, count, weekend });
+    };
+    return <Stepper value={tNumber(n)} label={name} jump onStep={step} type={{ text: String(n), set }} />;
   };
   return (
     <div class="sp-exact">
       <div class="sp-exact-row">
-        <span class="sp-periods-label" data-tip={t("schedulePanel.dailyTrainsTip", { vehicle })}>{label}</span>
-        <Stepper value={dailyCount(counts, st)} label={label} jump
-          onStep={step}
-          type={{ text: one === null ? "" : String(one), set: setCount,
-            tip: one === null ? t("schedulePanel.dailyEachWay", { vehicle, count: counts[0], back: tNumber(counts[1]) }) : undefined }} />
+        <span class="sp-periods-label">{label}</span>
+        {st.oneWay && stepper(0, direction(0))}
         <span class="muted sp-exact-fleet">{t("schedulePanel.dailyFleet", { count: daily.fleet, vehicle })}</span>
       </div>
+      {!st.oneWay && runs.map((run) => {
+        const name = direction(run);
+        return <div class="sp-exact-row sp-exact-way" key={run}>
+          <span class="sp-periods-label" data-tip={name}>{name}</span>
+          {stepper(run, name)}
+        </div>;
+      })}
       <div class="sp-exact-row">
         <span class="sp-periods-label">{t("schedule.weekends")}</span>
         <Segmented<boolean>

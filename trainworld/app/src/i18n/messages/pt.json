@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "Exato",
   "schedulePanel.exactTip": "{vehicle, select, tram {Mover, adicionar e remover bondes individuais} other {Mover, adicionar e remover trens individuais}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Bondes diários} other {Trens diários}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Bondes por dia em cada sentido} other {Trens por dia em cada sentido}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {Nenhum bonde necessário} one {# bonde necessário} other {# bondes necessários}}} other {{count, plural, =0 {Nenhum trem necessário} one {# trem necessário} other {# trens necessários}}}}",
   "schedulePanel.dailyWeekendsSame": "Igual aos dias úteis",
   "schedulePanel.dailyWeekendsCustom": "Personalizado",

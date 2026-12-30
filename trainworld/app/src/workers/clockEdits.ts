@@ -574,9 +574,9 @@ function applyInner(op: EditOp): Applied {
     case "setDailyMode":
       return result(a.set_line_daily_mode(op.line, op.on));
     case "setDailyCount":
-      return result(a.set_line_daily_count(op.line, op.count, !!op.weekend));
+      return result(a.set_line_daily_count(op.line, op.run, op.count, !!op.weekend));
     case "stepDailyCount":
-      return result(a.step_line_daily_count(op.line, op.by, !!op.weekend));
+      return result(a.step_line_daily_count(op.line, op.run, op.by, !!op.weekend));
     case "addDailyTrain":
       return result(a.add_daily_train(op.line, op.run, op.sec, !!op.weekend));
     case "removeDailyTrain":

@@ -3900,7 +3900,6 @@
   "schedulePanel.exact": "Exacte",
   "schedulePanel.exactTip": "{vehicle, select, tram {Mou, afegeix i treu tramvies individuals} other {Mou, afegeix i treu trens individuals}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Tramvies diaris} other {Trens diaris}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Tramvies per dia en cada sentit} other {Trens per dia en cada sentit}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {No cal cap tramvia} one {Cal # tramvia} other {Calen # tramvies}}} other {{count, plural, =0 {No cal cap tren} one {Cal # tren} other {Calen # trens}}}}",
   "schedulePanel.dailyWeekendsSame": "Igual que feiners",
   "schedulePanel.dailyWeekendsCustom": "Personalitzat",

@@ -588,6 +588,8 @@ fn t6544_end_loop_runs_both_ways() {
         cap.users_of(r).iter().filter(|u| u.owner && u.line == id).map(|u| (u.run, u.occ)).collect::<Vec<_>>()
     };
     assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
+    assert_ne!(s.a.set_line_daily_count(id, 1, 2, false), 0);
+    assert_ne!(s.a.step_line_daily_count(id, 1, 1, false), 0);
     let full = turn(&s.a)[0].1;
     assert_eq!(s.a.set_line_one_way(id, false), 0, "{}", s.a.issues());
     let net = &s.a.w.net;
@@ -1022,8 +1024,11 @@ fn t6545_end_loop_even_spacing_periods_daily_weekend() {
     check_even(&s.a, "default fleet");
 
     // Exact daily count (9/day -> 06:00..22:00 every 2 h; half-headway = 1 h = 3600 s), weekdays and weekends.
-    assert_eq!(s.a.set_line_daily_count(id, 9, false), 0, "{}", s.a.issues());
-    assert_eq!(s.a.set_line_daily_count(id, 9, true), 0, "{}", s.a.issues());
+    for weekend in [false, true] {
+        for run in 0..2 {
+            assert_eq!(s.a.set_line_daily_count(id, run, 9, weekend), 0, "{}", s.a.issues());
+        }
+    }
     let lat = s.a.w.svc.lattice(&s.a.w.net, id as usize).unwrap();
     let ls = &s.a.w.svc.lines[id as usize];
     let (mut deps0, mut deps1) = (vec![], vec![]);

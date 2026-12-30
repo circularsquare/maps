@@ -4036,7 +4036,6 @@
   "schedulePanel.exact": "Esatto",
   "schedulePanel.exactTip": "{vehicle, select, tram {Sposta, aggiungi e rimuovi singoli tram} other {Sposta, aggiungi e rimuovi singoli treni}}",
   "schedulePanel.dailyTrains": "{vehicle, select, tram {Tram giornalieri} other {Treni giornalieri}}",
-  "schedulePanel.dailyTrainsTip": "{vehicle, select, tram {Tram al giorno per direzione} other {Treni al giorno per direzione}}",
   "schedulePanel.dailyFleet": "{vehicle, select, tram {{count, plural, =0 {Nessun tram necessario} one {# tram necessario} other {# tram necessari}}} other {{count, plural, =0 {Nessun treno necessario} one {# treno necessario} other {# treni necessari}}}}",
   "schedulePanel.dailyWeekendsSame": "Come i feriali",
   "schedulePanel.dailyWeekendsCustom": "Personalizzato",

@@ -291,7 +291,7 @@ fn exact_past_edits_show_the_stored_day() {
     for weekend in [false, true] {
         let (w, _, c) = crate::track::hours_tests::corridor(3);
         let (mut a, l) = (api_on(w), c as u32);
-        assert_eq!(a.set_line_daily_count(l, 2, false), 0);
+        assert_eq!(a.set_line_daily_count(l, 0, 2, false), 0);
         if weekend {
             assert_eq!(a.set_daily_weekend_same(l, false), 0);
         }
@@ -350,17 +350,17 @@ fn exact_refusals_name_the_problem_and_an_unchanged_time_is_a_noop() {
     let (w, _, c) = crate::track::hours_tests::corridor(3);
     let (mut a, l) = (api_on(w), c as u32);
     let dep = 8 * 3600;
-    assert_eq!(a.set_line_daily_count(l, 2, false), 0);
+    assert_eq!(a.set_line_daily_count(l, 0, 2, false), 0);
     assert_eq!(a.move_daily_train(l, 0, dep, dep, false), 0);
     assert!(a.last_noop());
     assert_ne!(a.remove_daily_train(l, 0, dep + 1, false), 0);
     assert_eq!(a.issue_kinds(), "DailyGone");
     assert_ne!(a.move_daily_train(l, 0, 17 * 3600, dep, false), 0);
     assert_eq!(a.issue_kinds(), "DailyTaken:28800");
-    assert_eq!(a.set_line_daily_count(l, crate::track::daily::MAX_DAILY_DEPS as u32, false), 0);
+    assert_eq!(a.set_line_daily_count(l, 0, crate::track::daily::MAX_DAILY_DEPS as u32, false), 0);
     assert_ne!(a.add_daily_train(l, 0, dep, false), 0);
     assert_eq!(a.issue_kinds(), "DailyFull");
-    assert_ne!(a.step_line_daily_count(l, 1, false), 0);
+    assert_ne!(a.step_line_daily_count(l, 0, 1, false), 0);
     assert_eq!(a.issue_kinds(), "DailyFull");
 }
 
@@ -368,7 +368,7 @@ fn exact_refusals_name_the_problem_and_an_unchanged_time_is_a_noop() {
 fn exact_friday_move_stays_on_friday_after_midnight() {
     let (w, _, c) = crate::track::hours_tests::corridor(3);
     let (mut a, l) = (api_on(w), c as u32);
-    assert_eq!(a.set_line_daily_count(l, 2, false), 0);
+    assert_eq!(a.set_line_daily_count(l, 0, 2, false), 0);
     assert_eq!(a.set_daily_weekend_same(l, false), 0);
     assert_eq!(a.add_daily_train(l, 0, 0, true), 0);
     assert_eq!(a.add_daily_train(l, 0, 86340, false), 0);

@@ -12,7 +12,7 @@ import { lowerWord, t, tDurationMin, tList, tNumber, tSeries } from "../../i18n"
 import { pctWhole } from "../../game/tripText";
 import { crowdColour } from "../../game/palette";
 import { CUTS_DEFAULT, hourSpan, levelHours, PERIODS, rowAt, rowHourSpans, rowHoursText, rowsOf, typedHours, type Cuts, type Row as PeriodRow } from "../../game/periods";
-import { lineReversed } from "../../game/northUp";
+import { lineDrawnReversed, lineReversed } from "../../game/northUp";
 import { rowDot, dayNote, endNames, hasTrains, PERIOD_STRIDE, pendingOf, pendingRiders, profitKnown, runningToday, today, upkeepToday } from "../../game/today";
 import { accountVersion, loadShare, vehicleRoom } from "../../game/boarding";
 import { onRails, ownsVehicles, vehicleOf, type Vehicle } from "../../game/vehicle";
@@ -90,10 +90,14 @@ function changeTip(counts: readonly number[], lev: number, to: number, st: LineS
 
 // ---------------------------------------------------------------- the schedule table
 
-/** Whether an Exact line's day has one count: its two ways' match, or it runs one way alone. */
-export const oneCount = (n: DailyTrains, st: Pick<LineStats, "oneWay">): boolean => st.oneWay || n[0] === n[1];
-/** An Exact line's trains each way a day: "10", or each way's where they differ, run 0's first ("11 and 10"). */
-export const dailyCount = (n: DailyTrains, st: Pick<LineStats, "oneWay">): string => (oneCount(n, st) ? tNumber(n[0]) : tList(n.map((x) => tNumber(x))));
+export function dailyRuns(l: LineInput, st: LineStats): number[] {
+  if (st.oneWay) return [0];
+  return lineDrawnReversed(l.stops, world.value, !!st.loop) ? [1, 0] : [0, 1];
+}
+
+function dailyCount(n: DailyTrains, l: LineInput, st: LineStats): string {
+  return st.oneWay || n[0] === n[1] ? tNumber(n[0]) : tList(dailyRuns(l, st).map((run) => tNumber(n[run])));
+}
 
 /** What limits a rail line per level (T-679): the shortest headway its box takes, in seconds, with the other
  * lines as they run (Infinity: full), and the spot named as the capacity alerts name it ("Turning at West"). */
@@ -331,7 +335,7 @@ export function Schedule({ l, st, limits = NO_LIMITS, caps = [], restLimits = li
     return (
       <>
         <div class="h">{t("schedule.title")}{canAuto && copy}</div>
-        <ul class="rows"><Row label={t("schedulePanel.dailyTrains", { vehicle: v })}>{dailyCount(st.daily[rowNow(l.id) ?? 0], st)}</Row></ul>
+        <ul class="rows"><Row label={t("schedulePanel.dailyTrains", { vehicle: v })}>{dailyCount(st.daily[rowNow(l.id) ?? 0], l, st)}</Row></ul>
       </>
     );
   }

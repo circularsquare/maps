@@ -358,7 +358,10 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .sp-stop-row { row-gap: 2px; }
 .sp-stop-row .bad { flex-basis: 100%; text-align: end; margin-bottom: 4px; color: var(--bad); }
 .sp-stop-time { width: 14ch; margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
-.sp-exact-fleet { font-size: 12px; }
+.sp-exact-fleet { margin-inline-start: auto; font-size: 12px; }
+.sp-exact-way { flex-wrap: nowrap; }
+.sp-exact-way > .sp-periods-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-exact-way > :last-child { flex-shrink: 0; }
 .sp-right, .sp-group { flex: 1; min-width: 0; }
 /* two long terminal names are wider than a phone on their own, so a switch's buttons wrap too */
 .sp-tabs, .sp-tabs .group { flex-wrap: wrap; }
