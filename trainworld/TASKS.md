@@ -349,7 +349,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge (taking, 2026-12-29, agent t8272)
+- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
   - Other: Plan: notes/T-8272-plan.md
@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements
+- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} {waits:T-3377, T-8345 and T-8361 on master first} Pale medals for achievements from your other games
@@ -447,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
+- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation (taking, 2026-12-29, agent t8350)
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
