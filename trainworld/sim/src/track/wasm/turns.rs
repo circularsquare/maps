@@ -1338,7 +1338,9 @@ impl TrackApi {
     }
 
     pub(in crate::track::wasm) fn stored_paths_run(&self, l: u32) -> bool {
-        self.stored_paths(l).into_iter().all(|path| self.w.net.path_runs(path))
+        let net = &self.w.net;
+        let own = crate::track::net::stop_nodes_of(net.line_runs(l), net.line_one_way[l as usize]);
+        self.stored_paths(l).into_iter().all(|path| net.path_runs(path, &own))
     }
 
     /// A closed join cannot make an invalid step inside either run traversable.

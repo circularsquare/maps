@@ -1613,9 +1613,9 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     assert!(!wrong_way(net, arrive_w), "arrives at W on the platform track's own way; fwd={fwd:?} back={back:?} upper={upper} lower={lower}");
     assert!(wrong_way(net, leave_w) && net.line_slots(path_edge(leave_w), false).len() >= 2, "leaves W wrong-way on the double");
     assert_eq!(path_edge(fwd[1]), upper, "leaves W's double straight onto the two-way upper leg: {fwd:?}");
-    assert!(net.ways_hold(fwd), "ways_hold accepts the outbound arrival-flavour path");
-    assert!(net.ways_hold(&back), "ways_hold accepts the return path");
-    assert!(net.ways_hold(&[&back[..], &fwd[..]].concat()), "ways_hold accepts the turn at W across back -> fwd");
+    assert!(net.ways_hold(fwd, [&[]; 2]), "ways_hold accepts the outbound arrival-flavour path");
+    assert!(net.ways_hold(&back, [&[]; 2]), "ways_hold accepts the return path");
+    assert!(net.ways_hold(&[&back[..], &fwd[..]].concat(), [&[]; 2]), "ways_hold accepts the turn at W across back -> fwd");
 
     // T-8107: the single joins the north track of a double alone, both tracks pointing at the station. The loose track
     // beside it doesn't take the turn away.
@@ -2299,7 +2299,7 @@ fn t7443_a_track_end_is_a_turn_of_its_own() {
     ] {
         let k = legs.len() + 1;
         let path: Vec<_> = std::iter::once(arrival).chain(legs.iter().copied()).chain(legs.iter().rev().map(|&p| net.shunt_back(p).unwrap())).collect();
-        assert!(net.path_runs(&path));
+        assert!(net.path_runs(&path, &[vec![], vec![]]));
         assert_eq!(net.reversal(e, &[], &path, k), want, "{e} m, {legs:?}");
         assert_eq!(net.shunts(e, &[], &path) == [k], matches!(want, Reversal::Shunt { .. }));
         assert_eq!(net.shunt_short(e, &[], &path), (want == Reversal::ShortShunt).then_some(k));

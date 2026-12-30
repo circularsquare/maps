@@ -59,15 +59,15 @@ impl Pass<'_> {
     /// The trains setting out on each hop of the trip, up to the first hop none of them gets to the end of. None where
     /// every stop is reached, or `left` runs out. Waypoints are left out.
     fn set_out(&self, starts: &[PathEntry], left: &mut usize) -> Option<Vec<Vec<At>>> {
-        let mut out = vec![starts.iter().filter(|p| !self.barred(**p)).flat_map(|&p| self.net.ways_out(p).map(move |way| At::on(p, way))).collect::<Vec<At>>()];
+        let mut out = vec![starts.iter().filter(|p| !self.barred(**p)).map(|&p| At::turned(self.net, p)).collect::<Vec<At>>()];
         for k in self.stop_layers() {
             let mut open = out[out.len() - 1].clone();
             let mut seen: HashSet<At> = open.iter().copied().collect();
             let mut there = vec![];
             while let Some(at) = open.pop() {
                 *left = left.checked_sub(1)?;
-                if !at.stands && self.net.can_stand(at.p, at.way) && self.stops(at.p, self.layers[k]).is_some() {
-                    there.extend(At::stops(self.net, at.p));
+                if !at.stands && at.way != Way::Owes && self.stops(at.p, self.layers[k]).is_some() {
+                    there.push(At::stops(at.p));
                     continue;
                 }
                 let mut successors = self.successors.borrow_mut();
@@ -156,7 +156,7 @@ impl Pass<'_> {
                         return Some(Some(joint));
                     }
                     if !against {
-                        At::stops(net, p).for_each(|at| push(&mut best, &mut open, (h + 1, at, false), way));
+                        push(&mut best, &mut open, (h + 1, At::stops(p), false), way);
                     }
                 }
                 continue;

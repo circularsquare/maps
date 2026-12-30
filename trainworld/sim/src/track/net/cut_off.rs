@@ -18,9 +18,9 @@ impl At {
         At { p, from_shunt: false, stands: false, way }
     }
 
-    /// Standing at a stop, arrived on `p`, however its run may stand.
-    pub fn stops(net: &Network, p: PathEntry) -> impl Iterator<Item = At> {
-        net.ways_at(p).map(move |way| At { stands: true, ..At::on(p, way) })
+    /// Standing at a stop, arrived on `p`: its run starts anew.
+    pub fn stops(p: PathEntry) -> At {
+        At { stands: true, ..At::on(p, Way::Own) }
     }
 
     /// Setting out on `p` after a turn.
@@ -93,8 +93,8 @@ impl<'a> Pass<'a> {
             let (mut leads, mut dead): (HashSet<At>, HashSet<At>) = Default::default();
             let mut on = HashSet::new();
             for &a in &stopping {
-                let mut from: HashMap<At, Option<At>> = At::stops(net, a).map(|at| (at, None)).collect();
-                let mut open: BinaryHeap<_> = from.keys().map(|&at| std::cmp::Reverse((far(a), at))).collect();
+                let mut from: HashMap<At, Option<At>> = HashMap::from([(At::stops(a), None)]);
+                let mut open = BinaryHeap::from([std::cmp::Reverse((far(a), At::stops(a)))]);
                 let mut hit = None;
                 while let Some(std::cmp::Reverse((_, at))) = open.pop() {
                     let At { p, stands, .. } = at;
@@ -105,7 +105,7 @@ impl<'a> Pass<'a> {
                     if dead.contains(&at) {
                         continue;
                     }
-                    if !stands && net.can_stand(p, at.way) && self.stops(p, layer).is_some() && good.as_ref().is_none_or(|g| g.contains(&p)) {
+                    if !stands && at.way != Way::Owes && self.stops(p, layer).is_some() && good.as_ref().is_none_or(|g| g.contains(&p)) {
                         hit = Some(at);
                         break;
                     }
@@ -224,7 +224,7 @@ impl<'a> Pass<'a> {
         };
         let nearest = |stops: &mut Vec<Round>| stops.sort_by_key(|&(At { p, .. }, been)| (self.away(trip, p, been).to_bits(), p));
         let into: Vec<PathEntry> = trip.here.iter().flat_map(|s| self.into_node(s.node)).collect();
-        let mut standing: Vec<Round> = into.iter().filter(|&&p| self.stands_at(trip.here, p)).flat_map(|&p| At::stops(self.net, p).map(move |at| (at, self.stands_at(trip.there, p)))).collect();
+        let mut standing: Vec<Round> = into.iter().filter(|&&p| self.stands_at(trip.here, p)).map(|&p| (At::stops(p), self.stands_at(trip.there, p))).collect();
         nearest(&mut standing);
         if standing.into_iter().any(&mut round_from) {
             return true;
@@ -276,14 +276,15 @@ impl<'a> Pass<'a> {
         }
     }
 
-    /// The train may stop where it arrives, here or there, or run on past.
+    /// The train may stop where it arrives, here or there, unless it owes a crossover, or run on past.
     fn arrive(&self, trip: &Asked, walk: &mut Walk, dead: &HashSet<Round>, at: At, been: bool) {
-        let (p, stand) = (at.p, At { stands: true, ..at });
-        let there = self.stands_at(trip.there, p);
+        let (p, stand) = (at.p, At { stands: true, way: Way::Own, ..at });
+        let may = at.way != Way::Owes;
+        let there = may && self.stands_at(trip.there, p);
         if there {
             self.look_at(trip, walk, dead, (stand, true));
         }
-        if self.stands_at(trip.here, p) {
+        if may && self.stands_at(trip.here, p) {
             if been || there {
                 walk.ends.push((stand, there));
             } else {
@@ -291,6 +292,10 @@ impl<'a> Pass<'a> {
             }
         }
         self.look_at(trip, walk, dead, (At { stands: false, ..at }, been));
+        // (the run starts anew at any stop of the line, on a track with no platform too)
+        if may && [trip.here, trip.there].iter().any(|x| x.iter().any(|s| s.node == self.net.path_nodes(p).1)) {
+            self.look_at(trip, walk, dead, (At { stands: false, way: Way::Own, ..at }, been));
+        }
     }
 
     /// Takes the nearest train of `walk` one step on; false where none is left.

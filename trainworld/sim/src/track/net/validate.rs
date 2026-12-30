@@ -738,17 +738,11 @@ impl Network {
     }
 
     /// Whether a train runs `path` on the track as it is: each entry a live non-busway track of its piece running its
-    /// way (and the part it names there), each step on one it may take (`steps_on_at`).
-    pub fn path_runs(&self, path: &[PathEntry]) -> bool {
+    /// way (and the part it names there), each step on one it may take (`steps_on_at`). `stops`: the ones its line makes.
+    pub fn path_runs(&self, path: &[PathEntry], stops: &[Vec<u32>; 2]) -> bool {
         path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some() && !self.edge_busway(path_edge(p)))
             && (1..path.len()).all(|k| self.steps_on_at(path, k))
-            && self.ways_hold(path)
-    }
-
-    /// The laps trains run round and round: each way of a loop line, and out and back of any other.
-    pub(super) fn laps<'a>(&self, closed: bool, out: &'a [PathEntry], back: &'a [PathEntry]) -> impl Iterator<Item = impl Iterator<Item = PathEntry> + Clone + 'a> {
-        let laps = if closed { [(out, &[][..]), (back, &[])] } else { [(out, back), (&[][..], &[])] };
-        laps.into_iter().map(|(a, b)| a.iter().chain(b).copied())
+            && self.ways_hold(path, stops.each_ref().map(|run| &run[..]))
     }
 
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
@@ -770,14 +764,15 @@ impl Network {
         if stops.len() < 2 {
             return Err(Issue::LineStops { line: l });
         }
-        if !self.path_runs(path) {
+        let own = stands.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<u32>>());
+        if !self.path_runs(path, &own) {
             return Err(Issue::LinePath { line: l });
         }
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }
-        let own: Vec<u32> = stands[usize::from(rules.run)].iter().map(|s| s.node).collect();
-        if self.shunt_short(shunt_m, &own, path).is_some() {
+        let own = &own[usize::from(rules.run)];
+        if self.shunt_short(shunt_m, own, path).is_some() {
             return Err(Issue::LinePath { line: l });
         }
         let mut nodes = Vec::with_capacity(path.len() + 1);
@@ -786,7 +781,7 @@ impl Network {
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
-        let turns = self.stop_reversals(&own, path);
+        let turns = self.stop_reversals(own, path);
         let Some(at) = self.match_rows(&nodes, stops, stands, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
@@ -847,9 +842,6 @@ impl Network {
             let return_path = back.as_ref().map_or(&[][..], |(k, _)| k.path.as_slice());
             if let Some((run, _)) = self.line_gap(runs, path, return_path) {
                 return Err(if closed && run == 1 { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
-            }
-            if !self.laps(closed, path, return_path).all(|lap| self.lap_holds(lap)) {
-                return Err(Issue::LinePath { line: l });
             }
         }
         Ok(nodes)

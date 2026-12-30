@@ -353,7 +353,7 @@ fn lap_passes(net: &Network, d: &LineData, r: usize, station: u32) -> Vec<LapPas
     let path = if r == 0 { d.path.as_slice() } else { d.back.as_ref().map_or(&[][..], |b| b.path.as_slice()) };
     let laps = d.circuit.runs().each_ref().map(|lap| lap.iter().map(|s| s.node).collect::<Vec<u32>>());
     let own = &laps[r];
-    if own.len() < 2 || path.is_empty() || !net.path_runs(path) {
+    if own.len() < 2 || path.is_empty() || !net.path_runs(path, &laps) {
         return vec![];
     }
     let sn = net.stop_nodes_for(path, own);

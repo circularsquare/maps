@@ -36,13 +36,14 @@ impl Network {
                     may_turn: self.turn_point(p),
                     shunt: Some(ShuntRule { slot: 0, shunt_m, stops: &[] }),
                     from_shunt,
+                    stops: [&[]; 2],
                     way,
                     far,
                     view: crate::track::net::View::AsBuilt.into(),
                 };
                 self.train_steps(cache.entry(p).or_default(), p, rules, |step| {
                     // (it may not stop at a station it can't come through)
-                    if !self.can_stand(step.q, step.way) { return; }
+                    if step.way == Way::Owes && self.at_station(step.q) { return; }
                     let (next, shunts) = if let StepKind::Shunt { metres: extra, .. } = step.kind {
                         (metres + extra, true)
                     } else {

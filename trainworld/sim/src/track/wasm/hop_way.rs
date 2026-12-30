@@ -71,7 +71,7 @@ impl HopSearch<'_> {
     /// the way. How it came onto `p` isn't followed, so its run may stand any way there.
     fn turn(&mut self, p: PathEntry, cost: u32, first_bad: Option<TrackId>) -> bool {
         let net = self.net;
-        let on = |p: PathEntry, way: Way| net.stub_from(p).filter_map(move |q| Some((q, net.ways_along(p, [q])[way as usize]?)));
+        let on = |p: PathEntry, way: Way| net.stub_from(p).filter_map(move |q| Some((q, net.ways_along(p, [q], [&[]; 2])[way as usize]?)));
         let mut legs: Vec<(PathEntry, Way)> = net.ways_on(p).flat_map(|way| on(p, way)).collect();
         while let Some((q, way)) = legs.pop() {
             let Some(t) = net.entry_track(q).filter(|_| !net.edge_barred(path_edge(q), self.tram)) else { continue };

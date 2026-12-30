@@ -170,7 +170,7 @@ fn t5415_stub_turn_arrival_side() {
     a_lap_closes_as_it_set_out();
     the_router_and_the_line_check_agree();
     an_old_save_moves_a_line_off_a_refused_way();
-    a_crossover_owed_at_a_drawn_station_is_a_last_choice();
+    a_line_with_a_drawn_stop_runs_once_it_is_built();
     each_crossover_a_line_lays_passes_its_check();
     no_line_runs_from_crossover_to_crossover();
     a_crossover_on_both_ways_track_takes_no_turn();
@@ -202,9 +202,9 @@ fn no_run_between_two_crossovers() {
                 for q in net.stub_from(p).filter(|q| !run.contains(q)) {
                     let on = [&run[..], &[q]].concat();
                     if net.turns_back(p, q) || !single(q) {
-                        assert!(net.ways_hold(&on), "{stations:?} {first} {second}: {on:?}");
+                        assert!(net.ways_hold(&on, [&[]; 2]), "{stations:?} {first} {second}: {on:?}");
                     } else {
-                        assert!(!net.ways_hold(&on), "{stations:?} {first} {second}: from one crossover to the other with no turn");
+                        assert!(!net.ways_hold(&on, [&[]; 2]), "{stations:?} {first} {second}: from one crossover to the other with no turn");
                         refused += 1;
                         continue;
                     }
@@ -506,7 +506,7 @@ fn runs_as_kinds(net: &Network) -> std::collections::BTreeMap<String, bool> {
     while let Some((path, kinds)) = open.pop() {
         let p = *path.last().unwrap();
         // (setting out anew)
-        let holds = net.ways_along(path[0], path[1..].iter().copied())[net.way_turned(path[0]) as usize].is_some_and(|way| way.clear().is_some());
+        let holds = net.ways_along(path[0], path[1..].iter().copied(), [&[]; 2])[net.way_turned(path[0]) as usize].is_some_and(|way| way.clear().is_some());
         assert_eq!(*out.entry(kinds.clone()).or_insert(holds), holds, "{kinds}");
         // (its own one-way track ends a run)
         if path.len() >= 9 || kinds.len() > 1 && kinds.ends_with('O') {
@@ -522,11 +522,12 @@ fn runs_as_kinds(net: &Network) -> std::collections::BTreeMap<String, bool> {
         for way in net.ways_on(p) {
             let rules = StepRules {
                 may_turn: false, shunt: Some(ShuntRule { slot: 0, shunt_m: SHUNT_M, stops: &[] }), from_shunt: false, way,
+                stops: [&[]; 2],
                 far: FarTurn { shunt_m: SHUNT_M, tram: false, mirror: &[] }, view: View::AsBuilt.into(),
             };
             let mut took = vec![];
             net.train_steps(&mut Default::default(), p, rules, |s| if matches!(s.kind, StepKind::Shunt { .. }) { took.push((s.q, s.way)) });
-            let mut may: Vec<_> = shunts.iter().filter_map(|legs| Some((*legs.last().unwrap(), net.ways_along(p, legs.iter().copied())[way as usize]?))).collect();
+            let mut may: Vec<_> = shunts.iter().filter_map(|legs| Some((*legs.last().unwrap(), net.ways_along(p, legs.iter().copied(), [&[]; 2])[way as usize]?))).collect();
             took.sort_unstable();
             may.sort_unstable();
             assert_eq!(took, may, "{kinds} shunting as {way:?}");
@@ -605,7 +606,7 @@ fn a_run_owes_its_crossover_until_its_own_track() {
     let (own, single) = (at(850.0, 1, true), on(single, 0, true));
     let its_way = [start[1], start[2], own].map(|p| net.track_of(p).is_some());
     assert!(net.turns_back(start[0], start[1]) && its_way == [false, true, true], "premise");
-    let holds = |then: &[PathEntry]| net.ways_hold(&[&start[..], then].concat());
+    let holds = |then: &[PathEntry]| net.ways_hold(&[&start[..], then].concat(), [&[]; 2]);
     assert!(!holds(&[own]) && !holds(&[own, single]), "onto its own track with nothing crossed");
     assert!(holds(&[single]) && holds(&[single, own]), "over a crossover");
 }
@@ -797,18 +798,18 @@ fn a_lap_closes_as_it_set_out() {
             is_exact: false, view: crate::track::net::View::Planned, own: [&[], &[]],
         };
         let lap = a.w.net.route_cycle(&c).map(|c| c.runs[0].clone());
-        assert!(lap.is_some_and(|lap| a.w.net.lap_holds(lap.iter().copied())), "from {}", a.w.net.station_name(c.runs[0][0]));
+        assert!(lap.is_some_and(|lap| a.w.net.ways_hold(&lap, c.runs)), "from {}", a.w.net.station_name(c.runs[0][0]));
     }
 }
 
-/// The router and the line check agree on trips between two stops, closing included: whatever the router finds holds, and where
-/// a trip that turns only at the two stops holds, the router finds one.
+/// The router and the line check agree on trips between two stops: whatever the router finds holds, and where a trip that turns
+/// only at the two stops holds, the router finds one. P only drawn gives the answer it does built, and Construct stops no trip.
 fn the_router_and_the_line_check_agree() {
     use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
     let (mut found, mut none) = (0, 0);
     for both_ways in [&[][..], &[0, 1], &[1, 2, 3], &[0, 1, 2, 3, 4]] {
         for crossovers in [&[][..], &[(200.0, -2.0)], &[(200.0, 2.0)], &[(500.0, 2.0)], &[(500.0, -2.0)], &[(200.0, -2.0), (500.0, 2.0)]] {
-            for built in [true, false] {
+            let [with, without] = [true, false].map(|built| {
                 let mut a = jointed_double(&[0.0, 300.0, 350.0, 450.0, 480.0, 1000.0], both_ways);
                 station(&mut a, 680.0, "Q");
                 if built {
@@ -821,20 +822,21 @@ fn the_router_and_the_line_check_agree() {
                 let p = if built { node_near(&a, 100.0) } else { station(&mut a, 100.0, "P") };
                 let stops = [p, node_near(&a, 680.0)];
                 let what = format!("both ways {both_ways:?}, crossovers {crossovers:?}, P built {built}");
+                let holds = |lap: &[PathEntry]| a.w.net.ways_hold(lap, [&stops, &[]]);
                 let trip = cycle(&a, &stops);
-                assert!(trip.as_ref().is_none_or(|c| a.w.net.lap_holds(c.runs.concat().iter().copied())), "{what}");
-                let held = trips(&a.w.net, stops).any(|lap| a.w.net.lap_holds(lap.iter().copied()));
-                assert_eq!(trip.is_some(), held, "{what}: the router finds a trip, and the check holds one");
+                assert!(trip.as_ref().is_none_or(|c| holds(&c.runs.concat())), "{what}");
+                assert_eq!(trip.is_some(), trips(&a.w.net, stops).any(|lap| holds(&lap)), "{what}: the router finds a trip, and the check holds one");
                 if trip.is_some() {
                     let l = a.new_line_id();
                     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{what}: {}", a.issues());
                     assert!(a.w.net.check_line(l).is_ok() && !a.line_broken(l), "{what}");
-                    // (and P drawn turns no trip into one it refuses once P is built)
                     assert_eq!(a.construct_all(), u32::from(built), "{what}: {}", a.issues());
                     assert!(!a.line_broken(l), "{what}: {}", a.line_issue(l));
                 }
-                *if held { &mut found } else { &mut none } += 1;
-            }
+                trip.is_some()
+            });
+            assert_eq!(with, without, "both ways {both_ways:?}, crossovers {crossovers:?}: P built, and only drawn");
+            *if with { &mut found } else { &mut none } += 1;
         }
     }
     assert!(found > 0 && none > 0, "premise: {found} {none}");
@@ -921,31 +923,30 @@ fn an_old_save_moves_a_line_off_a_refused_way() {
     }
 }
 
-/// T-8370: a train that comes to a station drawn on built track still owing a crossover can't come through once that is built, so
-/// the line's way through it so is a last choice, whatever nearer crossover its first steps are offered by.
-fn a_crossover_owed_at_a_drawn_station_is_a_last_choice() {
-    use crate::track::net::{CycleInput, View};
+/// T-8370: a line with a drawn stop that has a route in blueprint has one after Construct, for the drawn stop counts as built for
+/// it. Here S is drawn between the crossovers, and trains could use its other platform only by a way that breaks the rule once S is
+/// built: on the way back it owes a crossover at S, on the way out it runs on against the track after S. So the click there
+/// offers the crossover that is missing.
+fn a_line_with_a_drawn_stop_runs_once_it_is_built() {
     use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
-    let mut a = jointed_double(&[0.0, 1000.0, 2400.0, 4000.0], &[1]);
-    let [w, e] = [(500.0, "W"), (2700.0, "E")].map(|(x, name)| station(&mut a, x, name));
-    for (x, y) in [(700.0, 2.0), (1400.0, -2.0), (2250.0, -2.0)] {
-        draw_xo(&mut a, x, y, x - 60.0, -y);
+    for (out, crossovers) in [(false, &[(700.0, 2.0), (1400.0, -2.0), (2250.0, -2.0)][..]), (true, &[(700.0, 2.0), (2250.0, 2.0)])] {
+        let mut a = jointed_double(&[0.0, 1000.0, 2400.0, 4000.0], &[1]);
+        let [w, e] = [(500.0, "W"), (2700.0, "E")].map(|(x, name)| station(&mut a, x, name));
+        for &(x, y) in crossovers {
+            draw_xo(&mut a, x, y, x - 60.0, -y);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let s = station(&mut a, 1800.0, "S");
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, s, e], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "{}", a.line_issue(l));
+        let (_, side, place) = *a.w.net.line_plats(l).iter().find(|x| x.0 == s && x.1 == u8::from(!out)).unwrap();
+        assert_eq!(a.platform_stop(l, s, side as u32, 1 - place as u32), 1);
+        assert!(a.issue_text().contains("NeedCrossovers"), "{}", a.issues());
+        assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+        let runs_there = |a: &TrackApi| assert!(a.w.net.line_plats(l).contains(&(s, side, 1 - place)) && !a.line_broken(l), "{}", a.line_issue(l));
+        runs_there(&a);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        runs_there(&a);
     }
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let s = station(&mut a, 1800.0, "S");
-    let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, s, e], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
-    // The way back leaves E against the track: over the crossover at 2250, or the one past S.
-    let crosses = |a: &TrackApi, x: f64| a.w.net.back_path(l).unwrap().iter().any(|&p| a.w.net.crossover(path_edge(p)).is_some() && a.w.net.node_x[a.w.net.path_nodes(p).0 as usize].round() == x);
-    let past = |a: &TrackApi| {
-        let c = CycleInput::line(&a.w.net, l, View::Planned).unwrap();
-        let stored = [a.w.net.line_path(l).to_vec(), a.w.net.back_path(l).unwrap()];
-        (a.w.net.route_cycle(&c.runs()).unwrap().past, a.w.net.cycle_past(&c.runs(), &stored))
-    };
-    assert!(crosses(&a, 2250.0) && past(&a) == (false, false));
-    let (_, side, place) = *a.w.net.line_plats(l).iter().find(|x| x.0 == s && x.1 == 1).unwrap();
-    assert_eq!(a.platform_stop(l, s, side as u32, 1 - place as u32), 0, "{}", a.issues());
-    assert!(crosses(&a, 1400.0) && past(&a) == (true, true), "{:?}", past(&a));
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!(a.line_broken(l), "premise: refused once S is built");
 }

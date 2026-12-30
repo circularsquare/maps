@@ -2148,8 +2148,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   turn (`stub_walk`). A run against a track's way, between two places where the train turned, stopped or ran its own one-way track, has a
   single at exactly one of its two ends, with both-ways track counted into the run: so no train goes from one crossover to another against
   the way without turning, whatever lies between them, and none runs from its own way straight onto track against it and turns there. The router, the reach tool,
-  the no-way proof and the line check all step a train by this rule (`ways_along`). A way that comes to a station only drawn on built
-  track still owing its crossover is a last choice, since it can't be run once that is built (`owes_at_drawn`)), at a lent turn point (built
+  the no-way proof and the line check all step a train by this rule (`ways_along`). A station only drawn on built track counts as
+  built for the lines that stop there, both ways, since they don't run before it is; lines that only pass it are routed again at Construct (`starts_anew`)), at a lent turn point (built
   stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right
   past a non-station switch (`shunt.rs`, also walking past unbuilt stations' cuts on built track when unbuilt
   stations are ignored, marked `past` under `View::Planned`). A shunt can follow built two-way track across several single-track pieces.

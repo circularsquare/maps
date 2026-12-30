@@ -1,6 +1,6 @@
 use super::{LineView, Network, PathEntry};
 use crate::track::shunt::FarTurn;
-use crate::track::stubturn::{StubPast, Way};
+use crate::track::stubturn::{Stops, StubPast, Way};
 
 type Part<T> = Option<Box<[T]>>;
 /// An entry, the seconds over it, and how a train's run stands on it for each way it stood before, None where it may not.
@@ -28,6 +28,7 @@ pub(in crate::track) struct StepRules<'a> {
     pub shunt: Option<ShuntRule<'a>>,
     pub from_shunt: bool,
     pub way: Way,
+    pub stops: Stops<'a>,
     pub far: FarTurn<'a>,
     pub view: LineView<'a>,
 }
@@ -56,13 +57,12 @@ impl Network {
     /// Shared by the cycle router (`Pass::next`) and the reach tool (`reach_from`).
     pub(in crate::track) fn train_steps(&self, cache: &mut StepCache, st: PathEntry, rules: StepRules<'_>, mut emit: impl FnMut(Step)) {
         let exit_over = |q, legs: &[PathEntry]| {
-            (!rules.far.barred(self, q) && self.entry_d(q).is_some()).then(|| (q, self.entry_time(q), self.ways_along(st, legs.iter().copied())))
+            (!rules.far.barred(self, q) && self.entry_d(q).is_some()).then(|| (q, self.entry_time(q), self.ways_along(st, legs.iter().copied(), rules.stops)))
         };
         let exit = |q| exit_over(q, &[q]);
-        let owes = rules.view.view.planned_stations && self.owes_at_drawn(st, rules.way);
         let mut offer = |&(q, time_s, ways): &Exit, kind, past: bool| {
             if let Some(way) = ways[rules.way as usize] {
-                emit(Step { q, way, time_s, kind, past: past || owes || self.waits_on(rules.view, q) });
+                emit(Step { q, way, time_s, kind, past: past || self.waits_on(rules.view, q) });
             }
         };
         let moves = cache.moves.get_or_insert_with(|| {

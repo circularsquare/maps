@@ -681,9 +681,10 @@ fn find_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_
     {
         return vec![];
     }
+    let own = crate::track::net::run_stop_nodes(d);
     let stored_ok = !d.path.is_empty()
-        && net.path_runs(&d.path)
-        && d.back.as_ref().is_some_and(|b| !b.path.is_empty() && net.path_runs(&b.path));
+        && net.path_runs(&d.path, &own)
+        && d.back.as_ref().is_some_and(|b| !b.path.is_empty() && net.path_runs(&b.path, &own));
     let passed = stored_ok
         && (net.path_serves(&d.path, station, &[])
             || d.back.as_ref().is_some_and(|b| net.path_serves(&b.path, station, &[])));
