@@ -1261,7 +1261,6 @@
   "issues.internal": "這次編輯失敗，已經復原。",
   "issues.levelRange": "高度範圍是−30到+30。",
   "issues.linePath": "沒有軌道能按這個順序連接這些車站。",
-  "issues.lineSchedule": "每小時班次不能是負數。",
   "issues.lineStops": "一條路線至少需要兩座不同的車站。",
   "issues.maglevJoin": "磁浮軌道只能和其他磁浮軌道相接。",
   "issues.moneyBuild": "資金不足，無法興建。{cost}。",

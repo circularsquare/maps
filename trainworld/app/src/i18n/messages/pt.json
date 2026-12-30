@@ -1261,7 +1261,6 @@
   "issues.internal": "Essa edição falhou e foi desfeita.",
   "issues.levelRange": "Os níveis vão de −30 a +30.",
   "issues.linePath": "Nenhuma via liga estas estações nesta ordem.",
-  "issues.lineSchedule": "Trens por hora não pode ser negativo.",
   "issues.lineStops": "Uma linha precisa de pelo menos duas estações diferentes.",
   "issues.maglevJoin": "Vias de maglev só podem se ligar a outras vias de maglev.",
   "issues.moneyBuild": "Dinheiro insuficiente para construir isto. Custa {cost}.",

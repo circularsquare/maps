@@ -1337,7 +1337,6 @@
   "issues.joinKind": "Przystanie i dworce autobusowe się nie łączą.",
   "issues.levelRange": "Poziomy mieszczą się od −30 do +30.",
   "issues.linePath": "Żaden tor nie łączy tych stacji w tej kolejności.",
-  "issues.lineSchedule": "Liczba pociągów na godzinę nie może być ujemna.",
   "issues.lineStops": "Linia potrzebuje co najmniej dwóch różnych stacji.",
   "issues.maglevJoin": "Tory kolei magnetycznej mogą łączyć się tylko z innymi torami kolei magnetycznej.",
   "issues.moneyBuild": "Za mało pieniędzy, aby to zbudować. Kosztuje {cost}.",

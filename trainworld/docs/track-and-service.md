@@ -2564,7 +2564,8 @@ Greedy on
   back what + added, press by press (`Mark::steps`; any other change to that day, or a reload, forgets them), then takes out one
   train each way, the one whose neighbours are closest together, never the first or last (of two trains, the later). A typed
   number adds or takes out until each way has that many; 0, then a number, spaces a changed day evenly. An exact line in an older
-  save counts as changed. Individual trains may be added on the chart
+  save counts as changed. The schedule window uses the stored second for each departure, even after it has left.
+  The board inside the schedule window follows it. Running trains on the map and the separate station window keep their history. Individual trains may be added on the timetable or chart
   (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap; close to one where it meets a train coming the other way at
   a station on single track it takes that, [ui-inspectors.md](ui-inspectors.md) "The timetable chart"), or
   nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of

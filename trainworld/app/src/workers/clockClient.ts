@@ -155,6 +155,7 @@ export function purchaseText({ vehicle, cost }: VehiclePurchase) {
 }
 
 export interface EditAnswer {
+  noop?: boolean;
   ok: boolean;
   issues: string[];
   issueNodes?: number[];
@@ -958,7 +959,7 @@ export class ClockClient {
       stateOut = true;
       for (const f of stateOutListeners.splice(0)) f();
     }
-    if (msg.kind === "edited") trace("clock-answer", { seq: msg.seq, ok: msg.ok, ms: msg.ms });
+    if (msg.kind === "edited") trace("clock-answer", { seq: msg.seq, ok: msg.ok, ms: msg.ms, ...(!msg.ok && { issues: msg.issues.slice(0, 3) }) });
     if (msg.kind === "error") trace("clock-error", msg.message);
     if (this.deferred) { this.deferred.push(msg); return; }
     if ((msg.kind === "state" || msg.kind === "redraw") && !this.stateBusy) {
@@ -1420,7 +1421,7 @@ export class ClockClient {
         // the world before and after this edit (patched click world or full state) say where its money went
         const sh = this.shares.onEdited(msg, msg.upTo, this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, issueNodes: msg.issueNodes, charge: msg.charge, purchaseText: msg.purchase && purchaseText(msg.purchase), line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
+        f?.({ ok: msg.ok, noop: msg.noop, issues: msg.issues, issueNodes: msg.issueNodes, charge: msg.charge, purchaseText: msg.purchase && purchaseText(msg.purchase), line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
         break;
       }
       case "preview": {

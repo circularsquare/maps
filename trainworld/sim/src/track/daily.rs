@@ -47,6 +47,10 @@ pub struct Spacing {
 }
 
 impl DailySchedule {
+    pub fn find(&self, row: usize, run: usize, sec: u32) -> Option<usize> {
+        self.deps_on(row)[run].binary_search(&sec).ok()
+    }
+
     /// Normalize all departure lists: wrap into `0..86400`, sort, deduplicate, cap at
     /// `MAX_DAILY_DEPS`, and clear run 1 on a one-way loop.
     pub fn normalize(&mut self, one_way: bool) {

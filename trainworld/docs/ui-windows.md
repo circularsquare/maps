@@ -561,6 +561,15 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   copy and is shown nowhere else). Account and device ids, playtime and settings are never in a save. Line and group names are, and
   only there (the drawing has none): Anita's inbox can download a reported share's save to read them.
 
+## Edit notices
+
+In Schedule, Line crowding and Advanced fares, edit notices use the free space in the frontmost
+window's heading. Long messages fit on one line with the full text on hover. On narrow screens
+the notice wraps along the bottom of the window. This includes reasons for refused edits, undo and redo,
+and why auto-space moved no trains. The same notice lasts seven seconds across opening and closing
+windows. With no editing window open it appears at the bottom left of the map, where it can also
+offer a button to locate the problem. Input errors stay beside the field.
+
 ## Schedule panel
 
 [`ui/inspector/SchedulePanel.tsx`, `TrainTable.tsx`, sim `TrackApi.station_departures`; notes/T-3346.md, notes/T-3521.md,
@@ -572,7 +581,9 @@ notes/T-3817.md]
   the line panel has no steppers and no Trains / Headway switch: under its Schedule heading and buttons is
   the window's count of daily trains for today's kind of day: one number, or both ways' where they differ, the way out first
   (`dailyCount`; a one-way loop's is its one way's). The window's count has - and + and can be typed (track-and-service.md
-  "Exact daily trains"); where the ways differ its box opens empty.
+  "Exact daily trains"); where the ways differ its box opens empty and the hover gives the count each way.
+  The departures board, timetable and chart show each Exact line's stored departures, including past hours. With Add armed, a click
+  in the time area of the table or chart places a departure. A refused edit gives its reason. Only a change plays the success sound.
 - **Left**: the line panel's schedule table, its steppers, dots and hovers, under a "Set by" Trains / Headway
   switch; an edit here is the line panel's edit.
 - **Periods** (a bus or ferry line's window too): under Set by,
@@ -627,6 +638,8 @@ notes/T-3817.md]
   periods, the table with its Weekdays and Weekends sections and its hours, the default headways, and the departures
   board (for every stop, street stops included); on the right the timetable over the chart, with no track limits,
   offsets, auto-space or individual trip moves.
+### Departures, timetable and chart
+
 - **Right**: the timetable over the chart.
 - **Departures**: headed with a station picker (the line's stops in order, each station once, the first stop to start), then
   the board: one row per local hour of the line, from 4:00 through to 3:00, kept to the hours from the first train to
@@ -634,7 +647,7 @@ notes/T-3817.md]
   ending where they start, the next stop that way). The hours are the next 24 from the start of this
   one, so each row is the line's timetable as it stands now; the hour now is tinted and scrolled to the top. Only a
   run's leaving times count (a run's last stop is no departure). Times come from the sim, each trip's own (`station_departures`: its `draw`
-  plus its profile's `dep` at the stop), the trips the chart and map draw. A station the line keeps to boarding only or
+  plus its profile's `dep` at the stop), using the same trips as the chart. A station the line keeps to boarding only or
   disembarking only in a direction shows its icon on that direction's column heading; its departures
   stay, since trains still leave it. Where other lines run the same stretch from the station (the track side's shared
   stretches, `span::gaps`, in the period the line is in now), a muted line under the picker gives the average wait for
@@ -677,7 +690,9 @@ notes/T-3817.md]
   timetable, or on its line in the chart, picks it: its column is tinted in its line's ink, its chart line drawn lit as on a
   hover, and a band opens over the hour marks (the table steps down) with a stepper over its column (1 min a
   click, Shift 15 s, Ctrl 10 min, or click the value to type in seconds, `m:ss`, or `1m30s`; the arrows' hovers say how far it can still
-  go, and with no room left, what stops it). The value of a train that has left is what its departure is moved from the next day;
+  go, and with no room left, what stops it). On Exact the value is a local time. Each move wraps within the departure's original local day.
+  Another step, a drag or Remove uses the last accepted second even before the new column is drawn.
+  On Simple the value of a train that has left is what its departure is moved from the next day;
   its column and bullet stay as it ran. This is the tightest range of the train and those timed with it (`move_room`). Another line's
   train can stop it sooner. A click elsewhere in the table or
   chart, a switch of direction or day, or Esc lets it go (Esc closes the window on the second press). A press on the arrows

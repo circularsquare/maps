@@ -15,6 +15,7 @@ import { describeIssues, refusalSpec, type Buys } from "./issues";
 import { money } from "./format";
 import { vehicleOf, type Vehicle } from "./vehicle";
 import { tidyNodes, type FareNode } from "./fareCurve";
+import { pendingMoves } from "./trainMove";
 import { noteEdit } from "./editCap";
 import { asRun, sendingRun } from "./pending";
 import type { LineId, LineStats, WorldView } from "./types";
@@ -192,6 +193,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   // T-4311: an undo that waits is still sent as the track run that asked (`asRun`)
   const run = sendingRun();
   if (op.op !== "undo" && op.op !== "redo") return sendEdit(op, quiet, silent, early, game, run);
+  pendingMoves.value = [];
   const undone = await undoTurn();
   try { return await sendEdit(op, quiet, silent, early, game, run); } finally { undone(); }
 }

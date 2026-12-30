@@ -1017,6 +1017,14 @@ pub struct Span {
     pub drift: f64,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TripView {
+    Ran,
+    Plain,
+    Floor,
+    Stored,
+}
+
 impl Service {
     /// What `before_edit` reads the old trains from here, beside `Network::line_tables`: the services and the moves. Every
     /// field is named: a new one is kept (`RunSnap`) if an edit moves what the old trains read of it, else `_`.
@@ -1355,21 +1363,22 @@ impl Service {
     /// kind of day's trains on one reference day (`Boarding::kind_row`).
     #[allow(clippy::too_many_arguments)]
     pub fn run_deps_as(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, out: &mut Vec<Trip>) {
-        self.run_deps_with(net, l, r, a, b, row, false, false, self.eras_of(l), out)
+        self.run_deps_with(net, l, r, a, b, row, TripView::Ran, self.eras_of(l), out)
     }
 
     /// `run_deps_as` over `eras`: the line's own, or none for its service as it stands.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn run_deps_over(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, eras: &[Era], out: &mut Vec<Trip>) {
-        self.run_deps_with(net, l, r, a, b, row, false, false, eras, out)
+        self.run_deps_with(net, l, r, a, b, row, TripView::Ran, eras, out)
     }
 
-    /// When `plain`, uses only the player's moves, the slot's own timetable (variant 0), no shifts, and the plain week
+    /// When `Plain`, uses only the player's moves, the slot's own timetable (variant 0), no shifts, and the plain week
     /// (`Cal::NONE`), so the gap pass never reads timetables that depend on its own moves, the calendar or old edits.
-    /// When `for_floor`, ignores live shifts and computes `ready` on variant 0 so `hand_over` pairs on the slot's
+    /// When `Floor`, ignores live shifts and computes `ready` on variant 0 so `hand_over` pairs on the slot's
     /// departure and an over-long variant can't jump a headway to hide from `timing::floor`.
     #[allow(clippy::too_many_arguments)]
-    fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, for_floor: bool, eras: &[Era], out: &mut Vec<Trip>) {
+    fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, view: TripView, eras: &[Era], out: &mut Vec<Trip>) {
+        let plain = view == TripView::Plain;
         let Some(mut cur) = self.lattice(net, l) else { return };
         let ls0 = &self.lines[l];
         let as_row = |lat: &Lattice| -> Lattice {
@@ -1383,7 +1392,7 @@ impl Service {
         };
         cur = as_row(&cur);
         let ls = &self.lines[l];
-        let shifts = if plain || for_floor { &[][..] } else { self.shifts.get(l).map_or(&[][..], |v| &v[..]) };
+        let shifts = if view != TripView::Ran { &[][..] } else { self.shifts.get(l).map_or(&[][..], |v| &v[..]) };
         let mut seg_start = f64::NEG_INFINITY;
         let mut last: Option<f64> = None;
         let mut buf: Vec<Dep> = vec![];
@@ -1421,7 +1430,7 @@ impl Service {
                         0
                     };
                     let len = if plain && !net.autospace(l) { ls.trip_len(r, lev as usize) } else { ls.trip_len_var(net, l as u32, r, lev as usize, var) };
-                    let ready_len = if for_floor { ls.trip_len_var(net, l as u32, r, lev as usize, 0) } else { len };
+                    let ready_len = if view == TripView::Floor { ls.trip_len_var(net, l as u32, r, lev as usize, 0) } else { len };
                     let (end, ready) = if moved == 0.0 {
                         (draw + len, draw + ready_len)
                     } else {
@@ -1599,9 +1608,17 @@ impl Service {
 
     /// `line_trips` with every day of kind `row` when given, whatever the line's calendar says (`run_deps_as`).
     pub(super) fn line_trips_on(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64) -> Vec<Trip> {
+        self.trips_in_view(net, l, row, t0, t1, TripView::Ran)
+    }
+
+    pub(super) fn line_trips_stored(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
+        self.trips_in_view(net, l, None, t0, t1, TripView::Stored)
+    }
+
+    fn trips_in_view(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64, view: TripView) -> Vec<Trip> {
         let mut out: Vec<Trip> = vec![];
         if l < self.lines.len() {
-            self.line_window_as(net, l, t0, t1, row, false, &mut vec![], &mut out);
+            self.line_window_as(net, l, t0, t1, row, view, &mut vec![], &mut out);
         }
         out.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
         out
@@ -1619,36 +1636,31 @@ impl Service {
     /// is sized on the trains as the pass moves them, so a pass reading it would no longer fit it. Only a line with auto-space
     /// on may use that wait as room.
     pub fn line_trips_plain(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
-        let mut out: Vec<Trip> = vec![];
-        if l < self.lines.len() {
-            self.line_window_as(net, l, t0, t1, None, true, &mut vec![], &mut out);
-        }
-        out.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
-        out
+        self.trips_in_view(net, l, None, t0, t1, TripView::Plain)
     }
 
     /// Line `l`'s trips drawn in `[t0, t1)` onto `out`; `buf` is scratch.
     pub(crate) fn line_window(&self, net: &Network, l: usize, t0: f64, t1: f64, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
-        self.line_window_as(net, l, t0, t1, None, false, buf, out)
+        self.line_window_as(net, l, t0, t1, None, TripView::Ran, buf, out)
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn line_window_as(&self, net: &Network, l: usize, t0: f64, t1: f64, row: Option<usize>, plain: bool, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
+    fn line_window_as(&self, net: &Network, l: usize, t0: f64, t1: f64, row: Option<usize>, view: TripView, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
         let ls = &self.lines[l];
         if !ls.running {
             return;
         }
-        let eras: &[Era] = if plain { &[] } else { self.eras_of(l) };
+        let eras: &[Era] = if view == TripView::Ran { self.eras_of(l) } else { &[] };
         // far enough back that every train drawn in the window is handed over as it would be
         // from any other window
         let (dur, hcap) = self.reach_over(net, l, eras);
-        let (earlier, later) = self.move_reach(l, eras, plain);
+        let (earlier, later) = self.move_reach(l, eras, view == TripView::Plain);
         let (caps, early) = (self.fleet_caps(net, l), ls.early_s(net, l as u32));
         let extra = caps.as_ref().map_or(0.0, |_| self.fleet_lookback(net, l));
         let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + early[0].max(early[1]) + 1.0 + earlier);
         buf.clear();
         for r in 0..2 {
-            self.run_deps_with(net, l, r, a, b, row, plain, false, eras, buf);
+            self.run_deps_with(net, l, r, a, b, row, view, eras, buf);
         }
         Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net, l), early, caps, hcap);
         // a train that had left service before a change stays gone, whatever the new profile
@@ -1671,7 +1683,7 @@ impl Service {
         let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + early[0].max(early[1]) + 1.0 + earlier);
         let mut buf = vec![];
         for r in 0..2 {
-            self.run_deps_with(net, l, r, a, b, Some(WEEKDAYS), false, true, &[], &mut buf);
+            self.run_deps_with(net, l, r, a, b, Some(WEEKDAYS), TripView::Floor, &[], &mut buf);
         }
         Self::hand_over(&mut buf, &[], ls.is_loop(), ls.end_places(net, l), early, caps, hcap);
         buf

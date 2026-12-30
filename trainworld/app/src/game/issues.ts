@@ -1,7 +1,7 @@
 // The track model's problem kinds (`TrackApi.issue_kinds`, sim/src/track/wasm.rs) in plain
 // words for the player. Player-facing text: copy rules in Anita's CLAUDE.md.
 
-import { area, length, money, roughDistance } from "./format";
+import { area, exactTimeText, length, money, roughDistance } from "./format";
 import { t } from "../i18n";
 import type { Vehicle } from "./vehicle";
 import type { LineInput } from "./types";
@@ -83,7 +83,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   LinePath: () => t("issues.linePath"),
   InsertStop: () => t("issues.insertStop"),
   DropStop: () => t("issues.dropStop"),
-  LineSchedule: () => t("issues.lineSchedule"),
+  LineSchedule: () => t("issues.scheduleChange"),
   StationCurveTight: () => t("issues.stationCurveTight"),
   PointOnCrossover: () => t("issues.pointOnCrossover"),
   NoRoomForCrossover: () => t("issues.noRoomForCrossover"),
@@ -93,6 +93,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   NoSuchEdge: () => t("issues.noSuchEdge"),
   StationTrack: () => t("issues.stationTrack"),
   NoSuchNode: () => t("issues.noSuchNode"),
+  NoSuchKeep: () => t("issues.noSuchNode"),
   NoSuchLine: () => t("issues.noSuchLine"),
   EdgeLoop: () => t("issues.edgeLoop"),
   Tracks: () => t("issues.tracks"),
@@ -121,6 +122,9 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   TramTrack: () => t("issues.tramTrack"), // T-3889
   PortStop: () => t("issues.portStop"), // T-3911
   BrtStop: () => t("issues.brtStop"),
+  NotAtPort: () => t("issues.notAtPort"),
+  NotAtBrtStation: () => t("issues.notAtBrtStation"),
+  PortBerth: () => t("ferryDraw.sayFar"),
   StationFamily: () => t("issues.stationFamily"),
   "JoinsOwnOnly:Busway": () => t("issues.buswayJoin"), // T-3378
   "JoinsOwnOnly:Monorail": () => t("issues.monorailJoin"),
@@ -156,6 +160,11 @@ export function platformRefusal(kinds: string[]): string {
   const need = kinds.find((k) => k.startsWith("OneTrackStop:"));
   const line = need ? shownLine(Number(need.split(":")[1])) : undefined;
   return line ? t("issues.noPlatform", { line: line.name }) : describeIssues(kinds, "construction");
+}
+
+// LinePath describes missing track, which doesn't explain a bus or ferry route.
+export function routeRefusal(issues: string[], general: string): string {
+  return describeIssues(issues.filter((kind) => kind !== "LinePath")) || general;
 }
 
 /** T-5049: no room for the crossovers a line edit needs between stations `fromId` and `toId` (the same one: a turnback);
@@ -196,6 +205,9 @@ function platformRoom(kind: string, station: boolean, spec?: TrackSpec): string 
 
 export function describeIssue(kind: string, buys?: Buys, station = false, spec?: TrackSpec): string {
   if (kind.startsWith("PlatformRoom:")) return platformRoom(kind, station, spec);
+  if (kind.startsWith("DailyTaken:")) return t("issues.dailyTaken", { vehicle: buys, time: exactTimeText(Number(kind.split(":")[1]), 0) });
+  if (kind === "DailyGone") return t("issues.dailyGone", { vehicle: buys });
+  if (kind === "DailyFull") return t("issues.dailyFull", { vehicle: buys });
   if (kind.startsWith("Money:")) {
     const [, need, have] = kind.split(":").map(Number);
     const cost = t("issues.moneyCost", { need: money(need * 1e6), have: money(have * 1e6) });

@@ -29,6 +29,7 @@ import { tipKeys } from "../tip";
 import { live } from "../../map/live";
 import { locateStation } from "../locate";
 import { useModalDialog, useOutsideClose } from "../Modal";
+import { WindowNotice } from "../WindowNotice";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Icon, Segmented } from "../widgets";
 import { placeLines } from "./BusConnections";
@@ -918,6 +919,7 @@ function CrowdingDialog({ w, l, st, shown }: { w: WorldView; l: LineInput; st: L
             <span class="sp-name">{l.name}</span>
             <span class="sp-word">{t("crowdingPanel.word")}</span>
           </h2>
+          <WindowNotice />
           {canSchedule && (
             <button
               type="button"

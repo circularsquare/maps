@@ -748,7 +748,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     const tB = performance.now();
     cs.timing = {};
     send({ kind: "applied", seq: msg.seq, word: { noUndo: true }, noNet: true });
-    return void send({ kind: "edited", seq: msg.seq, ok: true, issues: [], charge: 0, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA } });
+    return void send({ kind: "edited", seq: msg.seq, ok: true, noop, issues: [], charge: 0, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA } });
   }
   // T-1447: a pasted clip goes once a slot write holding the paste has gone through (slots.ts `autosave`); one that put
   // nothing in or does not read goes now; one a newer build wrote waits

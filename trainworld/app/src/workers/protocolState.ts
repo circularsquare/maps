@@ -829,6 +829,7 @@ export type FromClock =
     }
   | {
       kind: "edited";
+      noop?: boolean;
       seq: number;
       ok: boolean;
       issues: string[];

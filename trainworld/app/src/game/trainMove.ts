@@ -1,18 +1,53 @@
 // T-4556 (T-4511 stage 14): moving the train picked in the schedule window's timetable, from the arrows above its column:
-// an undoable service edit that buys nothing (`moveTrain`, TrackApi.move_train). Steps made while one is out add up into
+// an undoable service edit (`moveTrain`, TrackApi.move_train). Steps made while one is out add up into
 // the next, as an Offset step's do (nudge.ts); a step refused at a limit knocks and keeps the reason for the arrow's hover.
 
-import { batch, signal } from "@preact/signals";
+import { signal } from "@preact/signals";
 import { edit, knock, world } from "./world";
 
 /** A train as a move names it: its line's number, its share index (0 for the line itself, 1.. for extra shares), its run and its departure in the line's pattern (`lineTrips`' `at`). `exact` when the line is in Exact daily mode (each landed step shifts the stored departure time itself). */
-export interface MoveTarget { line: number; share?: number; run: number; at: number; exact?: boolean }
-export const moveKey = (m: MoveTarget) => `${m.line}:${m.share ?? 0}:${m.run}:${m.at}`;
+export interface MoveTarget { line: number; share?: number; run: number; at: number; shift: number; exact?: boolean }
+export const moveKey = (m: Omit<MoveTarget, "shift">) => `${m.line}:${m.share ?? 0}:${m.run}:${m.at}`;
+
+type Drop = (at: number) => Promise<boolean>;
 
 /** A train's move as stepped and not yet in the timetable's trips: `target` the seconds the value shows meanwhile, `sent`
  * what the edits sent reach, `from` the world version holding them (Infinity while one is out). */
-interface Pending { key: string; target: number; sent: number; busy: boolean; from: number; exact?: boolean; onSeen?: (sent: number) => void }
-export const pendingMove = signal<Pending | null>(null);
+interface Pending { m: MoveTarget; target: number; sent: number; previous?: number; sending?: Promise<boolean>; from: number; drop?: Drop }
+export const pendingMoves = signal<Pending[]>([]);
+
+// A Friday departure remains a weekday departure even when the step takes it past midnight.
+function landedAt({ m, sent }: Pending): number {
+  if (!m.exact) return m.at;
+  const midnight = Math.floor((m.at + m.shift) / 86400) * 86400 - m.shift;
+  return midnight + ((m.at - midnight + sent) % 86400 + 86400) % 86400;
+}
+
+export function pendingFor(m: Omit<MoveTarget, "shift">, moves = pendingMoves.peek()) {
+  return moves.find((p) => moveKey(p.m) === moveKey(m));
+}
+
+// The rolling day can show the next midnight, and its trips can lag behind the last answer.
+export function movedTrip<T extends Omit<MoveTarget, "shift">>(p: Pending, trips: readonly T[], weekend: (at: number) => boolean) {
+  const { m } = p;
+  const times = [landedAt(p), p.previous ?? m.at, m.at];
+  let best: T | null = null, rank = times.length;
+  for (const c of trips) {
+    if (c.line !== m.line || c.run !== m.run || (c.share ?? 0) !== (m.share ?? 0)) continue;
+    const i = times.findIndex((at) => (c.at - at) % 86400 === 0);
+    if (i < 0 || i >= rank || weekend(c.at) !== weekend(m.at)) continue;
+    if (i === 0) return c;
+    best = c;
+    rank = i;
+  }
+  return best;
+}
+
+export async function afterMoves(m: MoveTarget): Promise<number> {
+  const p = pendingFor(m);
+  if (p?.sending) await p.sending;
+  return p ? landedAt(p) : m.at;
+}
 
 const WHY_LIST = ["Leaves", "Arrives", "Close", "Gap", "Far", "Midnight", "NoTimetable", "NoTrain"] as const; // i18n-ignore: code id
 const WHYS = new Set<string>(WHY_LIST);
@@ -39,53 +74,44 @@ export function moveLimitOf(key: string, dir: number, issue: string, version: nu
   return { key, dir, limit: Number(limit), why: why as MoveLimit["why"], node: num(node), at: num(at), version };
 }
 
-let sending: Promise<boolean> | null = null;
-
-/** Step train `m` from the seconds it is moved now (`now`) to `to`. Resolves false when a step was refused at a limit (the
- * knock has played), true when the steps went ahead. */
-export function stepMove(m: MoveTarget, now: number, to: number, onSeen?: (sent: number) => void): Promise<boolean> {
-  const key = moveKey(m), p = pendingMove.peek();
-  const was = p?.key === key ? p : { key, target: now, sent: now, busy: false, from: Infinity, exact: m.exact, onSeen };
-  pendingMove.value = { ...was, target: to, exact: m.exact, onSeen: onSeen ?? was.onSeen };
-  if (was.busy && sending) return sending;
-  return (sending = send(m, key));
+/** Steps and drops on the same train share a target until the table shows the accepted time. */
+export function stepMove(m: MoveTarget, now: number, to: number, drop?: Drop): Promise<boolean> {
+  const moves = pendingMoves.peek();
+  const p: Pending = pendingFor(m) ?? { m, sent: now, target: to, from: Infinity };
+  p.target = to;
+  p.drop = drop;
+  p.from = Infinity;
+  pendingMoves.value = moves.includes(p) ? [...moves] : [...moves, p];
+  if (p.sending) return p.sending;
+  const answer = send(p);
+  if (p.from === Infinity) p.sending = answer;
+  return answer;
 }
 
-function put(key: string, p: Partial<Pending>) {
-  const was = pendingMove.peek();
-  if (was?.key === key) pendingMove.value = { ...was, ...p };
-}
-
-async function send(m: MoveTarget, key: string): Promise<boolean> {
-  put(key, { busy: true, from: Infinity });
-  for (;;) {
-    const p = pendingMove.peek();
-    if (p?.key !== key) return true;
-    const by = p.target - p.sent;
-    if (Math.abs(by) < 0.5) break;
-    // In Exact daily mode the train's identity is its stored departure time, which shifts by each landed step.
-    const dep = m.exact ? m.at + p.sent : m.at;
-    const a = await edit({ op: "moveTrain", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep, by }, true, false);
-    if (!a.ok) {
-      moveLimit.value = moveLimitOf(key, Math.sign(by), a.issues[0] ?? "", world.peek()?.version ?? 0);
-      knock();
-      // the steps that went ahead show until the trips do
-      put(key, { target: p.sent, busy: false, from: world.peek()?.version ?? 0 });
-      return false;
+async function send(p: Pending) {
+  const { m } = p;
+  let ok = true;
+  while (Math.abs(p.target - p.sent) >= 0.5) {
+    const target = p.target, by = target - p.sent, dep = landedAt(p);
+    if (p.drop) {
+      ok = await p.drop(dep);
+    } else {
+      const a = await edit({ op: "moveTrain", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep, by }, !m.exact, false);
+      ok = a.ok;
+      if (!ok) {
+        moveLimit.value = moveLimitOf(moveKey(m), Math.sign(by), a.issues[0] ?? "", world.peek()?.version ?? 0);
+        if (!m.exact) knock();
+      }
     }
-    put(key, { sent: p.sent + by });
+    // Undo can retire this queue and start another at the very same departure.
+    if (!pendingMoves.peek().includes(p)) return ok;
+    if (!ok) break;
+    p.previous = dep;
+    p.sent = target;
   }
-  put(key, { busy: false, from: world.peek()?.version ?? 0 });
-  return true;
-}
-
-/** The timetable's trips read at world version `version`: a move they hold shows from them. */
-export function movesSeen(version: number): void {
-  const p = pendingMove.peek();
-  if (p && !p.busy && version >= p.from) {
-    batch(() => {
-      if (p.exact && p.sent !== 0) p.onSeen?.(p.sent);
-      pendingMove.value = null;
-    });
-  }
+  p.target = p.sent;
+  p.sending = undefined;
+  p.from = world.peek()?.version ?? 0;
+  pendingMoves.value = [...pendingMoves.peek()];
+  return ok;
 }

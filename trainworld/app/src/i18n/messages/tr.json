@@ -1261,7 +1261,6 @@
   "issues.internal": "Bu düzenleme başarısız oldu ve geri alındı.",
   "issues.levelRange": "Seviyeler −30 ile +30 arasında.",
   "issues.linePath": "Bu sırayla istasyonları birleştiren ray yok.",
-  "issues.lineSchedule": "Saatlik tren sayısı negatif olamaz.",
   "issues.lineStops": "Bir hat için en az iki farklı istasyon gerekir.",
   "issues.maglevJoin": "Maglev rayları yalnızca diğer maglev raylarına bağlanabilir.",
   "issues.moneyBuild": "Bunu inşa etmek için para yetmiyor: {cost}.",

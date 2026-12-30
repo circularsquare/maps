@@ -2,9 +2,9 @@
 // hints/messages; confirmations in a centered modal.
 
 import { batch, signal } from "@preact/signals";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { ask, type AskRow, dismissAsk, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loopTap, selection, tool, trackGhostRefusal, typesPromptPending, viaTap, VIDEO } from "../game/ui";
-import { edit, linesByNum, notice, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
+import { edit, linesByNum, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, loadingCardShown, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
 import { InvariantPill } from "./InvariantPill";
@@ -23,7 +23,7 @@ import { ringsArmed } from "../game/fareZonePaint";
 import { touchInput } from "../map/touch";
 import { useModalDialog, useOutsideClose } from "./Modal";
 import { Chip, Icon } from "./widgets";
-import { locateNodes } from "./locate";
+import { useNoticeText } from "./WindowNotice";
 import { AchievementToasts } from "./Achievements";
 import { BasemapNote } from "./BasemapNote";
 import { InstallBanner, installBannerApplies } from "./InstallBanner";
@@ -133,17 +133,7 @@ function ReachScale() {
   );
 }
 
-const NOTICE_MS = 7000;
-
 function Notice() {
-  const n = notice.value;
-  const nodes = n?.issueNodes;
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!n) return;
-    const timer = setTimeout(() => tick((v) => v + 1), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [n]);
   const tl = tool.value;
   const draft = lineDraft.value;
   const sel = selection.value;
@@ -167,8 +157,7 @@ function Notice() {
     : tl === "trip" ? t("toolNotes.tripHint", { touch })
     : tl === "fares" ? t(ringsArmed.value ? "toolNotes.fareRingHint" : "toolNotes.fareHint", { touch })
     : "";
-  const show = n && performance.now() - n.at < NOTICE_MS;
-  const ghostBad = tl === "track" ? trackGhostRefusal.value : null;
+  const message = useNoticeText(undefined, tl === "track" ? trackGhostRefusal.value : null);
   // T-1464: the bus line tool: which line, how many points, and the way to finish (also on touch)
   const bus = tl === "bus" ? busDraft.value : null;
   const busLine = bus && bus.line !== null && world.value ? linesByNum(world.value).get(bus.line) : undefined;
@@ -185,7 +174,7 @@ function Notice() {
     : mode === "passage" ? (fromBusStop(linkFrom) ? t("toolNotes.connection", { name: (world.value && stationNames(world.value).get(linkFrom.stop)) || t("world.busStop") })
     : joining(linkFrom) ? t("toolNotes.joining", { station: (world.value && stationsById(world.value).get(linkFrom.join)?.name) || t("toolNotes.aStation") })
     : t("toolNotes.passage", { name: (linkFrom !== null && world.value && stationsById(world.value).get(linkFrom)?.name) || t("toolNotes.aStation") })) : SIMPLE.has(mode) ? t("toolNotes.simple", { mode }) : mode === "fares" ? t("toolNotes.fareZones") : mode === "cities" ? t("citiesBar.title") : undefined;
-  if (!show && !ghostBad && !hint && !bus && !ferry && !building && !simple) return null;
+  if (!message && !hint && !bus && !ferry && !building && !simple) return null;
   const sq = mode !== "select" && <span class="mode-sq" style={{ background: clickColour(mode) }} />;
   // T-3118: on touch a Loop button stands in for the right click (a held finger works too)
   const loopButton = (on: boolean) => touch && on && (
@@ -234,13 +223,7 @@ function Notice() {
       </>)}
       {hint && <p class="muted">{hint}</p>}
       {(pinned.value || answer.value) && <ReachScale />}
-      {show && n.bad ? <p class="bad">
-        {!!nodes?.length && <button class="btn icon mini fault-locate" data-tip={t("lineTitle.show")} aria-label={t("lineTitle.show")} onClick={() => locateNodes(nodes)}><Icon.locate /></button>}
-        {n.text}
-      </p>
-        : ghostBad ? <p class="bad">{ghostBad}</p>
-        : show ? <p>{n.text}</p>
-        : null}
+      {message}
     </div>
   );
 }

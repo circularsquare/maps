@@ -256,43 +256,6 @@ impl TrackWorld {
     /// T-4548: the trains timed with it move by the same seconds (stored as moves of their lines marked `With`), the step
     /// ending at the tightest of their ranges, and a train back at 0 takes its partners back to where they were.
     pub fn move_op(&self, line: u32, run: u8, dep: f64, by: f64) -> Result<Option<Op>, Refused> {
-        // T-5116: an exact daily line's trains move freely anywhere in the 24-hour day, directly updating its departure list
-        if let Some(daily) = self.net.daily_of(line as usize) {
-            if by.abs() < MIN_MOVE_S {
-                return Ok(None);
-            }
-            let Some(ls) = self.svc.lines.get(line as usize).filter(|x| x.ok && x.running && x.holds_track() && (run as usize) < x.live_runs()) else {
-                return Err(none(Why::NoTimetable));
-            };
-            let Some(lat) = self.svc.lattice(&self.net, line as usize) else {
-                return Err(none(Why::NoTimetable));
-            };
-            let row = if daily.has_weekend() { lat.row_at(dep) } else { WEEKDAYS };
-            let local_sec = ((dep + ls.shift).rem_euclid(DAY)).round() as u32 % 86400;
-            let list = &daily.deps_on(row)[run as usize];
-            let Some((idx, &old_sec)) = list.iter().enumerate().min_by_key(|(_, &s)| {
-                let d = (s as i64 - local_sec as i64).abs();
-                d.min(86400 - d)
-            }) else {
-                return Err(none(Why::NoTrain));
-            };
-            let diff = (old_sec as i64 - local_sec as i64).abs();
-            if diff.min(86400 - diff) > 2 {
-                return Err(none(Why::NoTrain));
-            }
-            let new_sec = (old_sec as i64 + by.round() as i64).rem_euclid(86400) as u32;
-            if new_sec == old_sec {
-                return Ok(None);
-            }
-            if list.iter().enumerate().any(|(i, &s)| i != idx && s == new_sec) {
-                return Err(Refused { limit: 0.0, why: Why::Close { line, at: dep + by } });
-            }
-            let mut next = (**daily).clone();
-            let target = &mut next.deps_on_mut(row)[run as usize];
-            target[idx] = new_sec;
-            next.normalize(ls.one_way);
-            return Ok(Some(Op::DailySchedule { id: line, daily: Some(std::rc::Rc::new(next)) }));
-        }
         let Room { group, lo, lo_why, hi, hi_why } = self.move_room(line, run, dep)?;
         if by.abs() < MIN_MOVE_S {
             return Ok(None);
