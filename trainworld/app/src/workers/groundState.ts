@@ -11,7 +11,7 @@ export type LandingState = "whole" | "new" | "join" | "after" | "owe";
 const RESTARTS = 2;
 
 /** `handling`: an edit, a load or a save is under way, and may have set the follow-up aside. `waiting`: the follow-up, if any;
- * `net`: it sends the network; `landings`: those it began again for. `trips`: the landing timed lines again. A state half
+ * `net`: it sends the network; `landings`: those it began again for, 0 with no state begun. `trips`: the landing timed lines again. A state half
  * read would hold both their timetables, so it always begins again; each zone's streets land once. */
 export function landingState({ handling, waiting, trips }: { handling: boolean; waiting: { net: boolean; landings: number } | null; trips: boolean }): LandingState {
   if (handling) return "whole";

@@ -60,6 +60,7 @@ const { takeForced, followUp: atStart } = await import("./clockFollowUp");
 const FollowUp = await import("./clockFollowUp");
 const { ensureStreets, roadFeed } = await import("./clockGround");
 const { lngLatToPack } = await import("../game/coords");
+const { saves } = await import("./slots");
 
 /** everything that can go on without a timer or a download, done */
 const calm = async () => { for (let i = 0; i < 40; i++) await new Promise<void>((r) => nextTask(r)); };
@@ -200,7 +201,7 @@ async function streetsLand() {
 }
 const BUS = await (async () => {
   const p = (lon: number) => { const { x, y } = lngLatToPack(lon, 41.5); return [x, y, 0]; };
-  await edit({ op: "addBusLine", route: [...p(-74.54), ...p(-74.26)], name: "M1", colour: "#654321" });
+  await edit({ op: "addBusLine", route: [...p(-74.54), ...p(-74.22)], name: "M1", colour: "#654321" });
   await idle();
   return answer().line!;
 })();
@@ -440,14 +441,16 @@ for (let k = 0, waiting = true; waiting; k++) await order(`9. a road tile lands 
   rested(s.states);
 });
 await order("9. landings past the limit, then another click before the state", async () => {
-  for (const lon of [-60, -61, -62]) await unpriced(lon, 66);
+  for (const lon of [-60, -61, -62, -64]) await unpriced(lon, 66);
   inPieces = true;
   const a = await edit(track(-63, 66));
   for (const lon of [-60, -61, -62]) { await step(); await land(lon, 66); }
   const b = await edit(track(-63, 66, 0.05));
+  // (its state not begun, which so brings this one too)
+  await land(-64, 66);
   await idle();
   const s = seen();
-  assert(s.log.replace(", rows", "") === `applied ${a}, ok ${a}, applied ${b}, full, ok ${b}`, `the click's own state brings what was owed: ${s.log}`);
+  assert(s.log === `applied ${a}, rows, ok ${a}, applied ${b}, full, ok ${b}`, `the click's own state brings what was owed: ${s.log}`);
   assert(!forced(), "no state in one block");
   rested(s.states);
 });
@@ -571,14 +574,47 @@ for (const [m, k] of [[{ kind: "export" }, "exported"], [{ kind: "saveSlot", act
     assert(!/outside/.test(forced()), "the landing runs nothing whole");
     rested(s.states);
   });
-await order("street speeds land while a game opens", async () => {
-  cs.midLoad = true;
-  await streetsLand();
-  cs.midLoad = false;
-  assert(!FollowUp.followUp, "the game being opened sends its own state");
-  await idle();
-  assert(seen().log === "", "no state is asked for");
-});
+const isEdit = (m: EditOp | ToClock): m is EditOp => !("kind" in m);
+// a third landing at every piece of the state, then a message that needs a world, a save or the model
+for (const [i, [name, message]] of ([
+  ["Construct", () => ({ op: "construct", edges: [cs.api!.ground_edges().at(-1)!], stations: [] })], ["an undo", () => ({ op: "undo" })],
+  ["a save", () => ({ kind: "saveSlot", action: "save" })], ["a leave", () => ({ kind: "leave" })],
+] as [string, () => EditOp | ToClock][]).entries()) {
+  let rows = 0;
+  for (const then of [0, 2]) for (let k = 0, waiting = true; waiting; k++) await order(`${name} ${then} pieces after a state is owed, the third block ${k} pieces into the one before it`, async () => {
+    assert(k < 60, "the state ends");
+    const lon = -20 - 6 * i - 3 * (then / 2), lat = 10 + k;
+    for (const l of [lon, lon - 1]) await unpriced(l, lat);
+    inPieces = true;
+    const a = await edit(track(lon - 2, lat));
+    for (const l of [lon, lon - 1]) { await step(); await land(l, lat); }
+    for (let n = 0; n < k; n++) await step();
+    waiting = !!FollowUp.followUp;
+    if (!waiting) return;
+    await land(lon - 2, lat);
+    for (let n = 0; n < then; n++) await step();
+    const price = unbuilt(), m = message(), before = sent.length;
+    if (isEdit(m)) await edit(m); else await post(m);
+    const ahead = sent.slice(before).filter((x) => x.kind === "state").map(stateOf);
+    if (isEdit(m) && !sent.slice(0, before).some((x) => x.kind === "state")) assert(ahead.length, "the track's world goes before the click's");
+    for (const st of ahead) if ((st as { rows?: boolean }).rows) { rows++; assert(near(st.blueprintCost, price), `the rows have the new price: ${st.blueprintCost}, ${price}`); }
+    await idle();
+    const s = seen();
+    assert(s.log.includes(`ok ${a}`) && s.log.includes(`ok ${seq}`), s.log);
+    assert(!/outside/.test(forced()), "the landing runs nothing whole");
+    rested(s.states);
+  });
+  if (i < 2 && !rows) failed.push(`${name} while a state is owed: no rows state seen`);
+}
+for (const [name, set] of [["while a game opens", (on: boolean) => { cs.midLoad = on; }], ["while a game is built again after a panic", (on: boolean) => { saves.rebuilding = on; }]] as const)
+  await order(`street speeds land ${name}`, async () => {
+    set(true);
+    await streetsLand();
+    set(false);
+    assert(!FollowUp.followUp, "that game sends its own state");
+    await idle();
+    assert(seen().log === "", "no state is asked for");
+  });
 
 await order("8. another game opens while the ground's state is owed", async () => {
   await unpriced(-60, 53);

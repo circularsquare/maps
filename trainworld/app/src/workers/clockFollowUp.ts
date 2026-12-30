@@ -132,7 +132,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
       if (f.waiting.some((w) => w.shareRows)) {
         post();
         worldSent(f);
-      } else f.rows = s;
+      } else if (landing === landings) f.rows = s;
     }, a.service ? a.at : undefined);
     // (none is wrong with another still to come: one owed, or a burst of road tiles not over yet)
     if (check && !owedState && !roadsLanding() && (landing !== landings || price !== unbuiltCost(model))) console.error("T-8381 check: a state went that was begun before ground landed"); // i18n-ignore: diagnostics, not shown to players
@@ -365,17 +365,18 @@ let owedState: { game: number; trips: boolean } | null = null;
  * `trips`: it timed lines again. T-8381: it is asked for, never built here, except while a message is handled
  * (`landingState`). A state begun is begun again, or goes out with the change's own still owed. */
 export function sendStateOutside(trips = false) {
-  // (the game being opened sends its own state once its ground is in)
-  if (cs.midLoad) return;
+  // (a game being opened, or built again after a panic, sends its own state once it is in)
+  if (cs.midLoad || saves.rebuilding) return;
   landings++;
   const f = followUp;
-  const how = landingState({ handling: cs.handling || saves.rebuilding, waiting: f && { net: f.ask.net, landings: f.landings ?? 0 }, trips });
+  const how = landingState({ handling: cs.handling, waiting: f && { net: f.ask.net, landings: f.job ? f.landings ?? 0 : 0 }, trips });
   if (how === "whole") return wholeStateNow(f);
   if (!f) return later({ net: true, name: false, service: false, trips: true, path: false, early: false, at: performance.now() }, () => {}, () => {}, null, 0);
+  // (rows from before the change never go ahead of an edit: `rowsOwed` builds new ones)
+  f.rows = undefined;
   if (how !== "owe") {
     f.landings = (f.landings ?? 0) + 1;
     f.job = undefined;
-    f.rows = undefined;
     startNow(f);
   }
   if (how === "join") f.ask.trips ||= trips;
