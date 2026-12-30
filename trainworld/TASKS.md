@@ -400,7 +400,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
 - T-8461 [P2] {L:timetables} Exact has a train count for each way
-  - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both. T-8454 lands first.
+  - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes; today it can be 1 to 3 apart), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both, while Add and Remove change one way. Plan: notes/T-8461-plan.md, after T-8454 and T-8458.
   - Goal: In Exact each way has its own number with its own - and +, and both start equal when a line switches
 
 ## Code health

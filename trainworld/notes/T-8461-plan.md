@@ -1,0 +1,77 @@
+# T-8461: Exact has a train count for each way
+Written 2026-12-30, by reading tree t8454 and running master's sim in Node. No builds, no game opened. Line numbers are t8454's. Lands after T-8454 and T-8458 (all three change `SchedulePanel.tsx`).
+Hers, 13:08: "ok we can just have two boxes, one each way. probably ismpler." And yes to equal counts when a line switches.
+
+## Facts
+- Switching can start unequal: `from_lattice` leaves out the departures the line's trains can't make, each way separately. 14 of 41 two-way lines in four saves started 1 to 3 apart. Her line did not: it switched at 243/243, and one-way Adds and Removes made 243/245. (TASKS.md says switching did it.)
+- Levelling by taking from the longer way needed no extra train on any of the 18 days tested (`level.mjs`).
+- One more tram on one way needed one more train on 14 of 16 levelled lines; one more on both ways, on the same number (`oneway.mjs`).
+
+## Change
+1. **Switch starts equal** (`from_lattice`). In its loop, once no departure is missed: if the line has two ways, both have trains and the counts differ, take one from the longer way and loop again, until nothing is missed and the counts match. Take the one whose neighbours are closest, never the first or last, and never one the player moved in Simple (its pattern second differs from its moved second) unless only those are left. Each kind of day on its own. Simple is not touched.
+2. **- and + for one way.** `step_line_daily_count` and `set_line_daily_count` get `run`. Only `deps[run]` changes; the other way's times stay to the second.
+   - Day still spaced by its count: that way is spaced anew, `sp.day(n)[run]`. `even` stays on the kind of day and now means each way is spaced by its own count. No save change.
+   - Otherwise (every freshly switched line): + adds in that way's widest gap and - takes the train whose neighbours are closest, as today.
+   - Typing a number does the same for that way: 0 to 1,440.
+   - - first takes back that way's own last +. `Mark::steps` becomes one stack per way holding that way's list only; `spaces()` covers an emptied way, so the stored flag goes. An Add, Remove, drag or typed number clears both stacks, as today.
+   - `run` over 1, or run 1 on a one-way line, is refused like `add_daily_train`'s.
+3. **Two boxes** (`ExactControls`). Rows in the left column:
+   - `Daily trams`, with `5 trams needed` at the right end of that row (one number for the line)
+   - `to Yitian Rd`, then - 243 + at the right end; `to Chiwei`, then - 245 +
+   - `Weekends`, Same / Custom
+   The names come from `depDirection(w, l, st, run)`, so a two-way loop reads "via X" as its tabs do. The rows go in the tabs' order (TrainTable.tsx:496), which `lineDrawnReversed` (game/northUp.ts) already gives. A long name is cut with an ellipsis, the stepper never shrinks. The column is 330 px, and full width on a phone, so the same rows serve both.
+   One-way line or one-way loop: one box beside `Daily trams`, as now. Each stepper's label for screen readers is the direction.
+4. **Weekends.** The boxes show and change the kind of day in view, as the one box does. Custom starts as a copy of weekdays.
+5. **Old unequal lists** stay as they are; nothing runs on load. The boxes show 243 and 245. The line panel's row (`dailyCount`, schedule.tsx:334) keeps "243 and 245", in the boxes' order.
+6. **Falls away:** `schedulePanel.dailyEachWay`, the box that opens empty, `oneCount` in SchedulePanel. Add, Remove and dragging don't change.
+
+## Wording
+No new strings. Reused: "Daily trams", "to {station}", "via {station}", "5 trams needed", "Weekends", "Same", "Custom". Removed in every language: "243 trams per day one way, 245 the other way", and the hover "Trams each way per day" on "Daily trams" (the boxes say it, and it is wrong on a one-way line).
+
+## Checks
+- Rust: switching levels an unequal line, trains needed no higher, a moved train kept; + and - on way 1 leave way 0 identical, even and not; + on way 0, + on way 1, - on way 0 takes back way 0's; custom weekend leaves weekdays alone; one-way line refuses run 1; an unequal save loads unchanged. About 35 test calls take the new argument: use a both-ways test helper.
+- App: `trainPicks.test.ts` and `buildSound.test.ts`. Screenshots: long station names at 330 px and at 375 px phone width, a loop, a one-way line, German.
+- Docs: ui-windows.md "Schedule panel", track-and-service.md "Exact daily trains". Size: about 60 lines of Rust, 40 of app, plus tests. Risk: low. Money, crowding and riders read the lists as they do for Add today. Astra can build it.
+
+## Production files
+- `trainworld/sim/src/track/daily.rs`
+- `trainworld/sim/src/track/wasm/schedule.rs`
+- `trainworld/app/src/workers/clockEdits.ts`
+- `trainworld/app/src/workers/protocolEdits.ts`
+- `trainworld/app/src/ui/inspector/SchedulePanel.tsx`
+- `trainworld/app/src/ui/inspector/schedule.tsx`
+- `trainworld/app/src/ui/style.css`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/app/src/i18n/messages/ar.json`
+- `trainworld/app/src/i18n/messages/ca.json`
+- `trainworld/app/src/i18n/messages/de.json`
+- `trainworld/app/src/i18n/messages/es.json`
+- `trainworld/app/src/i18n/messages/fr.json`
+- `trainworld/app/src/i18n/messages/id.json`
+- `trainworld/app/src/i18n/messages/it.json`
+- `trainworld/app/src/i18n/messages/ja.json`
+- `trainworld/app/src/i18n/messages/ko.json`
+- `trainworld/app/src/i18n/messages/pl.json`
+- `trainworld/app/src/i18n/messages/pt.json`
+- `trainworld/app/src/i18n/messages/ru.json`
+- `trainworld/app/src/i18n/messages/tr.json`
+- `trainworld/app/src/i18n/messages/zh-Hans.json`
+- `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/app/src/i18n/sources/ar.json`
+- `trainworld/app/src/i18n/sources/ca.json`
+- `trainworld/app/src/i18n/sources/de.json`
+- `trainworld/app/src/i18n/sources/es.json`
+- `trainworld/app/src/i18n/sources/fr.json`
+- `trainworld/app/src/i18n/sources/id.json`
+- `trainworld/app/src/i18n/sources/it.json`
+- `trainworld/app/src/i18n/sources/ja.json`
+- `trainworld/app/src/i18n/sources/ko.json`
+- `trainworld/app/src/i18n/sources/pl.json`
+- `trainworld/app/src/i18n/sources/pt.json`
+- `trainworld/app/src/i18n/sources/ru.json`
+- `trainworld/app/src/i18n/sources/tr.json`
+- `trainworld/app/src/i18n/sources/zh-Hans.json`
+- `trainworld/app/src/i18n/sources/zh-TW.json`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/ui-windows.md`
