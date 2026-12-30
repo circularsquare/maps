@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
+- T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: Step 3 of the plan stopped it, 12-29: the difference (4.5 s, Warsaw line 5) comes from the switch a shunt is measured from. The search counts piece 658 inside the 220 m shunt, the stored route counts it separately. The wrong-way charge is not the cause. Evidence notes/T-8021.md; being planned anew.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -236,7 +236,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode
+- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418b)
   - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -513,6 +513,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8383 [P4] {L:edit-speed} Station tool past a loose end checks only nearby track
   - Context: T-8336's review, 12-29: stationTool.ts boxParts filters every edge on each pointer move when the pointer is just past a loose track end, and with several candidates every line segment too. Never measured: count first.
   - Goal: A pointer move past a loose end on the big save goes through only the track near it
+- T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
+  - Context: T-8021, 12-29: on Sao Paulo day 925 ten stop removals on line 17 have a stored price 1.2 s off its search (1150.53 against 1151.74 s) and no other switch fits, so the cause is another one than T-8021's. Players see nothing; only our own check. notes/T-8021.md.
+  - Goal: The two prices agree there without relaxing assert_price, or the difference is shown harmless
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
