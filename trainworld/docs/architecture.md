@@ -198,9 +198,8 @@ After a network arrives, the page prepares the undo comparison in short idle sli
   supplies. When the word says no network follows, as for a service edit, the map part is done. A refusal drops
   the entry in the same frame. Each entry keeps the draw anchor of its positions and shifts them to the current
   anchor before drawing or merging new parts.
-  An undo is not drawn ahead across a move of
-  the draw anchor, nor after an edit an undo would not take back whole (a construct, a new line or copy: the word says
-  `noUndo`).
+  An undo is not drawn ahead across a move of the draw anchor, nor after an edit an undo would not take back
+  whole, such as Construct (the word says `noUndo`).
 - **Money at the click**: a price is shown only when it is the charge exactly (a worker quote for
   the world drawn, with no other edit out: Construct all, line and piece from their quotes, Rebuild, upgrades and
   passages from the panel's), else the cash moves with the word's charge (0 for a free edit); an edit the cash cannot
