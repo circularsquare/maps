@@ -507,6 +507,31 @@ impl TrackApi {
         self.w.net.line_ok(id) && self.w.net.daily_of(id as usize).is_some()
     }
 
+    /// Maximum seconds, then per editable arrival: run, circuit stop, timetable row, scheduled seconds.
+    pub fn line_stop_times(&self, id: u32) -> Vec<u32> {
+        if !self.w.net.stop_times_allowed(id) { return vec![]; }
+        let Some(ls) = self.svc_line(id) else { return vec![] };
+        let calls = (0..ls.live_runs()).flat_map(|r| ls.stop_times(r).flat_map(move |v| {
+            [r as u32, v.call.stop, v.row as u32, v.call.seconds]
+        }));
+        std::iter::once(crate::track::daily::MAX_STOP_S).chain(calls).collect()
+    }
+
+    pub fn set_stop_time(&mut self, id: u32, run: u32, stop: u32, seconds: u32) -> u32 {
+        let r = run as usize;
+        let Some(ls) = self.svc_line(id).filter(|ls| self.w.net.stop_times_allowed(id)
+            && r < ls.live_runs() && ls.stop_times(r).any(|v| v.call.stop == stop)) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        let normal = ls.stand.dwell_s as u32;
+        if !(normal..=crate::track::daily::MAX_STOP_S).contains(&seconds) {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        let stop_s = (seconds > normal).then_some(seconds);
+        if self.w.net.line_circuit[id as usize].arriving(r, stop as usize).stop_s == stop_s { return 0; }
+        self.run(Op::StopTime { id, run: r, stop: stop as usize, stop_s })
+    }
+
     /// T-5116: line `id`'s exact daily schedule for `weekend` (false = weekdays, true = weekends):
     /// `[is_daily, has_weekend, fleet_needed, n0, ...run0_secs, n1, ...run1_secs]`.
     /// When not in exact daily mode returns `[0]`.

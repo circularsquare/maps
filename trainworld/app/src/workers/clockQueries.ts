@@ -88,6 +88,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineAutospace: (a, q) => Float64Array.of(a.line_autospace(q.line) ? 1 : 0),
   fasterLines: (a, q) => new Float64Array(a.faster_lines(trainTypeCode(q.from), trainTypeCode(q.to))),
   lineTypesCars: (a, q) => new Float64Array(a.line_types_cars(new Uint32Array(q.lines), trainTypeCode(q.type))),
+  lineStopTimes: (a, q) => new Float64Array(a.line_stop_times(q.line)),
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
   movedFleet: (a, q) => a.moved_daily_fleet(q.line, q.run, q.fromSec, q.toSec, q.weekend),
   trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),

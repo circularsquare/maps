@@ -12,6 +12,7 @@ use std::rc::Rc;
 
 /// Maximum departures per direction per day (one per minute all day).
 pub const MAX_DAILY_DEPS: usize = 1440;
+pub const MAX_STOP_S: u32 = 3600;
 const DAY_U: u32 = 86400;
 const DAY_F: f64 = 86400.0;
 /// The grid trains are added on, s: the chart's.
@@ -587,6 +588,32 @@ mod tests {
         assert_eq!(api2.line_daily_deps(l, false), api.line_daily_deps(l, false));
         assert_eq!(api2.line_daily_deps(l, true), api.line_daily_deps(l, true));
         assert_eq!(api2.save(), bytes, "save roundtrips byte-for-byte");
+        assert!(api2.w.net.line_runs(l).iter().flatten().all(|s| s.stop_s.is_none()));
+        let scene = crate::track::wasm::test_util::scenes::double_line();
+        let (mut source, line) = (scene.a, scene.line);
+        assert_eq!(source.set_line_daily_mode(line, true), 0);
+        assert_eq!(source.set_stop_time(line, 0, 1, 240), 0);
+        let saved = source.save();
+        let mut loaded = TrackApi::new(-73.985, 40.758, true);
+        assert!(loaded.load(&saved));
+        assert_eq!(loaded.line_stop_times(line), source.line_stop_times(line));
+        assert_eq!(loaded.save(), saved);
+        assert_eq!(loaded.set_line_daily_mode(line, false), 0);
+        assert_eq!(loaded.w.net.line_runs(line)[0][1].stop_s, None);
+        assert_eq!(loaded.undo(), 0);
+        assert_eq!(loaded.line_daily_deps(line, false), source.line_daily_deps(line, false));
+        assert_eq!(loaded.w.net.line_runs(line)[0][1].stop_s, Some(240));
+        assert_eq!(loaded.redo(), 0);
+        assert_eq!(loaded.w.net.line_runs(line)[0][1].stop_s, None);
+        assert_eq!(source.set_stop_time(line, 0, 1, super::MAX_STOP_S), 0);
+        let capped = source.save();
+        let mut oversized = capped.clone();
+        let block = oversized.windows(4).position(|w| w == b"LRS1").unwrap();
+        let time = oversized[block..].windows(2).position(|w| w == [0x90, 0x1c]).unwrap();
+        oversized[block + time] += 1;
+        let mut clamped = TrackApi::new(-73.985, 40.758, true);
+        assert!(clamped.load(&oversized));
+        assert_eq!(clamped.save(), capped);
         // Returning to Simple mode drops LEX1
         assert_eq!(api2.set_line_daily_mode(l, false), 0);
         assert!(!api2.line_daily_mode(l));
@@ -882,6 +909,17 @@ mod tests {
 
     #[test]
     fn exact_daily_fleet_counts_each_slot_trip() {
+        let mut scene = crate::track::wasm::test_util::scenes::double_line();
+        let (a, l) = (&mut scene.a, scene.line);
+        assert_eq!(a.set_line_daily_mode(l, true), 0);
+        // A four-minute stop overloads Mid at the scene's peak rate. Leave room for it without a hold.
+        assert_eq!(a.set_line_daily_count(l, 144, false), 0);
+        let turn = |a: &TrackApi, sec| a.w.svc.exact_turn(&a.w.net, l as usize)(0, sec);
+        let before = [8, 12].map(|h| turn(a, h * 3600));
+        assert_eq!(a.set_stop_time(l, 0, 1, 240), 0);
+        for (t, h) in before.into_iter().zip([8, 12]) {
+            assert!((turn(a, h * 3600) - t - 210.0).abs() < 1e-6);
+        }
         // morning trips (before 10:00) take 20 min, later ones 10 min
         let by_time = |_: usize, sec: u32| if sec < 10 * 3600 { 1200.0 } else { 600.0 };
         let medium = |_: usize, _: u32| 600.0;
@@ -933,6 +971,13 @@ mod tests {
         let daily = net.daily_of(l).unwrap();
         let evening = daily.fleet_needed(WEEKDAYS, |r, _| ls.trip_len(r, MEDIUM), ls.one_way, ls.is_loop()) as usize;
         assert!(evening < most, "evening-length fleet {evening}, drawn at once {most}");
+        let mut s = crate::track::wasm::test_util::scenes::double_line();
+        assert_eq!(s.a.set_line_daily_count(s.line, 144, false), 0);
+        let before = s.a.line_daily_deps(s.line, false);
+        assert_eq!(s.a.set_stop_time(s.line, 0, 1, 1200), 0);
+        let after = s.a.line_daily_deps(s.line, false);
+        assert_eq!(before[3..], after[3..]);
+        assert!(after[2] > before[2]);
     }
 
     #[test]
@@ -1002,5 +1047,15 @@ mod tests {
             assert!((a.draw - b.draw).abs() < 1e-6, "Exact trip draw time must not shift");
         }
         assert!(api.w.move_range(exact, 0, exact_trips_before[0].dep).is_err(), "move_range refuses Exact lines");
+        let (mut scene, l) = crate::track::wasm::balloon_tests::end_loop();
+        let a = &mut scene.a;
+        assert_eq!(a.set_line_daily_mode(l, true), 0);
+        assert_eq!(a.set_stop_time(l, 0, 1, 240), 0);
+        let first = a.w.svc.lines[l as usize].runs[0].free.clone();
+        assert_eq!(a.set_stop_time(l, 0, 1, 30), 0);
+        assert_eq!(a.set_stop_time(l, 0, 3, 240), 0);
+        let second = &a.w.svc.lines[l as usize].runs[0].free;
+        assert!((first.duration - second.duration).abs() < 1e-6);
+        assert!((first.dep[1] - second.dep[1] - 210.0).abs() < 1e-6);
     }
 }

@@ -545,6 +545,8 @@ function applyInner(op: EditOp): Applied {
       const autoSpaceWhy = r === 0 && op.on ? a.autospace_noop_reason(op.line) : "";
       return autoSpaceWhy ? { r, autoSpaceWhy } : { r };
     }
+    case "setStopTime":
+      return { r: a.set_stop_time(op.line, op.run, op.stop, op.seconds) };
     case "setDailyMode":
       return { r: a.set_line_daily_mode(op.line, op.on) };
     case "setDailyCount":

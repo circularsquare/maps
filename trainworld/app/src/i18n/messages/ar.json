@@ -2344,7 +2344,6 @@
   "schedulePanel.dailyWeekendsCustom": "مخصّص",
   "schedulePanel.dailyWeekendsSame": "مثل أيام الأسبوع",
   "schedulePanel.departures": "المغادرات",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {تجاهل تغييرات عربات الترام} other {تجاهل تغييرات القطارات}}",
   "schedulePanel.exact": "دقيق",
   "schedulePanel.exactTip": "{vehicle, select, tram {تحريك وإضافة وإزالة عربات ترام فردية} other {تحريك وإضافة وإزالة قطارات فردية}}",
   "schedulePanel.joinAskGame": "ستشغّل {rows} أكبر عدد من القطارات بين {count, select, 2 {الاثنين} other {الثلاثة}} على كل خط ليس له فتراته الخاصة.",

@@ -70,6 +70,7 @@ fn bit(p: u8) -> u16 {
 /// One stop of one run: where the train stops, and whether the player chose it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RunStop {
+    pub stop_s: Option<u32>,
     pub node: u32,
     /// Arrival side: 0, 1 or `EXACT_ONLY` (2).
     pub side: u8,
@@ -194,7 +195,7 @@ pub(crate) fn stops_on_route(
             .find(|&m| !stops.contains(&m) && !taken.contains(&m) && path_stands(net, path, m));
         let Some(m) = picked else { continue };
         if let Some(idx) = existing {
-            runs[r][idx] = RunStop { serves: st, ..RunStop::auto(m) };
+            runs[r][idx] = RunStop { stop_s: runs[r][idx].stop_s, serves: st, ..RunStop::auto(m) };
         } else {
             let Some(k) = stops.iter().position(|&x| x == st) else { continue };
             let pos = runs[r].iter().position(|s| {
@@ -225,8 +226,8 @@ pub(crate) fn stand_on(net: &Network, stand: &Stand, arr: u32, side: u8, t: supe
 }
 
 impl RunStop {
-    pub fn auto(node: u32) -> Self { Self { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, lit: 0, one: false, serves: node } }
-    pub fn pinned(node: u32, side: u8, place: Option<u8>) -> Self { Self { node, side, place, pin: Pin::Pinned, lit: 0, one: false, serves: node } }
+    pub fn auto(node: u32) -> Self { Self { stop_s: None, node, side: EXACT_ONLY, place: None, pin: Pin::Auto, lit: 0, one: false, serves: node } }
+    pub fn pinned(node: u32, side: u8, place: Option<u8>) -> Self { Self { stop_s: None, node, side, place, pin: Pin::Pinned, lit: 0, one: false, serves: node } }
     /// The player's choice of one platform for this stop.
     pub(crate) fn pin_to(&mut self, node: u32, side: u8, place: Option<u8>) {
         self.put(node, side, place);
@@ -305,7 +306,7 @@ impl RunStop {
     pub(crate) fn prefer_pinned(self, other: Self) -> Self {
         // (one platform before a list, a list before the game's choice)
         let rank = |s: &Self| s.is_pinned() as u8 + s.picked() as u8;
-        if rank(&other) > rank(&self) { other } else { self }
+        if rank(&other) > rank(&self) { Self { stop_s: self.stop_s, ..other } } else { self }
     }
     pub fn same_plat(&self, o: &Self) -> bool { (self.node, self.side, self.place) == (o.node, o.side, o.place) }
     pub fn one_platform_with(&self, other: &Self) -> bool {
@@ -454,11 +455,15 @@ pub fn reclose_laps(runs: &mut Runs, was_closed: [bool; 2]) {
     let once = |run: &[RunStop], st: u32| run[1..].iter().filter(|s| s.serves == st).count() == 1;
     let Some(start) = runs[0].iter().map(|s| s.serves).find(|&st| once(&runs[0], st) && once(&runs[1], st)) else { return };
     for run in runs {
-        run.remove(0);
-        let at = run.iter().position(|s| s.serves == start).unwrap_or(0);
-        run.rotate_left(at);
-        run.push(run[0]);
+        rotate_lap(run, start);
     }
+}
+
+pub(crate) fn rotate_lap(run: &mut Vec<RunStop>, start: u32) {
+    run.remove(0);
+    let at = run.iter().position(|s| s.serves == start).unwrap_or(0);
+    run.rotate_left(at);
+    run.push(run[0]);
 }
 
 /// Whether either run contains any `Pin::Pinned` stop.
@@ -743,8 +748,10 @@ pub(crate) fn return_lap(net: &Network, outward: &[RunStop], more: &[RunStop], p
     }
     lap.into_iter()
         .map(|(s, side)| {
-            let pick = more.iter().find(|x| x.is_pinned() && x.node == s.node && side == Some(x.side));
-            pick.map_or(s, |x| RunStop { serves: s.serves, one: false, ..*x })
+            let mut matches = more.iter().filter(|x| x.node == s.node && side == Some(x.side));
+            let stop_s = matches.clone().next().and_then(|x| x.stop_s);
+            let platform = matches.find(|x| x.is_pinned()).copied().unwrap_or(s);
+            RunStop { stop_s, serves: s.serves, one: false, ..platform }
         })
         .collect()
 }
@@ -798,6 +805,10 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     let mut used1 = vec![false; old1.len()];
     let keep_role = |old_run: &[RunStop], j: usize, new_end: bool| -> RunStop {
         let mut rs = old_run[j];
+        // Opening a lap already skipped its departure. On a longer stem the later visit owns the old closing time.
+        if j == 0 && rs.stop_s.is_some() && (!old_closed || new_closed && order.iter().filter(|&&n| n == rs.serves).nth(1).is_some()) {
+            rs.stop_s = None;
+        }
         if new_end {
             rs.one = false;
         }

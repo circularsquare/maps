@@ -45,8 +45,8 @@ for (const vehicle of ["train", "tram"]) {
   check("schedulePanel.dailyFleet", `2 ${plural} needed`);
   check("schedulePanel.addTrain", `Add ${vehicle}`);
   check("schedulePanel.removeTrain", `Remove ${vehicle}`);
-  check("schedulePanel.leaveExactAsk", `Your moved, added and removed ${plural} will be lost.`);
-  check("schedulePanel.dropTrainChanges", `Drop ${vehicle} changes`);
+  check("schedulePanel.leaveExactAsk", `Your moved, added and removed ${plural} and your stop times will be lost.`);
+  check("schedulePanel.dropChanges", "Drop changes");
   check("schedulePanel.waitEven", `2.5 min if the ${plural} were evenly spaced`);
   check("endWhy.noTerminal", `${capital} turn on one platform. Build a terminal to use both.`);
   check("endWhy.noRoom", `No room to fit a crossover, so ${plural} turn back on fewer platforms.`);

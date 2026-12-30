@@ -21,7 +21,6 @@ use super::net::{LoopKind, ALIGHT_ONLY};
 use super::params::{first_day_of_row, row_of_day, DAY_ROWS, SLOTS, WEEKDAYS, WEEKEND};
 use super::service::{Lattice, Service};
 use super::span::gaps::{shared_hops, SHARED};
-use super::params::TURN_MIN_S;
 use super::timing::GroupKey;
 use super::world::TrackWorld;
 
@@ -558,6 +557,7 @@ impl TrackWorld {
         out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));
         let n = ls.stops.len();
         for (r, run) in ls.runs.iter().enumerate() {
+            out.push(fold(run.stand_words()));
             for lev in 0..SLOTS {
                 out.extend([run.prof[lev].duration.to_bits(), fold(run.prof[lev].dep.iter().map(|x| x.to_bits()))]);
             }
@@ -696,7 +696,7 @@ impl TrackWorld {
                 .filter(|t| (t.run as usize) < 2 && row_of_day(((t.dep + lat.shift) / DAY).floor() as i64) == row)
                 .collect();
             let in_day = |t: &crate::track::service::Trip| t.dep >= day && t.dep < day + DAY;
-            let stand = ls.close_stands().map(|s| s.min(TURN_MIN_S));
+            let stand = [0, 1].map(|r| ls.min_stand(r));
             let occ = [occ[l][0].max(MIN_OWN_S), occ[l][1].max(MIN_OWN_S)];
             // the stops each run leaves for a shared stretch, as (stop, hop)
             let ks: [Vec<(usize, u32)>; 2] = std::array::from_fn(|r| {

@@ -102,7 +102,7 @@ export const myriadUnits = (lang: Lang) => MYRIAD_UNITS[lang];
  * space the language puts after the number, then the minute word standing alone where it differs
  * ("2分钟", against "4分8秒"). The words are the translators' own (`inspector.min` and the old
  * `playtime.*` messages); only the shape is shared. */
-const DURATION_UNITS: Record<Lang, [h: string, min: string, s: string, minAlone?: string]> = {
+export const DURATION_UNITS: Record<Lang, [h: string, min: string, s: string, minAlone?: string]> = {
   en: ["h", "min", "s"],
   ja: ["時間", "分", "秒"],
   "zh-Hans": ["小时", "分", "秒", "分钟"],

@@ -29,6 +29,35 @@ fn oval_line(closed: bool) -> (TrackApi, u32, [u32; 3]) {
 }
 
 #[test]
+fn t8314_continuing_end_and_platform() {
+    use crate::track::capacity::ResKind;
+    let (mut a, l, [_, second, _]) = oval_line(false);
+    assert_eq!(a.set_line_daily_mode(l, true), 0);
+    let before = a.line_daily_deps(l, false);
+    assert_eq!(a.set_stop_time(l, 0, 1, 240), 0);
+    let ls = &a.w.svc.lines[l as usize];
+    assert_eq!(ls.min_stand(0), 240.0);
+    assert_eq!(a.line_dwell_split(l), [300.0, 0.0]);
+    assert_eq!(a.line_daily_deps(l, false)[3..], before[3..]);
+    let cap = &a.w.svc.cap;
+    assert!(cap.res.iter().enumerate().any(|(i, res)| res.kind == ResKind::Platform && res.node == second
+        && cap.users_of(i).iter().any(|u| u.line == l && u.run == 0 && u.occ == 240.0 + a.w.net.node_margin_s(second))));
+}
+
+#[test]
+fn t8314_two_closing_stands() {
+    let (mut a, l, _) = oval_line(false);
+    assert_eq!(a.set_line_daily_mode(l, true), 0);
+    assert_eq!(a.set_stop_time(l, 0, 1, 120), 0);
+    assert_eq!(a.set_stop_time(l, 1, 2, 240), 0);
+    assert_eq!(a.line_closing_stands(l), [120.0, 240.0]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.line_closing_stands(l), [120.0, 30.0]);
+    assert_eq!(a.redo(), 0);
+    assert_eq!(a.line_closing_stands(l), [120.0, 240.0]);
+}
+
+#[test]
 fn t6537_open_oval_runs_one_lap() {
     use crate::track::capacity::ResKind;
     let (a, l, [first, second, _]) = oval_line(false);
