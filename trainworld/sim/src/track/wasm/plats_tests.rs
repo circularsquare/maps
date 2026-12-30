@@ -114,6 +114,23 @@ fn t8314_repeat_and_one_way() {
     assert_eq!(a.w.net.line_runs(l)[0][1].stop_s, Some(240));
     assert_eq!(a.set_stop_time(l, 0, 1, 30), 0);
     assert_eq!(a.w.net.line_runs(l)[0][1].stop_s, None);
+
+    let (mut s, l) = crate::track::wasm::balloon_tests::end_loop();
+    assert_eq!(s.a.set_line_daily_mode(l, true), 0);
+    assert_eq!(s.a.set_stop_time(l, 0, 1, 240), 0);
+    let net = &mut s.a.w.net;
+    let out = net.line_runs(l)[0].clone();
+    net.line_circuit[l as usize] = crate::track::circuit::Circuit::new([out, vec![]]);
+    let ls = crate::track::service::build_line(net, l);
+    assert!(ls.ok && ls.paired());
+    assert_eq!(ls.runs[0].calls[1].seconds, 240);
+    assert_eq!(ls.runs[1].calls[1].seconds, ls.stand.dwell_s as u32);
+    assert!(ls.stop_times(1).any(|v| v.call.stop == 1));
+    s.a.w.svc.lines.set_arc(l as usize, ls.into());
+    let times = s.a.line_stop_times(l);
+    assert!(times[1..].chunks_exact(4).any(|v| v[0] == 0 && v[1] == 1 && v[3] == 240));
+    assert!(times[1..].chunks_exact(4).all(|v| v[0] == 0));
+    assert_ne!(s.a.set_stop_time(l, 1, 1, 240), 0);
 }
 
 fn ring_compares_against_arrival() {

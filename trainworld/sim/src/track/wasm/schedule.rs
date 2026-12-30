@@ -4,6 +4,7 @@ use super::*;
 use crate::track::daily::{DailySchedule, Spacing};
 use crate::track::move_train::Why;
 use crate::track::net::Extra;
+use crate::track::runs::RunStop;
 
 /// Numbers per row of `line_rows`; mirrored in `app/src/workers/infoRows.ts`.
 pub(super) const ROW_FIGS_STRIDE: usize = 7;
@@ -522,9 +523,10 @@ impl TrackApi {
     pub fn line_stop_times(&self, id: u32) -> Vec<u32> {
         if !self.w.net.stop_times_allowed(id) { return vec![]; }
         let Some(ls) = self.svc_line(id) else { return vec![] };
-        let calls = (0..ls.live_runs()).flat_map(|r| ls.stop_times(r).flat_map(move |v| {
-            [r as u32, v.call.stop, v.row as u32, v.call.seconds]
-        }));
+        let runs = self.w.net.line_runs(id);
+        let calls = (0..ls.live_runs()).flat_map(|r| ls.stop_times(r)
+            .filter(move |v| RunStop::arrival(&runs[r], v.call.stop as usize).is_some())
+            .flat_map(move |v| [r as u32, v.call.stop, v.row as u32, v.call.seconds]));
         std::iter::once(crate::track::daily::MAX_STOP_S).chain(calls).collect()
     }
 
@@ -534,12 +536,15 @@ impl TrackApi {
             && r < ls.live_runs() && ls.stop_times(r).any(|v| v.call.stop == stop)) else {
             return self.refuse(Issue::LineSchedule { line: id });
         };
+        let Some(arrival) = RunStop::arrival(&self.w.net.line_runs(id)[r], stop as usize) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
         let normal = ls.stand.dwell_s as u32;
         if !(normal..=crate::track::daily::MAX_STOP_S).contains(&seconds) {
             return self.refuse(Issue::LineSchedule { line: id });
         }
         let stop_s = (seconds > normal).then_some(seconds);
-        if self.w.net.line_circuit[id as usize].arriving(r, stop as usize).stop_s == stop_s { return self.noop(); }
+        if arrival.stop_s == stop_s { return self.noop(); }
         self.run(Op::StopTime { id, run: r, stop: stop as usize, stop_s })
     }
 

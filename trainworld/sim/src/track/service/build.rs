@@ -9,7 +9,7 @@ use crate::track::geom;
 use crate::track::net::{CycleInput, CycleRuns, LoopKind, Network, PathEntry, TurnCosts};
 use crate::track::params::*;
 use crate::track::profile::{self, Hold, Profile};
-use crate::track::runs::{reversals_ok, run_visits, service_rows, Visits};
+use crate::track::runs::{reversals_ok, run_visits, service_rows, RunStop, Visits};
 use crate::track::shunt::{shunt_leg, shunt_window};
 
 /// T-4281: how far apart two offsets of the same entry past a change may be and still count as moved by the run's
@@ -104,7 +104,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let mut at = Vec::with_capacity(rows.len());
     for (j, row) in rows.iter().enumerate() {
         let mut served = row.clone().filter(|&i| visits.served[i]).map(|i| {
-            let seconds = if i == 0 { None } else { c.exact[r][i].stop_s }.unwrap_or(0).max(c.turn_s.dwell_s as u32);
+            let seconds = RunStop::arrival(c.exact[r], i).and_then(|s| s.stop_s).unwrap_or(0).max(c.turn_s.dwell_s as u32);
             (visits.at[i] as usize, Call { stop: i as u32, seconds })
         });
         let first = served.next();

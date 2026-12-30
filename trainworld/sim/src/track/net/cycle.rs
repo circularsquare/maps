@@ -469,7 +469,7 @@ pub struct CycleRuns<'a> {
 fn append_layers(net: &Network, c: &CycleRuns, r: usize, prefs: bool, layers: &mut Vec<Layer>) {
     for (i, stand) in run_stands(c, r).into_iter().enumerate().skip(1) {
         layers.extend(hop_targets(net, c.vias[r], i - 1).map(Layer::Via));
-        let at = c.exact[r].get(i).filter(|rs| rs.node == stand.node);
+        let at = RunStop::arrival(c.exact[r], i).filter(|rs| rs.node == stand.node);
         let stand = at.map_or(stand, RunStop::lit_stand);
         let pref = at.filter(|rs| prefs && !rs.picked() && rs.side < 2).map(|rs| (rs.side, rs.place));
         layers.push(Layer::Stop { stand, pref });

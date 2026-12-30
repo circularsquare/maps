@@ -226,6 +226,11 @@ pub(crate) fn stand_on(net: &Network, stand: &Stand, arr: u32, side: u8, t: supe
 }
 
 impl RunStop {
+    // A loop can run back over the outward stops in reverse without listing its own stops.
+    pub(in crate::track) fn arrival(run: &[Self], i: usize) -> Option<&Self> {
+        run.get(i).filter(|_| i > 0)
+    }
+
     pub fn auto(node: u32) -> Self { Self { stop_s: None, node, side: EXACT_ONLY, place: None, pin: Pin::Auto, lit: 0, one: false, serves: node } }
     pub fn pinned(node: u32, side: u8, place: Option<u8>) -> Self { Self { stop_s: None, node, side, place, pin: Pin::Pinned, lit: 0, one: false, serves: node } }
     /// The player's choice of one platform for this stop.
