@@ -46,5 +46,5 @@ Price: per piece, so two parts cost what the whole did. Done is unchanged. Waypo
   The rest is drawn as before, undo, redo, Construct accepted. Again with a drop of the move.
 - Run `agent_cargo.py check`, `test`, `wasm`, then `artifacts/trainworld/scratch/t8183c/9-after.js` in the game.
 **Docs.** `track-and-service.md` l.143: drop "or cutting", add "Cut, each part keeps its share of the move." R7, for Anita (26 words), in
-player words: "Cutting a track or joining two never changes where it lies or its height, and moved track keeps its move until you
+player words: "Splitting a track or joining two never changes where it lies or its height, and moved track keeps its move until you
 construct or discard it."

@@ -440,9 +440,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
   - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
   - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
-- T-8455 [P2] {L:workflow} edit-work runs in a tree behind master's app
+- T-8455 [P2] {L:workflow} edit-work runs in a tree behind master's app (taking, 2026-12-30, agent t8455)
   - Context: 12-30: edit-work.mjs refused t8314, t8418 and t7193m because master's app/ had moved since their rebase; each needs a new rebase and WASM build (10 to 20 minutes, 2 cores), and by then master has moved again. t7193m's builder counted with the tree's own app/ for both builds by a script of its own: scratch/t7193-krakow/ew.mjs.
   - Goal: A builder gets edit-work's verdict in its tree without a rebase when only app files moved, and the comparison stays honest
+- T-8456 [P3] {L:workflow} The 8800 build checks the app before the WASM
+  - Context: 12-30: a build ran 21 minutes of WASM and then failed because vite.config.ts could not load (T-8439 with T-8204). Loading the config and the typecheck take seconds and could run first, or beside the WASM. Same in deploy.py's build.
+  - Goal: A build that can't work because of the app says so in its first minute
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
