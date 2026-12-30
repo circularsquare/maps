@@ -284,7 +284,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8169 [P2] {L:track-simplify} {waits:map part in review, goes in after T-7911's part 6} Show and pick each line's platforms without a switch
+- T-8169 [P2] {L:track-simplify} {waits:map part: one fault from its review with cloud builder A; goes in after T-7911's part 6} Show and pick each line's platforms without a switch
   - Context: Anita asked for it 12-28 with the Terminals change. The station panel part is on master. Left: the map part. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
   - Goal: In Edit stops each stop shows its platforms and the lines on them, and a click picks one
 - T-8209 [P2] {L:track-simplify} {after:T-8169} {waits:T-8169 and T-8232 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
