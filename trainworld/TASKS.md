@@ -258,7 +258,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} {waits:takes merge 1 of T-6334-merges.md in; to Anita once T-8370 and T-8183 part 2 are in} No refusal near the end of a track piece
+- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8183 part 2 on master; Anita said yes (a-2026-12-30-4), with merge 1 of T-6334-merges.md} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7911 [P1] {L:track-rework} {waits:T-8370, then Anita plays it on 8800} Terminals work the way players expect
@@ -375,7 +375,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8420 [P3] {L:track-rework} {after:T-8419} {waits:cloud builder A, once its two mends of T-8419 are in} Platforms clicked singly get what picking them together gives
   - Context: Plan: notes/T-8420-plan.md, checked. From T-8379's and T-8419's counts: in 14 of 24 click orders of scene 24 a platform is refused because an earlier crossover is in the way, and scenes 16, 17 and 19 keep one too many
   - Goal: The order platforms are clicked in costs a line no platform and no extra unbuilt crossover
-- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
+- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds (taking, 2026-12-30, agent t8418)
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
@@ -402,7 +402,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8441 [P2] {L:small-fixes} {waits:t8403 and t8314 on master (style files)} Pinching on a phone zooms the map, never the panels
   - Context: A player on Discord, passed on by Anita 12-30: 'the mobile web app zooms the ui on pinch which is easy to accidentally trigger, maybe zoom should be limited to map zoom'. Panel and text size in Settings (80 to 120%) stays the way to make text bigger.
   - Goal: On a phone or tablet a pinch or double tap never zooms the page, and the map, charts and scrolling panels work as before
-- T-8442 [P2] {L:small-fixes} Load a mod is an icon button beside Settings (taking, 2026-12-30, agent t8442)
+- T-8442 [P2] {L:small-fixes} Load a mod is an icon button beside Settings
   - Context: Anita 12-30: 'this new load a mod button is quite conspicuous. i think lets have it as an icon button next to settings. maybe a folder icon? idk what icon peple usually use to denote mods. hover should say load a mod'. Her picture: the main menu's gear beside the language menu. A puzzle piece is what most programs use.
   - Goal: The main menu's row with the gear has a puzzle piece button with the hover Load a mod, and the text button is gone
 - T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
@@ -440,9 +440,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8427 [P4] {L:cleanup} {waits:T-8443 on master (same arrow file)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
-- T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed
-  - Context: One line in trainworld/CLAUDE.md, waits for Anita.
-  - Goal: A builder never stops because its plan asks for a count or test that the budget line doesn't mention
 - T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share (taking, 2026-12-30, agent t8435)
   - Context: Found 12-30 after T-8426: set_part is used by one test and its helper only, so the solve always takes all origins.
   - Goal: The commute and everyday solves have no origin shares, and trip figures are the same to the byte

@@ -111,7 +111,7 @@ Everything else you decide. Say in your report what you chose and why when someo
   check's result before you report. A script you write that can take over a minute prints its
   progress at least once a minute (`checks/lib/progress.mjs`, `tools/progress.py`; a child's progress is passed on with
   `runChild` or `run_child`).
-- **Testing and measuring budget** (your brief names your row and nothing adds to it):
+- **Testing and measuring budget** (your brief names your row and only the plan adds to it):
 
   | Kind of change | In your tree |
   |---|---|

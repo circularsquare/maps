@@ -1,6 +1,13 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed (2026-12-30): closed without code: landed 95e560fce; the CLAUDE.md line changed with her yes 12-30.
+- T-8370 [P1] {L:track-rework} Trains backing out of a platform run over crossovers (2026-12-30): One rule for running against a track's way, asked by the route search and the line check; R121 added. Close check (Neon): done.
+- T-8428 [P2] {L:checks} Test copies of the game always use matching city data (2026-12-30): A tree's page takes the packs that match its registry and market rows; with none it doesn't start. Close check (Neon): done.
+- T-8291 [P4] {L:demand-ideas} Superholiday rush on networks past 8,000 stations (2026-12-30): Networks past 8,192 connected stations get their holiday, rush and touristy long trips; smaller ones are the same to the byte. Close check (Neon): done.
+- T-8432 [P2] {L:checks} A landing with an outdated save level is refused (2026-12-30): gates.mjs refuses an added or changed fixed level in save.rs that differs from the tree's save level. Close check (Neon): done.
+- T-8431 [P3] {L:workflow} A brief's test budget fits what its plan asks for (2026-12-30): A brief's testing row is read from the task's plan. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8426 [P4] {L:cleanup} Leftovers of splitting one trip calculation over workers go (2026-12-30): The demand client has one focus worker; the code for more is gone. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8290 [P4] {L:passing-tracks} Departure spacing ignores flat crossings (2026-12-30): closed without code: Built and counted on 41 saves: it separates 12 of 340 pairs, 9% fewer close arrivals, so its 120 lines aren't worth keeping (notes/T-8290.md, with the patch)
 - T-8077 [P4] {L:small-fixes} Unused testing options leave the page address (2026-12-30): closed without code: The testing options nobody used are out of the address and the code, debugStall too (df436a8e6)
 - T-8282 [P3] {L:solve-speed} The same intercity network always shows the same profit (2026-12-30): closed without code: Measured: undoing a train change gives the same profit to the cent after the full refresh, at most two minutes later (notes/T-8282.md)
