@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 22:22 (orchestrator, to t8390):** The baseline is good enough, no repeat: each of the seven edits made one new object, which is what the plan needs to be true ("stop if fewer than 7" is about the fault not being there). The eighth came from the interruption. Write that into the note and go on with the plan's steps. Then the plan's tests, typecheck and gates, and the same count once on your tree at the end: planned stations off built track make no new money figures; one that does change the money (on built track, or bought) still does. If cores don't come within ten minutes for that last game run: Code written, with it under Left.
 
+**Call made mid-build, 12-29 22:35 (orchestrator, to t8390):** The cause and the way out are in trainworld/notes/T-8390-diagnosis.md (Neon); the rest of the draft passes its review. Two changes: 1. No gameStamp and no effect at module level: they close the circle clockSaves > memoryCheck > demandClient > clockClient > money, which would also break the app at the next change of import order. Instead export forgetMoneyWorld() from money.ts and call it in workers/clockClient.ts beside this.forgetSent() (case "loaded"), as demandFeed's forget() does. 2. A restarted worker can give the same version number: compare with <= when it is another view. A test row for it. Then the test, typecheck, gates, and the count in the game as the last note said, or under Left if cores don't come within ten minutes.
+
 T-8333, package L. For a big save, mostly with Track display on Profit. One production file, about 20 lines. Sonnet, about 30 minutes. No plan M: see the end.
 
 ## Measured (Anita's recording of 12-29, a build from before T-8312 and T-8338)
