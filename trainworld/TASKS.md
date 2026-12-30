@@ -402,6 +402,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8441 [P2] {L:small-fixes} {waits:t8403 and t8314 on master (style files)} Pinching on a phone zooms the map, never the panels
   - Context: A player on Discord, passed on by Anita 12-30: 'the mobile web app zooms the ui on pinch which is easy to accidentally trigger, maybe zoom should be limited to map zoom'. Panel and text size in Settings (80 to 120%) stays the way to make text bigger.
   - Goal: On a phone or tablet a pinch or double tap never zooms the page, and the map, charts and scrolling panels work as before
+- T-8442 [P2] {L:small-fixes} Load a mod is an icon button beside Settings
+  - Context: Anita 12-30: 'this new load a mod button is quite conspicuous. i think lets have it as an icon button next to settings. maybe a folder icon? idk what icon peple usually use to denote mods. hover should say load a mod'. Her picture: the main menu's gear beside the language menu. A puzzle piece is what most programs use.
+  - Goal: The main menu's row with the gear has a puzzle piece button with the hover Load a mod, and the text button is gone
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
