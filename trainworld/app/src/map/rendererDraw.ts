@@ -13,10 +13,10 @@ import { StrokeCache } from "./strokeCache";
 import type { Around, StrokeSet } from "./strokeCheck";
 import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
-import { trainsDrawn, type NetworkBuffers } from "./networkTypes";
+import { carCount, trainsDrawn, type NetworkBuffers } from "./networkTypes";
 import { bandGapPx, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
-import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
+import { TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
@@ -1053,14 +1053,14 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
       if (q.count > 0) gather.fill(cpu, q.idx, q.count);
       if (selIdx >= 0) {
         gather.fillOne(cpu, selIdx);
-        selCars = drawnCars(n.lineCars?.[profileLine(sel!.profile)] ?? 8);
+        selCars = carCount(n, profileLine(sel!.profile));
       }
     } else {
       flushLagBuf(rnd);
       if (selIdx >= 0) {
         const gather = (rnd.trainGather ??= new TrainGather(gl, rnd.trainProg));
         gather.fillOne(cpu, selIdx);
-        selCars = drawnCars(n.lineCars?.[profileLine(sel!.profile)] ?? 8);
+        selCars = carCount(n, profileLine(sel!.profile));
       }
     }
     gl.useProgram(rnd.trainProg);

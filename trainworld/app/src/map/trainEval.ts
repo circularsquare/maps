@@ -112,6 +112,8 @@ export function backSlotOf(table: ArrayLike<number>, line: number): number {
   return table[(lines + line) * 4 + 1] >= 2 ? lines + line : -1;
 }
 
+export const lineOfRow = (base: number) => (row: number) => base > 0 && row >= base ? row - base : row;
+
 export function newLineTable(lines: number): Float32Array {
   return new Float32Array(Math.max(1, lines) * 8);
 }

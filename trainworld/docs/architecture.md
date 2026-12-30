@@ -765,9 +765,11 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   the zone centres) and is fetched again after 10, 30 and then every 60 s, and the coarse outlines
   after 1, 4, 10, 30 and 60 s, so a server answering 404 for a while (a rebuild) never leaves the
   zone in view unloaded for the page's life.
-- A pack that downloads whole and
-  does not open in a solving worker (a parse or WASM error, or a market pack whose zone count disagrees
-  with its market row) is treated the same way: the worker answers its `open` naming the pack
+- A solving worker checks each market pack's zone ID, country, landmass and zone count against its
+  place's row. It checks the places and zones its commutes and outings name against the world's rows.
+  The destination pack need not be open. A pack that fails these checks or cannot be parsed is
+  left out on its own. The other packs in the batch still open.
+  The worker answers its `open` naming the failed pack
   in `rejected`, every worker drops it, the zone is left out and flagged, and it is tried again
   once after up to 10 s. A second failure is final until the page is reloaded. A separate aux copy or a bare copy
   alongside a full download can fail on its own (`openRejected`), retried after 10, 30 and then every 60 s.

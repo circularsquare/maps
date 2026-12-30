@@ -1165,13 +1165,27 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     detours up to 8 segments / 5 km where the slower run stops inside and rejoins the same track (T-4858). A move that
     lands farther across a node than the straightest one costs the router 1e-8 s, so where routes tie, trains keep the
     straight track (a save from before this routes each rail line that takes a passing stretch's side track without
-    stopping there again once on load). When passing tracks enter service, a stop with no platform picked goes on the
-    passing track if its line is the only one there or a faster line shares the way, unless that faster line already
-    runs on the passing track (`outer_plat_ops`, a step of that edit; faster is a line passing without stopping, then
-    fewest stops, then Fast trains; a line that ends there comes after the others, wherever its trains turn back;
-    a passing track is one with another track the same way beside it, parting before and meeting after, up to 4 nodes each way, `Network::passes_beside`). A save from before this has the same done once on
-    load at every station with built passing tracks (T-7403), and
-    the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
+    stopping there again once on load). A passing track has another track the same way beside it, parting before and meeting
+    after, up to 4 nodes each way (`Network::passes_beside`). A change to built track or station platforms sorts the running lines there in each direction.
+    Changing a running line's stops, platform choices, route or train type, or bringing a line into service, sorts the
+    built passing stations along both runs. Planning never sorts. If a new line runs as soon as it is drawn, the same edit can move an earlier line's
+    stop and Ctrl+Z puts it back. If the new line needs its own crossovers, the earlier stop moves only when
+    those crossovers are constructed. Construct clears undo, so Ctrl+Z cannot reverse that move.
+    Deleting a line leaves the others in place. Where all lines end, nothing overtakes
+    and the platforms stay as drawn. Elsewhere a lone stop takes the passing track.
+    Where speeds differ, slower lines move to the passing track first. Then the fastest takes the platform nearest that
+    track which no slower line still uses (its trains turn there, it has no way out over the passing track, or a pin, a
+    platform list or a waypoint holds it), or the passing track where there is none. A list with the passing track in it
+    holds no platform. Slower lines that made room for a fastest line go back in if it stays out, and make none where it
+    can't move. Lines ending here rank last, and lines
+    running through rank ahead of those stopping. Next come fewest stops per km on the way out (within 10% counts
+    as equal), then Fast trains. Equal lines keep their platforms if all tie. Only automatic stops without a platform
+    list can move. Each run must pass the same stations in order and change length by at most 100 m (`same_way`).
+    The first search holds every platform. If it fails, a second search may meet only some targets, provided
+    every stop without a target stays in place (`outer_plat_ops`). A waypoint that keeps
+    one stop on its track leaves the other stops free to move. Older saves sort all built passing stations once
+    on load, after restoring Terminal platform lists (T-7193).
+    The map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits, keeping the original cuts to preserve routes
     (`TrackWorld::lay_old_passing`). The save update card names stations that lost their passing tracks.
     A tram stop has the
@@ -3829,8 +3843,8 @@ Code: `track/ferry.rs`, exports `wasm/ferry.rs`.
 - **On the map** (T-2194, `map/busLayer.ts`, whose rows a ferry line shares: the app's line row for a
   ferry is a bus row with `ferry` set): the route dashed in the line's colour on a continuous casing,
   half a rail line's width, under the track; a solid stroke from each port's landing to its berth; no
-  corridor. Ports draw as stations. Boats are pointed hulls 35 m by 8 m in the line's colour, run 0's
-  bow ahead (`BOAT_CAR`, network.ts). A ferry line's bullet is a pill by default (ui-inspectors.md "Line shapes").
+  corridor. Ports draw as stations. Boats are pointed hulls 25, 35 or 90 m long and 8 m wide in the line's colour,
+  run 0's bow ahead (`buildLines`, networkLines.ts). A ferry line's bullet is a pill by default (ui-inspectors.md "Line shapes").
 - **The boat fleet** is in the game header (`fleetFerry`, absent for none), as `fleetBus`.
 
 - **Ports** are stations of their own kind (`Network::is_port`): a node with no track, at level 0,

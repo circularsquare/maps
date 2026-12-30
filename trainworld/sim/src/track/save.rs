@@ -521,9 +521,8 @@ const _: () = assert!(LEVEL >= HAND_STATIONS_LEVEL);
 /// (`bus::store_end_stations`).
 pub const END_STATIONS_LEVEL: u32 = 114;
 const _: () = assert!(LEVEL >= END_STATIONS_LEVEL);
-/// First level where unpicked stops moved onto passing tracks built after their lines; saves below it move them once on
-/// load (`move_off_through_tracks`, no new bytes).
-pub const LOCALS_OUT_LEVEL: u32 = 110;
+/// Older saves sort unpicked stops at built passing stations once on load.
+pub const LOCALS_OUT_LEVEL: u32 = 134;
 const _: () = assert!(LEVEL >= LOCALS_OUT_LEVEL);
 /// First level whose lines hold no detour an older load's repairs stored; a save below it, but from after 0.4, has its
 /// lines with one routed again once on load (`relay_detours`, no new bytes).
