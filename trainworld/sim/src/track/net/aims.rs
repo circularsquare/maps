@@ -53,6 +53,17 @@ impl SideTable {
     }
 
     fn time(&mut self, net: &Network, want: (u32, u8)) -> f64 {
+        self.time_over(net, want, |_| true)
+    }
+
+    /// The shared estimate may use shortcuts this line cannot take and carries costs beyond the stop.
+    pub(super) fn direct_s(&self, net: &Network, to: StopNodes, allows: impl Fn(u32) -> bool) -> f64 {
+        let mut table = Self::new(net, self.from, &to.map(|n| (n, [0.0; 2])), self.turn, self.v_top);
+        self.from.into_iter().flat_map(|n| [(n, 0), (n, 1)])
+            .map(|at| table.time_over(net, at, &allows)).fold(f64::INFINITY, f64::min)
+    }
+
+    fn time_over(&mut self, net: &Network, want: (u32, u8), allows: impl Fn(u32) -> bool) -> f64 {
         if let Some(&(t, true)) = self.best.get(&want) {
             return t;
         }
@@ -65,7 +76,7 @@ impl SideTable {
             self.best.insert(at, (time, true));
             let mut steps = vec![];
             net.undirected_steps(n, |p, t| {
-                if net.leave_side(p).is_none_or(|x| x == side) {
+                if net.leave_side(p).is_none_or(|x| x == side) && allows(path_edge(p)) {
                     steps.push((net.path_nodes(p).1, net.arrive_side(p), t));
                 }
             });

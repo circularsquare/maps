@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8418-1",
+      "text": "on lines that run out and back, trains no longer take detours that add over an hour between stops unless you set a waypoint",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8418",
+      "by": "t8418",
+      "at": "2026-12-30T14:12:44Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c227",
       "text": "joined stations show each station's platforms",
       "edited": null,

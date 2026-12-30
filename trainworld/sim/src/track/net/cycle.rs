@@ -11,7 +11,7 @@
 //! cost on top, to one turn point on a stretch next to it (T-5426, Part C); a train reverses nowhere else off its
 //! stops, save a stub turn back at a station. Plus `laying_s` once for each unbuilt crossover it needs. No fixed penalty
 //! stands in for any of them, so an existing turnback wins every near-tie inside 20 s and a distant one is just a
-//! costlier cycle, never refused.
+//! costlier cycle. On open lines the chosen cycle must meet the stop-to-stop limit (`HOP_LATE_S`) except where a waypoint directs it.
 //!
 //! **Loop lines** (rules L1-L4, L6; D3, E9, E26 of docs/track-rules.md): each run is a lap
 //! of its own, searched alone and closing back onto the entry it left on; run 0 never steps into run 1. How many laps
@@ -798,6 +798,8 @@ struct Successors {
 /// asked, never the answer.
 const NO_WAY_AT: usize = 20_000;
 
+const HOP_LATE_S: f64 = 3600.0;
+
 /// One route_cycle call's fixed inputs.
 struct Pass<'a> {
     net: &'a Network,
@@ -960,6 +962,42 @@ impl<'a> Pass<'a> {
     fn rest(&self, st: &State) -> f64 {
         let (table, base) = &self.aims[st.k as usize];
         (table.borrow_mut().arriving(self.net, st.p) + base) * AIM_SLACK
+    }
+
+    fn direct_s(&self, k: usize, past: bool) -> f64 {
+        let Layer::Stop { stand, .. } = self.layers[k] else { unreachable!() };
+        let net = self.net;
+        self.aims[k].0.borrow().direct_s(net, [stand.node, stand.serves], |e| {
+            !net.edge_barred(e, self.c.tram)
+                && (past || !net.waits_on_piece(self.c.line_view(), e, || net.edge_built[e as usize]))
+        })
+    }
+
+    fn too_late(&self, k: usize, seconds: f64, past: bool) -> bool {
+        seconds > HOP_LATE_S && seconds > self.direct_s(k, past) + HOP_LATE_S
+    }
+
+    /// Only the chosen lap decides. Two ways to the same state may have left the last stop at different times.
+    fn late_on_lap(&self, labels: &[Label], mut end: usize, past: bool) -> Option<usize> {
+        if self.c.is_loop() {
+            return None;
+        }
+        loop {
+            let last = &labels[end];
+            let k = last.st.k as usize;
+            let mut first = last;
+            while let Some(i) = first.prev.filter(|&i| labels[i].st.k == last.st.k) {
+                first = &labels[i];
+            }
+            if self.hop_start[k] == k && matches!(self.layers[k], Layer::Stop { .. }) {
+                // The first label already paid for the stop and turn as well as the first entry.
+                let seconds = (last.cost - last.charged) - (first.cost - first.charged) + self.net.entry_time(first.st.p);
+                if self.too_late(k, seconds, past) {
+                    return Some(k);
+                }
+            }
+            end = first.prev?;
+        }
     }
 
     /// Whether the last `search` ran out of memory, and so may have missed a way.
@@ -1170,7 +1208,7 @@ impl<'a> Pass<'a> {
             #[cfg(not(test))]
             let ask_at = NO_WAY_AT;
             if self.settled == ask_at && best.is_none() {
-                if let Some(k) = self.broken_hop(with) {
+                if let Some(k) = self.broken_hop(with).or_else(|| self.late_hop(with)) {
                     self.reached = k;
                     break;
                 }
@@ -1337,10 +1375,6 @@ impl<'a> Pass<'a> {
                 push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, charged, past, st: st2, prev: Some(i), cand, lays, leg, home }, c2 + rest);
             }
         }
-        #[cfg(test)]
-        if best.is_some() && bound_mode() != Bound::On {
-            assert_eq!(self.broken_hop(with), None, "no way proved for the trip found on line {:?}", self.c.line);
-        }
         self.labelled = labels.len();
         self.cut |= cut.get();
         self.met_blueprint |= met_blueprint;
@@ -1351,6 +1385,15 @@ impl<'a> Pass<'a> {
         });
         self.turns = propose::turns_on(&labels, &dropped, best.as_ref().map(|&(_, i, last)| (i, last.map(|c| (c.0, starts[labels[i].st.start])))));
         let ((past, cost, ..), i, last) = best?;
+        if let Some(k) = self.late_on_lap(&labels, i, past) {
+            self.reached = k;
+            return None;
+        }
+        #[cfg(test)]
+        if bound_mode() != Bound::On {
+            assert_eq!(self.broken_hop(with), None, "no way proved for the trip found on line {:?}", self.c.line);
+            assert_eq!(self.late_hop(with), None, "late hop proved for the trip found on line {:?}", self.c.line);
+        }
         let path = self.route_to(&labels, i)?;
         let steps = std::iter::successors(Some(i), |&j| labels[j].prev);
         let mut uses: Vec<(Candidate, f64)> = last.into_iter().chain(steps.filter_map(|j| labels[j].cand)).collect();
@@ -1759,10 +1802,13 @@ impl Network {
     }
 
     /// Whether `entry` waits on unbuilt track under `view` (last choice in the cycle search).
-    pub(in crate::track) fn waits_on(&self, LineView { view, own, .. }: LineView, entry: PathEntry) -> bool {
-        view.built_only && !self.entry_built(entry)
-            && !own.iter().any(|x| x.contains(&path_edge(entry)))
-            && !(view.planned_crossovers && self.is_crossover_single(path_edge(entry)))
+    pub(in crate::track) fn waits_on(&self, view: LineView, entry: PathEntry) -> bool {
+        self.waits_on_piece(view, path_edge(entry), || self.entry_built(entry))
+    }
+
+    fn waits_on_piece(&self, LineView { view, own, .. }: LineView, e: u32, built: impl FnOnce() -> bool) -> bool {
+        view.built_only && !built() && !own.iter().any(|x| x.contains(&e))
+            && !(view.planned_crossovers && self.is_crossover_single(e))
     }
 
     /// Whether stopping at the end of `entry` waits on an unbuilt station or blueprint platform under `view`.
