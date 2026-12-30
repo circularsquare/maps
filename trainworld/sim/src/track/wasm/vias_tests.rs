@@ -1,4 +1,4 @@
-use crate::track::wasm::test_util::{lay_piece, place_of, via_at};
+use crate::track::wasm::test_util::{api_rich, ends, free, lay_piece, place_of, scenes::station_named, via_at};
 use super::*;
 use crate::track::net::{path_edge, CycleInput, View};
 use crate::track::tests::{edge, node, station, world};
@@ -2111,5 +2111,143 @@ fn waypoints_keep_their_place() {
         let mut line = Circuit::of(["AvwBC", ""].map(lap));
         line.insert_stop(0, hop, slot, RunStop::auto('X' as u32));
         assert_eq!(shown(&line)[0], want, "hop {hop}, slot {slot}");
+    }
+}
+
+/// T-8366, docs/track-and-service.md "Pieces, reshaping and moving": a waypoint on reshaped track goes to the point of the new track nearest where
+/// it stood, on planned track with the edit and on built track at Construct. On a piece that moves whole it rides along, and
+/// it never passes a station, a branch's end or its line's next waypoint.
+#[test]
+fn a_waypoint_stays_put_when_its_track_is_reshaped() {
+    // A - e - B: `e` from (0, 0) along x round `pis` to its other end, planned or built, with a station M on it at `mid`
+    let line_over = |built: bool, pis: &[(f64, f64)], q: (f64, f64), mid: Option<(f64, f64)>| {
+        let mut w = world();
+        let last = pis[pis.len() - 1];
+        let far = (q.0 - last.0).hypot(q.1 - last.1);
+        let b = (q.0 + (q.0 - last.0) / far * 1000.0, q.1 + (q.1 - last.1) / far * 1000.0);
+        let [na, ja, jb, nb] = [(-1000.0, 0.0), (0.0, 0.0), q, b].map(|(x, y)| node(&mut w, x, y, 0));
+        edge(&mut w, na, ja, &[], 0).unwrap();
+        let e = edge(&mut w, ja, jb, pis, 0).unwrap();
+        edge(&mut w, jb, nb, &[], 0).unwrap();
+        for n in [na, nb] {
+            station(&mut w, n, 200);
+        }
+        if !built {
+            for id in 0..w.net.edge_count() as u32 {
+                let d = EdgeData { built: false, ..w.net.edge_data(id).unwrap() };
+                w.apply(lay_piece(&w.net, id, d)).unwrap();
+            }
+            for n in [na, nb] {
+                let d = StationData { built: false, ..w.net.station_data(n).unwrap() };
+                w.apply(Op::Station { node: n, data: Some(d) }).unwrap();
+            }
+        }
+        let mut a = api_rich();
+        a.w = w;
+        let mut stops = vec![na, nb];
+        if let Some((x, y)) = mid {
+            assert_eq!(a.add_station(2, e, x, y, 200, "M".into()), 0, "{}", a.issues());
+            stops.insert(1, station_named(&a, "M"));
+        }
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
+        (a, e, l, stops)
+    };
+    let put = |a: &mut TrackApi, l: u32, e: u32, run: u32, x: f64, y: f64| {
+        let share = a.w.net.project(e, x, y).0 / a.w.net.edge_len[e as usize];
+        assert_eq!(a.add_line_via(l, e, detour_slot(a, e, run), share), 0, "{}", a.issues());
+    };
+    let spots = |a: &TrackApi, l: u32| a.w.net.line_vias(l).iter().map(|v| (a.w.net.via_xy(v), v.s)).collect::<Vec<_>>();
+    // each waypoint of `now` on the ground nearest where it was in `was`
+    let nearest = |a: &TrackApi, e: u32, was: &[((f64, f64), f32)], now: &[((f64, f64), f32)]| {
+        assert_eq!(was.len(), now.len());
+        for (((x, y), _), (_, s)) in was.iter().zip(now) {
+            let want = a.w.net.project(e, *x, *y).0;
+            assert!((want - *s as f64).abs() < 0.5, "at {s}, nearest {want}");
+        }
+    };
+    let (bend, end) = ([(400.0, 0.0), (1500.0, 0.0), (1500.0, 1200.0)], (1500.0, 1500.0));
+    let to = |x: f64, y: f64| [400.0, 0.0, 0.0, x, y, 0.0, 1500.0, 1200.0, 0.0];
+    let (dragged, back) = (to(1700.0, -200.0), to(1500.0, 0.0));
+
+    // planned: with the drag, and undone to the byte
+    let (mut a, e, l, _) = line_over(false, &bend, end, None);
+    put(&mut a, l, e, 0, 1000.0, 0.0);
+    put(&mut a, l, e, 1, 1500.0, 1000.0);
+    let (was, before) = (spots(&a, l), a.save());
+    assert_eq!(a.preview_edge(e, &dragged)[0], 1.0, "{}", a.issues());
+    assert_eq!(a.set_edge_pis(e, &dragged), 0, "{}", a.issues());
+    let now = spots(&a, l);
+    nearest(&a, e, &was, &now);
+    assert!((was[1].1 - now[1].1).abs() > 50.0, "premise: the way there is longer, {was:?} {now:?}");
+    assert!(!a.line_broken(l));
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before);
+
+    // the whole piece moved
+    let both = [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]];
+    assert_eq!(a.move_nodes(&both, 300.0, -40.0), 0, "{}", a.issues());
+    for (((x, y), s), ((nx, ny), t)) in was.iter().zip(spots(&a, l)) {
+        assert!(*s == t && (nx - x - 300.0).abs() < 0.01 && (ny - y + 40.0).abs() < 0.01, "{s} {t}");
+    }
+    assert_eq!(a.undo(), 0);
+
+    // built: at Construct, from where it stood however many drags came between
+    let (mut a, e, l, _) = line_over(true, &bend, end, None);
+    put(&mut a, l, e, 0, 1000.0, 0.0);
+    put(&mut a, l, e, 1, 1500.0, 1000.0);
+    let was = spots(&a, l);
+    for pis in [to(1200.0, 300.0), dragged] {
+        assert_eq!(a.set_edge_pis(e, &pis), 0, "{}", a.issues());
+        assert!(!a.w.net.move_plan.is_empty(), "premise: a planned move");
+        assert_eq!(spots(&a, l), was, "the laid track is as it was");
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.move_plan.is_empty());
+    nearest(&a, e, &was, &spots(&a, l));
+    assert!((was[1].1 - spots(&a, l)[1].1).abs() > 50.0);
+    assert!(!a.line_broken(l));
+    // and moved whole
+    let was = spots(&a, l);
+    assert_eq!(a.move_nodes(&both, 300.0, -40.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(spots(&a, l).iter().map(|v| v.1).collect::<Vec<_>>(), was.iter().map(|v| v.1).collect::<Vec<_>>());
+    // with no waypoint a plan's edit has no line in it
+    while a.w.net.circuit(l).has_vias() {
+        assert_eq!(a.take_place(l, via_at(&a, l, 0)), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_edge_pis(e, &back), 0, "{}", a.issues());
+    assert!(!a.w.net.move_plan_ops(&a.w.net.move_plan, false).iter().any(|o| matches!(o, Op::CarryLine { .. })));
+
+    // round a sharp corner the nearest points come in the other order: two waypoints with a station, a planned branch or nothing between
+    for between in ["station", "branch", ""] {
+        let mid = (between == "station").then_some((915.0, 0.0));
+        let (mut a, e, l, stops) = line_over(between == "branch", &[(300.0, 0.0), (1500.0, 0.0), (300.0, 1200.0)], (0.0, 1500.0), mid);
+        put(&mut a, l, e, 0, 850.0, 0.0);
+        put(&mut a, l, e, 0, 980.0, 0.0);
+        if between == "branch" {
+            assert_eq!(a.add_route(&ends([2.0, e as f64, 915.0, 0.0, 0.0], free(1500.0, 2500.0)), &[], 2, false), 0, "{}", a.issues());
+        }
+        let was = spots(&a, l);
+        assert!(was[0].1 < was[1].1, "{was:?}");
+        assert_eq!(a.set_edge_pis(e, &[300.0, 0.0, 0.0, 1500.0, -800.0, 0.0, 300.0, 1200.0, 0.0]), 0, "{between}: {}", a.issues());
+        if between == "branch" {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        if between != "branch" {
+            let [v, w] = [0, 1].map(|k| a.w.net.project(e, was[k].0 .0, was[k].0 .1).0);
+            assert!(v > w + 50.0, "premise: nearest {v} and {w}");
+        }
+        let now = spots(&a, l);
+        match between {
+            "station" => {
+                let m = a.w.net.anchor_of(stops[1]).unwrap().1 as f32;
+                assert!(now[0].1 < m && m < now[1].1, "{now:?} about {m}");
+            }
+            // (built, the branch cuts the piece at its joint, so the waypoints are on two pieces)
+            "branch" => assert_ne!(a.w.net.line_vias(l)[0].piece, a.w.net.line_vias(l)[1].piece, "{now:?}"),
+            _ => assert_eq!(now[0].1, now[1].1, "both at the first one's place"),
+        }
+        assert!(!a.line_broken(l) && a.w.svc.lines[l as usize].ok, "{between}: {}", a.issues());
     }
 }

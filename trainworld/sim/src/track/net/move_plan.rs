@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::track::lateral::q64;
+use crate::track::vias::TrackSpot;
 use crate::track::world::Op;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -544,6 +545,75 @@ impl Network {
         })
     }
 
+    /// The pieces a rail line has a waypoint on.
+    pub(crate) fn waypoint_pieces(&self) -> BTreeSet<u32> {
+        let lines = (0..self.line_count() as u32).filter(|&l| self.line_ok(l));
+        lines.flat_map(|l| self.circuit(l).all_vias().map(|(_, _, v)| v.piece)).collect()
+    }
+
+    /// T-8366: each waypoint on a reshaped piece (`shapes`, with its new fit) goes to the point of the new track nearest
+    /// where it stood. It stays on its side of the stations and branch ends on its track, where `ops` puts them, and
+    /// behind or ahead of its line's other waypoints there.
+    pub(crate) fn waypoints_stay(&self, ops: &[Op], shapes: &[(u32, &geom::Fit)]) -> Vec<Op> {
+        fn placed(ops: &[Op], at: &mut BTreeMap<u32, f64>) {
+            for op in ops {
+                match op {
+                    Op::Batch(v) => placed(v, at),
+                    Op::Station { node, data: Some(d) } => at.extend(d.at.all().find_map(|PlatformAt::On { along, .. }| along.mid()).map(|s| (*node, s))),
+                    Op::Edge { data: Some(d), .. } => at.extend(d.tracks.blueprint_nodes().iter().map(|b| (b.node, b.chainage()))),
+                    _ => {}
+                }
+            }
+        }
+        let shape = |v: &TrackSpot| shapes.iter().find(|p| p.0 == v.piece).map(|p| p.1);
+        let (mut now, mut out) = (BTreeMap::new(), vec![]);
+        placed(ops, &mut now);
+        for l in (0..self.line_count() as u32).filter(|&l| self.line_ok(l)) {
+            let mut spots: Vec<TrackSpot> = self.circuit(l).all_vias().map(|v| v.2).filter(|v| shape(v).is_some()).collect();
+            spots.sort_by(|v, w| (v.piece, v.key).cmp(&(w.piece, w.key)).then(v.s.total_cmp(&w.s)));
+            let mut to: Vec<(TrackSpot, f32)> = vec![];
+            for v in spots {
+                let (Some(fit), was) = (shape(&v), v.s as f64) else { continue };
+                let stations = self.stops_cut_on(v.piece).filter(|&n| self.anchor_keys(n, v.piece).contains(&v.key));
+                let joints = self.edge_recs[v.piece as usize].blueprint_nodes().iter().filter(|b| b.ends.iter().any(|e| e.0 == v.key));
+                let beside = stations.filter_map(|n| Some((n, self.anchor_of(n)?.1))).chain(joints.map(|b| (b.node, b.chainage())));
+                let (mut lo, mut hi) = (0.0f64, fit.len);
+                for (n, old) in beside {
+                    // (clear of it, or on its cut the waypoint would count as before it)
+                    let (new, room) = (now.get(&n).copied().unwrap_or(old), (was - old).abs().min(CUT_ROOM));
+                    if old <= was { lo = lo.max(new + room) }
+                    if old >= was { hi = hi.min(new - room) }
+                }
+                if let Some((_, s)) = to.last().filter(|(w, _)| (w.piece, w.key) == (v.piece, v.key)) {
+                    lo = lo.max(*s as f64);
+                }
+                let (x, y) = self.via_xy(&v);
+                let x0 = fit.pieces.first().map_or(0.0, |p| p.x0);
+                let s = geom::project(&fit.pieces, crate::track::frame::near_x(x, x0), y).0.min(hi).max(lo).min(fit.len);
+                to.push((v, if (s - was).abs() <= 0.001 { v.s } else { s as f32 }));
+            }
+            if to.iter().any(|(v, s)| v.s != *s) {
+                let Some(mut d) = self.line_data(l) else { continue };
+                d.circuit.each_spot(|v| if let Some(t) = to.iter().find(|t| t.0 == *v) { v.s = t.1 });
+                out.push(Op::CarryLine { id: l, data: Some(d) });
+            }
+        }
+        out
+    }
+
+    /// Whether `plan` moves piece `e` whole: its ends and corners all by one step.
+    fn rides_whole(&self, plan: &MovePlan, e: u32) -> bool {
+        let i = e as usize;
+        let (old, new) = (self.pis.get(self.edge_pis[i]), plan.edges.get(&e).map_or(&[][..], |p| &p.pis[..]));
+        let mut by = [self.edge_a[i], self.edge_b[i]].into_iter().map(|n| {
+            let was = (self.node_x[n as usize], self.node_y[n as usize]);
+            let to = self.planned_at(plan, n).map_or(was, |p| (p.0, p.1));
+            (crate::track::frame::near_x(to.0, was.0) - was.0, to.1 - was.1)
+        }).chain(old.iter().zip(new).map(|(was, to)| (crate::track::frame::near_x(to.x, was.x) - was.x, to.y - was.y)));
+        let first = by.next().unwrap_or_default();
+        old.len() == new.len() && by.all(|d| (d.0 - first.0).hypot(d.1 - first.1) < 0.01)
+    }
+
     /// Convert a `MovePlan` into primitive `Op`s (`Op::Node`, `Op::Edge`, `Op::Station`).
     /// When `include_faces` is true, also applies held `face_plan` sides on built stations so
     /// planned-view validation and spread preview see the combined move + island layout.
@@ -610,6 +680,11 @@ impl Network {
                 ops.push(Op::Station { node: m, data: Some(sd) });
                 faced_done.insert(m);
             }
+        }
+        if !plan.edges.is_empty() {
+            let held = self.waypoint_pieces();
+            let fits: Vec<(u32, geom::Fit)> = plan.edges.keys().filter(|&&e| held.contains(&e) && self.edge_ok(e) && !self.rides_whole(plan, e)).map(|&e| (e, self.planned_fit(plan, e))).collect();
+            ops.extend(self.waypoints_stay(&ops, &fits.iter().map(|(e, f)| (*e, f)).collect::<Vec<_>>()));
         }
         if include_faces {
             for n in 0..self.node_count() as u32 {

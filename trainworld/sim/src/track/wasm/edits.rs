@@ -760,11 +760,11 @@ impl TrackApi {
     }
 
 
-    /// Keeps every station on a relaid piece where it is on the ground, at the nearest point of the new track, its stored
+    /// Keeps every station and waypoint on a relaid piece where it is on the ground, at the nearest point of the new track, its stored
     /// distance along updated (`anchor_moved_op`). A built one stays within 0.5 m and on its level at its middle and
     /// both ends across all relaid pieces: `None` if one would not, so the caller stages a `MovePlan` instead. A planned
     /// one keeps its platform clear of the ends that stop it (`clamp_anchor_on_piece`), and rides on a piece that moves
-    /// whole (`rigid`).
+    /// whole (`rigid`). Waypoints then go beside the stations (`waypoints_stay`).
     fn stations_stay(&self, op: Op, rigid: &[u32]) -> Option<Op> {
         let Op::Batch(mut ops) = op else { return Some(op) };
         let net = &self.w.net;
@@ -801,7 +801,8 @@ impl TrackApi {
         let stays = |id: u32, n: u32| !rigid.contains(&id) && !slid.contains(&n) && net.anchor_of(n).is_some_and(|(e, _)| e == id);
         if !any_built {
             // (a built platform may come to stand on any of them)
-            relaid.retain(|(id, _, plats)| plats.iter().any(|p| stays(*id, p.node)));
+            let held = net.waypoint_pieces();
+            relaid.retain(|(id, _, plats)| held.contains(id) && !rigid.contains(id) || plats.iter().any(|p| stays(*id, p.node)));
             if relaid.is_empty() {
                 return Some(Op::Batch(ops));
             }
@@ -878,6 +879,8 @@ impl TrackApi {
             }
         }
         ops.extend(extra);
+        let shapes: Vec<(u32, &geom::Fit)> = fits.iter().filter(|f| !rigid.contains(&f.0)).map(|(id, fit, _)| (*id, fit)).collect();
+        ops.extend(net.waypoints_stay(&ops, &shapes));
         Some(Op::Batch(ops))
     }
 
