@@ -210,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track (taking, 2026-12-29, agent t7193)
+- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -279,7 +279,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
-- T-3836 [P3] {L:real-networks} Real network names in the player's language
+- T-3836 [P3] {L:real-networks} Real network names in the player's language (taking, 2026-12-29, agent t3836d)
   - Context: World data writes the 42 names files again with the code of 12-29 evening, then our look at four cities.
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
   - Other: Plan: notes/T-3836-plan.md
@@ -480,7 +480,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8367 [P3] {L:small-fixes} {waits:judged, goes in with looks3} Hair fits under the shop's hats
   - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
   - Goal: No corner or tuft shows at four times the size, on any of the eight hats
-- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere (taking, 2026-12-29, agent t8368)
+- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
 - T-8373 [P2] {L:track-rework} {waits:cloud builder B, after T-8272 and T-8381} Trains stay when an edit moves the last stop
@@ -513,7 +513,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8389 [P3] {L:track-rework} Exact stops says at once why a line stops running
   - Context: On master, by reading (notes/T-8217-review-L.md section 6): in Exact, a stop on a single track branch trains reach from one side both ways is stored without a route, and a later waypoint click is refused with 'This line already stops at this platform.' Confirm with one run first.
   - Goal: The stop edit itself says the platform would be used twice; a waypoint click never gets that message
-- T-8390 [P2] {L:edit-speed} {waits:its plan check} Placing a planned station doesn't recount the network's money
+- T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
   - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
   - Goal: A planned station no line uses costs the page no more than a piece of track
 

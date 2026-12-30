@@ -44,6 +44,13 @@ The same steps give 0 new objects, then constructing one of the stations gives a
 - **Dash and traffic marks of every segment** (`fullAttr`, rendererStrokes.ts) is the next largest I can name: 10 to 13 ms of each new network, plus 23 to 43 ms in slices of about 9. That alone is no freeze, and the file is T-8363's. Look again once that has landed.
 - **The other large parts** are landed (T-8310, T-8312, T-8334, T-8335, T-8338), planned (T-8339, T-8363, T-8380, T-8381) or in files held by T-3418 and T-8350. What remains is spread thin or has no known cause. A new recording on a build with these will show more than this one.
 
+## After the check (this wins over the steps)
+From `T-8390-check.md` (pass with fixes):
+- **Another game opens:** `version` never goes back on master, so it can't tell. Watch `gameStamp` (`clockSaves.ts`, set before the new game's first world; the same pattern as `modesHeld.ts`) and take the first new world after it moves. The lower `version` stays only as a fallback. Test 7 covers it with two games that have only uncounted stations.
+- **A stop of any line** means `runsOf(l.stops, w.lineStats[l.id])` (`lineRuns.ts`), so a stop made only on the way back counts. One more test: a planned station that only the way back stops at.
+- `edgesById(w)` is asked only when an unbuilt station no line stops at has an anchor.
+- Count the recounts first, as the plan says; fewer than 7 on master: stop and report.
+
 ## Production files
 - `trainworld/app/src/game/money.ts`
 - `trainworld/app/src/game/money.test.ts`
