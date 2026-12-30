@@ -203,7 +203,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings (taking, 2026-12-29, agent t8224)
+- T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings
   - Context: Arrival sounds are done (T-8330). Left, by Anita's rule of 12-29: click when the world changes, pop for trains and how things run, tick for settings, fares and selecting, and the track click 4 semitones lower for deleting. notes/T-8224-plan.md, where 'From the plan check' wins.
   - Goal: Most controls answer with a sound, by one rule a player can hear
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -405,7 +405,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8329 [P3] {L:track-drawing} {waits:cloud builder A builds it} A one-way single starts from the rail its ring marks
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
-- T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart (taking, 2026-12-29, agent t8372)
+- T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart
   - Context: Anita, 12-29: they should go at the zoom where drawn lines stop being bundled (lanes.t in rendererDraw.ts, now pairXoFade), and have the normal blueprint color and style (BP_MID_RGB, BP_RAIL_RGB), not the darker markBlueprint
   - Goal: Markers show only zoomed out, in blueprint color
 - T-8333 [P2] {L:edit-speed} Small changes no longer go through the whole network
@@ -492,7 +492,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats
   - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
   - Goal: No corner or tuft shows at four times the size, on any of the eight hats
-- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere
+- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere (taking, 2026-12-29, agent t8368)
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
 - T-8373 [P2] {L:track-rework} {waits:run 1 of its plan, then Anita's word on trains appearing mid-line} Trains stay when an edit moves the last stop
@@ -501,10 +501,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
-- T-8380 [P2] {L:edit-speed} {waits:its plan check} Progress bars add up trips less often
+- T-8380 [P2] {L:edit-speed} Progress bars add up trips less often
   - Context: Package J of T-8333. While trips are calculated, the page adds up every worker's every piece ten times a second, 3 to 8 ms a time: about a tenth of its busy time while placing track. Plan notes/T-8380-plan.md.
   - Goal: While trips calculate on a big save, the page adds up the pieces at most twice a second and the bar still moves smoothly
-- T-8381 [P2] {L:edit-speed} {waits:its plan check} No freeze when ground heights arrive after an edit
+- T-8381 [P2] {L:edit-speed} {waits:T-8359 on master, it changes clock.worker.ts too} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
 - T-8382 [P2] {L:map-look} Travel time map shows more detail near stations

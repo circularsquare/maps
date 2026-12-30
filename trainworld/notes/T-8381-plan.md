@@ -37,9 +37,49 @@ Settle pieces already done stay done: they are in the model, not in the job (`ow
 
 **Done when** `forced:outside` is absent from the answers in that run (one block per edit on master) except on a third landing, and the states sent per landing go from 2 to 1. Edit-work doesn't see this: it runs no worker. About 100 minutes, Opus: the order of states and answers is easy to get quietly wrong.
 
+## After the check (this wins over the steps)
+It is still worth building. In the recording all 21 blocks ran between two edits, none while an edit was being handled, so the risky moment can keep today's code whole.
+
+**The rule, in this order** (`sendStateOutside(needTrips = false)`; only `ensureStreets`, clockGround.ts:473, passes true: in the sim terrain, water and road tiles only price, streets time buses again):
+1. **An edit, load or save is being handled** (`cs.handling`, new in clockState.ts, set in `processMessage` for `changes` messages round `handle`, `manageSlot` and `whole`, cleared first in its `finally`): today's body, unchanged. A follow-up set aside (`carry`) exists only then, so this replaces the plan's `carry` row.
+2. **No follow-up**: `later({ net: true, trips: true, ... })`, trips as today.
+3. **The third landing on the same follow-up**: today's body, unchanged.
+4. **One waits with `net`**: `ask.trips ||= needTrips`, job and rows dropped, `startNow`. The plan's "and `trips`" was wrong: blueprint track asks `net` without trips, and that is the main case.
+5. **One waits without `net`**: job and rows dropped, `startNow`, and one callback through `whenNoneWaits` that clears its mark and calls `sendStateOutside(needTrips)` again. The mark holds the game number, and `needTrips` if any landing had it.
+
+**Every order in which something could stay stale, and its test.** groundOrder.test.ts (new) runs clockFollowUp.ts in Node on a real model, started as clockPanic.test.ts does, with `setTimeout` stepped by hand and the posted messages read back. It cites docs/architecture.md "Order of answers".
+| Order | What must hold | Test |
+|---|---|---|
+| blueprint track laid, block lands, state goes | one state, with the new price; the edit's answer once, not before a world holding it | 1 |
+| streets land on that follow-up (trips false) | that one state carries trips and the new bus times | 2 |
+| landing while an edit is handled, a follow-up set aside; the edit is refused | today's order: the set-aside edit's answer, the ground's state, then the refusal; nothing left waiting | 3 |
+| the same, streets landing (check's point a) | trips went with that state, so none are lost at the refusal | 3 |
+| Construct waits for its own block, which lands | the ground's state goes before the edit is applied, so no state holds the track built before its charge | 4 |
+| landing, then Construct clicked before the state | the charge is the model's new price; its shares read the later world's prices and only built or not from the earlier one | 5 |
+| landing, then a second blueprint edit before the state | joined into one state, trips kept from either; the refused form restarts the first (clock.worker.ts:503) | 6 |
+| a train count waits, ground lands | its light state first, then one full state | 7 |
+| the same, and a queued edit starts a follow-up before the callback runs (check's point 3) | the callback joins it: no whole run, no second full state | 7 |
+| a train count waits, ground lands, another game opens | the callback is skipped, and a landing in the new game still gets its state | 8 |
+| three landings in a row | the third runs whole; no landing is left without a state | 9 |
+| a quote asked after the landing | kept until the state, answered at the new price (`query` is `wait`) | 10 |
+| a preview asked after the landing, before the state | answered between the pieces, at the new price | game run |
+| a ghost held still since before the landing | asked again by what does so on master; at most the pieces' time later | game run |
+| a state that throws, or a panic | the same follow-up again, or the rebuilt model's own state, as today | none new: that code is not touched |
+
+- **One thing does get later**: during quick clicks the Build tab's price waits for the pause, up to `holdLimitMs` (30 s at 1x, 7.5 s at 4x). Today a landing breaks into that. Ghost prices, charges and refusals read the model and don't wait.
+- **groundState.ts** holds only the choice (`now`, `new`, `join`, `after`), tested in groundState.test.ts with every mix of the inputs.
+- **t1270-terrain.mjs is left alone**: its result on today's master isn't known, and this row allows no new standing check. The one game run (master's terrain answer held with `page.route`, track laid over mountain, the answer let go with the ghost still) is a probe in the scratch folder, through `play.mjs do --file` with `--query 'patch=check'`.
+- **clockFollowUpOrder.ts**: the check says it is T-5495's. It was written there, but T-8359, in review, changes it and clock.worker.ts. Build after T-8359 lands.
+- **Done when (replaces the one above)**: the tests pass; in the game run the edit after the landing has no `forced:outside`, one state goes per landing, and no `?patch=check` error is logged. About 130 minutes, Opus.
+- **Commands, each allowed by worker_allowlist.py for Gemini and Claude**: `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/workers/groundState.test.ts` and the same with `groundOrder.test.ts`; `node trainworld/checks/t5495-clock-msg-table.mjs`; `play.mjs` start, do, `do --file` and stop.
+- **If the model can't be driven in Node** within about 30 minutes, stop and report: without tests 1 to 10 this change isn't worth its risk.
+
 ## Production files
 - `trainworld/app/src/workers/clockFollowUp.ts`
 - `trainworld/app/src/workers/groundState.ts`
 - `trainworld/app/src/workers/groundState.test.ts`
-- `trainworld/checks/t1270-terrain.mjs`
+- `trainworld/app/src/workers/groundOrder.test.ts`
+- `trainworld/app/src/workers/clockGround.ts`
+- `trainworld/app/src/workers/clockState.ts`
+- `trainworld/app/src/workers/clock.worker.ts`
 - `trainworld/docs/architecture.md`

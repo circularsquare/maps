@@ -36,6 +36,15 @@ Under `?patch=check` every kept answer is compared with a full `loadLeft` for th
 
 **Done when**, over 10 s of a whole solve with all plans in, `twSteps()` shows `bars.parts` at most 2 a second per bar plus one per drop, against one per call now, and `bars.progress` total ms at most a third of master's on the same save. About 90 minutes, Sonnet.
 
+## After the check (this wins over the steps)
+All of T-8380-check.md's points are taken.
+- **No ms against master.** Counts only: `timed("bars.progress")` isn't on master, and this row allows no timed runs.
+- **`timed("bars.parts")` goes round the call** in `DemandProgress.left`, never inside loadLeft.ts, which imports nothing. The full `loadLeft` of `?patch=check` is outside it, so it isn't counted.
+- **Test comments** cite docs/ui-panels.md "Time left and bars". That text gets one sentence: a finished piece shows within half a second, all else at the next tick. The orchestrator confirmed the half second.
+- **The game run**: `play.mjs start artifacts/trainworld/perfbench/saves/player-big.save --port <yours> --banner-task T-8380 --query 'patch=check'`, then `twSteps()` read twice, 10 s apart, while the save's first whole solve runs with every worker's plan in (`do --file` with a probe in the scratch folder).
+- **Done when (replaces the one above)**: in those 10 s `bars.parts.n` is at most 20 for each `to`/`only` in use plus one per drop (a pass in, a plan told, a new solve), `bars.progress.n` is still about 100, and no `?patch=check` error is logged.
+- **Commands, each allowed by worker_allowlist.py for Gemini and Claude**: `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts`; `node trainworld/checks/load-bar-model.mjs`; `play.mjs` start, do, `do --file` and stop.
+
 ## Production files
 - `trainworld/app/src/game/loadLeft.ts`
 - `trainworld/app/src/workers/demandLoadModel.ts`

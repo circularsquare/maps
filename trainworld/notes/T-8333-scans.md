@@ -134,3 +134,5 @@ A, B and C are worth starting. D to G can wait until a new recording shows them.
 
 - T-8310's tree had debug probes in `map/pick.ts` when I read it (`probe8310`, `scan8310`). Look at the final diff.
 - A binary file `sim/src/track/wasm/fns.pkl` lies in the source folder (ignored by git).
+- `anchors_by_record` (net/stations.rs:629) goes through every station at each step of the turnback walk (net/propose.rs:415, 428): 33% of `busy-stop-hover`, 14% of `busy-waypoint-hover` on `big` (12-29).
+  Look at it once T-8370 has landed, as it changes that walk. The cut index (`stops_cut_on`) may serve, but nobody has checked that it gives the same answer there.
