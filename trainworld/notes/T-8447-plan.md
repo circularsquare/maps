@@ -20,4 +20,4 @@ Budget: ui
 - `trainworld/app/src/map/buildVoices.ts`
 - `trainworld/app/src/map/stationSound.ts`
 - `trainworld/app/src/game/palette.ts`
-- `trainworld/app/src/map/icons.tsx`
+- `trainworld/app/src/map/icons.tsx#monorail`
