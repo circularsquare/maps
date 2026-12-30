@@ -381,9 +381,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8339 [P2] {L:edit-speed} {after:T-3418} {waits:reviewed, goes in with the next app round} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
-- T-8342 [P3] {L:world-tooling} {waits:read and cleared, goes in with the next round} The play tool opens a save without lines
-  - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
-  - Goal: play.mjs start and reload finish on a save with no lines
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
@@ -417,9 +414,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
-- T-8380 [P2] {L:edit-speed} Progress bars add up trips less often
-  - Context: Package J of T-8333. While trips are calculated, the page adds up every worker's every piece ten times a second, 3 to 8 ms a time: about a tenth of its busy time while placing track. Plan notes/T-8380-plan.md.
-  - Goal: While trips calculate on a big save, the page adds up the pieces at most twice a second and the bar still moves smoothly
 - T-8381 [P2] {L:edit-speed} {waits:a new measurement: the first one tested a case the change leaves alone on purpose (notes/T-8381-diagnosis.md)} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
@@ -456,6 +450,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
   - Context: Seen on 8800, 12-30, Fukuoka with the game in Japanese: the word for Sandbox runs into the clock in the top bar, and long line names are cut so early in the list that two lines look the same (JR Kagoshima Main Line's two parts). Look at other long languages too.
   - Goal: No overlap in the top bar in any language, and cut line names can be told apart
+- T-8404 [P3] {L:edit-speed} Hovering a stop sorts passing tracks only where it must
+  - Context: T-7193's sorting looks at each passing station an edit touches. In stack100's edit-work on player-big, hovering a stop on a busy line went from 1.95 to 2.10 billion instructions (+8%), a waypoint +3 to +4%, edits at most +4%. Outputs named in notes/T-7193.md. First: which stations a hover sorts again without need.
+  - Goal: A hover on a busy line costs no more than before T-7193, same results
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
