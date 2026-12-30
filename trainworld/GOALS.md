@@ -12,7 +12,7 @@
    - it would put more than 16 tracks side by side
    - it would branch off a ramp
    - it starts and ends at the same place
-   - it goes more than 30 levels up or down, or within 5 degrees of a pole
+   - it goes more than 30 levels up or down, within 5 degrees of a pole, or across 180 degrees
    - passing tracks have no room to join the line, because a branch or another station is too close
    - it would connect kinds of track that don't connect: train, high-speed and tram track connect to each other, and any other kind only to its own
    - a cable car's cable would cross other track on the same level
