@@ -565,13 +565,19 @@ impl Service {
     /// The trains an exact daily line `l` runs on kind of day `row` (`DailySchedule::fleet_needed`); 0 for a line not ok or
     /// not daily.
     pub fn daily_fleet(&self, net: &Network, l: usize, row: usize) -> u32 {
-        let (Some(daily), Some(ls)) = (net.daily_of(l), self.lines.get(l).filter(|ls| ls.ok)) else { return 0 };
+        net.daily_of(l).map_or(0, |daily| self.daily_fleet_for(net, l, daily, row))
+    }
+    fn daily_fleet_for(&self, net: &Network, l: usize, daily: &DailySchedule, row: usize) -> u32 {
+        let Some(ls) = self.lines.get(l).filter(|ls| ls.ok) else { return 0 };
         daily.fleet_needed(row, self.exact_turn(net, l), ls.one_way, ls.is_loop())
     }
     /// T-6278: `daily_fleet` on whichever kind of day needs more (the trains bought and the timetable's figure).
     pub fn daily_fleet_most(&self, net: &Network, l: usize) -> u32 {
-        let wk = self.daily_fleet(net, l, WEEKDAYS);
-        if net.daily_of(l).is_some_and(|d| d.has_weekend()) { wk.max(self.daily_fleet(net, l, WEEKEND)) } else { wk }
+        net.daily_of(l).map_or(0, |daily| self.daily_fleet_most_for(net, l, daily))
+    }
+    pub(crate) fn daily_fleet_most_for(&self, net: &Network, l: usize, daily: &DailySchedule) -> u32 {
+        let wk = self.daily_fleet_for(net, l, daily, WEEKDAYS);
+        if daily.has_weekend() { wk.max(self.daily_fleet_for(net, l, daily, WEEKEND)) } else { wk }
     }
 
     /// T-4227: line `l`'s weekend fleet: its weekend trains at each place (`Network::weekend_places_by`;

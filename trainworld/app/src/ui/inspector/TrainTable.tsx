@@ -27,7 +27,7 @@ import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
 import { useClockQuery, useFirstAsk } from "../useClockQuery";
 import { Alert, Chip, Segmented } from "../widgets";
-import { GUTTER, MareyBody, PAD_R, type Links } from "./MareyChart";
+import { GUTTER, MareyBody, PAD_R, type DailyMove, type Links } from "./MareyChart";
 import { onGrid } from "./mareyMeet";
 import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
@@ -480,7 +480,9 @@ export function dayViewStart(l: LineInput, st: LineStats): number | null {
  * (T-3818), and the chart of `axis` under it. `tools` sit at the end of its direction choice. */
 export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, alert, exact = false, ownWeekends = false, adding = false, onAddAt, onDragMove, onRemove }: {
   axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren; alert?: string | null;
-  exact?: boolean; ownWeekends?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void; onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => void; onRemove?: (run: number, localSec: number, weekend: boolean) => void;
+  exact?: boolean; ownWeekends?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void;
+  onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => DailyMove;
+  onRemove?: (run: number, localSec: number, weekend: boolean) => void;
 }) {
   const w = world.value!;
   const names = stationNames(w), byId = stopsById(w);
@@ -892,8 +894,8 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
             onDragMove={onDragMove ? (run, dep, newDep) => {
               const fromSec = ((Math.round(dep + shift) % DAY) + DAY) % DAY;
               const toSec = ((Math.round(onGrid(newDep, shift) + shift) % DAY) + DAY) % DAY;
-              pendingMove.value = null;
-              onDragMove(run, fromSec, toSec, isWeekendAt(dep));
+              const move = onDragMove(run, fromSec, toSec, isWeekendAt(dep));
+              return { tip: move.tip, drop: () => { pendingMove.value = null; move.drop(); } };
             } : undefined} />
         )}
       </div>

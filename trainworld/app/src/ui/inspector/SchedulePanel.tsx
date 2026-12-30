@@ -18,7 +18,8 @@ import { groupName, lineGroups } from "../../game/lineGroups";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
 import { edit, linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationsById, stopLabel, stopsById, world } from "../../game/world";
-import { headwaySet } from "../../game/format";
+import { headwaySet, money } from "../../game/format";
+import { carsCost } from "../../game/money";
 import { t, tList, tNumber, tRich } from "../../i18n";
 import { tipKeys } from "../tip";
 import { queryClock } from "../../workers/clockClient";
@@ -309,6 +310,7 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
 function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyState }) {
   const w = world.value!;
   const rv = vehicleOf(st);
+  const asker = useRef(null);
   const [adding, setAdding] = useState(false);
   const [autoSpaceAlert, setAutoSpaceAlert] = useState<string | null>(null);
   useEffect(() => { setAdding(false); setAutoSpaceAlert(null); }, [l.num, daily.isDaily]);
@@ -340,7 +342,21 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
         <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} alert={autoSpaceAlert}
           exact={daily.isDaily} ownWeekends={daily.hasWeekend} adding={daily.isDaily && adding}
           onAddAt={daily.isDaily ? (run, sec, weekend) => { setAdding(false); void edit({ op: "addDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
-          onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => { void edit({ op: "moveDailyTrain", line: l.num, run, fromSec, toSec, weekend }); } : undefined}
+          onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => {
+            const move = { line: l.num, run, fromSec, toSec, weekend };
+            return {
+              drop: () => { void edit({ op: "moveDailyTrain", ...move }); },
+              tip: async (live) => {
+                const answer = await queryClock({ what: "movedFleet", ...move, asker }, false, live);
+                if (!answer?.length) return "";
+                const [count, current] = answer;
+                if (count <= current) return "";
+                const price = carsCost(l.id, (count - current) * st.cars);
+                return t("schedulePanel.dailyFleet", { count, vehicle: rv })
+                  + (price > 0 ? "\n" + t("lineInspector.extraCars", { price: money(price * 1e6) }) : "");
+              },
+            };
+          } : undefined}
           onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
           tools={daily.isDaily
             ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain", { vehicle: rv })}</button><OthersToggle any={any} /></>

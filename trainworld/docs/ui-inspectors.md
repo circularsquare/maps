@@ -572,7 +572,10 @@ colour on the rule marks each of its trains passing: the line's trains near a do
 (shown only on a line with other lines to draw) hides the other lines' trains and dots but not the rules; on at first,
 remembered on this device with the display settings (`chartOtherLines`).
 
-**Meeting on single track** [T-7791, `ui/inspector/mareyMeet.ts`]: on a line set to Exact, a train dragged on the chart takes a
+**Meeting on single track** [T-7791, `ui/inspector/mareyMeet.ts`]: while dragging a train on an Exact timetable chart, the
+player sees the new departure time. If the line needs more trains across weekdays and weekends, the hover adds the new
+total and the cost of any extra cars to buy. Changing the line's departures or timetable mode during a drag cancels
+the move [T-8351]. A train dragged on the chart takes a
 departure close by (6 px) at which it meets a train coming the other way at a station without either waiting for the other, and
 the hover names the station and the time. A meeting is only the two trains' times: nothing is saved, no other departure moves,
 and it is worked out again from the times and tracks there are. Each train's time on a stretch of two-way single track is the

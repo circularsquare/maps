@@ -92,7 +92,7 @@ const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "lineTu
 export const SKIPPED_QUERY = new Float64Array(0);
 const copyAnswer = (d: Float64Array) => d === SKIPPED_QUERY ? d : d.slice();
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
-type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" }>;
+type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" | "movedFleet" }>;
 type ClientQuery = Exclude<ClockQ, PickQuery> | (PickQuery & { asker: object });
 type PickRequest = { q: PickQuery; asker: object; live: () => boolean };
 /** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or

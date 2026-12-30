@@ -56,7 +56,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
 - **One tag, never the browser's tooltip** [T-210, `ui/tip.ts`]: every hover outside the map
   canvas (panels, top bar, buttons, the complex and junction maps, DOM markers) is the map tags'
   look, shown at once under the pointer, below right of it and flipped to stay in the window; a
-  press, scroll, key (not a modifier alone) or the pointer leaving the page hides it. When the
+  press, scroll, key (not a modifier alone) or the pointer leaving the page hides it. With a button held down,
+  only a target marked `data-tip-drag` shows a tag, while dragging a train on the timetable chart [T-8351]. When the
   window loses focus (Win+Shift+S for a screenshot) every hover, the map's too, stays up until the
   pointer next moves over the page, leaving ignored till then [T-483, `game/blurHold.ts`]. Text lives in `data-tip` (SVG shapes
   too); no `title` attribute is written anywhere, and one met under the pointer (MapLibre's

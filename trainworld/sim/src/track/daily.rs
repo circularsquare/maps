@@ -678,6 +678,24 @@ mod tests {
         // Train count in svc stays synced after undo
         let expected_fleet = before[2] as u32;
         assert!(api.w.svc.lines[l as usize].trains.iter().any(|&t| t == expected_fleet));
+
+        let (mut api, l) = test_api();
+        assert_eq!(api.set_line_daily_count(l, 2, false), 0);
+        assert_eq!(api.set_daily_weekend_same(l, false), 0);
+        for (weekend, to, fleet) in [(false, 16 * H, 1.0), (false, 8 * H + 60, 2.0), (true, 8 * H + 60, 2.0)] {
+            let before = api.line_daily_deps(l, weekend);
+            let preview = api.moved_daily_fleet(l, 0, 17 * H, to, weekend);
+            assert_eq!(preview, [fleet, before[2]]);
+            assert_eq!(api.line_daily_deps(l, weekend), before);
+            assert_eq!(api.move_daily_train(l, 0, 17 * H, to, weekend), 0);
+            assert_eq!(api.line_daily_deps(l, weekend)[2], preview[0]);
+            assert_eq!(api.moved_daily_fleet(l, 0, to, to + 15, weekend), [fleet, fleet]);
+            assert_eq!(api.undo(), 0);
+        }
+        let before = api.line_daily_deps(l, false);
+        assert!(api.moved_daily_fleet(l, 0, 17 * H, 8 * H, false).is_empty());
+        assert_ne!(api.move_daily_train(l, 0, 17 * H, 8 * H, false), 0);
+        assert_eq!(api.line_daily_deps(l, false), before);
     }
 
     const H: u32 = 3600;

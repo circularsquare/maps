@@ -664,37 +664,19 @@ impl TrackApi {
     /// T-5116: move a departure on `run` of exact daily line `id` from `from_sec` to `to_sec`
     /// (`0..86400`). One undoable edit.
     pub fn move_daily_train(&mut self, id: u32, run: u32, from_sec: u32, to_sec: u32, weekend: bool) -> u32 {
-        let (net, l) = (&self.w.net, id as usize);
-        let Some(daily) = net.daily_of(l) else {
+        let Some(next) = self.moved_daily(id, run, from_sec, to_sec, weekend) else {
             return self.refuse(Issue::LineSchedule { line: id });
         };
-        if run > 1 {
-            return self.refuse(Issue::LineSchedule { line: id });
-        }
-        let (from_sec, to_sec) = (from_sec % 86400, to_sec % 86400);
-        if from_sec == to_sec {
+        if from_sec % 86400 == to_sec % 86400 {
             return 0;
         }
-        let row = if weekend { WEEKEND } else { WEEKDAYS };
-        let list = &daily.deps_on(row)[run as usize];
-        let Some((idx, &found)) = list.iter().enumerate().min_by_key(|(_, &s)| {
-            let d = (s as i64 - from_sec as i64).abs();
-            d.min(86400 - d)
-        }) else {
-            return self.refuse(Issue::LineSchedule { line: id });
-        };
-        let diff = (found as i64 - from_sec as i64).abs();
-        if diff.min(86400 - diff) > 2 {
-            return self.refuse(Issue::LineSchedule { line: id });
-        }
-        if list.iter().enumerate().any(|(i, &s)| i != idx && s == to_sec) {
-            return self.refuse(Issue::LineSchedule { line: id });
-        }
-        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
-        let mut next = (**daily).clone();
-        next.deps_on_mut(row)[run as usize][idx] = to_sec;
-        next.normalize(one_way);
         self.run(Op::DailySchedule { id, daily: Some(std::rc::Rc::new(next)) })
+    }
+
+    pub fn moved_daily_fleet(&self, id: u32, run: u32, from_sec: u32, to_sec: u32, weekend: bool) -> Vec<f64> {
+        let Some(next) = self.moved_daily(id, run, from_sec, to_sec, weekend) else { return vec![] };
+        let (svc, net, l) = (&self.w.svc, &self.w.net, id as usize);
+        vec![svc.daily_fleet_most_for(net, l, &next) as f64, svc.daily_fleet_most(net, l) as f64]
     }
 
     /// T-5116: set whether exact daily line `id`'s weekends run the same departures as weekdays
@@ -714,6 +696,30 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    fn moved_daily(&self, id: u32, run: u32, from_sec: u32, to_sec: u32, weekend: bool) -> Option<DailySchedule> {
+        let l = id as usize;
+        let daily = self.w.net.daily_of(l)?;
+        let row = if weekend { WEEKEND } else { WEEKDAYS };
+        let list = daily.deps_on(row).get(run as usize)?;
+        let (from_sec, to_sec) = (from_sec % 86400, to_sec % 86400);
+        if from_sec == to_sec {
+            return Some((**daily).clone());
+        }
+        let distance = |s: u32| {
+            let d = s.abs_diff(from_sec);
+            d.min(86400 - d)
+        };
+        let (idx, &found) = list.iter().enumerate().min_by_key(|(_, &s)| distance(s))?;
+        if distance(found) > 2 || list.iter().enumerate().any(|(i, &s)| i != idx && s == to_sec) {
+            return None;
+        }
+        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
+        let mut next = (**daily).clone();
+        next.deps_on_mut(row)[run as usize][idx] = to_sec;
+        next.normalize(one_way);
+        Some(next)
+    }
+
     fn edit_daily_count(&mut self, id: u32, weekend: bool, change: impl Fn(&mut DailySchedule, usize, &Spacing)) -> u32 {
         let net = &self.w.net;
         let l = id as usize;

@@ -291,10 +291,10 @@ export function startTips() {
   const move = (e: PointerEvent) => {
     if (e.pointerType === "touch") return;
     lifted = false;
-    if (e.buttons) return hide();
+    const target = e.target instanceof Element ? e.target : null;
+    if (e.buttons && !target?.hasAttribute("data-tip-drag")) return hide();
     px = e.clientX;
     py = e.clientY;
-    const target = e.target instanceof Element ? e.target : null;
     const found = target?.closest("[data-tip], [data-tip-muted], [title]") ?? null;
     if (found?.hasAttribute("title")) {
       const t = found.getAttribute("title");
