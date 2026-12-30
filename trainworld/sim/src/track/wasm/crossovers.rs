@@ -406,6 +406,12 @@ impl TrackApi {
             }
         }
         if let Some(alone) = self.added_alone(id, before, &from) {
+            if self.dry.is_some() {
+                // (a hover only asks whether the click makes an offer, and the plan is a search of its own)
+                self.price_laid(&mut laid, false);
+                self.set_offer(CrossoverOffer { line: id, price: 0.0, previews: vec![], specs: vec![], edit, pre_ops: vec![], saved_s: None });
+                return Some(Issue::NeedCrossovers { line: id });
+            }
             let (_, offer) = self.plan_crossovers_for_edit_inner(PendingLineEdit::Line { id, data: alone, allow_dup: true }, None, from);
             let mark = laid.mark();
             if !offer.is_some_and(|offer| self.lay_specs(&offer.specs, &mut laid)) {
@@ -423,16 +429,23 @@ impl TrackApi {
 
     /// Line `l` with only the platform its sketched edit added at a Terminal end, where it has no route so.
     fn added_alone(&self, l: u32, before: &[Option<EndWays>; 2], from: &EditFrom) -> Option<LineData> {
-        let net = &self.w.net;
         let (r, new) = self.end_ways(l).into_iter().zip(before).enumerate().find_map(|(r, (now, was))| {
             let (now, was) = (now?, was.filter(|was| Some(was.station) == now.map(|now| now.station))?);
             let new = now.keys & !was.keys;
             (new.count_ones() == 1).then_some((r, new))
         })?;
+        let (d, runs) = self.on_platform_alone(l, r, new, from)?;
+        runs.is_none().then_some(d)
+    }
+
+    /// Line `l` with only the platform `key` (a bit) at the end of its run `r`, and its route so.
+    pub(super) fn on_platform_alone(&self, l: u32, r: usize, key: u16, from: &EditFrom) -> Option<(LineData, Option<[Vec<PathEntry>; 2]>)> {
+        let net = &self.w.net;
         let mut d = net.line_data(l)?;
-        let last = d.circuit.runs()[r].len() - 1;
-        d.circuit.change_stop(r, last, |s| s.pick(new));
-        CycleInput::route_under(net, l, &d, from.see(net, &d), f64::INFINITY).0.is_none().then_some(d)
+        let last = d.circuit.runs()[r].len().checked_sub(1)?;
+        d.circuit.change_stop(r, last, |s| s.pick(key));
+        let runs = CycleInput::route(net, l, &d, from.see(net, &d));
+        Some((d, runs))
     }
 
     /// Sketch `base_op`, clean up any blueprint auto crossovers in `old_xos` left unneeded, and commit both as one
@@ -1112,7 +1125,8 @@ impl TrackApi {
             }
         }
         // 2. Collect auto-placed blueprint crossovers used by `line` and partition by host piece `built`.
-        let xos = self.line_crossovers(line);
+        let mut xos = self.line_crossovers(line);
+        self.alone_crossovers(line, None).into_iter().for_each(|x| if !xos.contains(&x) { xos.push(x) });
         let mut to_build: Vec<u32> = vec![];
         let mut stay_bp: usize = 0;
         for xo in xos.into_iter().filter(|&xo| self.is_blueprint_turnback(xo)) {

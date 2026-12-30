@@ -261,6 +261,29 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(crate::track::save::encode(&a.w.net), before);
     }
+
+    // Nor does a second try stay that leaves a platform without the way it had, made to here by taking its crossover off.
+    let scenes::Straight { mut a, stations } = scenes::straight_on(test_util::api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    assert_eq!(a.set_station_upgrade(&[stations[1]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.circuit.change_stop(0, 1, |s| s.light(0b1111));
+    a.w.sketch(crate::track::world::Op::Line { id: l, data: Some(d) }, false).unwrap();
+    let e = edge_under(&a, 2000.0, 0.0);
+    let keys = [0, 1].map(|x| a.w.net.edge_recs[e as usize].recs()[x].key);
+    let mut laid = crossovers::Laid::default();
+    let kept = a.lay_used(l, &mut laid, |a, laid, again| {
+        if again {
+            let xo = laid.singles.pop().unwrap();
+            laid.specs.pop();
+            laid.sketched.push(a.w.sketch(crate::track::world::Op::DeleteEdge { id: xo }, false).unwrap());
+            return true;
+        }
+        a.lay_lit_turns(l, |_| true, false, View::Planned, laid);
+        a.lay_specs(&[crossovers::CrossoverSpec { ends: [[2000.0, 0.0], [2100.0, 0.0]], keys, way: 3, turn: false, node: None, alongside: false }], laid)
+    });
+    assert!(kept && a.end_ways(l)[0].is_some_and(|end| (end.keys, end.work) == (0b1111, 0b1111)), "{:?}", a.end_ways(l));
 }
 
 #[test]

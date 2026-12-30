@@ -529,7 +529,11 @@ impl TrackApi {
                 let snap = (self.dry.is_none() && kind != EditKind::Removal)
                     .then(|| self.click_snapshot(id)).flatten();
                 let r = if matches!(kind, EditKind::Removal | EditKind::Light) {
-                    self.commit_line(id, d, vec![], kind, false).unwrap_or_else(|why| self.refuse_reach(id, why))
+                    self.commit_line(id, d, vec![], kind, false).unwrap_or_else(|why| {
+                        // (the line runs to this end already, so what the platforms left lack is a crossover)
+                        let no_room = kind == EditKind::Light && why == PlatReach::NoRoute;
+                        self.refuse_reach(id, if no_room { PlatReach::NoRoom { from: station, to: station } } else { why })
+                    })
                 } else {
                     self.put_stop(id, d, false, more, |a, left_out| Some(a.plan_click(id, station, side, place, left_out).ok()?.0))
                 };

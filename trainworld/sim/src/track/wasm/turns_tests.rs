@@ -992,8 +992,52 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
         let turn = &a.w.svc.lines[l as usize].ends[0];
         assert_eq!((a.w.net.line_runs(l)[0].last().unwrap().keys() as u32, turn.places(), turn.why), (pair, 2, None));
     }
+    a_load_repair_lays_nothing_for_an_old_list();
+    a_platform_with_no_room_alone_says_so();
     four_platforms_come_off_down_to_any_one(false);
     four_platforms_come_off_down_to_any_one(true);
+}
+
+/// Automatic crossovers off and three drawn Xs in the way: the click that would leave the platform no crossover fits for says
+/// there is no room, as pointing at it does, and the line stays as it was.
+fn a_platform_with_no_room_alone_says_so() {
+    use crate::track::wasm::platforms::PlatReach;
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    let e = stations[1];
+    assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    for (x, y) in [(3000.0, 0.0), (2880.0, 4.0), (2760.0, -4.0)] {
+        draw_xo(&mut a, x, y - 2.0, x + 80.0, y + 2.0);
+        draw_xo(&mut a, x, y + 2.0, x + 80.0, y - 2.0);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    auto_off(&mut a);
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let side = end(&a).side;
+    assert_eq!(a.platform_stop(l, e, side as u32, 0), 1);
+    assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, e, side as u32, 2), 0, "{}", a.issues());
+    assert_eq!(end(&a).keys(), 0b1001);
+    assert_eq!(a.can_platform_stop(l, e, side, 3), PlatReach::NoRoom { from: e, to: e });
+    assert_eq!(a.platform_stop(l, e, side as u32, 3), 1);
+    assert!(a.issue_text().contains("NoRoomForCrossovers"), "{}", a.issues());
+    assert_eq!((end(&a).keys(), a.line_broken(l)), (0b1001, false));
+}
+
+/// An old save's open end names every platform while a load repair lays a line again: only its round trip gets a crossover.
+fn a_load_repair_lays_nothing_for_an_old_list() {
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    assert_eq!(a.set_station_upgrade(&[stations[1]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.circuit.change_stop(0, 1, |s| s.light(0b1111));
+    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
+    let mut laid = Laid::default();
+    assert!(a.try_turns(l, Some((true, MidRun::UntilClosed)), &mut laid, |_, _| true));
+    assert_eq!((laid.singles.len(), a.w.net.line_runs(l)[0].last().unwrap().keys()), (0, 0b1111));
 }
 
 /// T-7911: automatic crossovers off, a click that adds a platform offers the crossovers it lacks for the line to run on that
@@ -1019,12 +1063,20 @@ fn four_platforms_come_off_down_to_any_one(drawn: bool) {
     let mut offered = 0;
     let mut add_rest = |a: &mut TrackApi| {
         for key in [3, 2, 1, 0] {
-            if end(a).keys() >> key & 1 == 0 && click(a, key) != 0 {
+            if end(a).keys() >> key & 1 != 0 {
+                continue;
+            }
+            Network::take_search_counts();
+            assert_eq!(a.can_platform_stop(l, e, end(a).side, key), crate::track::wasm::platforms::PlatReach::Ok);
+            assert_eq!(Network::take_search_counts().2, 0, "a hover plans no crossovers");
+            if click(a, key) != 0 {
                 assert!(a.issue_text().contains("NeedCrossovers"), "{key}: {}", a.issues());
                 assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
                 offered += 1;
             }
         }
+        // (leaving Edit stops drops the crossovers no line uses, which no platform may need)
+        a.finalize_line_crossovers(l);
         a.w.settle_owed();
         assert_eq!((end(a).keys(), a.w.svc.lines[l as usize].ends[0].places()), (0b1111, 4));
     };

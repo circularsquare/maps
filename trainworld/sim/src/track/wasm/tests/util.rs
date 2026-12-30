@@ -242,10 +242,18 @@ pub(crate) fn light_all_ends(a: &mut TrackApi) {
     let Some(op) = crate::track::tests::light_op(&a.w.net) else { return };
     for op in if let Op::Batch(ops) = op { ops } else { vec![op] } {
         let Op::Line { id, data: Some(d) } = &op else { unreachable!() };
-        if a.commit_line(*id, d.clone(), vec![], EditKind::Light, false) != Ok(0) {
-            assert_eq!(a.run(op), 0, "{}", a.issues());
+        match a.commit_line(*id, d.clone(), vec![], EditKind::Light, false) {
+            Ok(0) => {}
+            Err(super::platforms::PlatReach::NoRoom { .. }) => assert_eq!(a.run(op), 0, "{}", a.issues()),
+            other => panic!("{other:?}: {}", a.issues()),
         }
     }
+}
+
+/// `light_all_ends` with no crossover laid for the platforms, as an old save can hold them.
+pub(crate) fn light_all_ends_bare(a: &mut TrackApi) {
+    let op = crate::track::tests::light_op(&a.w.net).expect("an end with one platform");
+    assert_eq!(a.run(op), 0, "{}", a.issues());
 }
 
 /// Buy station `n` in world `w` a Terminal and turn its lines' trains back on two platforms, with the crossovers they need,

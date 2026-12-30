@@ -554,7 +554,6 @@ fn t6567_line_delete_and_new_are_answered() {
     assert!(c.line_phases(0).is_empty());
 }
 
-#[test]
 fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     use crate::track::geom;
 
@@ -799,9 +798,9 @@ fn t7326_line_planned_first_then_blueprint_scissors() {
     test_util::auto_off(&mut twin);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
-    crate::track::wasm::test_util::light_all_ends(&mut a);
+    crate::track::wasm::test_util::light_all_ends_bare(&mut a);
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
-    crate::track::wasm::test_util::light_all_ends(&mut twin);
+    crate::track::wasm::test_util::light_all_ends_bare(&mut twin);
     a.settle_owed();
     twin.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 1);
@@ -1399,6 +1398,7 @@ fn t7227_one_drawn_leg_gets_its_x() {
         assert_eq!(api.w.svc.lines[l as usize].ends[0].places(), 2, "{label}: two platforms");
     };
     check_x(&a, "blueprint");
+    check_x(&twin, "twin");
     // T-7911: the crossover that saves over 20 s is laid at West and used at once, as at plain stations.
     let (mut plain, e_plain, _) = built_terminal_corridor(4000.0);
     for n in stops {
@@ -1408,7 +1408,6 @@ fn t7227_one_drawn_leg_gets_its_x() {
     assert_eq!(plain.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", plain.issues());
     let trip_s = |api: &TrackApi| api.round_trip_s(l, &crate::track::wasm::crossovers::Laid::default()).unwrap();
     assert!(trip_s(&a) <= trip_s(&plain) + crate::track::params::XO_TIE_S, "{} s at Terminals, {} s at plain stations", trip_s(&a), trip_s(&plain));
-    check_x(&twin, "twin");
     assert_eq!(a.line_summary(l), twin.line_summary(l));
     assert_ways_and_alt_match(&a, &twin, l);
 
@@ -1419,6 +1418,7 @@ fn t7227_one_drawn_leg_gets_its_x() {
     assert_eq!(a.cash(), twin.cash());
     assert_eq!(a.line_summary(l), twin.line_summary(l));
     assert_same_pieces(&a, &twin);
+    t7226_auto_crossover_clears_blueprint_nodes_and_stretch();
     legs_on_the_other_pair_share_a_drawn_crossovers_nodes();
     terminal_bought_over_a_drawn_leg_makes_its_junctions_real();
     a_load_repair_leaves_a_drawn_leg_planned();

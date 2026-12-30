@@ -175,6 +175,13 @@ pub(in crate::track::wasm) struct EndWays {
     pub work: u16,
 }
 
+impl EndWays {
+    /// Whether a platform that worked in `was` is still listed here without a way.
+    fn loses(&self, was: &EndWays) -> bool {
+        self.station == was.station && was.work & self.keys & !self.work != 0
+    }
+}
+
 /// Whether a train going from `p` to `q` reverses. Pieces on either side of a node may count opposite ways.
 fn reverses(p: PathEntry, q: PathEntry) -> bool {
     path_edge(p) == path_edge(q) && path_dir(p) != path_dir(q)
@@ -1059,8 +1066,12 @@ impl TrackApi {
     }
 
     /// The crossovers line `l`'s trains lack for the platforms they turn back on. `near`: before an edit lays the line's
-    /// crossovers, which a whole search would hold up.
+    /// crossovers, which a whole search would hold up. A load repair lays none: it only gives a line its round trip back, and
+    /// an old save's ends name every platform until `light_old_ends`.
     fn lit_turns(&mut self, l: u32, built: bool, near: bool, view: View, out: &mut Laid, known: &mut Known) {
+        if out.load_repair {
+            return;
+        }
         let existing = CycleInput::line(&self.w.net, l, out.line_view(view))
             .and_then(|inp| if near { self.existing_near(&inp, out, known) } else { self.existing_cycle(&inp, out, known) });
         // (a drawn crossover can't stand in for the built one a running line lost, where that is built again now)
@@ -1180,7 +1191,7 @@ impl TrackApi {
     /// Lays crossovers for line `l` with `lay`, which sketches the line over them and says whether it could. A crossover
     /// found late can leave an earlier one unused, or do its work too (`beside_shared`): then only the others are laid, on the
     /// map as it was, and `lay` runs `again` on them. The spare stays where the line can't run without it, or only more than
-    /// `XO_TIE_S` slower: the first laying then goes back as it was.
+    /// `XO_TIE_S` slower, or a platform would lose its way in or out: the first laying then goes back as it was.
     pub(in crate::track::wasm) fn lay_used(&mut self, l: u32, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
         let mark = laid.mark();
         if !lay(self, laid, false) {
@@ -1193,6 +1204,7 @@ impl TrackApi {
         }
         let (Some(first_s), Some(line)) = (self.round_trip_s(l, laid), self.w.net.line_data(l)) else { return true };
         let without = |gone: &[u32]| -> Vec<CrossoverSpec> { singles.iter().zip(specs).filter(|(x, _)| !gone.contains(x)).map(|(_, s)| s.clone()).collect() };
+        let worked = self.end_ways(l);
         let mut tries = vec![without(&[&spare[..], &beside].concat())];
         if !spare.is_empty() && !beside.is_empty() {
             tries.push(without(&spare));
@@ -1204,6 +1216,7 @@ impl TrackApi {
                 && laid.singles.len() - mark[5] < first.singles.len()
                 && self.spares(l, &laid.singles[mark[5]..]).is_empty()
                 && self.round_trip_s(l, laid).is_some_and(|s| s <= first_s + crate::track::params::XO_TIE_S)
+                && self.end_ways(l).iter().zip(&worked).all(|(now, was)| now.zip(*was).is_none_or(|(now, was)| !now.loses(&was)))
             {
                 return true;
             }
@@ -1478,7 +1491,7 @@ impl TrackApi {
     }
 
     /// The platforms each end of line `l` has at a Terminal, and which of them trains have a way in to and out of.
-    pub(super) fn end_ways(&self, l: u32) -> [Option<EndWays>; 2] {
+    pub(in crate::track::wasm) fn end_ways(&self, l: u32) -> [Option<EndWays>; 2] {
         let net = &self.w.net;
         if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) {
             return [None; 2];
@@ -1686,7 +1699,37 @@ impl TrackApi {
             let asked = free.clone();
             self.kept_uncrossed(l, Some(&asked), |xo| free.retain(|&x| x != xo));
         }
+        // (last, as it searches a route for each platform)
+        for &l in &lines {
+            if free.is_empty() {
+                break;
+            }
+            let alone = self.alone_crossovers(l, Some(&free));
+            free.retain(|x| !alone.contains(x));
+        }
         free
+    }
+
+    /// With turnbacks off, the crossovers line `l` runs over on each of an end's several platforms alone, which the player
+    /// bought so that the others can come off (`offer_way_to_platform`). With `among`, only at ends that can reach one of them.
+    pub(super) fn alone_crossovers(&self, l: u32, among: Option<&[u32]>) -> Vec<u32> {
+        let mut out = vec![];
+        if self.turnbacks_enabled() {
+            return out;
+        }
+        let net = &self.w.net;
+        for (r, at) in self.line_ends(l).into_iter().filter(|x| x.1.terminal) {
+            let Some(end) = net.line_runs(l)[r].last().filter(|s| s.node == at.station && s.keys().count_ones() > 1) else { continue };
+            let line = self.end_runs(l, at.station);
+            if among.is_some_and(|xos| !net.turn_ways_reach([&line[0], &line[1]], xos)) {
+                continue;
+            }
+            for key in (0..u16::BITS).map(|p| 1u16 << p).filter(|key| end.keys() & key != 0) {
+                let Some((_, Some(runs))) = self.on_platform_alone(l, r, key, &net.edit_from(l)) else { continue };
+                out.extend(runs.iter().flatten().map(|&p| path_edge(p)).filter(|&e| self.edge_crossover(e)));
+            }
+        }
+        out
     }
 
     /// Blueprint auto crossovers among `xos` that no line runs over and no running line is waiting for.
