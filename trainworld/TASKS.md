@@ -381,6 +381,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
+- T-8428 [P1] {L:borders} {waits:its diagnosis, an Opus agent works on it} Old saves keep the trips of towns beside rebuilt cities
+  - Context: Seen 12-30 on asianita-day568: four towns with commuters to Singapore (rebuilt 12-25, new place number) are refused with 'invalid commute between zones'. Each data update rebuilds more cities, so more old saves could be hit. Diagnosis: notes/T-8428-diagnosis.md.
+  - Goal: An old save opens with every town's trips, whichever cities were rebuilt since
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -407,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8426 [P4] {L:cleanup} Leftovers of splitting one trip calculation over workers go
+- T-8426 [P4] {L:cleanup} Leftovers of splitting one trip calculation over workers go (taking, 2026-12-30, agent t8426)
   - Context: Neon's search of 12-30: job.part and splitRound (T-1543) and the pool of several focus workers can't run any more, the count is fixed at one. About 95 lines in app/src/workers. Plan in notes.
   - Goal: One focus worker without the dead branches, the same figures
 - T-8427 [P4] {L:cleanup} {waits:T-8204 (renderer.ts)} Old pointer shortcut and second arrow sampler go
