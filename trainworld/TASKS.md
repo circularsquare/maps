@@ -342,10 +342,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} {waits:T-8183 on master, then cloud builder B builds the track lead's model} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8370 [P1] {L:track-rework} {after:T-7911} {waits:replayed and cleared (claude/t-8370, 09e258e02); Anita's yes to R121} Trains backing out of a platform run over crossovers
-  - Context: A train turning back may run against its track only to the nearest crossover, so each new one takes a turn away from other platforms. Anita's Terminal lost its route on Stop editing. notes/T-8370-plan.md, notes/T-7911-terminal-diagnosis.md
-  - Goal: No crossover ever costs a line its way back
-- T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
+- T-8371 [P2] {L:track-rework} {after:T-7911} Turn back signs and arrows show together
   - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
   - Goal: A click on the turn back sign always turns trains there
 - T-8401 [P3] {L:track-rework} {waits:cloud B builds it on claude/t-8401; R58 has her yes (a-2026-12-30-3)} Track joins no train can use are marked at stations
@@ -360,7 +357,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
-- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list (taking, 2026-12-30, agent t8403)
+- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
   - Context: Cut line names in the line list: Anita sees pictures first.
   - Goal: No overlap in the top bar in any language, and cut line names can be told apart
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
@@ -372,13 +369,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8417 [P2] {L:track-rework} A stop click keeps the track you moved
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
-- T-8419 [P2] {L:track-rework} {after:T-8370} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
+- T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
 - T-8420 [P3] {L:track-rework} {after:T-8419} {waits:cloud builder A, once its two mends of T-8419 are in} Platforms clicked singly get what picking them together gives
   - Context: Plan: notes/T-8420-plan.md, checked. From T-8379's and T-8419's counts: in 14 of 24 click orders of scene 24 a platform is refused because an earlier crossover is in the way, and scenes 16, 17 and 19 keep one too many
   - Goal: The order platforms are clicked in costs a line no platform and no extra unbuilt crossover
-- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
+- T-8418 [P2] {L:edit-speed} {waits:its plan, being reworked after the check} Making a long line's track one way takes seconds
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
@@ -393,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8370 and T-8414 on master} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8443 [P3] {L:track-rework} {after:T-8370} Direction view shows where trains run back along a track (taking, 2026-12-30, agent t8443)
+- T-8443 [P3] {L:track-rework} Direction view shows where trains run back along a track (taking, 2026-12-30, agent t8443)
   - Context: Hers 12-30, after R121: make the track trains leave on really two way, or mark it differently in the Direction view. The track lead picked marking: two thirds of lines do this, and two way would change directions, platforms and other lines. notes/T-8443-plan.md.
   - Goal: In the Direction view every stretch where trains run against its direction has arrows both ways, in that track's own color
 - T-8439 [P1] {L:loading} The first loading screen is just the big logo
@@ -458,6 +455,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8445 [P2] {L:workflow} An unused test game closes sooner when others wait
   - Context: Seen 12-30: t8433's game (checks/play.mjs) held 3 cores for 30 minutes while it wrote code; three builders and a look waited up to 23 minutes. play.mjs closes a game after 30 unused minutes whatever the queue. cores.py knows who waits.
   - Goal: With somebody waiting for cores, a game unused for 4 minutes closes and says so at the next call
+- T-8448 [P1] {L:workflow} Worktrees get a real review twice a day
+  - Context: Anita 12-30: 'way too many worktrees. i asked you to trim these every 6 hours.' 92 trees, about 25 in use. Then: 'less regularly but more thoroughly and actually think about what we need to keep'. The hourly job skips joint trees and trees that differ from master.
+  - Goal: Twice a day every tree is either kept for a named reason or removed with its unlanded files saved; the hourly job only clears build folders
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
