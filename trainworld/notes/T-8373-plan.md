@@ -40,8 +40,16 @@ No expected result should change; one that does is a stop and a question. `agent
 ## Docs and changelog
 `docs/track-and-service.md` 6.3, "Trains join and leave at the ends": the rule above in one sentence. The boarding paragraph "A day at a time" ("When a line's trains start within that day"): such a line has no such start. No wiki page says it. Changelog, `--fix`: "fixed a line losing all its trains when you moved its last stop and it needed a new crossover".
 
+## After the check (this wins over the steps)
+From `T-8373-check.md` (pass with fixes):
+- **Clear the mark** (`waited[l] = false`) also when the line goes from no pattern to one. The second look in `owed_worked` (`world/history.rs`, `#[cfg(test)]`) saves and restores `waited` beside `eras` and `shifts`, so it sees the same edit. Test: counts set to 0 while waiting, crossover built, last stop moved again, counts raised while waiting: trains enter at the ends.
+- **"A rate above 0 on any day"** looks at `tph`, `rest_tph` with `rest_on`, and the line's own hours on weekdays and weekends, so a weekend-only line counts as running.
+- **Test filter:** the scene is called by `kept_money_is_what_a_whole_rebuild_gives_after_each_edit`; use `agent_cargo.py test kept_tests` (`test t6837` runs nothing). The helper's comment names `docs/track-and-service.md` 6.3.
+- Changelog with `--area track`.
+
 ## Production files
 - `trainworld/sim/src/track/service.rs`
 - `trainworld/sim/src/track/service/eras.rs`
 - `trainworld/sim/src/track/world/load.rs`
 - `trainworld/docs/track-and-service.md`
+- `trainworld/sim/src/track/world/history.rs`
