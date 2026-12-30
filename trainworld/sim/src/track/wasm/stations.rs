@@ -249,7 +249,7 @@ impl TrackApi {
     /// side), plus bits 2-3 (left edge) and 4-5 (right edge) for each laid edge's use (`face_use`: 0 both, 1 board, 2
     /// alight). Empty for stations without a home piece, ports, BRT stations and single-track passing loops.
     pub fn station_faces(&self, node: u32) -> Vec<u8> {
-        self.station_faces_as(node, false)
+        Self::station_faces_as(&self.w.net, node, false)
     }
 
     /// T-5226: whether `node` is a legacy unfaced anchor station whose platforms can be upgraded to take up space.
@@ -1824,9 +1824,8 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    pub(super) fn station_faces_as(&self, node: u32, planned: bool) -> Vec<u8> {
+    pub(super) fn station_faces_as(net: &Network, node: u32, planned: bool) -> Vec<u8> {
         use crate::track::net::{face_use, with_face_use, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
-        let net = &self.w.net;
         if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
             return vec![];
         }

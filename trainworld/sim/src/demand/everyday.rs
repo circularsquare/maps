@@ -523,16 +523,12 @@ struct Period {
     /// Transfers platform to platform, every purpose together (T-176), averaged like the loads.
     xi: XferIndex,
     xfer: Vec<f32>,
-    /// T-1543: the part of the pairs solved (`DemandApi::set_part`), as the commutes' part of the
-    /// origins: the pairs dealt round-robin, the trips and the walking with no rail in the first
-    /// part, so the parts' figures add up to the whole's.
-    part: (u32, u32),
 }
 
 struct Shown {
     sig: String,
     mask: u32,
-    periods: [Option<selection::SelectionPeriod<Arc<Vec<[f32; 2]>>>>; PERIODS],
+    periods: [Option<Arc<Vec<[f32; 2]>>>; PERIODS],
     edge_pair: Arc<Vec<u32>>,
 }
 
@@ -968,16 +964,12 @@ impl EverydayApi {
             }
             let density = self.engine.z.density();
             let park: Vec<(f32, f32, f32)> = (0..self.engine.z.n).map(|j| p.park_parts(&self.engine.z, j)).collect();
-            let (part, parts) = self.engine.part;
             // T-2196: the ferry fans' costs, only while any line is a ferry
             let fan_costs = if ferry.is_empty() { None } else { FanCosts::new(g, p, sk, ferry, &pl, |x| sk.slot[x] != u32::MAX) };
             let fans = fan_costs.as_ref();
             let mut fan_rides = vec![[0f32; 3]; fans.map_or(0, |fc| kinds * fc.np() * fc.np())];
             let mut buf = ChoiceBuf::default();
             for (i, pair) in self.pairs.iter().enumerate() {
-                if parts > 1 && i as u32 % parts != part {
-                    continue;
-                }
                 if pair.kind() as usize != od_kind {
                     if od_used {
                         cols.pack(&mut od, &pl, od_kind);
@@ -1133,13 +1125,13 @@ impl EverydayApi {
         });
         (probability, loads, parts, xfer, walk_lost, rail_d, unr_lost)
     }
-    /// `Period::rows` in period `q`, of `part` (`Period::part`), and every purpose's rail together.
-    fn mode_totals(&self, q: usize, probability: &[[f32; 2]], walk_lost: &[f64], unr_lost: &[f64], part: (u32, u32)) -> (Vec<[f64; 4]>, f64) {
+    /// `Period::rows` in period `q`, and every purpose's rail together.
+    fn mode_totals(&self, q: usize, probability: &[[f32; 2]], walk_lost: &[f64], unr_lost: &[f64]) -> (Vec<[f64; 4]>, f64) {
         let mut rows: Vec<[f64; 4]> = (0..self.totals.len())
             .map(|k| {
-                let share = if part.0 == 0 { (OUTWARD[k][q] + RETURN[k][q]) as f64 } else { 0.0 };
+                let share = (OUTWARD[k][q] + RETURN[k][q]) as f64;
                 let rest = [self.walks[k] * share - walk_lost[k], self.unrs[k] * share - unr_lost.get(k).copied().unwrap_or(0.0)];
-                let [walk, none] = if part.1 > 1 { rest } else { rest.map(|v| v.max(0.0)) };
+                let [walk, none] = rest.map(|v| v.max(0.0));
                 [self.totals[k] * share, 0.0, walk, none]
             })
             .collect();
@@ -1167,7 +1159,7 @@ impl EverydayApi {
             if !Arc::ptr_eq(&h.edge_pair, &self.edge_pair) {
                 bytes += vb(&h.edge_pair);
             }
-            for p in h.periods.iter().flatten().map(|p| &p.probability).filter(|p| Arc::strong_count(p) == 1) {
+            for p in h.periods.iter().flatten().filter(|p| Arc::strong_count(p) == 1) {
                 bytes += vb(p);
             }
             r.add(format!("{at}kept final's views"), bytes);
@@ -1605,10 +1597,8 @@ impl EverydayApi {
         set_crowding(&mut g, &fac);
         let xi = xfer_index(&g);
         let (probability, loads, parts, xfer, walk_lost, rail_d, unr_lost) = self.pass(&g, &p, q, &xi);
-        let part = self.engine.part;
-        let (rows, rail) = self.mode_totals(q, &probability, &walk_lost, &unr_lost, part);
+        let (rows, rail) = self.mode_totals(q, &probability, &walk_lost, &unr_lost);
         self.per[q] = Some(Period {
-            part,
             rail_d,
             walk_lost,
             unr_lost,
@@ -1668,7 +1658,7 @@ impl EverydayApi {
         let probability = src.probability.clone();
         let walk_lost: Vec<f64> = src.walk_lost.iter().zip(&ratio).map(|(w, &r)| w * r as f64).collect();
         let unr_lost: Vec<f64> = src.unr_lost.iter().zip(&ratio).map(|(w, &r)| w * r as f64).collect();
-        let (rows, rail) = self.mode_totals(to, &probability, &walk_lost, &unr_lost, src.part);
+        let (rows, rail) = self.mode_totals(to, &probability, &walk_lost, &unr_lost);
         let k = if src.rail > 0.0 { (rail / src.rail) as f32 } else { 0.0 };
         let parts: Vec<Part> = src.parts.iter().zip(&ratio).map(|(pt, &r)| Part { seg: pt.seg.iter().map(|x| x * r).collect(), rn_board: pt.rn_board.iter().map(|x| x * r).collect(), rn_alight: pt.rn_alight.iter().map(|x| x * r).collect() }).collect();
         let mut loads = src.loads.scaled(k);
@@ -1684,13 +1674,8 @@ impl EverydayApi {
         let xfer = if xi.len == src.xi.len { src.xfer.iter().map(|x| x * k).collect() } else { vec![0.0; xi.len] };
         let mut rail_d = src.rail_d;
         rail_d.scale(k as f64);
-        let part = src.part;
-        self.per[to] = Some(Period { rail_d, walk_lost, unr_lost, net, p, g, loads, parts, probability, round: 0, ms: 0.0, fac, uniform: true, seen: vec![], rows, rail, xi, xfer, part });
+        self.per[to] = Some(Period { rail_d, walk_lost, unr_lost, net, p, g, loads, parts, probability, round: 0, ms: 0.0, fac, uniform: true, seen: vec![], rows, rail, xi, xfer });
         true
-    }
-    /// T-1543: `DemandApi::set_part`, over the pairs.
-    pub fn set_part(&mut self, k: u32, n: u32) {
-        self.engine.set_part(k, n);
     }
     /// `DemandApi::rests` (T-7916).
     pub fn rests(&self, q: usize, total: &[f32]) -> bool {
@@ -1731,7 +1716,7 @@ impl EverydayApi {
                 msa(&mut old.rn_board, &new.rn_board, st.round);
                 msa(&mut old.rn_alight, &new.rn_alight, st.round);
             }
-            (st.rows, st.rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost, st.part);
+            (st.rows, st.rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost);
         }
         st.ms = now_ms() - t;
         self.per[q] = Some(st);
@@ -1808,7 +1793,7 @@ impl EverydayApi {
             }
         }
         // the pairs' shares by where they set out, their sum the entries kept
-        let (_, rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost, st.part);
+        let (_, rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost);
         if rail > 0.0 {
             let f = (st.rail * all / rail) as f32;
             for pr in Arc::make_mut(&mut st.probability).iter_mut() {
@@ -1818,7 +1803,7 @@ impl EverydayApi {
             st.walk_lost.iter_mut().for_each(|v| *v *= f as f64);
             st.unr_lost.iter_mut().for_each(|v| *v *= f as f64);
         }
-        let (rows, rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost, st.part);
+        let (rows, rail) = self.mode_totals(q, &st.probability, &st.walk_lost, &st.unr_lost);
         if st.rail > 0.0 {
             st.rail_d.scale(rail / st.rail);
         }
@@ -1840,8 +1825,7 @@ impl EverydayApi {
                     s.rail,
                     sum(2),
                     s.ms,
-                    // a part's pairs (T-1543): those dealt to it
-                    ((self.pairs.len() as u32 + s.part.1 - 1 - s.part.0) / s.part.1) as f64,
+                    self.pairs.len() as f64,
                     0.0,
                     0.0,
                     0.0,
@@ -1918,7 +1902,7 @@ impl EverydayApi {
             for k in 0..nk {
                 scale_to(&mut wl[k * n2..(k + 1) * n2], st.walk_lost[k]);
                 scale_to(&mut ul[k * n2..(k + 1) * n2], st.unr_lost.get(k).copied().unwrap_or(0.0));
-                let lead = if st.part.0 == 0 { (OUTWARD[k][q] + RETURN[k][q]) as f64 } else { 0.0 };
+                let lead = (OUTWARD[k][q] + RETURN[k][q]) as f64;
                 let o = k * 6 * N_LEN;
                 for x in 0..2 {
                     for b in 0..N_LEN {
@@ -1942,10 +1926,7 @@ impl EverydayApi {
             if mask >> q & 1 == 0 {
                 continue;
             }
-            let Some(st) = self.per.get(q).and_then(|v| v.as_ref()) else { continue };
-            if st.part.0 != 0 {
-                continue;
-            }
+            let Some(Some(_)) = self.per.get(q) else { continue };
             for k in 0..nk {
                 let w = load_factor(day as usize, everyday(k), q) as f64 * (OUTWARD[k][q] + RETURN[k][q]) as f64;
                 for b in 0..N_LEN {
@@ -2056,16 +2037,11 @@ impl EverydayApi {
                     Some(m) => m >> q & 1 == 1,
                     None => periods[q].is_some(),
                 };
-                // T-1543: a part of the pairs counts its pairs' samples, the first part those of none
-                let own = match &periods[q] {
-                    Some(st) if st.part.1 > 1 => if pi == NONE { st.part.0 == 0 } else { pi % st.part.1 == st.part.0 },
-                    _ => true,
-                };
-                if held && own {
+                if held {
                     let (o, r) = (share_out(day, p, q), share_ret(day, p, q));
                     total += w * (o + r);
-                    if let (true, Some(st)) = (pi != NONE, &periods[q]) {
-                        let pr = st.probability[pi as usize];
+                    if let (true, Some(probability)) = (pi != NONE, periods[q]) {
+                        let pr = probability[pi as usize];
                         rail += w * (o * pr[0] + r * pr[1]);
                     }
                 }

@@ -269,6 +269,18 @@ impl Network {
         bus::route_busways(self, &ways(), &r.points, &r.kinds)
     }
 
+    /// Whether `l` is a rail line that runs only after Construct, so it goes where a waiting move puts its track. One that
+    /// waits for its own crossovers alone is built as soon as its stops are done, on the track as it lies.
+    pub(crate) fn rail_line_waits(&self, l: u32) -> bool {
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
+            return false;
+        }
+        // (not `line_broken`: Construct has nothing to build for a broken line on finished track)
+        let back = self.line_back[l as usize].iter().flat_map(|b| &b.path);
+        let unbuilt = |&p: &PathEntry| self.edge_ok(path_edge(p)) && !self.entry_built(p) && !self.is_crossover_single(path_edge(p));
+        self.line_path(l).iter().chain(back).any(unbuilt) || !self.stops_built(l)
+    }
+
     pub fn line_constructed(&self, l: u32) -> bool {
         self.line_constructed_with(l, || self.busways())
     }

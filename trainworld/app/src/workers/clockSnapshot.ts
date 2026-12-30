@@ -4,8 +4,7 @@
 import { isTram } from "../game/trackKinds";
 import { ascendingBy, checkPatches, freshNow, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
-import { packToLngLat } from "../game/coords";
-import type { LineInput, LineStats, LineVia, MovePlanView, RowFigs, StationInput, TrackEdge, TrackNode, WorldView } from "../game/types";
+import type { LineInput, LineStats, LineVia, RowFigs, StationInput, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
 import { lineStatus } from "./clockPatchLines";
 import { ROW_FIGS_STRIDE } from "./infoRows";
@@ -483,25 +482,6 @@ function laidNodes(rows: readonly NodeRow[], ids: NodeStep): Map<number, TrackNo
   return m;
 }
 
-const placedNodes = new WeakMap<TrackNode, TrackNode>();
-/** `nodes` with those a pending move puts elsewhere and nothing is built at in their planned place, the only one they have
- * on the map (their track is drawn there, clockMain.ts `planned`). */
-function nodesAsPlanned(nodes: Map<number, TrackNode>, plan: MovePlanView): Map<number, TrackNode> {
-  let out = nodes;
-  for (const p of plan.nodes.values()) {
-    const n = nodes.get(p.id);
-    if (!n || n.builtPorts > 0 || n.platform > 0) continue;
-    let at = placedNodes.get(n);
-    if (!at || at.x !== p.x || at.y !== p.y) {
-      const [lng, lat] = packToLngLat(p.x, p.y);
-      placedNodes.set(n, at = { ...n, x: p.x, y: p.y, lng, lat });
-    }
-    if (out === nodes) out = new Map(nodes);
-    out.set(p.id, at);
-  }
-  return out;
-}
-
 /** `keep` false (T-4214, the tools' patched world): the views made are not kept for the next state's to reuse. `step`
  * (T-4284): the edge and node ids its rows may differ by from the last kept world's, whose edges, stations and nodes it is
  * then laid on */
@@ -640,7 +620,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     save: { cash: s.cash * 1e6, stations, lines, links: pairsKept(s.links ?? [], "links", keep), ...(s.apart?.length ? { apart: pairsKept(s.apart, "apart", keep) } : {}), ...(s.joins?.length ? { joins: pairsKept(s.joins, "joins", keep) } : {}), ...(s.buildings?.length ? { buildings: buildingsKept(s.buildings, keep) } : {}), ...(s.keeps?.length ? { keeps: keepsKept(s.keeps, keep) } : {}) },
     lineStats,
     edges,
-    nodes: movePlan ? nodesAsPlanned(nodes, movePlan) : nodes,
+    nodes,
     money: {
       builtValue: s.builtCost * 1e6, blueprintCost: s.blueprintCost * 1e6,
     },
@@ -651,18 +631,12 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
   };
 }
 
-/** A step's node ids also get the nodes either world's plan puts elsewhere (`nodesAsPlanned`): their rows don't show it. */
-export function notePlanned(ids: Set<number>, ...worlds: (WorldView | null)[]) {
-  for (const w of worlds) for (const id of w?.movePlan?.nodes.keys() ?? []) ids.add(id);
-}
-
 /** The world kept from state `s`, built on this thread's last kept world `before` with `ids` the edges and nodes the states
  * since may differ by (null: any), its step noted for the readers' diffs (`noteStep`). */
 export function nextWorld(before: WorldView | null, s: ClockState, ids: { edges: Set<number>; nodes: Set<number> } | null): WorldView {
   const next = timed("take.toWorld", () => toWorld(s, true, ids));
   const movedLines = lastEdgeLinesMoved();
   if (ids && movedLines) for (const p of movedLines) ids.edges.add(p);
-  if (ids) notePlanned(ids.nodes, before, next);
   noteStep(before, next, ids && { edges: movedLines ? ids.edges : null, nodes: ids.nodes });
   return next;
 }

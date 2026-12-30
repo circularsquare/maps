@@ -508,8 +508,13 @@ export interface HeldOverlay {
 export interface MovePlanView {
   groupCount: number;
   edges: Map<EdgeId, MovePlanEdge>;
-  nodes: Map<NodeId, MovePlanNode>;
-  anchors: Map<NodeId, MovePlanAnchor>;
+  nodes: Map<NodeId, HeldBox>;
+  anchors: Map<NodeId, HeldBox & MovePlanAnchor>;
+  /** Affected boxes outside the move groups. */
+  stations: Map<NodeId, HeldBox>;
+  lines: Map<number, Float64Array>;
+  /** The rail lines that run only after Construct. */
+  waiting: ReadonlySet<number>;
   /** the rails of every piece the plan changes, its stations' pushes included, by piece (pack metres) */
   rails: Map<EdgeId, PlaneRails>;
 }

@@ -293,7 +293,6 @@ impl DemandApi {
             layout_same: false,
             reusable: false,
             lod: self.lod,
-            part: (0, 1),
             len_base: std::cell::OnceCell::new(),
         }
     }

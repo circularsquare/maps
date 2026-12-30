@@ -188,7 +188,7 @@ pub(super) fn put_at<T: Copy + PartialEq>(v: &mut Vec<T>, l: usize, x: T, none: 
 
 /// How a cluster's worked-out spread (`compute_station_spread`) is stored: its leader (the cluster's first node, `sn`
 /// when empty) holds `pushes`, every other member that stores a spread holds none.
-pub(crate) fn cluster_spread_ops(net: &Network, sn: u32, cluster: &[u32], pushes: Vec<super::net::Push>) -> Vec<Op> {
+fn cluster_spread_ops(net: &Network, sn: u32, cluster: &[u32], pushes: Vec<super::net::Push>) -> Vec<Op> {
     let leader = cluster.first().copied().unwrap_or(sn);
     let mut ops = vec![];
     if net.stored_spread(leader) != pushes.as_slice() {
@@ -592,6 +592,9 @@ impl TrackWorld {
     /// A planned junction becomes real when a piece ending at it is built, or when its own host is edited or cut
     /// elsewhere. Whole-piece records and station positions still refer to the unsplit host, so the op finishes first.
     pub(super) fn apply_host_edit(&mut self, op: Op) -> Result<Op, Issue> {
+        if self.whole_hosts {
+            return self.apply_raw(op);
+        }
         use crate::track::net::{Network, PlatformAt, Where};
         fn visit(net: &Network, op: &Op, nodes: &mut Vec<u32>) {
             let mut include = |e: u32| {

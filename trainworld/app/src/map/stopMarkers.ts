@@ -37,7 +37,8 @@ import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { CHEV_PX_PER_UNIT, headingChevron, setTurnSign } from "./trackTagRows";
-import { slotLines } from "./trackStrokes";
+import { nearestPoint, slotLines } from "./trackStrokes";
+import { plannedRails } from "./movePlan";
 import { edgeOff, hidden, slotHidden } from "./visibility";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
@@ -766,6 +767,21 @@ export class StopMarkers {
       (slot !== undefined && (!node?.slots?.includes(slot) || !edge || !trackBuilt(edge, slot)));
   }
 
+  /** Where station `id` (`n`'s box `i`) stands for the line being edited: a line that waits for Construct has its stops
+   * where a waiting move puts them. `turn`: how far that turns it, radians counter-clockwise from its laid heading. */
+  private placeOf(n: NonNullable<Overlay["renderer"]["net"]>, id: string, i: number) {
+    const boxOf = ({ st, shape, axis }: { st: Float32Array; shape?: Float32Array; axis?: Float32Array }, k: number) => {
+      const at = (a: Float32Array | undefined, j: number) => a?.[j] ?? 0;
+      return { x: st[k * 3], y: st[k * 3 + 1], mx: at(shape, k * 4), my: at(shape, k * 4 + 1), ax: at(axis, k * 2), ay: at(axis, k * 2 + 1) };
+    };
+    const { movePlanStSrc, movePlanStIds } = this.overlay.renderer;
+    const laid = boxOf({ st: n.stations, shape: n.stationShape, axis: n.stationAxis }, i);
+    const j = this.line && world.peek()?.movePlan?.waiting.has(this.line.num) ? movePlanStIds.lastIndexOf(Number(id)) : -1;
+    if (j < 0 || !movePlanStSrc) return { ...laid, moved: false, turn: 0 };
+    const box = boxOf(movePlanStSrc, j);
+    return { ...box, moved: true, turn: Math.atan2(laid.ay, laid.ax) - Math.atan2(box.ay, box.ax) };
+  }
+
   private stationEdge(node?: TrackNode) {
     const piece = node?.anchor ?? node?.slotsOn;
     return piece === undefined ? undefined : this.edgesOf?.by.get(piece);
@@ -790,8 +806,10 @@ export class StopMarkers {
    * (`anchor` / `slotsOn`, `placeSlots`), as its box is spanned (`stationSpans`). */
   private platAnchors(
     n: NonNullable<Overlay["renderer"]["net"]>,
+    id: string,
+    node: TrackNode | undefined,
     e: TrackEdge | undefined,
-    i: number,
+    box: ReturnType<StopMarkers["placeOf"]>,
     plats: readonly Plat[],
     places: PlatformSlots | undefined,
   ): Map<Plat, [number, number]> | undefined {
@@ -799,16 +817,17 @@ export class StopMarkers {
     const pts = n.edgePts.get(e.id);
     if (!pts || pts.length < 6) return undefined;
     const lines = slotLines(pts, e);
-    const at = fractionAlong(pts, n.stations[i * 3], n.stations[i * 3 + 1]);
+    const w = world.peek(), plan = w && plannedRails(w).get(e.id);
+    const { x, y, mx, my, ax, ay } = box, a2 = ax * ax + ay * ay;
+    const at = fractionAlong(pts, x, y);
     // (a node station's box runs from its track end along a way: the buttons sit along its axis at its middle)
-    const mx = n.stationShape?.[i * 4] ?? 0, my = n.stationShape?.[i * 4 + 1] ?? 0;
-    const ax = n.stationAxis?.[i * 2] ?? 0, ay = n.stationAxis?.[i * 2 + 1] ?? 0, a2 = ax * ax + ay * ay;
     const k = a2 > 0 ? (mx * ax + my * ay) / a2 : 0;
     const out = new Map<Plat, [number, number]>();
     for (const p of plats) {
       const slot = places.get(p.place);
       if (p.place === 255 || slot === undefined || slot >= lines.length) continue;
-      const [lx, ly] = pointAlong(lines[slot], at);
+      const rail = plan && (box.moved || this.planned(id, node, e, slot)) && plan.tracks[plan.order[slot]];
+      const [lx, ly] = rail ? nearestPoint(rail, x, y) : pointAlong(lines[slot], at);
       out.set(p, this.overlay.toScreen(lx + ax * k, ly + ay * k));
     }
     return out.size ? out : undefined;
@@ -888,31 +907,32 @@ export class StopMarkers {
       const i = this.index.get(id);
       let m = this.marks.get(id);
       let on = false, x = 0, y = 0;
+      const box = i === undefined ? undefined : this.placeOf(n, id, i);
+      const headingOf = (h: number) => headingOnScreen(this.overlay, n, id, h + (box?.turn ?? 0), this.index);
       // a station with no track gets no marker; its tier stays, for the click on the station as drawn (`isRefused`)
-      if (i !== undefined && tier !== "noTrack" && !this.overlay.renderer.stationHidden(i)) {
+      if (i !== undefined && box && tier !== "noTrack" && !this.overlay.renderer.stationHidden(i) && !(box.moved && hidden.blueprints)) {
         // the platform's middle, as the station is drawn
-        const mx = n.stationShape?.[i * 4] ?? 0, my = n.stationShape?.[i * 4 + 1] ?? 0;
-        [x, y] = this.overlay.toScreen(n.stations[i * 3] + mx, n.stations[i * 3 + 1] + my);
+        [x, y] = this.overlay.toScreen(box.x + box.mx, box.y + box.my);
         on = x > -pad && y > -pad && x < this.overlay.cssW + pad && y < this.overlay.cssH + pad;
       }
       const all = on ? this.buttonsFor(id, tier) : null;
       const plats = all?.length && platsFit(all, this.exact, zoom) ? all : null;
       const ref = plats && (plats.find((p) => p.side === 0) ?? plats[0]);
-      const refDeg = ref && headingOnScreen(this.overlay, n, id, ref.heading, this.index);
-      if (plats && ref && refDeg !== null && i !== undefined) {
+      const refDeg = ref && headingOf(ref.heading);
+      if (plats && ref && refDeg !== null && i !== undefined && box) {
         const axisRad = ((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180;
         const node = w?.nodes.get(Number(id)), places = platformSlots(node);
         const edge = this.stationEdge(node);
-        const anchors = this.platAnchors(n, edge, i, plats, places);
+        const anchors = this.platAnchors(n, id, node, edge, box, plats, places);
         const lengthM = n.stationLength?.[i] ?? 200;
         const lv = this.stations.get(id)?.level ?? 0;
         const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD, anchors, this.stationTracks(id));
         for (let k = 0; k < items.length; k++) {
           const item = items[k];
           const p = plats.find((q) => q.side === item.side && q.place === item.place)!;
-          const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
+          const heading = headingOf(p.heading);
           if (heading === null) continue;
-          const planned = this.planned(id, node, edge, places?.get(p.place));
+          const planned = box.moved || this.planned(id, node, edge, places?.get(p.place));
           if (planned && hidden.blueprints) continue;
           circleItems.push(item);
           circleMeta.set(item.key, { id, p, heading, tier, tint: planned ? " blueprint" : "" });
@@ -940,7 +960,7 @@ export class StopMarkers {
       }
       const stop = isStop(tier);
       const label = stop && this.exact ? stationLabels?.get(id) : undefined;
-      const cls = "stop-mark " + (stop ? "on" : NO_CLICK_TIERS.has(tier) ? "cut" : tier) + (this.planned(id) ? " blueprint" : "")
+      const cls = "stop-mark " + (stop ? "on" : NO_CLICK_TIERS.has(tier) ? "cut" : tier) + (box?.moved || this.planned(id) ? " blueprint" : "")
         + (this.exact ? " tinted" : "") + (label ? " numbered" : "") + (lit.has(id) ? " hot" : "");
       if (m.cls !== cls) {
         m.cls = cls;
@@ -957,7 +977,7 @@ export class StopMarkers {
       m.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       this.setNum(m, label);
       const way = stop ? this.oneWay.get(id) : undefined;
-      const heading = way === undefined ? null : headingOnScreen(this.overlay, n, id, way, this.index);
+      const heading = way === undefined ? null : headingOf(way);
       m.el.style.background = label ? "" : halfFill(heading);
       if (heading === null) {
         if (m.chev) m.chev.style.display = "none";

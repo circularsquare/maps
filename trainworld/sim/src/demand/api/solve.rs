@@ -54,10 +54,9 @@ impl DemandApi {
         } else {
             (0.0, 0.0, Loads::zero(g.n_st, g.n - g.n_st), 0, SubOut::empty(), FareSense::default(), LenOut::zero())
         };
-        let walk0 = if self.part.0 == 0 { walk0 } else { 0.0 };
-        let unr0 = if self.part.0 == 0 { self.unr_all * p.period_share as f64 } else { 0.0 };
+        let unr0 = self.unr_all * p.period_share as f64;
         let unr = unr0 - sub.unr_rail();
-        self.per[q] = Some(Period { net, p, g, avg, rail, rail_d, len, walk: walk0 - rail_walk, unr, trips, round: 0, ms: now_ms() - t0, pairs, sub: Arc::new(sub), fac: no_crowding, uniform: true, seen: vec![], xi, xfer, part: self.part });
+        self.per[q] = Some(Period { net, p, g, avg, rail, rail_d, len, walk: walk0 - rail_walk, unr, trips, round: 0, ms: now_ms() - t0, pairs, sub: Arc::new(sub), fac: no_crowding, uniform: true, seen: vec![], xi, xfer });
         true
     }
 
@@ -88,17 +87,9 @@ impl DemandApi {
         rail_d.scale(k);
         let mut len = src.len.clone();
         len.scale(k, k, k);
-        let est = Period { avg: src.avg.scaled(k as f32), rail: src.rail * k, rail_d, len, walk: src.walk * k, unr: src.unr * k, trips, round: 0, ms: 0.0, pairs: src.pairs, sub: Arc::new(src.sub.scaled(k as f32)), fac: no_crowding, uniform: true, seen: vec![], net, p, g, xi, xfer, part: src.part };
+        let est = Period { avg: src.avg.scaled(k as f32), rail: src.rail * k, rail_d, len, walk: src.walk * k, unr: src.unr * k, trips, round: 0, ms: 0.0, pairs: src.pairs, sub: Arc::new(src.sub.scaled(k as f32)), fac: no_crowding, uniform: true, seen: vec![], net, p, g, xi, xfer };
         self.per[to] = Some(est);
         true
-    }
-
-    /// T-1543: the next `solve`s cover part `k` of `n` of the origins (`kernel::mode_choice`),
-    /// so that copies in `n` workers solve one period together, the page adding their figures up;
-    /// `set_part(0, 1)` all of them again. Such a period is for figures shown before the period is
-    /// solved whole (it is never crowded on), as `estimate`'s.
-    pub fn set_part(&mut self, k: u32, n: u32) {
-        self.part = if n > 1 && k < n { (k, n) } else { (0, 1) };
     }
 
     /// One crowding round for period `q` (a penalty per segment from the averaged loads, then
@@ -250,14 +241,13 @@ impl DemandApi {
     /// subzone pairs, segments over seats at the busiest hour, worst load as a share of crush,
     /// rider-weighted p50 and p90 crowding penalty, (T-1300) the fare sensitivity
     /// (`FareSense`: d, d_km, km) and (T-2214) the trips no way serves (between two land parts,
-    /// not by rail; driving is trips less rail, walking and these). Empty if `q` has no solve. A part of the origins (T-1543) has
-    /// the trips only in its first part and no crowding figures, which would not add up.
+    /// not by rail; driving is trips less rail, walking and these). Empty if `q` has no solve.
     pub fn summary(&self, q: usize) -> Vec<f64> {
         let Some(Some(st)) = self.per.get(q) else { return vec![] };
-        let (_, cs) = if st.part.1 > 1 { (vec![], CrowdStats { segs_over_seats: 0, segs: 0, max_load_of_crush: 0.0, p50: 0.0, p90: 0.0 }) } else { crowd_factors(&st.g, &st.net, &st.avg, &st.p) };
+        let (_, cs) = crowd_factors(&st.g, &st.net, &st.avg, &st.p);
         vec![
             st.round as f64,
-            if st.part.0 == 0 { st.trips } else { 0.0 },
+            st.trips,
             st.rail,
             st.walk,
             st.ms,

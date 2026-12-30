@@ -164,6 +164,19 @@ impl TrackWorld {
         apply(self, ops, inv, t, der)
     }
 
+    /// `read` on the network as `op` would leave it, refused or not and with no built piece cut, then taken back.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn shown_after<T>(&mut self, op: Op, read: impl FnOnce(&mut Network, &super::net::Derived) -> T) -> Result<T, Vec<Issue>> {
+        let flags = self.net.line_broken.clone();
+        self.whole_hosts = true;
+        let tried = self.apply_rerouted_inner(op, true, true, &[], false, None);
+        self.whole_hosts = false;
+        let (inv, _, der, ..) = tried?;
+        let value = read(&mut self.net, &der);
+        self.roll_back([inv], &flags);
+        Ok(value)
+    }
+
     pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, drawn_xos: &[u32], allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
         let watch = !trial || allow_mend;
         let spread_plan = rerouted.then(|| plan_spread_edits(&self.net, &op));
