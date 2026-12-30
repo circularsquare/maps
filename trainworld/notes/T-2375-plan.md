@@ -1,3 +1,5 @@
+**Call made mid-build, 12-30 04:30 (orchestrator, to t2375):** The plan wins over the task's text: URL parameters stay where they are, 44 files for one module is a lot of change for no gain to a player or a reader. Build the plan: the ?debug probes out of main.ts into their own module, loaded only under ?debug, and the ten unused CSS classes gone (check each once more by grep, also names built from pieces). T-8313 waits for main.ts, so nothing beyond that.
+
 VERDICT: simplest
 
 ## Now
