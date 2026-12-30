@@ -736,7 +736,7 @@ impl TrackApi {
 
     /// T-6080 (finding 3): route a single track's picked direction through `oneway::set_way` and `way_conns` so its
     /// ends move onto the double track carrying that way (matching setting One way after laying) and tail-merge singles
-    /// honour the picked direction too.
+    /// honour the picked direction too. An end whose track the player picked stays on it.
     fn finish_single_way(&mut self, op: Op, tracks: u8) -> Op {
         let dir = self.route_laid_ways.first().copied().unwrap_or(0);
         if tracks != 1 || !(1..=3).contains(&dir) || self.route_pieces.is_empty() || self.route_is_crossover {
@@ -752,7 +752,8 @@ impl TrackApi {
                 }
             }
         }
-        let conns = self.way_conns(&extra);
+        let picked: Vec<u32> = self.route_picked.into_iter().flatten().collect();
+        let conns = self.way_conns(&extra, &picked);
         self.w.unsketch(inv);
         extra.extend(conns);
         if extra.is_empty() { op } else { Op::Batch(vec![op, Op::Batch(extra)]) }
