@@ -516,6 +516,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money (taking, 2026-12-29, agent t8390)
   - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
   - Goal: A planned station no line uses costs the page no more than a piece of track
+- T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master
+  - Context: Landing agent 12-29: checks/t4170-one-path fails three cases on plain master, 'nothing drawn at its click': undo of a delete, of a copy and of a new line. Find out whether the check or the game is wrong.
+  - Goal: The one path check passes on master
+- T-8392 [P2] {L:map-look} {waits:its plan} Smaller station size hides station dots sooner when zooming out
+  - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes.
+  - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
