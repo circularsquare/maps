@@ -145,3 +145,10 @@ With no move waiting: nothing. Copying `edge_alive` is one byte per piece, per n
 **Left as on master:** a finished built station that only a waiting move will shift gets blueprint rails but no second box.
 
 VERDICT: simplest
+
+## After the check of the design round (this wins over its steps)
+Check: notes/T-8183-check-L2d.md.
+1. **Step 6 is out**, and `move_pieces` with it: the hover keeps asking `in_move_layout` while a move waits, as built. Waiting moves are rare, it runs once per new target, and a kept set could go stale (the check found one way). The table's hover columns and the test that counts sketches go too. If the edit-work count or the game run shows a hover over 100 ms with a move of 100 pieces waiting, report it.
+2. Step 4: `buildMovePlanDraw` draws a built station's box only when `boxChanges` says the move really changes it; a push that is only taken away leaves no box over a built station that stays as it is.
+3. Files changed already and missing from the list: `trainworld/app/src/workers/clockPost.ts`, `stateRows.ts`, `stateRowsParts.ts`, `trainworld/sim/src/track/wasm/stations.rs`.
+4. A finished built station that only a waiting move will shift stays as on master.
