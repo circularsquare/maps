@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8433 [P2] {L:schematic} Buses still vanish beside a tram in the schematic (taking, 2026-12-30, agent t8433)
   - Context: 8800 on 12-30 (1ff998fca, has T-8421): hongkong-tram-bus-day3, Bus 1 shows from Jackson Rd east and is hidden under Line 1 from there to Bonham Strand; a stub starts from nowhere. With Redraw with buses it shows all the way. Pictures: scratch/looks130/4b-schematic-zoom.png, 4c-redraw-with-buses.png.
   - Goal: In the schematic no bus is hidden under a rail line it runs beside, on any held save with both
-- T-8438 [P3] {L:track-rework} {waits:T-8370 and T-8414 on master} Planned crossovers disappear as soon as no line uses them
+- T-8438 [P3] {L:track-rework} {waits:T-8414, T-8419, T-8420 on master; then a new plan by T-8438-check.md's model} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8443 [P3] {L:track-rework} Direction view shows where trains run back along a track (taking, 2026-12-30, agent t8443)
