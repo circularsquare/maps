@@ -3,7 +3,9 @@
 // or zone found by name, or the world map. In a sandbox, the player can start from a real network (T-731).
 
 import { FindInput } from "./FindInput";
-import type { RefObject } from "preact";
+import { Icon } from "../map/icons";
+import type { ComponentChildren, RefObject } from "preact";
+import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CITIES, cityById, isCity, zonesTouching, ZONE_REACH_M, type City } from "../game/cities";
 import { zoneHolding } from "../game/realms";
@@ -153,8 +155,38 @@ async function realNames(id: string, lang: string): Promise<RealNames | undefine
   return names.stations.length || names.lines.length ? names : undefined;
 }
 
+// Back discards the draft, including any file read or download still in flight.
+export function newGameDraft() {
+  return { mod: signal<ModSettings>(), busy: signal(false), error: signal<string | null>(null) };
+}
+type Draft = ReturnType<typeof newGameDraft>;
+
+export function ModButton({ draft, onFile }: { draft: Draft; onFile?: () => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const loadMod = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    if (!file || draft.busy.peek()) return;
+    input.value = "";
+    onFile?.();
+    draft.busy.value = true;
+    const result = await readMod(file);
+    draft.busy.value = false;
+    if (typeof result === "string") draft.error.value = result;
+    else { draft.mod.value = result; draft.error.value = null; }
+  };
+  const label = t("newGame.loadMod");
+  return <>
+    <input hidden type="file" accept=".json,application/json" ref={picker} onChange={e => void loadMod(e.currentTarget)} />
+    <button class="btn icon" aria-label={label} data-tip={label} disabled={draft.busy.value} onClick={() => picker.current?.click()}><Icon.puzzle /></button>
+  </>;
+}
+
 /** The sheet. `onStart` gets the new game, with its real network downloaded when chosen. */
-export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (spec: NewGameSpec) => void; onBack: () => void; heading?: boolean }) {
+export function NewGameSheet({ onStart, onBack, heading = true, draft, children }: {
+  onStart: (spec: NewGameSpec) => void; onBack: () => void; heading?: boolean;
+  draft: Draft; children?: ComponentChildren;
+}) {
+  const mod = draft.mod.value, busy = draft.busy.value, error = draft.error.value;
   const [mode, setMode] = useState<GameMode>("normal");
   // T-2123: New York is lit to begin with (the first suggestion); Choose on map is the world start
   const [start, setStart] = useState<string | null>(START_CITIES[0]);
@@ -164,8 +196,6 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
   // T-3367: the player's own country (browser time zone), for the running side of a start with no country of its own
   const [home, setHome] = useState("");
   useEffect(() => { void homeCountry().then(setHome); }, []);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   // T-1132: the start from the player's location, the browser asking for it; a refusal or no answer only marks the button
   const [here, setHere] = useState<"idle" | "asking" | "failed">("idle");
   const [located, setLocated] = useState<{ zone: string | null; at: [number, number] } | null>(null);
@@ -194,7 +224,7 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
     setLocated(null);
     setText(id && !network?.country && !START_CITIES.includes(id) ? shown(cityById(id)) : "");
     setCursor(0);
-    setError(null);
+    draft.error.value = null;
   };
   const locate = () => {
     if (located) return pick(null);
@@ -212,30 +242,18 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
       setHere("idle");
     }, () => { window.clearTimeout(timer); fail(); }, { timeout: LOCATE_WAIT_MS });
   };
-  const picker = useRef<HTMLInputElement>(null);
-  const [mod, setMod] = useState<ModSettings>();
-  const loadMod = async (input: HTMLInputElement) => {
-    const file = input.files?.[0];
-    if (!file || busy) return;
-    input.value = "";
-    setBusy(true);
-    const result = await readMod(file);
-    setBusy(false);
-    if (typeof result === "string") setError(result);
-    else { setMod(result); setError(null); }
-  };
   const go = async () => {
     if (busy) return;
     const spec: NewGameSpec = { mode, mod, start: startId ?? undefined };
     if (real) {
       spec.realId = real.id;
       if (real.country) spec.realName = real.name;
-      setBusy(true);
+      draft.busy.value = true;
       try {
         [spec.real, spec.names] = await Promise.all([realNetwork(real.id), realNames(real.id, language.peek())]);
       } catch {
-        setBusy(false);
-        setError(t("newGame.downloadFailed", { city: real.name }));
+        draft.busy.value = false;
+        draft.error.value = t("newGame.downloadFailed", { city: real.name });
         return;
       }
     } else {
@@ -302,24 +320,21 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
           </select>
         </label>
       </div>}
-      <div style={{ overflowWrap: "anywhere" }}>
-        <input hidden type="file" accept=".json,application/json" ref={picker} onChange={e => void loadMod(e.currentTarget)} />
-        <button class="btn text" disabled={busy} onClick={() => picker.current?.click()}>{t("newGame.loadMod")}</button>
-        {mod && <>
-          <button class="btn text" disabled={busy} onClick={() => { setMod(undefined); setError(null); }}>{t("newGame.removeMod")}</button>
-          <div class="callout">
-            <strong>{mod.name}</strong>
-            <div class="small" dir="ltr" style={{ maxHeight: "16vh", overflowY: "auto" }}>
-              {modEntries(mod).map(entry => <div>{entry}</div>)}
-            </div>
-            {t("newGame.modWarning")}
+      {mod && <div style={{ overflowWrap: "anywhere" }}>
+        <button class="btn text" disabled={busy} onClick={() => { draft.mod.value = undefined; draft.error.value = null; }}>{t("newGame.removeMod")}</button>
+        <div class="callout">
+          <strong>{mod.name}</strong>
+          <div class="small" dir="ltr" style={{ maxHeight: "16vh", overflowY: "auto" }}>
+            {modEntries(mod).map(entry => <div>{entry}</div>)}
           </div>
-        </>}
-      </div>
+          {t("newGame.modWarning")}
+        </div>
+      </div>}
       {error && <p class="callout bad">{error}</p>}
       <div class="pane-foot new-game-foot">
         <button class="btn text start-new new-game-start" disabled={busy} onClick={() => void go()}>{name ? t("newGame.startInCity", { city: name }) : t("newGame.start")}</button>
-        <button class="btn text" onClick={onBack}>{t("newGame.back")}</button>
+        <button class="btn text new-game-back" onClick={onBack}>{t("newGame.back")}</button>
+        {children}
       </div>
     </div>
   );

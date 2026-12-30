@@ -36,7 +36,7 @@ import { refreshMyShares } from "../game/community";
 import { slotCopyTip } from "../game/lineageTip";
 import { Money } from "./MoneyText";
 import { gameSeconds, playedText } from "../game/gameTime";
-import { NewGameSheet } from "./NewGame";
+import { ModButton, newGameDraft, NewGameSheet } from "./NewGame";
 import { t, tDate, tList } from "../i18n";
 import { tipKeys } from "./tip";
 import { openFailText } from "../game/openFailures";
@@ -451,6 +451,14 @@ function ActiveMods() {
   </div>;
 }
 
+function NewGame({ onBack }: { onBack: () => void }) {
+  const [draft] = useState(newGameDraft);
+  return <NewGameSheet heading={false} draft={draft} onBack={onBack}
+    onStart={(game) => { endSaveRun(); newGame(game, "", startAtPicked()); savesOpen.value = false; }}>
+    <ModButton draft={draft} />
+  </NewGameSheet>;
+}
+
 function Saves({ onNewGame }: { onNewGame: () => void }) {
   const [rename, setRename] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -674,7 +682,7 @@ export function SavesPanel() {
   return (
     <Modal open={open} onClose={() => { endSaveRun(); savesOpen.value = false; }} title={copyMode ? t("copyPanel.title") : sheet ? t("savesPanel.newGame") : t("savesPanel.title")} head={sheet || copyMode ? null : <><CommunityButton /><HeadMark /></>}>
       {copyMode ? <CopyTo /> : sheet
-        ? <NewGameSheet heading={false} onBack={() => setSheet(false)} onStart={(game) => { endSaveRun(); newGame(game, "", startAtPicked()); savesOpen.value = false; }} />
+        ? <NewGame onBack={() => setSheet(false)} />
         : <Saves onNewGame={() => { endSaveRun(); setSheet(true); }} />}
     </Modal>
   );

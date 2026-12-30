@@ -426,7 +426,8 @@ then removed from the address bar; other URL parameters are untouched.
 - **Modded games** (`game/modded.ts`): a game played in a page that is not the published game is marked
   modded in its save (`modded`: the reasons, never removed) and never ranks: the page sends the server's latch once
   (`{mode: "sandbox", modded: true}`, even with no figures sent before, so an older build can't list it either).
-  **Load a mod** in New game previews a local [settings file](modding.md). Starting marks just that game
+  **Load a mod** (the puzzle piece beside Settings on the main menu or after Back in a running game's New game sheet)
+  opens New game with a preview of a local [settings file](modding.md). Starting marks just that game
   and its copies. The active card in Saved games lists the reasons, including in a sandbox.
   The page itself is marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
   game it plays after, the open one and any loaded or started), when the page is served from a site other than

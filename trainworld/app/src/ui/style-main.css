@@ -254,7 +254,7 @@ body:has(.guide.open) .install-banner { display: none; }
 .start-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 .start-link:hover, .start-link:focus-visible { color: var(--text); }
 .start-foot .purpose-filter select { font-size: 12px; }
-.start-foot .start-gear { margin-left: -10px; justify-content: center; }
+.start-foot-icons { margin-inline-start: -10px; gap: 6px; }
 .start-gear.on { border-color: var(--accent); color: var(--accent); }
 /* the gear's settings, a small panel over the line */
 .start-settings { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; width: max-content; max-width: calc(var(--win-w) - 24px); box-sizing: border-box;
@@ -367,7 +367,8 @@ section + section > .changelog-head { margin-top: 16px; }
 .new-game-hits li.on, .new-game-hits li:hover { background: var(--tint); }
 /* T-1215: Start bigger and centred, Back to its left */
 .new-game-foot { margin-top: 4px; display: grid; grid-template-columns: 1fr auto 1fr; }
-.new-game-foot > :not(.new-game-start) { grid-column: 1; grid-row: 1; justify-self: start; }
+.new-game-foot > .new-game-back { grid-column: 1; grid-row: 1; justify-self: start; }
+.new-game-foot > .icon { grid-column: 3; grid-row: 1; justify-self: end; }
 .new-game-start { grid-column: 2; grid-row: 1; height: 36px; padding: 0 28px; font-weight: 700; background: var(--tint); }
 .save-sandbox { margin-left: 6px; padding: 0 5px; border: 1px solid var(--rule); font-weight: 400; color: var(--muted); }
 /* T-988: a game only on the account (cloud) or only in this browser (crossed cloud), after its name */

@@ -18,7 +18,7 @@ import { CHOICE_PARAMS, type GameChoice } from "../workers/clockClient";
 import { groupHeads, groupVersions, type Copy, type GameGroup } from "../workers/versions";
 import { download, endSaveRun, loadingSave, prepareOpen, runSave, saveRun, SaveSays, topNotice, type Source } from "./saveRun";
 import { blockKeysOutside } from "../game/keys";
-import { NewGameSheet } from "./NewGame";
+import { ModButton, newGameDraft, NewGameSheet } from "./NewGame";
 import { newGameEnd, setStartAt } from "./locate";
 import { StartLogo } from "./StartLogo";
 import { AboutLink } from "./Credits";
@@ -121,7 +121,7 @@ function StartSettings() {
 
 /** T-3630: the menu's foot, on the menu and the new game sheet alike: the build, About, Submit feedback (one click,
  * in words), the language and a gear for the settings that matter before a game loads. */
-function StartFoot({ update }: { update: ComponentChildren }) {
+function StartFoot({ update, draft, openSheet }: { update: ComponentChildren; draft: ReturnType<typeof newGameDraft>; openSheet: () => void }) {
   const [open, setOpen] = useState(false);
   const foot = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -150,8 +150,11 @@ function StartFoot({ update }: { update: ComponentChildren }) {
         <AboutLink class="start-link" />
         <FeedbackOpen class="start-link" />
         <LanguageSelect class="start-lang" />
-        <button class={"btn icon start-gear" + (open ? " on" : "")} data-tip={t("dock.settings")} aria-label={t("dock.settings")} aria-expanded={open}
-          onClick={() => setOpen(!open)}><Icon.gear /></button>
+        <div class="start-foot-icons">
+          <button class={"btn icon start-gear" + (open ? " on" : "")} data-tip={t("dock.settings")} aria-label={t("dock.settings")} aria-expanded={open}
+            onClick={() => setOpen(!open)}><Icon.gear /></button>
+          <ModButton draft={draft} onFile={() => { setOpen(false); openSheet(); }} />
+        </div>
       </div>
     </div>
   </div>;
@@ -180,6 +183,8 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   // T-1441: a first visit, with no saved game to pick, opens on the new game sheet
   const [sheet, setSheet] = useState(!hadAny);
   const manualSheet = useRef(false);
+  const openSheet = () => { endSaveRun(); manualSheet.current = true; setSheet(true); };
+  const [draft, setDraft] = useState(newGameDraft);
   useEffect(() => { if (!sheet && !failureScreenUp.peek()) first.current?.focus(); }, [sheet]);
   // T-988: the slots again once the account has settled them (downloads, deletions, forks)
   const [listed, setListed] = useState(initial);
@@ -235,11 +240,11 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
     {sheet ? <div class="start-box new-game-box">
       <BetaBar />
       <div class="start-titlebar"><h1 id="start-title" class="big">{t("startMenu.newGame")}</h1><div class="start-top"><AccountButton kind="start" /></div></div>
-      <NewGameSheet heading={false} onBack={() => setSheet(false)} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
+      <NewGameSheet heading={false} draft={draft} onBack={() => { setDraft(newGameDraft()); setSheet(false); }} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
     </div> : <div class="start-box">
       <BetaBar />
       <div class="save-files">
-        <button ref={first} class="btn start-new" onClick={() => { endSaveRun(); manualSheet.current = true; setSheet(true); }}>{t("startMenu.newGame")}</button>
+        <button ref={first} class="btn start-new" onClick={openSheet}>{t("startMenu.newGame")}</button>
         <button class="btn start-file" disabled={loadingSave("file")} onClick={load}>{t("startMenu.loadFile")}</button>
         <div class="start-top"><AccountButton kind="start" /><CommunityButton start /></div>
       </div>
@@ -306,7 +311,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
       </>}
     </div>}
     {/* T-6310: the update row on the new game sheet too, where a first visit lands (a beta player new to this browser) */}
-    <StartFoot update={<UpdateRow onChangelog={() => setChangelog(true)} />} />
+    <StartFoot draft={draft} openSheet={openSheet} update={<UpdateRow onChangelog={() => setChangelog(true)} />} />
     <Changelog open={changelog} onClose={() => setChangelog(false)} />
   </div>;
 }
