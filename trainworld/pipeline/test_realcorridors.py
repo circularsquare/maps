@@ -29,6 +29,21 @@ def metro_runs(graph, hops):
 
 
 class HighSpeedTests(unittest.TestCase):
+    def test_long_main_line_bend_must_follow_any_mapped_shape(self):
+        from realcorridors import route_hops
+
+        def routed(height, flags=0, shape=None):
+            graph = _fake_graph([([(0, 0), (5000, height), (10000, 0)], 0, 1, 0, flags)])
+            geo = [{"nodes": [[0, 0], [10000, 0]], "hops": [shape]}]
+            hops, _ = route_hops(graph, {"lines": [{"kind": "commuter", "tph": [1]}]}, geo)
+            return "legs" in hops[0][0]
+
+        self.assertTrue(routed(10000))
+        self.assertTrue(routed(10000, shape=[[5000, 10000]]))
+        self.assertFalse(routed(10000, flags=8))
+        self.assertFalse(routed(10000, shape=[[5000, 5000]]))
+        self.assertFalse(routed(15000))
+
     def test_parallel_main_line_has_its_own_corridor(self):
         """docs/architecture.md "Real networks"."""
         from realcorridors import line_class

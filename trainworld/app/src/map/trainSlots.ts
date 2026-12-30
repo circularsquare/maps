@@ -30,10 +30,6 @@ export interface SlotLayout {
   packed: boolean;
 }
 
-/** `?slotRoom=tiny` (checks): the tables keep 8 texels of room past a fresh layout, so a small game's edits lay out afresh */
-export const trainRoom = { tiny: false };
-if (typeof location !== "undefined" && new URLSearchParams(location.search).get("slotRoom") === "tiny") trainRoom.tiny = true;
-
 /** The room a line's phase tables keep in their slot: a stop more or less changes their length on most edits. */
 export const PHASE_ROOM = 1 / 8;
 
@@ -118,7 +114,7 @@ function afresh(rows: readonly number[], width: number, room: number): SlotLayou
     most = Math.max(most, s);
   }
   // (an eighth, and room for the largest line to move past the last: on her Asia save one holds a fifth of the phases)
-  const cap = end + (trainRoom.tiny ? 8 : Math.max(4 * width, end >> 3, most + (most >> 3)));
+  const cap = end + Math.max(4 * width, end >> 3, most + (most >> 3));
   return { at, size, first, count, free: [], end, cap, base: ++bases, packed };
 }
 
@@ -204,9 +200,6 @@ export interface SlotNames {
   /** T-4314: when the table is keyed per row (`SlotSrc.rowMap`), the map `keys` changed from */
   fromRowMap?: ReadonlyMap<number, Float32Array>;
 }
-
-/** `?trainNames=drop` (checks): each list drops its first key, which `?patch=check` must find drawn wrong */
-export const trainNamesTest = { drop: typeof location !== "undefined" && new URLSearchParams(location.search).get("trainNames") === "drop" };
 
 /** A train table's values: its sources, in packed sample (or point, or phase) order, `per` numbers a texel each. */
 export interface SlotSrc {

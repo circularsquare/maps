@@ -643,6 +643,8 @@ export function setRowAuto(id: LineId, on: boolean) {
  * says what runs), its whole trains per row on weekends and the headways stepped to. */
 export interface WeekendRows { share: number; custom: boolean; counts: number[]; headways?: number[] }
 
+export const weekendCountsOf = (st: LineStats) => st.rows.weekend.slice(2, 2 + st.periods);
+
 /** A line's weekends as they show, per row; null without figures. A count line following its weekdays at a percent
  * follows a weekday count still on its way too. */
 export function rowWeekendShown(id: LineId): WeekendRows | null {
@@ -651,7 +653,7 @@ export function rowWeekendShown(id: LineId): WeekendRows | null {
   const p = pendingRowWeekend.value.get(id);
   if (p && p.counts.length === st.periods) return p;
   const n = st.periods, x = st.rows.weekend, wk = rowTrainsShown(id) ?? st.rows.trains;
-  const share = x[0] ?? 100, custom = x[1] === 1, counts = x.slice(2, 2 + n), hw = x.slice(2 + n, 2 + 2 * n);
+  const share = x[0] ?? 100, custom = x[1] === 1, counts = weekendCountsOf(st), hw = x.slice(2 + n, 2 + 2 * n);
   if (custom || st.rows.auto || !pendingRowTrains.value.has(id)) return { share, custom, counts, headways: hw.some(Boolean) ? hw : undefined };
   return { share, custom, counts: wk.map((k) => weekendCount(k, share)) };
 }

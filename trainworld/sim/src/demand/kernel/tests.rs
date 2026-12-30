@@ -881,13 +881,13 @@ fn a_lines_own_multiplier_scales_the_base_by_the_largest_on_the_trip() {
     let fones = vec![1.0; fg0.rn_ride.len()];
     set_crowding(&mut fg0, &fones);
     let fsk0 = skims(&fg0, &p);
-    let fc0 = FanCosts::new(&fg0, &p, &fsk0, &[true, false], &Places::all(4), |_| true).unwrap();
+    let fc0 = FanCosts::new(&fg0, &p, &fsk0, &[LineKind::Ferry, LineKind::Train], &Places::all(4), |_| true).unwrap();
     let mut fg = build_graph(&ferry_net, &p);
     fg.st_base_at = vec![19.9, 1.0, 1.0, 1.0].into();
     fg.base_min = base;
     set_crowding(&mut fg, &fones);
     let fsk = skims(&fg, &p);
-    let fc = FanCosts::new(&fg, &p, &fsk, &[true, false], &Places::all(4), |_| true).unwrap();
+    let fc = FanCosts::new(&fg, &p, &fsk, &[LineKind::Ferry, LineKind::Train], &Places::all(4), |_| true).unwrap();
     let want_delta = base * (0.5 * (19.9 + 1.0) - 1.0);
     for (a, b) in [(0usize, 1usize), (0, 2), (2, 0)] {
         assert_ne!(fc.via[a * 4 + b], NO_FAN, "ferry fan should use ferry for {a}->{b}");
@@ -949,7 +949,7 @@ fn a_circle_rides_the_short_way_through_its_first_stop() {
         assert!(near(routes[0].1[0].fare, p.fare_w));
     }
     let ports = Places::of(&[true; 6]);
-    let fans = FanCosts::new(&discount, &p, &discounted, &[true], &ports, |_| true).expect("ferry loop");
+    let fans = FanCosts::new(&discount, &p, &discounted, &[LineKind::Ferry], &ports, |_| true).expect("ferry loop");
     assert_eq!(fans.ride[5 * 6], (5, 6));
     assert_eq!(fans.stop_fare[5 * 6], 0.);
     assert!(near(loads.seg[6], 100.0 * k), "riders stay aboard through 0 on run 0: {}", loads.seg[6]);

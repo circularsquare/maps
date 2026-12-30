@@ -16,6 +16,13 @@ def zones(city_people=2.83e6, other_people=1.05e6):
             "rse": {"name": "Rosenheim", "people": other_people, "origin": (12.059, 47.85), "ll": box(11.7, 47.4, 13.1, 48.6)}}
 
 
+class HubShares(unittest.TestCase):
+    def test_city_share_overrides_hub_estimate(self):
+        changi = {"ident": "WSSS"}
+        self.assertEqual(ea.od_share_of(changi, {}), (0.65, "hub table"))
+        self.assertEqual(ea.od_share_of(changi, {"od_share": {"WSSS": 0.8}}), (0.8, "config"))
+
+
 class AirportMisfits(unittest.TestCase):
     def test_airport_in_a_smaller_neighbour_is_listed(self):
         got = wp.airport_misfits([MUC], zones())

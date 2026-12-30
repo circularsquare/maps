@@ -283,12 +283,6 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
 export type DayResult = Pick<Extract<FromDemand, { kind: "result" }>, "summary" | "citySummary" | "cityParts" | "intercitySummary" | "intercityParts" | "corridorKey" | "corridorShares" | "corridorRail" | "everydayPlaces" | "seg" | "board" | "alight" | "arrive" | "loadOfCrush" | "fareX" | "baseX" | "xferIn" | "parts" | "fareSense"> & { corridorDay?: [number, number] };
 type PeriodResult = Extract<FromDemand, { kind: "result" }>;
 /**
- * T-1543: one period's result from its parts (`result.part`, one from each solving worker, a part
- * of its origins each): every figure added up, the market's taken from the part that holds it, and
- * the local fare sensitivity's reach worked out again from the added sums (`fareRaw`). The round,
- * the cluster and the version are the first part's; the times the longest part's.
- */
-/**
  * T-3373 B: parts from workers holding different populations can carry different purpose blocks (each worker's
  * own everyday kinds; the longer trips only from the market's holder). Each part laid out on the keys of them all,
  * as one worker holding every population gives them: the purposes a prefix of the commutes and `EVERYDAY_KEYS`,

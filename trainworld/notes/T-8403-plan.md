@@ -1,3 +1,5 @@
+**Call made mid-build, 12-30 04:07 (orchestrator, to t8403):** Your reading is right and your way is the plan now: keep the numeric cash widths as they are, language ones too; size the Sandbox word by itself (its own width by its text, no reserved number width); give the mode split a minimum that holds its bar and its percentage, so it gives way before the city's name does and nothing overlaps. Then the pictures: top bar in Japanese, German and English, sandbox and with cash, at 1400 and 1024 px wide, before and after; and the line list with cut names told apart as pictures only (Fukuoka, JR Kagoshima Main Line's two parts), with the cheapest idea first: cut in the middle so the end of the name stays. Typecheck, gates. Report 'Code written'.
+
 VERDICT: simplest
 
 ## Now

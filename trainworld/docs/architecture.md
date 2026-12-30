@@ -868,7 +868,7 @@ matching JavaScript. A changed asset hash is reported and ambiguous matches are 
   worker's first message is `booted` (its script and imports have loaded); until then `ClockClient`
   holds every message, init first, with its transfers unsent, so a worker whose script did not come is
   started again with all of them; a second failure is the failure screen's "The
-  train simulation could not start" [`startAgain`]. The focus pool's workers are not
+  train simulation could not start" [`startAgain`]. The focus pool's worker is not
   retried (a failed focus pool falls back to the main pool).
 
 #### WASM memory
@@ -898,8 +898,7 @@ matching JavaScript. A changed asset hash is reported and ambiguous matches are 
   holds nothing solved, so that solve is the whole game's: such a
   restart waits until the pool is short of memory, the workers' WASM with the rest of the page (guessed
   from their needs, not their WASM) past 95% of the budget below, or the pool grows, and then until the
-  player is away: the tab hidden (at once), or no click, key or pan for 3 minutes (`game/playerAway.ts`,
-  `?awayMs=N` for checks). It waits 10 minutes at most, and not at all with the page past 100% of its budget or on a
+  player is away: the tab hidden (at once), or no click, key or pan for 3 minutes (`game/playerAway.ts`). It waits 10 minutes at most, and not at all with the page past 100% of its budget or on a
   device of one solving worker and a budget under 4 GB.
 - During loading, Auto
   drops solving workers while the page outside the workers' WASM (at least 0.6 GB, and as
@@ -1516,10 +1515,6 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
     game's copy and opened as a new version of the game through Open a file's path, the origin
     passed with it (`filePending`); the route names a
     backup by place, so the page checks its `X-Rev`.
-  - **Signing out with Remove** marks the account in sessionStorage (`trainworld.signout-remove`),
-    goes to the start menu if a game is open, and there settles, deletes every slot of the account
-    not changed since its last sync (never from the account; its score entry is forgotten here so
-    its figures stay), then signs out (`removeOnStart`).
   - A page whose `/noritetsu/config` did not answer asks again on `online` and every 2 minutes.
   - `?new=1` syncs nothing; localhost syncs only with `?acct=local` or
     `?acct=live` given once. `checks/t988-cloud.mjs` runs it against a local server.

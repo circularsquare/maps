@@ -644,8 +644,6 @@ export class DemandClientSolve {
     }
     const got = s.got;
     if (msg.part) {
-      // T-1543: a part of a period's origins: the period goes on once every part is in, added up,
-      // unless its worker's own result came first
       s.memBytes[i] = msg.memBytes;
       // (T-3373 B stage 6: a local result's parts and an edit's step's apart from the cluster's whole ones)
       const ckey = msg.cluster ? (msg.cluster.local ? "local:" : "") + msg.cluster.cities.join(",") : "";
@@ -672,7 +670,6 @@ export class DemandClientSolve {
       let e = m.get(key);
       if (!e) m.set(key, (e = { byRound: emptyRounds(ROUNDS), published: -1 }));
       const res = e.byRound[round];
-      // (T-1543: a worker's own result after the parts were shown changes nothing shown)
       if (!res || round <= e.published) return;
       res[msg.period] = msg;
       if (!res.every(Boolean)) {
@@ -696,7 +693,6 @@ export class DemandClientSolve {
       return;
     }
     const results = got.byRound[msg.summary[0]];
-    // (T-1543: a worker's own result after the parts were shown changes nothing shown)
     if (!results || msg.summary[0] <= s.published) return;
     results[msg.period] = msg;
     (s.periodMs[msg.period] ??= [])[msg.summary[0]] = msg.ms;

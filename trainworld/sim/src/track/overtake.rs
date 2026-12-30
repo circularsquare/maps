@@ -32,9 +32,8 @@ const HEADWAY_MAX_S: f64 = 4.0 * 3600.0;
 /// slower run's whole stretch and two headways each side, as all did before: near it a queue clears slowly or never, and
 /// the outcome depends on how many trains come first.
 const CROWDED: f64 = 0.9;
-/// Results kept per plan, by the two lines' rates: room for a settle's last rates on weekdays and on weekends,
-/// the weekend service sharing the weekdays' plans (T-4431).
-const MEMO: usize = 16;
+/// Keeping 64 rate pairs avoids repeat sweeps across edits for about 2.5 MB more than 16 on player-big (T-8210).
+const MEMO: usize = 64;
 
 /// A place along a stretch where either run stops, or its end.
 #[derive(Clone, Copy, Debug, PartialEq)]

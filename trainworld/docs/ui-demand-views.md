@@ -375,8 +375,7 @@ riders counters keep their own smoothing (Live feel).
   covering it runs), then the time left as the loading card words it ("About 2 min left", counted
   down each second; the top bar's load's for its zones, the running whole solve's for a zone it holds
   up, none for a zone's own download). When no step of any load has come for 90 s (a pack's bytes or
-  opening, a demand worker's result or report, never a query's answer; `game/loading.ts` `STALL_MS`,
-  `?stallMs=N`), "No progress for 1 min" in whole minutes takes the time left's place. At most 3 bars show at once: the zone in view, then the
+  opening, a demand worker's result or report, never a query's answer; `game/loading.ts` `STALL_MS`), "No progress for 1 min" in whole minutes takes the time left's place. At most 3 bars show at once: the zone in view, then the
   loading zones whose centres are nearest the map's centre, chosen again when the map stops moving [T-939]. A loading zone has no bubble in the zoomed-out overview, and the city inspector says "Calculating
   demand." for it [T-421]. The grey and bar go in one step when the figures arrive. A
   zone re-solving after an edit keeps its figures and is not grey. The bars hide while the startup

@@ -127,6 +127,16 @@ networks"). The rail lines alone make the graph, so a network's rail layout is t
   degrees between the stations (within 2 pitches, a ferry 4, corners rounded at 2 pitches), and posted back. Nothing is
   laid out again, and a change to the buses alone asks for this only. The names were placed without them, so a thin line
   can pass under a name.
+- **Buses beside rail** (T-5987). After fitting and adding stubs, a whole straight bus run moves sideways until its
+  stop dots clear the rail casing. Each straight rail segment uses its nearest 45 degree direction and its midpoint,
+  as for rail spacing. Touching clearance strips count as one bundle. The parallel overlap must exceed
+  both one pitch and the sideways move. Through turns and short jogs of up to one pitch, keep one side until a U-turn.
+  Choose the smaller total move. Within half a pitch, prefer the side the bus comes from and leaves towards, then
+  the right going from the west end (south end for a north-south stretch). Adjacent runs meet at their new intersection,
+  including the last and first runs of a loop. A U-turn joins the two shifted ends even when they are on opposite sides.
+  When a jog shrinks to zero, its neighbours continuing in the same direction count as one straight run.
+  Leave a stretch alone if a run would fold back or need more than six pitches. Inside bends use the rail radius
+  (six strokes). A stop clear of its station pill gets its own dot. Buses on the same street can still cover each other.
 - **A ferry over the drawn water** (T-3824; Anita, 2026-11-20: "draw ferries after drawing water so that their ports
   actually line up closer to the coastline"): with the water on, the drawn sea, bands and fillets are put on a grid
   (half a pitch, coarser for a long route) within 12 pitches of the ferry's carried route. Each port that is no station

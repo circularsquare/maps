@@ -410,7 +410,7 @@ impl TrackApi {
 pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> (Op, Option<Issue>) {
     if !d.exact && !d.stops.is_empty() && (d.circuit.runs()[0].is_empty() || d.circuit.runs()[0].len() != d.stops.len() || d.circuit.runs()[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
         use crate::track::runs::PathHint;
-        let hint = if d.path.is_empty() { PathHint::Search(crate::track::net::View::Planned.into()) } else { PathHint::Run0(&d.path, None) };
+        let hint = if d.path.is_empty() { PathHint::Search(crate::track::net::View::Planned.with_pick(d.pick)) } else { PathHint::Run0(&d.path, None) };
         d.circuit.set_runs(&w.net, crate::track::runs::autofill(&w.net, d.circuit.runs(), &d.stops, d.one_way, hint));
         d.back = None;
     }

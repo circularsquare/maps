@@ -27,7 +27,7 @@ const walkOwnEnd = new Float64Array([100, 0, 110, -1, 120, -2]);
 const walkOtherStart = new Float64Array([-20, 6, -10, 5, 0, 4]);
 const walkOtherEnd = new Float64Array([100, 4, 110, 5, 120, 6]);
 const waySamplesWorld = new Float64Array([0, 0, 50, 0, 100, 0, 200, 0, 300, 0]);
-const wayTable = new Float32Array([0, 3, 100, 50, 3, 2, 100, 100]);
+const wayTable = new Float32Array([0, 3, 100, 50, 3, 2, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0]);
 const wayTail = new Float32Array((2 * WAY_HDR + 6 * WAY_ENTRY + 18) * 2);
 let cur = 2 * WAY_HDR;
 cur = rowWays(
@@ -203,7 +203,7 @@ checked++;
   const railY = -sideM * kM;
   const sSamples = new Float32Array([0, 0, 50 * kM, 0, 100 * kM, 0]);
   const sSide = new Float32Array([sideM, sideM, sideM]);
-  const sTable = new Float32Array([0, 3, 100, 50]);
+  const sTable = new Float32Array([0, 3, 100, 50, 0, 0, 0, 0]);
   const sTail = new Float32Array((WAY_HDR + WAY_ENTRY + 3) * 2);
   const walkWorld = new Float64Array([100 * kM, railY, 110 * kM, railY, 120 * kM, railY]);
   rowWays(

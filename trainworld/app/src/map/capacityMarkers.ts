@@ -17,6 +17,7 @@ import { PERIOD_CODE } from "../game/periods";
 import type { Selection, WorldView } from "../game/types";
 import { selection, tool } from "../game/ui";
 import { hoverAt } from "./demandHover";
+import { hoverOnly } from "./pick";
 import { hoverHeld } from "../game/blurHold";
 import { nearestNode } from "./snapIndex";
 import type { Overlay } from "./overlay";
@@ -188,7 +189,7 @@ export class CapacityMarkers {
       };
       const hover = (e: MouseEvent) => {
         const [x, y] = point(e);
-        if (hoverAt(this.map, x, y)) this.tip.style.display = "none";
+        if (hoverOnly(() => hoverAt(this.map, x, y), e)) this.tip.style.display = "none";
         else tipBeside(this.tip, el, this.container, capacityTip(m, level, vehicle), "below");
       };
       el.onmouseenter = hover;

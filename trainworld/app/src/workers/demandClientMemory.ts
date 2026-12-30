@@ -111,7 +111,6 @@ export class DemandClientMemory {
   refreshing = false;
   /** T-3313: the last worker panic or replacement, for a feedback report */
   lastTrouble = "";
-  private stallSent = false;
 
   constructor(private readonly h: DemandClient) {}
 
@@ -161,11 +160,6 @@ export class DemandClientMemory {
     const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.h.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), maxMemory: demandMaxMemory(i === n), attractionsFollow: true };
     w.postMessage(msg);
     postAttractions(w);
-    // T-3781, dev server only: `?debugStall=i` has worker i's first solve wait forever (a replacement does not)
-    if (import.meta.env.DEV && Number(new URLSearchParams(location.search).get("debugStall") ?? -1) === i && !this.stallSent) {
-      this.stallSent = true;
-      w.postMessage({ kind: "debugPanic", when: "stall" } satisfies ToDemand);
-    }
     return w;
   }
 

@@ -19,8 +19,6 @@ const GRID_WAIT_MS = 1500;
 const BLOCK_MARGIN_M = 500;
 /** terrain PNGs kept per tile the map keeps (Settings' Map tile cache; each is wanted by its 8 neighbours) */
 const BYTES_PER_TILE = 5;
-/** `?rawdem=1`: the tiles as they come, for comparing */
-const RAW = new URLSearchParams(location.search).has("rawdem");
 /** tiles drawn flattened, and as they came (by reason), for checks */
 export const demFlatStats = { flattened: 0, lowZoom: 0, noZone: 0, noGrid: 0, noFlat: 0, failed: 0 };
 (globalThis as { twDemFlat?: typeof demFlatStats }).twDemFlat = demFlatStats;
@@ -117,7 +115,7 @@ function post(m: DemFlatIn): Promise<DemFlatOut> {
  * taken out. `view`: whether the clock worker is loading the terrain blocks in view. */
 export async function flattenDem(url: (z: number, x: number, y: number) => string, z: number, x: number, y: number,
   own: ArrayBuffer, signal: AbortSignal, view: boolean): Promise<ArrayBuffer | ImageBitmap> {
-  if (z < FLAT_MIN_Z || RAW) return demFlatStats.lowZoom++, own;
+  if (z < FLAT_MIN_Z) return demFlatStats.lowZoom++, own;
   const [w, s, e, nn] = tileBox(z, x, y);
   // a block with no file is open sea, with no flat ground to draw and nothing to wait for
   const keys = blocksTouching(w, s, e, nn, BLOCK_MARGIN_M).filter(blockListed);

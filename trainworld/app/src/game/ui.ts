@@ -1,5 +1,5 @@
-// UI state: which tab, what is selected, display settings, theme, build tool. Main thread only;
-// none of it is in the save. Settings and theme are remembered per browser (localStorage), which
+// UI state: which tab, what is selected, display settings, theme, build tool. Main thread only.
+// The game keeps its currency separately. Settings and theme are remembered per browser (localStorage), which
 // may be unavailable (private window), so every read and write is guarded.
 
 import { pageColours, UI_SCALE } from "./pageAppearance";
@@ -7,7 +7,7 @@ import type { Icon } from "../map/icons";
 import { t } from "../i18n";
 import { batch, computed, effect, signal, type Signal } from "@preact/signals";
 import { AVERAGE_DAY, AWAY_DAY, awayNear, BACK_DAY, DEMAND_DAY_ON, DEMAND_DAY_PHRASE, OUT_DAY, rushRun, whenAway, whenBack, whenOut, type DemandDay } from "./days";
-import { defaultCurrency, type Currency } from "./currency";
+import { defaultCurrency, isCurrency, type Currency } from "./currency";
 import { loadNunito } from "./fonts";
 import { lighter } from "./lighter";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -317,7 +317,7 @@ if ((saved.v ?? 1) < 11) delete migratedDisplay.stationUse;
 // T-2346: lines side by side are on to start with; the old default (off) was stored, so it is dropped once
 if ((saved.v ?? 1) < 12) delete migratedDisplay.lineBands;
 // T-2860: the currency now starts from the browser's region; every earlier player has USD stored, chosen or not, so it is dropped once (a stored other currency stays)
-if ((saved.v ?? 1) < 14 && migratedDisplay.currency === "USD") delete migratedDisplay.currency;
+if (!isCurrency(migratedDisplay.currency) || ((saved.v ?? 1) < 14 && migratedDisplay.currency === "USD")) delete migratedDisplay.currency;
 // Terrain shading became the default (Anita, 2026-11-17); the old default (off) was stored, so it is dropped once
 if ((saved.v ?? 1) < 15) delete migratedDisplay.hillshade;
 // T-4138: zoom buttons went off by default on phones; the old default (on) was stored with everything else, so a phone's is dropped once
@@ -402,6 +402,8 @@ const modeShapes = Object.fromEntries(Object.entries(MODE_SHAPES).map(([m, s]) =
 // T-3329: Map detail is gone, High for everyone; a stored Low is dropped
 delete (migratedDisplay as Record<string, unknown>).lighterMap;
 export const display = signal<DisplaySettings>({ ...DEFAULT_DISPLAY, ...migratedDisplay, modeShapes, trackColour, ...(VIDEO ? VIDEO_DISPLAY : {}) });
+export const gameCurrency = signal<Currency | null>(null);
+export const shownCurrency = computed(() => gameCurrency.value ?? display.value.currency);
 /** T-7630: `intercityTrips` is only ever changed by the player. "Load without intercity trips" marks the game in this tab
  * instead (what memory is free depends on what else is open, so the browser's setting would go stale): the next game to
  * load here while the mark has no slot, then that slot's. */

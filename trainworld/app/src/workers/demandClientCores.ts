@@ -328,7 +328,7 @@ export const MEM_NEED: [number, number] = [1.12, 1.07];
 export const MEM_BASE = 64 * 2 ** 20;
 /** an idle worker restarts when its WASM is this many times its need and this much above it */
 export const MEM_OVER = 1.15;
-export const MEM_FREE = (Number(new URLSearchParams(location.search).get("memFree")) || 192) * 2 ** 20; // ?memFree=MB: checks
+export const MEM_FREE = 192 * 2 ** 20;
 /** and the network has been still this long; a pool busy then is looked at again after MEM_RETRY_MS */
 export const MEM_QUIET_MS = 20_000;
 export const MEM_RETRY_MS = 5_000;

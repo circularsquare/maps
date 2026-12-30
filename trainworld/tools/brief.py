@@ -26,11 +26,11 @@ import goals  # noqa: E402
 import twpaths  # noqa: E402
 import worker_models  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
+from task_plan import KINDS, budget_kind  # noqa: E402
 from tasks import (AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, PlanError, Root, plan_check, plan_files, plan_path,  # noqa: E402
                    files_for_plan, plan_entries, production_blocks, refused_files_message, task_block as read_task_block,
                    task_tree, uncommitted_plan_error)
 from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
-KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 TEST_LINE = ("For sim/, run python trainworld/tools/agent_cargo.py test while you work, with no agent_cargo.py check before it: the test build finds the same errors. "
              "Run check once, after your last edit, before reporting a sim/ change (the report is held until it passes). "
              "Run a tools/ test on its own root from testroot.make().")
@@ -295,7 +295,8 @@ def plan_lines(live, tid, block):
         else:
             drafts.append((tid, check))
             out.append(f"Plan: {plan} is a draft plan, not approved (no passing check in {check}): read it, "
-                       "and where it disagrees with the task text or the code, stop and report.")
+                       "and where it disagrees with the task text or the code, stop and report. "
+                       "Work allowed by the budget rule above is no disagreement.")
     if shared:
         drafts += [(pid, master_path(plan_check(p))) for p, pid in shared.items() if not plan_checked(p)]
         out.append("Other plans this task shares or follows (read what touches it): " + ", ".join(
@@ -416,11 +417,13 @@ def build(a, root):
          f"Any other notes/ file named here or in TASKS.md is master's: read it under "
          f"{master_path(os.path.join(live, 'notes'))}/. Only your own notes/{a.task}.md is in your tree."]
     L += purpose_lines(live, a.task, block) + her_word_lines(live, a.task, getattr(a, "her_words", None))
+    L.append(f"Kind: {kind}. Budget: {row}. The budget limits game runs and timed benchmarks, "
+             "allows every count, Node test and Rust test your plan names, and uses the plan's number "
+             "of game runs if specified, even when it differs from the row.")
     if kind == "Translate":
-        L += [f"Kind: {kind}. Budget: {row}.", *translation_job(a, root)]
+        L += translation_job(a, root)
     else:
-        L += [f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
-          "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. " + rules_line(a.model)]
+        L.append("Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. " + rules_line(a.model))
     L += plan_lines(live, a.task, block) + finding_lines(live, a.task) + repeat_lines(live, a.task)
     L += edit_time_line(root, kind)
     if a.invariant:
@@ -555,8 +558,7 @@ def run(a):
     got = production_files(live, a.task, plans, a.files)
     files = got["files"]
     a.model = worker_models.worker_model(a.model or worker_models.CODE_MODEL)
-    areas = {p.split("/")[1] for p in files}
-    a.kind = a.kind or ("sim" if "sim" in areas else "logic" if "app" in areas else "tooling")
+    a.kind = budget_kind(files, plans, a.kind)
     brief = build(a, a.root)
     path = twpaths.scratch("orchestrator") / f"brief-{a.tree}.md"
     path.parent.mkdir(parents=True, exist_ok=True)

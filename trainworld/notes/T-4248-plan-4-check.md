@@ -1,0 +1,26 @@
+VERDICT: simplest
+rule: A flat view over 180 holds everything drawn the short way round from its middle, keeping each piece of track and each route whole; exceptions: none.
+
+1. Simplest model: landing 1 adds `Anchor.round` with no moving cut, no second model, no Rust and no save change.
+2. edit time ok — landing 1 touches no edit path; `followView` re-posts the kept network once when a flat view crosses 180, and `cities.ts` keeps its degree grid with wrapped `xx`.
+3. derived state: none — `Anchor.round` rides on the existing versioned `Anchor` value.
+4. visible: as asked — fares over 180 match T-4248's goal ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L220)); note below that `cityNear` also shifts realm and station naming country for those islands.
+5. limits: ok — no fixed speed/memory stop rule, no removed penalty/limit, no track rule row change.
+6. gaps:
+- **Missed `busLayer.ts` segments (fault confirmed & incomplete):** the claimed fault is real at [busLayer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/busLayer.ts#L753) (`l.route`) and [busLayer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/busLayer.ts#L771) (`l.spurs`), but the plan misses `l.transfers` ([busLayer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/busLayer.ts#L799)), `this.linkSrc` ([busLayer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/busLayer.ts#L809)) and `l.lanes` ([busLayer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/busLayer.ts#L824)), which all call `toLocal` per point and will still streak across a 180 view for London/Accra bus lines crossing 0.
+- **Missed `network.ts#localNetwork` fields:** `buildings[].hall` ([network.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/network.ts#L421)) adds plain `dx, dy` instead of wrapping, and `stationLinks` ([network.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/network.ts#L411)) are `[x0, y0, x1, y1]` pairs that will split across 0 if wrapped per endpoint.
+- **Worker allowlist / commands:** `git apply` is refused for Gemini workers and restricted to `artifacts/` patches for Claude ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L92-L99)), while plan lines 21–22 say to apply patches from branch commits; line 44 writes `agent_cargo.py wasm` instead of `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`.
+- **New test doc headings:** `map/worldCopies.test.ts` and `game/over180.test.ts` don't name the [world.md](file:///C:/Users/anita/projects/maps/trainworld/docs/world.md#L130) heading their comments will cite.
+
+## Brief checks
+- **Files & functions:** all 37 existing production files and all named functions exist on master and match the plan.
+- **T-8368 on master:** confirmed done — `GroupProjection::station` and `stretch` in [intercity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity.rs#L1007-L1046), called in [setup.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/setup.rs#L412-L418) and [market.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/market.rs#L316-L319); `canon_x`/`wrap_lon` in [frame.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/shared/frame.rs#L102-L110).
+- **Round anchor readers:** all direct `a.merc` / `anchorShift` / `Anchor` readers are named (`gl.ts`, `rendererDraw.ts`, `overlay.ts`, `trainSound.ts`, `pending.ts`, `commuterView.ts`, `clockClient.ts`, `clock.worker.ts`, `clockState.ts`, `network.ts`). Unlisted files (`strokePost.ts:67`, `clockMain.ts:422`, `lineToolAhead.ts:90`) go through `writeLocal`/`worldToLocal` (ok if whole-array wrap is the default); `fareZoneTool.ts:355`, `busDraw.ts:1244`, `stopMarkers.ts:1132` go through `overlay.mercToScreen`; [ComplexMap.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/ComplexMap.tsx#L102) + [overlay.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/overlay.ts#L245) both use raw `a.merc[0]` so complexes on either side still render.
+- **Between landing 1 and 2:** nothing gets worse at 180 once the `busLayer.ts` and `network.ts` misses above are fixed; ferries, distances and `tooFar` stay as on master until landing 2.
+- **Tonga, Samoa, American Samoa, Adak, Atka:** nearest zones are right ([registry.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/registry.json#L122259), [registry.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/registry.json#L121947)). Players there see fares change ([moneyRules.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/moneyRules.ts#L427): NZ vs US, RU vs US), **and** also realm ([realms.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/realms.ts#L128): `new-zealand`/`ru-east` vs `us-west`) and station naming country ([placeList.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/placeList.ts#L79) -> [stationNames.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationNames.ts#L279-L376)).
+
+## Goals
+No goal id in T-4248's head tag.
+goals: none further away
+
+CHECK: PASS WITH FIXES

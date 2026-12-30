@@ -11,7 +11,7 @@ import { choosing, diedSlot, failureScreenUp } from "../game/loading";
 import { display } from "../game/ui";
 import { FeedbackOpen } from "./FeedbackPanel";
 import { CoarseDemandCheck, CoresRow, IntercityCheck, UiScaleStepper } from "./SettingsTab";
-import { deleteClipsOf, failLists, listOtherSlots, listSlots, newGameName, StorageReadError, type OtherSlot, type SaveSlot } from "../workers/saveFile";
+import { deleteClipsOf, listOtherSlots, listSlots, newGameName, StorageReadError, type OtherSlot, type SaveSlot } from "../workers/saveFile";
 import { Spinner } from "./Spinner";
 import { BETA_BUILD, otherChannelHref } from "../game/trackBuild";
 import { CHOICE_PARAMS, type GameChoice } from "../workers/clockClient";
@@ -86,12 +86,6 @@ export function worldCover(el: HTMLElement): { center: [number, number]; zoom: n
   const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
   return { center: [10, 20], zoom: 1 + Math.max(0, Math.log2(w / 512), Math.log2(h / (512 * 3.345 / (2 * Math.PI)))) };
 }
-
-/** T-1567: the logo over the menu, in place of the welcome heading; `?logo=0` leaves it out (the
- * menu as before, heading and all). */
-const LOGO = new URLSearchParams(location.search).get("logo") !== "0";
-/** the logo is shown: main.ts hides the basemap's names behind it */
-export const START_LOGO = LOGO;
 
 /** T-988: the start menu waits this long at most for the account before opening a game anyway. */
 const SETTLE_WAIT_MS = 10_000;
@@ -197,8 +191,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
     void result.then((value) => { if (live) setListed(value); });
     return () => { live = false; };
   }, [changed]);
-  // T-5215: the slots the beta offers copies of, after render so the menu never blocks on reading another DB, and again on
-  // slotsChanged so sign-out-and-remove clears deleted cards immediately
+  // Read the other databases after render so the menu never blocks on them.
   const [otherSlots, setOtherSlots] = useState<OtherSlot[]>([]);
   useEffect(() => {
     let live = true;
@@ -236,9 +229,8 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   });
   // T-728: the new game sheet; its game gets a slot of its own named after its start, so no saved game is replaced
   // T-1567: the logo stays mounted over both, so its trains run on when the sheet opens
-  // with the logo the welcome heading goes (Anita), the logo naming the menu
-  return <div class={LOGO ? "start-menu with-logo" : "start-menu"} role="dialog" aria-modal="true" aria-labelledby={LOGO && !sheet ? undefined : "start-title"} aria-label={LOGO && !sheet ? "trainsworld" : undefined}>
-    {LOGO && <StartLogo />}
+  return <div class="start-menu" role="dialog" aria-modal="true" aria-labelledby={sheet ? "start-title" : undefined} aria-label={sheet ? undefined : "trainsworld"}>
+    <StartLogo />
     {/* T-2753, T-3630: the language is in the foot, the same place on the menu and the sheet */}
     {sheet ? <div class="start-box new-game-box">
       <BetaBar />
@@ -246,7 +238,6 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
       <NewGameSheet heading={false} onBack={() => setSheet(false)} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
     </div> : <div class="start-box">
       <BetaBar />
-      {!LOGO && <h1 id="start-title" class="big">{t("startMenu.welcome")}</h1>}
       <div class="save-files">
         <button ref={first} class="btn start-new" onClick={() => { endSaveRun(); manualSheet.current = true; setSheet(true); }}>{t("startMenu.newGame")}</button>
         <button class="btn start-file" disabled={loadingSave("file")} onClick={load}>{t("startMenu.loadFile")}</button>
@@ -355,8 +346,6 @@ export function showStartMenu(onPick: (c: GameChoice) => void) {
   }
   // T-988: the slots settled against the account (signed in) while the menu is up
   const settling = settleOnStart().catch(() => {});
-  const q = new URLSearchParams(location.search);
-  if (q.get("debug") === "1") failLists(Number(q.get("listFails")) || 0);
   topNotice(takeOpenFailNotice());
   const listing = listSaves();
   const show = (initial?: Listing) => { if (!done) render(h(Menu, { initial, listing, pick, settling }), root); };

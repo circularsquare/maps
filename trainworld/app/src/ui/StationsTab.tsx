@@ -1,14 +1,15 @@
 // The Stations tab: station ridership setting and the list of stations and complexes.
 
 import { memo } from "preact/compat";
-import { signal, untracked } from "@preact/signals";
+import { signal } from "@preact/signals";
+import { sameNumbers } from "../same";
 import { demandView } from "../game/demand";
 import { stationUse, useFigure } from "../game/stationUse";
-import { useRef, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { count } from "../game/format";
 import { type LineInput, type StationInput } from "../game/types";
 import { complexes } from "../game/complexView";
-import { membersOf } from "../game/complexes";
+import { membersOf, type Complexes } from "../game/complexes";
 import { complexTitle, leadOf } from "../game/complexLead";
 import type { EditOp } from "../workers/protocol";
 import { edit, lineIndicesAt, stationsById } from "../game/world";
@@ -34,16 +35,18 @@ interface Drag { id: string; x0: number; y0: number; x: number; y: number; on: b
 
 /** T-905: a station's or complex's riders: under the map's Origins or Transfers, the circle's own
  * figure (the demand solve's, game/stationUse.ts); otherwise its boardings in the past 24 hours (T-446). */
-function stationRiders(ids: string[], mode: StationUseMode): number | null {
+function stationRiders(mode: StationUseMode) {
   const split = mode === "origins" || mode === "transfers";
-  const by = stationsToday.value, dv = demandView.value;
+  const by = split ? null : stationsToday.value, dv = split ? demandView.value : null;
   if (split) void stationUse.value;
-  let n: number | null = null;
-  for (const id of ids) {
-    const v = split ? useFigure(dv, mode, id) : by.get(id);
-    if (v !== undefined) n = (n ?? 0) + v;
-  }
-  return n;
+  return (r: StationRow) => {
+    let n: number | null = null;
+    for (const id of r.members) {
+      const v = by ? by.get(id) : useFigure(dv, mode, id);
+      if (v !== undefined) n = (n ?? 0) + v;
+    }
+    return n;
+  };
 }
 function stationRidersTip(n: number, mode: StationUseMode): string {
   return t("stationsTab.ridersTip", { mode, count: count(n), when: shownDayPhrase.value });
@@ -86,9 +89,8 @@ interface StationRow {
 
 /** The Stations tab's rows: one per complex with a member in `stations` (T-530, Anita: Times Sq's
  * platforms were rows of one bullet each), its lines and numbers over the whole complex. */
-function stationRows(stations: readonly StationInput[], all: readonly StationInput[], lines: readonly LineInput[], lineIdx: Map<string, number[]>, dist: Map<string, number>, apart = false, sortLines: (ls: readonly LineInput[]) => LineInput[] = (ls) => [...ls]): StationRow[] {
-  const cx = complexes.value;
-  const byId = new Map(all.map((s) => [s.id, s]));
+function stationRows(stations: readonly StationInput[], byId: ReadonlyMap<string, StationInput>, lines: readonly LineInput[], lineIdx: Map<string, number[]>, dist: Map<string, number>, cx: Complexes, apart = false): StationRow[] {
+  if (import.meta.env.DEV) listStats.stationBuilds++;
   const seen = new Set<number | string>();
   const rows: StationRow[] = [];
   for (const s of stations) {
@@ -109,7 +111,7 @@ function stationRows(stations: readonly StationInput[], all: readonly StationInp
       if (dm !== undefined && (d === undefined || dm < d)) d = dm;
     }
     const lead = present.length ? leadOf(present, (id) => lineIdx.get(id)?.length ?? 0) : s;
-    rows.push({ lead, name: apart ? lead.name : complexTitle(lead), apart, members, lines: sortLines([...at].map((i) => lines[i])), built, dist: d });
+    rows.push({ lead, name: apart ? lead.name : complexTitle(lead), apart, members, lines: [...at].map((i) => lines[i]), built, dist: d });
   }
   return rows;
 }
@@ -186,34 +188,48 @@ export function StationsTab() {
   const key = hand.length ? null : stationSort.value.key, dir = stationSort.value.dir;
   const d = display.value;
   const near = key === "near";
-  const sc = w ? scopedLists(w.save.stations, w.save.lines, "station", sel?.kind === "station" ? sel.station : null, near) : null;
+  const selected = sel?.kind === "station" ? sel.station : null;
+  const sc = w ? scopedLists(w.save.stations, w.save.lines, "station", selected, near) : null;
   const [limit, more] = useRowLimit(sc?.zone ?? null);
-  if (!w || !sc) return null;
-  // re-sorted each game hour (the past 24 hours), or as the split for the map's mode arrives
-  const riders = (r: StationRow) => untracked(() => stationRiders(r.members, d.stationUse)) ?? 0;
-  const split = d.stationUse === "origins" || d.stationUse === "transfers";
-  if (split) void stationUse.value;
-  const order = (a: StationRow, b: StationRow) =>
-    (key === "riders" ? (riders(a) - riders(b)) * dir
-      : key === "near" ? byNear(a.dist, b.dist, dir) : 0)
-    || natural(a.name, b.name) * (key === "name" ? dir : 1);
-  const inOrder = (rows: StationRow[]) => (hand.length ? byHand(rows.sort(order), (r) => r.members, hand) : rows.sort(order));
+  const cx = complexes.value, separate = apart.value;
+  const lineIdx = w && lineIndicesAt(w), byId = w && stationsById(w);
+  const lines = w?.save.lines;
+  // The complex index can patch in place. A new station list still invalidates the rows.
+  const scoped = useMemo(() => sc && byId && lines && lineIdx
+    ? stationRows(sc.stations, byId, lines, lineIdx, sc.stationDist, cx, separate) : [],
+    [sc?.stations, sc?.stationDist, w?.save.stations, byId, lines, lineIdx, cx, separate]);
+  const q = normalise(stationsFind.value);
+  const filtered = useMemo(() => q && byId ? scoped.filter((r) =>
+    nameHas(r.name, q) || r.members.some((id) => nameHas(byId.get(id)?.name ?? "", q)) ||
+    (selected !== null && r.members.includes(selected))) : scoped, [scoped, q, selected, byId]);
+
+  const riders = stationRiders(d.stationUse);
+  const sortValues = (rows: StationRow[]) => key === "riders" ? rows.map((r) => riders(r) ?? 0) : [];
+  // Fares and train counts can change without any change to station boardings.
+  const previous = useRef<number[]>([]);
+  const counts = sortValues(filtered);
+  if (!sameNumbers(previous.current, counts)) previous.current = counts;
+  const inOrder = (rows: StationRow[], values: number[]) => {
+    if (import.meta.env.DEV) listStats.stationSorts++;
+    const sorted = rows.map((_, i) => i).sort((a, b) =>
+      (key === "riders" ? (values[a] - values[b]) * dir
+        : key === "near" ? byNear(rows[a].dist, rows[b].dist, dir) : 0)
+      || natural(rows[a].name, rows[b].name) * (key === "name" ? dir : 1)
+    ).map((i) => rows[i]);
+    return hand.length ? byHand(sorted, (r) => r.members, hand) : sorted;
+  };
+  const st = useMemo(() => inOrder(filtered, previous.current), [filtered, key, dir, hand, previous.current]);
+  if (!w || !sc || !byId || !lineIdx) return null;
   const tod = today.value;
   const lineOrder = stationLineOrder(w, near ? sc.lineDist : undefined);
   const sortRowLines = (ls: readonly LineInput[]) => lineOrder.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0);
-  const lineIdx = lineIndicesAt(w);
-  const scoped = stationRows(sc.stations, w.save.stations, w.save.lines, lineIdx, sc.stationDist, apart.value, sortRowLines);
-  // the name filter: a row whose name or a member station's holds what is typed, and the selected one, as the scope keeps it
-  const q = normalise(stationsFind.value);
-  const byId = stationsById(w);
-  const named = (r: StationRow) => nameHas(r.name, q) || r.members.some((id) => nameHas(byId.get(id)?.name ?? "", q)) || (sel?.kind === "station" && r.members.includes(sel.station));
-  const st = inOrder(q ? scoped.filter(named) : scoped);
   // T-1813: a row dragged into the gap above or below another goes there; the order then covers
   // every station, the viewed place's or not
   const dropRow = (d: Drag) => {
     const from = st.find((r) => r.members[0] === d.id), to = st.find((r) => r.members[0] === d.over);
     if (!from || !to || from === to) return;
-    const all = inOrder(stationRows(w.save.stations, w.save.stations, w.save.lines, lineIdx, sc.stationDist)).flatMap((r) => r.members);
+    const rows = stationRows(w.save.stations, byId, w.save.lines, lineIdx, sc.stationDist, cx);
+    const all = inOrder(rows, sortValues(rows)).flatMap((r) => r.members);
     const rest = all.filter((id) => !from.members.includes(id));
     const anchor = d.after ? to.members[to.members.length - 1] : to.members[0];
     const i = rest.indexOf(anchor) + (d.after ? 1 : 0);
@@ -276,8 +292,8 @@ export function StationsTab() {
         {st.slice(0, limit).map((r) => (
           <StationItem key={r.members[0]} r={r} cls={(sel?.kind === "station" && r.members.includes(sel.station) ? "on" : "") + mark(r)}
             near={near} renaming={renamingStation === r.lead.id} setRenamingStation={setRenamingStation}
-            down={down} dragged={dragged} mode={d.stationUse} n={r.built ? stationRiders(r.members, d.stationUse) : null}
-            bullets={rowBullets(r.lines, lineOrder, collapseGroups.value)} />
+            down={down} dragged={dragged} mode={d.stationUse} n={r.built ? riders(r) : null}
+            bullets={rowBullets(sortRowLines(r.lines), lineOrder, collapseGroups.value)} />
         ))}
         {st.length > limit && <MoreRows key={limit} more={more} />}
       </ul>

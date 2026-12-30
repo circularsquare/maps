@@ -236,9 +236,6 @@ pub(super) fn air_cost(km: f64, access: f64, direct: bool) -> Cost {
 /// T-1373: how far a superholiday's rush leans a pair's longer trips: going out, those from the
 /// larger place to the smaller up to `1 + LEAN` times, the other way down to `1 - LEAN` (70/30).
 pub const LEAN: f32 = 0.4;
-/// T-1373: the most memory the lean's station to station table may take (S x S floats beside the
-/// longer trips' own); a larger network's rush days take the longer trips unleaned.
-pub(super) const LEAN_OD_BYTES: usize = 256 << 20;
 /// T-1374: the rush's further lean towards touristy places: trips into a fully touristy zone from
 /// an ordinary one up to `1 + TOUR_LEAN` times going out (and the way back as much less), on top of
 /// the places' lean, the two together at most `LEAN_MAX` either way (90/10).

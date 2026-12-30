@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import { blueprints, lineDrawn, placeStationEdit } from './lib/actions.mjs';
 import { progress } from './lib/progress.mjs';
+import { saveLevel } from './lib/save-level.mjs';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -274,11 +275,9 @@ export async function loadApp(spec) {
   const { build } = await import(pathToFileURL(join(HERE, '../app/node_modules/vite/dist/node/index.js')).href);
   const app = fileURLToPath(new URL('../app', import.meta.url)).replace(/\\/g, '/');
   const virtual = /\bexport\b/.test(spec);
-  const lvlDir = join(HERE, '../sim/save-levels');
-  const saveLevel = Number(readFileSync(join(lvlDir, 'BASE'), 'utf8').trim()) + readdirSync(lvlDir).filter((f) => f.endsWith('.level')).length;
   const bundle = await build({
     configFile: false, logLevel: 'silent',
-    define: { __TW_SAVE_LEVEL__: JSON.stringify(saveLevel) },
+    define: { __TW_SAVE_LEVEL__: JSON.stringify(saveLevel(MAPS)) },
     plugins: virtual ? [{ name: 'app-entry', resolveId(id) { if (id.endsWith('app-entry')) return '\0app-entry'; }, load(id) { if (id === '\0app-entry') return spec.replaceAll('@app', app); } }] : [],
     worker: { format: 'es' }, // the app's own setting: its workers import modules with top-level await (i18n)
     build: { write: false, minify: false, lib: { entry: virtual ? 'app-entry' : `${app}/${spec}`, formats: ['es'] } },

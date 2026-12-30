@@ -1001,6 +1001,7 @@ export type FromClock =
   /** T-3420: the game's hidden lines (`SaveHeader.hidden`), sent with "opened" */
   | { kind: "hiddenLines"; lines: string[] }
   /** T-3409: the game's schematic cities, on a load */
+  | { kind: "currency"; code?: string }
   | { kind: "diagramCities"; cities: string[] }
   | { kind: "drawings"; lines: number[][] }
   /** T-7505: the inactive cities of the game being opened, before anything of its network */

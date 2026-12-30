@@ -417,16 +417,6 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .tt-scroll.dragging, .tt-scroll.dragging *, .tt-chart:active { cursor: grabbing; }
 /* T-3817: over a drawn column the hovered one lands on, the table's own background */
 .tt-cover { position: absolute; top: 0; bottom: 0; z-index: 1; background-color: var(--bg); background-image: inherit; pointer-events: none; }
-/* T-4276: a group's looks b and c, each line on rows of its own: a column's border and hover only where it has a time */
-.tt-body.lanes { background-image: none; }
-.tt-body.lanes .tt-col { border-left: none; pointer-events: none; }
-.tt-body.lanes .tt-col span:not(:empty) { border-left: 1px solid var(--shade); pointer-events: auto; }
-.tt-rule { position: absolute; left: 0; right: 0; z-index: 2; height: 1px; background: var(--rule); pointer-events: none; }
-.tt-rule.faint { background: var(--shade); }
-.tt-names span.ln { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
-.tt-names span.ln.band { justify-content: flex-start; padding-left: 2px; font-weight: 700; }
-.tt-names span.ln > .nm { height: auto; min-width: 0; padding: 0; line-height: inherit; }
-.tt-names span.tt-lane { flex: none; height: 11px; min-width: 11px; padding: 0 2px; border-radius: 3px; background: var(--c); color: var(--ct); font-weight: 700; line-height: 11px; text-align: center; overflow: visible; }
 .help-panel dl { display: grid; grid-template-columns: 170px 1fr; gap: 3px 12px; margin: 0; }
 .help-panel dt { color: var(--muted); }
 .help-panel dd { margin: 0; }
@@ -469,10 +459,6 @@ body.resizing, body.resizing * { user-select: none; }
 .rows.pick > li.on { background: var(--tint); }
 .w-trains { width: 68px; }
 .w-num { width: 44px; }
-/* T-378: inter-region trips by train, car and plane */
-.w-mode { width: 36px; }
-.rows .val.w-mode .mode-icon { display: inline-flex; justify-content: flex-end; width: 100%; }
-.rows .val.w-mode svg { width: 14px; height: 14px; }
 .w-riders { width: 56px; }
 .w-near { width: 58px; white-space: nowrap; }
 /* T-3808: a line's type icon, its own column */
@@ -529,7 +515,6 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-box .chevron { margin: 0 -6px 0 -6px; }
 .lines-box .chevron svg { width: 12px; height: 12px; }
 .lines-box .chevron.open svg { transform: rotate(90deg); }
-.lines-box .group-chips { display: flex; gap: 2px; flex: none; max-width: 45%; overflow-x: clip; }
 /* T-3423: a step of 18 px for each group a row is in (24 px in all for one) */
 .lines-box .rows > li.in-group { padding-left: calc(6px + 18px * var(--depth, 1)); }
 .lines-box .rows > li .name-edit { min-width: 56px; }
@@ -576,7 +561,6 @@ body.resizing, body.resizing * { user-select: none; }
 .row-ghost { position: fixed; z-index: 50; pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px;
   background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
 /* T-1791 stage 2: the group view */
-.title .group-chips { display: flex; gap: 2px; flex: none; }
 .group-copy { display: flex; gap: 4px; margin: 0 0 8px; }
 .group-diagram { padding-bottom: 4px; }
 .group-diagram .group-col.idle, .group-bullet.idle .chip:not(.idle) { opacity: 0.7; }

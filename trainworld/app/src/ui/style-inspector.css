@@ -489,7 +489,6 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 /* T-2602: the stations the line passes, fainter than muted: their names and their pills' rims */
 .related-draw .pill.passed { stroke-opacity: 0.25; }
 .stops.related-rows li.side .stop-name { color: color-mix(in srgb, var(--text) 36%, var(--bg)); }
-.related-bullet { position: absolute; z-index: 2; transform: translate(-50%, -50%); line-height: 0; }
 .stops.related-rows li { padding-left: calc(var(--gw) + 4px); }
 .stops.related-rows { --soft: 0px; }
 .stops.related-rows li::before, .stops.related-rows li::after { display: none; }

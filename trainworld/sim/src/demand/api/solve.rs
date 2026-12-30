@@ -101,16 +101,9 @@ impl DemandApi {
         self.part = if n > 1 && k < n { (k, n) } else { (0, 1) };
     }
 
-    /// T-1543: drop period `q`'s result (a part's, held for a period this worker does not solve).
-    pub fn forget_period(&mut self, q: usize) {
-        if let Some(p) = self.per.get_mut(q) {
-            *p = None;
-        }
-    }
-
     /// One crowding round for period `q` (a penalty per segment from the averaged loads, then
     /// search, mode choice and assignment again, averaged in). False if `q` has no solve yet.
-    pub fn crowd(&mut self, q: usize) -> bool {
+    pub(super) fn crowd(&mut self, q: usize) -> bool {
         let Some(Some(st)) = self.per.get(q) else { return false };
         let total = [&st.avg.seg[..], &st.avg.rn_board[..], &st.avg.rn_alight[..]].concat();
         self.crowd_in(q, &total)
@@ -280,37 +273,6 @@ impl DemandApi {
         ]
     }
 
-    /// T-3923: trips in period `q` taken towards a station the strategy search never reached, so
-    /// walked nowhere (0 when none; they are still in the entries and exits). 0 if `q` has no solve.
-    pub fn dropped(&self, q: usize) -> f64 {
-        self.per.get(q).and_then(|p| p.as_ref()).map_or(0.0, |st| st.avg.dropped)
-    }
-
-    /// Riders in period `q` on the segment leaving each route node (0 at a run's last stop).
-    pub fn seg(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_load(st.avg.seg.clone()))
-    }
-    /// Riders in period `q` boarding at each route node.
-    pub fn board(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(st.avg.rn_board.clone()))
-    }
-    /// Riders in period `q` leaving the train at each route node.
-    pub fn alight(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(st.avg.rn_alight.clone()))
-    }
-    /// Distance and zone adjustments including the fare limit, plus transfers, in US$ per route node.
-    pub fn fare_extra(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(fare_extra_usd(&st.avg.rn_fare_x, &st.p, &st.g, &st.xi, &st.xfer)))
-    }
-    /// Line multiples and the fare limit adjust the shared base pool, in US$ per route node.
-    pub fn base_extra(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(fare_x_usd(&st.avg.rn_base_x, st.p.fare_w)))
-    }
-    /// Riders in period `q` boarding at each route node after changing lines (T-1530); empty when
-    /// the period has no result.
-    pub fn transfers_in(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(transfers_in(&st.g, &st.xi, &st.xfer)))
-    }
     /// `transfers` on a kind of day (T-260): each period's riders times the commute's load factor.
     pub fn transfers_day(&self, sel: &[u8], day: u32) -> Vec<f32> {
         let Some(svc) = self.svc.as_ref() else { return vec![] };
@@ -324,19 +286,67 @@ impl DemandApi {
         }
         svc.out_pairs(out, sel)
     }
-    /// Load at the period's busiest hour on the segment leaving each route node, as a share of
-    /// the crush capacity of the trains running then (0 where none run).
-    pub fn load_of_crush(&self, q: usize) -> Vec<f32> {
-        let Some(Some(st)) = self.per.get(q) else { return vec![] };
-        self.svc().out_load(
-            (0..st.avg.seg.len())
-                .map(|r| {
-                    let l = st.g.rn_line[r] as usize;
-                    let tph = st.net.line_tph(l, q);
-                    let crush = tph * st.net.line_crush[l];
-                    if crush > 0.0 { st.avg.seg[r] / st.p.period_hours * st.p.peak_hour_factor / crush } else { 0.0 }
-                })
-                .collect(),
-        )
-    }
 }
+
+macro_rules! period_readers {
+    ($api:ident, $loads:ident) => {
+        #[wasm_bindgen]
+        impl $api {
+            pub fn forget_period(&mut self, q: usize) {
+                if let Some(p) = self.per.get_mut(q) {
+                    *p = None;
+                }
+            }
+
+            pub fn solved_mask(&self) -> u32 {
+                self.per.iter().enumerate().fold(0, |m, (q, p)| m | ((p.is_some() as u32) << q))
+            }
+
+            /// Riders whose destination station the strategy search never reached.
+            pub fn dropped(&self, q: usize) -> f64 {
+                self.per.get(q).and_then(Option::as_ref).map_or(0.0, |st| st.$loads.dropped)
+            }
+
+            pub fn seg(&self, q: usize) -> Vec<f32> {
+                self.per.get(q).and_then(Option::as_ref).map_or(vec![], |st| self.svc().out_load(st.$loads.seg.clone()))
+            }
+
+            pub fn board(&self, q: usize) -> Vec<f32> {
+                self.per.get(q).and_then(Option::as_ref).map_or(vec![], |st| self.svc().out_split(st.$loads.rn_board.clone()))
+            }
+
+            pub fn alight(&self, q: usize) -> Vec<f32> {
+                self.per.get(q).and_then(Option::as_ref).map_or(vec![], |st| self.svc().out_split(st.$loads.rn_alight.clone()))
+            }
+
+            /// Distance and zone adjustments including the fare limit, plus transfers, in US$ per route node.
+            pub fn fare_extra(&self, q: usize) -> Vec<f32> {
+                let Some(Some(st)) = self.per.get(q) else { return vec![] };
+                self.svc().out_split(crate::demand::api::fare_extra_usd(&st.$loads.rn_fare_x, &st.p, &st.g, &st.xi, &st.xfer))
+            }
+
+            /// Line multiples and the fare limit adjust the shared base pool, in US$ per route node.
+            pub fn base_extra(&self, q: usize) -> Vec<f32> {
+                let Some(Some(st)) = self.per.get(q) else { return vec![] };
+                self.svc().out_split(crate::demand::api::fare_x_usd(&st.$loads.rn_base_x, st.p.fare_w))
+            }
+
+            pub fn transfers_in(&self, q: usize) -> Vec<f32> {
+                let Some(Some(st)) = self.per.get(q) else { return vec![] };
+                self.svc().out_split(transfers_in(&st.g, &st.xi, &st.xfer))
+            }
+
+            pub fn load_of_crush(&self, q: usize) -> Vec<f32> {
+                let Some(Some(st)) = self.per.get(q) else { return vec![] };
+                self.svc().out_load(st.$loads.seg.iter().enumerate().map(|(r, &v)| {
+                    let l = st.g.rn_line[r] as usize;
+                    let cap = st.net.line_tph(l, q) * st.net.line_crush[l];
+                    if cap > 0.0 { v / st.p.period_hours * st.p.peak_hour_factor / cap } else { 0.0 }
+                }).collect())
+            }
+        }
+    };
+}
+pub(crate) use period_readers;
+
+period_readers!(DemandApi, avg);

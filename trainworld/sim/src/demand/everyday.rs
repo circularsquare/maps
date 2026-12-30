@@ -2,7 +2,7 @@
 //! Coarse destination gravity is integrated by deterministic stratified cell samples. Endpoint
 //! distances, the exclusion under `MIN_TRIP_KM`, walking and regional overlap use the actual sampled cells.
 use super::{
-    api::{fare_extra_usd, fare_x_usd, scale_triples, DemandApi, NetIn, Service, PEAK_HOUR_FACTOR},
+    api::{FareIn, scale_triples, DemandApi, NetIn, Service, PEAK_HOUR_FACTOR},
     clock::now_ms,
     days::{day_rate, load_factor, share_out, share_ret, SATURDAY, SUNDAY, WEEKDAY},
     kernel::*,
@@ -583,8 +583,6 @@ pub struct EverydayApi {
     /// Each attraction given to `beside_with` that lies in this pack: its index there, its cell
     /// and its visits a weekday.
     attractions: Vec<(u32, u32, f32)>,
-    /// T-2196: which lines are ferries (`set_ferry`), by `set_network`'s line; empty with none.
-    ferry: Vec<bool>,
     /// Where each purpose's samples start in `destinations` (one more entry than purposes),
     /// purpose by purpose.
     start: Vec<usize>,
@@ -651,9 +649,7 @@ pub(crate) struct TripInputs<'a> {
     pub walk_factor: f32,
     /// The same between the two cells (T-720: the explorer's own trip).
     pub walk_factor_cells: f32,
-    /// Which lines are ferries (empty: none), the purpose's share of ferry fans, and while there
-    /// is a ferry the stations the outings' strategies are searched to (`searched_ends`).
-    pub ferry: &'a [bool],
+    /// Only ferry fans need the stations reached by the outing strategies.
     pub fan_share: f32,
     pub searched: Vec<bool>,
 }
@@ -677,8 +673,8 @@ impl EverydayApi {
             _ => self.walk_factor(c, d),
         };
         let walk_factor_cells = self.walk_factor(c, d);
-        let searched = sz.filter(|_| !self.ferry.is_empty()).map_or(vec![], |sz| self.searched_ends(sz, st.g.n_st));
-        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail: self.no_rail(kind, c, d, self.distance(c, d)), car_mul: ev(kind).car_mul, walk_factor, walk_factor_cells, ferry: &self.ferry, fan_share: ev(kind).fan_share, searched })
+        let searched = sz.filter(|_| !self.engine.ferry_lines().is_empty()).map_or(vec![], |sz| self.searched_ends(sz, st.g.n_st));
+        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail: self.no_rail(kind, c, d, self.distance(c, d)), car_mul: ev(kind).car_mul, walk_factor, walk_factor_cells, fan_share: ev(kind).fan_share, searched })
     }
     /// One sample of every subzone pair: its purpose, home and activity cells, and the pair's
     /// rail chance outward in period `q` (trip.rs's check).
@@ -918,7 +914,8 @@ impl EverydayApi {
             // destination's strategy assigns every purpose, each kept apart for the display filter
             // (T-158, T-433). Their sum is the total.
             assert!(kinds <= LANES);
-            let pl = self.engine.places(g, &self.ferry);
+            let ferry = self.engine.ferry_lines();
+            let pl = self.engine.places(g, ferry);
             let width = pl.len();
             let acc_st: Vec<EndStation> = sz.acc_st.iter().map(|&a| EndStation { st: a, slot: sk.slot[a as usize], at: pl.at[a as usize] }).collect();
             let mut od = vec![0.0; width * width];
@@ -973,7 +970,7 @@ impl EverydayApi {
             let park: Vec<(f32, f32, f32)> = (0..self.engine.z.n).map(|j| p.park_parts(&self.engine.z, j)).collect();
             let (part, parts) = self.engine.part;
             // T-2196: the ferry fans' costs, only while any line is a ferry
-            let fan_costs = if self.ferry.is_empty() { None } else { FanCosts::new(g, p, sk, &self.ferry, &pl, |x| sk.slot[x] != u32::MAX) };
+            let fan_costs = if ferry.is_empty() { None } else { FanCosts::new(g, p, sk, ferry, &pl, |x| sk.slot[x] != u32::MAX) };
             let fans = fan_costs.as_ref();
             let mut fan_rides = vec![[0f32; 3]; fans.map_or(0, |fc| kinds * fc.np() * fc.np())];
             let mut buf = ChoiceBuf::default();
@@ -1496,7 +1493,6 @@ impl EverydayApi {
             attraction_origin,
             attraction_scale,
             attractions: sites,
-            ferry: vec![],
             start,
             live,
             first,
@@ -1581,80 +1577,12 @@ impl EverydayApi {
         }
         Ok(now_ms() - t)
     }
-    fn sync_fare(&mut self, r: Result<(), String>) -> Result<(), String> {
-        r?;
+    pub fn set_fare_inputs(&mut self, input: FareIn) -> Result<(), String> {
+        let result = self.engine.set_fare_inputs(input);
         if self.engine.same == 0 {
             self.per.iter_mut().for_each(|v| *v = None);
         }
-        Ok(())
-    }
-    pub fn set_fares(&mut self, base: f32, per_km: f32, hop_km: &[f32]) -> Result<(), String> {
-        let r = self.engine.set_fares(base, per_km, hop_km);
-        self.sync_fare(r)
-    }
-    /// T-1626: `DemandApi::set_fare_mul`.
-    pub fn set_fare_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        let r = self.engine.set_fare_mul(mul);
-        self.sync_fare(r)
-    }
-    /// T-3578: `DemandApi::set_base_mul`.
-    pub fn set_base_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        let r = self.engine.set_base_mul(mul);
-        self.sync_fare(r)
-    }
-    /// `DemandApi::set_base_at`.
-    pub fn set_base_at(&mut self, mul: &[f32]) -> Result<(), String> {
-        let r = self.engine.set_base_at(mul);
-        self.sync_fare(r)
-    }
-    /// T-3740: `DemandApi::set_fare_zones`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn set_fare_zones(&mut self, st: &[u32], off: &[u32], usd: &[f32], dist: &[u8], pass_off: &[u32], pass: &[u32]) -> Result<(), String> {
-        let r = self.engine.set_fare_zones(st, off, usd, dist, pass_off, pass);
-        self.sync_fare(r)
-    }
-    /// T-2196: which lines are ferries, a byte a line in `set_network`'s order (1 a ferry), after
-    /// it; empty with none. Their fans ride them (`Purpose::fan_share`).
-    pub fn set_ferry(&mut self, lines: &[u8]) -> Result<(), String> {
-        let nl = self.engine.svc.as_ref().map_or(0, |s| s.line_off.len() - 1);
-        if !lines.is_empty() && lines.len() != nl {
-            return Err(format!("{} ferry flags for {nl} lines", lines.len()));
-        }
-        let ferry: Vec<bool> = if lines.iter().any(|&v| v != 0) { lines.iter().map(|&v| v != 0).collect() } else { vec![] };
-        if ferry != self.ferry {
-            self.ferry = ferry;
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
-    }
-    /// T-1277: `DemandApi::set_fare_weight`. T-3512: it comes before `set_network`, so the engine's
-    /// `same` is still the last network's mask here; only a new weight drops the periods.
-    pub fn set_fare_weight(&mut self, w: f32) -> Result<(), String> {
-        let was = self.engine.base.fare_w.to_bits();
-        self.engine.set_fare_weight(w)?;
-        if self.engine.base.fare_w.to_bits() != was {
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
-    }
-    pub fn set_fare_curve(&mut self, knots: &[f32]) -> Result<(), String> {
-        let r = self.engine.set_fare_curve(knots);
-        self.sync_fare(r)
-    }
-    pub fn set_per_stop(&mut self, usd: f32, at: &[f32]) -> Result<(), String> {
-        let r = self.engine.set_per_stop(usd, at);
-        self.sync_fare(r)
-    }
-    pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
-        self.engine.set_fare_limit(usd, usd_per_km);
-        if self.engine.same == 0 {
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-    }
-    /// T-1801: `DemandApi::set_transfer_fare`.
-    pub fn set_transfer_fare(&mut self, usd: f32) -> Result<(), String> {
-        let r = self.engine.set_transfer_fare(usd);
-        self.sync_fare(r)
+        result
     }
     pub fn solve(&mut self, q: usize) -> bool {
         if q >= PERIODS {
@@ -1763,12 +1691,6 @@ impl EverydayApi {
     /// T-1543: `DemandApi::set_part`, over the pairs.
     pub fn set_part(&mut self, k: u32, n: u32) {
         self.engine.set_part(k, n);
-    }
-    /// T-1543: `DemandApi::forget_period`.
-    pub fn forget_period(&mut self, q: usize) {
-        if let Some(p) = self.per.get_mut(q) {
-            *p = None;
-        }
     }
     /// `DemandApi::rests` (T-7916).
     pub fn rests(&self, q: usize, total: &[f32]) -> bool {
@@ -1931,59 +1853,6 @@ impl EverydayApi {
                 ]
             })
     }
-    /// T-3923: as `DemandApi::dropped`.
-    pub fn dropped(&self, q: usize) -> f64 {
-        self.per.get(q).and_then(|v| v.as_ref()).map_or(0.0, |s| s.loads.dropped)
-    }
-    pub fn seg(&self, q: usize) -> Vec<f32> {
-        self.per
-            .get(q)
-            .and_then(|v| v.as_ref())
-            .map_or(vec![], |s| self.engine.svc().out_load(s.loads.seg.clone()))
-    }
-    pub fn board(&self, q: usize) -> Vec<f32> {
-        self.per
-            .get(q)
-            .and_then(|v| v.as_ref())
-            .map_or(vec![], |s| self.engine.svc().out_split(s.loads.rn_board.clone()))
-    }
-    pub fn alight(&self, q: usize) -> Vec<f32> {
-        self.per
-            .get(q)
-            .and_then(|v| v.as_ref())
-            .map_or(vec![], |s| self.engine.svc().out_split(s.loads.rn_alight.clone()))
-    }
-    /// As `DemandApi::base_extra`.
-    pub fn base_extra(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|v| v.as_ref()).map_or(vec![], |s| self.engine.svc().out_split(fare_x_usd(&s.loads.rn_base_x, s.p.fare_w)))
-    }
-    /// As `DemandApi::fare_extra`.
-    pub fn fare_extra(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|v| v.as_ref()).map_or(vec![], |s| self.engine.svc().out_split(fare_extra_usd(&s.loads.rn_fare_x, &s.p, &s.g, &s.xi, &s.xfer)))
-    }
-    pub fn load_of_crush(&self, q: usize) -> Vec<f32> {
-        let Some(Some(st)) = self.per.get(q) else {
-            return vec![];
-        };
-        self.engine.svc().out_load(
-            (0..st.loads.seg.len())
-                .map(|r| {
-                    let l = st.g.rn_line[r] as usize;
-                    let cap = st.net.line_tph(l, q) * st.net.line_crush[l];
-                    if cap > 0.0 {
-                        st.loads.seg[r] / st.p.period_hours * st.p.peak_hour_factor / cap
-                    } else {
-                        0.0
-                    }
-                })
-                .collect(),
-        )
-    }
-    pub fn solved_mask(&self) -> u32 {
-        (0..5)
-            .filter(|&q| self.per[q].is_some())
-            .fold(0, |m, q| m | 1 << q)
-    }
     /// Each purpose's share of `seg`, `board` and `alight` (T-158): for each purpose kind in
     /// `info` order, three blocks of one value per route node (riders on the segment, boarding,
     /// alighting). They add up to the three totals. Empty before the period is solved.
@@ -2000,10 +1869,6 @@ impl EverydayApi {
         self.engine.svc().out_loads3(out)
     }
     /// Six mode-major cell blocks, home and activity ends, trip legs over solved periods.
-    pub fn cell_modes(&self) -> Vec<f32> {
-        self.modes_of(None, WEEKDAY)
-    }
-    /// `cell_modes` on a kind of day (T-260, `days.rs`): that day's trips and period shares.
     pub fn cell_modes_day(&self, day: u32) -> Vec<f32> {
         self.modes_of(None, day as usize)
     }
@@ -2089,11 +1954,6 @@ impl EverydayApi {
             }
         }
         out
-    }
-    /// Riders in period `q` boarding at each route node after changing lines, every purpose (T-1530).
-    pub fn transfers_in(&self, q: usize) -> Vec<f32> {
-        let Some(Some(st)) = self.per.get(q) else { return vec![] };
-        self.engine.svc().out_split(transfers_in(&st.g, &st.xi, &st.xfer))
     }
     /// `transfers` on a kind of day (T-260). The purposes' transfers are kept together, so each
     /// period's are scaled by its rail riders' mean load factor that day.
@@ -2254,5 +2114,18 @@ impl EverydayApi {
         let n = self.engine.city.len();
         let only = if kind >= 0 { Some(kind as usize) } else { None };
         self.modes_all(only, day as usize, Some(mask)).split_off(6 * n)
+    }
+}
+
+crate::demand::api::period_readers!(EverydayApi, loads);
+
+impl EverydayApi {
+    fn svc(&self) -> &Service { self.engine.svc() }
+
+    pub fn cell_modes(&self) -> Vec<f32> { self.cell_modes_day(WEEKDAY as u32) }
+
+    #[cfg(test)]
+    pub(crate) fn set_fares(&mut self, base: f32, per_km: f32, km: &[f32]) -> Result<(), String> {
+        self.set_fare_inputs(FareIn::linear(base, per_km, km))
     }
 }

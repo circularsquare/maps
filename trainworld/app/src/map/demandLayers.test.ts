@@ -1,5 +1,6 @@
 // docs/ui-demand-views.md "Line width by riders": when a line keeps its last width, and when it has none.
 import "./testLocation";
+import { asProfileMeta } from "./profiles";
 import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
 import type { NetworkBuffers } from "./networkTypes";
@@ -61,18 +62,18 @@ console.log("demandLayers: which lines keep their last widths; ok");
 assert(checkPatches(), "compare patched rows with a whole build");
 const net = {
   lines: { count: 2, colour: [1, 2], stretch: [0, 0] },
-  lineTable: [0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0],
+  lineTable: [0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, ...new Float32Array(12)],
   sampleStroke: [0, 1], meta: new Float32Array([0, 0, 3]),
 } as unknown as NetworkBuffers;
 const view = { lines: new Map([
   ["1", { loads: [new Float32Array(4)] }],
   ["2", { loads: [new Float32Array(2), new Float32Array(2), new Float32Array(2)] }],
 ]) } as unknown as DemandView;
-function build(level: number) {
+function build(level: number, network = net, w = same) {
   const original = console.error;
   try {
     console.error = (...args) => { throw new Error(args.join(" ")); };
-    return buildLayers(net, same, view, level, null);
+    return buildLayers(network, w, view, level, null);
   } finally {
     console.error = original;
   }
@@ -89,3 +90,14 @@ for (const layer of [missing, back]) {
   assert(layer.fill.get(two) === initial.fill.get(two), "line two kept its row");
 }
 assert(fillWork.whole === wholeBefore, "no whole fill at a turn");
+
+const kept = {
+  lines: { count: 1, colour: [0], stretch: [0] },
+  lineTable: Float32Array.of(0, 2, 50, 50, 2, 2, 50, 50),
+  sampleStroke: [0, 0, 0, 0], meta: Float32Array.of(0, 0, 1),
+} as unknown as NetworkBuffers;
+const running = { num: 0, stops: "ab" };
+build(0, kept, world(running));
+kept.meta = asProfileMeta(Float32Array.of(0, 0, 2));
+const added = build(0, kept, world(running, { num: 1, stops: "", running: false }));
+assert(added.fill.has(rowKey(1, 1)), "New line keeps the first line's return samples");

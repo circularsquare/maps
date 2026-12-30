@@ -14,7 +14,7 @@ import { HSR_WHITE_SHARE, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "../map/stroke
 /** a stroke is this share of a pitch wide; the rest is the gap between neighbours */
 export const STROKE_SHARE = 5 / 6.4;
 /** a corner's radius is this many stroke widths, plus the bundle's half width and the offset */
-const RADIUS_W = 6;
+export const RADIUS_W = 6;
 /** at a station, so a line turning there passes near its place and under its pill (T-2244) */
 const RADIUS_STATION_W = 3;
 /** a pill's half width and its outline, in stroke widths */
@@ -250,6 +250,14 @@ export function besideShifts(g: DiagramGraph, lay: DiagramLayout): Float64Array 
   return out;
 }
 
+/** Straight rail can lean slightly off its axis. Use the midpoint so reversing a leg keeps its lane. */
+export function railLeg(x: number, y: number, xx: number, yy: number) {
+  const dir = ((Math.round(atan2(yy - y, xx - x) / (Math.PI / 4)) % 8) + 8) % 8;
+  const axis = dir % 4, [u, v] = DIRS8[axis];
+  const a = u * x + v * y, b = u * xx + v * yy;
+  return { dir, axis, c: (-v * (x + xx) + u * (y + yy)) / 2, lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+
 /** Legs of two pieces still drawn along each other, nearer than their bundles' half widths together (the
  * layout's spacing failed there), over more than a pitch: the piece with fewer strokes moved aside until the
  * two bundles sit side by side, the way it already lies, else the way its stations lie in reality
@@ -264,9 +272,8 @@ function apart(g: DiagramGraph, lay: DiagramLayout, shift: Float64Array): void {
     for (let j = 2; j < v.length; j += 2) {
       const dx = v[j] - v[j - 2], dy = v[j + 1] - v[j - 1], l = hyp(dx, dy);
       if (l < pu) continue;
-      const p = ((Math.round(atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8, q = p % 4, [ux, uy] = DIRS8[q];
-      const ta = ux * v[j - 2] + uy * v[j - 1], tb = ux * v[j] + uy * v[j + 1];
-      legs.push({ k, q, sgn: p < 4 ? 1 : -1, c: (-uy * (v[j - 2] + v[j]) + ux * (v[j - 1] + v[j + 1])) / 2, t0: Math.min(ta, tb), t1: Math.max(ta, tb) });
+      const { dir, axis, c, lo, hi } = railLeg(v[j - 2], v[j - 1], v[j], v[j + 1]);
+      legs.push({ k, q: axis, sgn: dir < 4 ? 1 : -1, c, t0: lo, t1: hi });
     }
   });
   if (legs.length < 2) return;
@@ -594,6 +601,13 @@ function crossesAny(ribs: { r: Ribbon }[], x0: number, y0: number, x1: number, y
 interface Ribbon { pts: number[]; vi: number[] }
 const CURVE_SAMPLES = 8;
 
+export function sampleBend(x0: number, y0: number, cx: number, cy: number, x2: number, y2: number, at: (x: number, y: number) => void) {
+  for (let k = 0; k <= CURVE_SAMPLES; k++) {
+    const u = k / CURVE_SAMPLES, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+    at(a * x0 + b * cx + c * x2, a * y0 + b * cy + c * y2);
+  }
+}
+
 /** Straight-through stations add ribbon samples without adding a path command. */
 export function* straightPieces(cmds: Float64Array, ribbon: Float64Array): Generator<[number, number]> {
   let at = 0;
@@ -646,10 +660,7 @@ function filleted(V: V[], R0: number, out: Ribbon, RS = R0): Float64Array | null
     const x0 = P[i][0] - ax * t, y0 = P[i][1] - ay * t, x2 = P[i][0] + bx * t, y2 = P[i][1] + by * t;
     path.lineTo(x0, y0);
     path.quadraticCurveTo(P[i][0], P[i][1], x2, y2);
-    for (let k = 0; k <= CURVE_SAMPLES; k++) {
-      const u = k / CURVE_SAMPLES, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
-      at(a * x0 + b * P[i][0] + c * x2, a * y0 + b * P[i][1] + c * y2, i);
-    }
+    sampleBend(x0, y0, P[i][0], P[i][1], x2, y2, (x, y) => at(x, y, i));
   }
   path.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
   at(P[P.length - 1][0], P[P.length - 1][1], P.length - 1);

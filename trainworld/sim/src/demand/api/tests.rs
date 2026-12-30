@@ -1456,8 +1456,30 @@ fn every_network_input_reaches_its_field() {
             assert_eq!(a.zones.pass, [258]);
         }
         assert_eq!((api.base.xfer_fare, everyday.engine.base.xfer_fare), (1., 1.));
+        assert_eq!(market.base.xfer_fare, 0.);
         assert!(!market.zone_fx.is_empty() && market.zone_fx.iter().all(|&x| x == 0.125));
     }
+}
+
+/// docs/demand-runtime.md "Fare calculation". No trip limit and a limit of zero are different inputs; the same inputs again
+/// keep what is solved.
+#[test]
+fn fare_inputs_distinguish_no_limit_from_zero() {
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    let mut input = FareIn::linear(2., 0.1, &vec![1.; 2 * stops.len()]);
+    api.set_fare_inputs(input.clone()).unwrap();
+    assert_eq!(api.fares.limit, None);
+    assert!(api.solve(0));
+    api.set_fare_inputs(input.clone()).unwrap();
+    assert_eq!(api.solved_mask(), 1);
+    input.limit = vec![0., 0.];
+    api.set_fare_inputs(input.clone()).unwrap();
+    assert_eq!(api.fares.limit, Some((0., 0.)));
+    assert_eq!(api.solved_mask(), 0);
+    input.limit.clear();
+    api.set_fare_inputs(input).unwrap();
+    assert_eq!(api.fares.limit, None);
 }
 
 fn bits(v: &[f32]) -> Vec<u32> {
@@ -1481,8 +1503,10 @@ fn commute_fans_ride_where_a_ferry_is_their_way() {
     drop(api0);
     let solve = |ferry: &[u8], crowd: bool| {
         let (mut api, ..) = small();
-        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-        api.set_ferry(ferry).unwrap();
+        // The train control must cost the same to board and leave as the ferry.
+        api.base.train_in_min = 0.0;
+        api.base.train_out_min = 0.0;
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: ferry.to_vec(), ..Default::default() }).unwrap();
         for q in 0..PERIODS {
             assert!(api.solve(q));
             if crowd {
@@ -1491,10 +1515,10 @@ fn commute_fans_ride_where_a_ferry_is_their_way() {
         }
         api
     };
-    assert!(solve(&[], false).set_ferry(&[1, 0]).is_err());
+    assert!(small().0.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: vec![LineKind::Ferry as u8, 0], ..Default::default() }).is_err());
     for crowd in [false, true] {
         let plain = solve(&[], crowd);
-        for same in [solve(&[0, 0, 0], crowd), solve(&[0, 0, 1], crowd)] {
+        for same in [solve(&[0, 0, 0], crowd), solve(&[0, 0, LineKind::Ferry as u8], crowd)] {
             for q in 0..PERIODS {
                 assert_eq!(bits(&plain.seg(q)), bits(&same.seg(q)));
                 assert_eq!(bits(&plain.board(q)), bits(&same.board(q)));
@@ -1502,7 +1526,7 @@ fn commute_fans_ride_where_a_ferry_is_their_way() {
                 assert_eq!((&x[..4], &x[5..]), (&y[..4], &y[5..]));
             }
         }
-        let fans = solve(&[0, 1, 0], crowd);
+        let fans = solve(&[0, LineKind::Ferry as u8, 0], crowd);
         for q in 0..PERIODS {
             let line_b = |a: &DemandApi| a.board(q)[34..68].iter().sum::<f32>();
             if q < 4 {
@@ -1525,8 +1549,7 @@ fn commute_fans_ride_where_a_ferry_is_their_way() {
 #[test]
 fn commute_fans_are_the_mix_of_two_choices() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-    api.set_ferry(&[0, 1]).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: vec![0, LineKind::Ferry as u8], ..Default::default() }).unwrap();
     assert!(api.solve(0));
     let st = api.per[0].as_ref().unwrap();
     let sz = api.sz.as_ref().unwrap();
@@ -1539,7 +1562,7 @@ fn commute_fans_are_the_mix_of_two_choices() {
             p.walk_rule = 0.0;
         }
         let sk = kernel::skims(&st.g, &p);
-        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, &[false, true], &all, |x| sk.slot[x] != u32::MAX).unwrap();
+        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, api.ferry_lines(), &all, |x| sk.slot[x] != u32::MAX).unwrap();
         let mut sk_f = sk.clone();
         for at in (0..s * s).filter(|&at| cf.fc.via[at] != kernel::NO_FAN) {
             sk_f.r[at / s][sk.slot[at % s] as usize] = cf.fc.cost[at];
@@ -1615,11 +1638,10 @@ fn commute_fans_go_back_by_stations_searched_to() {
     times.extend(two(60.0));
     tph.extend([30.0; 6]);
     cars.extend([2.0, 8.0]);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: vec![0, 0, LineKind::Ferry as u8, 0], ..Default::default() }).unwrap();
     let p = api.svc.as_ref().unwrap().st_map[port as usize] as usize;
     assert!(!api.want[p], "the port is searched to by no strategy");
-    let flags = [false, false, true, false];
-    api.set_ferry(&[0, 0, 1, 0]).unwrap();
+
     for q in 0..PERIODS {
         assert!(api.solve(q));
         let (entries, exits): (f32, f32) = (api.entries(q).iter().sum(), api.exits(q).iter().sum());
@@ -1639,8 +1661,8 @@ fn commute_fans_go_back_by_stations_searched_to() {
                 })
                 .count()
         };
-        let fc = kernel::FanCosts::new(&st.g, &st.p, sk, &flags, &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX).unwrap();
-        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, &flags, &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX);
+        let fc = kernel::FanCosts::new(&st.g, &st.p, sk, api.ferry_lines(), &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX).unwrap();
+        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, api.ferry_lines(), &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX);
         (on(&fc.via, &fc.ports), cf.map_or(0, |c| on(&c.fc.via, &c.fc.ports)))
     });
     assert!(all > 0 && kept == 0, "fan ways on from the port: {all}, the commute's {kept}");
@@ -1662,17 +1684,16 @@ fn a_ferry_port_nobody_walks_or_drives_to_is_ridden_through() {
     times.extend(two(60.0));
     tph.extend([30.0; 6]);
     cars.extend([2.0, 8.0]);
-    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-    api.set_ferry(&[0, 0, 1, 0]).unwrap();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: vec![0, 0, LineKind::Ferry as u8, 0], ..Default::default() }).unwrap();
     assert!(api.solve(0));
     let port = api.svc.as_ref().unwrap().st_map[port as usize] as usize;
     assert_eq!(api.od_at[port], u32::MAX, "in no access list");
     let st = api.per[0].as_ref().unwrap();
-    let (s, flags) = (st.g.n_st, [false, false, true, false]);
-    let (pl, all) = (api.places(&st.g, &flags), kernel::Places::all(s));
+    let (s, flags) = (st.g.n_st, api.ferry_lines());
+    let (pl, all) = (api.places(&st.g, flags), kernel::Places::all(s));
     assert_eq!(pl.len(), api.od_st.len() + 1);
     let sk = kernel::skims_for(&st.g, &st.p, &api.want);
-    let costs = |pl: &kernel::Places| kernel::FanCosts::new(&st.g, &st.p, &sk, &flags, pl, |x| api.want[x]).unwrap();
+    let costs = |pl: &kernel::Places| kernel::FanCosts::new(&st.g, &st.p, &sk, flags, pl, |x| api.want[x]).unwrap();
     let (few, full) = (costs(&pl), costs(&all));
     for (i, &a) in pl.st.iter().enumerate() {
         for (j, &b) in pl.st.iter().enumerate() {
@@ -1683,14 +1704,13 @@ fn a_ferry_port_nobody_walks_or_drives_to_is_ridden_through() {
     // the outings: nobody rides the train on from the port but the fans who left the ferry there
     let on_from_port = |ferry: &[u8]| {
         let mut e = small_everyday(&api);
-        e.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
-        e.set_ferry(ferry).unwrap();
+        e.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: ferry.to_vec(), ..Default::default() }).unwrap();
         assert!(e.solve(0));
         let (entries, rail) = (e.entries(0).iter().sum::<f32>(), e.summary(0)[2] as f32);
         assert!(rail > 0.0 && (entries - rail).abs() <= 1e-3 * rail && e.dropped(0) == 0.0, "entries {entries}, rail trips {rail}");
         e.board(0)[72..76].iter().sum::<f32>()
     };
-    let (fans, none) = (on_from_port(&[0, 0, 1, 0]), on_from_port(&[]));
+    let (fans, none) = (on_from_port(&[0, 0, LineKind::Ferry as u8, 0]), on_from_port(&[]));
     assert!(none == 0.0 && fans > 0.0, "boarding on from the port: {fans}, with no ferry {none}");
 }
 

@@ -742,18 +742,13 @@ impl MarketPacks {
     pub fn places(&self) -> Vec<u32> {
         self.zones.keys().map(|&p| p as u32).collect()
     }
-    /// T-1174: drop the corridors kept from the first composition, so the next composition works
-    /// them out again (with rows they are the same whatever packs are held: T-1354).
-    pub fn forget_corridors(&self) {
-        *self.corridors.borrow_mut() = None;
-    }
     /// A sandbox's table invalidates the cached corridors because the file holds the world's
     /// original trips. The page supplies final multipliers for named pairs in place of kc.
     pub fn set_borders(&mut self, json: &str) -> Result<(), String> {
         let table = BorderIn::table_of(json)?;
         if table != self.borders.table {
             self.borders.table = table;
-            self.forget_corridors();
+            *self.corridors.borrow_mut() = None;
         }
         Ok(())
     }
