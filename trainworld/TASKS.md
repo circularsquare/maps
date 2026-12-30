@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8428 [P2] {L:checks} Test copies of the game always use matching city data (taking, 2026-12-30, agent t8428)
   - Context: Diagnosed 12-30: a tree keeps the last freeze's registry while data/packs moves on with a world run, so packs are refused and long trips are missing in game checks (275 packs in t8287). Old saves and live are fine. Plan: notes/T-8428-plan.md.
   - Goal: A tree's page serves the freeze that fits its registry, or refuses to start and says why
-- T-8429 [P3] {L:borders} One city's bad data no longer drops its neighbors' trips (taking, 2026-12-30, agent t8429)
+- T-8429 [P3] {L:loading} One city's bad data no longer drops its neighbors' trips (taking, 2026-12-30, agent t8429)
   - Context: From T-8428's diagnosis: one market pack that doesn't fit refuses every pack sent with it, and a load sends them all together. MarketPacks::add checks each pack's own targets, so only the bad one is refused, by name. Plan: notes/T-8429-plan.md.
   - Goal: A pack that doesn't fit is refused alone and named; the others open
 
@@ -425,7 +425,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8431 [P3] {L:workflow} A brief's test budget fits what its plan asks for
   - Context: Three builders stopped on 12-30 (T-8282, T-8287, T-8428): the plan asked for one game run, and brief.py gave the tooling budget, which forbids any. brief.py picks the kind from the files alone.
   - Goal: brief.py gives a budget that allows the runs its plan names, or refuses to start and says which --kind to pass
-- T-8432 [P2] {L:checks} A landing with an outdated save level is refused
+- T-8432 [P2] {L:checks} A landing with an outdated save level is refused (taking, 2026-12-30, agent t8432)
   - Context: T-7193 waited while master's level went up: its LOCALS_OUT_LEVEL stayed 132, so today's saves would have skipped its sorting on load (caught by hand 12-30). T-4248's old tree had the same. finish runs the gates after the rebase, so a gate catches it.
   - Goal: gates.mjs refuses a tree whose new or changed *_LEVEL in save.rs isn't the tree's own level
 
