@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8287 [P3] {L:edit-speed} Deleting a long track on a big save doesn't hang (2026-12-30): closed without code: Measured: 80 pieces over 901 km delete in 1.3 s (6 s in December), nothing blocks the page over 0.2 s; the reporter's save never came (notes/T-8287.md)
 - T-3418 [P3] {L:map-look} Isochrone map mode (2026-12-30): closed without code: The map mode and its finer hexagons (T-8382) are in; its seven texts are in Anita's list of new texts.
 - T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (2026-12-30): closed without code: Taiwan is in the game with all 53 lines running, high speed included (freeze 20261230-041116); Japan is T-8425.
 - T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks (2026-12-30): closed without code: Every line runs on the 42 real networks (T-8128, T-8248); Hong Kong 751, 751P and 761P have no detour in the rebuilt network.
