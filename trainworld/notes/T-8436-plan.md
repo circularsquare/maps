@@ -31,3 +31,10 @@ Budget: tooling
 - `trainworld/tools/gemini_agent.py`
 - `trainworld/tools/claude_agent.py`
 - `trainworld/tools/codex_agent.py`
+
+## From the plan check (12-30, notes/T-8436-check.md): these win over the text above
+
+1. `hook` is no fresh-only field: it is set after the resume branch when the runner uses it, so a resumed old run gets it too. Keep it apart from `trial`, `account` and `effort`.
+2. A worker can't run `claude_agent.py` or `codex_agent.py`, not even with `--dry-run`: leave that step out. The orchestrator does the dry runs of all three before the landing.
+3. Tests first, before the code moves, and passing on the old code: `gemini_agent.run(resume=True)` with an old `state.json` (fields kept, no `hook`), a question answered in a Codex run, and a run whose worker process died, for Claude and Codex. They must pass unchanged after the move.
+4. Runs started with the old code are resumed with the new one: state, report header and inbox record keep their fields.
