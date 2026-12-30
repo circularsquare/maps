@@ -98,6 +98,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - `--no-close-check "<why>"` only when both reviewers fail. `--goal-ok <ask id>` only for a `further away` verdict, with her answered ask.
 - `--rules-ok "<her words>"` or `--rules-ok <answered ask id>` when the tree adds, rewords or drops a `docs/track-rules.md` row: show her the rows first.
 - A `--task`'s notes with a `## Deletes` block are the `--deletes` file without the flag.
+- **Joint trees** (`stack<n>`, `looks<n>`): the hourly `park` passes over them. The landing agent removes its own with `remove` as the round's last step, once every change in it has landed or is still in a tree of its own; no `--force`, and when unsure it stays and is named in the report.
 - **Live worker guard**: `finish`, `land` and `remove` refuse while the tree's worker runs or has run since the finish began. Wait for its
   report, then finish again.
 - The watch's `land together:` line groups unread trees ready for finish into one `--and` round. Fill its placeholders.

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8369 [P3] {L:cleanup} The hourly cleanup also removes finished joint trees (2026-12-29): closed without code: A tool that guesses which joint tree is finished had five ways to lose work (T-8369-check.md) for 0.25 GB a tree; the landing agent, who knows what it landed, removes its joint tree at the end of each round instead (docs/orchestrator/landing.md)
 - T-8286 [P4] {L:loading} The slowest 0.4 saves convert in under two minutes (2026-12-29): closed without code: Anita 12-29: 'not that many people are converting from 0.4 so we no longer need to do anything that just helps people converting from 0.4.'.
 - T-8293 [P4] {L:passing-tracks} Loading a 0.4 save picks its passing platforms twice (2026-12-29): closed without code: Anita 12-29: 'not that many people are converting from 0.4 so we no longer need to do anything that just helps people converting from 0.4.'.
 - T-8331 [P3] {L:map-look} The loading bar never goes back while converting old saves (2026-12-29): closed without code: Anita 12-29: 'not that many people are converting from 0.4 so we no longer need to do anything that just helps people converting from 0.4.'.

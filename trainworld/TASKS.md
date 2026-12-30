@@ -495,9 +495,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
-- T-8369 [P3] {L:cleanup} The hourly cleanup also removes finished joint trees
-  - Context: Anita 12-29 asked how often worktrees are cleaned up. agent-tree.mjs park runs hourly but passes over the stack and looks trees, so 14 had piled up (about 0.25 GB each). The landing agent removes them by hand until then.
-  - Goal: A joint tree whose every change is on master, or kept in its own tree or branch, is removed within the hour; any other is listed with its reason
 - T-8373 [P2] {L:track-rework} {waits:run 1 of its plan, then Anita's word on trains appearing mid-line} Trains stay when an edit moves the last stop
   - Context: T-8348's look, 12-29 on player-big: a stop edit that lays a new turnback empties the line, also on master since T-5049; after Stop editing its trains come back one by one over 20 game minutes. Second step in notes/T-8348-plan.md, run 1 first. Trains would appear mid-line, against Anita's T-206 rule: ask her.
   - Goal: After Stop editing, the line has the trains its new timetable has under way at that minute, also while paused
