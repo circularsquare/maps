@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c185",
+      "text": "at a terminal, one crossover where the platform tracks meet now serves every platform, so fewer are added; a second line can end on platforms of its own there",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7911",
+      "by": "m6",
+      "at": "2026-12-30T00:04:23Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "follows the T-7911 items: replaces the pair always added beside the platform"
+    },
+    {
       "id": "c184",
       "text": "a line's new last stop now goes to platforms other lines aren't using",
       "edited": null,

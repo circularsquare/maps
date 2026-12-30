@@ -228,7 +228,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 4, 0xff0000, "L".into()), 0, "{}", a.issues());
         let e = edge_under(&a, 1000.0, 0.0);
         let keys = [0, 1].map(|x| a.w.net.edge_recs[e as usize].recs()[x].key);
-        let spec = |x: f64| crossovers::CrossoverSpec { ends: [[x, -1.9], [x + 100.0, 1.9]], keys, way: 3, turn: false, node: None };
+        let spec = |x: f64| crossovers::CrossoverSpec { ends: [[x, -1.9], [x + 100.0, 1.9]], keys, way: 3, turn: false, node: None, alongside: false };
         let before = crate::track::save::encode(&a.w.net);
         let (mut laid, mut asked, mut first) = (crossovers::Laid::default(), 0, None);
         let kept = a.lay_used(l, &mut laid, |a, laid, again| {

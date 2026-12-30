@@ -992,6 +992,66 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
         let turn = &a.w.svc.lines[l as usize].ends[0];
         assert_eq!((a.w.net.line_runs(l)[0].last().unwrap().keys() as u32, turn.places(), turn.why), (pair, 2, None));
     }
+    four_platforms_come_off_down_to_any_one(false);
+    four_platforms_come_off_down_to_any_one(true);
+}
+
+/// T-7911: automatic crossovers off, a click that adds a platform offers the crossovers it lacks for the line to run on that
+/// one alone, so the other three come off without a refusal. `drawn`: with Xs there that lead to each platform only over
+/// another one's. Where one of its crossovers was deleted since, the click that leaves a platform alone offers it again.
+fn four_platforms_come_off_down_to_any_one(drawn: bool) {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let mut a = api_rich();
+    a.set_quad_by_direction(drawn);
+    let scenes::Straight { mut a, stations } = scenes::straight_on(a, 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    let e = stations[1];
+    assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    for (x, y) in [(3000.0, 0.0), (2880.0, 4.0), (2760.0, -4.0)].into_iter().filter(|_| drawn) {
+        draw_xo(&mut a, x, y - 2.0, x + 80.0, y + 2.0);
+        draw_xo(&mut a, x, y + 2.0, x + 80.0, y - 2.0);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    a.w.settle_owed();
+    auto_off(&mut a);
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let click = |a: &mut TrackApi, key: u32| a.platform_stop(l, e, end(a).side as u32, key);
+    let mut offered = 0;
+    let mut add_rest = |a: &mut TrackApi| {
+        for key in [3, 2, 1, 0] {
+            if end(a).keys() >> key & 1 == 0 && click(a, key) != 0 {
+                assert!(a.issue_text().contains("NeedCrossovers"), "{key}: {}", a.issues());
+                assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+                offered += 1;
+            }
+        }
+        a.w.settle_owed();
+        assert_eq!((end(a).keys(), a.w.svc.lines[l as usize].ends[0].places()), (0b1111, 4));
+    };
+    // (among the drawn Xs platform 3 finds no room beside 0 alone)
+    for only in if drawn { [0, 1, 2, 3] } else { [3, 0, 1, 2] } {
+        add_rest(&mut a);
+        for key in [1, 0, 2, 3].into_iter().filter(|&key| key != only) {
+            assert_eq!(click(&mut a, key), 0, "only {only}, {key} off: {}", a.issues());
+        }
+        assert_eq!((end(&a).keys(), a.line_broken(l)), (1 << only, false));
+    }
+    add_rest(&mut a);
+    assert!(offered > 0);
+    if !drawn {
+        let own = end(&a).place.unwrap() as u32;
+        let only = if own < 2 { 3 } else { 0 };
+        let (r, at) = a.line_ends(l).remove(0);
+        let ways = a.lit_ways(l, r, &at, View::Planned);
+        let way = ways.iter().find(|x| x.0 == only as usize).unwrap();
+        let gone = way.2.iter().flatten().flat_map(|w| &w.entries).map(|&p| path_edge(p)).find(|&x| a.edge_crossover(x)).unwrap();
+        assert_eq!(a.delete_pieces(&[gone], &[]), 0, "{}", a.issues());
+        let others: Vec<u32> = (0..4).filter(|&key| key != only).collect();
+        assert_eq!(others[..2].iter().map(|&key| click(&mut a, key)).collect::<Vec<_>>(), [0, 0], "{}", a.issues());
+        assert_eq!(click(&mut a, others[2]), 1);
+        assert!(a.issue_text().contains("NeedCrossovers"), "{}", a.issues());
+        assert_eq!((a.apply_crossover_offer(), end(&a).keys(), a.line_broken(l)), (0, 1 << only, false), "{}", a.issues());
+    }
 }
 
 #[test]

@@ -398,19 +398,33 @@ impl Network {
         xos.iter().any(|&x| [self.edge_a[x as usize], self.edge_b[x as usize]].into_iter().any(|n| self.passage_m(station, n) <= reach))
     }
 
-    /// How far out from `start_s` the crossover a line turns back over ends, m: 0 where its runs part over none.
+    /// How far out from `start_s` the crossover a line turns back over ends, m: 0 where its runs part over none. Where trains
+    /// come in over one and leave over another within `THROAT_MAX_M` of it, the farther one.
     fn own_turn_end(&self, start_s: f64, [arrive, depart]: &[Vec<PathStretch>; 2]) -> f64 {
         let Some(first) = depart.first().map(|st| st.entry) else { return 0.0 };
         let (lo, hi) = self.path_window(first).unwrap_or((0.0, self.edge_len[path_edge(first) as usize]));
         let mut out = -(start_s - if path_dir(first) == 0 { lo } else { hi }).abs();
-        for (a, d) in arrive.iter().rev().zip(depart) {
-            if place(a.entry) != place(d.entry) {
-                let xo = [a.entry, d.entry].into_iter().find(|&p| self.crossover(path_edge(p)).is_some());
-                return xo.map_or(0.0, |p| out + self.entry_len(p));
-            }
-            out += self.entry_len(d.entry);
+        let Some(parts) = arrive.iter().rev().zip(depart).position(|(a, d)| place(a.entry) != place(d.entry)) else { return 0.0 };
+        out += depart[..parts].iter().map(|st| self.entry_len(st.entry)).sum::<f64>();
+        let is_xo = |st: &PathStretch| self.crossover(path_edge(st.entry)).is_some();
+        let (mut arrive, mut depart) = (arrive.iter().rev().skip(parts).peekable(), depart[parts..].iter().peekable());
+        if ![arrive.peek(), depart.peek()].into_iter().flatten().any(|st| is_xo(st)) {
+            return 0.0;
         }
-        0.0
+        let end = |run: &mut dyn Iterator<Item = &PathStretch>| {
+            let mut m = 0.0;
+            for st in run {
+                if m > THROAT_MAX_M {
+                    break;
+                }
+                m += self.entry_len(st.entry);
+                if is_xo(st) {
+                    return m;
+                }
+            }
+            0.0
+        };
+        out + end(&mut arrive).max(end(&mut depart))
     }
 
     /// `turn_ways` for one track: a search outward over every track that meets it, whichever way trains run there, since

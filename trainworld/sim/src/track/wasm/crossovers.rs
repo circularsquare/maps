@@ -8,6 +8,7 @@
 use super::*;
 use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, PathEntry, View, DAY_UNKNOWN};
+use crate::track::shunt::XoStretch;
 pub(super) use manual_crossover::{invert_map, xo_room, ChainSeg, ManualCrossoverReq, NodeEnd, XoCut, XoEnd};
 use manual_crossover::{XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
@@ -391,23 +392,47 @@ impl TrackApi {
         }
     }
 
-    /// With turnbacks off, a platform added at a line's end that trains have no way in or out of gets an offer of the
-    /// crossovers it needs: `NeedCrossovers`, or `NoRoomForCrossovers` where they don't fit. None where it needs none.
+    /// With turnbacks off, a platform added at a line's end gets an offer of the crossovers it needs, `NeedCrossovers`: for a
+    /// way in and out, or `NoRoomForCrossovers` where they don't fit, and for the line to run on it alone, so that the others
+    /// can come off in any order. None where it needs none.
     fn offer_way_to_platform(&mut self, id: u32, base_op: &Op, edit: PendingLineEdit, from: EditFrom, before: &[Option<EndWays>; 2]) -> Option<Issue> {
         let inv = self.w.sketch(base_op.clone(), false).ok()?;
-        let Some(station) = self.lit_without_way(id, before) else {
-            self.w.unsketch(inv);
+        let mut laid = Laid { sketched: vec![inv], from: from.clone(), ..Laid::default() };
+        if let Some(station) = self.lit_without_way(id, before) {
+            self.lay_lit_turns(id, |n| n == station, false, View::Planned, &mut laid);
+            if self.lit_without_way(id, before).is_some() || laid.specs.len() != laid.singles.len() {
+                self.price_laid(&mut laid, false);
+                return Some(Issue::NoRoomForCrossovers { line: id, from: station, to: station });
+            }
+        }
+        if let Some(alone) = self.added_alone(id, before, &from) {
+            let (_, offer) = self.plan_crossovers_for_edit_inner(PendingLineEdit::Line { id, data: alone, allow_dup: true }, None, from);
+            let mark = laid.mark();
+            if !offer.is_some_and(|offer| self.lay_specs(&offer.specs, &mut laid)) {
+                self.unlay_to(&mut laid, mark);
+            }
+        }
+        let needs = !laid.specs.is_empty();
+        let price = self.price_laid(&mut laid, needs);
+        if !needs {
             return None;
-        };
-        let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };
-        self.lay_lit_turns(id, |n| n == station, false, View::Planned, &mut laid);
-        let fits = self.lit_without_way(id, before).is_none() && laid.specs.len() == laid.singles.len();
-        let price = self.price_laid(&mut laid, fits);
-        if !fits {
-            return Some(Issue::NoRoomForCrossovers { line: id, from: station, to: station });
         }
         self.set_offer(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: None });
         Some(Issue::NeedCrossovers { line: id })
+    }
+
+    /// Line `l` with only the platform its sketched edit added at a Terminal end, where it has no route so.
+    fn added_alone(&self, l: u32, before: &[Option<EndWays>; 2], from: &EditFrom) -> Option<LineData> {
+        let net = &self.w.net;
+        let (r, new) = self.end_ways(l).into_iter().zip(before).enumerate().find_map(|(r, (now, was))| {
+            let (now, was) = (now?, was.filter(|was| Some(was.station) == now.map(|now| now.station))?);
+            let new = now.keys & !was.keys;
+            (new.count_ones() == 1).then_some((r, new))
+        })?;
+        let mut d = net.line_data(l)?;
+        let last = d.circuit.runs()[r].len() - 1;
+        d.circuit.change_stop(r, last, |s| s.pick(new));
+        CycleInput::route_under(net, l, &d, from.see(net, &d), f64::INFINITY).0.is_none().then_some(d)
     }
 
     /// Sketch `base_op`, clean up any blueprint auto crossovers in `old_xos` left unneeded, and commit both as one
@@ -600,6 +625,8 @@ pub(super) struct CrossoverSpec {
     pub turn: bool,
     /// The node its first end meets, where that was there already (`lay_join`).
     pub node: Option<u32>,
+    /// It goes on the two nodes of a crossover there already (`lay_alongside`).
+    pub alongside: bool,
 }
 
 /// T-3975: the line edit paired with a pending crossover offer.
@@ -692,6 +719,21 @@ fn find_piece_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(u32, [f64
         }
     }
     best.map(|b| (b.1, b.2, b.3))
+}
+
+/// The crossover whose two nodes `spec` goes on, with `lay_alongside`'s slots and which node comes first.
+fn find_host_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(XoStretch, [usize; 2], bool)> {
+    (0..net.edge_count() as u32).filter(|&x| net.edge_ok(x)).find_map(|x| {
+        let st = net.crossover_stretch(x)?;
+        let recs = &net.edge_recs[st.edge as usize];
+        let [Some(a), Some(b)] = spec.keys.map(|k| recs.slot_of(k)) else { return None };
+        let at = |k: usize, w: usize| {
+            let n = st.nodes[w] as usize;
+            (net.node_x[n] - spec.ends[k][0]).hypot(net.node_y[n] - spec.ends[k][1]) < 0.5
+        };
+        let far = [false, true].into_iter().find(|&far| at(0, usize::from(far)) && at(1, usize::from(!far)))?;
+        Some((st, [usize::from(a), usize::from(b)], far))
+    })
 }
 
 /// Find the live 2+ track piece `spec` runs along from node `n`, returning `lay_join`'s end, slots and length.
@@ -935,6 +977,10 @@ impl TrackApi {
             if let Some(n) = spec.node {
                 find_join_for_spec(&self.w.net, n, spec).is_some_and(|(c, slots, length)| self.lay_join(n, c, slots, length, false, laid))
             } else {
+                let host = if spec.alongside { find_host_for_spec(&self.w.net, spec) } else { None };
+                if host.is_some_and(|(st, slots, from_hi)| self.lay_alongside(st, slots, from_hi, false, Fit::Tight, laid)) {
+                    return true;
+                }
                 let plan = if let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) {
                     Fit::ORDER.into_iter().find_map(|fit| self.plan_crossover(e, clicks, slots, spec.way, false, fit).ok())
                 } else {

@@ -538,7 +538,7 @@ impl TrackApi {
         out.placed.push((plan.single, plan.single_end0));
         out.singles.push(plan.single);
         out.previews.push(plan.verts);
-        out.specs.push(CrossoverSpec { ends: [plan.ends[0].1, plan.ends[1].1], keys, way: 3, turn, node: None });
+        out.specs.push(CrossoverSpec { ends: [plan.ends[0].1, plan.ends[1].1], keys, way: 3, turn, node: None, alongside: false });
         true
     }
 
@@ -811,7 +811,7 @@ impl TrackApi {
     /// one where `from_hi`: parallel on a disjoint track pair, or the opposing leg of an X scissors. False where it does
     /// not fit, or where a load repair would end it at a planned junction. It cuts nothing, so it leaves planned
     /// junctions planned.
-    fn lay_alongside(&mut self, st: XoStretch, slots: [usize; 2], from_hi: bool, built: bool, fit: Fit, out: &mut Laid) -> bool {
+    pub(super) fn lay_alongside(&mut self, st: XoStretch, slots: [usize; 2], from_hi: bool, built: bool, fit: Fit, out: &mut Laid) -> bool {
         let net = &self.w.net;
         let (e, [s0, s1]) = (st.edge, st.span);
         if (out.load_repair && st.nodes.iter().any(|&n| net.blueprint_host(n).is_some())) || !net.parallel_host_slot_free(&st, slots, fit, Some(from_hi)) {
@@ -821,15 +821,13 @@ impl TrackApi {
         let ends = if from_hi { [hi.end(slots[0]), lo.end(slots[1])] } else { [lo.end(slots[0]), hi.end(slots[1])] };
         let req = ManualCrossoverReq { segs: vec![ChainSeg { edge: e, fwd: !from_hi, s0, s1, slots }], ends, way: 3, fit };
         let xo_built = built && net.edge_built[e as usize];
+        let keys = slots.map(|x| net.edge_recs[e as usize].recs()[x].key);
         let Ok(plan) = self.plan_manual_crossover(&req, xo_built) else { return false };
-        if !self.lay_ops(plan.ops, out) {
-            self.release(&plan.nodes, &plan.edges);
-            return false;
+        let laid = self.lay_plan(plan, keys, true, out);
+        if let Some(spec) = out.specs.last_mut().filter(|_| laid) {
+            spec.alongside = true;
         }
-        out.edges.extend(plan.edges);
-        out.placed.push((plan.single, plan.single_end0));
-        out.singles.push(plan.single);
-        true
+        laid
     }
 
     /// Sketch real splits at whichever of `nodes` are blueprint nodes; whether there were any, None where they don't fit.
