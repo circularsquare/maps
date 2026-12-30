@@ -11,7 +11,8 @@ import type { LocalCamera } from "./gl";
 import { goneS, roundAt, roundEnd } from "./trainEval";
 import { CABLE_ROUND } from "../game/trackSpecs";
 import { LAG_DECAY, TrainGuard } from "./trainGuard";
-import { CABIN_CAR, type NetworkBuffers } from "./networkTypes";
+import { LineKind } from "../workers/demandProtocol";
+import { isRailVehicle, setVehicle, trainsDrawn, VEHICLE_SIZE, type NetworkBuffers } from "./networkTypes";
 import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
 import { BAY_RUNS_ON, BAY_SLOTS, bayP, endClear, otherRow, profileTimes, TRAIN_ROW_GLSL, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
@@ -262,7 +263,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
       pts.push([pts[i - 1][0] + STEP_M * K * Math.cos(a), pts[i - 1][1] + STEP_M * K * Math.sin(a)]);
     }
     const net = {
-      samples: Float64Array.from(pts.flat()), sampleSide: new Float32Array(count).fill(-radiusM), phases: round, lineCars: [CABIN_CAR],
+      samples: Float64Array.from(pts.flat()), sampleSide: new Float32Array(count).fill(-radiusM), phases: round, vehicles: Float32Array.of(3, 1 / 24, 1, LineKind.Cable),
       meta: packMeta(1, [[p0, 0, 3, 60 + way, 200], [p1, 0, 3, 60 + way, 200]]), lineTable: Float32Array.of(0, count, 200, STEP_M, 0, 0, 0, 0),
     } as unknown as NetworkBuffers;
     const ways = [profileOf(0, r, 0), profileOf(0, 1 - r, 0)], v = r ? -1 : 1;
@@ -289,10 +290,25 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
   const run = new Float32Array([0, 0, 10, 0, 90, 900, 10, -0.5]), FULL = 290, LEAVES = FULL - 34, LAST = LEAVES + FULL;
   const ends = new Float32Array([LEAVES, LAST]), trips = new Float32Array([p0, 0, p1, LEAVES]);
   const turns = {
-    phases: run, meta: packMeta(1, [[p0, 0, 2, FULL, 1000], [p1, 0, 2, FULL, 1000]]), lineTable: sharedTable, lineCars: new Float32Array([2]),
+    phases: run, meta: packMeta(1, [[p0, 0, 2, FULL, 1000], [p1, 0, 2, FULL, 1000]]), lineTable: sharedTable, vehicles: Float32Array.of(40, 2, 2, LineKind.Train),
     samples: new Float32Array([0, 0, 250, 0, 500, 0, 750, 0, 1000, 0]),
     pathTable: new Float64Array([0, 1]), pathEntry: new Float64Array([0]), pathFrom: new Float64Array([0]), pathLen: new Float64Array([1000]),
   } as unknown as NetworkBuffers;
+  for (const [kind, metres, count, guarded, distant] of [
+    [LineKind.Train, 20, 1, true, true],
+    [LineKind.Bus, 20, 1, false, true],
+    [LineKind.Cable, 20, 1, false, false],
+    [LineKind.Ferry, 25, 1, false, true],
+    [LineKind.Train, 12, 1, true, true],
+    [LineKind.Tram, 40, 2, true, true],
+  ] as const) {
+    const n = { ...turns, vehicles: new Float32Array(VEHICLE_SIZE) };
+    setVehicle(n.vehicles, 0, metres, 1, count, kind);
+    const at = tripAt(n, p0, 0, 50)!;
+    assert(at.trainM === metres && at.count === count, `kind ${kind}: ${at.count} parts over ${at.trainM} m`);
+    assert(isRailVehicle(n, 0) === guarded, `guard eligibility for kind ${kind} at ${metres} m`);
+    assert(trainsDrawn(n, 0, false) === distant && trainsDrawn(n, 0, true), `visibility for kind ${kind}`);
+  }
   const turnMeta = new Float32Array(turns.meta.buffer), vec4 = (t: Float32Array) => (i: number) => ({ x: t[i * 4], y: t[i * 4 + 1], z: t[i * 4 + 2], w: t[i * 4 + 3] });
   // An unrelated train keeps the guard active even with just one train on A–J–B–J–C.
   const reversals = [["switchback", 1000, 180, false], ["shunt", 200, 10, true]] as const;
@@ -307,7 +323,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
         leave, b + 50, 0, 1, leave + 10, b + 100, 10, 0, 0, 0, 1, 0,
       ]),
       meta: packMeta(2, [[p0, 0, 5, end, length], [p1, 0, 5, end, length], [other, 5, 1, 1000, 1000]]),
-      lineTable: new Float32Array([0, 5, length, length / 4, ...sharedTable, 0, 0, 0, 0]), lineCars: new Float32Array([2, 2]),
+      lineTable: new Float32Array([0, 5, length, length / 4, ...sharedTable, 0, 0, 0, 0]), vehicles: Float32Array.of(40, 2, 2, LineKind.Train, 40, 2, 2, LineKind.Train),
       pathTable: new Int32Array([0, 4, 4, 1]), pathEntry: new Int32Array([0, 2, 3, 4, 6]),
       pathFrom: new Float32Array([0, 300, b, b + stub, 0]), pathLen: new Float32Array([300, stub, stub, 300, 1000]),
       singles: new Float64Array([2, 1, 1, 1, 3]),
@@ -600,6 +616,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     for (let i = 0; i < count; i++) sampleOnStroke(lines, walk, span, i / (count - 1), false, track[i][0], track[i][1], STEP_M, sampleBand, sampleCurve, i);
     const meta = packMeta(1, profiles.map((p) => [p, 0, 1, len, len] as const));
     const n = {
+      vehicles: Float32Array.of(160, 8, 8, LineKind.Train),
       samples, sampleSide: new Float32Array(count).fill(side), sampleBand, sampleCurve, lines, meta,
       lineTable: Float32Array.of(0, count, len, STEP_M, 0, 0, 0, 0), phases: Float32Array.of(0, 0, 1, 0),
     } as unknown as NetworkBuffers;

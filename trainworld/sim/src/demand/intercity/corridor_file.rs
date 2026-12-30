@@ -260,7 +260,7 @@ impl MarketPacks {
         }
         let borders = BorderIn::default();
         let b = Built { zones: vec![], rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, drives: self.drives.clone(), attractions: vec![], borders };
-        let api = IntercityApi::on(Rc::new(build_for(b, None, None, None)?));
+        let api = IntercityApi::on(Rc::new(build_for(b, None, None, None, self.by_place.as_deref())?));
         let m = &*api.m;
         if !m.apart().cross.is_empty() || !m.apart().own.is_empty() {
             return Err("zones on two lands with no zone open".into());

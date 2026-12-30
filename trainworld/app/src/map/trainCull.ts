@@ -4,7 +4,7 @@
 
 import { timed } from "../game/stepTimes";
 import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
-import { carsOf, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
+import { carCount, vehicleMetres, type NetworkBuffers } from "./networkTypes";
 import { metaAt, phaseCount, shownSeconds, tripDrawn, tripsByLine, tripSeconds } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 import { kAtY, type Anchor } from "./geo";
@@ -82,11 +82,6 @@ const STRIDE_F = 14;
 const TRAIN_ATTRS: readonly FloatAttr[] = [["a_trip", 2], ["a_end", 1], ["a_load", 2], ["a_stand", 4], ["a_lag", 1], ["a_bay", 4]];
 const MIN_CAP = 256;
 
-/** Drawn car count matching `TRAIN_VS` (boats and buses draw as 1; trams floor off +0.5). */
-export function drawnCars(raw: number): number {
-  return Math.max(1, carsOf(raw));
-}
-
 /** CPU-side per-trip arrays read by `TrainGather`. */
 export interface TrainCpu {
   trips: Float32Array;
@@ -148,8 +143,7 @@ export class TrainIndex {
       addRow(l + lineCount);
       if (x0 <= x1) {
         const kLine = kAtY(0.5 * (y0 + y1), a);
-        const cars = drawnCars(n.lineCars?.[l] ?? 8);
-        const pad = Math.max(TRAIN_PAD_M, cars * 10 + 100) * kLine;
+        const pad = Math.max(TRAIN_PAD_M, vehicleMetres(n, l) / 2 + 100) * kLine;
         linePad[l] = pad;
         lineBoxes[l * 4] = x0 - pad;
         lineBoxes[l * 4 + 1] = y0 - pad;
@@ -199,7 +193,7 @@ export class TrainIndex {
     const maxGather = Math.min(TRAIN_GATHER_MAX, Math.floor(tripCount * 0.75));
     const lb = this.lb!, first = lb.first, bVis = this.blockVis;
     const { offsets: lineOff, indices: lineTrips } = tripsByLine(trips);
-    const meta = n.meta, T = n.lineTable, lineCars = n.lineCars;
+    const meta = n.meta, T = n.lineTable;
     const frame = this.frame;
     let visCount = 0, maxCars = 1;
 
@@ -207,9 +201,8 @@ export class TrainIndex {
       const start = lineOff[l], endOff = lineOff[l + 1];
       if (start === endOff || hiddenLines.has(l) || this.lineBoxes[l * 4] === Infinity) continue;
       if (!this.visible(this.lineBoxes, this.lineVis, l)) continue;
-      const rawCars = lineCars?.[l] ?? 8;
-      const cars = drawnCars(rawCars);
-      const blockMarginM = vehicleLengthM(rawCars) + 60;
+      const cars = carCount(n, l);
+      const blockMarginM = vehicleMetres(n, l) + 60;
       for (let p = start; p < endOff; p++) {
         const i = lineTrips[p];
         const lagI = lag ? (lag[i] ?? 0) : 0;

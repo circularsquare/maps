@@ -1808,6 +1808,61 @@ fn a_rows_car_cost_sets_the_pairs() {
     let (none, same, mixed) = (usd(&with(&[])), usd(&with(&[0.15, 0.15, 0.15, 0.15])), usd(&with(&[0.3, 0.15, 0.1, 0.15])));
     assert!((none - same).abs() < 1e-6 && (mixed / none - (0.3 + 0.1) / 2. / 0.15).abs() < 1e-5, "{none} {same} {mixed}");
 }
+fn held_market(packs: &[String]) -> MarketPacks {
+    let rows = rows_json(packs);
+    let world = format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows}}}"#);
+    MarketPacks::new(&world).unwrap()
+}
+
+/// docs/architecture.md "Loading, panics and memory"
+#[test]
+fn wrong_country_refuses_only_its_market_pack() {
+    let packs = world_packs();
+    let mut held = held_market(&packs);
+    let wrong = packs[1].replace("\"AA\"", "\"BB\"");
+    let error = held.add(&wrong, &[]).unwrap_err();
+    assert!(error.contains("p1") && error.contains("country"), "{error}");
+    held.add(&packs[0], &[]).unwrap();
+    assert_eq!(held.market().unwrap().open_places(), vec![0]);
+}
+
+/// docs/architecture.md "Loading, panics and memory"
+#[test]
+fn stale_zone_id_cannot_replace_another_towns_market_pack() {
+    let packs = world_packs();
+    let mut held = held_market(&packs);
+    held.add(&packs[0], &[]).unwrap();
+    let stale = packs[0].replace("\"p0\"", "\"p1\"");
+    let error = held.add(&stale, &[]).unwrap_err();
+    assert!(error.contains("p1") && error.contains("p0") && error.contains("place 0"), "{error}");
+    assert_eq!(held.zones[&0].zone, "p0");
+    assert_eq!(held.market().unwrap().open_places(), vec![0]);
+}
+
+/// docs/architecture.md "Loading, panics and memory"
+#[test]
+fn unknown_commute_refuses_only_its_market_pack() {
+    let packs = world_packs();
+    let mut held = held_market(&packs);
+    let commute = |p: usize, to: u32| {
+        let mut v: serde_json::Value = serde_json::from_str(&packs[p]).unwrap();
+        v["commute_home"] = serde_json::json!([0]);
+        v["commute_place"] = serde_json::json!([to]);
+        v["commute_work"] = serde_json::json!([0]);
+        v["commute_trips"] = serde_json::json!([500.]);
+        v.to_string()
+    };
+    let [bad, good] = [commute(1, 99), commute(0, 1)].map(|pack| held.add(&pack, &[]));
+    let error = bad.unwrap_err();
+    assert!(error.contains("p1") && error.contains("place 1") && error.contains("place 99"), "{error}");
+    assert_eq!(good.unwrap(), 0);
+    assert_eq!(held.places(), vec![0]);
+    let market = held.market().unwrap();
+    assert_eq!(market.m.commutes, vec![(0, market.m.places[1].off, 500.)]);
+    assert!(held.add(&commute(0, 99), &[]).is_err());
+    assert_eq!(held.market().unwrap().m.commutes, market.m.commutes);
+}
+
 /// T-377: the worker's way: packs held once, composed; all modes from the composition with no
 /// solve, rail from the parts.
 #[test]
