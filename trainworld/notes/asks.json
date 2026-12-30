@@ -1,1 +1,97 @@
-[]
+[
+  {
+    "id": "a-2026-12-30-1",
+    "title": "New track rule: where trains may run the wrong way",
+    "text": "New row R121 in the track rules: \"Trains run against a track's direction only between a crossover, or single track, and the next station or place where they turn back.\" There is no old text: the game already works roughly like this, but no rule said so. What changes for you: a line can no longer go from two-way track straight onto one-way track against its direction and turn back there, without a crossover. It takes a crossover instead, and stops if there is none. No line on the 45 saves we opened does this. OK to add?",
+    "since": "2026-12-30",
+    "by": "track lead"
+  },
+  {
+    "id": "a-2026-12-30-2",
+    "title": "Would you prefer keeping the last whole word?",
+    "text": "Ask Anita: Would you prefer keeping the last whole word? It shows Omuta and Mojikō in full. (from r-fe5353b3 T-8403, report)",
+    "since": "2026-12-30",
+    "by": "t8403",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-3",
+    "title": "Shall the red warning also appear at stations",
+    "text": "Ask Anita: Shall the red warning also appear at stations where no train can use the join or turn onto the track? (from r-b81f122a T-8401, report)",
+    "since": "2026-12-30",
+    "by": "t8401",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-4",
+    "title": "If you click within about 5 m of",
+    "text": "Ask Anita: If you click within about 5 m of a junction or the end of a track, the game would stop refusing. A branch or crossover starts there or a few metres along, and Add point picks the point that's already there. OK to add this as a track rule (new, no old text): \"A branch, crossover or point clicked too close to a junction or track end goes on that junction or end, or to the nearest spot with room.\"? (from r-23aed539 T-6660, report)",
+    "since": "2026-12-30",
+    "by": "in-flight: plan T-6660, no refusal near ",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-7",
+    "title": "T-8203: a Metro line that gets a tram stop stays a tram line",
+    "text": "T-8203 part 1b: If you add a tram stop to a Metro line, it becomes a tram line, like now. Once lines remember their mode, it would stay a tram line even if you take that tram stop off again later. To get Metro back you'd undo, or remove all its stops and start over. Is that ok? I'd keep it that way.",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-8",
+    "title": "T-8405: trams, metros and trains each on their real side in real networks",
+    "text": "T-8405: In real networks, may trams, metros and trains each run on the side they use in the real city? Today a whole network has one side, the metro's, so the trams in Rome, Lisbon and Stockholm run on the left. In November you chose one side per game for all vehicles; new games you start yourself would stay that way. Buses you add in such a city would still follow the metro's side for now. I'd do it.",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-9",
+    "title": "T-8202: stop list of lines on exact stops",
+    "text": "T-8202: Lines on exact stops now have the same list as other lines, with the stop numbers from the map before each name. When you edit, click one of a station's two numbers to choose which stop the buttons change. The dark one is chosen. OK to put in the game?",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-10",
+    "title": "T-8414: Construct all skips crossovers no line uses",
+    "text": "T-8414 (R81): Construct all sometimes builds and charges for a crossover the game planned that no line uses any more. I'd have it skip those; ones you laid yourself are always built. That adds a few words to track rule R81. OK?",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-11",
+    "title": "T-5764: world map of region goals",
+    "text": "T-5764: The world map of region goals is ready: a button in Achievements opens it. Regions are colored by the highest goal they reached, 10% to 50%, and you can count your other games too. OK to put in the game?",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-12",
+    "title": "T-8418: a line stops rather than take an hour long way round",
+    "text": "T-8418: When you make track one way and a line's only other way gets its trains to the next stop over an hour late, may the line stop with a warning instead of taking that way?",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-13",
+    "title": "T-7193: R117's new words for passing tracks",
+    "text": "T-7193 (R117), replaces a-2026-12-30-5: 'At a station with passing tracks, lines stopping there with no platform picked use them, and the fastest of several keeps apart, even if that moves a line drawn earlier.' OK?",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-14",
+    "title": "T-8423: delete the scripts of the friend's old AWS account",
+    "text": "T-8423: The twelve scripts for your friend's old AWS account were kept in November as a record. They can't run any more, and git keeps every old version. May we delete them? About 1,560 lines.",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  }
+]
