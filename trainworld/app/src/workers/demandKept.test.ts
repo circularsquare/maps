@@ -1070,10 +1070,18 @@ const clockAt = await import("../game/clock");
   }
   {
     const { asked, submit, number, shown } = await opened();
+    const { gameStamp } = await import("./clockSaves");
+    const { sentNetwork } = await import("../game/demand");
+    const game = gameStamp.peek(), sent = sentNetwork.peek()!;
     number();
+    gameStamp.value++;
     assert(empty(), "no figures show under a new numbering before its network comes");
     submit(1);
     assert(demandByDay.peek() === shown && asked() === 1, "the same network brings them back and is not solved again");
+    const same = sentNetwork.peek();
+    assert(same?.game === gameStamp.peek() && same.svc === sent.svc && same.version === sent.version,
+      "the same service answers for the new game only once its snapshot is known");
+    gameStamp.value = game;
   }
   {
     const { h, asked, submit, number, rounds } = await opened();

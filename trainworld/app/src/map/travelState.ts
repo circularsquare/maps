@@ -5,8 +5,9 @@ import { batch, computed, effect, signal } from "@preact/signals";
 import { mapBlank, noTrips } from "../game/loading";
 import { tool } from "../game/ui";
 import { gameStamp } from "../workers/clockSaves";
-import { demandAskTurn, demandEdit, demandHeld, demandUpdating, finalWorld, networkWorld, settledDemand } from "../game/demand";
-import type { TravelAnswer, TravelPoint } from "../workers/demandProtocol";
+import { demandAskTurn, demandEdit, demandHeld, sentNetwork, submittedNetwork } from "../game/demand";
+import type { Service } from "../workers/demandClientCores";
+import type { TravelAnswer, TravelPin, TravelPoint } from "../workers/demandProtocol";
 import { t, tNumber } from "../i18n";
 import { touchInput } from "./touch";
 
@@ -16,17 +17,18 @@ export const travelHover = signal<TravelPoint | null>(null);
 export const travelStatus = signal<"travel.updating" | "travel.calculating" | null>(null);
 type Blocked = { inactive?: CityId };
 const blocked = signal<Blocked | null>(null);
-type TravelView = { epoch: number; askTurn: number };
+type TravelView = { epoch: number; askTurn: number; svc: Service };
 export const travelPicture = signal<{ point: TravelPoint; pinned: boolean; completeAt: TravelView | null;
   minutes: (p: TravelPoint) => number; area: (p: TravelPoint) => number } | null>(null);
 export const travelTarget = computed(() => travelPinned.value ?? travelHover.value ?? travelPicture.value?.point ?? null);
 
-export function travelQuestion(epoch: number) {
-  const point = travelTarget.peek(), version = travelVersion.peek();
-  if (!point || version === undefined) return null;
+export function travelQuestion(epoch: number, previous?: { point: TravelPoint; view: TravelView; pin?: TravelPin }) {
+  const point = travelTarget.peek(), network = travelNetwork.peek();
+  if (!point || !network) return null;
+  const { version, svc } = network;
   const frame = travelPicture.peek(), pinned = !!travelPinned.peek();
   const askTurn = demandAskTurn.peek();
-  if (frame?.completeAt?.epoch === epoch && frame.completeAt.askTurn === askTurn &&
+  if (frame?.completeAt?.svc === svc && frame.completeAt.epoch === epoch && frame.completeAt.askTurn === askTurn &&
       frame.pinned === pinned && frame.point.city === point.city) {
     const area = !pinned && frame.area(point);
     if (frame.point === point || (area && area === frame.area(frame.point))) {
@@ -34,7 +36,8 @@ export function travelQuestion(epoch: number) {
       return null;
     }
   }
-  return { point, version, pinned, view: { epoch, askTurn } };
+  const pin = previous?.point === point && previous.view.svc === svc ? previous.pin : undefined;
+  return { point, version, pinned, pin, view: { epoch, askTurn, svc } };
 }
 
 export function travelSpot(point: TravelPoint | null, click: boolean, reason: Blocked | null = null) {
@@ -69,9 +72,13 @@ export function watchTravel() {
   });
 }
 
-// A settled network without stations has no demand view. Bare packs can still answer walks.
-export const travelVersion = computed(() => demandEdit.value === null && networkWorld.value >= 0 && networkWorld.value === finalWorld.value
-  && !demandUpdating.value && !demandHeld.value ? settledDemand.value?.view?.version ?? -1 : undefined);
+export const travelNetwork = computed(() => {
+  const sent = sentNetwork.value;
+  return sent?.game === gameStamp.value ? sent : null;
+});
+export const travelVersion = computed(() => travelNetwork.value?.version);
+export const travelBehind = computed(() => demandEdit.value !== null || demandHeld.value ||
+  travelNetwork.value?.svc !== submittedNetwork.value?.svc);
 
 export const travelNote = computed<{ text: string; tip?: string }>(() => {
   const reason = blocked.value;
@@ -79,6 +86,7 @@ export const travelNote = computed<{ text: string; tip?: string }>(() => {
   const key = reason ? "demandSelector.nothing"
     : demandHeld.value ? "statusTag.heldPaused"
     : travelVersion.value === undefined ? travelPicture.value ? "travel.updating" : "demandSelector.calculating"
+    : travelBehind.value ? "travel.updating"
     : travelStatus.value ?? "travel.title";
   return { text: t(key) };
 });

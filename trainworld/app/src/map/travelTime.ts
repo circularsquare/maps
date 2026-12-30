@@ -10,12 +10,12 @@ import { placeAt } from "../game/zones";
 import { REST_MS } from "./hoverRest";
 import { BUBBLE_RES, cellWidthM } from "../workers/commutersProtocol";
 import { travelQueries } from "../workers/demandClient";
-import type { TravelPin, TravelPoint } from "../workers/demandProtocol";
+import type { TravelPoint } from "../workers/demandProtocol";
 import { refreshHover } from "./demandHover";
 import { styleUp } from "./styleReady";
 import { mapRaster, rasterBox, type RasterBox } from "./terrainTint";
 import { travelColour, travelOpen, travelParts, travelPending, travelPicture, travelPin, travelPinned, travelSpot,
-  travelQuestion, travelStatus, travelTarget, travelVersion, watchTravel, type TravelCells } from "./travelState";
+  travelNetwork, travelQuestion, travelStatus, travelTarget, watchTravel, type TravelCells } from "./travelState";
 
 const water = (map: MlMap, lng: number, lat: number) =>
   !!map.getLayer("water") && map.queryRenderedFeatures(map.project([lng, lat]), { layers: ["water"] }).length > 0;
@@ -71,7 +71,7 @@ function picture(box: RasterBox, parts: Float64Array[]) {
   return { pixels, area: (p: TravelPoint) => areas[index(p)] ?? 0, minutes: (p: TravelPoint) => minutes[index(p)] ?? NaN };
 }
 
-type Request = NonNullable<ReturnType<typeof travelQuestion>> & { pin?: TravelPin };
+type Request = NonNullable<ReturnType<typeof travelQuestion>>;
 
 export function startTravelTime(map: MlMap) {
   const raster = mapRaster(map, "travel-time", "nearest");
@@ -81,6 +81,20 @@ export function startTravelTime(map: MlMap) {
   const visible = new Map<string, TravelCells>();
   let current: Request | undefined, queued = false, epoch = 0, busy = false;
   let rest = 0;
+  // A solver may spend minutes between yields. Keep just the newest follow-up per city.
+  const slow = new Map<string, () => Promise<void>>();
+  async function askSlow(city: string, next: () => Promise<void>) {
+    const running = slow.has(city);
+    slow.set(city, next);
+    if (running) return;
+    try {
+      for (;;) {
+        const ask = slow.get(city)!;
+        await ask();
+        if (ask === slow.get(city)) break;
+      }
+    } finally { slow.delete(city); }
+  }
 
   travelPicture.subscribe(frame => {
     if (frame) {
@@ -105,7 +119,8 @@ export function startTravelTime(map: MlMap) {
     const { point, version } = job;
     if (!job.pin) {
       const reply = await pool.travel(point.city, version, point);
-      if (turn !== epoch || (reply === "noCell" && point !== travelTarget.peek())) return;
+      const target = travelTarget.peek();
+      if (turn !== epoch || point.city !== target?.city || (reply === "noCell" && point !== target)) return;
       const pin = travelPin(reply, !!travelPicture.peek());
       if (!pin) return;
       job.pin = pin;
@@ -119,27 +134,52 @@ export function startTravelTime(map: MlMap) {
     const pinRoad = marketRow(cityById(pin.city).place)?.road ?? NaN;
     const metres = 1 / (512 * 2 ** map.getZoom() * MercatorCoordinate.fromLngLat(map.getCenter()).meterInMercatorCoordinateUnits());
     const limit = Math.min(300_000, Math.ceil(map.getCanvas().clientWidth * map.getCanvas().clientHeight / 16));
-    let res: number = BUBBLE_RES[0];
-    while (turn === epoch) {
+    const live = () => current === job && turn === epoch && styleUp(map);
+    const level = async (res: number): Promise<void> => {
+      if (!live()) return;
       const width = cellWidthM(res);
-      if (width < 4 * metres && res > 0) { res--; continue; }
+      if (width < 4 * metres && res > 0) return level(res - 1);
       const [west, s, east, n] = widenBox([box.lonW, south, box.lonE, north], width);
-      const replies = await Promise.all(cities.map(c => pool.travel(c.id, version, {
+      const request = (c: typeof cities[number]) => pool.travel(c.id, job.version, {
         pin, res, west, south: s, east, north: n, road: marketRow(c.place)?.road ?? NaN, pinRoad,
-      })));
-      if (turn !== epoch || !styleUp(map)) return;
-      const previous = travelPicture.peek();
-      const parts = travelParts(replies, !!previous, i => previous?.point === point ? visible.get(cities[i].id) : undefined, res, limit);
-      if (!parts) return;
-      if (parts === "coarser") { res--; continue; }
-      const completeAt = travelStatus.peek() === null ? job.view : null;
-      visible.clear();
-      parts.forEach((cells, i) => { if (cells) visible.set(cities[i].id, { res, cells }); });
-      const { pixels, area, minutes } = picture(box, parts.filter(v => v !== undefined));
-      raster.draw(box, pixels);
-      travelPicture.value = { point, pinned: job.pinned, area, minutes, completeAt };
-      return;
-    }
+      });
+      const later: number[] = [];
+      const replies = await Promise.all(cities.map((c, i) => {
+        if (pool.travelHelper(c.id, job.version, pin.city)) return request(c);
+        later.push(i);
+        return null;
+      }));
+      let retired = false, drawing = false;
+      const active = () => !retired && live();
+      const draw = () => {
+        drawing = false;
+        if (!active()) return;
+        const previous = travelPicture.peek();
+        const parts = travelParts(replies, !!previous, i => previous?.point === point ? visible.get(cities[i].id) : undefined, res, limit);
+        if (!parts) return;
+        if (parts === "coarser") {
+          retired = true;
+          return level(res - 1);
+        }
+        const completeAt = travelStatus.peek() === null ? job.view : null;
+        visible.clear();
+        parts.forEach((cells, i) => { if (cells) visible.set(cities[i].id, { res, cells }); });
+        const { pixels, area, minutes } = picture(box, parts.filter(v => v !== undefined));
+        raster.draw(box, pixels);
+        travelPicture.value = { point, pinned: job.pinned, area, minutes, completeAt };
+        return undefined;
+      };
+      const coarser = draw();
+      if (!active()) return coarser;
+      for (const i of later) void askSlow(cities[i].id, async () => {
+        if (!active()) return;
+        replies[i] = await request(cities[i]);
+        if (!replies[i] || !active() || drawing) return;
+        drawing = true;
+        requestAnimationFrame(draw);
+      });
+    };
+    return level(BUBBLE_RES[0]);
   };
 
   // Only a view or network change invalidates work in flight. Mouse moves replace the next job.
@@ -149,10 +189,9 @@ export function startTravelTime(map: MlMap) {
     try {
       while (queued) {
         queued = false;
-        const job: Request | null = travelQuestion(epoch);
+        const job = travelQuestion(epoch, current);
         if (!job) break;
         const frame = travelPicture.peek();
-        if (current?.point === job.point && current.version === job.version) job.pin = current.pin;
         current = job;
         const updating = !job.pinned && frame ? window.setTimeout(() => {
           if (epoch === job.view.epoch && travelTarget.peek()) travelPending(true);
@@ -167,22 +206,22 @@ export function startTravelTime(map: MlMap) {
   const schedule = () => {
     if (scheduled) return;
     scheduled = true;
-    // A snapshot with unchanged service advances both world counters in the same task.
     queueMicrotask(() => {
       scheduled = false;
       if (!travelOpen.peek()) return;
-      const point = travelTarget.peek(), version = travelVersion.peek();
+      const point = travelTarget.peek(), network = travelNetwork.peek();
       const pool = travelQueries(), pinned = !!travelPinned.peek(), frame = travelPicture.peek();
       clearTimeout(rest);
       queued = false;
-      if (current && version !== current.version) {
+      if (current && network && current.view.svc === network.svc) current.version = network.version;
+      else if (current) {
         epoch++;
         current = undefined;
         pool?.clearTravel(point?.city);
         if (frame) travelPending(true);
       }
       pool?.travelDestination(point?.city);
-      if (!point || version === undefined) {
+      if (!point || !network) {
         if (busy && current && current.point !== frame?.point) epoch++;
         return;
       }
@@ -218,7 +257,7 @@ export function startTravelTime(map: MlMap) {
   });
   effect(() => {
     if (!travelOpen.value) return;
-    void travelTarget.value, travelVersion.value, demandAskTurn.value;
+    void travelTarget.value, travelNetwork.value, demandAskTurn.value;
     schedule();
   });
 }

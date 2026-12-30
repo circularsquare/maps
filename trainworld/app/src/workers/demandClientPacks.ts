@@ -56,6 +56,8 @@ const spread = (ms: number) => ms * (0.75 + Math.random() / 4);
 
 type AuxPack = { id: CityId; header: string; bin: ArrayBuffer };
 
+const retryDelay = (tries: number) => BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1];
+
 /** a pack that could not be had: an invariant break where they are logged, the live site's plain warning elsewhere
  * (offline or a timeout is common there, and not a broken pack) */
 function missed(item: string, why: string) {
@@ -128,7 +130,7 @@ export class DemandClientPacks {
   /** arms `aheadHold` while the first state is still awaited (never after: nothing would release it) */
   holdAhead() { if (this.stateHold) this.aheadHold.arm(); }
   private bareMiss = new Map<CityId, { tries: number; until: number }>();
-  private auxMiss = new Map<CityId, { tries: number; until: number }>();
+  private auxMiss = new Map<CityId, { tries: number; timer?: ReturnType<typeof setTimeout> }>();
   /** T-889: a market pack downloaded while others still download waits for them, so the solving
    * workers compose the market once for them all (1.5-3.5 s a time on a big game's markets). Each with its newest
    * asking, the one that sends it: a re-deal asks again while the first is under way. */
@@ -175,7 +177,7 @@ export class DemandClientPacks {
   /** city packs and the market ("market") being fetched or fetched */
   fetching = new Set<string>();
   opened = new Set<string>();
-  /** T-5382 Stage 1: solved zones fetched/open in the dedicated aux worker (on or near screen only; unused when `auxShared`) */
+  /** Full copies in the dedicated helper, unused when `auxShared`. */
   auxFetching = new Set<CityId>();
   auxOpen = new Set<CityId>();
   /** Nearby requests behind the save's downloads. A pack already in hand travels with its request. */
@@ -191,7 +193,7 @@ export class DemandClientPacks {
   /** bytes of each item, the weight of its opening in the percentage */
   bytes = new Map<string, number>();
   onOpen: { item: string; f: (ok: boolean) => void; pin: boolean }[] = [];
-  onAuxOpen: { item: CityId; bareOk?: boolean; f: (ok: boolean) => void }[] = [];
+  onAuxOpen: { item: CityId; bareOk?: boolean; pin?: boolean; f: (ok: boolean) => void }[] = [];
   onBareOpen: { item: CityId; f: (ok: boolean) => void }[] = [];
   /** T-7552: zones whose bubbles asked for a bare copy (`bubbleCopy`) and whose full answer is still out: the copy stays
    * open although a solve shown covers the zone */
@@ -472,6 +474,12 @@ export class DemandClientPacks {
     if (old && old !== id) {
       // Free the travel query now. Keep the waiter for bareOpened to release a late helper copy.
       for (const w of this.onOpen) if (w.pin && w.item === old) w.f(false);
+      this.onAuxOpen = this.onAuxOpen.filter(w => {
+        if (!w.pin || w.item !== old) return true;
+        w.f(false);
+        return false;
+      });
+      if (this.auxFetching.has(old) && !this.auxWanted().has(old)) this.closeAux([old]);
       this.releasePin(old);
       this.sweep();
     }
@@ -493,7 +501,7 @@ export class DemandClientPacks {
       this.auxHeld.delete(id);
       this.postBare(held);
     } else this.want(id, false);
-    return this.whenOpen(id, true);
+    return !this.h.auxShared && this.fetching.has(id) ? this.whenAuxOpen(id, true, true) : this.whenOpen(id, true);
   }
 
   private endRelevel(id: CityId) {
@@ -1050,9 +1058,9 @@ export class DemandClientPacks {
     return [...this.viewedSet(), ...(this.phoneLoading() ? [] : nearbyZones.peek().filter(isActive))];
   }
 
-  /** T-5382 Stage 1: zones the dedicated aux worker should open (on or near screen, or selected). */
   private auxWanted(): Set<CityId> {
     const out = new Set<CityId>(this.drawnZones());
+    if (this.travelCity) out.add(this.travelCity);
     const sel = this.selectedZone();
     if (sel) out.add(sel);
     return out;
@@ -1071,7 +1079,7 @@ export class DemandClientPacks {
   private fetchAux(id: CityId) {
     if (!this.fetching.has(id) || this.auxFetching.has(id) || this.auxOpen.has(id) || this.broken.has(id)) return;
     // An outstanding full download hands its own bytes to the helper.
-    if (!this.bytes.has(id) || (this.auxMiss.get(id)?.until ?? 0) > performance.now()) return;
+    if (!this.bytes.has(id) || this.auxMiss.get(id)?.timer !== undefined) return;
     if (this.nearbyWaits(id)) {
       if (!this.auxHeld.has(id)) this.auxHeld.set(id, null);
       return;
@@ -1093,12 +1101,17 @@ export class DemandClientPacks {
   private auxOpened(id: CityId) {
     if (!this.auxFetching.has(id)) return;
     this.auxOpen.add(id);
+    clearTimeout(this.auxMiss.get(id)?.timer);
     this.auxMiss.delete(id);
     this.lastAux.set(id, performance.now());
-    if (this.drawnZones().includes(id)) demandAskTurn.value++;
+    if (this.travelCity === id || this.drawnZones().includes(id)) demandAskTurn.value++;
     this.settleWaiters();
     // (one off screen by now has no close timer from the last sweep)
     if (!this.auxWanted().has(id)) this.sweep();
+  }
+  clearAuxRetries() {
+    for (const miss of this.auxMiss.values()) clearTimeout(miss.timer);
+    this.auxMiss.clear();
   }
   private auxMissed(id: CityId, why: string) {
     if (this.h.failed) return;
@@ -1106,10 +1119,16 @@ export class DemandClientPacks {
     this.auxFetching.delete(id);
     this.auxOpen.delete(id);
     this.settleWaiters();
-    const tries = (this.auxMiss.get(id)?.tries ?? 0) + 1;
-    this.auxMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
+    const miss = this.auxMiss.get(id) ?? { tries: 0 };
+    if (miss.timer !== undefined) return;
+    this.auxMiss.set(id, miss);
+    miss.tries++;
+    miss.timer = setTimeout(() => {
+      miss.timer = undefined;
+      if (!this.h.failed && !this.h.auxShared && this.auxWanted().has(id)) this.fetchAux(id);
+    }, retryDelay(miss.tries));
   }
-  whenAuxOpen(id: CityId, bareOk = false): Promise<boolean> {
+  whenAuxOpen(id: CityId, bareOk = false, pin = false): Promise<boolean> {
     if (this.h.failed) return Promise.resolve(false);
     if (this.h.auxShared) return this.whenOpen(id);
     if (this.auxOpen.has(id)) {
@@ -1119,7 +1138,7 @@ export class DemandClientPacks {
     if (bareOk && this.bareOpen.has(id)) return Promise.resolve(true);
     this.fetchAux(id);
     if (!this.auxComing(id, bareOk)) return Promise.resolve(false);
-    return new Promise((f) => this.onAuxOpen.push({ item: id, bareOk, f }));
+    return new Promise((f) => this.onAuxOpen.push({ item: id, bareOk, pin, f }));
   }
   /** A nearby copy can still be waiting for the view's drawing or the load's last download. */
   private auxComing(id: CityId, bareOk?: boolean) {
@@ -1193,7 +1212,7 @@ export class DemandClientPacks {
     missed(id, why);
     this.fetchingBare.delete(id);
     const tries = (this.bareMiss.get(id)?.tries ?? 0) + 1;
-    this.bareMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
+    this.bareMiss.set(id, { tries, until: performance.now() + retryDelay(tries) });
     this.settleWaiters(); // (after the miss is noted: this fetches the next copy)
   }
 
@@ -1301,7 +1320,7 @@ export class DemandClientPacks {
     this.onAuxOpen = this.onAuxOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
     const tries = (this.misses.get(item) ?? 0) + 1;
     this.misses.set(item, tries);
-    const wait = spread(BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1]);
+    const wait = spread(retryDelay(tries));
     this.broken.set(item, retry ? setTimeout(() => this.again([item]), wait) as unknown as number : 0);
     this.settleWaiters(); // (as in `bareMissed`)
     const failures = new Map(zoneFailures.peek());

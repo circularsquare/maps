@@ -14,6 +14,8 @@ import {
   demandSolving,
   demandStep,
   demandUpdating,
+  sentNetwork,
+  submittedNetwork,
   demandView,
   finalWorld,
   focusZones,
@@ -132,6 +134,8 @@ export class DemandClientPublish {
     this.h.lastKey = "";
     if (s && s.published < ROUNDS) this.h.solver.endWork(s);
     this.h.versionBeforeGame = this.h.version;
+    sentNetwork.value = null;
+    submittedNetwork.value = null;
     batch(() => {
       this.days = noDays();
       this.pushed.clear();

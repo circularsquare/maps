@@ -1,15 +1,19 @@
 // docs/ui-demand-views.md "Travel time to here" (T-3418)
 import "../game/testBrowser";
+import init from "../wasm/demand/sim";
 import type { DemandApi } from "../wasm/demand/sim";
 import type { Query } from "./demandWorkerState";
 import type { TravelPin } from "./demandProtocol";
 
-const { activeCity } = await import("../game/cities");
+const fs = "node:fs";
+const { readFileSync } = await import(/* @vite-ignore */ fs);
+await init({ module_or_path: readFileSync(new URL("../wasm/demand/sim_bg.wasm", import.meta.url)) });
+const { activeCity, CITIES } = await import("../game/cities");
 const { demandAskTurn } = await import("../game/demand");
 const { DemandQueries } = await import("./demandQueries");
 const { DemandClientPacks } = await import("./demandClientPacks");
-const { cities, bare, versions, state } = await import("./demandWorkerState");
-const { query } = await import("./demandWorkerQuery");
+const { cities, bare, versions, state, setOn, auxJobs } = await import("./demandWorkerState");
+const { query, answerWaiting } = await import("./demandWorkerQuery");
 const city = activeCity.peek(), point = { city, x: 0, y: 0 };
 const failed: string[] = [];
 function check(ok: unknown, why: string) { if (!ok) failed.push(why); }
@@ -31,9 +35,16 @@ const h: any = {
 const packs = new DemandClientPacks(h, false), queries = new DemandQueries(h);
 h.packs = packs;
 h.queries = queries;
-let stale = false;
+let stale = false, closed = false;
+const other = CITIES.find(c => c.id !== city)!.id;
+packs.viewedSet = () => new Set();
+h.solver.doneBy.clear();
+packs.auxOpen.add(city);
+packs.auxFetching.add(city);
+state.aux = true;
 h.workers = [0, 1, 2].map(i => ({ postMessage(msg: Query) {
-  check(i === (packs.bareOpen.has(city) ? 2 : 1), "Question sent to a worker without the pack");
+  if (!("id" in msg)) { closed = true; return; }
+  check(i === (state.aux ? 2 : 1), "Question sent to a worker without the pack");
   const post = globalThis.postMessage;
   globalThis.postMessage = (reply: any) => {
     const pending = queries.pendingQueries.get(msg.id)!;
@@ -59,9 +70,11 @@ for (const version of [-1, 7]) {
 const moved = await queries.travel(city, 7, { ...area, pin: { ...area.pin, cell: 1 } });
 check(moved instanceof Float64Array && moved[2] === 5, "Moving the pin replaces times without a clear");
 
-packs.opened.delete(city);
 const sweep = packs.sweep;
 packs.sweep = () => {};
+queries.travelDestination(other);
+check(closed && !packs.auxOpen.has(city), "Leaving closes the travel-only helper copy");
+packs.opened.delete(city);
 packs.fetchCity = () => {};
 const downloading = queries.travel(city, -1, point);
 queries.travelDestination(undefined);
@@ -82,11 +95,44 @@ packs.broken.clear();
 packs.opened.add(city);
 solve.cities.push(city);
 solve.plan.cities.push({ id: city, by: 1 });
+packs.auxOpen.add(city);
+let setups = 0;
+const refreshed = { ...api, travel_pin: () => Float64Array.of(0, 0, 0),
+  set_network() { setups++; return 0; }, set_fare_inputs() {} } as unknown as DemandApi;
+cities.set(city, refreshed);
+const view = {} as never;
+versions.set(7, { clusters: [{ sig: "new", cities: [city], pops: [], views: new Map([[refreshed, view]]) } as never],
+  stations: 1, nodes: 0, rounds: 3, railed: true, markets: [] });
+setOn.set(refreshed, view);
+state.current = 7;
+state.busy = true;
+const pendingPin = queries.travel(city, 7, point);
+await Promise.resolve();
+check(queries.pendingQueries.size === 1, "The helper queues a pin during setup");
+state.busy = false;
+const post = globalThis.postMessage;
+globalThis.postMessage = (reply: any) => {
+  queries.pendingQueries.get(reply.id)!.done([reply]);
+  queries.pendingQueries.delete(reply.id);
+};
+answerWaiting();
+globalThis.postMessage = post;
+check(walk(await pendingPin), "The helper answers as soon as setup ends");
+const u = new Uint32Array(), f = new Float32Array();
+auxJobs.set(7, { version: 7, rounds: 3, net: { stXY: f, complex: u, lineN: u, stops: u, times: f, tph: f,
+  cars: f, hopKm: f, fare: { base: 0, perKm: 0 } } } as never);
+setOn.set(refreshed, {} as never);
+check(walk(await queries.travel(city, 7, point)) && setups === 1, "Restore a city set back by cellModes");
+check(walk(await queries.travel(city, 7, point)) && setups === 1, "Reuse that setup on the next hover");
+packs.auxOpen.clear();
+check(await queries.travel(city, 7, point) === null, "A temporarily unavailable helper copy keeps the pin");
+state.aux = false;
+const away = { ...area, pin: { ...area.pin, city: other, times: new Float32Array() } };
 h.cur = { ...solve, version: 8, refresh: { shown: false } };
 h.solver.doneBy.clear();
 stale = true;
 let turn = demandAskTurn.peek();
-const waiting = queries.travel(city, 7, point);
+const waiting = queries.travel(city, 7, away);
 check(await waiting === null && queries.askedStale(waiting), "A quiet refresh tracks the missed question");
 h.cur.refused = true;
 h.solver.doneBy = new Set([0, 1]);
@@ -94,28 +140,26 @@ queries.staleDone();
 check(demandAskTurn.peek() > turn, "A refused refresh wakes the travel map");
 stale = false;
 state.current = 8;
-const refreshed = { ...api, travel_pin: () => Float64Array.of(0, 0, 0) } as unknown as DemandApi;
-cities.set(city, refreshed);
 versions.set(8, { clusters: [{ cities: [city], pops: [], views: new Map([[refreshed, {}]]) } as never],
   stations: 1, nodes: 0, rounds: 3, railed: true, markets: [] });
-check(walk(await queries.travel(city, 7, point)), "After refusal the refreshed service answers a pin with no station in reach");
+h.log.push(h.cur);
+check(await queries.travel(city, 8, away) instanceof Float64Array, "After refusal the sent service answers the other city");
 
 packs.opened.delete(city);
 h.levels.releveling.add(city);
 turn = demandAskTurn.peek();
-check(await queries.travel(city, 7, point) === null, "Wait while the pack reopens");
+check(await queries.travel(city, 7, away) === null, "Wait while the pack reopens");
 packs.openEverywhere(city);
 check(demandAskTurn.peek() > turn, "A relevel wakes the map even if the next solve is paused");
 h.cur = solve;
 state.current = solve.version;
 versions.set(solve.version, { clusters: [{ cities: [city], pops: [], views: new Map() } as never],
   stations: 1, nodes: 0, rounds: 3, railed: true, markets: [] });
-check(await queries.travel(city, 7, point) === null, "A replacement pack cannot turn a settled transit pin into a walking pin");
-check(await queries.travel(city, 7, area) === null, "A paused relevel must retain transit colours under Updating");
+check(await queries.travel(city, 7, away) === null, "A paused relevel must retain transit colours under Updating");
 packs.opened.delete(city);
 h.levels.releveling.add(city);
 turn = demandAskTurn.peek();
-check(await queries.travel(city, 7, area) === null, "A reopening city waits for its pack");
+check(await queries.travel(city, 7, away) === null, "A reopening city waits for its pack");
 packs.openFails.set(city, 1);
 packs.ensure = () => {};
 h.workers = [];

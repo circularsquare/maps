@@ -11,7 +11,7 @@ import { everydayPartners } from "./demandWorkerMarket";
 import { setupAuxCity } from "./demandWorkerPlan";
 import { clearTravel, destination, travelArea } from "./demandWorkerTravel";
 import { layoutMatches } from "./demandLayoutSpan";
-import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, held, isHeld, isPanic, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Population, type Query, type Squares, type Version } from "./demandWorkerState";
+import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, held, isHeld, isPanic, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, setOn, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Population, type Query, type Squares, type Version } from "./demandWorkerState";
 
 /** T-327: questions marked `wait` about a round (or version) this worker has not reached yet,
  * answered the moment it has, before it starts the next round */
@@ -151,9 +151,22 @@ function finalSource(sig: string, ...pops: Population[]) {
   return pops.every(p => p.shown_sig() === sig) ? "shown" : "none";
 }
 
+// cellModes can install an older network without changing the worker's current version.
+const travelClusters = new WeakMap<DemandApi, { version: number; cluster: JobCluster }>();
+function travelCluster(city: CityId, version: number, api: DemandApi, cluster?: JobCluster) {
+  const view = setOn.get(api);
+  if (cluster?.views.has(api) && (held.get(api) === cluster.sig || view === cluster.views.get(api))) return cluster;
+  const cached = travelClusters.get(api);
+  if (cached?.version === version && view && cached.cluster.views.get(api) === view) return cached.cluster;
+  const built = setupAuxCity(city, version);
+  if (built) travelClusters.set(api, { version, cluster: built });
+  return built;
+}
+
 /** The demand views' queries (T-078). A solve takes them up at each population pass's yield. */
 export function query(msg: Query) {
   if (msg.kind === "travel" && !msg.request) return clearTravel();
+  if (msg.kind === "travel" && state.aux && (state.busy || state.pending?.version === msg.version)) return void waiting.push(msg);
   // (T-1533: and the bubbles' sums read from the live state: a weekend's, one purpose's)
   // (T-3373 B: and the squares of a selection of a zone this worker solves, `bareSquares` from a solving worker)
   const byRound = BY_ROUND.has(msg.kind) || msg.kind === "purposeModes" || (msg.kind === "subSums" && ((msg as { day?: number }).day ?? 0) !== 0) || (msg.kind === "bareSquares" && !bare.has(msg.city));
@@ -248,10 +261,12 @@ export function query(msg: Query) {
   const day = (msg as { day?: number }).day ?? 0;
   try {
     if (msg.kind === "travel") {
-      const network = !msg.bare && sameNet && a && msg.version !== -1 ? cl : undefined;
-      const api = msg.bare ? bare.get(msg.city)?.a : msg.version === -1 ? cities.get(msg.city) : network ? a : undefined;
+      const api = msg.bare ? bare.get(msg.city)?.a : cities.get(msg.city);
+      const network = msg.version === -1 || !api ? undefined : state.aux
+        ? travelCluster(msg.city, msg.version, api, cl) : sameNet && a ? cl : undefined;
       const q = msg.request;
-      const answer = !api || !q ? null : "pin" in q ? travelArea(api, network, msg.city, msg.version, q) : destination(api, network, q);
+      const answer = !api || !q || (msg.version !== -1 && !network) ? null
+        : "pin" in q ? travelArea(api, network, msg.city, msg.version, q) : destination(api, network, q);
       sendMessage({ kind: "travel", id: msg.id, answer }, answer && answer !== "noCell" ? [answer instanceof Float64Array ? answer.buffer : answer.times.buffer] : []);
     } else if (msg.kind === "cells") {
       // not open here (a focus change raced the client's wait): an empty answer, never a pool failure

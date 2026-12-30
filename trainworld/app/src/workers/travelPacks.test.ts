@@ -46,4 +46,39 @@ check(packs.bareOpen.has(c), "A pack needed for the view survives");
 packs.bareOpen.set(a, {} as never);
 queries.clearTravel(undefined);
 check(!packs.bareOpen.has(a) && packs.bareOpen.has(c), "Closing sweeps the pin pack alone");
+
+const { BROKEN_RETRY_MS } = await import("./demandClientCores");
+const schedule = globalThis.setTimeout, cancel = globalThis.clearTimeout;
+const retries = new Map<number, { run: () => void; ms: number }>();
+let next = 0;
+globalThis.setTimeout = ((run: () => void, ms: number) => {
+  retries.set(++next, { run, ms });
+  return next;
+}) as typeof setTimeout;
+globalThis.clearTimeout = id => { if (id !== undefined) retries.delete(id); };
+try {
+  h.auxShared = false;
+  packs.travelCity = a;
+  packs.fetching.add(a);
+  packs.bytes.set(a, 1);
+  packs.auxFetching.add(a);
+  const reject = () => packs.openRejected({ id: a, market: false, error: "test" }, false, h.auxAt);
+  reject();
+  reject();
+  check(!packs.auxFetching.has(a), "A failed helper copy waits for its retry");
+  const retry = retries.get(next);
+  check(retries.size === 1 && retry?.ms === BROKEN_RETRY_MS[0], "Only one retry is scheduled for the city");
+  retries.delete(next);
+  retry?.run();
+  await Promise.resolve();
+  check(packs.auxFetching.has(a) && opened.at(-1) === a,
+    "The pinned city retries its helper copy after back-off without an edit or a pan");
+  reject();
+  check(retries.get(next)?.ms === BROKEN_RETRY_MS[1], "Another failure waits longer");
+  packs.clearAuxRetries();
+  check(!retries.size, "A new game cancels outstanding helper retries");
+} finally {
+  globalThis.setTimeout = schedule;
+  globalThis.clearTimeout = cancel;
+}
 if (failed.length) throw new Error(failed.join("\n"));

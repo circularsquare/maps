@@ -446,24 +446,41 @@ export class DemandQueries {
     });
   }
 
-  travelOpen(city: CityId) { return this.h.packs.isOpen(city) || this.h.levels.releveling.has(city); }
+  travelOpen(city: CityId) {
+    return this.h.packs.isOpen(city) || this.h.packs.auxOpen.has(city) || this.h.levels.releveling.has(city);
+  }
+
+  private travelNetwork(city: CityId, version: number) {
+    return this.h.log.find(s => s.version === version)?.cities.includes(city) ? version : -1;
+  }
+
+  travelHelper(city: CityId, version: number, target: CityId) {
+    const { packs, auxShared } = this.h;
+    return !auxShared && (city === target || packs.auxOpen.has(city) ||
+      (packs.bareOpen.has(city) && this.travelNetwork(city, version) === -1));
+  }
 
   travel(city: CityId, version: number, request: TravelRequest) {
     return this.tracked<TravelAnswer>(async late => {
       const h = this.h, packs = h.packs, area = "pin" in request;
       const missing = area ? new Float64Array() : "noCell";
       if (!area) this.travelDestination(city);
-      if (h.levels.releveling.has(city)) { late.n++; return null; }
-      if (!packs.isOpen(city) && (area || !await packs.openTravelPin(city) || packs.travelCity !== city)) return missing;
-      // Reopening a transit pack can leave only geometry available until the paused solve resumes.
-      const settled = h.log.find(s => s.version === version);
-      if (settled && !settled.cities.includes(city)) version = -1;
-      const bare = version === -1 && (!packs.opened.has(city) || packs.isBare(city));
-      const holder = bare ? h.auxAt : h.placedHolders(city)[0];
+      const helper = this.travelHelper(city, version, area ? request.pin.city : city);
+      if (!helper && h.levels.releveling.has(city)) { late.n++; return null; }
+      version = this.travelNetwork(city, version);
+      if (!this.travelOpen(city) && !(helper && version !== -1)) {
+        if (area) return missing;
+        if (!await packs.openTravelPin(city) && !helper) return missing;
+        if (packs.travelCity !== city) return missing;
+      }
+      if (helper && !await packs.whenAuxOpen(city, version === -1, packs.travelCity === city)) {
+        if (packs.broken.has(city) || (!area && packs.travelCity !== city)) return missing;
+        late.n++;
+        return null;
+      }
+      const bare = version === -1 && (helper ? !packs.auxOpen.has(city) : !packs.opened.has(city) || packs.isBare(city));
+      const holder = helper || bare ? h.auxAt : h.placedHolders(city)[0];
       if (holder === undefined || !h.workers[holder]) return missing;
-      const pending = h.cur && !h.cur.dead && h.solver.doneBy.size < h.computeN;
-      // A refused quiet refresh still installed the same service on the workers.
-      if (h.cur?.refresh && h.cur.refused && !pending && version >= 0) version = h.cur.version;
       const [r] = await this.ask(id => ({ kind: "travel", id, version, request, bare }),
         [holder], [], city, { ...shownTarget(version, demandView.peek()?.round ?? -1), late });
       if (r?.kind === "travel" && r.answer) return r.answer;

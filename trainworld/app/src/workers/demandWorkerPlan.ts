@@ -31,24 +31,23 @@ type Prep = NonNullable<Awaited<ReturnType<typeof prepareJob>>>;
 type Plan = NonNullable<Awaited<ReturnType<typeof planJob>>>;
 export type RunState = ReturnType<typeof setupWork>;
 
-/** T-5382 Stage 1, the aux worker: set up a city opened after `version`'s solve so `cellModes` has its subzones. */
-export function setupAuxCity(id: CityId, version: number): boolean {
+export function setupAuxCity(id: CityId, version: number): JobCluster | undefined {
   // a solve part way through this zone (`query()` runs in its yields) would mark it held for its own version after
-  if (inHand(id)) return false;
+  if (inHand(id)) return;
   const a = cities.get(id);
   const job = auxJobs.get(version);
-  if (!a || !job) return false;
+  if (!a || !job) return;
   const n = job.net;
   if (!boxes.has(id)) boxes.set(id, cellBox(a.cell_xy()));
   const box = boxes.get(id) ?? null;
   const c = splitClusters(n, [{ id, box }], null, job.rounds, job.oneMarket).find((x) => x.cities.includes(id));
-  if (!c) return false;
+  if (!c) return;
   const jc: JobCluster = { ...c, part: null, pops: [a], solveOrder: [a], reuse: 0, views: new Map() };
   jc.views.set(a, reachView(n, c, cityReach(n, id, box)));
   const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, setupMs: 0, periodsSolved: 0, exactLayout: true };
   jobTools(ctx).setUpPops(jc, [a]);
   held.delete(a);
-  return true;
+  return jc;
 }
 
 export async function prepareJob(rawJob: SolveJob) {

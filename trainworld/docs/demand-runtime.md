@@ -14,7 +14,7 @@ memory is unknown, 1 on a phone, tablet or device reporting at most 4 GB. A pick
 (up to half the threads, at most 5). A lighter load can cap either, and a 32-bit browser gets 1.
 `?demandWorkers=N` (1–5) overrides these limits (`demandClientCores.ts`).
 
-One more worker (aux) draws bubbles and opens bare zones without solving network periods. On a phone or tablet
+One more worker (aux) draws bubbles, answers travel times and opens bare zones without solving network periods. On a phone or tablet
 with one solving worker, it doubles as aux (`auxShared`, no `Holding`). This saves memory but bare figures and
 even the first bubbles can wait behind a population. The figures are identical to the bit (notes/T-4103.md).
 
@@ -605,7 +605,17 @@ to the bit to the same zone solved with no station in it.
 ## Levels of detail
 
 Each full zone opens fine or coarse in its solving holders. Dedicated aux keeps fine copies for the view,
-nearby zones and the selected city, setting up subzones on demand from recent solve networks for `cellModes`.
+nearby zones, the selected city and the travel destination. It sets up subzones on demand from
+recent solve networks for `cellModes`. For [travel times](ui-demand-views.md#travel-time-to-here)
+it uses the latest network sent for this game, restoring it if a bubble query installed an older one.
+Track the game stamp, service and version together. Compare the service with the submitted one
+to detect a pending edit, including a fare change that keeps the world number. After a game
+change the new snapshot must confirm unchanged service before the sent version can be reused.
+An idle network without stations can answer walks alone (version −1).
+The destination and its own cells always use the same copy. Release that copy as soon as
+the destination moves away unless another reader needs it.
+If a helper copy fails, retry after the pack back-off while the city is still wanted.
+Keep one retry timer per city and cancel it when the game changes.
 During and after a load it closes spare full copies after 60 s. If more than two are spare, it closes
 the excess immediately, least recently needed first.
 

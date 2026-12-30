@@ -34,6 +34,9 @@ import {
   intercityDemand,
   demandStep,
   demandUpdating,
+  sentNetwork,
+  submittedNetwork,
+  networkSent,
   marketComing,
   networkWorld,
   finalWorld,
@@ -298,6 +301,7 @@ export class DemandClient {
     effect(() => { tool.value; this.packs.prefetchViewed(); });
     effect(() => {
       gameStamp.value;
+      this.packs.clearAuxRetries();
       // A failed pool skips the load hold and never takes the new game's network.
       if (this.failed && this.pub.settled) this.pub.settled.day = null;
       this.pub.showSettled();
@@ -349,7 +353,9 @@ export class DemandClient {
   settleIdle() {
     demandUpdating.value = false; // a waiting network stays: it is solved when the view or a station needs a pack
     marketComing.value = false;
-    finalWorld.value = this.pub.netWorld.get(this.latest()!) ?? -1;
+    const svc = this.latest()!;
+    finalWorld.value = this.pub.netWorld.get(svc) ?? -1;
+    if (sentNetwork.peek()?.svc !== svc) networkSent(svc, -1);
     this.pub.uncovered = [];
     demandBehindFrom.value = null;
     this.bars.endJob();
@@ -542,6 +548,7 @@ export class DemandClient {
 
   /** Stop the pool; also called for a load that cannot finish for another reason (T-950). */
   fail(why: string, updated = false, report?: string) {
+    this.packs.clearAuxRetries();
     this.packs.endKeeping();
     if (!this.status.startsWith("failed")) this.statusBefore = this.status;
     this.status = "failed: " + why;
@@ -642,9 +649,15 @@ export class DemandClient {
     // T-2849: demand that failed will solve nothing, so no edit waits on it
     if (this.failed) { finalWorld.value = wv; return; }
     this.bars.network(gameLoad, changed);
+    const game = gameStamp.peek();
     if (!changed) {
       const same = this.latest();
       if (same) this.pub.netWorld.set(same, wv);
+      if (same && submittedNetwork.peek()?.game !== game) {
+        submittedNetwork.value = { game, svc: same };
+        const sent = sentNetwork.peek();
+        if (sent?.svc === same) networkSent(same, sent.version);
+      }
       if (this.idle() || (same && !this.waiting && this.cur?.svc === same && demandView.peek()?.final && (this.cur.refused || demandView.peek()?.version === this.cur.version))) finalWorld.value = wv;
       // nothing demand reads changed: the solve in hand (or waiting) is the loaded game's; stations
       // built or removed on no line may reach other zones (T-2410)
@@ -657,6 +670,7 @@ export class DemandClient {
       return;
     }
     this.lastKey = key;
+    submittedNetwork.value = { game, svc };
     this.pub.netWorld.set(svc, wv);
     // T-2560: an edit after the cache's card went is an edit like any other
     this.cacheSolve = null;
@@ -668,6 +682,7 @@ export class DemandClient {
     demandBehindFrom.value = this.pub.uncovered[0]?.minute ?? null;
     if (gameLoad) {
       this.versionBeforeGame = this.version;
+      sentNetwork.value = null;
       this.gameSolved = false;
       this.pub.pushed.clear();
     } else this.asides.endFocus();

@@ -66,19 +66,27 @@ says Nothing modeled here. In a deactivated city it names the city and
 explains how to activate it on hover. Keep the last picture when hovering
 there or leaving the map. Clicking a blocked spot clears the pin and picture.
 
-Finish one picture before asking for the latest hover. Skip moves within
+Finish the helper's part of one picture before asking for the latest hover. Skip moves within
 the same displayed area, except clicks. Wait 250 ms before downloading a
 missing city on hover. A click asks at once. Leaving a city releases the
 wait for its download.
 
-The destination city's worker answers once per destination and final network. Each
-visible, loaded city's worker, including the helper for a city without stations,
-applies those station times to its own walks. Panning reuses those answers.
-Show walks alone without lines or in a city outside the settled network.
+Use the newest network sent to the workers for this game, even while trips are calculating.
+When loading a game, wait for its own snapshot. If the service matches, reuse the sent version.
+An edit waiting to be sent leaves that network available under Updating travel times
+or Trips recalculate when you unpause. A refresh of the same network keeps the picture.
+Changing a fare changes the service even if the map stays the same. Ask for the pin's
+station times again as soon as the new service goes to the workers.
+The helper answers for the destination and applies those station times to the walks
+in the visible cities it has open. Draw those first. Other loaded cities follow as
+their solving workers answer, with one question in flight per city and only the latest
+picture updated. On a phone one worker does both jobs. Panning reuses those answers.
+Show walks alone without lines or in a city outside the sent network.
 A transit city waiting for its new level of detail still has transit, even
 if recalculation is paused. Open a missing destination pack on demand and
 keep it through network edits. Moving or removing the pin releases that
-pack unless something else needs it. Reject the pin if the pack is broken
+pack unless something else needs it. Keep the pin while the helper retries a failed
+copy of a loaded pack. Reject the pin if the pack is broken
 or the worker finds no cell there.
 
 Keep the marker on the destination its colors describe. Show Updating travel
@@ -87,7 +95,8 @@ Explain a paused recalculation, or show Calculating trips if waiting on the
 network before the first picture. A question waits only for work that will
 wake it when it ends, even on failure. Otherwise answer with what is available.
 Keep the pin and draw the other cities' answers. Choose the resolution from
-fresh answers alone. Reuse a busy city's cells only for the same destination at that resolution,
+fresh answers alone, coarsening the whole picture if a late answer puts it over the limit.
+Reuse a busy city's cells only for the same destination at that resolution,
 otherwise leave its area blank until it answers. Before the first picture
 the key says Calculating travel times.
 
@@ -102,7 +111,7 @@ using midday service (10:00–16:00). For each pair of distinct stations, use th
 passenger route's expected real minutes, including ordinary waits, rides, changes
 and platform walks. The pin city's fares, including its transfer fare, and
 perceived penalties influence which departures to take. They add no minutes
-to the result. Ignore crowding and waits for room. Use the current network
+to the result. Ignore crowding and waits for room. Use the latest sent service
 even when intercity trips are off or a regional refresh is pending.
 
 Use each cell's own station walks at both ends, including bus access. Take the

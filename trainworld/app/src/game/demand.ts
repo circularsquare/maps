@@ -6,6 +6,7 @@
 // String()).
 
 import { figuresFit } from "./lineRuns";
+import type { Service } from "../workers/demandClientCores";
 import { t } from "../i18n";
 import { shareOf } from "./corridorShares";
 import { computed, effect, signal, type Signal } from "@preact/signals";
@@ -393,6 +394,17 @@ export const demandUpdating = signal(false);
  * second reaches it. -1 before any. */
 export const networkWorld = signal(-1);
 export const finalWorld = signal(-1);
+// A fare change can keep the world number. submitNetwork reuses the service for an unchanged key.
+type Network = { game: number; svc: Service };
+export const submittedNetwork = signal<Network | null>(null);
+export const sentNetwork = signal<(Network & { version: number }) | null>(null);
+
+export function networkSent(svc: Service, version: number) {
+  // A retry of an older solve can run while the next game's snapshot is still on its way.
+  const latest = submittedNetwork.peek();
+  const network = latest?.svc === svc ? latest : sentNetwork.peek();
+  if (network?.svc === svc) sentNetwork.value = { ...network, version };
+}
 /** T-2409: the game minute (world time) of the oldest edit no final result covers yet, or null */
 export const demandBehindFrom = signal<number | null>(null);
 /** How far that solve has got: results published so far (the free-flow estimate, then each

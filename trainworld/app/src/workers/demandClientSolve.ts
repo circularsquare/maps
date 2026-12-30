@@ -7,6 +7,7 @@ import {
   demandSolving,
   demandStep,
   demandUpdating,
+  networkSent,
   demandView,
   editHeld,
   rowsCanCome,
@@ -286,6 +287,7 @@ export class DemandClientSolve {
     }
     this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(barrier ? { tally: newTally() } : {}), ...(refresh ? { refresh: { shown: false } } : {}), ...(refused ? { fresh: true } : {}) };
     this.h.pub.noteSolve(this.h.cur);
+    networkSent(svc, version);
     // (T-2188: the refresh shows nothing unless an edit waits for it, `showRefresh`)
     if (!refresh) {
       demandUpdating.value = true;
