@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-29 23:50 (orchestrator, answering t8362's question 2):** Yes, as you propose: the filtered tests with the random run, gates and the compile check, then report. --full, WASM, held saves and edit-work are the landing's; name them under Left with their commands. Question: "T-8362 closing scope: the resume says filtered tests and the rest under Left as before, then says --full and held saves now. I would run the filtered cases, gates and compile check and leave --full, WASM, held saves and edit-work to landing if this is another review checkpoint. Is that what you want or should I do the full closing list?"
 
+**Call made mid-build, 12-30 00:36 (orchestrator, to t8362):** The second Opus review passes (trainworld/notes/T-8362-review-2.md on master). Two small additions to the tests' reach, no change of behaviour: (1) world/history.rs unsketch: debug_assert that the sketch taken back is the last one standing, as the review words it. If a test then fails, a caller takes back in the wrong order: that is a real fault, report it, don't loosen the assert. (2) wasm/kept_tests.rs, the 200-step run: count the edits that succeed and assert a minimum a little under what the fixed seed gives, and say in the note how many of 200 succeed; if under half do, change the setup so that more do, no expected result. Then agent_cargo.py check and the kept-money, move and construct tests by filter. Nothing else. No cores within ten minutes: Code written, with the commands under Left.
+
 12-29, from reading master (f9a3e75a5), the saved edit-work counts and Anita's recording (play2-2026-12-29.json). No new run. Build after T-8334, which holds history.rs, money.rs and move_plan.rs.
 
 ## What exists
