@@ -37,6 +37,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line
   - Context: rebuildq.py why_not starts a job only when no core claim waits, so on a busy day it never starts: on 12-29 the US run gave way for 45 minutes and more to every newer check. Its courtesy is right for big runs at night, wrong for a one-hour job.
   - Goal: A ready job files a waiting claim like everyone else and starts in its turn; jobs marked for the night still give way; a unit test covers both.
+- T-8430 [P3] {L:world-tooling} A freeze is refused when commutes point at missing zones
+  - Context: tools/ops/pack_integrity.py checks a market pack's own place and zone count, not where its commuters go. One pack that points at a missing zone makes the game refuse every market sent with it (T-8428-diagnosis.md).
+  - Goal: pack_integrity.py fails a pack whose commuters or everyday outings go to a place that doesn't exist or past that place's zones, and freeze 20261230-041116 passes.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -381,9 +384,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8428 [P1] {L:borders} {waits:its diagnosis, an Opus agent works on it} Old saves keep the trips of towns beside rebuilt cities
-  - Context: Seen 12-30 on asianita-day568: four towns with commuters to Singapore (rebuilt 12-25, new place number) are refused with 'invalid commute between zones'. Each data update rebuilds more cities, so more old saves could be hit. Diagnosis: notes/T-8428-diagnosis.md.
-  - Goal: An old save opens with every town's trips, whichever cities were rebuilt since
+- T-8428 [P2] {L:checks} Test copies of the game always use matching city data
+  - Context: Diagnosed 12-30: a tree keeps the last freeze's registry while data/packs moves on with a world run, so packs are refused and long trips are missing in game checks (275 packs in t8287). Old saves and live are fine. Plan: notes/T-8428-plan.md.
+  - Goal: A tree's page serves the freeze that fits its registry, or refuses to start and says why
+- T-8429 [P3] {L:borders} One city's bad data no longer drops its neighbors' trips
+  - Context: From T-8428's diagnosis: one market pack that doesn't fit refuses every pack sent with it, and a load sends them all together. MarketPacks::add checks each pack's own targets, so only the bad one is refused, by name. Plan: notes/T-8429-plan.md.
+  - Goal: A pack that doesn't fit is refused alone and named; the others open
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -410,7 +416,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8426 [P4] {L:cleanup} Leftovers of splitting one trip calculation over workers go (taking, 2026-12-30, agent t8426)
+- T-8426 [P4] {L:cleanup} Leftovers of splitting one trip calculation over workers go
   - Context: Neon's search of 12-30: job.part and splitRound (T-1543) and the pool of several focus workers can't run any more, the count is fixed at one. About 95 lines in app/src/workers. Plan in notes.
   - Goal: One focus worker without the dead branches, the same figures
 - T-8427 [P4] {L:cleanup} {waits:T-8204 (renderer.ts)} Old pointer shortcut and second arrow sampler go

@@ -1,0 +1,24 @@
+# T-8429 plan: one city's bad data no longer drops its neighbors' trips
+
+From notes/T-8428-diagnosis.md, fix 2 (read "Cause" and "What is lost" there first). When one market pack names a place or zone that isn't there, `build.rs` returns an error for the whole set, so every pack that arrived with it is refused. A game load sends them all together: on 12-30 40 packs that didn't fit cost 275.
+
+**Rule.** A pack that doesn't fit the world is refused alone and named; every other pack opens.
+
+**Steps**
+1. `MarketPacks::add` checks each pack when it comes in: its own zone count, and every place and zone its commutes and everyday trips name, against the places the world has. A pack that fails is not kept, and the answer names the pack, the place number and what was wrong.
+2. The page gets the list of refused packs and shows and logs each as it does now for one (pack.unreachable, the same message, no new string). The one retry is for the refused pack alone, not for the ones that came with it.
+3. The check in `build.rs` ("invalid commute between zones") then can't be reached from packs. Take it out if nothing else can reach it; otherwise leave it and say who can.
+4. Commuters to a place the world doesn't have are never left out quietly: the number may belong to another town, and that would hide a wrong match.
+
+**Look at before writing:** packs that arrive later than their neighbor (is a pack checked against places or against packs already there? it must be places); a pack replaced by a newer one; the everyday trips' own arrays; how many times each pack is checked in one load (once).
+
+**Figures** don't change where all packs fit: the loads hash on player-typical with `--market` is the same before and after.
+
+**Test,** in `intercity/tests.rs`: two packs in one call, one naming an unknown place: the good one opens with its trips, the bad one is named. Extend an existing test of a refused pack if there is one.
+
+**Docs.** The sentence on refused packs in the demand docs, if there is one. No strings. Changelog: none, no player has met it. About 40 minutes, Opus review.
+
+## Production files
+
+- `trainworld/sim/src/demand/intercity/build.rs`
+- `trainworld/sim/src/demand/intercity/tests.rs`
