@@ -425,6 +425,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8431 [P3] {L:workflow} A brief's test budget fits what its plan asks for
   - Context: Three builders stopped on 12-30 (T-8282, T-8287, T-8428): the plan asked for one game run, and brief.py gave the tooling budget, which forbids any. brief.py picks the kind from the files alone.
   - Goal: brief.py gives a budget that allows the runs its plan names, or refuses to start and says which --kind to pass
+- T-8432 [P2] {L:checks} A landing with an outdated save level is refused
+  - Context: T-7193 waited while master's level went up: its LOCALS_OUT_LEVEL stayed 132, so today's saves would have skipped its sorting on load (caught by hand 12-30). T-4248's old tree had the same. finish runs the gates after the rebase, so a gate catches it.
+  - Goal: gates.mjs refuses a tree whose new or changed *_LEVEL in save.rs isn't the tree's own level
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
