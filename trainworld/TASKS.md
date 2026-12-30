@@ -419,6 +419,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
+- T-8464 [P3] {L:timetables} Stop time boxes on a loop name their direction
+  - Context: Seen 12-30 on 8800: on a loop line in Exact, both stop time boxes read "via Station", so the directions can't be told apart. The tabs above say "via Financial District" and "via Theater District". From T-8314; T-8461 names its two boxes too, so use one helper. Picture: review/8800-stop-time.png.
+  - Goal: Each stop time box carries the same direction name as its tab, loops too
+- T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
+  - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
+  - Goal: On a phone, line names can be read in the line list and no columns overlap
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
