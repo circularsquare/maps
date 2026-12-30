@@ -1,0 +1,29 @@
+VERDICT: simplest
+
+1. Checking `anchor_joined` and `beside_level` at `(slid.home, slid.s)` inside [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L506-L540) reuses the existing `Place::Join` and `Place::Beside` paths with no second model, fallback, or repair step.
+   rule: A station click near a loose track end slides the platform against that end and joins any station on or beside that track whose middle lands within 12% of platform length; exceptions: none.
+
+2. edit time ok
+   Only runs inside `resolve_place` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L513-L535)) on hovers/clicks near a loose end; `anchor_joined` scans one piece's platforms and `beside_level` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L1075-L1098)) calls `lanes_around` locally, the same bounded work `resolve_place` already does at line 536 for non-end picks.
+
+3. derived state: none
+   `resolve_place` computes `PlannedPiece` on the fly for both hover (`preview_station_pick` -> `resolve_edge_pick`, [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L186)) and click (`station_on_edge` -> `resolve_edge_pick`, [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L489)).
+
+4. visible: as asked
+   Matches [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L396-L398) (join on end-slide, shown in hover before click).
+
+5. limits: ok
+   No fixed speed or memory stop rules, no removed/loosened refusals, and E15's rule text in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L98) is unchanged (14 words <= 30; only its Check cell changes).
+
+6. gaps: step 2 (`beside_level` after `end_slide`) introduces a bay-track refusal bug, plus two minor inaccuracies in the plan text.
+   - **Bay-track refusal in `## Change` step 2** ([T-8479-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8479-plan.md#L23)): `beside_level(slid.home, slid.s, platform)` returns `(m, level)` where `level` is the beside station's middle projected onto `slid.home` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L1097)). If a bay track ends slightly short of a beside station's platform end—e.g. `Main` (200 m) at `x = 2000` on `main`, and `bay` ending at `x = 2090` (compare `t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it` at [reach_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/reach_tests.rs#L104-L127), which used `2060`)—`end_slide` slides to `slid.s = 1987` (`END_PAD = 3.0`, [shift.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations/shift.rs#L6)), `|2000 - 1987| = 13 <= 24` (12% of 200 m, [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L1899-L1906)), so `beside_level` snaps `mid` forward to `2000`. `station_ops_with` then places the anchor at `2000` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L767)), which `check_anchor` refuses with `PlatformRoom (Meets::LooseEnd)` (`90 < platform_clear(200) = 101`, [net/stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1026-L1033)), whereas master's `Place::End` at `1987` succeeds. Fix: only take `beside_level` after `end_slide` when `level` still clears the loose end (e.g. `self.bare_end_at(slid.home, level, platform).is_none()`), and test that bay-track case.
+   - **Minor text notes**: (a) [T-8479-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8479-plan.md#L38) says "Two reads of the stations on one piece", but `beside_level` also calls `lanes_around` and reads `platforms_on` on beside pieces; (b) [T-8479-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8479-plan.md#L33-L35) predicts `PlatformsThere` when clicking short of the middle on already-served tracks, but `end_slide` walks those occupied keys ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L926-L930)) and stops at the existing station, so `slid.s` can stay outside the 12% window and keep `PlatformRoom`.
+   - **Verified ok**: callers of `resolve_place` ([across.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/across.rs#L365), [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stations.rs#L647)) and `Place::Join`/`Beside` match; E15 has 2 tests (< 5 max, [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L98)); `agent_cargo.py test --full` is valid ([agent_cargo.py](file:///C:/Users/anita/projects/maps/trainworld/tools/agent_cargo.py#L1076)) and worker-allowed ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L42), [L279](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L279)); `clicks.mjs`, `track` changelog area, 2-run stop rule, and budget all check out.
+
+## Goals
+
+No goal id in the task's head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L396)).
+
+goal Track 9 further away: as written, step 2 (`beside_level` after `end_slide`, [T-8479-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8479-plan.md#L23)) snaps a bay-track station placement forward into its loose end when the bay ends within the 12% window short of a beside station's platform end, turning a valid placement on master into a `PlatformRoom` refusal ([GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md#L26-L34)). Guarding `beside_level` in step 2 with `self.bare_end_at(slid.home, level, platform).is_none()` (and adding that case to the test) removes the regression.
+
+CHECK: FAIL
