@@ -1241,7 +1241,7 @@ fn t6141_her_tallinn_badges() {
             if net.crossover(e).is_some() {
                 crossover_nodes.push((n, e));
             }
-            if net.end_unusable(n, k) != 0 {
+            if net.unusable_ends(n).iter().any(|x| x.0 == k) {
                 let way = net.track(x.track).way;
                 let tracks = net.edge_tracks[e as usize];
                 unused.push(format!("e{e}({tracks}t,way={way},in={},out={})", x.arrive as u8, x.leave as u8));

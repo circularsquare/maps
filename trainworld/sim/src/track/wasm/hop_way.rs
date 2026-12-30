@@ -117,7 +117,7 @@ impl TrackApi {
     /// Tracks reachable from `t` across node `u`: stored `moves`, plus `turns` when `turns` is set
     /// (at a `turn_end` in `hop_way`, plus same-track reversal on `one_way_single` with `with_ways = false`
     /// so ignoring track ways recovers the turn `compile.rs` stripped), plus joined ends across an unusable
-    /// node (`with_ways = false`). `visit` receives `(next_track, end_w, with_ways)`.
+    /// node that isn't a station (`with_ways = false`). `visit` receives `(next_track, end_w, with_ways)`.
     fn track_steps(
         &self,
         t: TrackId,
@@ -155,7 +155,7 @@ impl TrackApi {
                 visit(t, incoming, false);
             }
         }
-        if net.node_unusable(u) != 0 {
+        if net.platform_len(u) == 0 && net.node_unusable(u) != 0 {
             let p = net.ports_at(u);
             let at: Vec<_> = nt.ends.iter().map(|x| net.end_at(u, x)).collect();
             let connect = net.connector(u, &p, &at, true);

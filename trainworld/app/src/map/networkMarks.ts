@@ -460,10 +460,11 @@ export function buildMarks(
       marks.push(junctions[i * 2], junctions[i * 2 + 1], M_JUNCTION, 0, tier, n.level, 0, 0);
     }
   });
-  // T-3164: one-way track no train can use, at any node but a station; pointing in wins where both
+  // T-3164: one-way track no train can use; pointing in wins where both. At a station the mark is on that track at the
+  // platform's end, clear of the station's dots (T-8401)
   for (const n of s.nodes) {
-    if (!n.unusable || n.platform > 0) continue;
-    const p = nodeWorld.get(n.id, n.builtPorts < n.ports) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
+    if (!n.unusable) continue;
+    const p = n.unusableAt ? toLocal(n.unusableAt[0], n.unusableAt[1], WORLD_ANCHOR) : nodeWorld.get(n.id, n.builtPorts < n.ports) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
     marks.push(p[0], p[1], n.unusable & 1 ? M_CONVERGE : M_DIVERGE, 0, n.builtPorts >= n.ports ? 0 : 1, n.level, 0, 0);
   }
   const cx = s.crossings;
