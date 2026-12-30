@@ -1,0 +1,14 @@
+No faults found.
+
+- **(1) Signals & keys** ([StationsTab.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8333g/trainworld/app/src/ui/StationsTab.tsx#L182-L221)): every memo input signal is read unconditionally before the memos (`accountVersion`, `todayLoaded`, `listWorld`, `selection`, `handOrder`, `stationSort`, `display`, `scopedLists` -> `listScope`/`viewedZone`/`zonesLoaded`/`viewCentre`, `complexes`, `apart`, `stationsFind`, and `stationRiders` -> `stationsToday` or `demandView`+`stationUse`).
+  - Rename / new or removed station: `w?.save.stations`, `byId`, `sc?.stations`, `sc?.stationDist`, `lineIdx`, `cx` -> `scoped` -> `filtered` -> `st`.
+  - Complex joined/split: `cx` + `w?.save.stations` -> `scoped`; line added/recolored: `lines`, `lineIdx` -> `scoped`.
+  - Scope/city: `sc?.stations`, `sc?.stationDist` -> `scoped`; "Show stations separately": `separate` -> `scoped`; find: `q` -> `filtered`; selection: `selected` -> `scopedLists` & `filtered`.
+  - Sort key/dir/hand: `key`, `dir`, `hand` -> `st` (and `near` -> `scopedLists`); group order & collapse: `stationLineOrder`, `sortRowLines`, `collapseGroups.value` run outside memos per drawn row ([StationsTab.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8333g/trainworld/app/src/ui/StationsTab.tsx#L223-L225), [#L296](file:///C:/Users/anita/projects/maps/.tw-trees/t8333g/trainworld/app/src/ui/StationsTab.tsx#L296)).
+- **(2) Complexes patched in place**: `GroupIndex.patch` ([complexes.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t8333g/trainworld/app/src/game/complexes.ts#L115-L148)) mutates its maps but returns a new handle `cx` whenever any complex changes (and replaces `members` arrays rather than mutating them), and `w?.save.stations` is also a `scoped` key.
+- **(3) Hooks**: all hooks (`useRef`, `useToday`, `useState`, `useRowLimit`, `useMemo`) precede the sole early return at [StationsTab.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8333g/trainworld/app/src/ui/StationsTab.tsx#L222).
+- **(4) Riders order**: stations with no riders map `null` -> `0` (`riders(r) ?? 0`), equal values fall through to `natural(a.name, b.name)`, and sorting an index copy leaves `filtered` in network order so ties stay stable as on master ([StationsTab.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8333g/trainworld/app/src/ui/StationsTab.tsx#L207-L220)).
+- **(5) Dev counters**: `stationBuilds` and `stationSorts` in [listScope.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t8333g/trainworld/app/src/game/listScope.ts#L21) are not read by any check or tool (matching the rest of `listStats`), are DEV-only, and were requested by [T-8333-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8333-plan.md#L28-L30); fine to keep.
+- **(6) Simplicity**: clean model with no fix-up/repair stages; `w?.save.stations` and `byId` are 1-to-1 redundant in `scoped` deps (`stops.ts:22`), harmless to leave as written.
+
+VERDICT: PASS
