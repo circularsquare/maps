@@ -209,9 +209,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8469 [P2] {L:map-look} Settings no longer tick
-  - Context: Anita 12-30: 'i actually dont like it. its an unpleasant sound kinda nails on chalkboardy. i also think it just applies in way too many situations. for now lets just turn it off?' The tick came with T-8224 (app/src/map/buildSound.ts, buildVoices.ts, ui/widgets.tsx, main.ts). Snap, pop, knock, chime and the rest stay.
-  - Goal: Changing a setting, a fare or a selection makes no sound; the achievement sound plays at 60% of its volume; building and trains sound as before
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -387,9 +384,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
+- T-8479 [P3] {L:track-rework} A click at the track's end joins the station there
+  - Context: Found on Anita's Mumbai save 12-30. On a quad, a click for the other two tracks near the track's end slides to the station already there and makes a second one on the same spot. A click right on it joins it (E15). stations.rs resolve_place looks for a station to join before it slides, not after.
+  - Goal: A station click that slides onto a station at the track's end adds platforms to that station
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -518,7 +518,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-8246 [P3] {L:world-rebuild} Drives with no road path come out 7% too long
   - Context: Opus, reading T-6852's docs: pipeline/routes.py:799,848-849,917 stores 1.3 for a pair with no road path, and drive_factor (sim/src/demand/kernel.rs:628) multiplies by 1.3 / 1.210 again, so about 1.40 of the straight line. Islands and far pairs without a road. Storing 1.210 for these pairs mends it with the next route build.
   - Goal: A pair without a road path is driven at 1.3 times the straight line.
-- T-8477 [P1] {L:world-rebuild} Zones just outside their simplified outline keep their jobs
+- T-8477 [P1] {L:world-rebuild} Zones just outside their simplified outline keep their jobs (taking, 2026-12-30, agent t8477)
   - Context: The denser centers run drops a pack cell that lies a few metres outside the shipped, simplified outline, so its jobs become 0 and the whole country group is refused. Taiwan was (Tainan); about 21 more zones would stop Pakistan, Myanmar, Turkey, Spain and others. Must land before the next part of the run.
   - Goal: Every cell a pack already has counts as inside when jobs are redrawn, so no group is refused for an empty cell.
 Also T-1114's pipeline G (the nocar layer), in Code health.
