@@ -421,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8424 [P4] {L:cleanup} Two unused app features are deleted (taking, 2026-12-30, agent t8424)
+- T-8424 [P4] {L:cleanup} Two unused app features are deleted
   - Context: Neon's search of 12-30: timetable layouts B and C (never switched on since layout A was picked, T-4276) and the old sign out and remove games flow (its button went with T-1851). About 150 lines, no callers.
   - Goal: Both are gone and the timetable and signing out work as before
 
