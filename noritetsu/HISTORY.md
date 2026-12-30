@@ -1404,6 +1404,27 @@ Russia (from `ru_register.py`'s docstring and the build above): `ru_register.py 
 every extract, `ru_register.py --convert`, then `build_model.py --region ru --register
 rinf:data/raw/rinf/ru`, 7 min.
 
+## 2026-12-29: Turkey refresh, loop lines, zoomed-out ridden stitching, and UI tweak
+
+User reports (Grain on Turkey, Qitai Fan on China loop lines and zoomed-out gaps) plus Anita's
+logged-in About-card tweak:
+- **Turkey (`turkey-261228.osm.pbf`)**: added İstanbul M12 (opened 2026-12-19, 9 stations,
+  12.5 km) and Çerkezköy–Edirne YHT (opened 2026-10-09/10, 131.8 km); restored Tünel F2 via
+  `"terminal"` in `STOP_ROLES`; fixed operators on İstanbul T1/T3/T4/T5/F3 (`Metro İstanbul`)
+  and T6 (`TCDD Taşımacılık`); restored Eskişehir EsTram lines `1, 3, 8, 9, 36`, full stops on
+  `4, 10, 12`, number-prefixed names, and Tram 12 light-green colour (`#66c266`); healed
+  Konya–Ulukışla split, Eskişehir-Konya endpoint, Toros Ekspresi, and temporarily suspended
+  Antalya T2. `ride_check.py`: 0 / 42,568 unplaceable pairs.
+- **Loop lines & Songjiang Tram (`build_model.py`)**: included `platform` nodes in `stop_members`
+  when they outnumber `stop` nodes by > 20% (Songjiang Tram Line 2 4 -> 36 secs, Line 1 3 -> 22
+  secs) and closed ring seams in `place_all` (Beijing Line 10 44 -> 45 secs, Guangzhou Line 11
+  29 -> 30 secs, Hainan Ring `C7401`/`C7432`). Trialled on `tr`, `cn`, `fi` with 0 regressions;
+  `ride_check.py`: 0 / 242,804 unplaceable pairs across `tr` + `cn`.
+- **App (`dist/index.html`)**: stitched contiguous ridden sections per line (`stitchLines`) +
+  GeoJSON `tolerance: 0.05` to prevent zoomed-out pixel gaps; full-loop `traceRides` marks
+  `whole: true`; `#info-panel` starts collapsed on desktop when signed in (`noritetsu.auth.v1`).
+- Logged freehand draw-along-track request as `N-025` in `TASKS.md`.
+
 ## Superseded designs
 
 Kept so the old names in logs and commits make sense.

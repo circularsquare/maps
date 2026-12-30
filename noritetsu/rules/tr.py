@@ -61,10 +61,14 @@ def extra_route_stops(ways, rels, stops, coords, stations, resolved, log):
     for rid, (tags, members) in rels.items():
         if tags.get("type") != "route" or tags.get("route") != "train":
             continue
-        if len([m for m in bm.stop_members(members) if m in resolved]) >= 2:
-            continue
         rw = [r for ty, r, _ in members if ty == "w" and r in ways]
         if not rw:
+            continue
+        # Toros Ekspresi (1298494) lists 18 stations with blank role and only 2 with role=stop;
+        # treat it like the other stop-less TCDD train routes so it does not drop when a gap
+        # splits those 2 stops.
+        n_res = len([m for m in bm.stop_members(members) if m in resolved])
+        if n_res >= 2 and rid != 1298494:
             continue
         nodes = np.unique(np.concatenate([np.asarray(ways[w][1], dtype=np.int64) for w in rw]))
         pos, ok = coords.many(nodes)
@@ -89,6 +93,58 @@ def extra_route_stops(ways, rels, stops, coords, stations, resolved, log):
             out[rid] = got
     log(f"TR rules: {len(out)} TCDD routes with no stop members given their stations as stops "
         f"({sum(len(v) for v in out.values())} stops)")
+
+    # Eskişehir EsTram: OSM leaves T8/T9 with 0 stops, T1/T3 with 2 blank-role stops, and T4/7/
+    # 10/12 missing intermediate stops, while all ~135 tram_stop nodes sit right on the track
+    # ways. EsTram single relations carry BOTH outbound and inbound parallel tracks (~8 m apart),
+    # so snap each station to the nearest vertex of EVERY contiguous <= 35 m pass along each
+    # track way — placing it on both directions so build_model collapses outbound/inbound into
+    # one-way sections rather than zig-zagging between tracks (2026-12-29).
+    es_cand = [(sid, s) for sid, s in stations.items()
+               if 30.40 <= s["lon"] <= 30.65 and 39.70 <= s["lat"] <= 39.85
+               and s.get("name")]
+    if es_cand:
+        n_es_r = n_es_s = 0
+        for rid, (tags, members) in rels.items():
+            if tags.get("type") != "route" or tags.get("route") != "tram":
+                continue
+            if (tags.get("operator") or "").casefold() != "estram":
+                continue
+            rw = [r for ty, r, role in members if ty == "w" and bm.is_track_role(role) and r in ways]
+            if not rw:
+                continue
+            way_pts = []
+            for w in rw:
+                wn = np.asarray(ways[w][1], dtype=np.int64)
+                pos, ok = coords.many(wn)
+                wn, pos = wn[ok], pos[ok]
+                if wn.size:
+                    way_pts.append((wn, coords.x[pos] / 1e7, coords.y[pos] / 1e7))
+            if not way_pts:
+                continue
+            got = {}
+            for sid, s in es_cand:
+                cos_lat = math.cos(math.radians(s["lat"])) * 111320.0
+                sx, sy = s["lon"], s["lat"]
+                hits = set()
+                for wn, wx, wy in way_pts:
+                    d = np.hypot((wx - sx) * cos_lat, (wy - sy) * 110570.0)
+                    near = np.nonzero(d <= 45.0)[0]
+                    if not near.size:
+                        continue
+                    # Split into contiguous index runs so a U-turn way gets one node per pass.
+                    splits = np.nonzero(np.diff(near) > 1)[0] + 1
+                    for run in np.split(near, splits):
+                        j = int(run[int(np.argmin(d[run]))])
+                        hits.add(int(wn[j]))
+                if hits:
+                    got[sid] = hits
+            if len(got) >= 2:
+                out[rid] = got
+                n_es_r += 1
+                n_es_s += len(got)
+        if n_es_r:
+            log(f"TR rules: {n_es_r} EsTram routes snapped to {n_es_s} tram stops along their track")
     return out
 
 

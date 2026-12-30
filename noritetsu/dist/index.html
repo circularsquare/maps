@@ -1386,7 +1386,7 @@ map.on('load', () => {
      the ridden overlay. */
   const beforeLabels = undefined;
 
-  map.addSource('ridden', { type: 'geojson',
+  map.addSource('ridden', { type: 'geojson', tolerance: 0.05,
                             data: { type: 'FeatureCollection', features: [] } });
   map.addSource('sel', { type: 'geojson',
                          data: { type: 'FeatureCollection', features: [] } });
@@ -4518,6 +4518,42 @@ function stats() {
    section lies on the same rails, so drawing both would just double-draw them. */
 let RIDDEN_GEN = 0;         // the same guard as paintSelection's, for the same race
 
+/* Chain contiguous section polylines of one line so MapLibre's geojson-vt does not drop or
+   gap short 1-5 km sections when zoomed out to z1-z5 (user report, 2026-12-29). */
+function stitchLines(pieces) {
+  if (pieces.length <= 1) return pieces;
+  const key = p => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)}`;
+  const byEnd = new Map();
+  const addEnd = (k, idx) => {
+    if (!byEnd.has(k)) byEnd.set(k, []);
+    byEnd.get(k).push(idx);
+  };
+  pieces.forEach((p, i) => { addEnd(key(p[0]), i); addEnd(key(p[p.length - 1]), i); });
+  const used = new Uint8Array(pieces.length);
+  const out = [];
+  for (let i = 0; i < pieces.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    const chain = pieces[i].slice();
+    for (let dir = 0; dir < 2; dir++) {
+      if (dir === 1) chain.reverse();
+      while (true) {
+        const tail = chain[chain.length - 1];
+        const cands = byEnd.get(key(tail)) || [];
+        const nxt = cands.find(j => !used[j]);
+        if (nxt === undefined) break;
+        used[nxt] = 1;
+        const p = pieces[nxt];
+        const sameStart = Math.abs(p[0][0] - tail[0]) < 2e-4 && Math.abs(p[0][1] - tail[1]) < 2e-4;
+        const seg = sameStart ? p : p.slice().reverse();
+        for (let k = 1; k < seg.length; k++) chain.push(seg[k]);
+      }
+    }
+    out.push(chain);
+  }
+  return out;
+}
+
 async function paintRidden() {
   if (!mapReady || !map.getSource('ridden')) return;
   RIDDEN_PAINTING++;
@@ -4550,15 +4586,19 @@ async function paintRiddenNow() {
     const line = LINE_BY_ID.get(lineId);
     const g = geoms.get(lineId);
     const colour = lineColour(line);
+    const pieces = [];
     for (const [a, b, km, gid] of line.sections) {
       if (!gids.has(gid)) continue;
       const pts = g[`${a}|${b}`];
       if (!pts || pts.length < 2) continue;
       for (const [lo, hi] of mergeSpans(gids.get(gid), 0)) {
         const piece = hi > lo && sliceLine(pts, lo, hi);
-        if (piece) features.push({ type: 'Feature', properties: { c: colour, l: lineId },
-                                   geometry: { type: 'LineString', coordinates: piece } });
+        if (piece) pieces.push(piece);
       }
+    }
+    for (const chain of stitchLines(pieces)) {
+      features.push({ type: 'Feature', properties: { c: colour, l: lineId },
+                      geometry: { type: 'LineString', coordinates: chain } });
     }
   }
   map.getSource('ridden').setData({ type: 'FeatureCollection', features });
@@ -6344,6 +6384,14 @@ function traceRides(legs, date) {
   for (const leg of units) {
     if (cur && cur.line === leg.line && !cur.cuts && !leg.cuts) {
       const km = cur.km + leg.p.km;
+      // Full loop traced back to its starting stop -> one whole-line ride.
+      if (cur.from === leg.b && leg.line.km > 0 && km >= leg.line.km - 0.1) {
+        cur.to = leg.b;
+        cur.km = km;
+        cur.whole = true;
+        cur.around = false;
+        continue;
+      }
       const short = pathBetween(leg.line, cur.from, leg.b);
       const around = !same(short, km) && pathAround(leg.line, cur.from, leg.b);
       if (same(short, km) || same(around, km)) {
@@ -6354,12 +6402,12 @@ function traceRides(legs, date) {
       }
     }
     if (cur) rides.push(cur);
-    cur = { line: leg.line, from: leg.a, to: leg.b, km: leg.p.km, around: false,
+    cur = { line: leg.line, from: leg.a, to: leg.b, km: leg.p.km, around: false, whole: false,
             cuts: leg.cuts };
   }
   if (cur) rides.push(cur);
   return rides.map(r => newRide(r.line.id, r.from, r.to, date,
-                                { around: r.around, cuts: r.cuts }));
+                                { whole: r.whole, around: r.around, cuts: r.cuts }));
 }
 
 function renderTrace(el) {
@@ -9156,9 +9204,9 @@ const jsArg = s => esc(JSON.stringify(String(s ?? '')));
 
 document.getElementById('q').addEventListener('input', runSearch);
 
-/* ABOUT starts open on every visit and any click outside it closes it, as in nycriders
-   (Anita, 2026-10-19). The click still goes on to whatever it landed on. Phones start with it
-   shut, since it would cover most of the map. */
+/* ABOUT starts open on arrival when signed out and any click outside it closes it, as in
+   nycriders (Anita, 2026-10-19). Signed-in visitors (Anita, 2026-12-29) and phones start with
+   it collapsed so it stays out of the way. */
 (function () {
   const panel = document.getElementById('info-panel'), btn = document.getElementById('info-btn');
   btn.addEventListener('click', () => panel.classList.toggle('hidden'));
@@ -9166,7 +9214,12 @@ document.getElementById('q').addEventListener('input', runSearch);
   document.addEventListener('pointerdown', e => {
     if (!panel.contains(e.target) && !btn.contains(e.target)) panel.classList.add('hidden');
   }, true);
-  if (window.innerWidth > 600) panel.classList.remove('hidden');
+  let signedIn = false;
+  try {
+    const a = JSON.parse(localStorage.getItem('noritetsu.auth.v1') || 'null');
+    signedIn = !!(a && typeof a.token === 'string' && a.token);
+  } catch (e) {}
+  if (window.innerWidth > 600 && !signedIn) panel.classList.remove('hidden');
 })();
 
 loadRides();

@@ -68,6 +68,18 @@ class TestCountryRules(unittest.TestCase):
         for bad in ("platform", "platform_entry_only", "stop", "inactive"):
             self.assertFalse(bm.is_track_role(bad), bad)
 
+    def test_stop_members(self):
+        # Normal PTv2 route (equal stops & platforms): keeps stop nodes only.
+        ptv2 = [("n", 1, "stop"), ("n", 2, "stop"), ("n", 11, "platform"), ("n", 12, "platform")]
+        self.assertEqual(bm.stop_members(ptv2), [1, 2])
+        # Half-PTv2 route (Songjiang Tram: few stops, many platforms): includes platform nodes.
+        mixed = [("n", 1, "stop"), ("n", 2, "stop"), ("n", 11, "platform"),
+                 ("n", 12, "platform"), ("n", 13, "platform"), ("n", 14, "platform")]
+        self.assertEqual(bm.stop_members(mixed), [1, 2, 11, 12, 13, 14])
+        # Terminal role (Istanbul F2 Tünel).
+        term = [("n", 31, "terminal"), ("n", 32, "terminal")]
+        self.assertEqual(bm.stop_members(term), [31, 32])
+
     def test_service_if_all_routes_are(self):
         routes = {1: ({"name": "Juna PYO 273"}, []), 2: ({"name": "Juna PYO 276"}, [])}
         self.assertTrue(bm.is_service({"name": "Juna 7"}, "train", [1, 2], routes, "fi"))
