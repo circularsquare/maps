@@ -1,3 +1,4 @@
+import { changePurchase } from "../game/shop";
 import { checkPlaceLayout } from "../map/linePlace";
 // The clock worker (SPEC 6.5, 7; T-025): owns the network (the track model's `TrackApi`, T-040),
 // applies edits, runs profiles and the capacity pass, and sends the main thread what it draws:
@@ -43,7 +44,7 @@ import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets,
 import { STATION_BOX_HEADER, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
 import { whenPlaced, type PlacePass } from "./linePlaces";
-import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
+import { bookTrains, canSettle, gameNow, moneyState, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
@@ -1037,6 +1038,12 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     later({ net: false, name: true, service: false, trips: false, path: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },
   demandFeed: takeFeed,
+  shop: ({ action, item }) => {
+    if (changePurchase(mode, moneyState(), cs.bought, action, item)) {
+      markEdited();
+      sendMoney();
+    }
+  },
   achieve: (msg) => {
     // T-2124: a sandbox earns none
     if (mode !== "sandbox") {

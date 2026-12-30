@@ -22,6 +22,7 @@ import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { anchor, EARTH_C, toLocal } from "./geo";
 import { cameraFrom, clipToCss, errorsTaken, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
 import { hidden } from "./visibility";
+import { warmLines } from "./pick";
 import { checkStrokes } from "./rendererStrokes";
 import { cameraMoving } from "../game/ui";
 
@@ -101,11 +102,12 @@ export class Overlay {
   onMovingFrame: ((gapMs: number) => void) | null = null;
   private lastMapFrame = 0;
   private lastOpt: DrawOptions | null = null;
+  lastDrawnTime?: number;
 
   constructor(
     private map: MlMap,
     readonly renderer: NetworkRenderer,
-    private options: () => DrawOptions,
+    private options: (time: number) => DrawOptions,
   ) {
     this.canvas = document.createElement("canvas");
     this.canvas.className = "overlay";
@@ -208,11 +210,14 @@ export class Overlay {
     if (!this.cam || !this.renderer.net) return;
     const a = performance.now();
     const gl = this.gl;
-    clock.tick();
-    const opt = this.lastOpt = this.options();
+    const time = clock.frameTime();
+    clock.tick(time);
+    const opt = this.options(time);
+    if (this.lastOpt?.paint && !opt.paint) warmLines(this.renderer.net, this.map.getZoom());
+    this.lastOpt = opt;
     // the snapshot first, so the main draw leaves the renderer's picking state as the map's
-    if (this.snap && !gl.isContextLost()) this.drawSnapshot(this.snap, opt);
-    this.drawMain(this.cam, opt);
+    if (this.snap && !gl.isContextLost()) this.drawSnapshot(this.snap, opt, time);
+    this.drawMain(this.cam, opt, time);
     this.lastDrawnMatrix = this.camMatrix;
     const now = performance.now();
     this.drawMs.push(now - a);
@@ -222,18 +227,21 @@ export class Overlay {
     this.afterDraw?.();
   }
 
-  private drawMain(cam: Camera, opt: DrawOptions) {
+  private drawMain(cam: Camera, opt: DrawOptions, time = clock.pictureTime(this)) {
     const gl = this.gl;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (!gl.isContextLost()) this.renderer.draw(cam, clock.now(), this.map.getZoom(), this.map.getPixelRatio(), opt);
+    if (!gl.isContextLost()) {
+      this.renderer.draw(cam, time, this.map.getZoom(), this.map.getPixelRatio(), opt);
+      this.lastDrawnTime = time;
+    }
   }
 
   /** The snapshot drawn by the network renderer with a flat camera of its own into the bottom left of
    * this canvas, copied to its target while the frame is still unpresented, then cleared by the
    * frame's own draw: the same shaders, antialiasing and stencil as the map, no second context. */
-  private drawSnapshot(s: Snapshot, opt: DrawOptions) {
+  private drawSnapshot(s: Snapshot, opt: DrawOptions, time: number) {
     const gl = this.gl, cv = this.canvas;
     const dpr = Math.min(this.map.getPixelRatio(), cv.width / s.w, cv.height / s.h);
     const w = Math.floor(s.w * dpr), h = Math.floor(s.h * dpr);
@@ -247,7 +255,7 @@ export class Overlay {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     try {
-      this.renderer.draw({ merc, globe: null, plane: [0, 0, 0, 1], t: 0 }, clock.now(), s.zoom, dpr, opt, [w, h]);
+      this.renderer.draw({ merc, globe: null, plane: [0, 0, 0, 1], t: 0 }, time, s.zoom, dpr, opt, [w, h]);
     } finally {
       // left on, it would clip the whole map to this corner
       gl.disable(gl.SCISSOR_TEST);
@@ -424,9 +432,22 @@ export class Overlay {
    * null off it (MapLibre's own unproject, checked by projecting back). */
   screenToLocal(px: number, py: number): [number, number] | null {
     const ll = this.map.unproject([px, py]);
-    const [x, y] = toLocal(ll.lng, ll.lat), back: [number, number] = [NaN, NaN];
-    this.toScreenInto(x, y, back);
-    return Math.hypot(back[0] - px, back[1] - py) < 2 ? [x, y] : null;
+    let [x, y] = toLocal(ll.lng, ll.lat);
+    const back = [0, 0];
+    // MapLibre's move event can be a frame ahead. Invert the last drawn camera at the pointer.
+    for (let step = 0; ; step++) {
+      this.toScreenInto(x, y, back);
+      const dx = px - back[0], dy = py - back[1], miss = Math.hypot(dx, dy);
+      if (miss < 0.1) return [x, y];
+      if (step === 4 || !Number.isFinite(miss)) return miss < 2 ? [x, y] : null;
+      this.toScreenInto(x + 1, y, back, 2);
+      this.toScreenInto(x, y + 1, back, 4);
+      const a = back[2] - back[0], b = back[4] - back[0], c = back[3] - back[1], d = back[5] - back[1];
+      const det = a * d - b * c;
+      if (!det) return null;
+      x += (d * dx - b * dy) / det;
+      y += (a * dy - c * dx) / det;
+    }
   }
 
   /** The globe is drawn (MapLibre's globe, short of zoom 12 where it is flat). */

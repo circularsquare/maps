@@ -118,7 +118,7 @@ function answer(h: Waiting, d: Float64Array) {
  * for it (at most POLL_REST_MAX_MS), so they take at most a third of the worker. The rest paces repeats: a panel's first
  * ask, `fresh` (ui/useClockQuery.ts `useFirstAsk`), goes at once (T-5631). */
 const POLL_READS = new Set<ClockQ["what"]>(["today", "pastFares", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks", "lineStopPicks",
-  "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
+  "lineTrips", "runVisits", "exactSlots", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
   "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "constructCost", "lineAlight"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
@@ -285,6 +285,10 @@ export function markLegacyAsked() {
 export function markTypesAsked() {
   current?.post({ kind: "typesAsked" });
 }
+export function postShop(action: "buy" | "return", item: string) {
+  current?.post({ kind: "shop", action, item });
+}
+
 /** T-2124: achievement steps met (game/achievements.ts); the worker keeps each from the first time. */
 export function postAchievements(got: Record<string, Omit<import("./saveFile").Achieved, "at">>) {
   current?.post({ kind: "achieve", got });

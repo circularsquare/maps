@@ -427,3 +427,25 @@ Refreshed via `tools/refresh.py run cn in --fetch-register` on Geofabrik `china-
     `tools/ride_check.py`.
   - Xi'an Kunming Lake Sightseeing ART (`18140008`, rubber-tired guided bus tagged
     `railway=tram`) skipped.
+- **Trip-preservation and regression fixes (2026-12-20)**:
+  - `cn_register.py`: excluded metro/tram names (`地铁|轨道交通|...`) from the mainline register
+    (dropping false register `广州地铁22号线`); added `绩溪北联络线` -> `宣绩高速线` in `TRACK_OF`
+    (restoring the 118 km Xuancheng–Jixi HSR); improved post-`end_anchors` `extend_ends`
+    (`strict=False` with multi-target hub snapping within 600 m, 40 km HSR reach, double-track
+    throat check, and short-loop tip routing <= 15 km), restoring `巴南高速线` (`巴中东`, `南充北`),
+    `宇松线` (`长白山西`), `新月线` (`新乡`), and `嘉峪关环线` (`嘉峪关`) without touching any
+    existing `end_anchors` junction.
+  - `build_model.py`: junction-to-junction aliasing in `carry_aliases` (fixing `兰渝线` and
+    `前岗联络线`), per-line `line_stations` aliases in `aliases.json` (fixing `郑许线`
+    `Xuchang East` -> `Xuchangdong` and `7563/7564` `Xigu` -> `Xigucheng`), and Chinese
+    `上行|下行` + space-separated `A->B` direction stripping in `strip_direction` (merging
+    `光谷空轨旅游线` and `八达岭地面缆车` direction pairs).
+  - `rules/cn.py` `SKIP_ROUTES`: added Hong Kong–Guangzhou HSR OSM duplicate (`m21840805`,
+    `21840765..21840804`), Guilin demo SkyRail (`10003054`, `10003055`), and Wuhan Xincheng
+    Express short-turns (`23112525`, `23112526`).
+  - Remaining non-service drops verified as intentional or upstream changes: Changsha Metro
+    Line 2 `West Railway Station` (`长沙火车西站`, never opened; West Extension opened 2026-09-04
+    only to Longhuling), Beijing Suburban S2 `Huangtudian` (suspended 2025-10-25 for Northeast
+    Ring Line works), `福平铁路高速联络线` (2.5 km junction curve merged into `福平线` in OSM),
+    and `杭深深北联络线` (1 junction improved to `Shenzhen North`). `ride_check.py`: 74 of 150,181
+    pairs unplaceable (0.049%, down from 124).

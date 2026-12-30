@@ -74,6 +74,8 @@ This gives the alternative without an instruction, following `trainworld/docs/te
 
 ## For whoever plans it (track lead, 12-29; a guess at the size, recount with the plan)
 
+**Superseded 12-29 by `T-8265-plan.md`, a simpler rule in one landing. Points 1 to 3 are no longer the plan.**
+
 1. The short gap is never at 180 itself, so demand sees both stations as ordinary neighbours and the walk needs no work for the ring. Two stations
    a walk apart over 180 get no walk, with or without a ring: accepted for plan 2 (orchestrator: hardly anyone builds that; write it in world.md).
 2. The opening between everything on both sides is at least 60 m on the ground: over the complexes' 50 m between platforms, and platforms of 40 m or

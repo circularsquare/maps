@@ -1,5 +1,13 @@
 # T-8215 plan: all of Taiwan as one real-network start
 
+**Call made mid-build, 12-29 18:03 (orchestrator, to t8215):** Your claim for 3 cores holds up every smaller one behind it. Please stop that waiting claim (only your own process) and claim again with 1 core (cores.py claim 1, or 2 with --min 1), running your builds one after the other. Time isn't short: Taiwan's build takes about two minutes on one core.
+
+**Call made mid-build, 12-29 18:05 (orchestrator, to t8215):** You hold 3 cores since 18:12, and with them the world pool is full. As soon as the step running now ends, release them (cores.py release t8215) and claim 1; keep to 1 core from then on, builds one after the other. A short job of another builder waits for exactly that.
+
+**Call made mid-build, 12-29 19:06 (orchestrator, answering t8215's question 1):** Agreed, keep the rule and add no trains for them. As far as I know Shengxing, Tai-an and Yutengping lie on the old Mountain Line, closed to regular trains since 1998, and Suantou is a sugar railway station: no regular service, which is what the rule should leave out. List the six in the note for landing C with that reason, and mark Zhongxing and Zhongyanghaozhi as not checked. Question: "T-8215 A matches every named row and serves all 241 eligible main-line register station ids. But the original tw2.py operator-name test still finds 6 of 246 names missing: Shengxing, Tai-an, Yutengping, Zhongxing, Suantouchezhan, Zhongyanghaozhi. None of those six OSM nodes occurs in any register line display. I recommend keeping the settled register rule and reporting this difference for C, rather than adding speculative services. Agree or investigate further?"
+
+**Call made mid-build, 12-29 19:16 (orchestrator, to t8215):** Very good work. The review (artifacts/trainworld/review/t8215-T-8215-final-20261229191132499703-neon.md) has two findings; check each against the code first, then fix. (1) load_osm: only a country extract lets high_speed, long_distance and highspeed=yes through; night, tourism and preserved stay refused everywhere, a city extract keeps all of its old refusals. Tests for the refusals the review names. (2) local_hops: a mapped local with a stop the register doesn't know still serves the stretch between its known stops, so no made-up local repeats it; one test with such a stop. A stop skipped that way must not join two calls across a real gap: say how you guard that. Then build Taiwan again and compare with your last result (54 lines, 507 stations, every named row; name every difference), and Taipei, Osaka and Berlin byte for byte as before. One core, one build after the other. Report in at most 12 lines, uncommitted as before.
+
 **Settled after the check (world data, 12-29; T-8215-check.md). Where the text below differs, this holds.**
 - **A: id and frame stay apart.** `auto_city` and `cmd_net` use `tw` for every file they write (`tw_real.json`, `osm_tw.json`) and for the boundary, and `tai` only for the map frame. A test shows that building `tw` writes no `tai` file.
 - **A before B, one after the other**: both change `write_app_list`. A writes the new rows `{id, start, country?}` only once B can read them, so B owns the change of shape and A leaves `realNetworks.json` as it is.
@@ -110,3 +118,13 @@ Pass: every row there with these ends; no main-line station without a line (157 
 - Japan later: private suburban railways are `rail` too and would get 1 an hour. They need a second stored fact, such as the operator class in the national register. Shinkansen services aren't numbered one by one, so they need stated rates.
 
 VERDICT: simplest
+
+## Production files
+
+Landing B:
+- `trainworld/app/src/game/realNetworks.json`
+- `trainworld/app/src/ui/NewGame.tsx`
+- `trainworld/app/src/workers/saveFile.ts`
+- `trainworld/app/src/workers/clockSaveOpen.ts`
+- `trainworld/pipeline/realauto.py`
+- `trainworld/checks/t3225-real-load.mjs`

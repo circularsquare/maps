@@ -33,9 +33,6 @@ import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terr
 import { atLevel, joins, stationLevelPart, trackLook, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "../game/trackSpecs";
 
-// 6 T-1270's terrain, 7 T-1929's roads crossed at ground level, 8 and 9 T-1281's, 10 and 11 T-1464's
-// bus routes and buses
-const KINDS: MessageKey[] = ["blueprint.kindTrack", "blueprint.kindStations", "blueprint.kindJunctions", "blueprint.kindFlyovers", "blueprint.kindFlatCrossings", "blueprint.kindTrains", "blueprint.kindTerrain", "blueprint.kindRoadCrossings", "blueprint.kindStationUpgrades", "blueprint.kindPassages", "blueprint.kindBusRoutes", "blueprint.kindBuses"];
 const quoteRows = new Map<number, TrackSpec>();
 for (const spec of Object.values(TRACK_SPECS)) for (const row of spec.quoteRows) quoteRows.set(row, spec);
 function quoteSpec(row: number) {
@@ -49,37 +46,49 @@ const LENGTH_ROW: Record<TrackSpec["name"], MessageKey> = {
   streetTram: "blueprint.lengthLevelStreetTram", busway: "blueprint.lengthLevelBusway", monorail: "blueprint.lengthLevelMonorail",
   rubberTyred: "blueprint.lengthLevelRubberTyred", maglev: "blueprint.lengthLevelMaglev", cable: "blueprint.lengthLevelCable",
 };
-/** the quote row of tram cars (sim `blueprint_quote`; 14 is a ferry route) */
-const TRAM_CARS = 15;
 // Zero in a station row's track column denotes a flat price (net/costs.rs).
 const FLAT_STATION = 0;
-/** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves; T-8117: cable cabins */
-const BRT = 16, BRT_STATIONS = 17, TRACK_MOVES = 18, CABINS = 19;
-
-const NOUN = ["track", "station", "junction", "flyover", "flatCrossing", "car", "ground", "roadCrossing", "stationUpgrade", "passage", "route", "bus", "port", "boat", "ferryRoute", "tram car", "", "", "", "cabin"]; // i18n-ignore: noun id
+const BRT = 16, BRT_STATIONS = 17, TRACK_MOVES = 18;
 /** "3 stations", "2 new cars": a counted noun by its id, the plural chosen in the message */
 const counted = (noun: string, count: number) => t("blueprint.count", { noun, count });
 const levelWords = (r: BlueprintItem) => `${lowerWord(levelName(r.level))} (${levelLabel(r.level)})`;
 
-/** T-1839: a quote row as it reads in the list, "3.7 km viaduct (+2)"; the price's factors are in `rowTip`. */
-function rowName(r: BlueprintItem) {
-  if (r.kind === 5) return counted("newCar", r.quantity);
-  if (r.kind === 10 || r.kind === BRT) return distance(r.quantity);
-  if (r.kind === 11) return counted("newBus", r.quantity);
-  // T-2193: ports, boats and a ferry route's metres (free)
-  if (r.kind === 12) return counted("port", r.quantity);
-  if (r.kind === BRT_STATIONS) return t("blueprint.brtStations", { count: r.quantity });
-  if (r.kind === 13) return counted("newBoat", r.quantity);
-  if (r.kind === 14) return t("blueprint.ferryRoute", { distance: distance(r.quantity) });
-  if (r.kind === TRAM_CARS) return t("blueprint.newTramCars", { count: r.quantity });
-  if (r.kind === CABINS) return t("blueprint.newCabins", { count: r.quantity });
-  if (r.kind === TRACK_MOVES) return t("blueprint.trackMoves", { count: r.quantity });
-  if (r.kind === 9) return counted("passage", r.quantity);
-  if (r.kind === 7) return counted("roadCrossing", r.quantity);
-  if (r.kind === 0) {
-    return t(LENGTH_ROW[quoteSpec(r.tracks).name], { distance: distance(r.quantity), level: levelWords(r) });
-  }
-  return t("blueprint.withLevel", { what: counted(NOUN[r.kind] || "item", r.quantity), level: levelWords(r) });
+const withLevel = (noun: string) => (r: BlueprintItem) =>
+  t("blueprint.withLevel", { what: counted(noun, r.quantity), level: levelWords(r) });
+
+interface QuoteKind {
+  heading: MessageKey;
+  name: (r: BlueprintItem) => string;
+  noun?: string;
+  apart?: boolean; // Not included in the track parts or move groups.
+}
+
+const QUOTE_KINDS = new Map<number, QuoteKind>([
+  [0, { heading: "blueprint.kindTrack", name: r => t(LENGTH_ROW[quoteSpec(r.tracks).name], { distance: distance(r.quantity), level: levelWords(r) }) }],
+  [1, { heading: "blueprint.kindStations", name: withLevel("station") }],
+  [2, { heading: "blueprint.kindJunctions", name: withLevel("junction") }],
+  [3, { heading: "blueprint.kindFlyovers", name: withLevel("flyover") }],
+  [4, { heading: "blueprint.kindFlatCrossings", name: withLevel("flatCrossing") }],
+  [5, { heading: "blueprint.kindTrains", name: r => counted("newCar", r.quantity), noun: "car", apart: true }],
+  [7, { heading: "blueprint.kindRoadCrossings", name: r => counted("roadCrossing", r.quantity), noun: "roadCrossing" }],
+  [8, { heading: "blueprint.kindStationUpgrades", name: withLevel("stationUpgrade"), noun: "stationUpgrade" }],
+  [9, { heading: "blueprint.kindPassages", name: r => counted("passage", r.quantity), noun: "passage" }],
+  [10, { heading: "blueprint.kindBusRoutes", name: r => distance(r.quantity), apart: true }],
+  [11, { heading: "blueprint.kindBuses", name: r => counted("newBus", r.quantity), noun: "bus", apart: true }],
+  [BRT_STATIONS, { heading: "blueprint.kindBusStations", name: r => t("blueprint.brtStations", { count: r.quantity }), apart: true }],
+  [12, { heading: "blueprint.kindPorts", name: r => counted("port", r.quantity), noun: "port", apart: true }],
+  [13, { heading: "blueprint.kindBoats", name: r => counted("newBoat", r.quantity), noun: "boat", apart: true }],
+  [14, { heading: "blueprint.kindFerryRoutes", name: r => t("blueprint.ferryRoute", { distance: distance(r.quantity) }), apart: true }],
+  [15, { heading: "blueprint.kindTramCars", name: r => t("blueprint.newTramCars", { count: r.quantity }), noun: "car", apart: true }],
+  [19, { heading: "blueprint.kindCabins", name: r => t("blueprint.newCabins", { count: r.quantity }), noun: "cabin", apart: true }],
+  [BRT, { heading: "blueprint.kindBrt", name: r => distance(r.quantity), apart: true }],
+  [TRACK_MOVES, { heading: "blueprint.kindTrackMoves", name: r => t("blueprint.trackMoves", { count: r.quantity }) }],
+]);
+
+function quoteKind(k: number) {
+  const kind = QUOTE_KINDS.get(k);
+  if (!kind) throw new Error(`Unknown blueprint quote kind ${k}`);
+  return kind;
 }
 
 /** the level a flying junction's flyover sits at (sim `junction_cost`) */
@@ -91,7 +100,7 @@ const withUnit = (value: number) => t("blueprint.amountUnit", { value: num(value
 
 /** T-1839: a row's hover is its price worked out: the base price, one line per factor that is not 1,
  * then the total, as in the trip inspector's "label × weight" lines. */
-function rowTip(r: BlueprintItem) {
+function rowTip(r: BlueprintItem, noun = "item") {
   const level = r.level as Level, n = r.quantity;
   const factors: [string, string, number][] = []; // [name, shown amount, multiplier]
   const lenKm = (km: number) => [withUnit(km / perDistance(1)), km / perDistance(1)] as const;
@@ -153,8 +162,8 @@ function rowTip(r: BlueprintItem) {
     base = t("blueprint.trackMovesTip");
   } else {
     // cars, buses, upgrades and passages: the average price of one, times how many
-    base = t("blueprint.baseCostPer", { price: money(r.cost / Math.max(1, n)), noun: NOUN[r.kind] || "item" });
-    if (n !== 1) factors.push([t("blueprint.factorName", { noun: NOUN[r.kind] || "item" }), String(n), 1]);
+    base = t("blueprint.baseCostPer", { price: money(r.cost / Math.max(1, n)), noun });
+    if (n !== 1) factors.push([t("blueprint.factorName", { noun }), String(n), 1]);
   }
   const lines = [base, ...factors.map(([name, shown, m]) => (shown === "+" ? t("blueprint.factorAdd", { name, amount: num(m) }) : shown === "=" ? t("blueprint.factorSet", { name, amount: num(m) }) : shown && m === 1 ? t("blueprint.factorTimes", { name, amount: shown }) : t("blueprint.factorTimes", { name, amount: num(m) })))];
   lines.push(t("blueprint.sum", { money: money(r.cost) }));
@@ -365,33 +374,36 @@ export function watchSelectionHeight(bar: HTMLDivElement | null) {
   };
 }
 
-/** The quote's rows of the kinds in `only`, under their kinds' headings, each with its price worked out. */
-function KindRows({ items, only }: { items: BlueprintItem[]; only?: Set<number> }) {
-  return (
-    <>
-      {[...KINDS.map((kind, k): [MessageKey, number] => [kind, k]), ["blueprint.kindTramCars", TRAM_CARS] as [MessageKey, number], ["blueprint.kindCabins", CABINS] as [MessageKey, number], ["blueprint.kindBrt", BRT] as [MessageKey, number], ["blueprint.kindTrackMoves", TRACK_MOVES] as [MessageKey, number]].map(([kind, k]) => {
-        const rows = items.filter((r) => r.kind === k && (!only || only.has(k)));
-        if (!rows.length) return null;
-        return (
-          <div class="blueprint-category">
-            <div class="small b">{t(kind)}</div>
-            <ul class="rows blueprint-items">
-              {rows.map((r) => (
-                <li>
-                  <span class="what" data-tip={rowTip(r)}>{rowName(r)}</span>
-                  <span class="val" data-tip={rowTip(r)}>{money(r.cost)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-    </>
-  );
+function KindRows({ items, apart }: { items: BlueprintItem[]; apart?: boolean }) {
+  const groups = new Map<QuoteKind, BlueprintItem[]>();
+  for (const r of items) {
+    const kind = quoteKind(r.kind);
+    if (apart && !kind.apart) continue;
+    const rows = groups.get(kind);
+    if (rows) rows.push(r);
+    else groups.set(kind, [r]);
+  }
+  return <>{[...QUOTE_KINDS.values()].map((kind) => {
+    const rows = groups.get(kind);
+    if (!rows) return null;
+    return (
+      <div class="blueprint-category" key={kind.heading}>
+        <div class="small b">{t(kind.heading)}</div>
+        <ul class="rows blueprint-items">
+          {rows.map((r) => {
+            const tip = rowTip(r, kind.noun);
+            return (
+              <li>
+                <span class="what" data-tip={tip}>{kind.name(r)}</span>
+                <span class="val" data-tip={tip}>{money(r.cost)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  })}</>;
 }
-
-/** the quote's kinds that are no piece of track or station: trains, bus routes and buses, ports, boats, ferry routes, cabins */
-const NOT_TRACK = new Set([5, 10, 11, 12, 13, 14, TRAM_CARS, BRT, CABINS]);
 
 const levelsText = (r: { levelMin: Level; levelMax: Level }) =>
   r.levelMin === r.levelMax ? `${levelName(r.levelMin)} (${levelLabel(r.levelMin)})` : t("blueprint.levels", { from: levelLabel(r.levelMin), to: levelLabel(r.levelMax) });
@@ -497,7 +509,7 @@ function BlueprintBreakdown({ items }: { items: BlueprintItem[] }) {
             </div>
           );
         })}
-        <KindRows items={items} only={NOT_TRACK} />
+        <KindRows items={items} apart />
         {items.length > 0 && (
           <details class="bp-by-kind">
             <summary>{t("blueprint.byKind")}</summary>

@@ -14,9 +14,9 @@ longest path between stations over the line's track, then the longest over what 
 nearest station of its trunk), cut to the stations inside the pack, with the inside share and spacing rules realauto
 applies to routes.
 
-A path becomes a line when under COVERED of its length runs between neighbouring stations that one passenger route
-relation both stops at (by station name; every route relation of the extract counts, the ones realauto drops too, so
-track that only intercity or high-speed trains run on does not come back as a commuter line). Each N02 station is the
+City coverage measures the share of sampled track that passenger relations run over, even if they
+skip the stations or realauto drops them. Country entries instead fill gaps in local service on
+noritetsu's register lines (register_locals). Each N02 station is the
 OSM stop of its name nearest it within NAME_M (the Uji Line's Chushojima and the main line's are then one station),
 else a stop of its own named from N02 (and noritetsu's romanised name). The line's name and kind come from the OSM
 track under it (`name:en`, `railway`), else noritetsu's English name for the N02 line; its colour from noritetsu's
@@ -33,7 +33,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from realauto import shared_path
+from realauto import MOSTLY, heritage, shared_path
 
 NORI_PROC = shared_path("noritetsu", "data", "proc")
 NORI_DIST = shared_path("noritetsu", "dist", "data")
@@ -391,6 +391,113 @@ def infra_candidates(reg):
         yield rid, t, polys, [r for ty, r, role in ms if ty == "n" and role.startswith("stop")], set(wl)
 
 
+def register_lines(cc, ways):
+    def read(name):
+        with open(os.path.join(NORI_DIST, cc, name + ".json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    stations = read("stations")["stations"]
+    index = read("ways")
+    track = defaultdict(list)
+    for wid, lines in index["ways"].items():
+        if int(wid) in ways:
+            for i in lines:
+                track[index["lines"][i]].append(ways[int(wid)][0])
+    for line in read("lines")["lines"]:
+        if line["service"] or line.get("src") == "osm" or not line["sections"]:
+            continue
+        tags = track[line["id"]]
+        if sum(t.get("highspeed") == "yes" or heritage(t) for t in tags) > MOSTLY * len(tags):
+            continue
+        yield line, {s: stations[s] for s in line["display"]}
+
+
+def local_hops(adj, calls):
+    """Count a skipped station in the denominator even on a branch or a ring."""
+    # An unmapped stop need not break a local, but only a path on this register line can bridge it.
+    calls = [s for s in calls if s is not None]
+    hops = set()
+    for a, b in zip(calls, calls[1:]):
+        if a == b:
+            continue
+        prev = {a: None}
+        queue = [a]
+        for u in queue:
+            if u == b:
+                break
+            for v in adj[u]:
+                if v not in prev:
+                    prev[v] = u
+                    queue.append(v)
+        if b in prev:
+            while b != a:
+                hops.add(frozenset((prev[b], b)))
+                b = prev[b]
+    span = set().union(*hops)
+    return hops if len(span & set(calls)) >= 0.8 * len(span) else set()
+
+
+def unserved_runs(adj, free):
+    while free:
+        degree = Counter(s for hop in free for s in hop)
+        start = min((s for s in adj if degree[s]), key=degree.get)
+        run = [start]
+        for s in run:
+            for t in adj[s]:
+                hop = frozenset((s, t))
+                if hop in free:
+                    free.remove(hop)
+                    run.append(t)
+                    break
+        yield run
+
+
+def register_locals(cc, routes, nodes, ways, stops):
+    """Return uncovered register runs and the mapped relations that give local service."""
+    served, local = set(), set()
+    lines = []
+    for line, stations in register_lines(cc, ways):
+        mode = ROUTE_OF_TRACK[line["kind"]]
+        xy = {s: (p["x"], p["y"]) for s, p in stations.items()}
+        adj = {s: [] for s in xy}
+        km = {}
+        for a, b, length, *_ in line["sections"]:
+            adj[a].append(b)
+            adj[b].append(a)
+            km[frozenset((a, b))] = length
+        lines.append((line, stations, mode, xy, adj, km))
+
+        def nearest(p):
+            k = math.cos(math.radians(p[1]))
+            s = min(xy, key=lambda s: _m(p, xy[s], k))
+            return s if _m(p, xy[s], k) <= 500 else None
+
+        for r in routes:
+            if r["tags"]["route"] != mode:
+                continue
+            members = [m for m in r["members"] if m["role"].startswith("stop")] or r["members"]
+            hops = local_hops(adj, [nearest(nodes[m["ref"]]) for m in members])
+            if hops:
+                local.add(r["id"])
+                served.update(hops)
+
+    found = []
+    for line, stations, mode, xy, adj, km in lines:
+        for run in unserved_runs(adj, km.keys() - served):
+            stop_nodes = []
+            for s in run:
+                rid = int(s[1:])
+                tags = stops[rid][0] if rid in stops else {"name": stations[s]["e"]}
+                stop_nodes.append((rid, xy[s], tags))
+            names = [name_of(tags, cc) for _, _, tags in stop_nodes]
+            length = sum(km[frozenset(pair)] for pair in zip(run, run[1:]))
+            found.append({"id": INFRA_ID + len(found), "source": "register", "line": line["id"],
+                          "route": mode, "name": line["name_en"], "names": names, "stops": len(run),
+                          "from": names[0], "to": names[-1], "km": length, "covered": 0,
+                          "stop_nodes": stop_nodes})
+    return found, local
+
+
 def _named(line):
     """Whether an OSM way is an N02 line's own track: no name, or a name holding the line's (N02 drops 本 from JR
     names, 関西線 for 関西本線, and puts Osaka Metro's in brackets, 1号線(御堂筋線))."""
@@ -667,13 +774,14 @@ def elements(found, cc):
     for L in found:
         tags = {"type": "route", "route": L["route"], "name": L["name"], "ref": "", "realtracks": L["source"]}
         # a train line with stations far apart is a rural or outer one: every half hour, not the commuter default
-        if L["route"] == "train" and L["km"] * 1000 / max(1, L["stops"] - 1) > RURAL_SPACING_M:
+        if L["source"] != "register" and L["route"] == "train" and L["km"] * 1000 / max(1, L["stops"] - 1) > RURAL_SPACING_M:
             tags["interval"] = RURAL_INTERVAL
         if L.get("colour"):
             tags["colour"] = L["colour"]
         el.append({"type": "relation", "id": L["id"], "tags": tags,
                    "members": [{"type": "node", "ref": r, "role": "stop"} for r, _, _ in L["stop_nodes"]]})
-        shapes[f"r{L['id']}"] = [[[round(a, 6), round(b, 6)] for a, b in L["shape"]]]
+        if L.get("shape"):
+            shapes[f"r{L['id']}"] = [[[round(a, 6), round(b, 6)] for a, b in L["shape"]]]
         for r, ll, tg in L["stop_nodes"]:
             nodes.setdefault(r, (ll, name_of(tg, cc)))
     return el, shapes, nodes

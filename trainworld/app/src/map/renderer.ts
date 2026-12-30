@@ -44,7 +44,8 @@ import type { EditTouched } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAND_ATTRS } from "./bandConstants";
 import type { Reach } from "./trackReach";
-import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, STROKE_STATION_UNITS, TEX_W, TRACK_PAINT_UNIFORMS, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
+import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_STATION_UNITS, TEX_W, TRACK_PAINT_UNIFORMS, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
+import { STROKE_FS, STROKE_VS } from "./strokeShaders";
 import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickedStrokes, type PickShape, type StrokeBand, WHOLE_MAX } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
@@ -1092,8 +1093,11 @@ export class NetworkRenderer {
     if (build) this.buildAhead();
   }
   /** T-4114: the version of the last full state put in (main.ts), whose edits the network drawn holds, so a guess at a
-   * click knows whether it shows the stops the world holds; -1 for track drawn ahead of a load's first state */
-  netVersion = -1;
+   * click knows whether it shows the stops the world holds; -1 for track drawn ahead of a load's first state. A signal, so a
+   * panel that reads the network drawn is drawn again with it, paused too */
+  readonly netShown = signal(-1);
+  get netVersion() { return this.netShown.peek(); }
+  set netVersion(v: number) { this.netShown.value = v; }
 
   private buildAhead() {
     for (const r of this.aheadRes) r.del();

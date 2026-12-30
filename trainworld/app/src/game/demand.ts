@@ -397,20 +397,14 @@ export const demandBehindFrom = signal<number | null>(null);
  * crowding round) of all it will publish. */
 export const demandStep = signal({ done: 0, of: 4 });
 /** T-2729: an edit's solve, whose results land at each stage's end: every solving worker's last `work`
- * (demandProtocol.ts) and when it came (performance.now()), or null before each has sent one (and for
- * other solves) */
+ * (demandProtocol.ts) and when it came (performance.now()) */
 export type WorkPart = { stage: 0 | 1; busy: boolean; done: [number, number]; of: [number, number]; unitMs: [number, number]; at: number;
   /** T-3599 (demandProtocol.ts `work`) */
   left: [number, number]; blind: [number, number]; cur: number | null; curSize: number; sizeMs: [number, number]; ran: [number, number]; ranExp: [number, number]; ranN: [number, number]; viewLeft: [number, number]; viewBlind: [number, number]; curView: boolean; leftQ: number[]; ranQ: number[]; expQ: number[]; nQ: number[]; curQ: number; gapLeft?: [number, number]; viewGapLeft?: [number, number] };
-export const demandWork = signal<WorkPart[] | null>(null);
 /** T-3599: a newer network waits for the running edit's solve to end (T-1734), and that solve was sent at
  * `sentAt` (performance.now()); null otherwise */
 export const editHeld = signal<{ sentAt: number } | null>(null);
-/** T-3925: counts the edits' solves stopped part way by a newer network: the calculating bar starts again */
-export const solveRestarted = signal(0);
-/** T-1904: how many zones the running solve covers (a load's, or an edit's whole solve), or 0 for
- * a solve of the zone in view alone (a rough solve, an edit's local solve): the status tag says
- * which, since a whole solve of a big game takes much longer */
+/** Number of zones in the running solve, for the recorder. */
 export const demandScope = signal(0);
 /** T-392: the zones the running solve has still to finish (each cluster's land as it is solved);
  * null until the workers say, then read as every zone */

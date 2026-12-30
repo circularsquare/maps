@@ -1,5 +1,7 @@
 # T-8333 C: the hover's other lists
 
+**Call made mid-build, 12-29 18:26 (orchestrator, answering t8337's question 1):** Go with what you prefer: create pointerWork.test.ts yourself with tests scoped to your change; nobody else owns the file, T-8336 adds to it later. Decide the scope, bubbles included, from work counts in the one big-save game run; counting work is no benchmark. If that game gets no cores within ten minutes, take the scope as the plan has it, report without the run and put the count under Left. Question: "T-8336 prerequisite pointerWork.test.ts is absent and step 0 asks for a big-save replay while brief forbids benchmarks. Should I create pointerWork.test.ts here with scoped tests and use work counts from the one big-save game run to decide scope including bubbles, or defer until T-8336 and replay? I prefer scoped tests and work counts unless another builder owns the file."
+
 Found by reading code. No build or game run was made. **After T-8310 and T-8181**, which hold four of the five files.
 Read those files again first: line numbers here are from the t8310 tree on 12-29.
 

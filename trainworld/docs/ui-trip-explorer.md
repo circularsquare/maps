@@ -90,7 +90,8 @@ minute or more apart.
   periods while the trip is the same.
 - **By car**: **Drive** with its road km in the label (real minutes; its hover the straight line, the road length and the
   average speed), **Parking** (minutes, with the price of parking and any congestion charge counted as minutes), **Car
-  ownership** (dollars) and Effective time. A school trip's equation has "driven by a parent".
+  ownership** (dollars) and Effective time. When the car counts for more than those parts, the hover includes
+  the extra minutes as "driven by a parent" for school or "airport parking or drop-off" for the airport.
 - **By walking**: one Effective time row, its hover holding the real minutes of walking the whole way; over 10 km the
   whole walking section is left out.
 - **Transit by period**: a row a period with the representative trip's chance of transit, a click showing that period.

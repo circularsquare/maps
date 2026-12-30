@@ -72,6 +72,35 @@ function activity(d) {
 const minutes = events.filter(e => e.event === 'frame-minute');
 const slow = events.filter(e => e.event === 'frame-slow');
 const frameGaps = events.filter(e => e.event === 'frame-gap');
+const missing = 'not recorded';
+const projection = d => d.globe == null ? missing : d.globe ? 'globe' : 'flat';
+function view(d) {
+  return `colour=${d.colour ?? missing} projection=${projection(d)} globeOn=${d.globeOn ?? missing} focus=${d.focus ?? missing}`;
+}
+function gapSummary() {
+  const changes = events.filter(e => e.event === 'page-focus');
+  if (changes.length) {
+    let away = 0;
+    for (const [i, e] of changes.entries()) {
+      if (!e.detail.focus) away += (changes[i + 1]?.at ?? session.updated) - e.at;
+    }
+    const gaps = frameGaps.filter(e => e.detail.focus === false);
+    console.log(`  without focus: ${sec(away)}, ${gaps.length} gap${gaps.length === 1 ? '' : 's'} (${sec(gaps.reduce((n, e) => n + e.detail.gap, 0))})`);
+  } else console.log('  without focus: ' + missing);
+  const totals = new Map();
+  const add = (key, ms) => totals.set(key, (totals.get(key) ?? 0) + ms);
+  for (const { detail: d } of frameGaps) {
+    add('colour ' + (d.colour ?? missing), d.gap);
+    add('projection ' + projection(d), d.gap);
+    if (!d.parts) add('part ' + missing, d.gap);
+    else {
+      for (const [name, [ms]] of Object.entries(d.parts)) add('part ' + name, ms);
+      add('part rest', Math.max(0, d.gap - (d.partMs ?? Object.values(d.parts).reduce((sum, [ms]) => sum + ms, 0))));
+    }
+  }
+  if (totals.size) console.log('  Gap time by colour, projection and part (nested parts overlap)');
+  for (const [key, ms] of [...totals].sort()) console.log(`    ${key}  ${ms.toFixed(1)} ms`);
+}
 function coveredMs(end, gap) {
   // Long frames are sorted by start time, even when the browser delivered them late.
   let cursor = end - gap, covered = 0;
@@ -90,18 +119,21 @@ if (minutes.length || slow.length || frameGaps.length) {
     console.log(`  ${rel(at)}  ${sec(d.elapsed)}  ${d.frames} frames  >25/33/50/100 ms ${d.over25}/${d.over33}/${d.over50}/${d.over100}`
       + `  median ${d.median.toFixed(1)} worst ${d.worst.toFixed(1)} ms  hide/back/jump ${d.hide}/${d.back}/${d.jump}`
       + `  ${activity(d).join(', ')} ${d.tool} ${d.panel} demand=${d.demand} zoom=${d.zoom} speed=${d.speed}`
-      + `${d.paused ? ' paused' : ''}${d.loading ? ' loading' : ''} lines=${d.lines} trains=${d.trains}`);
+      + `${d.paused ? ' paused' : ''}${d.loading ? ' loading' : ''} lines=${d.lines} trains=${d.trains} ${view(d)}`);
   }
+  gapSummary();
   console.log(`  ${frameGaps.length} gaps over 50 ms kept. The longest, with changes since the previous kept gap and page totals`);
   const rows = frameGaps.map(({ at, detail }, i) => ({ at, detail, prev: frameGaps[i - 1]?.detail }));
   for (const { at, detail: d, prev } of rows.sort((a, b) => b.detail.gap - a.detail.gap).slice(0, 15)) {
     const covered = coveredMs(at, d.gap);
+    const parts = d.parts ? Object.entries(d.parts).map(([name, [ms, n]]) => `${name} ${ms.toFixed(1)} ms x${n}`).join(', ') || 'none' : missing;
     const mb = bytes => (bytes / 1e6).toFixed(2);
     console.log(`  ${rel(at)}  gap ${d.gap.toFixed(0)} ms, ${covered.toFixed(0)} ms covered by long frames, ${(d.gap - covered).toFixed(0)} ms not known`
       + `  ${activity(d).join(', ')} zoom=${d.zoom} speed=${d.speed}`
       + `${d.paused ? ' paused' : ''} at ${String(Math.floor(d.gameMinute / 60)).padStart(2, '0')}:${String(d.gameMinute % 60).padStart(2, '0')}`
       + `  strokes ${d.from.track}/${d.from.lines} x${d.instances}, redraws ${prev ? d.redraws - prev.redraws : '?'} (${d.redraws} total)`
-      + `, uploaded ${prev ? mb(d.upBytes - prev.upBytes) : '?'} MB (${mb(d.upBytes)} MB total), gpu ${d.gpuMs === null ? '?' : d.gpuMs.toFixed(1)} ms`);
+      + `, uploaded ${prev ? mb(d.upBytes - prev.upBytes) : '?'} MB (${mb(d.upBytes)} MB total), gpu ${d.gpuMs === null ? '?' : d.gpuMs.toFixed(1)} ms`
+      + `  ${view(d)} parts: ${parts}`);
   }
   const resolve = flag('--dist') && scriptNames(flag('--dist'));
   const groups = new Map();

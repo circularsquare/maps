@@ -58,7 +58,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   7,183 at 320; any speed from 20 km/h up (T-3121, T-8009; `DESIGN_GUARD_KMH` only guards the
   numbers), so 253 m at 60 and 29 m at 20, never under the track kind's smallest radius
   (`design_radius`, `TrackApi::set_design_speed`, `DESIGN_MIN_KMH`), and never wider than the track
-  on both sides of a corner leaves room for.
+  on both sides of a corner leaves room for. **A cable's corners are always laid on 3 m**, whatever the target speed
+  (`TrackKind::lay_radius`), so it turns at a tower or a station's end and runs straight between them. When one of its ends or the
+  corner there is dragged, the pieces that meet there turn at it again (`turn_at_ends`, `move_node`'s `fresh_leads`).
   The lead-in curve of a drawn segment or a moved end has the design radius too, wherever that curve fits, has its corner
   no further out than 1.5 times the way to the point it turns to, and leaves the next corner a curve no tighter (`end_leads`, `full_leg`); elsewhere, and on a crossover between two single tracks,
   its corner is placed by the angle seen from the track's end (`lead_in_capped`), which gives a tighter curve. Above 160, a corner the
@@ -298,6 +300,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **A cable** (T-7883) is a kind of track, always double, one track each way (R115, R116,
   `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, cannot cross track at its own level and joins
   only cable, never branches and carries one line, however many pieces it is drawn in. It costs US$10M a km including towers.
+  Its tracks end straight in a station; that the wire goes round there is drawn only (`ui-map.md` "Cable cars").
   A station costs US$10M at any level, even over water. It has two 20 m side platforms and takes neither Terminal nor Passing tracks.
   At a middle station you can start or end another cable on the nearest free level. Place a separate station
   on it and give it its own line. The new end station stands 13 m along its cable from the old station's middle.
@@ -1519,7 +1522,7 @@ trains are timetabled:
         + 1800 x (1 - 1/rho)                     when rho > 1 (the queue builds for an hour)
 
 One line alone has no queueing delay (its trains are evenly spaced) until it is over capacity. On
-two-way single track that holds for both its directions together: they are timetabled to meet, the
+two-way single track that holds for both its directions together: they are taken as timetabled to meet, the
 margin being the meeting, so a line alone there waits for nothing and the trains past what the stretch
 carries are held at the ends, as at a terminal (T-3526, Anita 2026-11-17). The lie: a real pair of
 trains also waits at the meeting station whenever the round trip is not a whole number of headways
@@ -2522,7 +2525,8 @@ Greedy on
   train each way, the one whose neighbours are closest together, never the first or last (of two trains, the later). A typed
   number adds or takes out until each way has that many; 0, then a number, spaces a changed day evenly. An exact line in an older
   save counts as changed. Individual trains may be added on the chart
-  (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap), or
+  (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap; close to one where it meets a train coming the other way at
+  a station on single track it takes that, [ui-inspectors.md](ui-inspectors.md) "The timetable chart"), or
   nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of
   the slot in force at the line's middle (`sec + lead`); slot and demand period rates (`Service::demand_tph`) are exact counts per
   period hour, and the physical fleet needed (`Service::daily_fleet`, `DailySchedule::fleet_needed`) is counted by running
@@ -2575,7 +2579,7 @@ Greedy on
 - **Trains join and leave at the ends** (T-206, notes/T-206.md). An edit that changes a running
   line's departures (its train count, a whole-line fleet's headway after track or congestion
   changes, its turnaround) takes effect at one game time (the edit's, a moment later for a train
-  count, below): departures before it keep the
+  count, below; the map draws it then, or at once if the game is paused before that moment): departures before it keep the
   old pattern (an *era*, `Service::eras`), so every train already running carries on where it was;
   departures after it follow the new one. A train running when its profile changed is drawn from
   where it was (`Service::shifts`: at the same place, or at the same stop with the dwell it had
@@ -3215,9 +3219,10 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   the average day (the top bar's goal number as it shows by default; never the weekday or weekend
   view, so switching the day shown earns nothing), reaches 10%. The header keeps the game second it was
   earned (`stars`), and it stays if the share falls. The star is the first of a region's goals,
-  10, 20, 30 and 40% (`GOAL_SHARES` in `game/points.ts`, T-1437), each reached and kept the same way
+  10, 20, 30, 40 and 50% (`GOAL_SHARES` in `game/goalRules.ts`, T-1437, T-8344), each reached and kept the same way
   (the higher ones in the header's `goals`); the top bar draws ticks for 10 and 20% only (T-2145), and
-  the city view's Goals reached row lists them all.
+  the city view's Goals reached row lists them all. Outside sandbox games each pays achievement points
+  (ui-windows.md "Achievements").
 
 #### Starting money, loan and the economy's scale
 

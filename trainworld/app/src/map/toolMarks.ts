@@ -34,6 +34,7 @@ import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } 
 import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, boxSpot } from "./stationTool";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
+import { ST_TRAM } from "./stationGeometry";
 import type { Tools } from "./tools";
 
 export function curveCircle(tk: Tools, pv: PreviewAnswer | null) {
@@ -279,7 +280,7 @@ export function placeMarks(tk: Tools) {
     if (b) {
       // T-4989: refused where the sim would refuse the click's edit
       const c = roadCheck(tk, { kind: "brt", x: b.x, y: b.y, heading: b.heading });
-      boxGhost(tk, b.lx, b.ly, b.ways, b.perM, c.ok === false, BRT_STATION_PLATFORM, 0, true);
+      boxGhost(tk, b.lx, b.ly, b.ways, b.perM, c.ok === false, BRT_STATION_PLATFORM, 0, ST_TRAM);
       stationRings(tk, { ...here, lx: b.lx, ly: b.ly });
       const lines = helpLines(tk, { ...here, lx: b.lx, ly: b.ly }, null);
       if (c.ok === false) showTag(tk, c.why, true, p.px, p.py);
@@ -294,7 +295,7 @@ export function placeMarks(tk: Tools) {
     // T-3999 (T-794, T-907): after the first click on open ground, the station and its own piece toward the pointer
     tk.ring.style.display = "none";
     tk.shown = null;
-    const g = freeGhost(tk, (lx, ly, ways, perM, bad, plat, tram, span) => boxGhost(tk, lx, ly, ways, perM, bad, plat, 0, tram, span));
+    const g = freeGhost(tk, (lx, ly, ways, perM, bad, plat, look, span) => boxGhost(tk, lx, ly, ways, perM, bad, plat, 0, look, span));
     const p = tk.pointer;
     if (!g || !p) return void (tk.tag.style.display = "none");
     stationRings(tk, g.mid);

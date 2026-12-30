@@ -60,6 +60,11 @@ export class DemandLod {
   private lodTimer = 0;
   private lodTick = 0;
 
+  /** The edit note holds the next level check. The periodic check alone promises no change. */
+  get levelChangePending(): boolean {
+    return editsSettling.peek() || !!this.lodTimer || this.releveling.size > 0;
+  }
+
   /** The level zone `id` is to be opened at now. */
   levelFor(id: CityId): number {
     if (this.lod !== "auto") return this.lod === "fine" ? LOD_FINE : LOD_COARSE;

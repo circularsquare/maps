@@ -70,15 +70,23 @@ move, a platform's end), and single track still joins a double's loose end.
 - `npm run test:ts` takes one file per call: three calls.
 - pointerWork.test.ts cites docs/architecture.md "Drawing and picking".
 
+## After the check (this wins over the steps)
+
+- **`dragNodes`** (`blueprintPick.ts`) walks all of `w.edges` when blueprint track is picked, so calling it on every `hit()` would bring back what this task removes. It looks up `p.edges` with `edgeOf(w, id)` instead, and isn't called when `p.built` is true, as in `dragHandles.ts`. The test gets a row with a picked blueprint piece.
+- **The test counts walks** (iterating, find, filter, forEach, map), not single indexed reads: `edgeOf` is a binary search and may read a few entries.
+- `danglingEndSnap` drops its `offEdges` parameter and calls `edgeOff(e)` itself.
+- `pointerWork.test.ts` is made by T-8337, built first: add to it. Run each test file in its own `npm run test:ts` call.
+
 ## Production files
 
 - `trainworld/app/src/map/nodeDrag.ts`
+- `trainworld/app/src/map/blueprintPick.ts`
 - `trainworld/app/src/map/trackSnap.ts`
 - `trainworld/app/src/map/lineTool.ts`
 - `trainworld/app/src/map/trackDraw.ts`
 - `trainworld/app/src/map/xoDrop.ts`
 - `trainworld/app/src/map/tools.ts`
-- `trainworld/app/src/map/pointerWork.test.ts` (new)
+- `trainworld/app/src/map/pointerWork.test.ts`
 
 **After T-8328**: it changes a few lines in trackSnap.ts and lineTool.ts. Nobody else holds these files (checked 12-29).
 

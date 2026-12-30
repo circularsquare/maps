@@ -89,7 +89,8 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   const i = r.tripIndex(profile, dep - r.tripsEpoch);
   // a train standing at a terminal for its next departure is drawn past its trip (T-206), and one
   // the guard holds behind its timetable (T-1965)
-  const at = tripAt(net, profile, dep, clock.now(), i >= 0 && r.board && r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, undefined, undefined, 0, r.tripLag(i));
+  const time = clock.pictureTime(ov);
+  const at = tripAt(net, profile, dep, time, i >= 0 && r.board && r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, undefined, undefined, 0, r.tripLag(i));
   if (!at || !st) return [name];
   const run = profileRun(profile);
   const stopS = st.stopS[run] ?? [];
@@ -98,7 +99,7 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   while (seg + 1 < n - 1 && stopS[seg + 1] <= at.gone + 1) seg++;
   const atEnd = at.gone >=(stopS[n - 1] ?? Infinity) - 1;
   const load = r.drawn && i >= 0 ? tripLoad(r.drawn, i, run0Stretch(l.stops, st.backRun, run, seg)) : null;
-  const own = load !== null && atEnd ? standLoad(r.tripStands, i, clock.now() - r.tripsEpoch) : load;
+  const own = load !== null && atEnd ? standLoad(r.tripStands, i, time - r.tripsEpoch) : load;
   const { crush } = vehicleRoom(st);
   // full: drawn with a red edge (T-207)
   // T-324: a new or changed line's first figures, from an estimate the solve is still refining

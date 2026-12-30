@@ -148,6 +148,7 @@ export interface MoneyState {
   goals: Record<string, Record<string, number>>;
   /** T-2124: the achievement steps earned; absent until an older save's have been worked out */
   achievements?: Record<string, Achieved>;
+  bought?: string[];
   /** T-706: each line's station note and the city it was chosen in (see `SaveHeader.notes`) */
   notes: Record<string, [number, string]>;
   /** T-1822: the Getting started card's progress; absent where the game has no card */
@@ -497,8 +498,8 @@ export interface FerryRow {
 
 /** T-5473: a piece's rails (`rail_polylines`, world units, x, y, height each, a to b): per track in id order (`offsets`'
  * order) its points and its key (T-5854: a line row names its track by key), per slot from the left its track's index in
- * them (the sim's slot), and its single-lead links with built flag, closed track key (-1 none), and piece end (0 a, 1 b). */
-export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[] }
+ * them (the sim's slot), and its single-lead links with built flag, closed track key (-1 none), and piece end (0 a, 1 b). `rounds`: `PlaneRails`'. */
+export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[]; rounds?: Float64Array[] }
 
 /** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in world
  * units, x, y, height each, a to b; `drawnBy` (T-6004) the index in `LineRails.strokes` of the stroke row drawing it, -1
@@ -650,7 +651,8 @@ export interface ClockState {
   /** where two tracks cross at one height (T-629), 5 numbers each: x, y (world units), kind (0
    * flat, 1 bad, 2 flat with a line on one of its tracks only: T-2761, 3 inactive flat: T-5245), level, built (1 when both tracks are) */
   crossings?: Float64Array;
-  /** cable towers, 5 numbers each: x, y (world units), heading along the cable (rad), built (1/0), level */
+  /** cable towers, 7 numbers each: x, y (world units), heading along the cable (rad), built (1/0), level, half the turn of the bend
+   * it stands in (rad, + to the left, 0 for none), that bend's radius (m) */
   towers?: Float64Array;
   /** T-1966: the flat crossings and crossing junction moves trains are held at on screen
    * (`TrackApi.guard_conflicts`) */
@@ -716,7 +718,7 @@ export interface PreviewBox { edge: number; plat: number; first: number; rows: n
  * the track leaving it each way (local polylines from the node), local units a metre, platform metres, which side of
  * a one-platform station the bulge sits on (0 none), tram; built: drawn as built, else as blueprint; span: over which
  * tracks of a piece (T-4857) */
-export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; built?: boolean; span?: PlatformSpan | null; spans?: readonly PlatformSpan[]; /** T-5770: platform centre line from `TrackApi::platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from `(lx, ly)` */ way?: ArrayLike<number> }
+export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; look: number; built?: boolean; span?: PlatformSpan | null; spans?: readonly PlatformSpan[]; /** T-5770: platform centre line from `TrackApi::platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from `(lx, ly)` */ way?: ArrayLike<number> }
 /** T-4145: how an edge is drawn ahead: built (blueprint no more), switched off or on, its level at each end, its track count */
 export interface EdgeLook {
   built?: boolean; off?: boolean; level?: [number, number]; tracks?: number;

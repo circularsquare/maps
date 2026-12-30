@@ -72,6 +72,21 @@ keeps what it had and earns no more.
   **Named crossings** (`CROSSINGS` in `game/crossings.ts`): straits, Alpine passes and the Darién
   Gap, each a gate polyline along its water channel, crest or border; marked when a running rail line's path crosses it. The Bering
   Strait waits until a line can cross 180° longitude.
+- **Achievement shop** [T-5266]: each step pays once, including each tier and hidden step.
+  Achievement point counts have a star after the number, including prices and awards in hovers.
+  Hover a medal or its empty place for the award. Total beside the medal count sums the
+  current awards for recorded steps (91 steps worth 1,112 points in all, by key in `game/shop.ts`)
+  and each region's saved goals. At 10%, 20%, 30%, 40% and 50% transit they add 1, 2, 3, 5 and
+  10 achievement points respectively, 21 in all (`game/goalRules.ts`). Old goals count immediately.
+  Click the square shop button beside Total to see Unspent, the total minus current prices of distinct
+  purchases, floored at zero. A price change never takes a hat away. Buy requires enough unspent
+  points. Return removes the item and its cost. Neither affects cash, network undo or leaderboard
+  scores. Click a picture to preview the hat on three smiling riders.
+  Cat ears cost 10 points, Flower crown and Bunny ears 15 each, Conductor's hat 20, Cowboy hat 25,
+  Frog hat 30, Wizard hat 40 and Gold crown 50. Modded games use the same local awards and prices.
+  In a sandbox “Sandbox games don’t earn achievements.” replaces the totals and shop under the title.
+  The medal count and progress rings still show. Copies keep awards and purchases independently. A fresh game from a network
+  starts with neither.
 - **Medals**: a disc in the tier's metal on a ribbon in the achievement's colour. Tiers take
   bronze, silver, gold, platinum and emerald in order (four-tier ones stop at platinum); every first is
   gold. Colours (`achievements.css`, a light and a dark value each): Cities served blue, Trips per day
@@ -91,9 +106,15 @@ keeps what it had and earns no more.
 - **The toast**: at the map's bottom left, above the tool notes (`#tools`): the step's medal (the highest tier's, or gold for a first;
   the folded one the accent's medal icon), the name in bold, one muted line of what was reached. Held 10 s (the pointer over it holds
   it), then a fade, in real seconds. Up to three stacked, newest at the bottom, the next shown at least 1 s after the
-  last; more than three waiting fold into one. A click opens the view. They wait
+  last. A region reaching goals gets one accent star with its name and highest new share. A click
+  opens that city for a goal, the achievements view for a medal. More than three waiting awards fold
+  into one count naming achievements, goals or both. Goals alone open the Cities list, any medal opens
+  achievements. The first notice in a batch plays a short sound, quieter for goals alone. Other
+  visible awards suppress repeats. Notices and sound wait
   while the start menu, the saved games, a confirmation, the leaderboards or the account panel is up, or
   the tab is hidden, and go with F2. A phone held upright shows one at a time, its line cut to one.
+  Sandboxes get no award notices. Opening a game with running lines records goals quietly on the
+  first final result, including the new 50% goal for regions then at or above it.
 - **Saves**: the header's `achievements`, by key (`cities:10`, `trips:1000000`, `border`), each with
   `at` and what earned it (`of` a name, `v` the figure, `in` the countries or continents; a corridor's
   `of` and `in[0]` its two stations, a share's `of` the country code). An older

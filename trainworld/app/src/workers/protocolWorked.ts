@@ -34,6 +34,7 @@ export interface DemandFeed {
 
 export interface WorkedFigures {
   kind: "workedFigures";
+  goals?: [zone: string, share: number][];
   game: number;
   /** the worker's world version the figures were made on */
   world: number;

@@ -1,5 +1,9 @@
 # T-8343 and T-8344 · A sound for achievements, the view in sandboxes, and points for each region's goals
 
+**Call made mid-build, 12-29 16:26 (orchestrator, to t8343):** Anita picked the achievement sound's tune on 12-29: a new four note style phrase called Rising, for now on the marimba with the harbor bell (the ferry's). Its notes, times and strengths come in trainworld/notes/T-8343-sound.md in the main checkout within the hour, with a vibraphone version she may prefer. Build the sound function so that a phrase (a list of notes with time, pitch, strength, instrument) goes in as data; the region goal plays the same at half the level. Don't wait for the file: carry on with the rest and put the phrase in when it is there.
+
+**Call made mid-build, 12-29 16:31 (orchestrator, to t8343):** The achievement sound is ready: trainworld/notes/T-8343-sound.md in the main checkout. It replaces the plan's one note sound: one finished file of the whole tune, played with sampleVoice. Put in Rising on marimba with harbor bell; Anita may still pick a vibraphone version, which is a swap of the file. The list of notes as data that I asked for earlier isn't needed.
+
 One tree, one landing. The region goal's sound needs the new 50% goal's silent fill-in, and both tasks edit the same view, the
 same strings and the same doc section. Built after T-5266 (points and hats) and T-8330 (arrival sounds) are on master; cited
 code is in tree t5266 unless it says otherwise. Design: notes/achievements-round-2.md, approved by Anita 12-29.

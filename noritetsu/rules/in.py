@@ -55,3 +55,47 @@ def looks_like_service(tags, name, name_en):
     if tags.get("passenger") == "suburban" or tags.get("service") == "commuter":
         return False
     return bool(TRAIN_BRAND.search(name or "") or TRAIN_BRAND.search(tags.get("network") or ""))
+
+
+# PAST STOPS KEPT FOR RIDERS. Kolkata Metro Blue Line's southern terminus Kavi Subhash (Blue Line)
+# was temporarily closed for pillar repairs and dropped from the OSM route relations, though its
+# station node (5421533467) and tracks (7-9 m away) remain in OSM. Keeping it preserves saved
+# trips to/from Kavi Subhash on m8034179 (2026-12-20).
+PAST_STOPS = {"Kavi Subhash (Blue Line)": {8033916, 8034180}}
+PAST_STOP_M = 400
+
+
+def extra_route_stops(ways, rels, stops, coords, stations, resolved, log):
+    import math
+    import numpy as np
+    out = {}
+    for name, rids in PAST_STOPS.items():
+        sids = [k for k, s in stations.items() if s.get("name") == name]
+        for rid in rids:
+            if rid not in rels or not sids:
+                log(f"IN rules: past stop {name}: route {rid} or the station is missing")
+                continue
+            members = rels[rid][1]
+            if any(resolved.get(r) in sids for ty, r, _role in members if ty == "n"):
+                continue                             # OSM lists it again: nothing to add
+            rw = [r for ty, r, _ in members if ty == "w" and r in ways]
+            if not rw:
+                continue
+            nodes = np.unique(np.concatenate([np.asarray(ways[w][1], dtype=np.int64)
+                                              for w in rw]))
+            pos, ok = coords.many(nodes)
+            nodes, pos = nodes[ok], pos[ok]
+            x, y = coords.x[pos] / 1e7, coords.y[pos] / 1e7
+            best = None
+            for sid in sids:
+                s = stations[sid]
+                d = np.hypot((x - s["lon"]) * math.cos(math.radians(s["lat"])) * 111320,
+                             (y - s["lat"]) * 110570)
+                j = int(np.argmin(d))
+                if d[j] <= PAST_STOP_M and (best is None or d[j] < best[0]):
+                    best = (float(d[j]), sid, int(nodes[j]))
+            if best is not None:
+                out.setdefault(rid, {})[best[1]] = {best[2]}
+    if out:
+        log(f"IN rules: past stops kept on {len(out)} routes ({', '.join(PAST_STOPS)})")
+    return out

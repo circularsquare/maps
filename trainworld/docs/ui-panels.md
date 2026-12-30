@@ -164,14 +164,15 @@ date moves nothing.
   no boarding is counted the bar keeps one transit part, as do a pair of zones, bubbles and their hovers, airport and
   attraction hovers and the trips-by-length graph. The demand bubbles keep three colours.
 - **The zone's goals** (`ui/GoalTicks.tsx`; on the city panel's "Trips within" bar only, not on
-  this one) are at transit shares of 10%, 20%, 30% and 40% (`GOAL_SHARES`); only 10% and 20%
+  this one) are at transit shares of 10%, 20%, 30%, 40% and 50% (`GOAL_SHARES`); only 10% and 20%
   are drawn, as ticks laid over the bar so nothing moves: a reached goal's tick is thicker and in
   the text colour, an unreached one muted; under the 10% tick is the star, filled in the
   accent colour once earned, an outline before. Each tick's hover names the goal and, once reached,
   when (the zone's local time). A
   goal is reached the first time the zone's transit share on the average day reaches it in a final
-  result, and kept from then (the save's `stars` for 10%, `goals` for the rest); 30% and 40% are
-  still reached and kept, and shown in the city view's Goals reached row.
+  result, and kept from then (the save's `stars` for 10%, `goals` for the rest). All five appear
+  in the city view's Goals reached row once reached. Outside sandboxes the hovers include the
+  achievement points and a newly reached goal gets a star notice (ui-windows.md "Achievements").
 - **The real network** (`game/realShare.ts`): in the seven cities with a real network save (New York, London,
   Paris, Tokyo, Seoul, Toronto, Sendai) a thin line with a
   pointer above it marks, on the same bar, the transit share that city's real network gets in this game's demand on the
@@ -196,35 +197,16 @@ date moves nothing.
   right-aligned and as wide as its text (`MapSky`), taking no row of its own; the demand row stops short of the day and night
   picture at the top right. Top-centre bars and notices can share the find button's row.
 
-  **"Calculating trips here…"** shows whenever the trips of the zone in view are rough, early, from before an edit or from the
-  last session's cache, or while its detailed solve is on the way; when the solve doing it is a whole one over several zones (a
-  game's load, an intercity edit's whole solve after its local one) it says **"Calculating trips in 171 cities…"** instead, the
-  zones that solve has still to finish (`demandScope`, `demandSolving`), since that takes much longer on a big game than the
-  zone in view alone, except while a game's load solves the zone in view on its own first, which says "Calculating trips here…";
-  it goes once the zone in view's figures are final, though other zones still solve, but with no zone in view it shows through a
-  whole solve of several zones, and a zone solved on its own first counts as final at its last round. The tag shows all the
-  while the clock is capped (below): when the zone in view is final and the cap still holds for an edit, it says **"Calculating
-  trips after your change…"**. It says the same while an intercity edit's whole solve runs after its local result showed, until
-  that solve's final: the local result keeps the longer trips and other zones' riders as they were before the edit (a line with
-  no trains left can read tens of thousands). A city edit's solve ends at its local result, and the tag with it; the idle
-  refresh after it shows nothing unless an edit waits for it [docs/demand-runtime.md]. While capped, the tag's hover says "Time
-  capped at 4x while calculating trips". With "Recalculate trips while paused" off, edits made while paused say "Trips
-  recalculate when you unpause"; a basemap missing its tiles for 3 s says "Loading map…".
+  **"Calculating trips…"** stays until all cities and all queued changes have their figures. Moving the map, clicking a
+  city or finishing the city in view leaves the tag and bar in place. The idle refresh stays quiet unless an edit waits
+  for it. Failures take priority, then "Trips recalculate when you unpause" for held edits with "Recalculate trips while
+  paused" off, then a slow terrain download (Loading, below). City data, map tiles, bubbles and clicks have their own
+  status only outside this wait. With no calculation, missing map tiles show "Loading map…" after 3 s.
 
-  After an edit the hover's first line is the time left: on "Calculating trips after your change…" to the edit's final, on the
-  recomputing tag to the zone in view's figures; "About 5 min left" in whole minutes, "Less than a minute left" under 60 s,
-  "Time left not known yet" before the solve has a plan, or while units whose populations mostly have no timed pass are left and
-  none like them has ended (the first edit after some loads of a big game). Each solving worker times its units of the solve (a
-  period of a local solve, a round of a period of a cluster solved whole, the zone in view's split free flow) by its
-  populations' last passes, at the pace this solve and the last edit's ran against them, period by period, and a unit with no
-  passes by its populations at this solve's time a population; the slowest worker's time, plus the page's wait between the local
-  and the whole solve and the last edit's stretch from its last unit to its figures, is the estimate; with a newer edit waiting
-  for that solve's final, as long again as the running solve's whole time (not for one made in the first 10 s of a local solve,
-  which likely goes at its local result). A newer edit that stops the running whole solve (in its first 40%) starts the time
-  left and the tag's bar again from the new solve. It is one wait, as the loading card's (Loading, "Every wait's time left is
-  worked out fresh"): its time left is the workers' figure of the moment, so it can go up when a unit runs over.
+  The hover gives the time left for the entire wait in the loading card's words ("About 5 min left", "About 40 s left",
+  "A few seconds left") once there is an estimate. While capped it adds "Time capped at 4x while calculating trips".
 
-  **"Calculation 1 day behind"** ("Calculation 3 days behind") takes the tag's place when a whole game day or more has passed
+  **"Calculation 1 day behind"** ("Calculation 3 days behind") appears in the hover when a whole game day or more has passed
   since the oldest edit no solve's final covers yet (`demandBehindFrom`) while a line is in `linesPending` or the zone in view
   is recomputing. A line stops contributing to `behindDays` at its local result, even if its label stays up for intercity trips.
   While the edit changes the zone in view's figures the split is faded, the figures held; a zone the edit does not touch, or
@@ -234,9 +216,8 @@ date moves nothing.
   Every status text has a thin bar after it and nothing before it (no bar on a failure or on edits held while paused), past half
   only where measured (Loading, "Every bar passes half only on a measured time left"): the load's own bar for "Loading data"; a
   zone's bar (`zoneLoads`) for a wait on a zone's load, for data or bubbles on their way and a click waiting on a zone; else,
-  while a solve runs (a recomputing, behind or capped status, and data, bubbles or a click waiting behind it), the share of the
-  wait by the time left its hover gives, measured while a load's solve's passes or the workers' units bound it, and at empty
-  until it has a first estimate; terrain downloads finished of the most waiting at once (measured); and where nothing measures
+  while calculating trips, the share of the wait given by the hover's estimate (empty before the first estimate);
+  terrain downloads finished of the most waiting at once (measured); and where nothing measures
   the work, a wait expected to take as long as the last such one did, 3 s for the first (a guess). Only the load's bar has a
   hover; the others pass the pointer to the tag. The figures change in one step when a detailed solve lands
   [docs/demand-runtime.md "Levels of detail"]. No grey and no bar: those stay for a zone with no figures. A rough zone's city
@@ -1126,7 +1107,7 @@ tinted, or with no city selected the viewed region's. On a phone the inspector s
 tab, as beside Lines and Stations. With no built station the tab reads "No stations yet." Above the
 list (and above "No stations yet."), at the right, the medal and the count of achievement steps earned,
 "11/27" (hover "Achievements"), opens the achievements view in the inspector and is lit while it is open
-([Achievements](#achievements)); a sandbox has no medal. Before it, when accounts are on (a sandbox
+([Achievements](#achievements)), including in a sandbox. Before it, when accounts are on (a sandbox
 too), a trophy (hover "Leaderboards") opens the leaderboards ([Account and leaderboards](#account-and-leaderboards)) [T-2179].
 
 **Countries** [T-4631]: a flag beside the network diagram button at the top left (hover "Show countries"), lit while
@@ -1197,7 +1178,7 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   (the same network and packs; after an update or a country run, the kept result stands in) holds the clock only until that
   network is in, the result shown and the zone in view with figures: its figures are that network's final (a stand-in's the kept
   ones, replaced at the fresh final), so the game plays on them while the workers solve the same network again. The status tag
-  then says "Calculating trips in 81 cities…" until the zone in view's cluster has its fresh final (the tag's own rule in
+  then says "Calculating trips…" until every city has its fresh final (the tag's own rule in
   "Status and busy tags"); the clock is not capped for it. Zones still solving then show their own loading bar and grey ("A zone
   still loading is grey" in [ui-demand-views.md](ui-demand-views.md)) until their final lands. The time is greyed, the play and
   speed buttons are dimmed, and their hovers say "The clock starts when demand has loaded". Meanwhile a card in the middle of
@@ -1213,8 +1194,8 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   The card has no Cancel (a reload does the same). While
   loading the game and city data it takes no input but the bar's hover (a press elsewhere pans the map beneath). Once the map
   and network are in and only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside the
-  window (not remembered between loads) and an x closes it into the top status tag ("Calculating trips here…" or "Calculating
-  trips in N cities…" with the same filling bar) so the player can build while the clock stays held. The map around the card is
+  window (not remembered between loads) and an x closes it. The top status tag then shows the whole wait
+  so the player can build while the clock stays held. The map around the card is
   in view and in use the whole time, so what it draws may not wait for the card to go (Anita 12-26). The card goes when the
   clock starts; a failure still shows the failure screen whether the card was closed or not. **Motion while loading** [Anita;
   `ui/bunnyTrain.ts`]: on top of the card a drawn bunny rides a toy train in the theme's accent (each moving part a box of its own
@@ -1235,44 +1216,40 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   back while they live, so this is the one way the last game's memory goes. The switch leaves the address bar, so reloading from
   there opens the start menu.
 - A city opened later (a pan, construction) shows its estimate at once and the crowding rounds refine it with the clock running;
-  the status says "Calculating trips here…" until the zone in view's cluster has its final.
+  the status says "Calculating trips…" through the last city's final.
 - **After an edit** nothing changes until a final round: split, riders, bubbles and the boarding account keep the last finished
-  forecast, the split faded and the status "Calculating trips after your change…" (Status, above), then each changes in one
+  forecast, the split faded and the status "Calculating trips…" (Status, above), then each changes in one
   step: the zones the local solve covers when it lands, their bubbles with them, everything at the whole solve's final
   (docs/demand-runtime.md). Queries asked meanwhile (a station's riders, a bubble selection, a trip) wait for that round. A line
   new or changed by the edit has no figures to keep, so it takes the free-flow estimate's riders as soon as that lands, as do
   stations only such lines serve; until a running line has any figures its trains are striped ([ui-map.md](ui-map.md)) and the
   train panel says "Calculating".
-- **A city loading later** (a pan, construction reaching it) holds nothing and has no card: the status says "Loading data" with
-  a thin bar after it, its hover naming the cities and step ("Loading Boston, 37%. Loading city data"); in a narrow bar the thin
+- **A city loading later** (a pan, construction reaching it) holds nothing and has no card. Outside a calculation the
+  status says "Loading data" with a thin bar after it. Its hover names the cities and step
+  ("Loading Boston, 37%. Loading city data"). In a narrow bar the thin
   bar goes first, then the text ends in an ellipsis. It ends once the cities' packs are open, except a city with no figures on
   the map yet, which waits for the solve that gives it some; a city with figures (from a look at it: zones open bare first) is
   then in the calculation the status shows as calculating trips. The load holds only the cities wanted now: one the view has
   left drops out of it and closes on its own timer. A zone's own bar says "Loading city data" only until its packs are open,
   then "Calculating trips".
-- **Terrain on its way** [notes/T-2613.md]: after a city's "Loading data" (a failure before it) and before every case below, the
-  status says "Downloading terrain…" once a terrain download has been on its way 1.5 s (the clock worker's terrain classes,
-  water masks or world water, or the hill shading's tiles while Terrain is on), and "Terrain could not load" while one of the
-  clock worker's failed, hover "Check your internet connection. Click to try again, or wait up to 30 s." (it is: 2 s after the
+- **Terrain on its way** [notes/T-2613.md]: the status says "Downloading terrain…" after 1.5 s, or after 11.5 s while
+  calculating trips (the clock worker's terrain classes, water masks or world water, or the hill shading's tiles while
+  Terrain is on). A failed download for the clock worker says "Terrain could not load", hover
+  "Check your internet connection. Click to try again, or wait up to 30 s." (it is: 2 s after the
   failure, doubling to 30 s, while the view or the blueprint still needs it). A click on the failed tag tries at once and starts
   the wait over at 2 s. Both show also after demand stopped, and with the loading card up. Construct waits for the ground under
   the blueprint and is refused while it could not load (track-and-service.md 6.4).
 - **Bubbles on their way**: with Homes, Destinations or Total on, a zone in view that has its figures but whose own bubbles are
-  not drawn yet (being asked for, waiting behind a solve, built) has the status "Loading data…", with no hover, or behind a
-  running solve that solve's time left as the edit's hover words it ("About 4 min left"). An ask that ends with no bubbles is
+  not drawn yet has the status "Loading data…" outside a calculation. An ask that ends with no bubbles is
   made again after 1 s, doubling to 8 s, until they come, so the bubbles of a zone in view always arrive. For colours on
   returning to a zone, see [The first drawing](demand-runtime.md#the-first-drawing).
 - **Why a wait is slow**: the tag's hover adds "Internet connection seems slow" while a city-data download has been open over 10
-  s, or terrain has been downloading 10 s past its tag; and "Calculating trips again after freeing memory" while the workers
+  s, or terrain has been downloading for 11.5 s, and "Calculating trips again after freeing memory" while the workers
   restarted (or cut) to give back memory solve the game again, which every question waits for.
 - **A click that waits**: a bubble selection whose far end has not come, a trip the explorer is working out, or a city picked in
-  the overview that is loading or has no trips to other places yet, puts the status (after the cases above, before "Calculation
-  1 day behind") on what it waits for: "Loading Boston…" while that zone's packs load, "Calculating trips in New York…" while a
-  game load solves the zone in view on its own (the focus pool), "Calculating trips after your change…" while an edit's solve
-  runs, "Calculating trips in 81 cities…" while a whole solve runs (the zones it still has to finish; the zone's name for one),
-  and "Loading data…" with no solve running. Its hover has the time left as the loading card words it (the zone's load's, else
-  the running whole solve's; none for the zone's own solve; after an edit, the edit's, as the capped tag's above), counted down
-  each second, or "No progress for 1 min" after 90 s with nothing arriving, as a zone's bar has it
+  the overview that is loading or has no trips to other places yet, leaves "Calculating trips…" in place. Outside that wait
+  it shows "Loading Boston…" while the city's packs load or "Loading data…" otherwise, after the cases above. The hover
+  counts down the zone's time left each second or says "No progress for 1 min" after 90 s with nothing arriving
   ([ui-demand-views.md](ui-demand-views.md)).
 - A game whose view is over dead space and whose stations reach no zone loads nothing: no card, no status, the clock not held,
   the split "–"; a change to its stations or lines is still solved, with no pack, so its lines get their figures (nobody
@@ -1280,9 +1257,10 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
 
 ### Time left and bars
 
-- **Every wait's time left is worked out fresh, every 0.1 s, from what has been measured** [Anita 12-11; `tickWait` in
+- **Every wait's time left is worked out fresh from what has been measured** [Anita 12-11; `tickWait` in
   `game/loadBarCore.ts`]: the loading card's, the whole solve still running after it (and a kept result's network solved again),
-  each zone loading on the map, and the status tag's. A wait stores only when it began and its bar's place; the bar's fraction
+  each zone loading on the map, and the status tag's. Progress ticks every 0.1 s. A wait keeps when it began and
+  its bar's place. The bar's fraction
   is the time gone over the time gone plus the time left, and the time left may go up. Where the time left comes from:
   - A whole solve's, from before it is sent to its end, is one rule [`game/loadLeft.ts`]: for each pass (crowding round) still
     to run, the busiest worker's unfinished pieces plus 0.5 s. A piece is one city's commutes, one city's everyday trips or one
@@ -1300,10 +1278,18 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
     packs 20 ms per MB and 1.5 s for their composition, downloads at their rate).
   - The whole solve still running after the card: the same rule, to its last round.
   - A zone loading on the map outside the card: its packs still to download and open, plus, when the solves must cover it, the
-    running whole solve's time left when that solve covers it, an edit's solve's workers' time left when that covers it (else a
-    whole solve's counted from its sending, `leftOf`), else a whole solve's.
-  - The status tag: the running whole solve's while a load's runs; else the workers' units' (Status, above), with a newer edit
-    waiting behind the solve as long again; else as long as the last such wait took. This slot's last full load in this browser
+    running whole solve's time left when that solve covers it, an edit's estimate when it covers
+    the zone, otherwise a whole solve's.
+  - The trips tag [`game/tripsWait.ts`] updates at most four times a second, including during an edit alone. It counts
+    the running calculation and any city data still needed. A load or a newly reached city uses the whole solve's
+    rounds. Changes waiting for its final or an edit's final share one recalculation. A change that restarts the
+    calculation or can go at the quick local result adds no extra wait. A pack opening or changing detail counts
+    as soon as the running calculation no longer covers what is needed, even on the same network.
+  - A queued recalculation or an edit without worker estimates uses the last edit's duration adjusted for the number
+    of workers, or the expected gap between
+    stages and time to show the figures before the first edit has been timed. As soon as the workers have estimates,
+    use the slowest worker's time for its remaining units plus the gap and the time to show the figures.
+  - This slot's last full load in this browser
     (by slot, the last 12, a new game's under "new") is remembered for Settings' "Loads in about" alone.
 - **Every bar passes half only on a measured time left** [Anita 11-25, her 12-11; `barPlace` in `game/loadBarCore.ts`]: the
   card's, the status tag's and the zones' on the map. A guess (a whole solve's before its first pass, the last such wait, packs
@@ -1312,11 +1298,13 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   workers' time left (`editLeftOf`) while it bounds itself: every unit still to run timed at this solve's own pace (a unit of
   its stage has ended on that worker; the time between units, which no unit counts, at the mean each worker has measured in the
   stage so far) and none in hand past its time at that pace; and counted downloads (terrain). A measured share runs the bar from
-  where it stands to the top in step with it; where the measure lapses (a unit over its time, a newer edit waiting behind the
-  solve) the bar holds. The bar never goes back: when a measured share falls (an estimate grows) it keeps its place and the rest
-  is spread over the rest of it, moving again with the next work done; the status tag's wait ends at a final that covers every
-  edit made, so a solve still running then (the same network solved again) starts its own bar from empty. It is never full
-  before the card goes, a kept result included: it counts for nothing until it is shown, and then the card stays 0.4 s with the
+  where it stands to the top in step with it. Where the measure lapses (a unit over its time) the bar holds.
+  When a measured share falls because an estimate grows, the bar keeps its place and
+  spreads the remaining work over the rest of the bar. A player's edit adding work can move the bar back once
+  at the next known estimate. A pack arriving late adds time without moving the bar back, even at 99%.
+  The trips bar continues through the level check held for an edit, any city it reopens and another calculation
+  of the same network. The loading card still ends at its own result.
+  The card's bar fills only when its result appears, a kept result included. The card then stays 0.4 s with the
   bar full and no time left before it goes. The pick and the game it opens are one wait. A game loaded in place while the last
   one's bar is still up (a check's direct load; the player's loads reload the page) starts the bar over from empty.
 - **Under the bar, the share done and the time left**: "42%" at its left, "About 2 min left" at its right, the time left of the

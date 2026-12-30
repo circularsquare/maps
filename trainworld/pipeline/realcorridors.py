@@ -137,8 +137,8 @@ class Union:
 def line_class(l):
     """Lines of one class may share track where the router finds them on one chain: main-line rail
     all together, else per kind and operator (London's tube lines, the sub-surface lines, the DLR)."""
-    k = l.get("kind")
-    return "rail" if k == "commuter" else f"{k}:{l.get('operator') or l['feed']}"
+    k = line_key(l)
+    return k if k in ("rail", "hsr") else f"{k}:{l.get('operator') or l['feed']}"
 
 
 def route_hops(graph, net, geo, avoid=frozenset()):
@@ -218,6 +218,8 @@ def route_hops(graph, net, geo, avoid=frozenset()):
 def line_key(l):
     """Chains of lines of one key may be laid on one corridor (where joined by track): main-line
     rail, else per kind, so London's sub-surface lines share where their tracks are one pair."""
+    if l.get("hsr"):
+        return "hsr"
     return "rail" if l.get("kind") == "commuter" else l.get("kind") or l["feed"]
 
 

@@ -1,9 +1,9 @@
 // The loading bars' pure logic: no text, so a Node check can import it (the words are in loadBar.ts).
 // T-6202: every wait that shows a bar or a time left (the load card, the solve still running after it, a zone loading on
-// the map, the status tag's) stores only when it began and its bar's place (`Wait`). Each tick its owner works out the
+// the map, the status tag's) keeps when it began and its bar's place (`Wait`). Each tick its owner works out the
 // time left fresh from what is measured now, so it may go up; `tickWait` turns that into the bar, time gone over time gone
-// plus left, never back. Until the work itself measures the time left (a load's first pass, an edit's bounded units) it is a
-// guess and the bar stops at half (T-4264, `barPlace`).
+// plus left, holding its place unless new work joins the wait. Until the work itself measures the time left (a load's
+// first pass, an edit's bounded units) it is a guess and the bar stops at half (T-4264, `barPlace`).
 
 export type Stage = "game" | "convert" | "data" | "demand";
 
@@ -11,15 +11,20 @@ export type Stage = "game" | "convert" | "data" | "demand";
  * stretch running over its figure still shows some time */
 export const leftOf = (whole: number, gone: number) => Math.max(whole - gone, gone / 5);
 
-/** T-6202: a wait that shows a bar or a time left: when it began and its bar's place; nothing else, so no figure of
- * before has to be repaired */
-export interface Wait extends BarPlace { since: number }
+/** New work may arrive before the next estimate. Keep the old place until both can change together. */
+export interface Wait extends BarPlace { since: number; added?: boolean }
 /** T-6202: the one rule every wait's bar follows, from its time left now (`left`, ms; null while there is no figure: the
  * bar keeps its place, no time) and whether the work measured it (`measured`; a guess stops at half). */
 export function tickWait(w: Wait, o: { now: number; left: number | null; measured: boolean }): { shown: number; leftMs: number | null } {
   if (o.left === null) return { shown: w.best, leftMs: null };
   const gone = Math.max(0, o.now - w.since), left = Math.max(0, o.left);
-  return { shown: barPlace(w, gone / Math.max(1, gone + left), o.measured), leftMs: left };
+  const fraction = gone / Math.max(1, gone + left);
+  if (w.added) {
+    w.best = 0;
+    w.anchor = undefined;
+    w.added = undefined;
+  }
+  return { shown: barPlace(w, fraction, o.measured), leftMs: left };
 }
 
 /** T-884: how long a game's last load took in this browser, by slot (the last 12), with the network's stops */

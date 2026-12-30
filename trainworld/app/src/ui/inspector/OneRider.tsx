@@ -5,7 +5,9 @@
 
 import type { Vehicle } from "../../game/vehicle";
 import { runStops } from "../../game/lineRuns";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { countryAt } from "../../game/holidays";
+import { moneyState } from "../../game/money";
 import { demandView } from "../../game/demand";
 import { exact } from "../../game/format";
 import { PERIODS } from "../../game/periods";
@@ -14,8 +16,9 @@ import { asFilter, isLong, purposeColour, purposeName, type PurposeKey } from ".
 import { pickPurpose, pickStops, purposeWeights, type LineAlight } from "../../game/riderSample";
 import { stationPoint, tripOpenedFrom, tripPeriod } from "../../game/trip";
 import type { LineInput, Selection } from "../../game/types";
-import { purposeFilter, selection } from "../../game/ui";
-import { stationNames, world } from "../../game/world";
+import { display, purposeFilter, selection } from "../../game/ui";
+import { stationNames, stopsById, world } from "../../game/world";
+import { pickLook, sprite, type Look } from "../../map/faces";
 import { riderTrip, type RiderTrip } from "../../map/tripView";
 import { Icon } from "../widgets";
 import { minText, noRoad, pctWhole } from "../../game/tripText";
@@ -24,6 +27,14 @@ interface Rider {
   from: number;
   to: number;
   purpose: PurposeKey;
+  look: Look;
+}
+
+function Portrait({ look }: { look: Look }) {
+  const draw = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (canvas) sprite(look, canvas, devicePixelRatio);
+  }, [look]);
+  return <canvas ref={draw} aria-hidden="true" />;
 }
 
 /** Draws that found no answer for the pair before the block says so. */
@@ -49,7 +60,12 @@ export function OneRider({ line, riders, run, seg, p, vehicle }: { line: LineInp
   if (!r || r.to <= seg || r.from > seg) {
     const shares = riders.shares[p].subarray(run * n, run * n + stops.length);
     const at = pickStops({ board: riders.board[p], run, n, seg, last, shares, rand: Math.random });
-    r = picked.current = at ? { ...at, purpose: pickPurpose(weights, Math.random) } : null;
+    const stop = at && w && stopsById(w).get(stops[at.from]);
+    r = picked.current = at ? {
+      ...at,
+      purpose: pickPurpose(weights, Math.random),
+      look: pickLook("happy", Math.random, stop ? countryAt(stop.lng, stop.lat) : null, moneyState.peek()?.bought),
+    } : null;
   }
   const id = r ? `${line.id}:${run}:${r.from}:${r.to}:${r.purpose}:${p}` : "";
 
@@ -113,19 +129,24 @@ export function OneRider({ line, riders, run, seg, p, vehicle }: { line: LineInp
           <button class="btn icon mini" aria-label={t("oneRider.open")} data-tip={t("oneRider.open")} onClick={open}><Icon.route /></button>
         </span>
       </div>
+      <div class="rider-details">
+        <ul class="rows one-rider">
+          <li data-tip={t("oneRider.fromTip", { name: from })}>
+            <span class="grow">{t("oneRider.from")}</span>
+            <span class="val name">{from}</span>
+          </li>
+          <li data-tip={t("oneRider.toTip", { name: to })}>
+            <span class="grow">{t("oneRider.to")}</span>
+            <span class="val name">{to}</span>
+          </li>
+          <li data-tip={purposeTip}>
+            <span class="grow">{t("oneRider.purpose")}</span>
+            <span class="val rider-purpose"><i class="mk" style={{ background: purposeColour(r.purpose) }} /> {purposeName(r.purpose)}</span>
+          </li>
+        </ul>
+        {display.value.faces && <Portrait look={r.look} />}
+      </div>
       <ul class="rows one-rider">
-        <li data-tip={t("oneRider.fromTip", { name: from })}>
-          <span class="grow">{t("oneRider.from")}</span>
-          <span class="val name">{from}</span>
-        </li>
-        <li data-tip={t("oneRider.toTip", { name: to })}>
-          <span class="grow">{t("oneRider.to")}</span>
-          <span class="val name">{to}</span>
-        </li>
-        <li data-tip={purposeTip}>
-          <span class="grow">{t("oneRider.purpose")}</span>
-          <span class="val"><i class="mk" style={{ background: purposeColour(r.purpose) }} /> {purposeName(r.purpose)}</span>
-        </li>
         <li class={better === "train" ? "b" : ""} data-tip={t("oneRider.trainTip") + chances}>
           <span class="grow">{t("oneRider.train")}</span>
           <span class="val">{minutes(trip === undefined ? undefined : trip?.train ?? null, t("oneRider.noTrain"))}</span>

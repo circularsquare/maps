@@ -278,38 +278,44 @@ impl TrackApi {
         self.kept_now();
         self.kept.inactive_crossings(&self.w)
     }
-    /// Per cable tower: x, y, heading along the cable (rad), built (1/0), level.
+    /// Per cable tower: x, y, heading along the cable (rad), built (1/0), level, half the turn of the bend it stands in (rad, + to
+    /// the left along that heading; 0 for none) and that bend's radius (m).
     pub fn cable_towers(&self) -> Vec<f64> {
-        const BEND_M: f64 = 40.0;
         let n = &self.w.net;
         let mut out = vec![];
-        let mut cables = vec![];
         let mut near = std::collections::HashMap::new();
-        for e in (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e)) {
+        let cables = (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e));
+        let cables: Vec<(u32, Vec<Turn>)> = cables.map(|e| (e, turns_of(&n.fit_shape(&n.edge_vertices(e))))).collect();
+        let joints = turned_joints(n, &cables);
+        let cables = cables.into_iter().map(|(e, turns)| {
             let i = e as usize;
             let len = n.edge_len[i];
-            let fit = n.fit_shape(&n.edge_vertices(e));
-            let corners = &fit.vert_s[1..fit.vert_s.len() - 1];
-            let mut bends = vec![];
-            for run in corners.chunk_by(|a, b| b - a < BEND_M) {
-                let (first, last) = (run[0], run[run.len() - 1]);
-                let mid = (first + last) / 2.0;
-                bends.push(mid);
-                // A turn just beyond a click already carries that node's tower.
-                for (node, d, offset) in [(n.edge_a[i], first, mid), (n.edge_b[i], len - last, len - mid)] {
-                    if d < BEND_M && d < len - d && n.port_count(node) > 1 {
-                        near.insert(node, (e, offset));
+            let mut bends: Vec<(f64, f64, f64)> = vec![];
+            for t in turns {
+                let mut bend = Some(((t.s0 + t.s1) / 2.0, t.angle / 2.0, t.r));
+                // A turn at a click already carries that node's tower.
+                for (node, end, at) in [(n.edge_a[i], 0.0, t.at_ends(len)[0]), (n.edge_b[i], len, t.at_ends(len)[1])] {
+                    if at && n.port_count(node) > 1 {
+                        if let Some(&(on, tower)) = joints.get(&node) {
+                            bend = (on == e).then_some(tower);
+                        }
+                        if let Some((s, ..)) = bend {
+                            near.insert(node, (e, (s - end).abs()));
+                        }
                     }
                 }
+                bends.extend(bend);
             }
-            cables.push((e, bends));
-        }
+            (e, bends)
+        });
+        let cables: Vec<_> = cables.collect();
         let mut placed = std::collections::HashSet::new();
-        for (e, mut at) in cables {
+        for (e, bends) in cables {
             let i = e as usize;
             let (len, pieces, vert) = (n.edge_len[i], n.edge_pieces(e), n.edge_vert(e));
             // Measure through a shared end to the neighbouring bend, so the gap across the join counts too.
-            let mut anchors = at.clone();
+            let mut anchors: Vec<f64> = bends.iter().map(|b| b.0).collect();
+            let mut at = bends;
             for (node, end, sign) in [(n.edge_a[i], 0.0, -1.0), (n.edge_b[i], len, 1.0)] {
                 let index = if end == 0.0 { 0 } else { anchors.len() };
                 match near.get(&node) {
@@ -318,24 +324,24 @@ impl TrackApi {
                     None => {
                         anchors.insert(index, end);
                         if placed.insert(node) {
-                            at.push(end);
+                            at.push((end, 0.0, 0.0));
                         }
                     }
                 }
             }
             for w in anchors.windows(2) {
                 let k = ((w[1] - w[0]) / TOWER_GAP_M).ceil() as u32;
-                at.extend((1..k).map(|j| w[0] + (w[1] - w[0]) * j as f64 / k as f64));
+                at.extend((1..k).map(|j| w[0] + (w[1] - w[0]) * j as f64 / k as f64).map(|s| (s, 0.0, 0.0)));
             }
             // a train at the end of a line stands half a platform in
             let stand = |k: u32| n.is_station(k).then(|| if n.port_count(k) == 1 { n.platform_len(k) as f64 / 2.0 } else { 0.0 });
             let mut stops: Vec<f64> = n.cuts_of(e).iter().map(|c| c.1).collect();
             stops.extend(stand(n.edge_a[i]));
             stops.extend(stand(n.edge_b[i]).map(|d| len - d));
-            for s in at {
+            for (s, half, r) in at {
                 if stops.iter().all(|p| (p - s).abs() > TOWER_STATION_M) {
                     let (x, y, th) = geom::pos_at(pieces, s);
-                    out.extend([x, y, th, n.edge_built[i] as u8 as f64, crate::track::cost::level_of(geom::height_at(vert, s)).levels()]);
+                    out.extend([x, y, th, n.edge_built[i] as u8 as f64, crate::track::cost::level_of(geom::height_at(vert, s)).levels(), half, r]);
                 }
             }
         }
@@ -863,4 +869,67 @@ impl TrackApi {
         }
         out
     }
+}
+
+/// Curves of one piece that follow each other the same way round, as one turn: from `s0` to `s1` along it, m, its angle (rad, + to
+/// the left) and its radius, m.
+struct Turn {
+    s0: f64,
+    s1: f64,
+    angle: f64,
+    r: f64,
+}
+
+impl Turn {
+    /// Whether it turns at the start and at the end of its piece, `len` m long.
+    fn at_ends(&self, len: f64) -> [bool; 2] {
+        [self.s0 < TURN_GAP_M, len - self.s1 < TURN_GAP_M]
+    }
+}
+
+/// Curves this near each other, or a joint, are one turn, m: a slight one starts at the shortest lead-in.
+const TURN_GAP_M: f64 = 1.0;
+
+fn turns_of(fit: &geom::Fit) -> Vec<Turn> {
+    let mut turns: Vec<Turn> = vec![];
+    let mut s0 = 0.0;
+    for p in &fit.pieces {
+        let (s1, angle) = (s0 + p.len, p.k * p.plen);
+        match turns.last_mut().filter(|t| s0 - t.s1 < TURN_GAP_M && t.angle * angle > 0.0) {
+            Some(t) => (t.s1, t.angle) = (s1, t.angle + angle),
+            None if angle != 0.0 => turns.push(Turn { s0, s1, angle, r: p.len / angle.abs() }),
+            None => (),
+        }
+        s0 = s1;
+    }
+    turns
+}
+
+/// The one tower of each joint both of whose pieces turn there (a dragged one): the piece it stands on, and how far along, half
+/// the turn of the two together and its radius (`TrackApi::cable_towers`). It stands at the middle of the two, on the longer one.
+fn turned_joints(n: &Network, cables: &[(u32, Vec<Turn>)]) -> std::collections::HashMap<u32, (u32, (f64, f64, f64))> {
+    // Per node: the piece, +1 where it leaves the node along itself (-1 where it arrives), and its turn there.
+    let mut at: std::collections::HashMap<u32, Vec<(u32, f64, &Turn)>> = Default::default();
+    for &(e, ref ts) in cables {
+        let i = e as usize;
+        if let Some(t) = ts.first().filter(|t| t.at_ends(n.edge_len[i])[0]) {
+            at.entry(n.edge_a[i]).or_default().push((e, 1.0, t));
+        }
+        if let Some(t) = ts.last().filter(|t| t.at_ends(n.edge_len[i])[1]) {
+            at.entry(n.edge_b[i]).or_default().push((e, -1.0, t));
+        }
+    }
+    let pairs = at.into_iter().filter(|(_, sides)| sides.len() == 2);
+    pairs
+        .map(|(node, mut sides)| {
+            sides.sort_by(|x, y| y.2.angle.abs().total_cmp(&x.2.angle.abs()).then(x.0.cmp(&y.0)));
+            let ((e, way, long), (_, other, short)) = (sides[0], sides[1]);
+            let near = if way > 0.0 { long.s0 } else { long.s1 };
+            // Read leaving the joint, the two angles of one bend through it are opposite; two of the same sign take from each other.
+            let (l, s) = (long.angle.abs(), short.angle.abs());
+            let half = if long.angle * way * short.angle * other < 0.0 { l + s } else { l - s } / 2.0;
+            let tower = (near + way * (l - half) * long.r, half.copysign(long.angle), long.r);
+            (node, (e, tower))
+        })
+        .collect()
 }

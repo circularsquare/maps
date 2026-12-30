@@ -592,7 +592,7 @@ impl LineSvc {
         // where a cabin is as it arrives at a stop and as it leaves
         let places = |j: usize| match (j == 0, j == last) {
             (true, _) if open => (h, h),
-            (_, true) if open => (r.len - h, r.len + h),
+            (_, true) if open => (r.len - h, r.len + CABIN_WAY_M + h),
             (false, false) => (r.stop_s[j] - h, leave(j) + h),
             _ => (r.stop_s[j], leave(j)),
         };

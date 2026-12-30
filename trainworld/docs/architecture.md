@@ -91,10 +91,12 @@ Web first, so it can be shared as a link.
   eight), so a carry costs the runs and that edit's segments, never a pass over every segment.
   A level is carried when a pick first asks for it. One not asked for before the next edit is built anew, since
   the older network's arrays are rewritten by then. Whole pick levels build in timer slices sharing about 4 ms per task.
-  After a load or re-anchor the previous
-  levels warm first, or the coarsest on a fresh load. Until the requested level is ready, picks use the nearest
-  completed coarser level or scan the segments. Snap grids build synchronously because some readers need
-  immediate candidates for every mark.
+  The search radius sets the first level to build, defaulting to the coarsest. Picks can also use a completed
+  level one step finer or any coarser level. While a suitable grid builds, hovers skip that network stroke set
+  and clicks scan it. Searches beyond the grid's range still scan. Snap grids use the same slices when a completed
+  level can answer. Otherwise they build immediately. Hidden track marks and patch
+  comparisons always use the requested cell size. Drawing and picking share line block boxes while the
+  samples, line table, sample bend indices and bend offsets stay unchanged.
 - The snap grids (`map/snapIndex.ts`) are the last ones with the edges and nodes an edit changed laid over them, found from the network's changed edges
   (`mergeNet`'s `edgeStep`, a patch's edges) and the worlds' diffs; past 4096 laid over, built whole.
   Anything that cannot be taken as changes (a load, a new draw anchor, a mismatch) goes whole;
@@ -456,7 +458,8 @@ Web first, so it can be shared as a link.
 - **Staying in step with the basemap** [notes/T-015.md, notes/T-075.md]: an empty MapLibre
   custom layer hands over the camera matrix on every frame MapLibre draws, and the overlay is drawn
   right there with the same matrix; our own frame loop drives the overlay only for the clock and
-  skips duplicate draws when MapLibre has a frame queued.
+  skips duplicate draws when MapLibre has a frame queued. The map and station snapshot share the display
+  frame's game time. Train picks and tags use the last picture, while timers, sound and money use live time.
 - **Flat map or globe** ([Globe](ui-map.md#globe)): the camera handed over is
   `map/gl.ts` `Camera`, from the custom layer's `defaultProjectionData`: the flat map's matrix
   (Mercator 0..1 to clip space) and, while MapLibre draws its globe (out to zoom 12), the globe's
@@ -514,8 +517,8 @@ Web first, so it can be shared as a link.
   and speed (within 10 km/h) is cut to the Douglas-Peucker points at 0.25 device px of the band's
   top zoom, each merged segment carrying its first segment's values (the demand widths and traffic
   marks gathered by that index). A copy is made after the first draw that needs it, in 8 ms slices
-  between frames once the runs' significance is worked out (likewise in slices), one band at a time;
-  the full set supplies the strokes until then. For edits see `carryLod` above.
+  between frames once the runs' significance is worked out (checking the deadline every eight runs), one band at a time.
+  The full set supplies the strokes until then. For edits see `carryLod` above.
   From zoom 7, even the first draw uses only chunks whose box may show (48 CSS px out, the visibility test
   below), in order, so which line is drawn over which stays the same. A copy has
   its own boxes. The first draw that needs the full set's boxes builds them, reusing unchanged chunks
@@ -790,6 +793,19 @@ before GPU clipping. The worker keeps up to 3,000 slow frames and minute summari
 3,000 gaps separately. Each of three previous sessions exports up to 1,500 of each group alongside
 its usual 800 other events.
 
+Minutes, slow frames and gaps include the track colouring (including reach), the projection drawn,
+the globe setting and window focus. At close zoom a globe setting can give a flat drawing.
+`page-focus` records focus and visibility at startup, on focus or blur and on visibility changes.
+It shares the budget for other events. The report totals time without focus from retained changes
+and counts gaps by focus at their end.
+
+Each gap includes `parts` by name in milliseconds and calls. These cover timed phases (including
+the overlay and map frame hooks) and dispatch of move, zoom, moveend and mousemove. Only the
+latest 200 completed calls are buffered. Each frame consumes calls started before its timestamp,
+even for short intervals. Hiding or stopping clears the buffer. Nested calls count in both names
+but only once in `partMs`. The report groups retained gap time by colouring, drawn projection and
+part. Rest includes MapLibre work outside the timed calls.
+
 `tools/diag_report.mjs` ranks minutes and script positions by activity. For each gap it shows, the report
 counts time covered by retained long frames once, even when they overlap or arrive late. The rest is
 unknown. Stroke redraws and uploaded bytes show the change since the previous retained gap alongside
@@ -997,7 +1013,10 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   blocks) and two trees that do so never conflict. `sim/build.rs` counts them for `LEVEL`, `vite.config.ts` for the
   app's copy, `SAVE_LEVEL` in workers/saveFile.ts, so both threads judge a save without the track model. The levels
   of two trees that land one after the other come out in landing order; a tree's own saves are at its provisional
-  count until then. TWT7's `BODY_LEVEL` is still a number in its file. A new top-level header field needs no raise:
+  count until then. TWT7's `BODY_LEVEL` is still a number in its file. The optional header list of bought
+  rider hats (T-5266, field `bought`) gets a level so older Community readers and account sync
+  cannot silently drop purchases. On load keep each known key once. Omit an empty list.
+  For ordinary local reads a new top-level header field needs no raise:
   `headerUnread` treats a field missing from `HEADER_FIELDS` as unread in any save with a level.
   **A save from a newer build never opens**: a newer header `format`, a level above
   this build's, an unknown header field (in a save with a level), a network magic past TWT7 (builds before the
@@ -1101,6 +1120,13 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   serve at least a quarter of the line's stations. Exact names precede suffix matches, then the
   route serving more stations wins. Shipping regenerates the file. A freeze keeps it if present
   and resaving checks every row against the new save before copying it.
+  A language needs names for at least 80% of the city's named stations to appear in either list.
+  English and the city's own language always qualify.
+- A new real network game downloads both files. A missing names file (404) leaves the saved names
+  in place. Other download errors stop the start. Only the selected language reaches the next
+  network load, which consumes the rows even on failure. After cleanup and before deriving the
+  network, stations match by saved name and position, lines by index and saved name. A line
+  without a symbol keeps the bullet from its old name. The results are ordinary saved names.
 - `packs/real/<id>.save` for New York, London, Paris, Tokyo, Seoul,
   Toronto and Sendai, made by hand from timetables, and the cities in `pipeline/realauto.json`
   (big metros that have a pack), made with no hand work from noritetsu's OSM
@@ -1121,6 +1147,26 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   trips. Count matches in both directions and use the smaller count, subtracting it once from the
   combined length. Routes of one kind and name (even reversed) with matching ends join when each
   covers at least 80% of the other's stops on their longest patterns.
+  A country entry in `realauto.json` uses its own id for every file, its `start` zone for
+  coordinates and the union of all its country's zones for the boundary. Taiwan (`tw`, Taipei frame)
+  is a build target only. Country builds keep long-distance and high-speed services, high-speed track
+  and wide stop spacing. Night, tourist and preserved services stay out.
+  High-speed trains have separate corridors, 12 cars and one line per stopping pattern either way,
+  named for the lowest number. Count numbered relations divided by two directions and 17 hours,
+  or half a train an hour without numbers.
+  For local coverage take noritetsu's register lines (neither service nor OSM entries), excluding
+  lines with over half their mapped track high-speed, preserved or tourist. Match stops to the nearest
+  station of the same mode on each line within 500 m. Ignore unmatched calls between matched ones
+  only where a path on that register line connects them. Count all stations on the path, including
+  those the train skips. A route calling at 80% or more of the stations
+  along its stretch serves all those hops, including on other lines with the same stations. An express
+  below that share covers none of them. Each continuous gap gets an all-stops line named for the
+  register line, sharing the stations where local service takes over.
+  Stated rates (ref or name) and mapped intervals take precedence. Otherwise mapped main-line
+  locals get one train an hour, other ordinary trains half, and other modes keep city defaults.
+  Added locals get one on rail and narrow gauge, two on subway, light rail, monorail and tram.
+  These country rates apply at high and medium demand, a twelfth at low, shared across patterns.
+  Hsinchu - Keelung has stated rates of 5, 4 and 0.5. [T-8215]
   Leave out unopened services, museum, zoo and national park operators, and routes missing all their
   listed track. A train with at most three stops inside on each run is left out above 150 km of
   mapped track on any run or with under half its listed ways present, counting each way once.

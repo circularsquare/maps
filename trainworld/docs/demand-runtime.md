@@ -196,8 +196,8 @@ sampled cell distances and the pair mean for grouped choice. An outing crossing 
 recovers the walk from the pack share already reduced for M63. Sum no-transit walking once by
 commute zone pair or outing sample. Subtract the share taken by transit using the pair's
 no-transit walking proportion. Both parking groups use the damping scale of the free driver's
-door-to-door cost including fixed charges. Apply M84 before damping, including paid parking
-in the doubled money comparison. University trips and station rides retain ordinary costs.
+door-to-door cost including fixed charges. Apply the purpose's M84 weight before damping,
+including paid parking in the weighted cost. University trips and station rides retain ordinary costs.
 
 **Access groups.** Scatter stations over nearby cells, ranking by routed walk. Bus-only stops
 enter only through their corridors, appended after stations. An automatic stop covers the route
@@ -361,8 +361,8 @@ and converts charged amounts by origin and income group for mode choice ([Fares 
 **Station pairs.** For M86 take the midpoint of each straight-distance band (18 km for the
 open band), using zone centres for commutes and mean sample distance for outings.
 With T = 25 + 3 × km, use 20 / min(T, 60), multiplied beyond 60 by sqrt(60 / T).
-Regional trips use the unsoftened band scale then soften by car minutes. For school outings
-across zone lines, use undoubled car minutes for this scale. M84 doubles them only for
+Regional trips use the unsoftened band scale then soften by car minutes. For school and airport
+trips across zone lines, use ordinary car minutes for this scale. Apply M84 only for
 the final choice. Transit costs
 −ln(sum of pair weights) / scale. Offset station costs by 60 / scale before exponentiation,
 restoring it afterwards to keep roughly 0 to 129 / scale minutes representable in single
@@ -658,8 +658,8 @@ cluster solved is one, the other zones' bubbles' sums are the last solve's, sent
 a whole solve's: an edit that goes on to a whole solve (an intercity one) solves the cluster whole at once; a city
 edit ends at its local result, and the idle refresh (below) solves the cluster whole 2 minutes later. Every solve
 records which of its zones were coarse (`Solve.coarse`); the zones shown from a coarse solve are `roughZones` (stars
-and goals count them as any other), and the zone in view shown rough while fine is on its way is `refiningZone` (the
-status tag, [ui-demand-views.md](ui-demand-views.md)). The demand cache's key marks each coarse zone's pack.
+and goals count them as any other), and the zone in view shown rough while fine is on its way is `refiningZone`
+([ui-demand-views.md](ui-demand-views.md)). The demand cache's key marks each coarse zone's pack.
 `?lod=fine` opens every zone fine and `?lod=coarse` every zone coarse, and neither changes them after.
 
 **Calculate trips in less detail** (`display.coarseDemand`, [ui-panels.md](ui-panels.md) Performance): every zone
@@ -1026,8 +1026,14 @@ versions where possible, always protecting the current and on-screen versions. A
 version immediately while the cluster still holds its final. Published clusters answer on their new version.
 
 The top bar's faded split and "before your last change" speak only for a zone still being solved (`plan`,
-`demandSolving`); the status tag shows while any solve runs, its step (`demandStep`) the local solve then the whole
-one after an edit, the rounds with the barrier (docs/ui-panels.md "Status and busy tags").
+`demandSolving`). The status tag says "Calculating trips…" through the whole wait, including changes queued behind
+a load or an edit and consecutive calculations of the same network. The same pack and detail check that decides
+whether a final needs another calculation also counts that wait before the final and through any gap before dispatch.
+A market pack already on its way counts even after the player moves on, since opening it can require another
+calculation. The edit note holds the level check until the edit settles. The bar stays through that check and
+any city it reopens, ending on the next tick if nothing follows. The bar and hover use the same time left
+(docs/ui-panels.md "Status and busy tags"). The recorder
+tracks the local and whole stages after an edit and the rounds with the barrier (`demandStep`).
 
 ### The idle refresh
 

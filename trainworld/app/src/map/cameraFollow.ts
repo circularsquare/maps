@@ -29,13 +29,13 @@ const onMoveStart = (e: { originalEvent?: Event }) => {
 };
 
 /** The followed train's place as longitude and latitude, null when it is not drawn. */
-function whereIs(s: Train): [number, number] | null {
+function whereIs(s: Train, time?: number): [number, number] | null {
   const ov = live.overlay, r = ov?.renderer, n = r?.net;
-  if (!r || !n || r.trainsHidden || !display.peek().trains || !trainsDrawn(n, profileLine(s.profile), r.detailedTrains)) return null;
+  if (!ov || !r || !n || r.trainsHidden || !display.peek().trains || !trainsDrawn(n, profileLine(s.profile), r.detailedTrains)) return null;
   const i = r.tripIndex(s.profile, s.dep - r.tripsEpoch);
   if (i < 0) return null;
   // drawn where the guard holds it (T-1965), as the panel and the picking place it
-  const at = tripAt(n, s.profile, s.dep, clock.now(), r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity,
+  const at = tripAt(n, s.profile, s.dep, time ?? clock.pictureTime(ov), r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity,
     // (a band's shift is left out: a followed train's rail stays in the middle)
     r.place, r.tripBays ?? undefined, i * BAY_STRIDE, r.tripLag(i));
   return at ? toLngLat(at.x, at.y) : null;
@@ -45,7 +45,7 @@ function whereIs(s: Train): [number, number] | null {
 const followZoom: CameraUpdateTransformFunction = ({ zoom }) => {
   const map = live.map, s = followed;
   if (!map || !s || (!map.isZooming() && zoom === map.getZoom())) return {};
-  const p = whereIs(s);
+  const p = whereIs(s, clock.frameTime());
   return p ? { center: new LngLat(...p) } : {};
 };
 

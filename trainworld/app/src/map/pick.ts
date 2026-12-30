@@ -73,6 +73,21 @@ export function pointerLocal(ov: Overlay, px: number, py: number): [number, numb
 }
 
 
+// Only synchronous hover readers may give an incomplete answer while the grid builds.
+let hover: "ready" | "pending" | null = null;
+
+export function hoverOnly<T>(fn: () => T): T {
+  const previous = hover;
+  hover ??= "ready";
+  try {
+    return fn();
+  } finally {
+    hover = previous;
+  }
+}
+
+export const cacheableHover = () => hover === "ready";
+
 const grids = new WeakMap<Float32Array, CellLevels>();
 /** the candidate indices of the last `segsNear`, highest first */
 let NEAR = new Int32Array(1024);
@@ -84,12 +99,19 @@ let MARK = new Uint8Array(0);
 /** the widest drawn line of a width array (topSeg's reach), worked out once per array */
 const widest = new WeakMap<Float32Array, number>();
 
+const pickReach = (zoom: number) => (SLOP_PX + 1) * 1.25 * unitPerPxAt(zoom);
+
+export function warmLines(n: NetworkBuffers, zoom: number) {
+  // A level carried over edits while lines were hidden can need rebuilding on first use.
+  if (n.lines.count) grids.get(n.lines.seg)?.for(pickReach(zoom));
+}
+
 /** T-1030: the grids built for the network drawn before an edit, carried over to the one after it
  * (posted as changes to it, `NetPatch`) instead of built again. */
 export function carryGrids(was: NetworkBuffers | null, n: NetworkBuffers, check = false) {
   const patch = was && was.serial === n.patch?.base ? n.patch : null;
   const zoom = live.map?.getZoom();
-  const reach = zoom !== undefined ? (SLOP_PX + 1) * 1.25 * unitPerPxAt(zoom) : undefined;
+  const reach = zoom !== undefined ? pickReach(zoom) : undefined;
   for (const name of ["track", "lines"] as const) timed("net.grids." + name, () => {
     const a = was?.[name], { seg, count } = n[name];
     if (grids.has(seg)) return;
@@ -105,7 +127,7 @@ export function carryGrids(was: NetworkBuffers | null, n: NetworkBuffers, check 
 
 /** Every segment whose box comes within `reach` (local units) of (lx, ly), into NEAR highest index
  * first; their number, or -1 when the caller is to scan them all. */
-function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reach: number): number {
+function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reach: number, network: boolean): number {
   const was = lastNear.get(seg);
   if (was && was.count === count && was.lx === lx && was.ly === ly && was.reach === reach) {
     if (NEAR.length < was.m) NEAR = new Int32Array(was.idx.length);
@@ -115,7 +137,11 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
   let lv = grids.get(seg);
   if (!lv || lv.count !== count) grids.set(seg, (lv = new CellLevels(seg, count)));
   const grid = timed("pick.level", () => lv.for(reach));
-  if (!grid) return -1;
+  if (!grid) {
+    if (!hover || !network || CellLevels.levelFor(reach) < 0) return -1;
+    hover = "pending";
+    return 0;
+  }
   let n = 0;
   const x0 = lx - reach, x1 = lx + reach, y0 = ly - reach, y1 = ly + reach;
   grid.near(lx, ly, reach, (i) => {
@@ -197,7 +223,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     if (line && lane) maxShift += rails * 255 / LANE_ONE;
     const solidMost = thins ? Math.max(LINE_K * lineW + (pe?.extra ?? 0), pe?.lt ?? 0) : 0;
     const reachMax = (Math.max(slop, 0.5 * maxWide * widePx, 0.5 * solidMost) + maxShift + 1) * perPx;
-    nearCount = segsNear(seg, count, lx, ly, reachMax);
+    nearCount = segsNear(seg, count, lx, ly, reachMax, line || net?.track.seg === seg || ov.renderer.buses?.pickSegments === seg);
     if (nearCount >= 0) near = NEAR;
   }
   for (let k = near ? 0 : count - 1, end = near ? nearCount : -1; k !== end; k += near ? 1 : -1) {
@@ -493,7 +519,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
 
   // trains are not drawn zoomed far out (T-205)
   if (trainsShown && !ov.renderer.trainsHidden) {
-    const t = clock.now();
+    const t = clock.pictureTime(ov);
     const r = ov.renderer;
     const trips = r.trips, look = r.place;
     // the selected train is drawn over the others (T-242), so it is tried first

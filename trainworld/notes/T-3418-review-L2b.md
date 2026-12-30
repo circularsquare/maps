@@ -1,0 +1,47 @@
+Simplicity check: the model itself (one `travelTarget`, one settled `travelVersion`, explicit `"noCell"` vs `null`, worker caches cleared via `clearTravel()`) is minimal and sound; the remaining gaps are boundary cases where `DemandQueries.travel` / `travelTime` can return `null` with no path to recover.
+
+### Prior review points
+
+1. **`T-3418-review-L2.md` FIX 1 (vanishing colours/pin during quiet refresh; releveling; null pin reply) — mended only for the scene.**
+   - [travelState.ts:17-28](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelState.ts#L17-L28): `if (reply === "noCell") travelTarget.value = null; else if (!reply || reply instanceof Float64Array) travelPending(hasPicture);` and `if (replies.every(r => r instanceof Float64Array)) return replies; travelPending(hasPicture);`
+   - [demandWorkerTravel.ts:12](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandWorkerTravel.ts#L12): `if (!raw.length) return "noCell";`
+   - [demandQueries.ts:459-466](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandQueries.ts#L459-L466): `travelOpen(city: CityId) { return this.h.packs.isOpen(city) || this.h.levels.releveling.has(city); }`
+   - Normal quiet refresh works because finishing publishes a new `settledDemand` version, advancing `travelVersion`. It fails when a `null` does **not** end in a new `travelVersion`: `travel()` bypasses `this.tracked(...)`, so `staleDone()` ([demandQueries.ts:419-423](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandQueries.ts#L419-L423): `if (!this.staleEmpty && !this.flying) return;`) never bumps `demandAskTurn` after a refused quiet refresh; and a releveling failure ([demandClientPacks.ts:1247](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandClientPacks.ts#L1247)) or pause-deferred `onlyCoarser` refresh ([demandClientPublish.ts:613](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandClientPublish.ts#L613)) also never bumps `demandAskTurn` or `travelVersion`.
+
+2. **`T-3418-review-L2.md` FIX 2 (paused edits leave old times up as if current) — mended for every case.**
+   - [travelState.ts:10-11](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelState.ts#L10-L11): `export const travelVersion = computed(() => networkWorld.value >= 0 && networkWorld.value === finalWorld.value && !demandUpdating.value && !demandHeld.value ? settledDemand.value?.view?.version ?? -1 : undefined);`
+   - [travelTime.ts:172-176](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelTime.ts#L172-L176): `if (version === undefined) { reset(); travelPending(!!hover); return; }`
+   - Held edits invalidate `travelVersion`, block new queries, and mark the map as updating/calculating until resumed (and on resume, `submitNetwork` runs in the next microtask before any stale worker reply can land, cancelling it via `job !== current` / `turn !== wanted`).
+
+3. **`t3418b-...-neon.md` Finding 1 (no-station / bare-only games stuck on Calculating) — mended only for the scene.**
+   - [travelState.ts:10-11](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelState.ts#L10-L11): `? settledDemand.value?.view?.version ?? -1 : undefined`
+   - Works in a fresh game with bare packs (`isBare(city) === true`).
+   - Fails **after deleting all lines**: previously solved cities remain in `this.opened` while `sweep()` ([demandClientPublish.ts:403](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandClientPublish.ts#L403)) already closed their bare copies, so `isOpen(city)` is `true` and `isBare(city)` is `false` ([demandClientPacks.ts:462-469](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandClientPacks.ts#L462-L469)). With `travelVersion === -1`, `pool.travel` sends `bare: false, version: -1`; `splitRoute` ([demandQueries.ts:319-321](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandQueries.ts#L319-L321): `if (!plan) return { to: [], need: [] };`) and [demandWorkerQuery.ts:251](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandWorkerQuery.ts#L251) (`const api = msg.bare ? bare.get(msg.city)?.a : sameNet && cl ? a : undefined;`) both return `null`, leaving the map on `"Calculating travel times"` for good (both for a pin in that city and when that city is visible alongside a bare pin city).
+
+4. **`t3418b-...-neon.md` Finding 2 (`null` pin reply leaves stale raster/hover/`current`) — mended for every case.**
+   - [travelTime.ts:100-104](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelTime.ts#L100-L104) + [travelState.ts:17-22](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelState.ts#L17-L22): `"noCell"` sets `travelTarget.value = null`, triggering `clear()` ([travelTime.ts:155-157](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelTime.ts#L155-L157)); `null` keeps the pin and marks the shown picture as `"travel.updating"` (or `"travel.calculating"`).
+
+5. **`t3418b-...-neon.md` Finding 3 (`water_over_shade` loses `travelOpen` subscription / `restyle`) — mended for every case.**
+   - [main.ts:705-708](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/main.ts#L705-L708): `effect(() => { travelOpen.value; setHillshade(map, display.value.hillshade); });`
+   - [basemap.ts:403](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/basemap.ts#L403) & [basemap.ts:522-527](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/basemap.ts#L522-L527): `visibility: showWater(display.peek().hillshade) ? "visible" : "none"` and `showWater(shade) { return shade || travelOpen.peek(); }`.
+
+---
+
+### Can it stay on Updating / Calculating for good, or loop?
+
+- **A city that never answers — YES, stuck for good:**
+  1. Clicking a pin in an active, shown city whose pack is not open (`!pool.travelOpen(city)`, e.g. zoomed out or broken): `placeTravelPin` ([travelTime.ts:29](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelTime.ts#L29)) accepts it, nothing fetches the pack, `demandQueries.ts:462` returns `null`, and `travelPin` holds `"Calculating travel times"` forever.
+  2. Any city open in `this.opened` (`isOpen` true, `isBare` false) that is not in the settled solve's `cities`/`plan.cities` — e.g. a prefetched zone ([demandClientPacks.ts:456-457](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandClientPacks.ts#L456-L457)) or a city after deleting all lines — returns `null` from `splitRoute` / `demandWorkerQuery.ts:251`, and `travelParts` ([travelState.ts:25-26](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelState.ts#L25-L26)) rejects the whole view forever.
+  3. A refused quiet refresh or failed/paused releveling leaves `travelStatus` stuck because `travel()` is not `tracked()` for `staleDone()` and releveling failure never bumps `demandAskTurn`.
+- **No trips — YES, after deleting all lines** (same non-bare `this.opened` + `version === -1` path above). A fresh game with no lines works once the bare pack is open.
+- **A load in between — NO:** `gameStamp` / `mapBlank` closes the mode and runs `clear()` ([travelTime.ts:150-157](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelTime.ts#L150-L157)), and in-flight queries exit on `job !== current` / `turn !== wanted`.
+- **Trips switched off — NO:** `tripsOff.value` closes the mode and runs `clear()` ([travelTime.ts:151-157](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/map/travelTime.ts#L151-L157)).
+- **Paused for a long time — Mostly NO, one edge:** with an edit held while paused, staying on `"Updating"` / `"Calculating"` until unpaused is required by the rule. Without edits, no refresh runs while paused; the only edge is if an `onlyCoarser` releveling finishes after pausing ([demandClientPublish.ts:613](file:///C:/Users/anita/projects/maps/.tw-trees/t3418b/trainworld/app/src/workers/demandClientPublish.ts#L613)), which stays on `"Updating"` / `"Calculating"` until unpaused.
+- **Asking in a loop — NO:** `ask()`'s `while (turn === wanted)` only decrements `res` or returns, `run()`'s `while (current)` stops when `turn === wanted`, and no effect subscribes to `travelStatus`.
+
+### Fixes needed
+1. **Unanswerable open cities (deleted-all-lines `version === -1` and prefetched/unsolved `opened` cities):** allow direct-walk answers from `cities.get(msg.city)` when `version === -1` (or when `city` has no `cl` in the settled solve), instead of returning `null` from `splitRoute` / `demandWorkerQuery.ts:251`.
+2. **Pin in an unopened/broken city:** do not leave `placeTravelPin` stuck on `"Calculating travel times"` when `!pool.travelOpen(city)` (either reject/ignore unopened cities or trigger opening and clear/inform if unreachable).
+3. **Retry on transient `null` without a `travelVersion` change:** route `DemandQueries.travel` through `tracked()` (or mark `staleEmpty` on `stale` replies) so `staleDone()` bumps `demandAskTurn`, and bump `demandAskTurn` when `releveling` clears without starting a new solve.
+
+VERDICT: FIX 3

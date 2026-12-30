@@ -15,6 +15,8 @@ import { edit, linesByNum, say, stationsByNum } from "./world";
 import { clickWorld } from "../map/clickMap";
 import { edgeOf } from "./worldDiff";
 import { leaveAtConfirm } from "./blueprintPick";
+import { trackBuilt } from "./trackShare";
+export { trackBuilt };
 
 /** `bus`: a bus line by its number, route and line together; `building` a station building by its id (T-2218). */
 export type Removable = { kind: "track"; edge: number } | { kind: "station"; node: number } | { kind: "flyover"; node: number } | { kind: "bus"; line: number } | { kind: "building"; id: number };
@@ -28,12 +30,6 @@ export function isBigDelete(lengthM: number): boolean {
   if (!w || lengthM <= 0) return false;
   const total = w.edges.reduce((s, e) => s + e.lengthM, 0);
   return lengthM > Math.max(BIG_DELETE_FLOOR_M, Math.min(BIG_DELETE_M, total * BIG_DELETE_SHARE));
-}
-
-/** T-4085, T-5430: whether track `slot` of piece `e` (any slot: the piece) is constructed: a track added to constructed
- * track stays blueprint until Construct (`plannedSlots`). */
-export function trackBuilt(e: { built: boolean; plannedSlots?: number[] }, slot?: number): boolean {
-  return e.built && !(slot !== undefined && e.plannedSlots?.includes(slot));
 }
 
 /** Whether piece `e` has track for Construct to build: a blueprint piece, or constructed track with tracks added to it. */

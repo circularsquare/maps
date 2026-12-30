@@ -1,5 +1,21 @@
 # T-7911 plan: click the platforms a line turns back on
 
+**Track lead, 12-29 night: `alone_crossovers` stays (second review of landing 6, last paragraph).** Automatic crossovers off. A crossover accepted for a platform stays the game's own: built on leaving Edit stops, gone when no line needs it.
+- The player saw a price and accepted it. Built on leaving, the platform works at once on built track. Waiting for Construct, the line would go on without the platform just picked.
+- One offer can hold a crossover the line's own round trip needs and one that only the new platform needs (`offer_way_to_platform`). They must be built together.
+- Taken off again before leaving, a platform would leave a planned crossover nobody asked for by itself.
+- No task. Reopen if this function has another fault after the three points of that review: then one rule for every accepted crossover, those in the middle of a run too, never for these alone.
+
+
+**Track lead, 12-29 evening: landing 6's red test (`t7227_one_drawn_leg_gets_its_x`).** Keep the test's track as it is and keep its expected 2 legs. Don't draw a crossover at West. The game should lay one there, by D1's last part ("or one saves over 20 s").
+- Run on master in the same scene, 4 km with one leg drawn near East (`artifacts/trainworld/scratch/track-lead/e239.mjs`, `e240.mjs`): over the drawn leg alone, both ways on one track, the round trip is 842 s and a train can come every 650 s. With a crossover at West it is 656 s. At plain stations master lays that crossover as the line is drawn. At Terminals, with the drawn leg, master's line starts at 842 to 849 s, its pairs are laid all the same, and it goes to 656 s and 135 s at Construct. Without the pairs, landing 6 would leave such a line on one track for good.
+- So: find why the 20 s half of D1 lays nothing at a Terminal here, and fix that. Not known to me: I read the code and didn't find it. With the crossover at West laid, the line has a track each way and East's second platform needs its second leg, so 2 legs come by themselves. The second platform's ways then have 1 crossover in place of 0: that changed result is approved.
+- The same crossover at West was drawn into `terminal_bought_over_a_drawn_leg_makes_its_junctions_real` and `t7227_undo_auto_x_keeps_other_blueprint_node`. Take both out again: they hid the same thing. If one then fails for another reason, stop with what it expected and got.
+- Add to the red test: before Construct, the line's round trip at Terminals is at most `XO_TIE_S` longer than the same line's at plain stations.
+- **Automatic crossovers off, three drawn Xs filling the 450 m, a platform refused:** accepted. The player chose to lay their own, nothing breaks, and the click says why.
+- **D1's crossover beside the platform comes off when one on the double serves the line too, at most 20 s slower:** right, it is what this plan asks.
+- Seven crossovers on four plain tracks, six at one end: a picture of that end goes in the report, for me to look at before Anita does.
+
 **Call made mid-build, 12-28 14:27 (orchestrator, to t7911):** Review: FIX 1, 2, 3, all small: C:\Users\anita\projects\maps\artifacts\trainworld\review\t7911-T-7911-code-written-20261228142521562663-opus.md. Do all three (delete EndTurn::spreads and its comment; ui-map.md lines 763 to 778 describe the new model; the old fixture in clockPatchLines.test.ts near 390 gets places). Then finish: agent_cargo.py test --full, typecheck, gates, and the one game run with the picture the plan asks for, two lines at a 6 platform Terminal, with trains standing at their platforms. Your hosted game picks up your latest code with play.mjs reload if your tree has T-8178 (it came to master at 14:10); if it doesn't, hand back and I open a fresh one. Report with the picture's full path and Fate: left: landings 2 to 6.
 
 Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28; nothing was run. [R] = read in the code, [I] = inferred, so check it first. Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. T-8157 is read as built in `.tw-trees/t8157`. It hasn't landed; landing 2 needs it first (`Run::stands`, `rail_line`, `station_rows`).
@@ -13,7 +29,7 @@ Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28
 - **60 s, two side by side at a Terminal, one elsewhere:** as designed. **Nothing with Exact stops:** agreed. The player sets each stop there and clicks the second platform.
 
 ## Calls by the track lead, 12-29, on landing 4 (868a49351)
-- **Between its ends a normal line keeps the plain stop marker**, as built. Choosing a platform there takes Exact stops; platforms already picked stay. Circles everywhere would let one ordinary click make a stop one way. Counted
+- (True for landing 4 only: T-8169 adds circles there, 12-29 night.) **Between its ends a normal line keeps the plain stop marker**, as built. Choosing a platform there takes Exact stops; platforms already picked stay. Circles everywhere would let one ordinary click make a stop one way. Counted
   on 36 players' saves (`e218.mjs` in the lead's scratch folder): of 690 normal lines one has a platform picked partway along, 2 stops of the 485 where the station had another platform to choose.
 - **7 crossovers for four platforms, until landing 6:** fine, since 4 isn't published without 6.
 - **Taking a platform off is refused with automatic crossovers off: fine until landing 6, not after it.** R93 says a click on a lit platform takes it off. So landing 6 asks the same question when a platform is added: could the line

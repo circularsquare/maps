@@ -158,7 +158,7 @@ export function significance(s: Strokes, speed: Float32Array | null, sig: Float3
   const n = s.count, seg = s.seg;
   const { band, places } = s, stack: number[] = [];
   for (let k = 0; a < end; k++) {
-    if ((k & 255) === 255 && performance.now() > deadline) return a;
+    if ((k & 7) === 7 && performance.now() > deadline) return a;
     let b = a + 1;
     for (; b < n && b - a < MAX_RUN; b++) {
       if (runBreak(s, b, a)) break;

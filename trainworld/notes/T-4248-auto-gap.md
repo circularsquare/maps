@@ -1,5 +1,8 @@
 # T-4248 — Automatically laying the two stations
 
+**12-29 evening: the gap is always at 180 (Anita).** So nothing looks for a place: a piece drawn over 180 is cut there, with an end and a station on each side. Two notes below no longer hold: finding an empty interval, and never placing the pair at 180. The walk over 180 comes first (T-8265). With the rail ends close together the centres are about one platform apart, so 200 m platforms fit the 300 m walk with room to spare. Count it again before planning.
+
+
 **Simplicity first.** Make the drawing tool leave two ordinary track ends with ordinary stations. The walk is the connection. Store no pair, special joint or permanent relationship between them. Nothing needs repairing after a later edit.
 
 I read `trainworld/notes/T-4248-plan-2.md:1–97`, `trainworld/notes/T-4248-ring.md:72–92`, `trainworld/notes/T-4248-walk-gap.md:1–73`, the text guide and source at `origin/claude/t-4248-l3` (`f692d0316`). Read only. No build or tests.

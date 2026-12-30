@@ -10,7 +10,7 @@ import { joins, specOf } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
-import { edgeOff, hidden, nodeOff } from "./visibility";
+import { edgeOff, hidden, nodeOff, slotHidden } from "./visibility";
 import { world } from "../game/world";
 import { type RouteTrackPick } from "../workers/protocol";
 import { kAtY, toLocal, samePosition } from "./geo";
@@ -37,7 +37,9 @@ export function railReach(rnd: NetworkRenderer, minPx = TRACK_EDGE_PX, e?: Track
 }
 
 export function railAt(rnd: NetworkRenderer, pts: Float32Array, e: TrackEdge, x: number, y: number, perPx: number) {
+  if (edgeOff(e)) return null;
   const r = railHit(pts, e, x, y, perPx, rnd.laneOffPx);
+  if (r && !r.same && slotHidden(e, r.slot)) return null;
   return r && r.px <= railHitPx(TRACK_EDGE_PX, railHalf(rnd, e, r.same ? undefined : r.slot)) ? r : null;
 }
 

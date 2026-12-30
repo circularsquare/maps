@@ -97,7 +97,9 @@ T-2216). Check market ferry tags separately.
   spaces and surveys of free workplace parking. Check local cordons such as Stockholm and Singapore
   against coverage. Price slope and free share are the sensitive assumptions.
 - **M84.** Check school modes in NHTS or England's NTS. Independent pupils and school buses reduce
-  parental driving, as does low car ownership (T-3624).
+  parental driving, as does low car ownership (T-3624). Compare airport train shares with passenger
+  surveys that exclude transfers (T-4244, T-8271). Check airports without a direct train too, since
+  people can walk to nearby stations. Station counts alone can include staff.
 
 ### Access and station choice
 

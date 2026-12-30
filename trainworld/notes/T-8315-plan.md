@@ -1,14 +1,19 @@
 # T-8315 — Random rider portrait
 
+**Call made mid-build, 12-29 17:46 (orchestrator, answering t8315's question 1):** Don't wait: the queue won't clear soon. Leave the queue, finish typecheck, nearest tests and gates, and report with 'Left: the two pictures', Fate: done otherwise. Our look agent takes the pictures and tells you what is off. Question: "T-8315 hosted game :6123 still waiting at place 6 for 3 cores after repeated timeouts. Brief says --min 2 and close page but only play do/reload/status allowed. Should I wait for hosted queue or report left for pictures? I prefer waiting if the queue will clear soon."
+
+**Call made mid-build, 12-29 18:01 (orchestrator, to t8315):** The review passes but for one point (artifacts/trainworld/review/t8315-T-8315-final-20261229175027729067-neon.md in the main checkout): when the dock is hidden as a new rider is drawn (UI hidden, or the cities bar on a narrow screen), the measured width is 0, the portrait is drawn at size 0 and stays blank until the next rider. Fix it at the cause: don't measure the element; take the size from the one constant the CSS uses times the pixel ratio, or draw at the larger of the two known sizes, whichever is fewer lines. No game run: our look agent takes the pictures. Typecheck, nearest test, gates, report.
+
+## Calls after the check (12-29, these win over the text below)
+
+- `faces.ts` moved with T-5266: line numbers below are old, go by names. `SPRITE` is 84 with `FACE_Y` 55, and `sprite(look, c)` already takes a canvas second: the size becomes its third argument, `size = SPRITE`, and the panel renders a canvas with a ref, the way `AchievementsView.tsx` does.
+- Pass the bought hats to `pickLook` (`moneyState.peek()?.bought`), so a hat a player bought shows here too.
+- The box shows for riders of every vehicle, buses, ferries and cable cars too: take the boarding stop's country the same way for a bus stop as for a station.
+- Tests: typecheck, the nearest TS tests, gates; one game look on a phone-wide panel with a hatted rider and long station names, one picture light and one dark. No sweep of languages.
+
 ## Simplest model
 
 Store one `Look` alongside the sampled rider. The rider already has exactly the lifetime the portrait needs. No separate state, identity key, cache or synchronization effect. `trainworld/app/src/ui/inspector/OneRider.tsx:23–27,41–54,63–75,91–95`
-
-## Production files
-
-- `trainworld/app/src/ui/inspector/OneRider.tsx`
-- `trainworld/app/src/ui/style.css`
-- `trainworld/app/src/map/faces.ts`
 
 ## Build
 
@@ -40,6 +45,8 @@ Update `trainworld/docs/ui-inspectors.md:792–802` with portrait lifetime and F
 
 `trainworld/docs/changelog-style.md:8–13,20–22`
 
-Read-only review. No files changed or tests run.
+## Production files
 
-VERDICT: PASS
+- `trainworld/app/src/ui/inspector/OneRider.tsx`
+- `trainworld/app/src/ui/style.css`
+- `trainworld/app/src/map/faces.ts`

@@ -1,11 +1,12 @@
 // T-6069: Direction view chevron look (headings from toLocal points, two-way, set bit) and peer clearance isolation.
 import { HOME_ANCHOR, toLocal } from "./geo";
-import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, OneWayChevrons, sampleOneWayTracks, stopGridFlat, trainChevrons, type OneWayTrack } from "./oneWayMarks";
+import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, OneWayChevrons, oneWayTrackChevrons, oneWayTrackRuns, sampleOneWayTracks, stopGridFlat, trainChevrons, type OneWayTrack } from "./oneWayMarks";
 import { joinStrokes } from "./lineAhead";
 import { placeAt, placeScale } from "./linePlace";
 import type { LocalCamera } from "./gl";
 import { lineRampPx } from "./strokeWidth";
-import type { LineStrokes } from "./networkTypes";
+import { F_BLUEPRINT, F_OFF, type LineStrokes } from "./networkTypes";
+import { hidden } from "./visibility";
 import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
 
@@ -130,6 +131,40 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
     };
     return { gl, got, read, uniforms };
   };
+
+  {
+    const { gl, got, read, uniforms } = standIn(), arrows = new OneWayChevrons();
+    arrows.init(gl);
+    const saved = hidden.blueprints;
+    try {
+      for (const off of [true, false]) {
+        hidden.blueprints = off;
+        for (const length of [1, 500]) {
+          const b = new StrokeBuilder();
+          b.add([0, 0, 0, length, 0, 0], 0, 0, F_BLUEPRINT | F_OFF);
+          const strokes = b.build(), marks: number[] = [];
+          oneWayTrackChevrons(strokes, 1, [], marks);
+          const next = marks.length / CHEVRON_STRIDE;
+          oneWayTrackRuns([{ a: 0, b: 1, way: 1, strokes }], [], marks);
+          arrows.setNetwork(Float32Array.from(marks));
+          arrows.draw({} as LocalCamera, [800, 600], 16, 1, {
+            wLine: 5, band: 0, places: {}, mPx: 1, sel: -1,
+            track: { bpRgb: [], darken: 0, apartPx: 0, paint: {
+              mode: 0, reachOffsets: [], levelColours: new Float32Array(), headingColours: new Float32Array(),
+              casingRgb: [], profitTex: null, profitN: 0, trackRgb: [], bpOffRail: [], bpOffFade: [], levelHide: 0,
+            } },
+          });
+          assert(uniforms.get("u_no_bp") === Number(off), "track arrows follow blueprint visibility");
+          assert(next > 0 && next < arrows.size, "both preview and edited track have arrows");
+          assert(read("a_band", 0)[3] === -2 && read("a_more", 0)[0] === -1, "preview keeps its negative edge id");
+          assert(read("a_band", next)[3] === -3 && read("a_more", next)[0] === 0, "switched-off blueprint keeps edge zero");
+          assert(got.source.includes("u_no_bp && bp && a_more.x >= 0.0"), "only the preview escapes blueprint culling");
+        }
+      }
+    } finally {
+      hidden.blueprints = saved;
+    }
+  }
 
   const points = 25, turn = (2 * Math.PI) / points;
   for (const size of [1, 2]) for (const reverse of [false, true]) {

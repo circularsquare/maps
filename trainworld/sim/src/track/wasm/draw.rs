@@ -632,7 +632,7 @@ impl TrackApi {
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
         let k = TrackKind::from_u8(kind).unwrap_or_default();
         let r_min = route_min_radius(k, tracks, self.route_pitch);
-        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, design_radius(k.spec().v_cap_kmh).max(r_min), Lv::of_levels(level)).tight() }
+        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, k.lay_radius(design_radius(k.spec().v_cap_kmh)).max(r_min), Lv::of_levels(level)).tight() }
     }
 
     /// T-3129: a road's line (lon, lat pairs) as rail track: `trace_kind` for the regular or high-speed

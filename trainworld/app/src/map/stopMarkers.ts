@@ -38,6 +38,7 @@ import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { CHEV_PX_PER_UNIT, headingChevron, setTurnSign } from "./trackTagRows";
 import { slotLines } from "./trackStrokes";
+import { edgeOff, hidden, slotHidden } from "./visibility";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
@@ -736,9 +737,9 @@ export class StopMarkers {
     }
   }
 
-  private tint(id: string, node?: TrackNode, edge?: TrackEdge, slot?: number): string {
-    if (this.stations.get(id)?.built === false) return " blueprint";
-    return slot !== undefined && (!node?.slots?.includes(slot) || !edge || !trackBuilt(edge, slot)) ? " blueprint" : "";
+  private planned(id: string, node?: TrackNode, edge?: TrackEdge, slot?: number): boolean {
+    return this.stations.get(id)?.built === false ||
+      (slot !== undefined && (!node?.slots?.includes(slot) || !edge || !trackBuilt(edge, slot)));
   }
 
   private stationEdge(node?: TrackNode) {
@@ -863,7 +864,7 @@ export class StopMarkers {
       let m = this.marks.get(id);
       let on = false, x = 0, y = 0;
       // a station with no track gets no marker; its tier stays, for the click on the station as drawn (`isRefused`)
-      if (i !== undefined && tier !== "noTrack") {
+      if (i !== undefined && tier !== "noTrack" && !this.overlay.renderer.stationHidden(i)) {
         // the platform's middle, as the station is drawn
         const mx = n.stationShape?.[i * 4] ?? 0, my = n.stationShape?.[i * 4 + 1] ?? 0;
         [x, y] = this.overlay.toScreen(n.stations[i * 3] + mx, n.stations[i * 3 + 1] + my);
@@ -886,8 +887,10 @@ export class StopMarkers {
           const p = plats.find((q) => q.side === item.side && q.place === item.place)!;
           const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
           if (heading === null) continue;
+          const planned = this.planned(id, node, edge, places?.get(p.place));
+          if (planned && hidden.blueprints) continue;
           circleItems.push(item);
-          circleMeta.set(item.key, { id, p, heading, tier, tint: this.tint(id, node, edge, places?.get(p.place)) });
+          circleMeta.set(item.key, { id, p, heading, tier, tint: planned ? " blueprint" : "" });
         }
         if (m?.shown) {
           m.el.style.display = "none";
@@ -912,7 +915,7 @@ export class StopMarkers {
       }
       const stop = isStop(tier);
       const label = stop && this.exact ? stationLabels?.get(id) : undefined;
-      const cls = "stop-mark " + (stop ? "on" : NO_CLICK_TIERS.has(tier) ? "cut" : tier) + this.tint(id)
+      const cls = "stop-mark " + (stop ? "on" : NO_CLICK_TIERS.has(tier) ? "cut" : tier) + (this.planned(id) ? " blueprint" : "")
         + (this.exact ? " tinted" : "") + (label ? " numbered" : "") + (lit.has(id) ? " hot" : "");
       if (m.cls !== cls) {
         m.cls = cls;
@@ -1034,7 +1037,7 @@ export class StopMarkers {
       if (dragging && !dragging.target) {
         [m.x, m.y] = [dragging.px, dragging.py];
         on = true;
-      } else if (e && pts && pts.length >= 6) {
+      } else if (e && pts && pts.length >= 6 && !edgeOff(e) && !slotHidden(e, show.slot)) {
         if (m.src !== pts || m.edge !== e || m.at !== show.at || dragging) {
           const line = e.tracks >= 2 ? slotLines(pts, e)[show.slot] ?? pts : pts;
           [m.src, m.edge, m.at, m.pos] = [pts, e, show.at, pointAlong(line, show.at)];

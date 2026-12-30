@@ -3,14 +3,18 @@
 // under it, and at the right a ring in the achievement's colour filling from zero toward the next tier
 // with the figure in the middle. Then the firsts, a gold medal or an empty place each, the day at the right.
 
-import { shownDemandFigures, FIRSTS, short, TIERED, tierKey, tierText, when, type Tiered } from "../../game/achievements";
+import { earned, STEPS, shownDemandFigures, FIRSTS, short, TIERED, tierKey, tierText, when, type Tiered } from "../../game/achievements";
+import { awards, hats, points, type Hat } from "../../game/shop";
+import { postShop } from "../../workers/clockClient";
+import { sprite, type Hair } from "../../map/faces";
+import { tipPoints } from "../tip";
 import { dayOf } from "../../game/format";
-import { t as tr } from "../../i18n";
+import { t as tr, tNumber } from "../../i18n";
 import { moneyState } from "../../game/money";
 import type { Achieved } from "../../workers/saveFile";
 import { Medal, METALS } from "../Achievements";
 import { loadAchievementCounts, shareOfPlayers } from "../../game/achievementCounts";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 import { Icon } from "../widgets";
 import "../achievements.css";
 
@@ -27,7 +31,7 @@ function figureOf(id: Tiered["id"]): { v: number; of?: string } | null {
 /** A hover with how many players have the step, once the server has said (T-3038). */
 function withShare(tip: string, key: string): string {
   const s = shareOfPlayers(key);
-  return s ? (tip ? tip + "\n" : "") + tr("achievementsView.players", { share: s }) : tip;
+  return [tip, tipPoints(awards.get(key)!), s && tr("achievementsView.players", { share: s })].filter(Boolean).join("\n");
 }
 
 /** The ring: `p` of the way round from the top, clockwise. */
@@ -69,19 +73,85 @@ function TierRow({ t, got }: { t: Tiered; got: Record<string, Achieved> }) {
   );
 }
 
+const hatNames = {
+  cat: () => tr("shop.cat"), flower: () => tr("shop.flower"), bunny: () => tr("shop.bunny"),
+  conductor: () => tr("shop.conductor"), cowboy: () => tr("shop.cowboy"), frog: () => tr("shop.frog"),
+  wizard: () => tr("shop.wizard"), crown: () => tr("shop.crown"),
+};
+
+function Points({ n }: { n: number }) {
+  return <span class="num ach-points" role="img" aria-label={tr("shop.points", { n })}>{tNumber(n)} <Icon.star /></span>;
+}
+
+function Picture({ id, hair = "", tint = 0, skin = -1 }: { id: Hat; hair?: Hair; tint?: number; skin?: number }) {
+  // Privacy browsers can add noise when a canvas is read back as an image.
+  const draw = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (canvas) sprite({ mood: "happy", expr: "", acc: id, child: false, hair, tint, skin }, canvas);
+  }, [id, hair, tint, skin]);
+  return <canvas ref={draw} aria-hidden="true" />;
+}
+
+function Shop({ bought, unspent }: { bought: Set<string>; unspent: number }) {
+  const [preview, setPreview] = useState<Hat>("cat");
+  return (
+    <>
+      <div class="shop-preview" data-tip={tr("shop.preview")}>
+        <Picture id={preview} hair="long" tint={1} skin={4} />
+        <Picture id={preview} />
+        <Picture id={preview} hair="short" skin={1} />
+      </div>
+      <div class="shop-balance" data-tip={tr("shop.unspentTip")}>{tr("shop.unspent")} <b><Points n={unspent} /></b></div>
+      {hats.map(({ id, price }) => {
+        const owned = bought.has(id), short = !owned && unspent < price;
+        return (
+          <div class="shop-item" key={id}>
+            <button class="btn text shop-pic" aria-pressed={preview === id} data-tip={tr("shop.preview")} onClick={() => setPreview(id)}>
+              <Picture id={id} />{hatNames[id]()}
+            </button>
+            <span class="muted"><Points n={price} /></span>
+            <span data-tip={owned ? tr("shop.returnTip") : short ? tr("shop.short") : undefined}>
+              <button class="btn mini" disabled={short} onClick={(e) => {
+                // The worker can flip Buy to Return between the clicks of a double click.
+                if (e.detail > 1) return;
+                postShop(owned ? "return" : "buy", id);
+              }}>
+                {tr(owned ? "shop.return" : "shop.buy")}
+              </button>
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function AchievementsView() {
   useEffect(loadAchievementCounts, []);
-  const got = moneyState.value?.achievements ?? {};
+  const [open, setOpen] = useState(false);
+  const m = moneyState.value, got = m?.achievements ?? {};
+  const bought = new Set(m?.bought);
+  const { total, unspent } = points(m, bought);
   // T-4705: the hidden firsts not yet earned are listed only on request
   const [all, setAll] = useState(false);
   const unearned = FIRSTS.filter((f) => !got[f.id] && (all || !f.hidden));
   const label = tr(all ? "achievementsView.showFewer" : "achievementsView.showAll");
   return (
     <>
-      <div class="title">
+      <div class="title ach-title">
         <span class="ach-mark"><Icon.medal /></span>
         <span class="name">{tr("achievementsView.title")}</span>
       </div>
+      {m && (m.mode === "sandbox" ? <p class="muted">{tr("achievementsView.sandbox")}</p> : <section class="ach-shop">
+        <div class="shop-totals">
+          <span class="num" data-tip={tr("achievements.title")}><Icon.medal />{earned.value}/{STEPS.value}</span>
+          <div class="shop-actions">
+            <span data-tip={tr("shop.totalTip")}>{tr("shop.total")} <b><Points n={total} /></b></span>
+            <button class={"btn icon" + (open ? " on" : "")} aria-label={tr("shop.title")} data-tip={tr("shop.title")}
+              aria-expanded={open} onClick={() => setOpen(!open)}><Icon.shop /></button>
+          </div>
+        </div>
+        {open && <Shop bought={bought} unspent={unspent} />}
+      </section>)}
       <ul class="rows ach-tiers">
         {TIERED.map((t) => <TierRow t={t} got={got} />)}
       </ul>

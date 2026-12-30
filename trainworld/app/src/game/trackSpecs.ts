@@ -22,7 +22,7 @@ export const TRACK_SPECS = {
   rubberTyred: { id: 6, name: "rubberTyred", family: 4, joinGroup: 3, lowestLevel: -30, vCapKmh: 80, minRadius: 25,
     priceScale: 1, levelMult: [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], terrain: 1, water: 1, upkeep: 1, upkeepCut: 200,
     platform: [40, 200], quoteRows: [11, 14], grade: 0.13333333333333333, stationM: [75, 90, 125] },
-  cable: { id: 7, name: "cable", family: 5, joinGroup: 4, lowestLevel: 1, vCapKmh: 21.6, minRadius: 12,
+  cable: { id: 7, name: "cable", family: 5, joinGroup: 4, lowestLevel: 1, vCapKmh: 21.6, minRadius: 2.5,
     priceScale: 1, levelMult: [0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333, 0.13333333333333333], terrain: 0, water: 0, upkeep: 0.2, upkeepCut: 0,
     platform: [20, 20], quoteRows: [12, 15], grade: 0.4, stationM: [null, 10, null] },
   maglev: { id: 8, name: "maglev", family: 6, joinGroup: 5, lowestLevel: -30, vCapKmh: 600, minRadius: 100,
@@ -92,6 +92,7 @@ export const HAND_STATION_REACH_M = 120;
 export const HAND_TRY_STOP_M = 75;
 export const HAND_TRY_START_M = 250;
 export const HAND_TRY_STATION_M = 145;
+export const CABLE_ROUND = { straightM: 5, radiusM: 2 } as const;
 export const PLATFORM_M = 200;
 export const STOP_SPACING = { km: [1.0, 5.0, 20.0], mi: [0.5, 3.0, 12.0] } as const;
 export const BUS_FIGURES = {

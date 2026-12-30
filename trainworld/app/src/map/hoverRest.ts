@@ -21,7 +21,7 @@ import { markAt } from "./gradeMarks";
 import { TAG_OFFSET_PX } from "./labelLayout";
 import { live } from "./live";
 import type { Overlay } from "./overlay";
-import { hoverPick, linesAt, SLOP_PX } from "./pick";
+import { hoverOnly, hoverPick, linesAt, SLOP_PX } from "./pick";
 import { lineBullet } from "./trackTagRows";
 import { sortByLine } from "../game/placeLineOrder";
 
@@ -109,7 +109,7 @@ export function startRestList(map: MlMap, ov: Overlay, bubbleSelect: (x: number,
     return out;
   };
 
-  const rest = (px: number, py: number) => {
+  const rest = (px: number, py: number) => hoverOnly(() => {
     if (tool.peek() !== "select" || ask.peek() || live.nodeDrag?.dragging) return;
     const entries = entriesAt(px, py);
     if (!entries.length) return;
@@ -137,7 +137,7 @@ export function startRestList(map: MlMap, ov: Overlay, bubbleSelect: (x: number,
     restAt = [px, py];
     restKey = networkKey(world.peek()!);
     box = { l: px + TAG_OFFSET_PX, t: py + TAG_OFFSET_PX, r: Math.max(right, px + TAG_OFFSET_PX + el.offsetWidth), b: top + el.offsetHeight };
-  };
+  });
 
   container.addEventListener("mousemove", (e) => {
     const r = container.getBoundingClientRect();

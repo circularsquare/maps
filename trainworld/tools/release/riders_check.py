@@ -33,12 +33,14 @@ def pick_saves(old, new, extras, limit):
     countries = {reg[z]["country"] for z in freeze.changed_zones(old, new)
                  for reg in (before, after) if z in reg and reg[z].get("country")}
     starts = {p.stem: p for p in sorted((old / "packs/real").glob("*.save"))}
-    eligible = [z for z in starts if before[z].get("country") in countries]
+    import realauto
+    networks = {z: before.get(z) or realauto.entry(z) for z in starts}
+    eligible = [z for z in starts if networks[z].get("country") in countries]
     eligible.sort(key=lambda z: -starts[z].stat().st_size)
 
     def real(z):
         # The bench reserves its own names.
-        return Save(f"real-{z}", starts[z], f"{before[z]['name']} (real start)")
+        return Save(f"real-{z}", starts[z], f"{networks[z]['name']} (real start)")
 
     candidates = [real(z) for z in eligible]
     selected = candidates[:limit]

@@ -87,6 +87,13 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 10));
   CellLevels.after(lv, () => box, 0);
 }
 
+// docs/architecture.md "Drawing and picking"
+{
+  const max = CELL_SIDES[CELL_SIDES.length - 1] / 2;
+  assert(CellLevels.levelFor(max) >= 0 && CellLevels.levelFor(max + 1) < 0, "only supported reaches can wait");
+  assert(CellLevels.levelFor(-1) < 0 && CellLevels.levelFor(NaN) < 0, "invalid reaches never wait");
+}
+
 // 3. CellLevels.after queues all levels (nearest reach first, coarsest first without reach) and finishes them all.
 {
   const a = CellLevels.after(undefined, () => box, count, CELL_SIDES[1] / 2);
@@ -169,6 +176,29 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 10));
     assert(g instanceof CellIndex && g.side === CELL_SIDES[L], `carried set built pending level ${L}`);
   }
   CellLevels.after(next, () => box, 0);
+}
+
+// docs/architecture.md "App, map and basemap" - snap grids must answer even before the next slice.
+{
+  const lv = new CellLevels(box, count, true);
+  const [small, medium, large] = CELL_SIDES.map((side) => side / 2);
+  const first = lv.for(small);
+  assert(first instanceof CellIndex && first.side === CELL_SIDES[0], "first snap builds immediately");
+  const fallback = lv.for(medium);
+  assert(fallback === first, "snap uses the built neighbour");
+  const whole = CellIndex.whole(box, count, CELL_SIDES[1]);
+  assert(same(hitsFrom(fallback, box, 256, 256, medium), hitsFrom(whole, box, 256, 256, medium)), "same snap matches");
+  const far = lv.for(large);
+  assert(far instanceof CellIndex && far.side === CELL_SIDES[2], "two steps finer cannot answer a snap");
+  const next = new CellLevels(box, count, true);
+  const coarse = next.for(large);
+  assert(coarse && next.for(small) === coarse, "even a distant coarser level can answer");
+  const exact = lv.for(medium, true);
+  assert(exact instanceof CellIndex && exact.side === CELL_SIDES[1], "exact builds despite neighbours");
+  await tick();
+  const ready = next.for(small);
+  assert(ready instanceof CellIndex && ready.side === CELL_SIDES[0], "snap queues the requested size");
+  assert(lv.for(medium) === exact, "queued job must not replace the exact build");
 }
 
 console.log("cellIndex.test.ts: ok");

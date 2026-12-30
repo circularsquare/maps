@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 14:45 (orchestrator, answering t8328's question 1):** No restart: the computer is full. Our checker takes the picture with the others. Report now, with the save, the steps and what should be missing from the picture when blueprints are hidden. Question: "T-8328 code, gates, arrow unit tests and typecheck passed. Hosted NYC :6168 failed permanently with no core from the ledger after 30 minutes. play.mjs refuses reload in failed state. Could you restart the hosted game for the requested Edit stops screenshot, or approve an alternate check? I prefer a restart on :6168 with fewer cores."
 
+**Call made mid-build, 12-29 15:45 (orchestrator, to t8328):** One thing from the landing: app/src/map/placeTexture.test.ts fails in your tree ('addEventListener is not defined'), since stopMarkers.ts now imports slotHidden from trackSnap.ts, which loads toolParts.ts, and that adds a click listener on loading. Move slotHidden out of trackSnap.ts, into visibility.ts beside edgeOff if it fits there (both only read hidden and the edge). Then all app tests once, typecheck, gates. Nothing else; report in 4 lines, Fate: done.
+
 With "Show blueprints" off (`blueprintsOff`, app/src/main.ts:586, which also covers a viewed community network), a planned track's direction arrow stays on the map.
 
 1. First read every layer that draws something for a planned piece or station (arrows, level and grade marks, crossovers, station plates, pick and hover) and note which obey `blueprintsOff`. The rule: with blueprints hidden, nothing of a planned piece is drawn, and it can't be hovered or clicked. A piece being drawn right now with a tool still shows.

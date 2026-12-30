@@ -2,9 +2,13 @@
 import "./testLocation";
 import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
+import type { NetworkBuffers } from "./networkTypes";
 
+location.search = "?patch=check";
 (globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
-const { ridersWidths, widthDays, widthsNow } = await import("./demandLayers");
+const { buildLayers, fillWork, PENDING, ridersWidths, widthDays, widthsNow } = await import("./demandLayers");
+const { checkPatches } = await import("../game/worldDiff");
+const { rowKey } = await import("./trainSlots");
 
 function assert(ok: unknown, label: string): asserts ok {
   if (!ok) throw new Error(label);
@@ -52,3 +56,36 @@ for (const bus of [false, true]) {
 }
 
 console.log("demandLayers: which lines keep their last widths; ok");
+
+// docs/ui-map.md "How full": a period matters only where a line gains or loses figures.
+assert(checkPatches(), "compare patched rows with a whole build");
+const net = {
+  lines: { count: 2, colour: [1, 2], stretch: [0, 0] },
+  lineTable: [0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0],
+  sampleStroke: [0, 1], meta: new Float32Array([0, 0, 3]),
+} as unknown as NetworkBuffers;
+const view = { lines: new Map([
+  ["1", { loads: [new Float32Array(4)] }],
+  ["2", { loads: [new Float32Array(2), new Float32Array(2), new Float32Array(2)] }],
+]) } as unknown as DemandView;
+function build(level: number) {
+  const original = console.error;
+  try {
+    console.error = (...args) => { throw new Error(args.join(" ")); };
+    return buildLayers(net, same, view, level, null);
+  } finally {
+    console.error = original;
+  }
+}
+const one = rowKey(1, 0), two = rowKey(2, 0);
+const initial = build(0), wholeBefore = fillWork.whole;
+const missing = build(1);
+assert(missing.fill.get(one)?.[0] === PENDING, "line one loses figures");
+assert(build(2).fill === missing.fill && fillWork.lastRows === 0, "identical coverage keeps the fill");
+const back = build(0);
+assert(back.fill.get(one)?.[0] === 0, "line one regains figures");
+for (const layer of [missing, back]) {
+  assert(layer.fillChanged?.keys.size === 1 && layer.fillChanged.keys.has(one), "only line one changed");
+  assert(layer.fill.get(two) === initial.fill.get(two), "line two kept its row");
+}
+assert(fillWork.whole === wholeBefore, "no whole fill at a turn");

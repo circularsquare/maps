@@ -116,11 +116,11 @@ const { DemandClientSolve } = await import("./demandClientSolve");
 const { DemandClientPublish } = await import("./demandClientPublish");
 const { DemandClientMemory } = await import("./demandClientMemory");
 const { DemandClientCache } = await import("./demandClientCache");
-const { demandUpdating, finalWorld } = await import("../game/demand");
+const { demandUpdating, editsSettling, finalWorld } = await import("../game/demand");
 const { DEMAND_DAYS } = await import("../game/days");
 const { demandRecovered } = await import("../game/crashCount");
 const { holeAsZero } = await import("./demandSums");
-const { loadSizes, ROUNDS, serviceSizes, wholeLeft } = await import("./demandLoadModel");
+const { loadSizes, marketItem, ROUNDS, serviceSizes, wholeLeft } = await import("./demandLoadModel");
 const { CITIES } = await import("../game/cities");
 
 type SolveMsg = Extract<ToDemand, { kind: "solve" }>;
@@ -139,7 +139,7 @@ function page(finalShown: boolean) {
     hold: null, versionBeforeGame: 0, gameSolved: finalShown, failed: "", holding: null, cacheSolve: null, idle: no, checkHold: none, latest: () => h.waiting?.svc ?? h.cur?.svc,
     fail(why: string) { h.failed = why; },
     packs: lax({ opened: new Set<string>(), solveNeed: () => new Set(), allOpen: () => true, firstZones: () => [], marketWanted: [], fetching: new Set(), fetchingUndecided: new Set(), fetchingBare: new Set(), bareOpen: new Set(), auxFetching: new Set(), auxOpen: new Set(), bareKept: new Map() }),
-    levels: lax({ coarseOf: () => [], levelPosted: new Map(), leaving: () => [] }), bars: lax({ job: null }),
+    levels: lax({ coarseOf: () => [], levelPosted: new Map(), leaving: () => [], levelChangePending: false }), bars: lax({ job: null }),
     asides: lax({ withFocus: <T,>(d: T) => d }),
     queries: lax({ pendingQueries: new Map(), aheadP: new Map(), modesP: null, inSums: <T,>(_m: unknown, _t: unknown, inline: () => T) => Promise.resolve(inline()), staleDone: () => { did.staleDone++; } }),
     solver: null as unknown as InstanceType<typeof DemandClientSolve>,
@@ -321,6 +321,15 @@ const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored
 
 // a city left alone (docs/demand-runtime.md "Levels of detail"): it goes coarse with the quiet refresh, never by itself
 const { DemandLod } = await import("./demandLodState");
+const { DemandProgress } = await import("./demandProgress");
+const { tripsWait } = await import("../game/tripsWait");
+function tripsBars(h: ReturnType<typeof page>["h"]) {
+  const bars = new DemandProgress(h as unknown as import("./demandClient").DemandClient);
+  bars.progressSoon = bars.progress = none; // advance the clock explicitly
+  Object.assign(h, { bars, placedHolders: () => [0] });
+  Object.assign(h.packs, { broken: new Set(), downloads: new Map(), bytes: new Map(), packAcks: new Map(), marketOpenMs: 0, guessTrips: () => 1000 });
+  return bars;
+}
 const { LOD_COARSE, LOD_FINE } = await import("./demandLod");
 const { setDisplay } = await import("../game/ui");
 const clockAt = await import("../game/clock");
@@ -356,6 +365,37 @@ const clockAt = await import("../game/clock");
     const open = () => { for (const id of reopened) { h.packs.opened.add(id); levels.releveling.delete(id as typeof near); } h.solver.flush(); };
     return { ...p, levels, reopened, solved, pub, check, open };
   };
+  // T-8327: the edit's final still covers every pack. Only the check held for
+  // the edit note can tell whether another calculation is needed.
+  for (const refine of [false, true]) {
+    const { h, levels, reopened, open, solved, asked } = await waiting();
+    const bars = tripsBars(h);
+    const at = (ms: number) => { bars.zoneProgress(ms); return tripsWait.peek(); };
+    editsSettling.value = true;
+    h.solver.dispatch(network(2), 0);
+    h.cur!.sentAt = 0;
+    if (refine) levels.edited.set(other, Date.now());
+    levels["lodCheck"]();
+    const before = at(10000)!;
+    await solved(false);
+    assert(!demandUpdating.peek() && !reopened.length && before.shown > 0 && at(11000)?.shown === before.shown,
+      "the edit final keeps its bar while the level check is held");
+    editsSettling.value = false;
+    levels.lodSoon(2000);
+    assert(at(12999)?.shown === before.shown, "the bar stands until the delayed level check runs");
+    levels["lodCheck"]();
+    if (!refine) {
+      assert(!reopened.length && at(13000) === null, "a check opening nothing ends the wait on the next tick");
+      continue;
+    }
+    const opening = at(13000)!;
+    assert(reopened.join() === other && opening.shown >= before.shown && opening.leftMs! > 0,
+      "the city going fine adds its calculation after two seconds without losing the bar");
+    open();
+    assert(asked() === 3 && at(14000)!.shown >= opening.shown, "the city's solve keeps the edit's bar");
+    await solved(false);
+    assert(at(15000) === null, "the bar ends with the city's final");
+  }
   {
     const { h, levels, reopened, check, open, asked, solves } = await waiting();
     check();
@@ -950,6 +990,179 @@ const clockAt = await import("../game/clock");
   assert(mapBlank.peek(), "nor before a second game's");
   gameStateIn();
   assert(!mapBlank.peek(), "a second game shows from its state too");
+}
+
+// docs/ui-panels.md "Status and busy tags" (T-8327). A final can arrive before the
+// packs for the next calculation, or the clock that advances the tag can stop entirely.
+{
+  const { DemandClient } = await import("./demandClient");
+  const { BAR_TOP } = await import("../game/loadBarCore");
+  function calculating(edit = false) {
+    const { h } = page(edit);
+    h.solver.dispatch(network(), 0);
+    const s = h.cur!;
+    s.sentAt = 0;
+    const client = h as unknown as DemandClient;
+    const bars = tripsBars(h);
+    Object.assign(h.levels, { releveling: new Set() });
+    bars.zoneProgress(edit ? 0 : 8000);
+    assert(tripsWait.peek() !== null, "calculation showed before the final");
+    return { client, bars, s };
+  }
+  for (const queued of [false, true]) {
+    const { client, bars, s } = calculating();
+    const svc = queued ? network(2) : s.svc;
+    if (queued) {
+      client.waiting = { svc, arrivedAt: 9000 };
+      client.pub.uncovered.push({ svc: new WeakRef(svc), minute: 0 });
+    }
+    s.published = ROUNDS;
+    client.gameSolved = true;
+    bars.zoneProgress(9000);
+    const before = tripsWait.peek()!.shown;
+    s.refinedAt = 10000;
+    demandUpdating.value = false;
+    client.waiting ??= { svc, arrivedAt: s.refinedAt };
+    client.packs.solveNeed = () => new Set([zone]);
+    bars.zoneProgress(10000);
+    const start = tripsWait.peek()!;
+    assert(before > 0 && start.shown >= before, "queued and same-network calculations both carry the wait across the final");
+    bars.zoneProgress(11000);
+    assert(start.leftMs !== null && start.leftMs > 0 && tripsWait.peek()?.leftMs === start.leftMs, "finished work adds no time while packs open");
+    bars.endTrips();
+  }
+  {
+    const { client, bars, s } = calculating();
+    client.gameSolved = true;
+    client.packs.opened.add(zone);
+    client.packs.solveNeed = () => new Set([zone]);
+    client.levels.levelPosted.set(zone, LOD_FINE);
+    Object.assign(s, { cities: [zone], newZones: true, showEstimates: false, published: 0 });
+    const left = wholeLeft(client, s, serviceSizes(client, s.svc, s.cities), ROUNDS, 9000);
+    bars.zoneProgress(9000);
+    const reached = tripsWait.peek()!;
+    assert(reached.leftMs === left && reached.shown > 0.5, "a newly reached city's barrier uses its measured rounds");
+    client.memCtrl.editTimed = { ms: 22000, workers: client.computeN };
+    client.levels.levelPosted.set(zone, LOD_COARSE);
+    bars.zoneProgress(9500);
+    const changed = tripsWait.peek()!;
+    assert(changed.leftMs === left + 22000 && changed.shown === reached.shown,
+      "a detail change reserves the follow-on before the final without stepping back");
+    bars.endTrips();
+  }
+  {
+    const { client, bars, s } = calculating(true);
+    client.memCtrl.editTimed = { ms: 22000, workers: client.computeN };
+    const item = marketItem(zone);
+    client.packs.fetching.add(item);
+    bars.zoneProgress(9000);
+    const downloading = tripsWait.peek()!;
+    assert(downloading.leftMs! > 13000 + 22000, "a market still downloading after a pan counts its opening and the solve");
+    s.published = ROUNDS;
+    s.refinedAt = 10000;
+    demandUpdating.value = false;
+    bars.zoneProgress(10000);
+    assert(tripsWait.peek()!.shown >= downloading.shown, "the market keeps the wait alive across the final");
+    client.packs.opened.add(item);
+    bars.zoneProgress(11000);
+    assert(tripsWait.peek()!.leftMs === 22000, "once open only the same-network calculation remains");
+    bars.endTrips();
+  }
+  for (const share of [0.5, 0.95]) {
+    const { unitsLeft } = await import("./demandLoadModel");
+    const { client, bars, s } = calculating(true);
+    client.memCtrl.editTimed = { ms: 22000, workers: client.computeN };
+    s.work = [{
+      stage: 1, busy: true, at: 0, done: [0, 2], of: [0, 10], unitMs: [0, 0],
+      left: [0, 90000], blind: [0, 0], cur: 10000, curSize: 0, sizeMs: [0, 0],
+      ran: [0, 24000], ranExp: [0, 20000], ranN: [0, 2], viewLeft: [0, 0], viewBlind: [0, 0],
+      curView: false, leftQ: [], ranQ: [], expQ: [], nQ: [], curQ: -1,
+    }];
+    const left = unitsLeft(s, 1, 0)!.ms;
+    const now = left * share / (1 - share);
+    s.work[0].at = now;
+    const at = (ms: number) => { bars.zoneProgress(ms); return tripsWait.peek()!; };
+    const before = at(now);
+    assert(!s.barrier && Math.abs(before.shown - share) < 1e-6, "edit reached " + share);
+    client.packs.opened.add(zone);
+    client.packs.solveNeed = () => new Set([zone]);
+    const opened = at(now + 500);
+    assert(opened.leftMs === unitsLeft(s, 1, now + 500)!.ms + 22000 && opened.shown >= before.shown,
+      "a pack opened during the edit adds the next calculation at " + share);
+    s.published = ROUNDS;
+    const days = at(now + 1000);
+    assert(days.leftMs === 22000 && days.shown >= opened.shown, "the weekend figures still belong to the same wait");
+    s.refinedAt = now + 1500;
+    demandUpdating.value = false;
+    const stale = at(s.refinedAt);
+    client.waiting = { svc: s.svc, arrivedAt: s.refinedAt };
+    const pending = at(s.refinedAt + 2000);
+    assert(stale.shown >= days.shown && pending.shown >= stale.shown && pending.leftMs === 22000,
+      "the stale final and two seconds waiting to send keep the bar and count one solve");
+    client.solver.flush();
+    assert(client.cur !== s && !client.waiting, "flush sent the same network again");
+    client.cur!.sentAt = now + 3500;
+    const sent = at(now + 4000);
+    assert(sent.shown >= pending.shown, "sending the follow-on keeps the bar");
+    client.cur!.published = ROUNDS;
+    client.cur!.refinedAt = now + 5000;
+    demandUpdating.value = false;
+    bars.zoneProgress(now + 5000);
+    assert(tripsWait.peek() === null, "the new pack is covered and the bar ends");
+  }
+  // Two early edits restart a load. Only the market opening in the last second
+  // requires another calculation of the same network.
+  {
+    const { editStamp } = await import("../game/editCap");
+    const { client, bars } = calculating();
+    client.memCtrl.editTimed = { ms: 22000, workers: client.computeN };
+    const at = (now: number) => { bars.zoneProgress(now); return tripsWait.peek()!; };
+    for (const base of [2, 3]) {
+      const now = base * 10000, svc = network(base);
+      client.cur!.published = 0;
+      const beforeEdit = at(now - 1000);
+      editStamp.value++;
+      bars.network(false, true);
+      client.pub.uncovered.push({ svc: new WeakRef(svc), minute: 0 });
+      client.solver.dispatch(svc, now);
+      client.cur!.sentAt = now;
+      const restarted = at(now);
+      assert(restarted.leftMs === wholeLeft(client, client.cur, serviceSizes(client, svc, []), ROUNDS, now)
+        && restarted.shown < beforeEdit.shown, "each restart moves the bar back without reserving a second calculation");
+    }
+    const load = client.cur!, end = 1230000;
+    load.published = ROUNDS - 1;
+    const before = at(end - 1000);
+    assert(before.shown === BAR_TOP, "a restarted load with no queue can reach the top");
+    client.packs.opened.add(marketItem(zone));
+    const late = at(end - 500);
+    assert(late.leftMs === before.leftMs! + 22000 && late.shown === before.shown,
+      "a late market adds time without lowering a full bar");
+    load.published = ROUNDS;
+    client.gameSolved = true;
+    const final = at(end);
+    assert(final.leftMs === 22000 && final.shown >= late.shown, "the late market is counted once through the final");
+    load.refinedAt = end;
+    client.pub.uncovered = [];
+    client.solver.dispatch(load.svc, end);
+    client.cur!.sentAt = end;
+    const next = at(end + 1000);
+    assert(next.leftMs === 21000 && next.shown >= final.shown, "the follow-on counts down the last edit time without restarting");
+    demandUpdating.value = false;
+    bars.zoneProgress(end + 22000);
+    assert(tripsWait.peek() === null, "the bar ends when the follow-on finishes");
+  }
+  {
+    const { client } = calculating();
+    DemandClient.prototype.settleIdle.call(client);
+    assert(tripsWait.peek() === null, "going idle clears the tag without another tick");
+  }
+  {
+    const { client } = calculating();
+    Object.assign(client.packs, { onOpen: [], onAuxOpen: [], onBareOpen: [] });
+    DemandClient.prototype.fail.call(client, "test failure");
+    assert(tripsWait.peek() === null, "a failure clears the tag without another tick");
+  }
 }
 
 console.log("demandKept.test.ts: ok");

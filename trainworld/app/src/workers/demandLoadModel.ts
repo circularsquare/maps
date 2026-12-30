@@ -47,11 +47,11 @@ export const OPEN_MS_PER_MB = { city: 220, market: 20 };
 export const PACE_SOLVE_MS = 10000;
 /** T-3876: an edit's solve's time left by its workers' units (`editLeft`, as the status tag's hover has it), or null
  * while a worker has not said, or can't tell yet */
-export function unitsLeft(s: Solve, n: number, now: number): number | null {
+export function unitsLeft(s: Solve, n: number, now: number) {
   const w = s.work;
   if (!w || n < 1) return null;
   for (let k = 0; k < n; k++) if (!w[k]) return null;
-  return editLeftOf(w.slice(0, n), now, editPrior)?.ms ?? null;
+  return editLeftOf(w.slice(0, n), now, editPrior);
 }
 
 /** T-7916: where a network's stations are and which of them each line stops at, all `loadSizes` needs: a service's, or a

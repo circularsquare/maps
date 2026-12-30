@@ -126,7 +126,8 @@ function hideMarks(rnd: NetworkRenderer, n: NetworkBuffers) {
   for (let i = 0; i < mk.length; i += MARK_STRIDE) {
     const x = mk[i], y = mk[i + 1];
     let bits = 0;
-    for (const { edge, pts, ks } of edgesNear(n, x, y, R) ?? []) {
+    // Coarse cells would repeat a large candidate scan for every mark.
+    for (const { edge, pts, ks } of edgesNear(n, x, y, R, true) ?? []) {
       for (const k of ks) {
         const ax = pts[k], ay = pts[k + 1], dx = pts[k + 3] - ax, dy = pts[k + 4] - ay, l2 = dx * dx + dy * dy;
         const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;

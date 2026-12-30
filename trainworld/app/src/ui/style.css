@@ -856,9 +856,11 @@ body.resizing, body.resizing * { user-select: none; }
 .train-stops .stop-name .name { flex: 0 1 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; margin-right: 3px; }
 .train-stops .stop-name .chip { flex: none; }
 .h .one-rider-acts { display: inline-flex; align-self: center; margin-left: auto; font-weight: 400; }
-.one-rider .grow { flex: none; }
+.rider-details:has(canvas) { display: grid; grid-template-columns: minmax(0, 1fr) min(65px, 22.5%); gap: 8px; align-items: center; }
+.rider-details canvas { width: 100%; aspect-ratio: 1; }
+.one-rider .grow { flex: none; max-width: 45%; white-space: normal; overflow-wrap: anywhere; }
 .one-rider .val { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.one-rider .val .mk { margin-right: 4px; }
+.one-rider .rider-purpose { display: flex; align-items: center; gap: 4px; white-space: normal; overflow-wrap: anywhere; }
 .badge-edit { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; flex: none; font: inherit; }
 .badge-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .line-list-actions, .line-stop-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }

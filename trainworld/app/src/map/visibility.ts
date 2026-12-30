@@ -4,7 +4,8 @@
 // drawn and is skipped by picks, snaps and the select tool (T-3560); a ramp fades out toward a hidden level.
 
 import { trackMode } from "../game/trackKinds";
-import { LEVEL_MAX, type Level } from "../game/types";
+import { trackBuilt } from "../game/trackShare";
+import { LEVEL_MAX, type Level, type TrackEdge } from "../game/types";
 import { levelOfCode } from "./levelCode";
 import type { TransitMode } from "../game/transitModes";
 import { BUSWAY_LOOK, F_HSR, F_LOOK, F_MONORAIL, F_RUBBER, F_MAGLEV, F_CABLE, F_TRAM } from "./networkTypes";
@@ -111,6 +112,7 @@ export function nodeOff(id: number, builtPorts?: number): boolean {
 /** Whether track edge `e` is hidden: blueprint hidden, wholly on hidden levels, or of a hidden kind. */
 export const edgeOff = (e: { hsr?: boolean; kind?: number; levelMin: number; levelMax: number; built?: boolean }) =>
   (hidden.blueprints && e.built === false) || (!!hidden.levels && levelHidden(e.levelMin) && levelHidden(e.levelMax)) || (hidden.modes & edgeMode(e)) !== 0;
+export const slotHidden = (e: TrackEdge, slot: number) => hidden.blueprints && !trackBuilt(e, slot);
 /** Whether a Park and Ride lot (named for station `stationId`) is hidden. */
 export const lotOff = (stationId: string, built?: boolean): boolean => stationOff(stationId, built);
 

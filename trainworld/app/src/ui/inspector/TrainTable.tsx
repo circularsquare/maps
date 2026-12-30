@@ -28,6 +28,7 @@ import { queryClock } from "../../workers/clockClient";
 import { useClockQuery, useFirstAsk } from "../useClockQuery";
 import { Alert, Chip, Segmented } from "../widgets";
 import { GUTTER, MareyBody, PAD_R, type Links } from "./MareyChart";
+import { onGrid } from "./mareyMeet";
 import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
 import { moveKey, pendingMove } from "../../game/trainMove";
@@ -477,16 +478,18 @@ export function dayViewStart(l: LineInput, st: LineStats): number | null {
 /** The timetable of `axis` (its stops as rows), or with `others` (a group's, T-4276) every station of theirs too
  * laid out by `groupLook`; `related`'s trains behind on the axis line's rows while other lines are shown
  * (T-3818), and the chart of `axis` under it. `tools` sit at the end of its direction choice. */
-export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, alert, exact = false, adding = false, onAddAt, onDragMove, onRemove }: {
+export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, alert, exact = false, ownWeekends = false, adding = false, onAddAt, onDragMove, onRemove }: {
   axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren; alert?: string | null;
-  exact?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void; onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => void; onRemove?: (run: number, localSec: number, weekend: boolean) => void;
+  exact?: boolean; ownWeekends?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void; onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => void; onRemove?: (run: number, localSec: number, weekend: boolean) => void;
 }) {
   const w = world.value!;
   const names = stationNames(w), byId = stopsById(w);
   const n = axis.stops.length;
   const shift = st.shift ?? 0;
   const country = lineCountry(axis.stops);
-  const isWeekendAt = (gameSec: number) => rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1;
+  /** whether a departure is one of the weekends' own: a line that runs the same trains every day has none. A new one when that
+   * changes, as the chart keeps what it works out by it */
+  const isWeekendAt = useMemo(() => (gameSec: number) => ownWeekends && rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1, [ownWeekends, country, shift]);
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
   // from the hour before this one, a day on: what is coming, with the last hour for context
@@ -881,14 +884,14 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}
             win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={onChartPick}
-            exact={exact} adding={adding}
+            exact={exact} adding={adding} weekendAt={isWeekendAt}
             onAddAt={onAddAt ? (gameSec) => {
-              const local = (((Math.round((gameSec + shift) / 15) * 15) % DAY) + DAY) % DAY;
+              const local = ((Math.round(onGrid(gameSec, shift) + shift) % DAY) + DAY) % DAY;
               onAddAt(dir, local, isWeekendAt(gameSec));
             } : undefined}
             onDragMove={onDragMove ? (run, dep, newDep) => {
               const fromSec = ((Math.round(dep + shift) % DAY) + DAY) % DAY;
-              const toSec = (((Math.round((newDep + shift) / 15) * 15) % DAY) + DAY) % DAY;
+              const toSec = ((Math.round(onGrid(newDep, shift) + shift) % DAY) + DAY) % DAY;
               pendingMove.value = null;
               onDragMove(run, fromSec, toSec, isWeekendAt(dep));
             } : undefined} />

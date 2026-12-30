@@ -445,12 +445,15 @@ def build_stations(stops, pax, wd_st, log):
     return st, node_st
 
 
+METRO_NAME = re.compile(r"地铁|地鐵|轨道交通|軌道交通|轻轨|輕軌|有轨电车|有軌電車|云轨|雲軌|空轨|空軌")
+
+
 def line_names(tags):
     """The line names a way's own name tag gives it ("滨绥线;滨绥宽轨线" is two), a stretch
-    named for itself read as the line it is part of (TRACK_OF)."""
+    named for itself read as the line it is part of (TRACK_OF). Metros/trams stay OSM lines."""
     n = unicodedata.normalize("NFKC", tags.get("name") or "").strip()
     return [TRACK_OF.get(p.strip(), p.strip()) for p in n.split(";")
-            if p.strip() and LINE_NAME.search(p.strip())]
+            if p.strip() and LINE_NAME.search(p.strip()) and not METRO_NAME.search(p)]
 
 
 # A stretch OSM names for itself that is the passenger route of a line into its station (user
@@ -459,7 +462,13 @@ def line_names(tags):
 # name it has one passenger station, so it built no line, and 滇藏线's own track goes on past
 # it to the 下关 yard east of 大理, which joins 楚大线 only through crossovers: 滇藏线 began at
 # 鹤庆. cn_sources.md, "Line ends and junctions".
-TRACK_OF = {"大理北线": "滇藏线"}
+TRACK_OF = {
+    "大理北线": "滇藏线",
+    # OSM split the 4.5 km approach into 绩溪北 off 宣绩高速线 as 绩溪北联络线 (still a member
+    # of 宣绩高速线's infra relation 16386306), leaving 宣绩高速线 with only 1 station (宁国南)
+    # within MATCH_M and dropping the 118 km HSR line (2026-12-20 refresh).
+    "绩溪北联络线": "宣绩高速线",
+}
 
 
 LINE_NAME = re.compile(r"(线|線|铁路|鐵路|高铁)$")
@@ -490,6 +499,8 @@ def assign_ways(ways, infra, traffic, log):
             by_line[nm].add(wid)
         if not names:
             for nm in rel_of.get(wid, ()):
+                if METRO_NAME.search(nm):
+                    continue
                 by_line[TRACK_OF.get(nm, nm)].add(wid)
                 n_rel += 1
     log(f"CN: {len(by_line)} line names on heavy-rail track; {n_rel} unnamed ways placed by "
@@ -718,13 +729,16 @@ class Net:
                 prev = n
 
     def path(self, a, b, cap):
-        """Shortest track from node a to node b, at most cap km: (nodes, km, fast km, freight
-        km) or None."""
+        """Shortest track from node a to node b (or any node in set b), at most cap km:
+        (nodes, km, fast km, freight km) or None."""
         import heapq
+        targets = b if isinstance(b, (set, frozenset)) else {b}
         dist, prev, heap = {a: 0.0}, {}, [(0.0, a)]
+        hit = None
         while heap:
             d, u = heapq.heappop(heap)
-            if u == b:
+            if u in targets:
+                hit = u
                 break
             if d > dist.get(u, INF) or d > cap:
                 continue
@@ -734,16 +748,16 @@ class Net:
                     dist[v] = nd
                     prev[v] = (u, _h, _f, w)
                     heapq.heappush(heap, (nd, v))
-        if b not in dist:
+        if hit is None:
             return None
-        nodes, fast, fr = [b], 0.0, 0.0
+        nodes, fast, fr = [hit], 0.0, 0.0
         while nodes[-1] in prev:
             u, h, f, w = prev[nodes[-1]]
             fast += w if h else 0.0
             fr += w if f else 0.0
             nodes.append(u)
         nodes.reverse()
-        return nodes, dist[b], fast, fr
+        return nodes, dist[hit], fast, fr
 
 
 def join_pieces(sections, centre, xy, net):
@@ -803,13 +817,19 @@ END_KM = 8.0              # a passenger station this close to where a line's nam
 END_HOME_M = 1500         # ... when no station of the line is this close to that end
 END_ON_M = 300            # ... and the traced track passes this close to the end
 END_LAST_M = 30000        # ... and the line's last station is no further than this from it
+END_LAST_FALLBACK_M = 40000  # post-end_anchors fallback (e.g. 巴南高速线 蓬安西-南充北 35 km)
+END_TARGET_M = 600        # target station's net nodes within this (handles HSR + conventional hubs)
 
 
-def extend_ends(adj, xy, named_v, centre, st, st_tree, st_ids, net, net_tree, net_ids):
+def extend_ends(adj, xy, named_v, centre, st, st_tree, st_ids, net, net_tree, net_ids, strict=False):
     """Sections from a line's last station on to the station its named track stops short of.
     宝成线's name ends at 广汉北 and 青藏线's at 湟源: the last stretch into 成都 and 西宁 is
     named for another line or not at all (Korea's 호남고속선 had the same fault). Returns
-    {(line station, new station): section}."""
+    {(line station, new station): section}. `strict=True` (used before end_anchors to decide
+    which junctions to mask) keeps the tighter 30 km / single-target / END_ON_M rule so existing
+    end_anchors junctions are never replaced; `strict=False` (after end_anchors, only on ends
+    still uncovered by any station or junction) also handles combined HSR+conventional hubs,
+    30-40 km HSR gaps, and double-track throat tips."""
     if not centre:
         return {}
     # dead ends of the NAMED track: bridged yard roads often carry it on a little way
@@ -817,12 +837,14 @@ def extend_ends(adj, xy, named_v, centre, st, st_tree, st_ids, net, net_tree, ne
             and sum(1 for u, _w in adj.get(v, ()) if u in named_v) == 1]
     on = list(centre)
     cxy = np.array([centre[s] for s in on])
+    max_last = END_LAST_M if strict else END_LAST_FALLBACK_M
     out = {}
     for d in ends:
         x, y = xy[d]
         dd = np.hypot((cxy[:, 0] - x) * math.cos(math.radians(y)) * 111320,
                       (cxy[:, 1] - y) * 110570)
-        if dd.min() <= END_HOME_M or dd.min() > END_LAST_M:
+        d_min = float(dd.min())
+        if d_min <= END_HOME_M or d_min > max_last:
             # a named end far from every station of the line is track with no stations yet
             # (沪渝蓉高速线 past 宜昌北), not a last stretch into a hub
             continue
@@ -845,13 +867,47 @@ def extend_ends(adj, xy, named_v, centre, st, st_tree, st_ids, net, net_tree, ne
         ka = math.cos(math.radians(centre[last][1]))
         kb = math.cos(math.radians(st[sid]["lat"]))
         a = net_ids[net_tree.query((centre[last][0] * ka, centre[last][1]))[1]]
-        b = net_ids[net_tree.query((st[sid]["lon"] * kb, st[sid]["lat"]))[1]]
+        if strict:
+            targets = {net_ids[net_tree.query((st[sid]["lon"] * kb, st[sid]["lat"]))[1]]}
+        else:
+            # Multi-target within END_TARGET_M so combined HSR + conventional hubs (巴中东, 长白山西)
+            # don't snap exclusively onto the unconnected other-gauge/other-speed yard.
+            b_idxs = net_tree.query_ball_point((st[sid]["lon"] * kb, st[sid]["lat"]),
+                                               END_TARGET_M / 111320)
+            targets = {net_ids[j] for j in b_idxs} or {
+                net_ids[net_tree.query((st[sid]["lon"] * kb, st[sid]["lat"]))[1]]
+            }
         crow = dist_m(*centre[last], st[sid]["lon"], st[sid]["lat"]) / 1000
-        got = net.path(a, b, GAP_DETOUR * crow + GAP_EXTRA_KM)
+        got = net.path(a, targets, GAP_DETOUR * crow + GAP_EXTRA_KM)
         if got is None:
             continue
         nodes, km, fast, _fr = got
-        if min(dist_m(x, y, *net.xy[n]) for n in nodes) > END_ON_M:
+        near_tip = min(dist_m(x, y, *net.xy[n]) for n in nodes) <= END_ON_M
+        if not near_tip:
+            if strict:
+                continue
+            d_tip = dist_m(x, y, st[sid]["lon"], st[sid]["lat"])
+            on_named_near = any(
+                n in named_v and dist_m(*net.xy[n], st[sid]["lon"], st[sid]["lat"]) <= max(d_tip, END_ON_M) + 200
+                and dist_m(*net.xy[n], *centre[last]) > END_HOME_M
+                for n in nodes
+            )
+            if not on_named_near:
+                # Short loop whose named tip stops right at the station throat (<= 1 km, crow <= 15 km),
+                # where direct shortest path took a parallel trunk line (嘉峪关环线 vs 兰新线).
+                if d_tip <= 1000 and crow <= 15.0 and d in net.xy:
+                    cap = GAP_DETOUR * crow + GAP_EXTRA_KM
+                    p1 = net.path(a, d, cap)
+                    p2 = net.path(d, targets, cap - p1[1]) if p1 else None
+                    if p1 and p2:
+                        nodes = p1[0] + p2[0][1:]
+                        km = p1[1] + p2[1]
+                        fast = p1[2] + p2[2]
+                    else:
+                        continue
+                else:
+                    continue
+        if (last, sid) in out and out[(last, sid)]["km"] <= km:
             continue
         spot = (st[sid]["lon"], st[sid]["lat"])
         out[(last, sid)] = {"km": km, "geom": [centre[last]] + [net.xy[n] for n in nodes] + [spot],
@@ -1482,7 +1538,7 @@ def build(path, log):
             c0 = {s: tuple(np.mean([xy[a] for a in anchors[s]], axis=0))
                   for s in on0 if s in anchors}
             tips = [v["tip"] for v in extend_ends(adj, xy, named_v, c0, st, st_tree, st_ids,
-                                                  net, net_tree, net_ids).values()]
+                                                  net, net_tree, net_ids, strict=True).values()]
             ends_here = [(sid, v) for sid, v in ends_here
                          if not any(dist_m(*xy[v], *xy[t]) <= CONNECT_KM * 1000 + 50
                                     for t in tips)]
@@ -1548,7 +1604,7 @@ def build(path, log):
             gap_log.append((name, st[a]["name"], st[b]["name"], round(v["km"], 1)))
         on_line = {int(s[1:]) for k in sections for s in k}
         ext = extend_ends(adj, xy, named_v, {s: centre[s] for s in on_line if s in centre},
-                          st, st_tree, st_ids, net, net_tree, net_ids)
+                          st, st_tree, st_ids, net, net_tree, net_ids, strict=False)
         for (a, b), v in ext.items():
             v.pop("tip", None)
             if (f"c{b}", f"c{a}") not in sections:

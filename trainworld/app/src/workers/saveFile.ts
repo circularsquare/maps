@@ -211,6 +211,7 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   /** T-2124: the achievement steps earned, by key (game/achievements.ts); absent in older saves,
    * which work theirs out quietly on load */
   achievements?: Record<string, Achieved>;
+  bought?: string[];
   /** T-2395: where the game opens, a zone id or `WORLD_HOME`; absent: as `startOpenFit` picks */
   home?: string;
   /** T-3115: the Community share this game is a copy of (game/sharedSave.ts); legacy, migrated to `lineage` on load */
@@ -401,7 +402,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   drawings: true,
   game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, running: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true, typesAsked: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, bought: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true, typesAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));
@@ -421,7 +422,12 @@ export type GameMode = "normal" | "sandbox";
 /** How a new game starts (T-728): its mode, its start zone (none for the world map), and for a
  * sandbox the start zone's real network as save bytes (T-731). */
 /** `rightHand` defaults to true for empty starts. Real networks carry their side in the save. */
-export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; rightHand?: boolean }
+export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; names?: RealNames; rightHand?: boolean }
+
+export interface RealNames {
+  stations: [old: string, xMm: number, yMm: number, name: string][];
+  lines: [id: number, old: string, name: string, bullet: string][];
+}
 
 /**
  * Whether this build can open the save: it names the registry's world (or none, as legacy NYC

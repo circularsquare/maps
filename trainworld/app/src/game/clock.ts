@@ -80,9 +80,18 @@ class GameClock {
   }
 
   /** game seconds now */
-  now(): number {
+  now(wall = performance.now()): number {
     if (!this.ticking) return this.anchorSim;
-    return this.anchorSim + ((performance.now() - this.anchorWall) / 1000) * this.rateNow.peek();
+    return this.anchorSim + (Math.max(0, wall - this.anchorWall) / 1000) * this.rateNow.peek();
+  }
+
+  pictureTime(overlay: { lastDrawnTime?: number }): number {
+    return overlay.lastDrawnTime ?? this.now();
+  }
+
+  frameTime(): number {
+    const wall = document.timeline?.currentTime;
+    return this.now(typeof wall === "number" ? wall : undefined);
   }
 
   /** game seconds per wall second now */
@@ -111,8 +120,8 @@ class GameClock {
   }
 
   /** Called once per frame by the renderer: moves the display minute along. */
-  tick() {
-    const m = Math.floor(this.now() / 60);
+  tick(time = this.now()) {
+    const m = Math.floor(time / 60);
     if (m !== this.minute.peek()) this.minute.value = m;
   }
 

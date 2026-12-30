@@ -276,7 +276,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `mapView.ts`, `basemap.ts`, `satTiles.ts`, `openMapTiles.ts`, `styleReady.ts`, `moving.ts`: MapLibre map, Positron repaint, regional satellite tiles, mirrors, context-loss guard, move throttle
 - `overlay.ts`, `gl.ts`: WebGL2 overlay canvas, frame loop, flat/globe projection
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
-- `renderer.ts` coordinates the WebGL2 renderer. Follow a pass through `rendererDraw.ts`, `rendererStrokes.ts` and `rendererShaders.ts`.
+- `renderer.ts` coordinates the WebGL2 renderer. Follow a pass through `rendererDraw.ts`, `rendererStrokes.ts`, `strokeShaders.ts` and `rendererShaders.ts`.
   `strokeWidth.test.ts` runs built stroke widths from `STROKE_VS` itself.
 - `linePlace.ts` reads the lines' stored places. Each rail stroke end references its point's Line row and then Traffic's if it has one.
   CPU and shader must interpolate the same map-axis move and width share between zoom keys, independent of travel direction.
@@ -596,7 +596,7 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 
 - `realnet.py`, `realnet_n02.py`, `n02_trim.json`: GTFS/OSM/N02 -> demand networks and game saves; `realnet_ends.json`: lines that end at another station than in the sources, since their trains can't turn back there
 - `realroute.py`, `realcorridors.py`, `realshared.py`, `reallevels.py`, `realcolour.py`, `realtracks.py`, `realside.py`: corridor routing, shared tracks, levels, colours, side conversion
-- `realauto.py`, `realauto.json`, `realauto_keep/`: automated real-network builds and ship list
+- `realauto.py`, `realauto.json`, `realauto_keep/`: automatic city and country networks, rates and ship list
 - `realgraph.py`, `real_extra.py`: real-network snap graphs and freight/abandoned archives
 - `calib.py` runs calibration against the city targets in `calib_*.py`.
 - `district_jobs.py` and `district_jobs.csv` distribute jobs by district in Hong Kong and Singapore.

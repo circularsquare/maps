@@ -1,5 +1,11 @@
 export type Bound = "east" | "west" | "north" | "south";
 
+/** T-4085, T-5430: whether track `slot` of piece `e` (any slot: the piece) is constructed: a track added to constructed
+ * track stays blueprint until Construct (`plannedSlots`). */
+export function trackBuilt(e: { built: boolean; plannedSlots?: number[] }, slot?: number): boolean {
+  return e.built && !(slot !== undefined && e.plannedSlots?.includes(slot));
+}
+
 /** The compass word of heading `h` (rad, counter-clockwise from east), the nearest of the four. */
 export function compass(h: number): Bound {
   const a = ((h % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);

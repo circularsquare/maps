@@ -587,6 +587,8 @@ button.save-add:hover { color: var(--text); }
                        padding: 0 4px; border: 1px solid var(--rule); }
 .pi-label.centred { translate: -50% -50%; }
 .tool-tag { max-width: 340px; white-space: normal !important; padding: 3px 6px; }
+.ach-points { white-space: nowrap; }
+.ach-points svg { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; color: var(--accent); }
 /* T-1817: a line's bullet in a hover's text */
 .tool-tag .tip-chip { vertical-align: -3px; margin: 0 1px; }
 /* T-1926: a strip of cells in a hover; width 0 with a full minimum keeps it from widening the tag */

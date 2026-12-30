@@ -8,12 +8,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { CITIES, cityById, isCity, zonesTouching, ZONE_REACH_M, type City } from "../game/cities";
 import { zoneHolding } from "../game/realms";
 import { cityMatch, matchScore, normalise } from "../game/search";
-import type { GameMode, NewGameSpec } from "../workers/saveFile";
+import type { GameMode, NewGameSpec, RealNames } from "../workers/saveFile";
+import { letterOf } from "../game/lineLetter";
 import { dataUrl } from "../game/dataBase";
 import { display } from "../game/ui";
 import { startTier } from "../game/startDifficulty";
 import { newGameEnd, setStartAt } from "./locate";
-import { t, tCountry } from "../i18n";
+import { language, t, tCountry } from "../i18n";
 import { tPlace } from "../i18n/places";
 import realNetworks from "../game/realNetworks.json";
 import { patientFetch } from "../workers/patientFetch";
@@ -135,6 +136,22 @@ async function realNetwork(id: string): Promise<ArrayBuffer> {
   return r.arrayBuffer();
 }
 
+async function realNames(id: string, lang: string): Promise<RealNames | undefined> {
+  const r = await patientFetch(dataUrl(`real/${id}.names.json`));
+  if (r.status === 404) return;
+  if (!r.ok) throw new Error(`${r.status}`);
+  type Translations = Record<string, string>;
+  const data: { stations: [string, number, number, Translations][]; lines: [number, string, Translations][] } = await r.json();
+  const names: RealNames = { stations: [], lines: [] };
+  for (const [old, x, y, row] of data.stations) {
+    if (row[lang]) names.stations.push([old, x, y, row[lang]]);
+  }
+  for (const [id, old, row] of data.lines) {
+    if (row[lang]) names.lines.push([id, old, row[lang], letterOf(old)]);
+  }
+  return names.stations.length || names.lines.length ? names : undefined;
+}
+
 /** The sheet. `onStart` gets the new game, with its real network downloaded when chosen. */
 export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (spec: NewGameSpec) => void; onBack: () => void; heading?: boolean }) {
   const [mode, setMode] = useState<GameMode>("normal");
@@ -196,7 +213,7 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
     if (realOffered && real) {
       setBusy(true);
       try {
-        spec.real = await realNetwork(startId!);
+        [spec.real, spec.names] = await Promise.all([realNetwork(startId!), realNames(startId!, language.peek())]);
       } catch {
         setBusy(false);
         setError(t("newGame.downloadFailed", { city: shown(city!) }));

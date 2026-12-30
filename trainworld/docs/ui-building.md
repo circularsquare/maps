@@ -60,13 +60,15 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   platform's end), with its length and price (its flat crossings in it); then one
   row for the part's junction switches and flyovers. Quad track's twin rows (the same
   names, ends within 80 m) are one row. A blueprint station on built track only is a part of its
-  own. The parts' counted prices plus the rows below add to the total.
+  own. The parts' counted prices plus the rows below add to the total, except that a waiting room
+  at a planned port or bus station is counted only under **By kind** with other station upgrades.
   Each heading, station and stretch row has a checkbox. Unticking switches its pieces off in one undoable edit (the
   Select tool's Disable). A row all switched off is grey and shows its
   full price, a row partly off shows what is still counted. Hovers give the action, a stretch's level
   and its flat crossings, a heading's stations and length.
   The pointer over a row highlights its track on the map; a click moves the camera to fit it. After
-  the parts come the trains, bus routes, buses, ports, boats and ferry routes as kind rows, then a
+  the parts come trains, bus routes, buses, bus stations, ports, boats, ferry routes, tram cars,
+  cabins and BRT as kind rows, then a
   collapsed **By kind**, the whole quote by kind. The pieces are asked of the clock worker
   only while the breakdown is open. By kind shows track
   by priced level (ramps at the dearer end), track type, water and terrain class. Separate rows cover stations,

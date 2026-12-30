@@ -479,7 +479,7 @@ function worldOf(p: Float64Array): Float64Array {
 /** sim plane points (x, y, height each) to local units at the current draw anchor */
 export const planeToLocal = (p: Float64Array): Float32Array => worldToLocal(worldOf(p));
 
-const worldRails = (r: PlaneRails): PlaneRails => ({ ...r, tracks: r.tracks.map(worldOf), leads: r.leads.map(worldOf) });
+const worldRails = (r: PlaneRails): PlaneRails => ({ ...r, tracks: r.tracks.map(worldOf), leads: r.leads.map(worldOf), rounds: r.rounds.map(worldOf) });
 
 const putRails = (got: Map<number, PlaneRails>, want: Iterable<number>) => {
   for (const id of want) if (!got.has(id)) railMerc.delete(id);
@@ -797,7 +797,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     periods: a.game_periods(),
     hours: Array.from(a.game_hours()),
     crossings,
-    towers: markPoints(a.cable_towers(), 5),
+    towers: markPoints(a.cable_towers(), 7),
     conflicts,
     singles,
     ...(platforms ? { platforms } : {}),

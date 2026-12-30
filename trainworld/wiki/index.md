@@ -4,6 +4,8 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 
 ## People and their trips
 
+- [[achievement-shop]]: How can I give riders cat ears?
+
 - [[who-travels]]: What trips exist before any train does, and how far do people go?
 - [[how-people-choose]]: How does a trip pick walking, the car or the train?
 - [[between-cities]]: How do trips from city to city work, and how do car and plane compete?

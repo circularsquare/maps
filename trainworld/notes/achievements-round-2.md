@@ -17,13 +17,13 @@ Names and hovers are drafts for her to reword.
 | Tourist | 100 attractions near your stations | 100 (hers), one step. Near = 500 m from a station on a running line. The attractions file has about 50,000, so a single big old city may be enough | 10 |
 | Equator | A line that crosses the equator | A running line's path crosses latitude 0. Name hers | 5 |
 | Trains town | A region with under 1M trips/day and 20% of them by transit | Said in trips, name hers. 769 of the 4,950 regions are under 1M (Tongyeong, Punta Arenas, Ibiza). No metro is: the smallest, Jerusalem, has 1.7M | 10 |
-| One seat ride | Under 0.1 transfers per trip, with 10M trips/day | The other end of Transfers world | 15 |
+| One seat ride | Under 0.2 transfers per trip (hers, 12-29), with 10M trips/day | The other end of Transfers world | 15 |
 | Everything station | A station with train, tram, bus, ferry and cable car | One station complex, a running line of each. Check that ferry stops and cable car stations can join a complex | 15 |
 | Octuple tracks | 8 tracks side by side with trains on all of them | See below. Name and 8 hers | 15 |
 | Cable car city | A city with 6% of its trips by cable car | Counted as Water city is. 6 hers | 15 |
 | Stairs world | A station complex with platforms on 5 different levels | 5 hers | 10 |
 | One line wonder | 3M trips/day with only one line | 3M hers. The most riders measured on one line in a real save is 1.9M (Tokyo save, 2026-11-03) | 15 |
-| Stations world | 300 stations in one city | 300 and name hers. Built train, tram and cable car stations and ferry stops of running lines in one region. Bus stops don't count (hers) | 15 |
+| Stations world | 1,000 stations in one city | 1,000 (12-29, raised from 300) and name hers. Built train, tram and cable car stations and ferry stops of running lines in one region. Bus stops don't count (hers) | 15 |
 | Grand central | 10 lines at one station complex | Running lines of any kind that stop there. Approved by her | 10 |
 
 **Octuple tracks and tracks snapped by hand.** Tracks drawn next to others with the snap already join their bundle, in any

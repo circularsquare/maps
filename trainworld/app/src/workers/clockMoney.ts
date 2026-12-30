@@ -251,6 +251,7 @@ export function moneyState(): MoneyBody {
     goals: Object.fromEntries(cs.goals),
     notes: Object.fromEntries(cs.lineNotes),
     ...(cs.guide ? { guide: cs.guide } : {}),
+    ...(mode !== "sandbox" && cs.bought.size ? { bought: [...cs.bought] } : {}),
     ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}),
   };
 }

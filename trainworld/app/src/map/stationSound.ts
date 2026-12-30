@@ -1,8 +1,10 @@
 // The sound at stations (T-686, T-696): one soft note, the line's own, when a train pulls in and
-// small pops as riders get off and on, made with WebAudio (no files). Quiet by design: a low master level, the volume rising
+// small pops as riders get off and on, made with WebAudio. Quiet by design: a low master level, the volume rising
 // with the zoom past the one where platforms are drawn, and fewer sounds the more arrivals are
 // already sounding. The audio context is the game's one (audioOut.ts).
 
+import type { TransitMode } from "../game/transitModes";
+import { chime, dryMarimba, harborBell, mutedString, type ArrivalVoice } from "./buildVoices";
 import { audioOut } from "./audioOut";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
 
@@ -39,7 +41,17 @@ export function soundLength(r: number): SoundLength {
   return r < SHORT_CHANCE ? "short" : r < SHORT_CHANCE + MEDIUM_CHANCE ? "medium" : "full";
 }
 
+export const arrivalVoice: Record<TransitMode, ArrivalVoice> = {
+  train: chime, hsr: chime, monorail: chime, rubberTyred: chime, maglev: chime, tram: chime,
+  bus: dryMarimba, cable: mutedString, ferry: harborBell,
+};
+
+export function arrivalAudible(speed: number) {
+  return speed < 2;
+}
+
 export interface Arrival {
+  mode: TransitMode;
   /** -1 (left of the view) to 1 */
   pan: number;
   zoom: number;
@@ -87,23 +99,25 @@ export function popsFor(riders: number): number {
 }
 
 export class StationSound {
-  private ctx: AudioContext | null = null;
   private recent: number[] = [];
+  private buses: number[] = [];
 
   play(a: Arrival) {
-    if (a.speed >= 2) return;
+    if (!arrivalAudible(a.speed)) return;
     const o = audioOut();
     if (!o) return;
     const { ctx, out } = o;
-    this.ctx = ctx;
     const now = ctx.currentTime;
     this.recent = this.recent.filter((t) => now - t < RECENT_S);
-    if (this.recent.length >= MAX_RECENT) return;
-    const level = (MASTER * zoomGain(a.zoom)) / Math.sqrt(1 + this.recent.length);
+    // A bus yields to other arrivals, but cannot take a later train's place.
+    const bus = a.mode === "bus";
+    if (bus) this.buses = this.buses.filter((t) => now - t < RECENT_S);
+    const count = this.recent.length + (bus ? this.buses.length : 0);
+    if (count >= MAX_RECENT) return;
+    const level = (MASTER * zoomGain(a.zoom)) / Math.sqrt(1 + count);
     if (level <= 0.002) return;
     // a second arrival sounding together gets the note only
-    const together = this.recent.length >= 1;
-    this.recent.push(now);
+    const together = count >= 1;
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     if (pan) {
       pan.pan.value = Math.max(-0.7, Math.min(0.7, a.pan * 0.7));
@@ -111,7 +125,9 @@ export class StationSound {
     }
     const dest: AudioNode = pan ?? out;
     const length = soundLength(Math.random());
-    this.chime(dest, now, level, a.note, a.crowded, length === "short" ? 0.6 : 1);
+    const f = C5 * 2 ** (a.note / 12) * (a.crowded ? CROWDED_RATIO : 1);
+    if (!arrivalVoice[a.mode](dest, now, level, f, a.crowded, length === "short" ? 0.6 : 1)) return;
+    (bus ? this.buses : this.recent).push(now);
     const cap = together ? 0 : a.speed === 1 || length !== "full" ? 2 : MAX_POPS; // i18n-ignore
     // pops follow the chime, getting off first, then getting on a moment later
     let offPops = Math.random() < OFF_SKIP ? 0 : Math.min(cap, a.off);
@@ -125,27 +141,9 @@ export class StationSound {
     for (let i = 0; i < onPops; i++) this.pop(dest, now + onAt + i * 0.1 + Math.random() * 0.06, level, 360 + Math.random() * 140);
   }
 
-  /** One soft sine note, the line's own. At a crowded platform it is a minor third lower, softer,
-   * and sags a little as it fades. `len` scales how long it rings. */
-  private chime(dest: AudioNode, t: number, level: number, note: number, crowded: boolean, len: number) {
-    const ctx = this.ctx!;
-    const f = C5 * 2 ** (note / 12) * (crowded ? CROWDED_RATIO : 1);
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    const end = (crowded ? 0.9 : 0.7) * len;
-    o.type = "sine";
-    o.frequency.setValueAtTime(f, t);
-    if (crowded) o.frequency.exponentialRampToValueAtTime(f * 0.96, t + end - 0.1);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime((crowded ? 0.22 : 0.32) * level, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + end);
-    o.connect(g).connect(dest);
-    o.start(t);
-    o.stop(t + end + 0.05);
-  }
-
   /** A short rounded blip whose pitch drops a little, like a bubble. */
   private pop(dest: AudioNode, t: number, level: number, f: number) {
-    const ctx = this.ctx!;
+    const ctx = dest.context;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = "sine";
     o.frequency.setValueAtTime(f * 1.5, t);

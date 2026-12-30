@@ -25,6 +25,48 @@ def named(rows, routes=()):
     return [out.get(i, s)[0]["name"] for i, s in stops.items()]
 
 
+class Register(unittest.TestCase):
+    def runs(self, calls):
+        import realtracks
+        stations = {f"n{i}": {"x": i / 100, "y": 0, "e": str(i)} for i in range(10)}
+        line = {"id": "a", "kind": "rail", "name_en": "A",
+                "sections": [(f"n{i}", f"n{i+1}", 1) for i in range(9)]}
+        routes = [{"id": j, "tags": {"route": "train"}, "members": [{"ref": i, "role": "stop"} for i in seq]}
+                  for j, seq in enumerate(calls)]
+        with mock.patch.object(realtracks, "register_lines", return_value=[(line, stations)]):
+            nodes = {i: (i / 100, 0) for seq in calls for i in seq}
+            found, _ = realtracks.register_locals("xx", routes, nodes, {}, {})
+        return [[i for i, _, _ in row["stop_nodes"]] for row in found]
+
+    def test_express_covers_nothing(self):
+        self.assertEqual(self.runs([[0, 4, 9]]), [list(range(10))])
+
+    def test_local_can_skip_a_station(self):
+        self.assertEqual(self.runs([[i for i in range(10) if i != 4]]), [])
+
+    def test_infill_stop_missing_from_register(self):
+        self.assertEqual(self.runs([[0, 1, 1.5, 2, 3]]), [list(range(3, 10))])
+
+    def test_unmatched_stop_cannot_bridge_disconnected_track(self):
+        import realtracks
+        adj = {"a": ["b"], "b": ["a"], "c": ["d"], "d": ["c"]}
+        self.assertEqual(realtracks.local_hops(adj, ["a", "b", None, "c", "d"]),
+                         {frozenset("ab"), frozenset("cd")})
+
+    def test_unmatched_stop_does_not_hide_skipped_stations(self):
+        self.assertEqual(self.runs([[0, 1, 1.5, 8, 9]]), [list(range(10))])
+
+    def test_gap_shares_both_ends(self):
+        self.assertEqual(self.runs([range(4), range(6, 10)]), [[3, 4, 5, 6]])
+
+    def test_tourist_track(self):
+        import realtracks
+        line = {"id": "a", "service": False, "sections": [["n1", "n2", 1]], "display": ["n1", "n2"]}
+        files = [{"stations": {}}, {"lines": ["a"], "ways": {"1": [0]}}, {"lines": [line]}]
+        with mock.patch("builtins.open", mock.mock_open()), mock.patch("json.load", side_effect=files):
+            self.assertEqual(list(realtracks.register_lines("xx", {1: ({"usage": "tourism"}, [])})), [])
+
+
 class Places(unittest.TestCase):
     def test_detour_only_on_the_return(self):
         model = {"nodes": [{"xy": [x, 0]} for x in (0, 250, 2000)], "edges": [{"a": 0, "b": 2}],

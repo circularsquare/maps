@@ -148,10 +148,10 @@ and follows the blueprint width on planned single and double track.
 - Monorail has a beam 60% of regular track's width and a round pillar dot every 30 m. The dots fade as their spacing falls from five track widths to 2.5. On built track in Line and Traffic views the dot also tints the casing, staying inside regular track's outline.
 - A cable car's track is always double and draws as two thin cables: the monorail's beam at 0.3 of regular track's width,
   without the pillar dots. A line on it is half a line's width. A tower stands at each end and bend, including straight joins.
-  Corners less than 40 m apart along a piece form one bend with a tower at its midpoint. A bend within 40 m
-  of a joined end takes the place of the nearer end's tower. Extra towers divide gaps evenly to keep them at most
+  Curves the same way round that follow each other form one bend with a tower at its midpoint. A bend that starts at
+  a joined end takes the place of that end's tower. Extra towers divide gaps evenly to keep them at most
   300 m apart. A station replaces towers within 15 m of the stop. Towers appear once the piece is placed and hide with the mode.
-  Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables shorten as the
+  Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables follow them round the tower's bend and shorten as the
   cables draw closer together (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`). They fade as 300 m gets from
   five tower widths down to 2.5, and are blue while planned. No pointer finds a tower.
 - Maglev track has regular width. A single stroke has a pale middle up to 70% of its width, with at least one device pixel
@@ -245,7 +245,7 @@ and follows the blueprint width on planned single and double track.
 ### High-speed track
 
 - **High-speed track** [T-817, `F_HSR` in `map/networkTypes.ts`, the stroke shaders in
-  `map/rendererShaders.ts`]: bare track and the drawing ghost carry a centre stripe (casing colour
+  `map/strokeShaders.ts`]: bare track and the drawing ghost carry a centre stripe (casing colour
   on built track, rail colour on blueprints and the ghost), fading in from 3 to 5 CSS px
   (`HSR_STRIPE_PX`). Ordinary trains keep their ordinary line [T-1494]. Only built high-speed track
   gets extra width as one stroke, 1.4 times at zoom 9 and below, 1.25 at 11 and 1 from 13
@@ -284,7 +284,7 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
   fatter than the sides, so curves made of short segments do not pinch the gap. All casings
   draw before any colour, giving one outline. Each band is drawn square to the path
   between its shifted ends, so it keeps its width as it crosses the bundle.
-  Line and track strokes drop points closer than 8 plane m to the last one kept (`MIN_SEG_M`).
+  Line and track strokes drop points closer than 8 plane m to the last one kept (`MIN_SEG_M`; 0.1 on a cable, `CABLE_MIN_SEG_M`).
   The last point stays, moving the segment before it if too close.
 - **Traffic** takes a second set of places (`NetworkRenderer.placeLook`). Each slot is as wide as
   its line's riders on that stretch between stops, so a trunk is the sum of its lines. A click
@@ -374,7 +374,10 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     stops by distance), the hover's chip likewise.
   - **Profit** [T-2420, T-2440, design notes/T-2411.md; hover "Show track profit colors"]: built track coloured by
     how much of its costs its fares cover on the day shown (fares over costs, a ratio, not their difference),
-    worked out only while the view is on (`game/stretchMoney.ts`). A stretch is the track between two stations
+    worked out only while the view is on (`game/stretchMoney.ts`). Colours and hover figures take the latest
+    trip results after 0.5 s without another result or 3 s from the first waiting result, whichever comes first.
+    Clearing results, getting the first result and switching days take effect immediately.
+    A stretch is the track between two stations
     (a station inside a piece too [T-6169], which cuts the piece there), junctions or track ends. Each running
     rail line's money goes onto its path, each amount spread evenly by length over its span: its fares, per-km
     and base alike, by the paid passenger-km on each stretch between its stops, both directions (the line's form
@@ -725,8 +728,13 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   A click on any car selects the train unless a higher layer such as a station takes it (see [Picking](#picking)).
 - **Cable cars** [T-7883]: a cabin is a rounded square, 0.7 of a train's width (3 m once that is wider), filled by its
   share of the 10 seats in one band (3 riders fill 30%, full has a red edge). Cabins are drawn only from zoom 14, where trains show their cars; further out they would run together. A
-  cabin creeps through each station and, at the last one, goes round to the other cable in a half circle. It turns at the
-  platform's middle, where the line's color ends on both cables. Zooming out past 14 ends following a cabin.
+  cabin creeps through each station. At a line's last one it runs 5 m past the platform's middle, goes round to the other
+  cable in a half circle and comes back (`CABLE_ROUND`; `round_end` in the simulation, `roundEnd` in `map/trainEval.ts`),
+  and the line's color goes round with it. The bare cable does the same at a station with nothing beyond it. The half circle
+  shows once the two cables are drawn apart. Where a line ends at a station the cable turns in, its color and cabins go
+  straight on off the cable for it. Zooming out past 14 ends following a cabin.
+  A cable station's box is a square with round corners, 0.42 of its half width, and no gray platforms (`stationLook`, `cornerOf`).
+  It stays straight where the cable turns in it, from one end of the platform towards the other (`spanBox`).
 - **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
   it gives the middle and signed distance to the rail instead, so a mirrored return can use the same row
   with the opposite sign. At a reversal on the same rail the path stays on that rail.
@@ -874,15 +882,20 @@ The hover says "40 riders changing to subway A".
 ## Life at stations
 
 [T-686; `map/stationLife.ts`, `stationSound.ts`, `faces.ts`] From zoom 14 (`STATION_BOX_ZOOM`), with
-the clock running, a train pulling in at a built station in view is found by its stop offset passing
-the station's between two samples (eight a second, half as often while the camera moves, only the lines stopping in view).
+the clock running, an arrival at a built station or bus stop in view is found by the vehicle passing
+the stop's offset between two samples (eight a second, half as often while the camera moves, only the lines stopping in view).
 A hidden page or a gap over 150 game seconds skips arrivals. Below
 zoom 14, or with Faces off and Volume at 0%, no timer runs and there is no canvas. The riders come
 from the boarding account: those who get on are the platform's crowd when the train arrives plus
 arrivals until it leaves, less those left behind; those who get off are the load carried in plus
 those who got on, less the load carried on.
 
-- **Faces**: one per 20 riders getting off (rounded at random), at most 4 per train, 5 per platform
+- **Rider hats** [T-5266]: in every city the same accessory roll gives each purchase a fixed share
+  of new faces. Cat ears 3%, flower crown and bunny ears 2.5% each, conductor's hat 2%, cowboy hat
+  1.5%, frog hat 1.25%, wizard hat 0.75%, gold crown 0.5% (14% together). An unowned hat leaves
+  its share unused. Buying or returning leaves faces already on the map alone. Speech bubbles clear
+  the tallest hat. Faces off hides them all.
+- **Faces** (except buses and ferries): one per 20 riders getting off (rounded at random), at most 4 per train, 5 per platform
   and 36 in all. Each rises 30 px over 2 s and fades, 14 px across at zoom 14 to 20 px at 17, from
   its train's own platform as drawn (each line's station is its own box, so a complex's faces stay
   with their lines; the figures are that platform's own) [T-2751]: one of 5 places spread over the
@@ -901,7 +914,7 @@ those who got on, less the load carried on.
   tears) 8% and knocked out (cartoon X eyes, a tongue out) 3% on sad ones; a bucket hat, a
   baseball cap or sunglasses at 4%, 4% and 3% respectively on any face (no sunglasses over shut or X'd eyes, and no z
   under a hat); short hair 14%, long 12%, a ponytail 8% and wavy 10%, in one of four colours (brown, black,
-  auburn, honey), on a face with no hat [T-1852, T-2906]; wavy is drawn 1.8 times as often in
+  auburn, honey), on a face with no hat or with ears or a crown [T-1852, T-2906]; wavy is drawn 1.8 times as often in
   Africa and Europe (1.5 to 1.6 in the Americas and Oceania) and a quarter to 0.4 times as often in
   East and Southeast Asia (`wavy` in `map/faceTones.ts`); and a child, drawn at 72% size, 6%. In a country the
   table in `map/faceTones.ts` lists (the station's zone's country), a face is one of six plain skin
@@ -914,7 +927,9 @@ those who got on, less the load carried on.
   station's country, and lives 3.5 s [T-5887]: an arriving remark, a phone hello, a greeting for the
   local time or the way to another running line at the complex. Where `map/facePhrases.ts` has no
   phrase there is no bubble, never one in another language.
-- **Sound** (WebAudio, no files): one soft sine note as the train pulls in, the line's own, one of the 12 semitones from C5
+- **Sound** [T-8330]: a dry marimba for buses including BRT, muted string for cable cars, harbor bell for
+  ferries, a soft sine note for trains and trams. The marimba and the bell's strike use the same recording
+  and stay silent until it loads. The bus sounds an octave below the line's note, one of the 12 semitones from C5
   [T-706]: a city's first five lines (a line's city is where its first stop is) take C, E, G, D, A in
   that order, later lines a semitone from their number. The note is chosen once, when the arrival
   code first meets the line, and kept in the save (`notes` in the header: note and city, per line id,
@@ -932,7 +947,8 @@ those who got on, less the load carried on.
   until the first click or key with Volume above 0%: the audio context opens once it is over, with no button held and the
   camera still, when the page is next idle [T-1207] (`map/audioOut.ts`). Volume is the setting times a zoom gain (a quarter at 14, full from
   17), divided by the square root of the number sounding in the last 0.9 s including this one.
-  The second and third get the note alone, none beyond three. Sound is panned by the station's
+  The second and third get the note alone, none beyond three. Buses play last in a sample
+  and count all recent arrivals. Other modes count only non-bus arrivals, so a bus cannot silence a train. Sound is panned by the station's
   place on screen. At the second speed at most two pops per group, none of the arrival sounds
   at the third or faster.
 - **Train sounds** [T-1776; `map/trainSound.ts`]: under the same volume slider and
@@ -949,6 +965,8 @@ those who got on, less the load carried on.
 - In Settings, Faces is on by default under Show. Volume starts at 60% and controls all sounds.
 - **Building sounds** [T-1282, T-1413, T-1474, T-1532; `map/buildSound.ts`, voices in `map/buildVoices.ts`,
   recordings in `map/samples.ts`] share the volume setting and have no zoom gain.
+  An achievement notice plays Rising on marimba with harbor bell (`achievement`, peak 0.16).
+  A region goal plays the same recording at half that level (`goal`). They share a 2.5 s gap.
   The track and station tools play the placing sound at the click unless the ghost already shows
   a refusal. Most panel edits sound before the clock worker answers (`setBeforeEdit` in `game/world.ts`),
   so a worker refusal can follow a pop. Construction sounds on acceptance (`setAfterEdit`), so a

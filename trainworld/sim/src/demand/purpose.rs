@@ -213,6 +213,7 @@ pub const AIRPORT_ROW: Purpose = Purpose {
     rate: 1.0,
     decay_m: 20000.0,
     draw: Draw::Spread,
+    car_mul: 1.5,
     few: true,
     fan_share: 0.075,
     day_rate: [0.92, 1.11],

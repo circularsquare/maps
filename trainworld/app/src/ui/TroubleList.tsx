@@ -11,7 +11,7 @@ import { clock } from "../game/clock";
 import { lngLatToPack } from "../game/coords";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import { count, duration } from "../game/format";
-import { nearestStation, stationNameNear } from "../game/places";
+import { nameWithin, nearestStation } from "../game/places";
 import { readToday, type LineToday } from "../game/today";
 import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
@@ -19,7 +19,7 @@ import { display, selection, tool, troubleOpen } from "../game/ui";
 import { brokenLineText, routeFaults, showFault, type RouteFault } from "../game/routeFaults";
 import { pickTool } from "./toolKeys";
 import { sortLines } from "../game/placeLineOrder";
-import { world } from "../game/world";
+import { stationsById, world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
 import { toLngLat } from "../map/geo";
 import { reversalsOf } from "../map/reversalMarks";
@@ -33,7 +33,7 @@ import { t, tNumber } from "../i18n";
 const STORE = "anitabuilder-trouble-open";
 
 /** Whether a station (by id) has a terminal, for advice that differs where it does. */
-const hasTerminal = (w: WorldView, id: string) => hasUpgrade(w.save.stations.find((s) => s.id === id)?.upgrades, UPGRADE.terminal);
+const hasTerminal = (w: WorldView, id: string) => hasUpgrade(stationsById(w).get(id)?.upgrades, UPGRADE.terminal);
 /** a line is listed for crowding past these: riders left at the platform as a share of those who
  * wanted its trains, or trains that left full as a share of those that ran, in the past 24 hours */
 const LEFT_SHARE = 0.03, LEFT_MIN = 10, FULL_SHARE = 0.25;
@@ -59,7 +59,10 @@ const pick = (s: Selection) => { if (selecting()) selection.value = s; };
 const goLine = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); };
 const goLineCrowding = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); crowdingShown.value = { line: l.id }; };
 
-function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null, faults?: Map<number, RouteFault | null>): Item[] {
+type Mark = WorldView["capacity"][number][number];
+const byStations = new WeakMap<WorldView["save"]["stations"], WeakMap<Mark, ReturnType<typeof nearestStation>>>();
+
+export function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null, faults?: Map<number, RouteFault | null>): Item[] {
   const out: Item[] = [];
   for (const l of w.save.lines) {
     if (!l.stops.length) {
@@ -106,16 +109,23 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
   }
   // the orange and red tags only (90% and up) that are over capacity or make trains wait; a kind's tags by one station are one row, the worst
   const spots = new Map<string, Item>();
+  const stations = w.save.stations;
+  let nearest = byStations.get(stations);
+  if (!nearest) byStations.set(stations, nearest = new WeakMap());
   for (const m of [...(w.capacity[level] ?? [])].sort((a, b) => b.delayS - a.delayS || b.rho - a.rho)) {
     const d = Math.round(m.delayS), over = m.rho > 1 || m.held;
     // a line alone has no wait until it is over capacity: a row with no wait is no problem (T-2945)
     if (!over && (m.rho < NEAR_RHO || d < 2)) continue;
     const vehicle = tramSpot(w, m.x, m.y) ? "tram" : "train";
     // the tags are in the draw anchor's local units, the stations in the pack's
-    const [lng, lat] = toLngLat(m.x, m.y), p = lngLatToPack(lng, lat);
-    const near = nearestStation(p.x, p.y);
+    const [lng, lat] = toLngLat(m.x, m.y);
+    let near = nearest.get(m);
+    if (near === undefined) {
+      const p = lngLatToPack(lng, lat);
+      nearest.set(m, near = nearestStation(p.x, p.y, stations));
+    }
     const k = capacityKind(m.kind, vehicle, atStation(m.kind) && !!near && hasTerminal(w, near.id), false, m.why);
-    const place = atStation(m.kind) ? near?.name ?? "" : stationNameNear(p.x, p.y);
+    const place = k.prep === "at" ? near?.name ?? "" : nameWithin(near);
     // (by its words: turning is several kinds, which one station can have together)
     const key = `c${k.name},${k.prep},${place || m.x + "," + m.y}`;
     if (spots.has(key)) continue;

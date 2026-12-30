@@ -19,7 +19,9 @@ function assert(cond: unknown, msg: string): asserts cond {
 // (what `pick` imports touches the page when loaded, as picking-stacking.mjs stands it in)
 const g = globalThis as Record<string, unknown>;
 g.document ??= { visibilityState: "visible", documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, fonts: { ready: Promise.resolve() } };
-const { pick, trackAt, linesAt, topSeg, SLOP_PX } = await import("./pick");
+const { startClock } = await import("../game/clock");
+startClock(500);
+const { hoverOnly, cacheableHover, carryGrids, pick, trackAt, linesAt, topSeg, SLOP_PX } = await import("./pick");
 
 const HOST = 1, CROSS = 2;
 // local units are metres here: the double's centre line y = 0, the crossover from its y = -2 track to its y = +2 one
@@ -201,3 +203,67 @@ let searches = 0;
   assert(far >= 0 && lines.colour[far] === 15 && under, "the far line is found where it is drawn");
 }
 console.log(`crossoverPick: ${checks} crossover checks, 7 island checks, ${placedChecks} placed line checks and ${searches} searches passed`);
+
+// docs/ui-map.md "Picking"
+{
+  const ov = overlay([host, cross], 0, 5);
+  let net = ov.renderer.net!;
+  carryGrids(null, net);
+  function edit() {
+    const old = net;
+    const runs = Int32Array.of(0, 2, 0);
+    net = { ...old, track: { ...old.track, seg: old.track.seg.slice() },
+      patch: { base: old.serial, track: runs, lines: new Int32Array() } } as NetworkBuffers;
+    ov.renderer.net = net;
+    carryGrids(old, net);
+  }
+  function query(slop = SLOP_PX, only?: Int32Array) {
+    let visits = 0;
+    const [i] = topSeg(ov, net.track.seg, 2, 0, 0, slop ** 2, null, 0, () => { visits++; return true; }, null, 0, only);
+    return { i, visits };
+  }
+  for (let k = 0; k < 2; k++) {
+    if (k) edit();
+    hoverOnly(() => {
+      assert(cacheableHover() && query().visits === 0 && !cacheableHover(), "pending hover never scans or caches");
+      assert(query(SLOP_PX, Int32Array.of(0)).i === 0, "explicit candidates remain exact");
+      assert(query(CELL_SIDES[3] * 5).i === 1, "unsupported reach scans");
+    });
+    assert(!cacheableHover() && query().i === 1 && at(ov, 5, 0, 0, "pending") === CROSS, "early clicks keep priority");
+  }
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  for (let k = 0; k < 2; k++) {
+    if (k) edit();
+    const hit = hoverOnly(() => query());
+    assert(hit.i === 1 && hit.visits > 0, "built and carried grids agree with clicks");
+  }
+}
+
+// docs/ui-map.md "Picking"
+{
+  const ov = overlay([host], 0, 1);
+  const seg = Float32Array.of(-10, 0, 10, 0);
+  Object.assign(ov.renderer.buses, { pickSegments: seg });
+  const query = () => topSeg(ov, seg, 1, 0, 0, SLOP_PX ** 2)[0];
+  assert(hoverOnly(query) === -1 && query() === 0, "the first bus hover queues a grid and a click still hits");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert(hoverOnly(query) === 0, "the bus hover hits once the grid is ready");
+}
+
+// docs/ui-map.md "Trains"
+{
+  const { packMeta, profileOf } = await import("./profiles");
+  const { tripAt } = await import("./networkEval");
+  const ov = overlay([host], 0, 1), profile = profileOf(0, 0, 0), time = 50, lag = 10;
+  Object.assign(ov, { lastDrawnTime: time, camMatrix: Float64Array.of(0, 0, 0, 1) });
+  const n = ov.renderer.net!;
+  Object.assign(n, {
+    phases: Float32Array.of(0, 0, 10, 0, 90, 900, 10, -0.5),
+    meta: packMeta(1, [[profile, 0, 2, 110, 1000]]),
+    lineTable: Float32Array.of(0, 5, 1000, 250), samples: Float32Array.of(0, 0, 250, 0, 500, 0, 750, 0, 1000, 0),
+  });
+  Object.assign(ov.renderer, { trainsHidden: false, trips: [profile, 0], tripCount: 1, tripsEpoch: 0,
+    tripLag: () => lag, tripOnOffLevel: () => false });
+  const train = tripAt(n, profile, 0, time - lag)!;
+  assert(pick(ov, train.x, train.y, true)?.kind === "train", "a held train is picked at its pictured position");
+}

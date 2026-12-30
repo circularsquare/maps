@@ -1,0 +1,35 @@
+1.
+VERDICT: simplest
+Reuses `line_platform_users`, `setPlatHint`, `buttonsFor`, `hit`, `stationPicture.ts`, and `PlatformPicture` without keeping any old system beside the new one (the old `twins` picture block in [StationInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/StationInspector.tsx#L270) is removed in Landing 2; the old Pick platforms switch and `A` are already gone). Returning `{ id, side: null, place: 0 }` from `hit` for a lit partway circle reuses the marker path with no new edit op.
+rule: In Edit stops, zoomed in, a rail line's stop with platforms to choose from shows its platforms with the other lines on each, and clicking a platform picks it (or removes the stop if lit partway); exceptions:
+- Zoomed out (below 14.5 normal, 12.5 Exact stops) shows one station marker — keep (circles would overlap unreadably).
+- Stations a normal line doesn't stop at, or stops with one platform per direction and no turn-back, keep one marker — keep (adding stays one click, no clutter with no choice).
+- Turning-back ends at a Terminal take off one platform per click until the last (R93) and merge both directions' symbols without arrow/graying — keep (trains turn back on any lit platform both ways).
+- Exact stops shows circles at every station and clicking a lit one removes one visit — keep (Exact stops' per-platform control).
+- Waypoints and "add a stop after" on a normal line show markers — keep (waypoints sit on track, not platforms).
+
+2. edit time ok
+Edits themselves do not change. In Landing 1, `line_platform_users` is only queried after an edit while Edit stops is open on a rail line (alongside `line_platforms`), and for a normal line is bounded to its stopped stations and the rail lines over their pieces (`rail_lines_at_both_ways` -> `lines_over`, [paths.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/paths.rs#L563-L569)), checking station membership before computing platforms. In Landing 2, an edit's own answer ([clock.worker.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clock.worker.ts#L808)) still builds at most one `station_picture`; other open complex pictures refresh asynchronously after the edit.
+
+3. derived state: none
+Landing 1 populates the existing `StopMarkers.platUsers` map (already refreshed in `askPlats()`, [stopMarkers.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts#L469-L494)) and merges the duplicated user lookup between drawing and `circleWords`. Landing 2 extends `stationPicture.ts`'s existing `open` slot into a map by station node, refreshed by the same `useClockRead` (`[node, world.value?.version]`, [PlatformPicture.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/PlatformPicture.tsx#L31-L34)) and `takePicture`/`clearPicture` hooks.
+
+4. visible: as asked
+The symbols, partway circles, hint strings (matching [en.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/messages/en.json#L2834) and [en.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/messages/en.json#L2890)), and complex station pictures come from Anita's approved asks (`a-2026-12-28-40`, `a-43`), and the four detail calls (a)–(d) are settled by the track lead at the top of the plan.
+
+5. limits: ok
+No fixed speed or memory stop rules, no penalty/rule/refusal/test limit removed or loosened, and no rows added or rewritten in `docs/track-rules.md`.
+
+6. gaps: three fixes needed before launch
+- **Landing 1 step 1 (`line_plats` misses 2-track turning ends):** `line_plats` (`runs_plats` in [runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L1603-L1618)) filters out every stop with `side_places(node, side).len() < 2`. A turning end on a 2-track Terminal (or any end with only 1 arriving-way track) is absent from `line_plats`, even though `TurnEnd::at` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L129-L158)) shows circles for all its platforms. Use `d.stops` (or `line_plats` union `runs`' turning-end stations) in `line_platform_users` so turning-end circles on 2-track Terminals get their other-line symbols.
+- **Landing 2 missed caller (`clockClient.ts`):** [clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L1540-L1544) calls `pictureRequest()` with no arguments and checks `picture?.node === q.node` before calling `takePicture(picture.id, data)`. Once `stationPicture.ts` holds a map of open pictures for `ComplexStations`, a single-entry `pictureRequest()` will drop `stationPicture` responses for every other station in the complex. Update `clockClient.ts` to request/match by `q.node` (e.g. `pictureRequest(q.node)`) while keeping `pictureRequest()` for `edit()` ([clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L1610)), and add `trainworld/app/src/workers/clockClient.ts#sendQuery` to Production files.
+- **Proof & minor `stopMarkers.ts` hover detail:**
+  - For Landing 1's `checks/play.mjs` run, name a fixture from [test-scenes.md](file:///C:/Users/anita/projects/maps/trainworld/docs/test-scenes.md#L34) (e.g. `four_track()`) or add the instruction `"if it doesn't reproduce in 2 runs, stop and report the shape you need"`.
+  - In [stopMarkers.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts#L1389-L1396), `nextSt` is currently `nextPlat && h ? h.id : null`; when `hit` returns `side: null` for a lit partway circle, `nextPlat` is `null`, so `nextSt` must still be set for `h && this.platStations.has(h.id)` for all the station's circles to light up via `lit.has(id)` ([stopMarkers.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts#L968)).
+- Verified ok: `rail_lines_at_both_ways` has only one caller (`place_users`, [platgoal.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/platgoal.rs#L249)); `stopMarkers.ts` is 1,666 lines; `exact_tests.rs` `assert_a_circle_lists_only_where_its_trains_stop` ([exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L1377)) is extended with no new track test; changelog area `track` is valid ([changelog.py](file:///C:/Users/anita/projects/maps/trainworld/tools/changelog.py#L60)); all worker commands (`agent_cargo.py test`/`wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/i18n.mjs`, `node trainworld/checks/play.mjs`, `npm run test:ts --prefix trainworld/app src/map/stopCircleLayout.test.ts`) are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L478-L506) and fit the budget; `T-8209` claim matches [stopMarkers.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts#L503).
+
+## Goals
+No `{goal:...}` tag on `T-8169` in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L296).
+goals: none further away
+
+CHECK: PASS WITH FIXES

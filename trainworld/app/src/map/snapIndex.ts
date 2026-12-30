@@ -20,8 +20,8 @@ const LAID_MAX = 4096;
 const NONE: ReadonlySet<number> = new Set();
 
 /** The indices `levels` holds near a point, ascending and once each; null to scan everything. */
-function near(levels: CellLevels, x: number, y: number, reach: number): number[] | null {
-  const grid = levels.for(reach);
+function near(levels: CellLevels, x: number, y: number, reach: number, exact = false): number[] | null {
+  const grid = levels.for(reach, exact);
   if (!grid) return null;
   const out: number[] = [];
   grid.near(x, y, reach, (i) => out.push(i));
@@ -97,10 +97,10 @@ function layNodes(g: NodeGrid, changed: WorldDiff["nodes"], set: NodeSet): NodeG
 }
 
 /** the nodes of `g` near a point, ascending by id; null to scan them all */
-function nodesIn(g: NodeGrid, lx: number, ly: number, reach: number): Node[] | null {
-  const a = near(g.base.levels, lx, ly, reach);
+function nodesIn(g: NodeGrid, lx: number, ly: number, reach: number, exact = false): Node[] | null {
+  const a = near(g.base.levels, lx, ly, reach, exact);
   if (!a) return null;
-  const b = g.top ? near(g.top.levels, lx, ly, reach) : [];
+  const b = g.top ? near(g.top.levels, lx, ly, reach, exact) : [];
   if (!b) return null;
   const out: Node[] = [], base = g.base.nodes, top = g.top?.nodes ?? [];
   let j = 0;
@@ -154,7 +154,7 @@ function checkNodeGrid(w: WorldView, set: NodeSet, g: NodeGrid) {
   for (const n of at) {
     const [x, y] = toLocal(n.lng, n.lat);
     for (const reach of [64, 900, 6000]) {
-      const a = nodesIn(g, x, y, reach), b = nodesIn(whole, x, y, reach);
+      const a = nodesIn(g, x, y, reach, true), b = nodesIn(whole, x, y, reach, true);
       // (the same cells hold the same nodes, so the answers match exactly)
       if (a && b && (a.length !== b.length || a.some((q, i) => q !== b[i]))) { console.error(`T-4284 check: the ${set} node grid laid over differs from one built whole near node ${n.id}`); return; }
     }
@@ -270,7 +270,7 @@ export function carryEdgeGrid(was: NetworkBuffers | null, n: NetworkBuffers, che
   if (check || checkPatches()) timed("dev.check.edgeGrid", () => checkEdgeGrid(n));
 }
 
-function edgeGridOf(n: NetworkBuffers): EdgeGrid {
+export function edgeGridOf(n: NetworkBuffers): EdgeGrid {
   const had = edgeGrids.get(n);
   if (had) return had;
   return timed("grid.edges", () => {
@@ -303,10 +303,10 @@ function layEdges(g: EdgeGrid, n: NetworkBuffers, touched: ReadonlySet<number>):
   return { base: g.base, gone, top: t, pad };
 }
 
-function edgesIn(g: EdgeGrid, lx: number, ly: number, reach: number): EdgeNear[] | null {
-  const a = near(g.base.levels, lx, ly, reach);
+function edgesIn(g: EdgeGrid, lx: number, ly: number, reach: number, exact = false): EdgeNear[] | null {
+  const a = near(g.base.levels, lx, ly, reach, exact);
   if (!a) return null;
-  const b = g.top ? near(g.top.levels, lx, ly, reach) : [];
+  const b = g.top ? near(g.top.levels, lx, ly, reach, exact) : [];
   if (!b) return null;
   const out: EdgeNear[] = [];
   const put = (s: Segs, i: number) => {
@@ -329,8 +329,8 @@ function edgesIn(g: EdgeGrid, lx: number, ly: number, reach: number): EdgeNear[]
 
 /** The edges with a stretch of track within `reach` local units of (lx, ly), perhaps with others,
  * in `edgePts` order; null to scan them all. */
-export function edgesNear(n: NetworkBuffers, lx: number, ly: number, reach: number): EdgeNear[] | null {
-  return edgesIn(edgeGridOf(n), lx, ly, reach);
+export function edgesNear(n: NetworkBuffers, lx: number, ly: number, reach: number, exact = false): EdgeNear[] | null {
+  return edgesIn(edgeGridOf(n), lx, ly, reach, exact);
 }
 
 /** Upper bound (local units) on how far any sim rail in `n` lies from its piece's centre line. */
@@ -352,7 +352,7 @@ function checkEdgeGrid(n: NetworkBuffers) {
   const key = (r: EdgeNear[] | null) => r && r.map((x) => `${x.edge}:${x.ks.join(",")}`).join(" ");
   for (const [x, y] of at)
     for (const reach of [64, 900, 6000]) {
-      const a = edgesIn(g, x, y, reach), b = edgesIn(whole, x, y, reach);
+      const a = edgesIn(g, x, y, reach, true), b = edgesIn(whole, x, y, reach, true);
       if (a && b && key(a) !== key(b)) { console.error(`T-4284 check: the edge grid laid over differs from one built whole at ${x.toFixed(0)}, ${y.toFixed(0)}`); return; }
     }
 }

@@ -294,7 +294,7 @@ impl TrackWorld {
                     inv = Op::Batch(vec![inv2, inv]);
                 }
             }
-            self.diff_impact(&pool, &frozen, &mut pass_rows);
+            self.diff_impact(&pool, &frozen, &inv, &mut pass_rows);
             rows = pass_rows;
         }
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
