@@ -87,9 +87,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
-- T-8313 [P3] {L:edit-speed} {waits:cleared, in the next app round} One mouse move looks under the pointer once
-  - Context: Several readers each pick under the pointer: 3.6 to 4.3 picks a move in Line, Speed and Level on the big save. The other two causes (a new network with fresh riders, trip results added on the page) are gone or small since T-8310, T-8338 and T-8380. Plan: notes/T-8313-plan.md.
-  - Goal: At most 65 picks for 60 moves, with the same tags, lights and clicks
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -359,8 +356,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8333 [P2] {L:edit-speed} {waits:package G cleared, in the next app round; F after T-8370} Small changes no longer go through the whole network
-  - Context: Anita 12-29: 'could we maybe systematically find every check that like looks through all line piece or looks through all drawings in general or something?' Nine Neons read app and sim: about 200 rows in artifacts/trainworld/review/scans.
+- T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
+  - Context: Package F: the sim's whole-list scans, after T-8203 and T-8370.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
 - T-8334 [P2] {L:edit-speed} {waits:Anita's next recording on 8800, behind:question blueprintQuote} The blueprint's price never holds up the next click
   - Context: On master. Left: the orchestrator's count on Anita's recorded clicks, whether about half of the edit waiting is gone.
@@ -407,9 +404,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8414 [P3] {L:edit-speed} {waits:cleared (claude/t-8414, 60fbcd6af); R81's new words need Anita's yes} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8415 [P3] {L:small-fixes} {waits:cleared, goes in with T-8352} A crossover's price goes to the city it is in
-  - Context: From T-8352's review, on master: game/regionMoney.ts:82. A crossover cuts its host track and the new half counts as newly built, so near a city's edge with a long piece beyond, much of the price can be booked to the neighbouring zone.
-  - Goal: Cutting built track books nothing, only the new crossover's price is booked, where it lies
 - T-8416 [P3] {L:cleanup} Builders can run the edit work count
   - Context: The count asks for the tree by name, and the builders' command filter refuses that option even for their own tree, so t8413a stopped before counting.
   - Goal: A builder's edit-work count on its own tree starts, with the filter as strict as before.
@@ -534,15 +528,12 @@ Short fields; the full context is in each task's notes file.
 - T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
-- T-7248 [P4] {L:small-fixes} The real network ghost follows the pointer while it moves (taking, 2026-12-30, agent t7248)
+- T-7248 [P4] {L:small-fixes} {waits:built, in review} The real network ghost follows the pointer while it moves
   - Context: Street and real-route ghosts no longer wait on calculating (T-6772, 12-18). Left: with Snap to real world network on, the ghost stands still until the pointer has rested 0.12 s, then jumps.
   - Goal: The ghost shows the newest route found while the pointer moves
 - T-8077 [P4] {L:small-fixes} {waits:T-3572 on master, same files; plan checked} Unused testing options leave the page address
   - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.
   - Goal: Every option the page reads is used by something
-- T-8082 [P4] {L:small-fixes} {waits:cleared, in the next app round} Four more texts say train for buses and ferries
-  - Context: Neon, reviewing T-8060: tripInspector.crowdingTip ('Once a train is 70% full'), marketTrip.averageTip, marketTrip.noTrain, and upgrades.waitingDoesAll (tram or train only). A player with a crowded bus or ferry route sees them.
-  - Goal: None of these texts says train for a bus or a ferry
 - T-8300 [P4] {L:small-fixes} Undo's instant preview shows the track as it was
   - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.
   - Goal: The preview an undo shows at once matches the network that follows
