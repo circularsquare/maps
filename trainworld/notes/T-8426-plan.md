@@ -1,5 +1,7 @@
 # T-8426 plan: leftovers of splitting one trip calculation over workers go
 
+**Call made mid-build, 12-30 07:27 (orchestrator, answering t8426's question 1):** Your recommendation is right, with one addition. The reference is your own tree before the edit: 'git stash' is not needed, just run the page once before you change any file (or from the main folder's app on your port), then once after, two runs in all, same save, same worker count, clock paused, trips finished; compare total boardings and one city's figures to the last digit. If you have changed files already, take one run after the edit and leave the exact diff to the landing. Question: "T-8426 draft asks for master total boardings and city figures comparison on player-typical, with one game run allowed and no 8800. Is there a stored master reference I should use? I recommend one post-edit player-typical run and comparing with existing figures if available, otherwise leave the exact diff to landing."
+
 Check every caller yourself with `git grep` before deleting; a real caller means stop and report. Nothing a player could see changes. No strings, no changelog, no new test. Update a doc line that names what goes. Proof: typecheck, app tests, gates, and one game run on player-typical where the trips finish and a click on a city's figures answers as on master; compare the total boardings with master's.
 
 ## The finds (Neon, 12-30; line numbers of that morning)
