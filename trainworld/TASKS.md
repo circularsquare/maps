@@ -316,11 +316,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:its look, then the sim round after T-7193} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:two faults from its look with the builder} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8202 [P2] {L:track-rework} Exact stops look like the normal stop list
+- T-8202 [P2] {L:track-rework} Exact stops look like the normal stop list (taking, 2026-12-30, agent t8202)
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
@@ -380,7 +380,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8352 [P3] {L:small-fixes} {waits:being built by cloud builder B} Undo survives a crossover built after stop editing
+- T-8352 [P3] {L:small-fixes} {waits:review passed; two nits, then a game run with clicks and cash} Undo survives a crossover built after stop editing
   - Context: Found 12-29, same before: remove a line's end stop, Stop editing: the game builds the crossover the new end needs ($40.1M in the look) and the whole undo list empties, as Construct does. The player only edited stops. The track lead decides how.
   - Goal: After Stop editing, Ctrl+Z still brings back the line as it was
 - T-8355 [P3] {L:cleanup} {waits:T-7193 and stack103 on master, same files (passing.rs, mend.rs)} Rerouting and station data say each thing once
@@ -434,6 +434,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open
   - Context: Seen 12-30 by the landing agent and the track lead: trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save (161 lines) needs 393 s in the script, the same without T-7911's landing 6, while other big saves need far less. First step: one run with the time of each step on opening, and whether a second opening after saving is quick.
   - Goal: The save opens in a time like other saves of its size, or we know which step costs it and why
+- T-8414 [P3] {L:edit-speed} Construct all skips planned crossovers no line uses
+  - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
+  - Goal: Construct all never charges for a crossover the game planned and no line uses
+- T-8415 [P3] {L:small-fixes} A crossover's price goes to the city it is in
+  - Context: From T-8352's review, on master: game/regionMoney.ts:82. A crossover cuts its host track and the new half counts as newly built, so near a city's edge with a long piece beyond, much of the price can be booked to the neighbouring zone.
+  - Goal: Cutting built track books nothing, only the new crossover's price is booked, where it lies
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
