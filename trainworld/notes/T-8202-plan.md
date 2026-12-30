@@ -1,5 +1,7 @@
 # T-8202: a line on Exact stops has the normal stop list, with its numbers
 
+**Call made mid-build, 12-30 03:38 (orchestrator, to t8202):** The track lead added four points to your plan after you started. They are in the main folder C:/Users/anita/projects/maps/trainworld/notes/T-8202-plan.md, under 'After the check', 'Added 12-30 by the track lead'; your tree has the older plan, so read them there. In short: (1) a call belongs to a row when row.occ holds its place, never by row.i or the row's index, or a turned line's way back shows its calls as if they had no row; (2) in the related lines view a call without a row needs its half dot from CSS on --spine, that view draws dots only for li[data-r] rows and hides the list's own; (3) waypointRows gives before: false on an exact line, also where the way goes up the list; (4) stopPicks and the related view's button to add a side line's stop stay off on an exact line, as today. Test 1 and 3 in exactRows.test.ts.
+
 Track lead, 2026-12-30. Replaces the T-8202 part of `T-8200-plan.md`. App only, no Rust. From reading master (c428247a8) and 21 held saves (140 exact lines, many of them the same Helsinki game on other days); nothing was run in the game.
 
 **What she and players asked.** Players on Discord find the Exact list ugly (hers, 12-28: they "asked for 'use exact stops' mode to look better"). Today it is a plain numbered strip: each station once per direction, no line and dots, no times, no other lines' bullets, no loop drawn.
