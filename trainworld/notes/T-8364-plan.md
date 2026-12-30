@@ -1,5 +1,7 @@
 # T-8364 (T-8333 package I): dragging a selection box doesn't work out every point again
 
+**Call made mid-build, 12-29 19:15 (orchestrator, to t8364):** Review: trainworld/notes/T-8364-review.md in the main checkout. The caches hold; one fix: the ?patch=check comparison inside pickPoints recomputes from the w, net and byNode it was built with, so a cache that failed to drop out would pass unseen. Compare against the live world and the live renderer.net, as within() already does, and add a test with a stale pick that the comparison catches. Typecheck, the unit test, gates, then report; the big-save look is our look agent's.
+
 12-29, from reading master (f9a3e75a5), CPU profiles of Anita's save (`artifacts/trainworld/scratch/t8267`, build 464ba0490) and her recording. No new run. "I" is new: the raw scan has the row (map-a-d.md, `within`), the checked table left it out as a rare tool.
 
 ## What exists
