@@ -343,7 +343,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8371 [P2] {L:track-rework} {after:T-7911} Turn back signs and arrows show together
-  - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
+  - Context: Plan: notes/T-8371-plan.md, checked, two landings. L1: the turn back sign at every last station, always obeyed. L2: arrows beside it, stop and go on. L1 lands after Anita's yes to R93's new words
   - Goal: A click on the turn back sign always turns trains there
 - T-8401 [P3] {L:track-rework} {waits:cloud B builds it on claude/t-8401; R58 has her yes (a-2026-12-30-3)} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
@@ -390,10 +390,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8414, T-8419, T-8420 on master; then a new plan by T-8438-check.md's model} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8443 [P3] {L:track-rework} Direction view shows where trains run back along a track (taking, 2026-12-30, agent t8443)
+- T-8443 [P3] {L:track-rework} Direction view shows where trains run back along a track
   - Context: Hers 12-30, after R121: make the track trains leave on really two way, or mark it differently in the Direction view. The track lead picked marking: two thirds of lines do this, and two way would change directions, platforms and other lines. notes/T-8443-plan.md.
   - Goal: In the Direction view every stretch where trains run against its direction has arrows both ways, in that track's own color
-- T-8439 [P1] {L:loading} The first loading screen is just the big logo
+- T-8439 [P1] {L:loading} The first loading screen is just the big logo (taking, 2026-12-30, agent t8439)
   - Context: Anita 12-30, of the card on opening the page: 'i dont like it. … could we switch to just showing this big trainsworld logo? also it should look white so that the big logo doesn't stand out weirdly against the light background.' Only the screen before the main menu; the map's own loading card stays.
   - Goal: Opening the page shows only the big trains world! logo on a white page until the main menu
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -452,7 +452,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8437 [P4] {L:cleanup} Remove app exports that nothing reads
   - Context: 18 exports in 16 files, about 85 lines, found by reading 12-30. pieceWordBefore looks unused but is live (clockWord.ts builds its name): it stays.
   - Goal: The listed exports are gone and the typecheck and app tests pass
-- T-8445 [P2] {L:workflow} An unused test game closes sooner when others wait (taking, 2026-12-30, agent t8445)
+- T-8445 [P2] {L:workflow} An unused test game closes sooner when others wait
   - Context: Seen 12-30: t8433's game (checks/play.mjs) held 3 cores for 30 minutes while it wrote code; three builders and a look waited up to 23 minutes. play.mjs closes a game after 30 unused minutes whatever the queue. cores.py knows who waits.
   - Goal: With somebody waiting for cores, a game unused for 4 minutes closes and says so at the next call
 - T-8448 [P1] {L:workflow} Worktrees get a real review twice a day

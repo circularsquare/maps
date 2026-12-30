@@ -29,5 +29,20 @@
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-24",
+    "title": "Rule wording: turn back sign at a Terminal (R93)",
+    "text": "R93 old: 'At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' New: 'At a Terminal, clicking a platform's turn back sign adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' For a player: a platform now has the turn back sign and the arrows side by side, and this is about the sign (T-8371).",
+    "since": "2026-12-30",
+    "by": "track lead"
+  },
+  {
+    "id": "a-2026-12-30-25",
+    "title": "First loading screen white in the dark theme too?",
+    "text": "T-8439. The first loading screen is the big logo on white. In the dark theme it is white too, then cuts to the dark menu. Alternative: a dark screen for people on the dark theme. Pictures in artifacts/trainworld/scratch/looks133 (1-first-light.png, 3-menu-dark.png).",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
   }
 ]
