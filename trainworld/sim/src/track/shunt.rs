@@ -563,7 +563,16 @@ impl Network {
 
     /// How far line `l`'s run `r` goes over `path`, m: of a piece it reverses on, only the stretch it covers.
     pub fn line_run_m(&self, l: u32, r: usize, path: &[PathEntry]) -> f64 {
-        path.iter().zip(self.line_windows(l, r, path)).map(|(&p, w)| w.map_or_else(|| self.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum()
+        self.line_run_over(l, r, path, &self.edge_len)
+    }
+
+    /// `line_run_m` with the pieces as long as in `lens`: the stretch run of a piece that has another length now is scaled.
+    pub(crate) fn line_run_over(&self, l: u32, r: usize, path: &[PathEntry], lens: &[f64]) -> f64 {
+        path.iter().zip(self.line_windows(l, r, path)).map(|(&p, w)| {
+            let e = path_edge(p) as usize;
+            let (now, then) = (self.edge_len[e], lens.get(e).copied().unwrap_or(self.edge_len[e]));
+            w.map_or(then, |(a, b)| if then == now { b - a } else { (b - a) * then / now })
+        }).sum()
     }
 }
 

@@ -54,6 +54,8 @@ pub(super) struct Frozen {
     /// The way each piece of single track took by itself (`Network::edge_infer`), kept only where lines are looked at again
     /// for a shorter way (`lines_shortened`).
     pub(super) ways: Vec<u8>,
+    /// The length of each piece.
+    pub(super) lens: Vec<f64>,
 }
 
 // An Exact line's list can omit a station still served on the way back.
@@ -69,7 +71,7 @@ fn served_stations([out, back]: &Runs, stops: &[u32]) -> Vec<u32> {
 }
 
 // Undo runs in batch order, so the last restoration of a line holds its pre-edit state.
-fn restored_lines<'a>(inv: &'a Op, lines: &mut HashMap<u32, Option<&'a LineData>>) {
+pub(super) fn restored_lines<'a>(inv: &'a Op, lines: &mut HashMap<u32, Option<&'a LineData>>) {
     match inv {
         Op::RestoreLine { id, data } => { lines.insert(*id, data.as_ref()); }
         Op::Batch(ops) => ops.iter().for_each(|op| restored_lines(op, lines)),
@@ -100,7 +102,7 @@ impl Frozen {
             .filter(|&l| !drawn_xos.is_empty() && live[l as usize] && !broken[l as usize] && net.line_back[l as usize].is_none() && net.line_path(l).iter().any(|&p| info.hosts.contains(&path_edge(p))))
             .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d, View::of_built(built[l as usize]))).and_then(|oc| net.cycle_rank(&oc.runs(), &net.route_cycle(&oc.runs())?.runs)).unwrap_or(RouteCost::INF)))
             .collect();
-        let mut frozen = Self { live, broken, built, runs, vias, backs, past, cycle_s, ways: vec![] };
+        let mut frozen = Self { live, broken, built, runs, vias, backs, past, cycle_s, ways: vec![], lens: net.edge_len.clone() };
         frozen.hold(net, &info.lines);
         frozen.hold(net, &info.station_lines);
         frozen

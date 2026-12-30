@@ -8,6 +8,7 @@
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::net::{path_dir, LoopKind, Network, PathEntry, PlatformId, StopRules};
+use super::runs::Runs;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The lines at a station's platforms (`Network::plat_uses`). They are kept by id, so the line being routed can be left out.
@@ -193,20 +194,26 @@ impl Network {
         }
         let mut out: HashMap<u32, Vec<(u32, u8, Option<u8>)>> = HashMap::new();
         for (l, here) in stations {
-            let (path, used) = (self.line_path(l), self.line_runs(l));
-            let back = self.line_back[l as usize].as_ref().filter(|_| !self.line_runs_once(l)).map(|b| &b.path[..]);
-            // (a line with no stored return runs back on its way out's partner tracks)
-            let mirrored = if back.is_none() && !self.line_runs_once(l) { path } else { &[] };
-            let arrivals = path.iter().chain(back.unwrap_or_default()).map(|&p| (self.path_nodes(p).1, self.arrive_side(p), p))
-                .chain(mirrored.iter().map(|&p| (self.path_nodes(p).0, self.leave_side(p), self.reverse_entry(p))));
-            for (n, side, p) in arrivals {
-                let Some(side) = side.filter(|_| here.contains(&n)) else { continue };
-                let seen = out.entry(n).or_default();
-                if seen.iter().any(|x| (x.0, x.1) == (l, side)) || used.iter().flatten().any(|s| s.node == n && s.side == side) {
-                    continue;
-                }
-                seen.push((l, side, self.entry_track(p).and_then(|t| self.arrive_place(n, side, t))));
+            let back = self.line_back[l as usize].as_ref().map(|b| &b.path[..]);
+            for (n, side, place) in self.passes(self.line_path(l), back, self.line_runs(l), self.line_runs_once(l), &here) {
+                out.entry(n).or_default().push((l, side, place));
             }
+        }
+        out
+    }
+
+    /// `through_places` of one line on `path` and `back` with the stops `used`, running `once` round or both ways.
+    pub(crate) fn passes(&self, path: &[PathEntry], back: Option<&[PathEntry]>, used: &Runs, once: bool, here: &HashSet<u32>) -> Vec<(u32, u8, Option<u8>)> {
+        let back = back.filter(|_| !once);
+        // (a line with no stored return runs back on its way out's partner tracks)
+        let mirrored = if back.is_none() && !once { path } else { &[] };
+        let arrivals = path.iter().chain(back.unwrap_or_default()).map(|&p| (self.path_nodes(p).1, self.arrive_side(p), p))
+            .chain(mirrored.iter().map(|&p| (self.path_nodes(p).0, self.leave_side(p), self.reverse_entry(p))));
+        let mut seen: HashSet<_> = used.iter().flatten().map(|s| (s.node, s.side)).collect();
+        let mut out = vec![];
+        for (n, side, p) in arrivals {
+            let Some(side) = side.filter(|&s| here.contains(&n) && seen.insert((n, s))) else { continue };
+            out.push((n, side, self.entry_track(p).and_then(|t| self.arrive_place(n, side, t))));
         }
         out
     }

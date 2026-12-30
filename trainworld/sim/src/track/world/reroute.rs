@@ -205,7 +205,6 @@ impl TrackWorld {
             if allow_mend { frozen.ways = self.net.edge_infer.clone(); }
             (frozen, info)
         });
-        let outer = if rerouted { outer_stations(&op) } else { vec![] };
         let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, LineChecks::watching(watch), !trial, rerouted)?;
         let op_cuts = std::mem::take(&mut t.op_cuts);
         if let Some((frozen, _)) = pre.as_mut() { frozen.follow_cuts(&self.net, &op_cuts); }
@@ -277,7 +276,7 @@ impl TrackWorld {
         let mut rows = vec![];
         if let Some((mut frozen, info)) = pre {
             let cx = crate::track::complexes::ComplexesOnce::new();
-            let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, drawn_xos, allow_mend, &cx);
+            let (affected, mut pool) = self.affected_lines(&info, &t, &der, &frozen, drawn_xos, allow_mend, &cx);
             frozen.hold(&self.net, &pool);
             let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx, &der.checked, &info.no_route);
             if !ops.is_empty() {
@@ -287,9 +286,18 @@ impl TrackWorld {
                 }
             }
             let mut aff_ids: Vec<u32> = affected.iter().map(|x| x.0).collect();
-            let oops = self.outer_plat_ops(&outer);
+            let mut was = std::collections::HashMap::new();
+            impact::restored_lines(&inv, &mut was);
+            let ran = |l: u32| frozen.built.get(l as usize) == Some(&true) && !frozen.broken[l as usize];
+            let (outer, before) = self.passing_stations_touched(&t, &inv, &was, &pool, ran, &frozen.lens);
+            let oops = self.outer_plat_ops(&outer, &before);
             if !oops.is_empty() {
+                let moved = aff_ids.len();
                 aff_ids.extend(oops.iter().filter_map(|o| match *o { Op::Line { id, .. } => Some(id), _ => None }));
+                frozen.hold(&self.net, &aff_ids[moved..]);
+                pool.extend_from_slice(&aff_ids[moved..]);
+                pool.sort_unstable();
+                pool.dedup();
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(oops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
@@ -694,23 +702,6 @@ fn only_lost_gone_tracks(net: &Network, node: u32, next: &StationData) -> bool {
     });
     kept_ok && lost_gone
 }
-
-/// T-5871: the stations `op` marks (`Op::Outer`), sorted.
-pub(super) fn outer_stations(op: &Op) -> Vec<u32> {
-    fn walk(op: &Op, outer: &mut Vec<u32>) {
-        match op {
-            Op::Outer { stations } => outer.extend(stations),
-            Op::Batch(v) => v.iter().for_each(|o| walk(o, outer)),
-            _ => {}
-        }
-    }
-    let mut outer = vec![];
-    walk(op, &mut outer);
-    outer.sort_unstable();
-    outer.dedup();
-    outer
-}
-
 
 /// Two problems are the same one, ignoring where exactly a moved crossing now is.
 /// What a second batch inside one edit touched and derived, put with the first's.
