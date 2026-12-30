@@ -1,6 +1,15 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8275 [P3] {L:timetables} Next stops count the wait of a held train (2026-12-29): closed without code: On master in b0d61f1f1; its look passed.
+- T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names (2026-12-29): closed without code: On master in c77dbb696; its look passed.
+- T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master (2026-12-29): The one-path check passes on the New York save. Close check (Neon): done.
+- T-8383 [P4] {L:edit-speed} Station tool past a loose end checks only nearby track (2026-12-29): Past a loose track end the station tool goes through only the track near the pointer. Close check (Neon): done.
+- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points (2026-12-29): A track point's place on the screen is worked out once per network; box and picks stay the same on player-big. Close check (Neon): done.
+- T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps (2026-12-29): closed without code: On master in f4815f4c1; its look on the big save passed.
+- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute (2026-12-29): closed without code: On master in 56bc30af0; compared on lines 35, 89 and 226 of the big save: the same place and trip as the full search.
+- T-8272 [P2] {L:track-rework} Flat track crosses small water without a bridge (2026-12-29): Flat track crosses up to 100 m of unbroken water without ramps, at water's price; wider water still gets a bridge. Close check (Neon): done.
+- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation (2026-12-29): On player-big each edit in a city out of view starts exactly one calculation. Close check (Neon): done.
 - T-8386 [P2] {L:track-rework} Held saves check also counts trains an hour (2026-12-29): closed without code: On master in 820f40200; the held check now counts each line's trains an hour, player-typical is in the reference.
 - T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart (2026-12-29): closed without code: On master 85e101dae. The look passed at zoom 14.5 to 18.3 in light and dark.
 - T-8348 [P2] {L:edit-speed} Trains stay on the map while a stop edit calculates (2026-12-29): closed without code: On master 4c763db53. The look counted the trains: never fewer than 6 of 8 while a middle stop edit calculates; moving the last stop is T-8373.
