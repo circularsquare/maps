@@ -72,7 +72,14 @@ impl TrackApi {
             if !with_rows || (taken == (-1.0, -1.0) && !a.dry.as_ref().is_some_and(|d| d.tried)) {
                 return (0, taken, false, vec![]);
             }
-            let rows = super::polylines::rows_after(a, line);
+            let net = &a.w.net;
+            let read = |net: &Network| super::polylines::rows_after(net, line);
+            let planned = if !net.move_plan.is_empty() && !net.line_constructed(line) {
+                a.in_move_layout(|net, moved| net.lines_over(&moved.pieces).contains(&line).then(|| read(net)))
+            } else {
+                Ok(None)
+            };
+            let rows = planned.map(|rows| rows.unwrap_or_else(|| a.w.net.as_drawn(Shown::Line(line), read))).unwrap_or_default();
             (0, taken, unjoined(&a.w.net, line, &ld, adds), rows)
         });
         let (code, taken, unjoined, rows) = out.value;

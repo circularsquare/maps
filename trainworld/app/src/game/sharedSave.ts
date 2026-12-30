@@ -19,8 +19,9 @@ import { KIND_FARE_KEYS } from "./fareCurve";
 import { isLineShape } from "./lineShape";
 import { decompressGzip } from "../workers/gzip";
 import { GZIP_DAMAGED } from "../workers/gzipCore";
+import { saveHeaderLength } from "../workers/saveCodec";
 import { DAYS_KEPT } from "../workers/ledgerFold";
-import { appendLineageHop, cleanLineage, encodeSave, fleetFields, isLineageShare, isNewerTrackFormat, isRetiredTrackFormat, isSaveLineage, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, stripLineageSnapshots, type LineageHop, type SaveHeader } from "../workers/saveFile";
+import { appendLineageHop, cleanLineage, encodeSave, fleetFields, isLineageShare, isNewerTrackFormat, isRetiredTrackFormat, isSaveLineage, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, savedBorders, stripLineageSnapshots, type LineageHop, type SaveHeader } from "../workers/saveFile";
 
 /** Match shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked so viewers can open every shared copy. */
 export const MAX_SHARED_SAVE = 4 << 20;
@@ -100,9 +101,8 @@ async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveH
   if (!own && gz.length > MAX_SHARED_SAVE) throw new CopyRefused("big");
   if (gz[0] !== 0x1f || gz[1] !== 0x8b) throw new CopyRefused("bad");
   const raw = await gunzipCapped(gz, MAX_RAW);
-  if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== SAVE_MAGIC) throw new CopyRefused("bad");
-  const n = new DataView(raw.buffer, raw.byteOffset).getUint32(4, true);
-  if (8 + n + 4 > raw.length) throw new CopyRefused("bad");
+  const n = saveHeaderLength(raw);
+  if (n === null || 8 + n + 4 > raw.length) throw new CopyRefused("bad");
   if (!own && n > MAX_HEADER) throw new CopyRefused("big");
   let parsed: unknown;
   try { parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw.subarray(8, 8 + n))); } catch { throw new CopyRefused("bad"); }

@@ -244,6 +244,7 @@ pub fn resolve_only(net: &Network, plan: &Plan, station_only: &[(u32, u8)], stre
 /// A stop the player placed on a Manual line: its point on the route, and what it is at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HandStop {
+    pub mark: u32,
     pub p: [f64; 2],
     pub at: HandAt,
     /// The one direction on the road it serves, as the plane heading a bus drives there (radians); None: both ways.
@@ -312,6 +313,7 @@ pub enum HandAt {
 /// between its ends (`hand`, T-2891: in the order placed; `spacing` is then 0).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BusRoute {
+    pub marks: [u32; 3],
     pub points: Vec<[f64; 2]>,
     pub kinds: Vec<u8>,
     pub built: bool,
@@ -344,7 +346,29 @@ impl BusRoute {
     /// A route with `kinds` cut or padded (with plain corners) to its points.
     pub fn new(points: Vec<[f64; 2]>, mut kinds: Vec<u8>, built: bool) -> BusRoute {
         kinds.resize(points.len(), K_CORNER);
-        BusRoute { points, kinds, built, spacing: 0, hand: None, hand_kept: vec![], ends: STREET_ENDS, first_off: false, brt: false, brt_bp: false, only: vec![], size: BusSize::Standard }
+        BusRoute { points, kinds, built, marks: [0; 3], spacing: 0, hand: None, hand_kept: vec![], ends: STREET_ENDS, first_off: false, brt: false, brt_bp: false, only: vec![], size: BusSize::Standard }
+    }
+
+    fn has_half_slot(&self) -> bool {
+        self.hand.is_some() && is_closed(&self.points)
+    }
+
+    pub(crate) fn stop_marks(&self) -> impl Iterator<Item = u32> + '_ {
+        let mut slots = self.marks;
+        if !self.has_half_slot() {
+            slots[2] = 0;
+        }
+        slots.into_iter().chain(self.hand.iter().flatten().map(|h| h.mark))
+    }
+
+    pub(crate) fn assign_marks(&mut self, names: &mut Vec<String>) {
+        let n = if self.has_half_slot() { 3 } else { 2 };
+        for mark in self.marks[..n].iter_mut().chain(self.hand.iter_mut().flatten().map(|h| &mut h.mark)) {
+            if *mark == 0 {
+                names.push(String::new());
+                *mark = names.len() as u32;
+            }
+        }
     }
     /// The stops the player placed, kept ones included.
     pub fn placed_mut(&mut self) -> impl Iterator<Item = &mut HandStop> {
@@ -1012,6 +1036,40 @@ pub fn redrawn_ends(old: &BusRoute, pts: &[[f64; 2]]) -> [Option<HandAt>; 2] {
         [k, 1 - k].into_iter().find(|&j| p.is_some() && ends[j] == p).map(was)
     };
     [here(pts.first(), 0), if is_closed(pts) { Some(HandAt::Near) } else { here(pts.last(), 1) }]
+}
+
+pub(crate) fn redrawn_marks(net: &Network, old: &BusRoute, new: &mut BusRoute) {
+    let gap = |a: [f64; 2], b: [f64; 2]| crate::track::frame::wrap_dx(a[0] - b[0]).hypot(a[1] - b[1]) / net.k_at((a[1] + b[1]) * 0.5);
+    let ends = |r: &BusRoute| [r.points[0], r.points[r.points.len() - 1]];
+    let active = |r: &BusRoute, i: usize| i != 0 || !r.first_off;
+    let surviving: std::collections::HashSet<_> = new.hand.iter().flatten().chain(&new.hand_kept).map(|h| h.mark).collect();
+    let hidden: std::collections::HashSet<_> = old.hand.iter().flatten().filter(|h| {
+        ends(old).into_iter().enumerate().any(|(i, p)| active(old, i) && gap(p, h.p) < HAND_GAP_M)
+    }).map(|h| h.mark).collect();
+    for (i, p) in ends(new).into_iter().enumerate() {
+        let available = |(mark, q): &(u32, [f64; 2])| !new.marks.contains(mark) && gap(p, *q) <= STATION_REACH_M;
+        let nearest = |a: &(u32, [f64; 2]), b: &(u32, [f64; 2])| gap(p, a.1).total_cmp(&gap(p, b.1));
+        let end = old.marks.into_iter().zip(ends(old)).filter(available).min_by(nearest);
+        let dropped = old.hand.iter().flatten().chain(&old.hand_kept).filter(|h| !surviving.contains(&h.mark));
+        let taken = end.or_else(|| dropped.map(|h| (h.mark, h.p)).filter(available).min_by(nearest));
+        // A cut at a placed stop hides it under the end. It must have a separate identity if later exposed.
+        let cut = if active(new, i) { new.hand.as_mut() } else { None };
+        let cut = cut.into_iter().flatten().filter(|h| h.mark != 0 && gap(p, h.p) < HAND_GAP_M && !hidden.contains(&h.mark))
+            .min_by(|a, b| gap(p, a.p).total_cmp(&gap(p, b.p)));
+        new.marks[i] = match cut {
+            Some(h) => std::mem::take(&mut h.mark),
+            _ => taken.map_or(0, |t| t.0),
+        };
+    }
+    if old.marks[2] != 0 && is_closed(&new.points) {
+        let half = |r: &BusRoute| {
+            let poly = Poly::new(net, &r.points, &r.kinds);
+            poly.at_road(0.5 * poly.road_len()).into()
+        };
+        if gap(half(old), half(new)) <= STATION_REACH_M {
+            new.marks[2] = old.marks[2];
+        }
+    }
 }
 
 /// Saves from before a route's ends were stored: each is stored at the station it is at, which moves no stop. Such a

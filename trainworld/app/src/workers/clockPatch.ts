@@ -11,7 +11,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import { anchor } from "../map/geo";
 import type { MapPatch } from "./protocol";
 import { drawnEdge, isApart } from "../map/networkEdges";
-import { drawnEdgeNow, drawnRailsNow, readPlan, rowEnv, rowsCanGo, stateRows } from "./clockMain";
+import { drawnEdgeNow, drawnRailsNow, nodesAsPlanned, nodeStale, readPlan, rowEnv, rowsCanGo, stateRows } from "./clockMain";
 import { posted } from "./clockPost";
 import { cs, send } from "./clockState";
 import { parseHeldRails } from "./heldRails";
@@ -45,7 +45,7 @@ export function namePatch(api: TrackApi): MapPatch | undefined {
   const { edgeIds, nodeIds } = ids;
   const nodes = stateRows.touchedNodes(api, rowEnv, nodeIds, stateRows.touchedEnds(api, edgeIds), PATCH_MAX);
   const goneNodes = gone(nodeIds, new Set(nodes.map((n) => n.id)));
-  return { edges: [], nodes, goneEdges: [], goneNodes, pts: [], anchor: anchor().version };
+  return { edges: [], nodes: nodesAsPlanned(nodes), goneEdges: [], goneNodes, pts: [], anchor: anchor().version };
 }
 
 /** The patch for the model as it is now, or undefined (why: `patchMiss`). `extra`: edges to carry besides those the edits
@@ -53,7 +53,7 @@ export function namePatch(api: TrackApi): MapPatch | undefined {
 export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: () => void, timing?: Record<string, number>): MapPatch | undefined {
   const ids = patchIds(api, extra);
   if (!ids) return;
-  const { edgeIds, nodeIds } = ids;
+  const { edgeIds } = ids;
   const held = laid();
   // (a line's other figures, a timetable a settle moved, stay the last state's in the page until its state, as before)
   const newRow = (li: Float64Array, i: number) => stateRows.newLineRow(api, rowEnv, li, i);
@@ -72,6 +72,8 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
     timing.patchSettle = settleMs;
   }
   if (typeof moved === "string") return void (patchMiss = moved);
+  const movePlanRows = readPlan(api)?.slice();
+  const nodeIds = nodeStale.size ? Uint32Array.from(new Set([...ids.nodeIds, ...nodeStale])).sort() : ids.nodeIds;
   const { edges, nodes } = stateRows.touchedRows(api, rowEnv, edgeIds, nodeIds, PATCH_MAX);
   const liveE = new Set(edges.map((e) => e.id)), liveN = new Set(nodes.map((n) => n.id));
   const goneEdges = gone(edgeIds, liveE);
@@ -80,7 +82,6 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   for (const l of moved.lines) patchedLines.add(l.id);
   for (const id of moved.goneLines) patchedLines.add(id);
   for (const l of moved.newLines) patchedLines.add(l.id);
-  const movePlanRows = readPlan(api)?.slice();
   // (with no ids it answers with every station's)
   const pushed = edgeIds.length || nodeIds.length ? api.held_rails_rows(edgeIds, nodeIds) : undefined;
   const pts = edges.map((e) => drawnEdgeNow(api, e.id));
@@ -97,7 +98,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
     return drawnEdge(isApart(e), pts[i], r.tracks, r.order);
   });
   return {
-    edges, nodes,
+    edges, nodes: nodesAsPlanned(nodes),
     goneEdges,
     goneNodes: gone(nodeIds, liveN),
     pts,

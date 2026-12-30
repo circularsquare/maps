@@ -271,7 +271,7 @@ export interface ClockNode {
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];
-  plannedFrame?: { slotOffs: number[]; faces: number[]; line?: Float32Array; lineOffs?: Float32Array; beside?: [number | null, number | null] };
+  plannedFrame?: { at?: Pick<ClockNode, "x" | "y" | "lng" | "lat" | "heading">; slotOffs: number[]; faces: number[]; line?: Float32Array; lineOffs?: Float32Array; beside?: [number | null, number | null] };
   /** T-5092, T-4998: a home-piece station's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit
    * 0 left and bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for
    * each laid edge's use (0 both, 1 board, 2 alight), for drawing platform strips, one-platform boxes and edge marks */
@@ -446,7 +446,7 @@ export interface ClockBus {
   /** the stops demand sees, in run 0's order: kind 0 an end, 1 a train station (`station` its
    * node), 2 a stop between, 3 where it crosses another bus route; `station` -1 for no station. Every
    * stop is on the route (T-2982); at a station `at` is the station's own longitude and latitude */
-  stops: { id: number; x: number; y: number; lng: number; lat: number; kind: number; station: number; at?: [number, number] }[];
+  stops: { id: number; x: number; y: number; lng: number; lat: number; kind: number; station: number; at?: [number, number]; mark?: number; name?: string; old?: true }[];
   /** the street stops between, drawn only, x, y flat */
   street: number[];
   /** T-2885: how far apart the player set the stops, m; 0: they place themselves */

@@ -111,9 +111,9 @@ const regions = () =>
         return { cc, rings, boxes: rings.map((ring) => ringBox(ring)) };
       }),
     };
-  }).catch(() => null);
+  });
 
-const files = new Map<string, Promise<Stations | null>>();
+const files = new Map<string, Promise<Stations>>();
 const ready = new Map<string, Stations>();
 /** T-4853: abandoned and under-construction stations (`<cc>_extra_stations.json`), fetched only when Real world network is All */
 const extraFiles = new Map<string, Promise<Stations | null>>();
@@ -144,10 +144,10 @@ function extraStationsOf(base: string, cc: string): Promise<Stations | null> {
     });
     extraReady.set(cc, st);
     return st;
-  }).catch(() => null);
+  });
 }
 
-function stationsOf(base: string, cc: string): Promise<Stations | null> {
+function stationsOf(base: string, cc: string): Promise<Stations> {
   return keepUnlessRejected(files, cc, async () => {
     const r = await patientFetch(`${base}data/${cc}/stations.json`); // i18n-ignore: URL or file path
     if (!r.ok) throw new Error(`${r.status} ${r.url}`);
@@ -167,25 +167,25 @@ function stationsOf(base: string, cc: string): Promise<Stations | null> {
     });
     ready.set(cc, st);
     return st;
-  }).catch(() => null);
+  });
 }
 
 const inBox = (b: [number, number, number, number], lng: number, lat: number) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3];
 
 /** The regions whose outline holds (lng, lat). */
-async function regionsAt(lng: number, lat: number): Promise<{ base: string; ccs: string[] } | null> {
+async function regionsAt(lng: number, lat: number) {
   const r = await regions();
-  if (!r) return null;
   return { base: r.base, ccs: r.regions.filter((g) => g.rings.some((ring, i) => inBox(g.boxes[i], lng, lat) && inRing(ring, lng, lat))).map((g) => g.cc) };
 }
 
-/** Fetches the stations of the regions at (lng, lat), once (the station tool asks ahead of a click). */
-export async function loadRealStationsAt(lng: number, lat: number): Promise<void> {
-  const at = await regionsAt(lng, lat).catch(() => null);
-  if (!at) return;
+async function fetchRealStationsAt(lng: number, lat: number) {
+  const at = await regionsAt(lng, lat);
   const all = display.peek().realNetwork === "all";
   await Promise.all(at.ccs.flatMap((cc) => (all ? [stationsOf(at.base, cc), extraStationsOf(at.base, cc)] : [stationsOf(at.base, cc)])));
 }
+
+/** Warming the map can ignore a failed download. A permanent name needs a complete list. */
+export const loadRealStationsAt = (lng: number, lat: number) => fetchRealStationsAt(lng, lat).catch(() => {});
 
 /** The loaded stations within `m` metres of (lng, lat), nearest first. */
 function nearby(lng: number, lat: number, m: number, includeExtra = false): { st: Stations; i: number; d: number }[] {
@@ -217,8 +217,8 @@ function pickRealName(st: Stations, i: number): string | null {
 }
 
 export async function realStationName(lng: number, lat: number, reach: number, wait: boolean) {
-  const load = loadRealStationsAt(lng, lat);
-  if (wait) await load;
+  if (wait) await fetchRealStationsAt(lng, lat);
+  else void loadRealStationsAt(lng, lat);
   const all = display.peek().realNetwork === "all";
   const near = nearby(lng, lat, reach, all)[0];
   const name = near && pickRealName(near.st, near.i);
@@ -405,7 +405,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     for (const g of hits) {
       if (extraDrawn.has(g.cc) || extraAsked.has(g.cc)) continue;
       extraAsked.add(g.cc);
-      void extraStationsOf(r.base, g.cc).then((st) => {
+      void extraStationsOf(r.base, g.cc).catch(() => null).then((st) => {
         extraAsked.delete(g.cc);
         if (!st || !st.lng.length) return;
         extraDrawn.set(g.cc, st);
@@ -416,14 +416,14 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
   };
   const ensure = async () => {
     if (!on || map.getZoom() < MIN_ZOOM) return;
-    const r = await regions();
+    const r = await regions().catch(() => null);
     if (!r || !on) return;
     const b = map.getBounds();
     const inView = r.regions.filter((g) => g.boxes.some((p) => p[0] <= b.getEast() && p[2] >= b.getWest() && p[1] <= b.getNorth() && p[3] >= b.getSouth()));
     const hits = inView.filter((g) => !drawn.has(g.cc) && !asked.has(g.cc));
     for (const g of hits) {
       asked.add(g.cc);
-      void Promise.all([stationsOf(r.base, g.cc), kindsOf(r.base, g.cc)]).then(([st, k]) => {
+      void Promise.all([stationsOf(r.base, g.cc).catch(() => null), kindsOf(r.base, g.cc)]).then(([st, k]) => {
         asked.delete(g.cc);
         if (!st) return;
         drawn.set(g.cc, { st, kinds: k });

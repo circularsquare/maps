@@ -889,25 +889,6 @@ impl IntercityApi {
     pub fn no_station_flows(&self) -> Vec<f64> {
         StationSel { head: vec![0.; 6 * self.m.places.len()], zones: ByGid::new() }.pack(&self.m)
     }
-    pub fn load_of_crush(&self, q: usize) -> Vec<f32> {
-        self.per(q).map_or(vec![], |s| {
-            let v: Vec<f32> = s.avg
-                .seg
-                .iter()
-                .enumerate()
-                .map(|(r, &v)| {
-                    let l = s.g.rn_line[r] as usize;
-                    let cap = s.net.line_tph(l, q) * s.net.line_crush[l];
-                    if cap > 0. {
-                        v / s.p.period_hours * s.p.peak_hour_factor / cap
-                    } else {
-                        0.
-                    }
-                })
-                .collect();
-            self.svc().out_load(v)
-        })
-    }
     /// The network solved on; a period's result implies one.
     pub(crate) fn svc(&self) -> &crate::demand::api::Service {
         self.svc.as_ref().expect("a solved period has a network")

@@ -309,7 +309,7 @@ the first once in the browser [T-1822, T-2123; docs/ui-panels.md "Tutorial card"
 count the past 24 hours from the boarding account (labelled "today", the profit "expected profit today" [T-1893]), while the map's demand views (Homes and Destinations bubbles
 coloured by mode share, line widths by riders, station ridership circles, inter-city trips) show demand's
 whole day: the average day by default, or a weekday, a Saturday or a Sunday [T-464, T-262]. On the map, lines sharing track are drawn side by side,
-stations are dots from zoom 9 and their true platforms from 14, and trains fill like a gauge with
+station dots show from zoom 9 depending on size, all from 13, with true platforms from 14, and trains fill like a gauge with
 their riders. With trips on, the clock shows [travel time to a picked point](docs/ui-demand-views.md#travel-time-to-here)
 by walking and midday transit.
 

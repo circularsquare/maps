@@ -1,7 +1,7 @@
 // Station selection, hit-testing, shapes, and reach (T-5108, moved out of renderer.ts).
 
 import { kAtY } from "./geo";
-import { ANNEX_ROOM, PLATFORM_POINTS, ST_SHARED, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, boxKind, bridgeShape, connectorHalfPx, insideStation, platformPoints, pointInPoly, stationAnnexes, stationCoords, stationMarginPx, stationReachPx, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, PLATFORM_POINTS, ST_SHARED, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, boxKind, bridgeShape, connectorHalfPx, dotPickable, insideStation, platformPoints, pointInPoly, stationAnnexes, stationCoords, stationMarginPx, stationReachPx, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { UPGRADE } from "../game/upgrades";
 import { timed } from "../game/stepTimes";
 import { checkPatches } from "../game/worldDiff";
@@ -107,15 +107,23 @@ function wedgesAt(rnd: NetworkRenderer, n: NetworkBuffers, sel: boolean, px: num
   return -1;
 }
 
+export function onlySelected(rnd: NetworkRenderer) {
+  return rnd.stationStyle.hidden && !rnd.keptStations.size && !rnd.hotStations.length;
+}
+
+export function dotShown(rnd: NetworkRenderer, i: number) {
+  return drawnSelected(rnd, i) || rnd.keptStations.has(i) || rnd.hotStations.includes(i)
+    || dotPickable(rnd.stationStyle, rnd.net!.stations[i * 3 + 2]);
+}
+
 /** The topmost station drawn at a point, with a small pointer tolerance; demand halos are not
- * targets. Selected stations are drawn last (T-189), so they come first; zoomed far out they are
- * the only ones drawn (T-205). Zoomed out each dot gives its own station (T-313): of dots that
+ * targets. Selected stations are drawn last (T-189), so they come first. Zoomed out each dot gives its own station (T-313): of dots that
  * overlap, the one whose centre is nearest. */
 export function stationAt(rnd: NetworkRenderer, px: number, py: number, project: Project, padding = 7): number {
   const n = rnd.net;
   if (!n || rnd.stationsOff) return -1;
   const selHit = selectedStationAt(rnd, px, py, project, padding);
-  if (selHit >= 0 || rnd.stationStyle.hidden) return selHit;
+  if (selHit >= 0 || onlySelected(rnd)) return selHit;
   const dots = !rnd.stationStyle.boxes;
   const [ox, oy] = project(0, 0), [ex, ey] = project(1000, 0), [nx, ny] = project(0, 1000), [fx, fy] = project(1000, 1000);
   const a = (ex - ox) / 1000, c = (ey - oy) / 1000, b = (nx - ox) / 1000, e = (ny - oy) / 1000;
@@ -130,7 +138,7 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
   const { idx, count } = rnd.stationIndex.queryPoint(n, px, py, project, margin, flat ? [ox, oy, a, b, c, e] : null);
   for (let k = 0; k < count; k++) {
     const i = idx[k];
-    if (drawnSelected(rnd, i) || rnd.stationHidden(i)) continue;
+    if (drawnSelected(rnd, i) || rnd.stationHidden(i) || (dots && !dotShown(rnd, i))) continue;
     if (reach) {
       const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
       const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);

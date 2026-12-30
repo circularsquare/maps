@@ -17,16 +17,18 @@
 
 import { HEADWAY_KEYS, type HeadwayKind } from "../game/trainTypes";
 import { MERC_FRAME_KIND } from "../game/frame";
+import { STAR_SHARE } from "../game/goalRules";
 import { registry } from "../game/registryData";
 import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
-import { compressGzip, decompressGzip } from "./gzip";
+import { compressGzip, decompressGzip, decompressSaveFront } from "./gzip";
+import { SAVE_MAGIC, saveHeaderLength } from "./saveCodec";
 import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
 import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
 import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb } from "../game/trackBuild";
 
-export const SAVE_MAGIC = "TWG1";
+export { SAVE_MAGIC };
 export const SAVE_FORMAT = 1;
 /** Older builds require this city in the header even when the world is named. */
 export const LEGACY_SAVE_CITY = "nyc";
@@ -668,9 +670,13 @@ export async function decodeSave(file: Uint8Array): Promise<{ header: SaveHeader
   return decodeRaw(raw);
 }
 
+export async function decodeSaveHeader(file: Uint8Array): Promise<SaveHeader> {
+  return decodeRaw(await decompressSaveFront(file)).header;
+}
+
 function decodeRaw(raw: Uint8Array) {
-  if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== SAVE_MAGIC) throw new Error(NOT_SAVE);
-  const n = new DataView(raw.buffer, raw.byteOffset).getUint32(4, true);
+  const n = saveHeaderLength(raw);
+  if (n === null) throw new Error(NOT_SAVE);
   if (8 + n > raw.length) throw new Error(SAVE_DAMAGED);
   let header: SaveHeader;
   try {
@@ -726,6 +732,7 @@ const STORE = "saves";
 /** What the saves list shows of a slot without opening it (T-241), made by the clock worker each
  * time it writes the slot. Absent in slots written before T-241 until they are next saved. */
 export interface SlotSummary {
+  earned?: { steps: string[]; goals: Record<string, number> };
   /** a small picture of the network's track and lines in their colours: a PNG data URL, 480 x 320
    * px (drawn at half that size; 384 x 256 before T-894); absent for an empty network */
   thumb?: string;
@@ -1246,9 +1253,50 @@ export async function listSlots(): Promise<SaveSlot[]> {
   }).sort((a, b) => b.at - a.at);
 }
 
+export function earnedOf(h: Pick<SaveHeader, "mode" | "copy" | "lineage" | "modded" | "achievements" | "stars" | "goals">): NonNullable<SlotSummary["earned"]> {
+  if (h.mode === "sandbox" || h.copy || h.lineage?.hops?.length || h.modded?.length) return { steps: [], goals: {} };
+  const goals = Object.fromEntries(Object.keys(h.stars ?? {}).map(z => [z, STAR_SHARE]));
+  for (const [z, reached] of Object.entries(h.goals ?? {})) {
+    const shares = Object.keys(reached);
+    if (shares.length) goals[z] = Math.max(...shares.map(Number));
+  }
+  return { steps: Object.keys(h.achievements ?? {}), goals };
+}
+
+export function needsEarned(slot: SaveSlot) {
+  return !slot.earned && !slot.damaged && !slot.unreadable;
+}
+
+const failedEarned = new Set<string>();
+export async function fillEarned(): Promise<boolean> {
+  let changed = false;
+  for (const slot of await listSlots()) {
+    if (!needsEarned(slot)) continue;
+    const { key, at } = slot;
+    const version = `${key}@${at}`;
+    if (failedEarned.has(version)) continue;
+    try {
+      const stored = await readStored(key);
+      if (!stored || stored.at !== at || stored.earned || stored.damaged) continue;
+      const summary = earnedOf(currentZones(await decodeSaveHeader(stored.bytes)));
+      // A rename, deletion or save in another tab can land while the bytes are unpacked.
+      const wrote = await together(await store("readwrite"), async s => {
+        const old = await req<StoredSave | undefined>(s.get(key));
+        if (!old || old.at !== at || old.earned || old.damaged) return false;
+        await req(s.put({ ...old, earned: summary }, key));
+        return true;
+      });
+      if (wrote) changed = true;
+    } catch {
+      failedEarned.add(version);
+    }
+  }
+  return changed;
+}
+
 /** A stored record's card, without its bytes. */
 function slotOf(key: string, s: StoredSave, cloud: SyncRecord | undefined): SaveSlot {
-  return { key, name: slotName(key, s), at: s.at, day: s.day, thumb: s.thumb, panels: s.panels, shade: s.shade, cities: s.cities, lines: s.lines, stations: s.stations, cash: s.cash, mode: s.mode, ...(s.copy ? { copy: true } : {}), ...(s.copyBy ? { copyBy: s.copyBy } : {}), ...(s.copyTitle ? { copyTitle: s.copyTitle } : {}), ...(s.origBy ? { origBy: s.origBy } : {}), ...(s.damaged ? { damaged: true } : {}), cloud, origin: s.origin, edit: s.edit, release: s.release };
+  return { key, name: slotName(key, s), at: s.at, day: s.day, earned: s.earned, thumb: s.thumb, panels: s.panels, shade: s.shade, cities: s.cities, lines: s.lines, stations: s.stations, cash: s.cash, mode: s.mode, ...(s.copy ? { copy: true } : {}), ...(s.copyBy ? { copyBy: s.copyBy } : {}), ...(s.copyTitle ? { copyTitle: s.copyTitle } : {}), ...(s.origBy ? { origBy: s.origBy } : {}), ...(s.damaged ? { damaged: true } : {}), cloud, origin: s.origin, edit: s.edit, release: s.release };
 }
 
 /** T-3611: a write refused because another tab saved the slot since this one last read it. */

@@ -507,6 +507,7 @@ export type ToClock =
   | { kind: "previewStale"; seq: number }
   /** T-4214: the name for the stations sent with `ticket` (workers/clockNames.ts), made in game `game` (`gameStamp`) */
   | { kind: "stationName"; ticket: number; name: string; game: number }
+  | { kind: "busStopNames"; names: [number, string][]; game: number }
   /** whether `addStation` with these arguments would succeed, nothing changed (T-311, the
    * placement ghost's colour); answered with "stationCheck" */
   | { kind: "previewStation"; seq: number; at: StationAt | RoadStationAt; platform: number }
@@ -590,7 +591,7 @@ export type ToClock =
   | { kind: "clearCrossoverOffer" }
   /** T-3420: the line ids the player hid on the map; outside the undo history */
   | { kind: "hideLines"; lines: string[] }
-  | { kind: "saveSlot"; action: "refresh" | "save" | "create" | "open" | "rename" | "delete"; key?: string; name?: string }
+  | { kind: "saveSlot"; action: "refresh" | "earned" | "save" | "create" | "open" | "rename" | "delete"; key?: string; name?: string }
   /** inspector queries (T-031), answered with "answer": a junction's moves
    * (`TrackApi.junction_info`), where a line waits at a demand level (`line_delays`), a blueprint
    * stretch's PIs with their curves (`edge_pis`, T-064), a flyover's price (`[US$M]`, T-080), or

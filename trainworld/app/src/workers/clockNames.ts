@@ -6,6 +6,12 @@
 import type { TrackApi } from "../wasm/track/sim";
 import type { EditOp } from "./protocol";
 
+let loadedMarks = 0;
+export function startBusNames(api: TrackApi) {
+  loadedMarks = api.bus_mark_count();
+}
+export const savedMark = (mark: number) => mark <= loadedMarks;
+
 /** tickets whose name came, and those whose stations were placed before it: at most this many of each are kept */
 const KEEP = 64;
 const known = new Map<number, { name: string; game: number }>();

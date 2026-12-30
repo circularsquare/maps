@@ -60,6 +60,7 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   // Edit: may stand aside a waiting follow-up (`holdCapped`: which of them the hold limit covers)
   edit: "edit",
   stationName: "edit",
+  busStopNames: "edit",
 
   // Wait: demand results, non-preview questions, and the page's new hour
   riders: "wait",
@@ -149,7 +150,7 @@ export interface GoesAheadEnv {
 /** T-3803: whether edit `m` goes ahead of a follow-up's state, not after it. */
 export function goesAheadRule(m: ToClock, env: GoesAheadEnv): boolean {
   // T-4214: a station's name after its edit joins that edit's state, as a rename's rows would
-  if (m.kind === "stationName") return env.net && env.hasPostedNet && m.game === env.game;
+  if (m.kind === "stationName" || m.kind === "busStopNames") return env.net && env.hasPostedNet && m.game === env.game;
   if (m.kind !== "edit" || !env.net || !env.hasPostedNet) return false;
   if (m.game !== undefined && m.game !== env.game) return false;
   const t = TRAITS[m.op.op];

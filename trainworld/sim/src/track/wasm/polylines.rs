@@ -1074,10 +1074,10 @@ fn lines_as_drawn<T>(net: &Network, ids: &[u32], read: impl Fn(&[u32]) -> T) -> 
 
 /// `line_polylines` of one line against the service `build_line` produces on the current network (used inside dry runs
 /// where settled `svc_geom` still holds the old service).
-pub(super) fn rows_after(api: &TrackApi, line: u32) -> Vec<f64> {
-    let ls = crate::track::service::build_line(&api.w.net, line);
+pub(super) fn rows_after(net: &Network, line: u32) -> Vec<f64> {
+    let ls = crate::track::service::build_line(net, line);
     let svc = ls.ok.then_some(&ls);
-    api.w.net.as_drawn(Shown::Line(line), |net| line_polylines_by(net, &[line], |_| svc))
+    line_polylines_by(net, &[line], |_| svc)
 }
 
 pub(super) fn line_polylines_by<'a>(

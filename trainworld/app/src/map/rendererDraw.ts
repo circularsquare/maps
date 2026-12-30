@@ -3,7 +3,7 @@ import { placeScale } from "./linePlace";
 
 import { rgbf } from "../game/palette";
 import { trace, tracing } from "../game/freezeTrace";
-import { ANNEX_ROOM, ST_ROOM, ST_BLUEPRINT, ST_OFF, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, ST_ROOM, ST_BLUEPRINT, ST_OFF, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotFades, dotRank, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { SHADES, shadeColours } from "../game/shades";
 import { world } from "../game/world";
 import { MOVING_PLACE_MS } from "./moving";
@@ -27,7 +27,7 @@ import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX, type PickedStrokes } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt } from "./rendererStrokes";
-import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
+import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, onlySelected, selectedDrawn, syncExtraSel } from "./rendererSelect";
 import { applyHidden, sampleLevels } from "./rendererHidden";
 import { flushLagBuf, freshFill, putLevels, releaseStaged } from "./rendererTrains";
 
@@ -79,7 +79,8 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const boxLinePx = interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx = stationRing(BOX_WIDTH_ZOOM);
   const wl = wLine / dpr;
   const lanes = laneState(zoom);
-  rnd.stationStyle = { boxes, halfPitchPx: 0.5 * lanes.gap, radius: stationRadii(zoom, opt.dotScale ?? 1), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
+  const radius = stationRadii(zoom, opt.dotScale ?? 1);
+  rnd.stationStyle = { boxes, halfPitchPx: 0.5 * lanes.gap, radius, fades: dotFades(zoom, radius, ring), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
   const project = projector(rnd, cam, a, vp[0] / dpr, vp[1] / dpr);
   // T-3481: on-screen sizes are measured at the view's middle (local units), never at a station,
   // which can be in another city behind the globe (NaN) or where the globe's blend squeezes it
@@ -550,6 +551,8 @@ function trackChevronStyle(c: Ctx3, mode: TrackPaint["mode"]) {
   };
 }
 
+const NO_STOPS = new Set<number>();
+
 function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
   const { zoom, dpr, opt, view, gl, n, uTime, lc, vp, wLine, wTrack, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, u, lanes, shades, trackStrokes } = c;
   rnd.stationInstances = 0;
@@ -561,8 +564,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
   // (a game's first station is drawn ahead while the network has none)
   if ((n.stationCount || rnd.standCount || rnd.movePlanStCount) && !stationsOff) {
     // Platforms along the track from STATION_BOX_ZOOM, each one shape at every zoom (T-204), dots
-    // further out (T-189), one for a whole complex (T-217), and below STATIONS_ZOOM only the
-    // selected ones (T-205).
+    // further out (T-189), joined within a complex (T-217).
     syncGroups(rnd, n, opt.groups ?? null);
     const also = (opt.selStations ?? []).filter((i) => i >= 0 && i < n.stationCount);
     const alsoKey = also.join(",");
@@ -572,6 +574,11 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       rnd.selectedAlso = new Set(also);
       rnd.selectedAlsoKey = alsoKey;
     }
+    const kept = opt.keptStations ?? NO_STOPS;
+    if (rnd.keptStations !== kept) {
+      rnd.keptStations = kept;
+      rnd.selDrawnKey = "";
+    }
     syncSelection(rnd, n);
     if (changed) rnd.onSelectionDrawn();
     const [r, rx] = rnd.stationStyle.radius.map((v) => v * dpr);
@@ -580,6 +587,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     setCamera(gl, su, lc);
     gl.uniform2f(su.u_viewport, vp[0], vp[1]);
     gl.uniform2f(su.u_radius, r, rx);
+    gl.uniform1fv(su.u_fades, rnd.stationStyle.fades);
     gl.uniform1f(su.u_ring, ring * dpr);
     gl.uniform3fv(su.u_ink, rnd.ink);
     gl.uniform3fv(su.u_bad, BAD_RGB);
@@ -600,11 +608,12 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.useProgram(rnd.bridgeProg);
     gl.uniform4f(rnd.bridgeU.u_fade, casingRgb[0], casingRgb[1], casingRgb[2], fade);
     gl.useProgram(rnd.stationProg);
-    const hotSt =(opt.hotStations ?? []).filter((i) => i >= 0 && i < n.stationCount);
+    const hotSt = rnd.hotStations = (opt.hotStations ?? []).filter((i) => i >= 0 && i < n.stationCount).slice(0, HOT_STATIONS);
+    const skipDots = onlySelected(rnd);
     rnd.hotList.fill(-1);
-    hotSt.slice(0, HOT_STATIONS).forEach((i, k) => (rnd.hotList[k] = i));
+    hotSt.forEach((i, k) => (rnd.hotList[k] = i));
     gl.uniform1iv(su.u_hot_st, rnd.hotList);
-    gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
+    gl.uniform1i(su.u_hot_n, hotSt.length);
     // each platform's track line (T-254)
     gl.activeTexture(gl.TEXTURE0 + units.stationLine);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
@@ -654,7 +663,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     let p0Vao = rnd.stationVao, p0Count = n.stationCount, p0Annexes = rnd.annexes, p0HasCrowd = any, p0Culled = false;
     let p0PlatVao = rnd.platVao, p0PlatCount = rnd.platCount;
     let p0BridgeVao = rnd.bridgeVao, p0BridgeCount = bridges, p0ConnVao = rnd.connVao, p0ConnCount = connectors;
-    if (!hidden && n.stationCount > 0) {
+    if (!skipDots && n.stationCount > 0) {
       const margin = stationMarginPx(rnd.stationStyle);
       const minLevel = zoom < 11 ? 1 : 0;
       const q = rnd.stationIndex.query(n, lc, vp[0] / dpr, vp[1] / dpr, margin, minLevel, !!view);
@@ -764,10 +773,10 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.activeTexture(gl.TEXTURE0);
         if (hotSt.length) {
           rnd.hotList.fill(-1);
-          hotSt.slice(0, HOT_STATIONS).forEach((i, k) => (rnd.hotList[k] = i));
+          hotSt.forEach((i, k) => (rnd.hotList[k] = i));
           gl.uniform1iv(su.u_hot_st, rnd.hotList);
         }
-        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
+        gl.uniform1i(su.u_hot_n, hotSt.length);
         if (stCount > 0) gl.bindVertexArray(stVao);
       }
       if (pass === 0 && rawStations) {
@@ -781,7 +790,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         }
         gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.activeTexture(gl.TEXTURE0);
-        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
+        gl.uniform1i(su.u_hot_n, hotSt.length);
         if (stCount > 0) gl.bindVertexArray(stVao);
       }
       if (annexes && boxes && stCount > 0 && stAnnexes) {
@@ -922,7 +931,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // dark shapes, then the white inside every rim, so stations drawn over each other are one white
     // shape with one outline (T-217), then the crowds and the track through them (T-236)
     for (const pass of [0, 1]) {
-      if (pass === 0 && hidden) continue;
+      if (pass === 0 && skipDots) continue;
       if (pass === 0 && p0Culled && p0Count === 0 && !(boxes && rnd.extraCount) && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !p0BridgeCount && !p0ConnCount && !rnd.wedgeCount) continue;
       if (pass === 1) {
         const shapes = rnd.selectedShapes(project);
@@ -1203,6 +1212,7 @@ export function useBridges(rnd: NetworkRenderer, lc: LocalCamera, vp: readonly [
   gl.uniform2f(bu.u_viewport, vp[0], vp[1]);
   gl.uniform1f(bu.u_ring, ring);
   gl.uniform1f(bu.u_bridge, half);
+  gl.uniform1fv(bu.u_fades, rnd.stationStyle.fades);
   gl.uniform3fv(bu.u_ink, rnd.ink);
   gl.uniform3fv(bu.u_bad, BAD_RGB);
   gl.uniform3fv(bu.u_crowd_rgb, CROWD_RGB);
@@ -1343,7 +1353,7 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   if (key === rnd.selDrawnKey) return;
   rnd.selDrawnKey = key;
   const flags = rnd.stationSelFlags.length >= n.stationCount ? rnd.stationSelFlags : (rnd.stationSelFlags = new Float32Array(Math.max(1, n.stationCount)));
-  for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : drawnSelected(rnd, i) ? 1 : 0;
+  for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : drawnSelected(rnd, i) ? 1 : rnd.keptStations.has(i) ? 0.25 : 0;
   // a bridge or connector is selected with both its stations, and faded when either is a blueprint
   const fillPairFlags = (idx: ArrayLike<number>, dst: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
     const need = Math.max(2, idx.length);
@@ -1351,7 +1361,9 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
     for (let k = 0; k < idx.length / 2; k++) {
       const i = idx[k * 2], j = idx[k * 2 + 1];
       b[k * 2] = drawnSelected(rnd, i) && drawnSelected(rnd, j) ? 1 : 0;
-      b[k * 2 + 1] = (Math.round(n.stations[i * 3 + 2]) | Math.round(n.stations[j * 3 + 2])) & ST_BLUEPRINT ? 1 : 0;
+      const a = n.stations[i * 3 + 2], z = n.stations[j * 3 + 2];
+      const rank = Math.min(flags[i] > 0 ? 4 : dotRank(a), flags[j] > 0 ? 4 : dotRank(z));
+      b[k * 2 + 1] = 2 * rank + ((a | z) & ST_BLUEPRINT ? 1 : 0);
     }
     return b;
   };

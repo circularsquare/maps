@@ -1,25 +1,27 @@
 use super::*;
 use crate::demand::api::NetIn;
-use crate::demand::network::PERIODS;
+use crate::demand::network::{LineKind, PERIODS};
 use crate::demand::everyday::KIND_COUNT;
 use crate::demand::purpose::{ev, ERRANDS, MEDICAL, SCHOOL};
 use crate::demand::{kernel, pack, synth};
 
 /// The synthetic city's inner 12 km with two crossing lines (as api.rs's tests).
-fn small() -> (DemandApi, Vec<f32>) {
+fn small() -> (DemandApi, Vec<f32>) { small_with(vec![]) }
+
+fn small_with(kind: Vec<u8>) -> (DemandApi, Vec<f32>) {
     let (h, b, n) = small_pack();
     let mut api = DemandApi::new(&h, &b).unwrap();
     // T-854: parking at home from none to most, cell by cell
     api.params_mut().home_dens = Some(std::sync::Arc::new((0..n).map(|c| (c % 5) as f32 * 10_000.0).collect()));
     let (xy, stops, times, km) = small_net();
-    api.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], NetIn::default()).unwrap();
+    api.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], NetIn { kind, ..Default::default() }).unwrap();
     api.set_fares(2.9, 0.1, &km).unwrap();
     (api, xy)
 }
 
 /// The same city and network for the everyday purposes (T-586).
 fn small_everyday() -> EverydayApi {
-    small_everyday_with(&[])
+    small_everyday_with(&[], vec![])
 }
 
 /// School pupils (children in every cell, a school every 17th), whose car counts twice (T-3624).
@@ -28,7 +30,7 @@ const PUPILS: [(&str, fn(usize) -> f32); 2] = [("school_children", |c| (c % 3) a
 const DOCTORS: [(&str, fn(usize) -> f32); 1] = [("medical_visits", |c| (c % 11) as f32)];
 
 /// With `more` arrays, each a figure per cell.
-fn small_everyday_with(more: &[(&'static str, fn(usize) -> f32)]) -> EverydayApi {
+fn small_everyday_with(more: &[(&'static str, fn(usize) -> f32)], kind: Vec<u8>) -> EverydayApi {
     let (h, mut b, n) = small_pack();
     // errand and leisure attractors, uneven from cell to cell
     let jobs: Vec<f32> = (0..n).map(|c| ((c * 7919) % 13) as f32).collect();
@@ -43,7 +45,7 @@ fn small_everyday_with(more: &[(&'static str, fn(usize) -> f32)]) -> EverydayApi
     let mut e = EverydayApi::new(&h.to_string(), &b).unwrap();
     e.params_mut().home_dens = Some(std::sync::Arc::new((0..n).map(|c| (c % 5) as f32 * 10_000.0).collect()));
     let (xy, stops, times, km) = small_net();
-    e.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], NetIn::default()).unwrap();
+    e.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], NetIn { kind, ..Default::default() }).unwrap();
     e.set_fares(2.9, 0.1, &km).unwrap();
     e
 }
@@ -96,7 +98,7 @@ fn small_net() -> (Vec<f32>, Vec<u32>, Vec<f32>, Vec<f32>) {
 #[test]
 fn everyday_choice_reproduces_the_pass() {
     // T-3624: and with school pupils, whose car counts twice in both
-    let mut with_school = small_everyday_with(&PUPILS);
+    let mut with_school = small_everyday_with(&PUPILS, vec![]);
     for q in [0usize, 2] {
         assert!(with_school.solve(q));
         reproduces_the_pass(&with_school, q, &[SCHOOL]);
@@ -107,8 +109,7 @@ fn everyday_choice_reproduces_the_pass() {
         reproduces_the_pass(&e, q, &[]);
     }
     // with line B a ferry, for a purpose of each share of ferry fans
-    let mut f = small_everyday_with(&DOCTORS);
-    f.set_ferry(&[0, 1]).unwrap();
+    let mut f = small_everyday_with(&DOCTORS, vec![0, LineKind::Ferry as u8]);
     for q in [0usize, 2] {
         assert!(f.solve(q));
         let moved = reproduces_the_pass(&f, q, &[ERRANDS, MEDICAL]);
@@ -139,7 +140,7 @@ fn reproduces_the_pass(e: &EverydayApi, q: usize, kinds: &[usize]) -> [usize; KI
         let (sk, fans) = {
             let ev = e.trip_inputs(k0, q, c0, d0).unwrap();
             let sk = kernel::skims(ev.g, ev.p);
-            let fans = FanCosts::new(ev.g, ev.p, &sk, ev.ferry, &Places::all(ev.g.n_st), |x| ev.searched[x]);
+            let fans = FanCosts::new(ev.g, ev.p, &sk, ev.engine.ferry_lines(), &Places::all(ev.g.n_st), |x| ev.searched[x]);
             (sk, fans)
         };
         for &(kind, c, d, pr) in &samples {
@@ -175,10 +176,7 @@ fn pair_choice_reproduces_mode_choice() {
 }
 
 fn pairs_reproduce_mode_choice(ferry: bool) {
-    let (mut api, _) = small();
-    if ferry {
-        api.set_ferry(&[0, 1]).unwrap();
-    }
+    let (mut api, _) = small_with(if ferry { vec![0, LineKind::Ferry as u8] } else { vec![] });
     // every pair solved, none dealt in chunks (T-874), so each one's trips are its own
     api.params_mut().set_extra("commute_chunk", 0.0).unwrap();
     for q in [0usize, 2] {
@@ -195,7 +193,7 @@ fn pairs_reproduce_mode_choice(ferry: bool) {
             let s = g.n_st;
             let sk = kernel::skims(g, p);
             let all = Places::all(s);
-            let cf = CommuteFans::new(g, p, &sk, &api.ferry, &all, |x| api.want[x]);
+            let cf = CommuteFans::new(g, p, &sk, api.ferry_lines(), &all, |x| api.want[x]);
             assert_eq!(cf.is_some(), ferry);
             let fans = cf.as_ref().map(|c| &c.fc);
             let mo = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, p, &api.nr, (0, 1), cf.as_ref());
@@ -360,7 +358,8 @@ fn no_way_by_the_port(more: &[f32], ends: [u32; 4], hops: [[f32; 12]; 2], port: 
     stops.extend(ends);
     times.extend(hops.concat());
     api.params_mut().ride_lines = 0;
-    api.set_network(&xy, &[17, 17, 2, 2], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0, 30.0, 30.0, 30.0, 30.0, 30.0, 30.0], &[10.0, 8.0, 2.0, 8.0], NetIn::default()).unwrap();
+    let network = |api: &mut DemandApi, kind| api.set_network(&xy, &[17, 17, 2, 2], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0, 30.0, 30.0, 30.0, 30.0, 30.0, 30.0], &[10.0, 8.0, 2.0, 8.0], NetIn { kind, ..Default::default() }).unwrap();
+    network(&mut api, vec![]);
     let port = api.svc.as_ref().unwrap().st_map[port] as usize;
     assert!(!api.want[port], "the port is searched to by no strategy");
     assert!(api.solve(0));
@@ -372,7 +371,7 @@ fn no_way_by_the_port(more: &[f32], ends: [u32; 4], hops: [[f32; 12]; 2], port: 
     let ends = api.cell_subzones(&st.p, d, v, d, v);
     assert_eq!(ends.walk(1).any(|k| ends.acc_st[k] as usize == port), walked);
     let sk = kernel::skims(&st.g, &st.p);
-    let fc = FanCosts::new(&st.g, &st.p, &sk, &[false, false, true, false], &Places::all(st.g.n_st), |_| true).unwrap();
+    let fc = FanCosts::new(&st.g, &st.p, &sk, &[LineKind::Train, LineKind::Train, LineKind::Ferry, LineKind::Train], &Places::all(st.g.n_st), |_| true).unwrap();
     let r = |fans: Option<&FanCosts>, u: usize| pair_choice(&api, sz, &st.p, &sk, fans, u, v).r;
     let cells: Vec<usize> = (0..sz.n).filter(|&u| r(Some(&fc), u) > r(None, u) + 1e-4).map(|u| sz.mem[sz.mem_off[u] as usize] as usize).collect();
     assert!(cells.len() > 5, "trips the fans' costs alone put on the ferry: {}", cells.len());
@@ -380,7 +379,7 @@ fn no_way_by_the_port(more: &[f32], ends: [u32; 4], hops: [[f32; 12]; 2], port: 
     let from: Vec<(f32, f32)> = cells.iter().map(|&c| at(c)).collect();
     let answers = |api: &DemandApi| from.iter().map(|o| api.trip(0, o.0, o.1, x, 0.0)).collect::<Vec<_>>();
     let plain = answers(&api);
-    api.set_ferry(&[0, 0, 1, 0]).unwrap();
+    network(&mut api, vec![0, 0, LineKind::Ferry as u8, 0]);
     assert!(api.solve(0));
     assert_eq!(answers(&api), plain);
 }

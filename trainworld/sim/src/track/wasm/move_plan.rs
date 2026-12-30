@@ -38,6 +38,30 @@ impl TrackApi {
         out
     }
 
+    pub(super) fn in_move_layout<T>(&mut self, read: impl FnOnce(&Network, &HeldMoved) -> T) -> Result<T, Vec<Issue>> {
+        // A neighbour that moves away can give a platform its full width back.
+        let before = self.w.net.stations_about(&self.w.net.move_plan.edges.keys().copied().collect::<Vec<_>>());
+        // Waiting sides must still count as waiting when refresh_held solves the moved neighbourhood.
+        self.try_with_planned_view(false, |this| {
+            let net = &this.w.net;
+            let plan = &net.move_plan;
+            let mut nodes: BTreeSet<_> = plan.nodes.keys().chain(plan.anchors.keys()).copied().collect();
+            for &e in plan.edges.keys() {
+                nodes.extend(net.stops_cut_on(e));
+                nodes.extend(net.joints_on(e));
+            }
+            let nodes: Vec<_> = nodes.into_iter().collect();
+            let (ops, mut drawn) = planned_spreads(net, plan.edges.keys().copied(), nodes.iter().copied());
+            drawn.extend(plan.edges.keys().copied());
+            // Sliding a stop changes where a line ends even when no rail changes shape.
+            let hosts = plan.anchors.keys().filter_map(|&n| net.place_on_piece(n).map(|(e, _)| e)).collect();
+            let inv = if ops.is_empty() { None } else { this.w.sketch(Op::Batch(ops), false).ok() };
+            let out = this.w.net.with_refreshed_held(drawn, hosts, &nodes, before, read);
+            if let Some(inv) = inv { this.w.unsketch(inv); }
+            Ok(out)
+        })
+    }
+
     /// Extract updated `MovePlan` entries from a geometry `Op` produced inside `try_with_planned_view`.
     /// What stands partway along a non-rigid reshaped edge and is not directly slid by `op` (a station, a planned
     /// branch's joint) goes to where its pre-edit planned `(x, y)` projects onto the new polyline, so it stays
@@ -609,12 +633,8 @@ impl TrackApi {
     /// `[group_count, edge_count, node_count, anchor_count,
     ///   per planned edge: id, group_root, off (1/0), tracks, kind, sample_count, ...samples (x, y, z),
     ///     ...km/h on each stretch between them (`edge_render_speeds`),
-    ///   per planned node: id, group_root, off (1/0), x, y, level, heading, platform_len, slot_offs_count, ...slot_offs,
-    ///   per planned anchor: id, group_root, off (1/0), piece, mid, x, y, level, heading, platform_len, slot_offs_count,
-    ///     ...slot_offs, way_len, ...its platform way (`platform_way`'s layout),
-    ///   rails_len, ...the rails (`rail_polylines`' layout) of every planned piece and every piece pushed by a station the
-    ///     plan touches (`planned_spreads`)]`,
-    /// all as the plan lays them, its stations' spreads included.
+    ///   per node then per anchor: held_box with the move group's root and off,
+    ///   rails_len, ...rail_polylines, lines_len, ...line_polylines, held_box for each other affected station].
     pub fn move_plan_rows(&mut self) -> Vec<f64> {
         let groups = self.w.net.move_plan.groups(&self.w.net);
         if groups.is_empty() {
@@ -647,62 +667,62 @@ impl TrackApi {
         let joints: Vec<u32> = anchor_group.keys().copied().filter(|&m| self.w.net.blueprint_host(m).is_some()).collect();
         node_group.extend(joints.into_iter().filter_map(|n| Some((n, anchor_group.remove(&n)?))));
 
-        self.try_with_planned_view(true, |this| {
-            let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied());
-            drawn.extend(edge_group.keys().copied());
-            // (the plan's spreads stored for these rows alone, so every reader of `spread_all` sees them; nothing between
-            // here and the unsketch can return, so the live spreads always come back)
-            let inv = if ops.is_empty() { None } else { this.w.sketch(Op::Batch(ops), false).ok() };
-            let rows = |net: &Network| -> Vec<f64> {
-                let mut out = vec![groups.len() as f64, 0.0, 0.0, 0.0];
-                let (mut n_edges, mut n_nodes, mut n_anchors) = (0usize, 0usize, 0usize);
-                for (&e, &(root, off)) in &edge_group {
-                    if !net.edge_ok(e) {
-                        continue;
-                    }
-                    n_edges += 1;
-                    let ei = e as usize;
-                    let mut pts = vec![];
-                    render_samples(net.edge_pieces(e), net.edge_vert(e), &mut pts);
-                    out.extend([
-                        e as f64,
-                        root as f64,
-                        off as u8 as f64,
-                        net.edge_tracks[ei] as f64,
-                        net.edge_kind[ei] as u8 as f64,
-                        (pts.len() / 3) as f64,
-                    ]);
-                    out.extend(pts);
-                    out.extend(render_speeds(net.edge_pieces(e), net.edge_vert(e), net.v_cap(e), net.edge_ramp[ei] == 0).into_iter().map(f64::from));
+        self.in_move_layout(|net, moved| {
+            let mut out = vec![groups.len() as f64, 0.0, 0.0, 0.0];
+            let (mut n_edges, mut n_nodes, mut n_anchors) = (0usize, 0usize, 0usize);
+            for (&e, &(root, off)) in &edge_group {
+                if !net.edge_ok(e) {
+                    continue;
                 }
-                for (&n, &(root, off)) in &node_group {
-                    if !net.node_ok(n) {
-                        continue;
-                    }
-                    n_nodes += 1;
-                    station_row(net, &mut out, n, root, off, None);
-                }
-                for (&m, &(root, off)) in &anchor_group {
-                    if !net.node_ok(m) {
-                        continue;
-                    }
-                    let Some(anchor) = net.anchor_of(m) else { continue };
-                    n_anchors += 1;
-                    station_row(net, &mut out, m, root, off, Some(anchor));
-                }
-                let rails = super::polylines::rail_polylines_in(net, &drawn);
-                out.push(rails.len() as f64);
-                out.extend(rails);
-                out[1] = n_edges as f64;
-                out[2] = n_nodes as f64;
-                out[3] = n_anchors as f64;
-                out
-            };
-            let out = rows(&this.w.net);
-            if let Some(inv) = inv {
-                this.w.unsketch(inv);
+                n_edges += 1;
+                let ei = e as usize;
+                let mut pts = vec![];
+                render_samples(net.edge_pieces(e), net.edge_vert(e), &mut pts);
+                out.extend([
+                    e as f64,
+                    root as f64,
+                    off as u8 as f64,
+                    net.edge_tracks[ei] as f64,
+                    net.edge_kind[ei] as u8 as f64,
+                    (pts.len() / 3) as f64,
+                ]);
+                out.extend(pts);
+                out.extend(render_speeds(net.edge_pieces(e), net.edge_vert(e), net.v_cap(e), net.edge_ramp[ei] == 0).into_iter().map(f64::from));
             }
-            Ok(out)
+            for (&n, &(root, off)) in &node_group {
+                if !net.node_ok(n) {
+                    continue;
+                }
+                n_nodes += 1;
+                out.extend(held_box(net, n, root, off));
+            }
+            for (&m, &(root, off)) in &anchor_group {
+                if !net.node_ok(m) {
+                    continue;
+                }
+                let Some(_) = net.anchor_of(m) else { continue };
+                n_anchors += 1;
+                out.extend(held_box(net, m, root, off));
+            }
+            let rails = super::polylines::rail_polylines_in(net, &moved.rails);
+            out.push(rails.len() as f64);
+            out.extend(rails);
+            let lines: BTreeSet<_> = net.lines_over(&moved.pieces).into_iter().collect();
+            let rows = lines.into_iter().filter(|&l| !net.is_bus(l) && !net.is_ferry(l) && !net.line_constructed(l))
+                .map(|l| super::polylines::rows_after(net, l)).collect();
+            use super::polylines::{join_packed, LINE_PT_STRIDE, LINE_STRIDE};
+            let lines = join_packed(rows, LINE_STRIDE, LINE_PT_STRIDE);
+            out.push(lines.len() as f64);
+            out.extend(lines);
+            for &n in &moved.nodes {
+                if net.node_ok(n) && net.is_station(n) && !node_group.contains_key(&n) && !anchor_group.contains_key(&n) {
+                    out.extend(held_box(net, n, net.spread_node(n), false));
+                }
+            }
+            out[1] = n_edges as f64;
+            out[2] = n_nodes as f64;
+            out[3] = n_anchors as f64;
+            out
         })
         .unwrap_or_default()
     }
@@ -743,17 +763,17 @@ impl TrackApi {
 
     /// A built station's blueprint sides need the same frame as its future box.
     pub fn planned_platform_box(&self, node: u32) -> Vec<f64> {
-        let faces = self.station_faces_as(node, !self.w.net.station_off(node));
-        self.w.net.in_construct_layout(|net| held_box(net, node, faces))
+        self.w.net.in_construct_layout(|net| held_box(net, node, net.spread_node(node), false))
     }
 }
 
-fn held_box(net: &Network, n: u32, faces: Vec<u8>) -> Vec<f64> {
+fn held_box(net: &Network, n: u32, root: u32, off: bool) -> Vec<f64> {
+    let faces = TrackApi::station_faces_as(net, n, !net.station_off(n));
     let anchor = net.anchor_of(n);
     let mut out = vec![anchor.is_some() as u8 as f64, faces.len() as f64];
     out.extend(faces.into_iter().map(f64::from));
     out.extend(net.station_beside(n).map(|d| d.unwrap_or(f64::NAN)));
-    station_row(net, &mut out, n, net.spread_node(n), false, anchor);
+    station_row(net, &mut out, n, root, off, anchor);
     out
 }
 

@@ -177,6 +177,7 @@ impl Network {
             line_cars: vec![],
             line_pick: vec![],
             line_bus: vec![],
+            stop_names: vec![],
             line_ferry: vec![],
             line_group: vec![],
             line_group_name: vec![],

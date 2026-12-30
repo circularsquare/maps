@@ -705,6 +705,10 @@ impl LineData {
             let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, circuit: Default::default(), xo_drops: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
+                r.marks = [0; 3];
+                for h in r.hand.iter_mut().flatten().chain(&mut r.hand_kept) {
+                    h.mark = 0;
+                }
                 // (a bus stop losing its station's name, as its deletion leaves it, sets no rates either)
                 for at in r.stations_mut().filter(|at| matches!(at, HandAt::Station(_))) {
                     *at = HandAt::Near;
@@ -1446,6 +1450,8 @@ pub struct Network {
     pub line_pick: Vec<TrainType>,
     /// Per line: its bus route (T-1464), None for a rail line.
     pub line_bus: Vec<Option<BusRoute>>,
+    /// One-based marks survive undo even when the answer arrives after another edit.
+    pub stop_names: Vec<String>,
     /// Per line: its ferry route (T-2193), None for any other line.
     pub line_ferry: Vec<Option<FerryRoute>>,
     pub line_group: Vec<u32>,

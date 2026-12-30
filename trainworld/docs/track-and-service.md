@@ -131,7 +131,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   drags into a move plan (T-4864); any unselected node leaves the drag to the map. notes/T-093.md.
   A branch planned off constructed track has two places while that track has a planned move (T-7546,
   `MovePlan::anchors`): trains keep to the old one, and the branch is drawn from its place on the planned
-  track, following each further move and turning with it. Dragged itself, its joint slides along the track.
+  track, following each further move and turning with it. Stations waiting on the branch and lines waiting to run
+  over it follow the same layout, including the pushes of planned platforms elsewhere on the line. The preview of a
+  stop or waypoint uses that layout too. Dragged itself, the branch's joint slides along the track.
   Track drawn onto such track joins it at the planned place, where the track tool snaps, and is stored in both places.
   So does track drawn onto track a planned station pushes: the track tool picks and previews the rails where Construct
   lays them (`map/movePlan.ts` `plannedRails`, `held.rs` `in_layout_with_new`), while the line is fitted to today's. An
@@ -183,9 +185,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     else its English one, else Cyrillic transliterated (in Japanese, Chinese or Korean, its own name
     first: below). Skip a missing name or one already in use. A new station within 150 m of the real station
     can reuse its name if another station of that name lies within 500 m of the new one and has the same
-    nearest real station. A ferry port never takes a real station name automatically. The region's
-    stations are fetched when the station tool is picked; a click before they arrive names as if there
-    were none;
+    nearest real station. Ferry ports never take a real station name automatically. Bus stops and bus
+    stations wait for the region's stations even when the real station is a fallback. Train and tram
+    tools use the names already loaded at the click;
   - **the cross street**: the nearest named street on the basemap within 400 m ("W 42nd St"), when
     the map is at zoom 13 or closer (further out the tiles hold only the bigger roads), skipping
     any street whose direction where it comes nearest is within 30° of the track's there (the
@@ -219,12 +221,18 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (保土ヶ谷駅東口歩道橋) is suggested in no language; 駅前通り still is. Stations already named keep their names.
 
   In Settings > Defaults > **New station names**, choose **Real station**, **Cross street** or **Neighborhood**
-  separately for train and metro stations (starts on Real station) and tram stops (starts on Cross street).
+  separately for train and metro stations (starts on Real station), tram stops and **Bus stops** (both start on Cross street).
   The 300 m kinds above all follow the train setting. Try that source first, then the remaining sources in
-  the order listed. Bus stations and ports use the listed order. After the neighbourhood, try the nearest
+  the order listed. Bus stations and ferry ports follow Bus stops. On Cross street a bus station first
+  tries a real station within 150 m. Both then try a street on screen within 400 m, then a neighbourhood.
+  For a street bus stop, look up to 150 m along the route each way on the zoom 14 road tiles at any map zoom.
+  Skip the bus's own road (any name within 15 m running within 30 degrees of the route at the stop).
+  Try the nearest free name coming within 10 m of the route at more than 30 degrees. A real station must be
+  within 150 m. After the neighbourhood, try the nearest
   place of any kind on the place list (neighbourhoods within 2.5 km of their label point, towns 5 km),
   then the city or town, else a place
-  on the loaded tiles, else "Station N". A place name in use gives way to another place at most
+  on the loaded tiles, else "Station N". For a street bus stop, stop after the town and leave it unnamed
+  if nothing fits. A place name in use gives way to another place at most
   800 m further, else the way the station lies from it ("North Williamsburg"), else a number
   ("Williamsburg 2"). The player can rename it or cycle through the suggestions
   ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Before the click, the placement ghost
@@ -1961,7 +1969,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Where a line turns back, every platform on the side its trains arrive by has a button, whichever way its track runs
   (`TurnEnd`): at a Terminal a click adds the platform or takes it off, elsewhere it moves the stop (R93, R67). The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
+  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at, turning back at or passing through each platform direction, for a normal line at its own stops only.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
@@ -3063,7 +3071,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   start and every-country keys plus the city's own under its country's key), so a trip between cities
   pays and is weighed as one between countries: the base at the mean of the first and last stops'
   multiples (`base_pair`, `lineBaseScale`), each stretch at the mean of its two stops' multiples
-  (`meanScale`, `scalesOf`, `set_fare_mul`), and a stop outside every city zone takes its nearest
+  (`meanScale`, `scalesOf`, `FareIn.mul`), and a stop outside every city zone takes its nearest
   city's (`stationFareCity`). Zone prices are charged times the population's own rate multiple, as a country's.
   Both lists are kept whichever is in use (switching changes no stored number), and demand sees only the
   one in use (`demandFares`). The multiples read against the reference country's default fares then,
@@ -3084,19 +3092,19 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   The curve's fares are kept to a hundredth of a cent, so a fare typed where the scale is not 1
   reads back as typed. A trip that changes lines pays it once on its whole length, and costs the same
   in both directions (T-6525): **riders weigh the exact fare income charges** — the base at the mean of
-  the first and last stops' multiples (`set_base_at`, `base_pair`, `lineBaseScale`), and each stretch at
-  the mean of its two stops' multiples (`meanScale`, `scalesOf`, `set_fare_mul`; a stop outside every
+  the first and last stops' multiples (`FareIn.base_at`, `base_pair`, `lineBaseScale`), and each stretch at
+  the mean of its two stops' multiples (`meanScale`, `scalesOf`, `FareIn.mul`; a stop outside every
   city zone takes its nearest city's, `stationFareCity`). Each population's `fare_extra` and `base_extra`
   come back in dollars charged directly (`DemandNetwork` per-station `fareS` and `baseS`, `setUpPops`; no
   `sumAll` conversion); the transfer fare stays at the rider's own multiple in choice and income. On the
-  regional market, `set_fare_weight` and `fareFactors` scale charged dollars to each origin country's
+  regional market, `FareIn.weight` and `fareFactors` scale charged dollars to each origin country's
   value of time without multiplying by its fare scale. The region split (`regionRules.ts`) still divides
   a line's base fares by each boarding stop's multiple (the line's total is unaffected). In
   demand, route search charges the first stretch as a base and a rate per km on each ride
-  (`set_fares`; T-3739: a first stretch shorter than 10 km charges no more a km than the curve's average
+  (`set_fare_inputs`; T-3739: a first stretch shorter than 10 km charges no more a km than the curve's average
   over its first 10 km, `firstStretch`, so a step 0.1 km out does not price every long ride at the step's
   slope; what riders pay is still the curve, the pair's extra making up the difference), and each station pair's cost adds what the rest of the curve adds at the expected
-  km of its strategy (the riders' split over lines by their departures; `set_fare_curve`,
+  km of its strategy (the riders' split over lines by their departures; `FareIn.curve`,
   `kernel::trip_km`). The assignment puts that extra, the trips times the curve's extra at their
   pair's km, on the stretches they ride, each by its km, split as they split (`Loads::rn_fare_x`,
   each population's `fare_extra`, T-1516); the trip explorer shows each route's extra on its rides
@@ -3115,7 +3123,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   refused when the line's base fare in its country or city times it is over `FARE_MAX` US$1,000; old saves keep theirs;
   only lines set off 1, saved in the header; an older save has none), set in the line's panel, times the line's
   kind's multiple in `lineFareMul`, so it rides the same path everywhere, and it scales the base too [T-3578]: a
-  trip pays the base times the largest own multiple among its lines (`set_base_mul`, `Graph::rn_base_mul`, taken per
+  trip pays the base times the largest own multiple among its lines (`FareIn.base_mul`, `Graph::rn_base_mul`, taken per
   station pair by `trip_base_mul` into the route cost; in income the base pool takes it, `base_extra` and
   `baseTrips`, demand-runtime.md "Fare calculation").
   A deleted line's is kept in hand, not saved, until an undo brings the line
@@ -3162,7 +3170,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   ([ui-panels.md](ui-panels.md#advanced-fares), notes/T-3740.md). An area's name, its next id and an area no station
   is in reach no demand input, so naming or making one recalculates no trips.
   Demand takes it as each route node's
-  multiplier (`set_fare_mul`, `Graph::rn_fare_mul`): ride edges charge their rate times it, a
+  multiplier (`FareIn.mul`, `Graph::rn_fare_mul`): ride edges charge their rate times it, a
   station pair's curve extra is times the strategy's expected high-speed-weighted km over its km,
   and the assignment spreads the extra over each km times its multiplier; the market's income
   groups weigh the same fares (`IntercityApi::fare_col`). Fare income takes the rate times it on
@@ -3538,6 +3546,15 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   stops at most 800 m apart leave no gap). The bus stands 20 s at each plain stop inside the hop's time
   (`bus::spaced_profile`). The Save keeps it (`LBP1`); a redraw keeps it. Free, on a constructed line
   too: a stop costs nothing by itself.
+- **Stop names** (T-8250). Each end, manually placed stop and Manual loop's automatic half-way stop gets
+  a name once (see "Placing stations"). Avoid names already on this line. Within 50 m, use another bus
+  stop's name even across lines unless it is in use farther along this line. A station shows its own name.
+  A name the player types takes precedence until cleared. Adding stops, changing the setting, undoing
+  and redoing an edit and reopening a save preserve the names. On redraw each end keeps the nearest old
+  end's name within 200 m, once each, or a dropped stop's there. Cutting back to a placed stop within
+  50 m takes its name. A loop's half-way name follows its point within 200 m or stays with the promoted stop.
+  Saves store automatic names by line and stop slot in `LNB1`. A saved stop without one gets a small
+  neighbourhood, nearest place or town in line order after loading, avoiding station names.
 - **Stops by hand** (T-2891; `BusRoute::hand`, each a point on the route and what it is at, `HandAt`; the spacing is then 0). The route's ends
   stay stops, at their stations as above; between them the bus stops only where the player placed a stop (at most 1,000), taken along
   the road. **A stop placed at a station stays at it** (`HandAt::Station`, T-6490) wherever the route can serve it (within

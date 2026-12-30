@@ -326,7 +326,7 @@ fn stop_fares_on_fans_sailings() {
             curve: vec![0., 2., 1., 3., 2., 3., 3., 5.], zones, ..Default::default() }.put(&mut g, &p);
         set_crowding(&mut g, &[1.; 6]);
         let sk = skims(&g, &p);
-        let fans = CommuteFans::new(&g, &p, &sk, &[true], &pl, |_| true).expect("fans");
+        let fans = CommuteFans::new(&g, &p, &sk, &net.line_kind, &pl, |_| true).expect("fans");
         let fc = &fans.fc;
         let mut rides = vec![[0.; 3]; fc.np() * fc.np()];
         rides[2] = [1.; 3];
@@ -334,7 +334,7 @@ fn stop_fares_on_fans_sailings() {
         fans.add_rides(&g, &rides, &mut work);
         let mut other = LaneLoads::zero(4, 6);
         add_fan_rides(&g, fc, &rides, &mut other);
-        assert!((fc.cost[2] - (2.5 + 60. * FAN_RIDE_W + first + last + change)).abs() < 0.001, "{}", fc.cost[2]);
+        assert!((fc.cost[2] - (2.5 + 60. * 0.1 + first + last + change)).abs() < 0.001, "{}", fc.cost[2]);
         for paid in [work.rn_fare_x, other.rn_fare_x] {
             assert_eq!(paid.iter().sum::<f32>(), change);
         }

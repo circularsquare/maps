@@ -239,41 +239,13 @@ impl IntercityApi {
             self.per.iter_mut().for_each(|p| *p = None);
         }
     }
-    pub fn set_fares(&mut self, base: f32, per_km: f32, km: &[f32]) -> Result<(), String> {
-        self.fares.set_fares(&mut self.base, self.svc.as_ref(), base, per_km, km).map(|c| self.refare(c)).map_err(|_| "invalid intercity fare".into())
-    }
-    /// T-1626: `DemandApi::set_fare_mul`.
-    pub fn set_fare_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.fares.set_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
-    }
-    /// T-3578: `DemandApi::set_base_mul`.
-    pub fn set_base_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.fares.set_base_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
-    }
-    /// `DemandApi::set_base_at`.
-    pub fn set_base_at(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.fares.set_base_at(self.svc.as_ref(), mul).map(|c| self.refare(c))
-    }
-    /// T-3740: `DemandApi::set_fare_zones`, at the curve's fares as set (as the market's curve).
-    #[allow(clippy::too_many_arguments)]
-    pub fn set_fare_zones(&mut self, st: &[u32], off: &[u32], usd: &[f32], dist: &[u8], pass_off: &[u32], pass: &[u32]) -> Result<(), String> {
-        self.fares.set_zones(self.svc.as_ref(), st, off, usd, dist, pass_off, pass).map(|c| self.refare(c))
-    }
-    /// T-1277: perceived minutes a dollar of the fares the market is given (`DemandApi::
-    /// set_fare_weight`); before `set_fares`. The plane's fare weighs each departing country's
-    /// own (`WorldIn::fare_w`).
-    pub fn set_fare_weight(&mut self, w: f32) -> Result<(), String> {
-        FareInputs::set_weight(&mut self.base, w).map(|c| self.refare(c))
-    }
-    pub fn set_per_stop(&mut self, usd: f32, at: &[f32]) -> Result<(), String> {
-        self.fares.set_per_stop(self.svc.as_ref(), usd, at).map(|c| self.refare(c))
-    }
-    pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
-        let changed = self.fares.set_limit(usd, usd_per_km);
+    pub fn set_fare_inputs(&mut self, mut input: FareIn) -> Result<(), String> {
+        // Longer trips change lines free.
+        input.transfer = None;
+        let mut changed = false;
+        let result = self.fares.apply(&mut self.base, self.svc.as_ref(), input, &mut changed);
         self.refare(changed);
-    }
-    pub fn set_fare_curve(&mut self, knots: &[f32]) -> Result<(), String> {
-        self.fares.set_curve(knots).map(|c| self.refare(c))
+        result
     }
     /// T-1286: the factor each country's riders weigh the market's fares at, as JSON
     /// `{"US": 1.25, ...}` (countries left out: 1): their country's minutes a dollar over the
@@ -304,12 +276,6 @@ impl IntercityApi {
     /// last round's crowding. False with no network.
     pub fn solve_crowded(&mut self, q: usize, total: &[f32]) -> bool {
         self.solve_at(q, Some(&Service::in_total(&self.svc, total)))
-    }
-    /// T-1607: drop period `q`'s result, which another worker holds (`DemandApi::forget_period`).
-    pub fn forget_period(&mut self, q: usize) {
-        if let Some(p) = self.per.get_mut(q) {
-            *p = None;
-        }
     }
     /// `DemandApi::rests` (T-7916).
     pub fn rests(&self, q: usize, total: &[f32]) -> bool {
@@ -672,27 +638,6 @@ impl IntercityApi {
         }
         out
     }
-    pub fn seg(&self, q: usize) -> Vec<f32> {
-        self.per(q).map_or(vec![], |s| self.svc().out_load(s.avg.seg.clone()))
-    }
-    pub fn board(&self, q: usize) -> Vec<f32> {
-        self.per(q).map_or(vec![], |s| self.svc().out_split(s.avg.rn_board.clone()))
-    }
-    pub fn alight(&self, q: usize) -> Vec<f32> {
-        self.per(q).map_or(vec![], |s| self.svc().out_split(s.avg.rn_alight.clone()))
-    }
-    /// As `DemandApi::base_extra`.
-    pub fn base_extra(&self, q: usize) -> Vec<f32> {
-        self.per(q).map_or(vec![], |s| self.svc().out_split(fare_x_usd(&s.avg.rn_base_x, self.base.fare_w)))
-    }
-    /// As `DemandApi::fare_extra`.
-    pub fn fare_extra(&self, q: usize) -> Vec<f32> {
-        self.per(q).map_or(vec![], |s| self.svc().out_split(fare_x_usd(&s.avg.rn_fare_x, self.base.fare_w)))
-    }
-    /// As `DemandApi::transfers_in`.
-    pub fn transfers_in(&self, q: usize) -> Vec<f32> {
-        self.per(q).map_or(vec![], |s| self.svc().out_split(transfers_in(&s.g, &s.xi, &s.xfer)))
-    }
     /// `transfers` on a kind of day (T-260).
     pub fn transfers_day(&self, sel: &[u8], day: u32) -> Vec<f32> {
         let Some(svc) = self.svc.as_ref() else { return vec![] };
@@ -706,17 +651,8 @@ impl IntercityApi {
         }
         svc.out_pairs(out, sel)
     }
-    /// T-3928: longer trips, commutes and outings in period `q` that went to a station with no strategy and so
-    /// were walked nowhere (0 when none; they are still in the entries). 0 if `q` has no solve.
-    pub fn dropped(&self, q: usize) -> f64 {
-        self.per(q).map_or(0.0, |s| s.avg.dropped)
-    }
     pub fn entries(&self, q: usize) -> Vec<f32> {
         self.per(q).map_or(vec![], |s| s.avg.entry.clone())
-    }
-    /// Bit q set for each period solved.
-    pub fn solved_mask(&self) -> u32 {
-        (0..PERIODS).filter(|&q| self.per(q).is_some()).fold(0, |m, q| m | 1 << q)
     }
     /// T-377: a selection's all-mode numbers alone (rail zero) over the periods in
     /// `mask`, solved or not: a market composed of every open pack answers them, its parts add
@@ -740,3 +676,8 @@ impl IntercityApi {
         Rc::ptr_eq(&self.m, &other.m)
     }
 }
+
+crate::demand::api::period_readers!(IntercityApi, avg);
+
+#[cfg(test)]
+crate::demand::api::test_fares!(IntercityApi);

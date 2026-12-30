@@ -255,6 +255,7 @@ export function SettingsTab() {
           <strong>{t("settingsTab.stationNameLang")}</strong>
           <NameSourceRow label={t("settingsTab.nameRail")} setting="railNameSource" />
           <NameSourceRow label={t("settingsTab.nameTram")} setting="tramNameSource" />
+          <NameSourceRow label={t("settingsTab.nameBus")} setting="busNameSource" />
           <div class="slider" data-tip={t("settingsTab.stationNameLangTip")}>
             <span>{t("settingsTab.language")}</span>
             <Segmented<StationNameLang> quiet options={worded(STATION_NAME_LANG_OPTIONS)} value={d.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
@@ -325,7 +326,7 @@ function MemoryRow() {
   </div>;
 }
 
-function NameSourceRow({ label, setting }: { label: string; setting: "railNameSource" | "tramNameSource" }) {
+function NameSourceRow({ label, setting }: { label: string; setting: "railNameSource" | "tramNameSource" | "busNameSource" }) {
   const names = {
     real: t("settingsTab.realStation"),
     street: t("settingsTab.crossStreet"),

@@ -1371,7 +1371,12 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   delete an inactive slot after confirmation. The selected slot is remembered; the original autosave
   stays at its key ("Original game"). Each slot write stores a `SlotSummary` beside the bytes: when available, a 480
   x 320 PNG of the track and line routes drawn in the worker on an OffscreenCanvas, the stations'
-  cities, line and station counts, cash. Switching waits for the current game's save transaction to
+  cities, line and station counts, cash. Its `earned` field holds achievement keys and the highest
+  goal percentage per region, empty for sandboxes, modded games and copies of shared networks.
+  When the list has missing summaries, opening Achievements starts a worker pass that unpacks
+  only the header and four track version bytes of each eligible save, one at a time. It adds
+  only that field if the save is still current, preserving the bytes and save and edit times.
+  Switching waits for the current game's save transaction to
   commit. The panel: [Saved games](ui-windows.md#saved-games).
 - **One writer per slot**: a worker-held browser lock lets one tab autosave each slot. Another tab
   can play, read and export that game but shows a persistent Autosave off notice; different slots

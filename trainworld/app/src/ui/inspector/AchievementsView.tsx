@@ -5,6 +5,7 @@
 
 import { earned, STEPS, shownDemandFigures, FIRSTS, short, TIERED, tierKey, tierText, when, type Tiered } from "../../game/achievements";
 import { awards, hats, points, type Hat } from "../../game/shop";
+import { earnedElsewhere, requestMissingAwards } from "../../game/otherGames";
 import { postShop } from "../../workers/clockClient";
 import { sprite, type Hair } from "../../map/faces";
 import { tipPoints } from "../tip";
@@ -29,9 +30,15 @@ function figureOf(id: Tiered["id"]): { v: number; of?: string } | null {
 }
 
 /** A hover with how many players have the step, once the server has said (T-3038). */
-function withShare(tip: string, key: string): string {
+function withShare(tip: string, key: string, name?: string): string {
   const s = shareOfPlayers(key);
-  return [tip, tipPoints(awards.get(key)!), s && tr("achievementsView.players", { share: s })].filter(Boolean).join("\n");
+  return [tip, name && tr("achievementsView.elsewhere", { name }), tipPoints(awards.get(key)!), s && tr("achievementsView.players", { share: s })].filter(Boolean).join("\n");
+}
+
+function medalSlot(here: Achieved | undefined, elsewhere: string | undefined, medal: Parameters<typeof Medal>[0], tip?: string) {
+  return <span class={"ach-slot" + (here ? "" : elsewhere ? " pale" : " empty")} data-tip={tip}>
+    {(here || elsewhere) && <Medal {...medal} />}
+  </span>;
 }
 
 /** The ring: `p` of the way round from the top, clockwise. */
@@ -55,10 +62,9 @@ function TierRow({ t, got }: { t: Tiered; got: Record<string, Achieved> }) {
         <span class="ach-name">{t.name}</span>
         <span class="ach-medals">
           {t.tiers.map((x, k) => {
-            const a = got[tierKey(t.id, x)];
-            return a
-              ? <span class="ach-slot" data-tip={withShare(tr("achievementsView.tierReached", { text: tierText(t.id, x, a), when: when(a.at) }), tierKey(t.id, x))}><Medal metal={METALS[k]} of={t.id} /></span>
-              : <span class="ach-slot empty" data-tip={withShare(tierText(t.id, x), tierKey(t.id, x))} />;
+            const key = tierKey(t.id, x), a = got[key], name = a ? undefined : earnedElsewhere.value.get(key);
+            const tip = a ? tr("achievementsView.tierReached", { text: tierText(t.id, x, a), when: when(a.at) }) : tierText(t.id, x);
+            return medalSlot(a, name, { metal: METALS[k], of: t.id }, withShare(tip, key, name));
           })}
         </span>
       </div>
@@ -127,13 +133,14 @@ function Shop({ bought, unspent }: { bought: Set<string>; unspent: number }) {
 
 export function AchievementsView() {
   useEffect(loadAchievementCounts, []);
+  useEffect(requestMissingAwards, []);
   const [open, setOpen] = useState(false);
   const m = moneyState.value, got = m?.achievements ?? {};
   const bought = new Set(m?.bought);
   const { total, unspent } = points(m, bought);
-  // T-4705: the hidden firsts not yet earned are listed only on request
   const [all, setAll] = useState(false);
-  const unearned = FIRSTS.filter((f) => !got[f.id] && (all || !f.hidden));
+  const elsewhere = earnedElsewhere.value;
+  const unearned = FIRSTS.filter((f) => !got[f.id] && (all || !f.hidden || elsewhere.has(f.id)));
   const label = tr(all ? "achievementsView.showFewer" : "achievementsView.showAll");
   return (
     <>
@@ -157,10 +164,11 @@ export function AchievementsView() {
       </ul>
       <ul class="rows ach-firsts">
         {[...FIRSTS.filter((f) => got[f.id]), ...unearned].map((f) => {
-          const a = got[f.id];
+          const a = got[f.id], name = a ? undefined : elsewhere.get(f.id);
+          const tip = a ? tr("achievementsView.firstReached", { text: f.text(a), when: when(a.at) }) : [f.rule?.(), f.now?.()].filter(Boolean).join("\n");
           return (
-            <li class={a ? "" : "muted"} data-tip={withShare(a ? tr("achievementsView.firstReached", { text: f.text(a), when: when(a.at) }) : [f.rule?.(), f.now?.()].filter(Boolean).join("\n"), f.id)}>
-              <span class={"ach-slot" + (a ? "" : " empty")}>{a && <Medal metal="gold" of="first" />}</span>
+            <li class={a ? "" : "muted"} data-tip={withShare(tip, f.id, name)}>
+              {medalSlot(a, name, { metal: "gold", of: "first" })}
               <span class="grow">{f.name}</span>
               {a && <span class="val">{tr("achievementsView.day", { day: dayOf(Math.floor(a.at / 60)) })}</span>}
             </li>

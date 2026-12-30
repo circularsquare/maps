@@ -19,7 +19,7 @@ import { snapshotLedgers, takeLedgerChanges, withLedgers } from "./ledgerStore";
 import { diffValue } from "./valuePatch";
 import { sameBytes, sameNumbers } from "../same";
 import { complexOfNodes } from "./clockDemand";
-import { diagramIn, markerRows, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
+import { drawnNode, diagramIn, markerRows, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
 import { cs, send } from "./clockState";
 import { workedState } from "./clockWorked";
 
@@ -375,7 +375,7 @@ export function checkRows(got: { edges: ClockEdge[]; nodes: ClockNode[]; lines: 
 }
 
 /** Rows field for field, arrays and typed arrays by value. */
-function sameValue(a: unknown, b: unknown): boolean {
+export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || !a || !b) return Number.isNaN(a) && Number.isNaN(b);
   if (Array.isArray(a)) {
@@ -491,7 +491,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   // compared (a state built before a later read, a whole read among them)
   const since = read !== undefined && read === stateRows.lastRead && posted.read !== undefined ? stateRows.log.since(posted.read) : null;
   const [de, dn, dl] = since
-    ? [loggedDelta(s.edges, posted.edges, since.ids[0], since.order[0], (id) => stateRows.edgeNow(id)), loggedDelta(s.nodes, posted.nodes, since.ids[1], since.order[1], (id) => stateRows.nodeNow(id)),
+    ? [loggedDelta(s.edges, posted.edges, since.ids[0], since.order[0], (id) => stateRows.edgeNow(id)), loggedDelta(s.nodes, posted.nodes, since.ids[1], since.order[1], (id) => drawnNode(s.nodes, id)),
       loggedDelta(s.lines, posted.lines, since.ids[2], since.order[2], (id) => stateRows.lineNow(id))]
     : [rowsDelta(s.edges, posted.edges, posted.edgeIds), rowsDelta(s.nodes, posted.nodes, posted.nodeIds), rowsDelta(s.lines, posted.lines, posted.lineIds)];
   if (postCfg.patchMode === "check" && since) checkLogged(s, [de, dn, dl]);

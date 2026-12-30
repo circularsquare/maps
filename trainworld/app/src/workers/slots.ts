@@ -5,7 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { LEGACY_SAVE_CITY as city, hasGameContent, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, dropOldBackups, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, hasGameContent, listSlots, fillEarned, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, dropOldBackups, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -757,7 +757,21 @@ async function saveCopy(name?: string) {
   slotChanges?.postMessage({ key: saves.activeSlot });
 }
 
+let fillingEarned = false;
+async function refreshEarned() {
+  if (fillingEarned) return;
+  fillingEarned = true;
+  try {
+    if (await fillEarned()) {
+      await publishSlots();
+      slotChanges?.postMessage({ key: saves.activeSlot });
+    }
+  } catch { /* Storage may be unavailable. Keep this game's medals usable. */ }
+  finally { fillingEarned = false; }
+}
+
 export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
+  if (msg.action === "earned") return void refreshEarned();
   try {
     if (msg.action === "refresh") {
       if (saves.viewing !== null) saves.viewCard = await slotSummary().catch(() => saves.viewCard);

@@ -115,11 +115,11 @@ newly exposed edge may briefly lack the wash.
 ## Zoom bands
 
 - **Below zoom 9** (about 160 km across, a whole region) only the lines are drawn [T-205, T-542,
-  `STATIONS_ZOOM`]. Stations and trains are neither drawn nor picked, so a click or hover finds the
-  line. A selected station or complex is still drawn and clickable. The station ridership circles
+  `STATIONS_ZOOM`]. Trains and ordinary dots are hidden. Selected and hovered stations, including
+  complexes, and stops of a selected line or group or a line being edited stay visible and clickable. The station ridership circles
   and reversal icons hide with the stations, hover and all [T-1274, T-1772]; the other demand
   drawings are unchanged.
-- **Zoom 9 to 10**: every station is its own dot, drawn and picked; trains are not.
+- **Zoom 9 to 10**: station dots follow the size rule below. Trains are hidden.
 - **Zoom 10 to 14** [`TRAINS_ZOOM`]: stations are dots; trains are pills, drawn and picked from 10.
 - **From zoom 14** (`STATION_BOX_ZOOM`, T-553): a station is its platform, trains show their cars, and
   platform crowds are drawn.
@@ -575,7 +575,11 @@ number) and shows n as its symbol.
 - **Dots, zoom 9 to 14** [T-189, T-313, T-322, T-542; `map/stationGeometry.ts`]: white with a dark rim (in both themes, T-039; the rim, a terminal's buffer stop and the selection outline are the map's dark grey in light and a warm grey #8f8b85 in dark, `stationInk` in `game/shadeTable.ts`, T-1432) at
   the platform's middle. Radius 1.7/4.3/5/7.4 px at zoom 9/11/12/15 for an ordinary station, 2.4/5.6/6.6/9.5
   px for one served by more than one line (`stationRadii`; linear between, held outside), never narrower than the lines through
-  it, the rim 1.5 px at zoom 13. A complex's dots are one shape: every dark disc is drawn first,
+  it, the rim 1.5 px at zoom 13. Below zoom 13, test the radius at the player's Station size before
+  widening it to cover the line. A dot fades in as the white radius inside the rim grows from 1 to 1.15 px,
+  or from zoom 12.8 to 13, whichever gives more opacity. It can be picked from half opacity.
+  The exceptions below zoom 9 stay visible here too. A connector fades with its less visible end.
+  A complex's dots are one shape: every dark disc is drawn first,
   then every white, so overlapping dots have one outline. Dots that do not touch are joined by a
   **connector**: a straight band centre to centre with the dots' rim along both sides and white 30%
   of an ordinary dot's white radius either side of its middle, drawn in the same passes, so dots
@@ -591,6 +595,9 @@ number) and shows n as its symbol.
   platform side's share of the room (full circle at full), or the over-full red once that side is
   full [T-559]. The rim stays; each dot of a complex is its own pie, and the
   connectors stay white. The same colours in both themes.
+
+### Platforms and station buildings
+
 - **Platforms, from zoom 14** [T-204, T-254, T-239, T-553]: a band along its track as long as the
   platform, following the track's centre line sampled at 13 points (`platformShape`,
   `PLATFORM_POINTS`; straight on past an edge that stops short), flat-ended, centred on the station
@@ -1231,8 +1238,8 @@ the schematic. Drawings cost nothing and have no effect on service. [T-3654]
 
 ## Picking
 
-Track not built yet that a pending move bends is drawn, marked and picked only at its planned place (T-7546,
-`workers/clockMain.ts` `readPlan`); constructed track at both, the planned one in blueprint blue.
+Track, lines and stations waiting for Construct are drawn, marked and picked only at their planned places (T-8183,
+`workers/clockMain.ts` `readPlan`); constructed track and stations at both, the planned ones in blueprint blue. Running lines stay where trains run.
 Clicks reach only what is drawn on top [T-486]: a click never acts on something drawn beneath
 another clickable thing. Picking follows drawing order [`map/pick.ts`, `main.ts` `selectAt`], top
 first: editing handles (a selected stretch's corner squares, which take their own presses, and the

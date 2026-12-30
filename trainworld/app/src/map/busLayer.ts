@@ -42,6 +42,7 @@ import { topSeg } from "./pick";
 import { hidden } from "./visibility";
 import { headingAtPlane } from "./halfDot";
 import { namedBusStops, rightHand, stationsById } from "../game/world";
+import { busStopName } from "../game/stops";
 import { lineNameRow } from "./trackTagRows";
 import type { TipLine } from "./networkTips";
 import { ARROW_SPREAD, ARROW_ZOOM, ONE_WAY_STEP_M, oneWayEvery } from "./oneWayMarks";
@@ -1445,9 +1446,9 @@ export function busLineTip(w: WorldView, line: number, rows: TipLine[] = [], arr
 export function busStopTip(w: WorldView, line: number, end: boolean, stop?: number, ov?: Overlay): TipLine[] {
   const l = w.save.lines.find((x) => x.num === line);
   const way = l && stop !== undefined && stop >= 0 ? w.lineStats[l.id]?.oneWayAt[String(stop)] : undefined;
-  const at = way !== undefined && ov ? l && w.lineStats[l.id]?.bus?.stops.find((x) => x.id === stop) : undefined;
+  const at = l && w.lineStats[l.id]?.bus?.stops.find((x) => x.id === stop);
   const others = stop !== undefined && stop >= 0 ? [...new Set(busPlaceOf(w, stop)?.stops.map((s) => s.line) ?? [])].filter((n) => n !== line) : [];
   // T-4080: a stop the player named shows its name where the tag says "Bus stop" (T-4378: an end too)
-  const own = stop !== undefined && stop >= 0 ? namedBusStops(w).get(String(stop)) : undefined;
+  const own = stop !== undefined && stop >= 0 ? busStopName(namedBusStops(w), stop, at?.name) : undefined;
   return [own ?? (end ? t("busLayer.endOfLine") : t("busLayer.busStop")), nameRow(w, line, at && ov && way !== undefined ? headingAtPlane(ov, at.x, at.y, way) : null), ...others.map((n) => nameRow(w, n))];
 }

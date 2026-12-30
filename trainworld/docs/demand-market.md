@@ -100,8 +100,8 @@ strategy uses M191 even for single-group commutes and outings. Those choose mode
 fare weight with car money at three minutes a dollar. For longer trips `incomeGroups` converts
 World Bank quintiles (`countryIncome.json`, subregional medians in the source for missing surveys, India for an absent key and a single
 group for unusable quintiles) to thirds.
-Apply the player's fare curve and starting currency scale at actual stops (`set_fare_mul`,
-`set_base_at`), then reprice expected fare distance by departure and group (`set_fare_factors`)
+Apply the player's fare curve and starting currency scale at actual stops (`FareIn.mul`,
+`FareIn.base_at`), then reprice expected fare distance by departure and group (`set_fare_factors`)
 without rerouting. The plane (`air_cost`, M198–M201) is priced per pair of
 places (`PairRule`: car or not, the flight's minutes and fare, the crossings, the routed drive, and
 the plane's share of the trips not by rail over the departing place's income groups).

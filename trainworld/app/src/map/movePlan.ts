@@ -1,16 +1,18 @@
 // T-4864 M2: Pending built-track and station moves (`MovePlan`) — parsing, blueprint overlay
 // geometry (the sim's rails of the pieces it changes, station boxes), hit-testing, and planned handle positions.
 
+import { stationsByNum } from "../game/stops";
 import { groundScale, packToLngLat } from "../game/coords";
-import type { HeldBox, MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
-import { railsByPiece, stationRow, type PlaneRails } from "../workers/railPolylines";
+import type { HeldBox, MovePlanAnchor, MovePlanEdge, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
+import { boxChanges } from "../workers/heldRails";
+import { heldBox, linesById, railsByPiece, type PlaneRails } from "../workers/railPolylines";
 import { anchor, kAtY, toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { oneBox, slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
-import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_BLUEPRINT, ST_OFF, ST_SHARED, ST_LOOK, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { boxKind, dotPickable, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_BLUEPRINT, ST_OFF, ST_SHARED, ST_LOOK, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Parse `TrackApi.move_plan_rows()` into a `MovePlanView`, or undefined when empty. */
 export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
@@ -18,8 +20,8 @@ export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
   const groupCount = rows[0], edgeCount = rows[1], nodeCount = rows[2], anchorCount = rows[3];
   if (groupCount <= 0) return undefined;
   const edges = new Map<number, MovePlanEdge>();
-  const nodes = new Map<number, MovePlanNode>();
-  const anchors = new Map<number, MovePlanAnchor>();
+  const nodes = new Map<number, HeldBox>();
+  const anchors = new Map<number, HeldBox & MovePlanAnchor>();
   let k = 4;
   for (let i = 0; i < edgeCount && k + 5 < rows.length; i++) {
     const id = rows[k], root = rows[k + 1], off = rows[k + 2] !== 0, tracks = rows[k + 3], kind = rows[k + 4], n = rows[k + 5];
@@ -30,19 +32,24 @@ export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
     k += speeds.length;
     edges.set(id, { id, root, off, tracks, kind, pts, speeds });
   }
-  for (let i = 0; i < nodeCount && k + 8 < rows.length; i++) {
-    const { station, next } = stationRow(rows, k, false);
-    nodes.set(station.id, station);
-    k = next;
-  }
-  for (let i = 0; i < anchorCount && k + 10 < rows.length; i++) {
-    const { station, next } = stationRow(rows, k, true);
-    anchors.set(station.id, station);
+  for (let i = 0; i < nodeCount + anchorCount; i++) {
+    const { station, next } = heldBox(rows, k);
+    if ("piece" in station) anchors.set(station.id, station);
+    else nodes.set(station.id, station);
     k = next;
   }
   const nRails = rows[k] ?? 0;
   const rails = railsByPiece(rows.subarray(k + 1, k + 1 + nRails));
-  return { groupCount, edges, nodes, anchors, rails };
+  k += 1 + nRails;
+  const lines = linesById(rows.subarray(k + 1, k + 1 + rows[k]));
+  k += 1 + rows[k];
+  const stations = new Map<number, HeldBox>();
+  while (k < rows.length) {
+    const { station, next } = heldBox(rows, k);
+    stations.set(station.id, station);
+    k = next;
+  }
+  return { groupCount, edges, nodes, anchors, rails, lines, stations };
 }
 
 /** Whether node `id` (or its anchor station) has a pending move in `plan`. */
@@ -221,14 +228,13 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
 
   // each piece as its rails lie in the plan: a planned edge, or an unmoved one a planned or held station pushes (or no longer does)
   const pieces: Parameters<typeof strokesFromRows>[0][number][] = [];
-  for (const [id, { tracks: rails, order, pushed }] of plannedRails(w)) {
+  for (const [id, { tracks: rails, order }] of plannedRails(w)) {
     const laid = edgeById.get(id), pe = plan?.edges.get(id);
     // (planned track is drawn once already)
     if (laid ? !laid.built : !pe) continue;
     const kind = pe ? (pe.kind >= 2 ? pe.kind : 0) : laid!.kind;
     const pts = localEdgePts.get(id) ?? net?.edgePts.get(id) ?? rails[0];
-    // (a planned track on a pushed built piece is drawn once already too)
-    const drawn = pushed ? order.filter((_, slot) => !laid?.plannedSlots?.includes(slot)) : order;
+    const drawn = order.filter((_, slot) => !laid?.plannedSlots?.includes(slot));
     if (!drawn.length) continue;
     pieces.push({
       pts,
@@ -247,16 +253,19 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
 
   const toLocalPt = (px: number, py: number) => toLocal(...packToLngLat(px, py));
   const seenStations = new Set<number>();
-  const addStation = (station: MovePlanNode | MovePlanAnchor | HeldBox) => {
+  const addStation = (station: HeldBox) => {
     const { id, x, y, heading, platformLen, off, slotOffs } = station;
     if (!(platformLen > 0) || seenStations.has(id)) return;
+    const laid = stationsByNum(w).get(id), laidNode = w.nodes.get(id);
+    if (!laid?.built || !laidNode) return;
     seenStations.add(id);
+    // Held boxes were compared when parsed. A move can release that push.
+    if (plan && !boxChanges({ ...laidNode, line: laid.line }, station)) return;
     const anchor = "piece" in station ? station : undefined;
     const [lng, lat] = packToLngLat(x, y);
     const [lx, ly] = toLocal(lng, lat);
     const perM = 1 / Math.cos((lat * Math.PI) / 180);
     const halfM = (platformLen / 2) * perM;
-    const laidNode = w.nodes.get(id);
     // (T-5429: a node station's slots count on `slotsOn`, as the map spans its box)
     const slotPiece = anchor?.piece ?? laidNode?.slotsOn;
     const laidEdge = slotPiece !== undefined ? edgeById.get(slotPiece) : undefined;
@@ -290,8 +299,8 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     // (T-5891: one box where the laid station is drawn as one, on its laid face, else the side it is drawn on)
     const drawnSide = (oldFlag & ST_ONE) === 0 ? 0 : (oldFlag & ST_ONE_NEG) !== 0 ? -1 : 1;
     const tram = (oldFlag & ST_TRAM) !== 0;
-    const room = "beside" in station ? { lat, beside: station.beside, tram } : undefined;
-    const faces = "faces" in station ? station.faces : laidNode?.faces;
+    const room = { lat, beside: station.beside, tram };
+    const faces = station.faces;
     const one = oneBox({ slotOffs, lineOffs, slots: laidNode?.slots, faces, ...room }, () => drawnSide, tram, end);
     const spans = one ? [one.span] : stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end, lineOffs, faces, room);
     const sideFlag = one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0;
@@ -305,7 +314,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     for (const a of plan.anchors.values()) addStation(a);
     for (const n of plan.nodes.values()) addStation(n);
   }
-  if (held) for (const { boxes } of held.values()) for (const box of boxes) addStation(box);
+  if (held) for (const { boxes } of held.values()) for (const box of boxes) addStation(plan?.stations.get(box.id) ?? box);
 
   let stations: RawStations | null = null;
   const stationIds: number[] = [];
@@ -338,6 +347,7 @@ export function movePlanStationShapeOf(raw: RawStations, i: number, project: Pro
 export function movePlanStationAt(raw: RawStations | null, ids: readonly number[], px: number, py: number, project: Project, style: StationStyle, padding = 7): number {
   if (!raw || !raw.count) return -1;
   for (let i = raw.count - 1; i >= 0; i--) {
+    if (!dotPickable(style, raw.st[i * 3 + 2])) continue;
     const s = movePlanStationShapeOf(raw, i, project, style);
     if (insideStation(s, px, py, padding)) return ids[i];
   }

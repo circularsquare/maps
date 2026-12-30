@@ -13,9 +13,7 @@ import { backStretches, run0Stretch } from "../game/lineRuns";
 import type { ClockLine, DrawnLineRow, LineRails } from "./protocol";
 import type { HeldBox, MovePlanAnchor, MovePlanNode } from "../game/types";
 
-export function stationRow(rows: Float64Array, k: number, anchor: true): { station: MovePlanAnchor; next: number };
-export function stationRow(rows: Float64Array, k: number, anchor: boolean): { station: MovePlanNode | MovePlanAnchor; next: number };
-export function stationRow(rows: Float64Array, k: number, anchor: boolean) {
+function stationRow(rows: Float64Array, k: number, anchor: boolean): { station: MovePlanNode | MovePlanAnchor; next: number } {
   const id = rows[k++], root = rows[k++], off = rows[k++] !== 0;
   const piece = rows[k], mid = rows[k + 1];
   if (anchor) k += 2;
@@ -129,6 +127,13 @@ export function sameRails(a: PlaneRails, b: PlaneRails): boolean {
     sameNumbers(a.leadClose, b.leadClose) && sameNumbers(a.leadEnd, b.leadEnd) &&
     a.leadBuilt.length === b.leadBuilt.length && a.leadBuilt.every((built, i) => built === b.leadBuilt[i]) &&
     samePaths(a.tracks, b.tracks) && samePaths(a.leads, b.leads) && samePaths(a.rounds, b.rounds);
+}
+
+/** The two reads can order tracks by id differently. Slots count from the left in both. */
+export function withPlannedSlots(laid: PlaneRails, moved: PlaneRails, slots: readonly number[]): PlaneRails {
+  const tracks = laid.tracks.slice();
+  for (const slot of slots) tracks[laid.order[slot]] = moved.tracks[moved.order[slot]];
+  return { ...laid, tracks };
 }
 
 /** `rail_polylines` by piece. */

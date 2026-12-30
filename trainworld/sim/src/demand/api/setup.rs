@@ -24,18 +24,6 @@ impl Service {
     }
 }
 
-impl FareInputs {
-    pub(crate) fn set_transfer(p: &mut Params, usd: f32) -> Result<bool, String> {
-        if !(usd.is_finite() && usd >= 0.0) {
-            return Err("invalid transfer fare".into());
-        }
-        let v = usd * p.fare_w;
-        let changed = v.to_bits() != p.xfer_fare.to_bits();
-        p.xfer_fare = v;
-        Ok(changed)
-    }
-}
-
 #[wasm_bindgen]
 impl DemandApi {
     pub fn keep_shown(&mut self, sig: String) {
@@ -137,7 +125,7 @@ impl DemandApi {
         let unr_all = ns.unr_home.iter().sum();
         // read only above; z and gr hold what the solves need of it (T-1611)
         city.gravity = None;
-        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fares: FareInputs::default(), open_ms: now_ms() - t0, ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
+        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fares: FareInputs::default(), open_ms: now_ms() - t0, same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
     }
 
     /// `new` at a level of detail (T-1222, `lod::FINE` or `lod::COARSE`): the commute chunks
@@ -152,22 +140,6 @@ impl DemandApi {
 
     pub fn level(&self) -> u32 {
         self.lod.level
-    }
-
-    /// T-3892: which lines are ferries, a byte a line in `set_network`'s order (1 a ferry), after
-    /// it; empty with none. Their fans ride them (`purpose::WORK_ROW`'s `fan_share`), as the outings' do
-    /// (`EverydayApi::set_ferry`).
-    pub fn set_ferry(&mut self, lines: &[u8]) -> Result<(), String> {
-        let nl = self.svc.as_ref().map_or(0, |s| s.line_off.len() - 1);
-        if !lines.is_empty() && lines.len() != nl {
-            return Err(format!("{} ferry flags for {nl} lines", lines.len()));
-        }
-        let ferry: Vec<bool> = if lines.iter().any(|&v| v != 0) { lines.iter().map(|&v| v != 0).collect() } else { vec![] };
-        if ferry != self.ferry {
-            self.ferry = ferry;
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
     }
 
     /// Cells, zones, home -> work trips a day, the walk share of all trips with no rail at all,
@@ -238,68 +210,26 @@ impl DemandApi {
         }
     }
 
-    /// Set the player's price. Base is paid once per trip, including transfers; distance is
-    /// charged on ride edges, so route choice and mode choice both see the actual route's fare.
-    /// `hop_km` follows route nodes: each line's forward stops then reverse stops, 0 at ends.
-    pub fn set_fares(&mut self, base_usd: f32, per_km_usd: f32, hop_km: &[f32]) -> Result<(), String> {
-        self.fares.set_fares(&mut self.base, self.svc.as_ref(), base_usd, per_km_usd, hop_km).map(|c| self.refare(c))
-    }
-
-    /// T-1626: each route node's fare multiplier, in `set_fares`' layout (a high-speed line's
-    /// nodes its multiplier, the rest 1); empty when every one is 1.
-    pub fn set_fare_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.fares.set_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
-    }
-
-    /// T-3578: each route node's base multiplier, in `set_fares`' layout (its line's own fare
-    /// multiplier, the high-speed, bus and ferry ones left out); empty when every one is 1. A trip
-    /// pays the base times the largest of the lines it rides.
-    pub fn set_base_mul(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.fares.set_base_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
-    }
-
-    /// Per-station base fare multiplier (in `set_network`'s station order), relative to this
-    /// population's own base; empty when every station's is 1.
-    pub fn set_base_at(&mut self, mul: &[f32]) -> Result<(), String> {
-        self.fares.set_base_at(self.svc.as_ref(), mul).map(|c| self.refare(c))
-    }
-
-    /// T-3740: the player's fare zones, after `set_network`: per station it was given 0 for none,
-    /// else (area index + 1) << 8 | zone number (1-255); per area its prices for 1, 2, ... zones,
-    /// US$ as this population pays them, `usd[off[a]..off[a + 1]]`. All empty: none. T-3758: per
-    /// route node in `set_fares`' layout 1 where its line pays the distance fare (`dist`, empty for
-    /// none), and the codes of the stations its trains pass to the next stop without stopping
-    /// (`pass[pass_off[r]..pass_off[r + 1]]`, both empty for none). Zone rides in one area pay one
-    /// price, for the zones from the lowest to the highest they touch (`kernel::ZoneWork`).
-    #[allow(clippy::too_many_arguments)]
-    pub fn set_fare_zones(&mut self, st: &[u32], off: &[u32], usd: &[f32], dist: &[u8], pass_off: &[u32], pass: &[u32]) -> Result<(), String> {
-        self.fares.set_zones(self.svc.as_ref(), st, off, usd, dist, pass_off, pass).map(|c| self.refare(c))
-    }
-
-    /// T-1277: perceived minutes a fare dollar costs this population's riders (their country's,
-    /// `Params::fare_w`); before `set_fares`, which reads it.
-    pub fn set_fare_weight(&mut self, w: f32) -> Result<(), String> {
-        FareInputs::set_weight(&mut self.base, w).map(|c| self.refare(c))
-    }
-
-    /// The player's fare curve (T-883, T-1143) over `set_fares`' straight line: trip km and US$ in
-    /// pairs, km rising and fares never falling; empty when the curve is that line.
-    pub fn set_fare_curve(&mut self, knots: &[f32]) -> Result<(), String> {
-        self.fares.set_curve(knots).map(|c| self.refare(c))
-    }
-
-    pub fn set_per_stop(&mut self, usd: f32, at: &[f32]) -> Result<(), String> {
-        self.fares.set_per_stop(self.svc.as_ref(), usd, at).map(|c| self.refare(c))
-    }
-    pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
-        let changed = self.fares.set_limit(usd, usd_per_km);
+    pub fn set_fare_inputs(&mut self, input: FareIn) -> Result<(), String> {
+        let mut changed = false;
+        let result = self.fares.apply(&mut self.base, self.svc.as_ref(), input, &mut changed);
         self.refare(changed);
-    }
-    /// T-1801: the transfer fare, US$, paid on each boarding after a trip's first; after
-    /// `set_fare_weight`, which it is weighed at.
-    pub fn set_transfer_fare(&mut self, usd: f32) -> Result<(), String> {
-        let changed = FareInputs::set_transfer(&mut self.base, usd)?;
-        self.refare(changed);
-        Ok(())
+        result
     }
 }
+
+#[cfg(test)]
+impl DemandApi {
+    pub(super) fn set_fare_mul(&mut self, mul: &[f32]) -> Result<(), String> {
+        self.fares.set_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
+    }
+    pub(super) fn set_base_mul(&mut self, mul: &[f32]) -> Result<(), String> {
+        self.fares.set_base_mul(self.svc.as_ref(), mul).map(|c| self.refare(c))
+    }
+    pub(super) fn set_transfer_fare(&mut self, usd: f32) -> Result<(), String> {
+        FareInputs::set_transfer(&mut self.base, usd).map(|c| self.refare(c))
+    }
+}
+
+#[cfg(test)]
+crate::demand::api::test_fares!(DemandApi);
