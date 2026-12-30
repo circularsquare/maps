@@ -45,6 +45,8 @@ pub(in crate::track::wasm) struct Laid {
     pub checked: bool,
     /// The first fault that took one off.
     pub fault: Option<Issue>,
+    /// `lay_used` is laying, and drops what is left unused once all is laid.
+    pub in_used: bool,
 }
 
 impl Laid {
@@ -1195,6 +1197,12 @@ impl TrackApi {
     /// `XO_TIE_S` slower, or a platform would lose its way in or out: the first laying then goes back as it was.
     pub(in crate::track::wasm) fn lay_used(&mut self, l: u32, built: bool, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
         let mark = laid.mark();
+        let mut lay = |api: &mut Self, laid: &mut Laid, again: bool| {
+            let outer = std::mem::replace(&mut laid.in_used, true);
+            let done = lay(api, laid, again);
+            laid.in_used = outer;
+            done
+        };
         if !lay(self, laid, false) {
             return false;
         }
@@ -1565,9 +1573,23 @@ impl TrackApi {
     }
 
     /// Lay the crossovers line `l`'s trains lack to get in and out of each platform they turn back on, at the Terminal ends
-    /// `at` takes, one at a time: each can serve several platforms, so what is lacking is asked again after it. One that
-    /// opens no way is taken off again. `ways` is the view that finds a way there already.
+    /// `at` takes. `ways` is the view that finds a way there already. One that no way uses in the end goes again (`lay_used`):
+    /// here, or by the laying this is part of, where a later one can still go across it as an X.
     pub(in crate::track::wasm) fn lay_lit_turns(&mut self, l: u32, at: impl Fn(u32) -> bool, built: bool, ways: View, out: &mut Laid) {
+        if out.in_used {
+            return self.lay_lacking(l, at, built, ways, out);
+        }
+        self.lay_used(l, built, out, |api, out, again| {
+            if !again {
+                api.lay_lacking(l, &at, built, ways, out);
+            }
+            true
+        });
+    }
+
+    /// `lay_lit_turns`, one at a time: each can serve several platforms, so what is lacking is asked again after it. One that
+    /// opens no way is taken off again.
+    fn lay_lacking(&mut self, l: u32, at: impl Fn(u32) -> bool, built: bool, ways: View, out: &mut Laid) {
         for station in self.line_ends(l).into_iter().map(|x| x.1).filter(|n| n.terminal && at(n.station)).map(|n| n.station).collect::<Vec<_>>() {
             // (each crossover laid can cut the pieces and move the runs)
             let end = |api: &Self| api.line_ends(l).into_iter().find(|x| x.1.station == station);

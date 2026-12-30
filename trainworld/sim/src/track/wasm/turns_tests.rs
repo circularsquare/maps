@@ -1064,6 +1064,7 @@ fn every_platform_where_two_doubles_meet() {
     use crate::track::net::EndWhy;
     use crate::track::wasm::test_util::auto_off;
     let (mut a, _, e, l) = two_doubles(4, 400.0);
+    let xos = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x) && a.w.net.crossover(x).is_some()).count();
     let end = |a: &TrackApi, l: u32| *a.w.net.line_runs(l)[0].last().unwrap();
     let turn = |a: &mut TrackApi, l: u32| {
         a.w.settle_owed();
@@ -1080,6 +1081,29 @@ fn every_platform_where_two_doubles_meet() {
     let far = (0..n.edge_count() as u32).find(|&x| n.edge_ok(x) && n.crossover(x).is_some() && n.node_x[n.edge_a[x as usize] as usize] > 400.0).unwrap();
     assert_eq!(a.delete_edge(far), 0, "{}", a.issues());
     assert_eq!((end(&a, l).keys(), turn(&mut a, l)), (0b1111, (3, Some(EndWhy::MissingCrossover))));
+    // of the two laid on the double, the one no way uses goes again: laid alone, and in an offer, which the player pays for
+    let (mut a, _, e, l) = two_doubles(4, 400.0);
+    assert_eq!(a.platform_stop(l, e, end(&a, l).side as u32, 0), 0, "{}", a.issues());
+    let lit = |a: &TrackApi, keys: u16| {
+        let mut d = a.w.net.line_data(l).unwrap();
+        let last = d.circuit.runs()[0].len() - 1;
+        d.circuit.change_stop(0, last, |s| s.light(keys));
+        d
+    };
+    let listed = a.w.sketch(Op::Line { id: l, data: Some(lit(&a, 0b1111)) }, false).unwrap();
+    let mut laid = Laid::default();
+    a.lay_lit_turns(l, |n| n == e, false, View::Planned, &mut laid);
+    assert_eq!((laid.singles.len(), a.end_ways(l)[0].map(|x| x.work)), (2, Some(0b1111)));
+    a.unsketch_laid(&mut laid);
+    a.release(&laid.nodes, &laid.edges);
+    a.w.unsketch(listed);
+    auto_off(&mut a);
+    let (cost, drawn) = (a.total_cost(), xos(&a));
+    assert_eq!(a.platform_stop(l, e, end(&a, l).side as u32, 3), 1);
+    let (offer, verts) = (a.crossover_offer_info(), a.crossover_offer_verts().len() / 16);
+    assert_eq!((a.accept_crossover_offer(), end(&a, l).keys(), turn(&mut a, l)), (0, 0b1111, (4, None)), "{}", a.issues());
+    assert_eq!((offer[1], verts, xos(&a)), (2.0, 2, drawn + 2));
+    assert!((a.total_cost() - cost - offer[2]).abs() < 1e-6, "{offer:?}");
     // two platforms that lack both ways: one there opens neither, so there is no room
     let (mut a, _, e, l) = two_doubles(6, 400.0);
     for key in [0, 1] {
@@ -1089,8 +1113,22 @@ fn every_platform_where_two_doubles_meet() {
     let mut all = a.w.net.line_data(l).unwrap();
     let last = all.circuit.runs()[0].len() - 1;
     all.circuit.change_stop(0, last, |s| s.light(0b111111));
-    assert_eq!(a.run(Op::Line { id: l, data: Some(all) }), 0, "{}", a.issues());
+    assert_eq!(a.run(Op::Line { id: l, data: Some(all.clone()) }), 0, "{}", a.issues());
     assert_eq!((end(&a, l).keys(), turn(&mut a, l)), (0b111111, (4, Some(EndWhy::NoRoom))));
+    // all six picked in one edit: both stay, and the later ones by the platforms go across each other
+    a.set_auto_crossovers(true);
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    auto_off(&mut a);
+    let bare = a.total_cost();
+    assert_eq!(xos(&a), 0);
+    let mut all = LineData { path: vec![], back: None, ..all };
+    all.circuit.change_stop(0, last, |s| s.pick(0b111111));
+    let l = a.new_line_id();
+    assert_eq!(a.run(Op::Line { id: l, data: Some(all.clone()) }), 0, "{}", a.issues());
+    a.set_auto_crossovers(true);
+    assert_eq!(a.commit_line_edit(l, all, EditKind::Add, false), 0, "{}", a.issues());
+    assert_eq!((end(&a, l).keys(), turn(&mut a, l), xos(&a)), (0b111111, (6, None), 7));
+    assert!((a.total_cost() - bare - 65.88).abs() < 0.01, "{}", a.total_cost() - bare);
     // the 450 m count from the platform, not from the joint
     let (a, _, e, l) = two_doubles(4, 616.0);
     let (_, at) = a.line_ends(l).into_iter().find(|x| x.1.station == e).unwrap();
