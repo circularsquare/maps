@@ -14,6 +14,7 @@ import { t as tr, tNumber } from "../../i18n";
 import { moneyState } from "../../game/money";
 import type { Achieved } from "../../workers/saveFile";
 import { Medal, METALS } from "../Achievements";
+import { RegionGoals } from "../RegionGoals";
 import { loadAchievementCounts, shareOfPlayers } from "../../game/achievementCounts";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { Icon } from "../widgets";
@@ -135,6 +136,7 @@ export function AchievementsView() {
   useEffect(loadAchievementCounts, []);
   useEffect(requestMissingAwards, []);
   const [open, setOpen] = useState(false);
+  const [map, setMap] = useState(false);
   const m = moneyState.value, got = m?.achievements ?? {};
   const bought = new Set(m?.bought);
   const { total, unspent } = points(m, bought);
@@ -147,7 +149,10 @@ export function AchievementsView() {
       <div class="title ach-title">
         <span class="ach-mark"><Icon.medal /></span>
         <span class="name">{tr("achievementsView.title")}</span>
+        <button class="btn icon" data-tip={tr("regionGoals.title")} aria-label={tr("regionGoals.title")}
+          onClick={() => setMap(true)}><Icon.world /></button>
       </div>
+      {map && <RegionGoals onClose={() => setMap(false)} />}
       {m && (m.mode === "sandbox" ? <p class="muted">{tr("achievementsView.sandbox")}</p> : <section class="ach-shop">
         <div class="shop-totals">
           <span class="num" data-tip={tr("achievements.title")}><Icon.medal />{earned.value}/{STEPS.value}</span>

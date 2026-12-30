@@ -210,6 +210,7 @@ export const Icon = {
   collapseGroups: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="3.5" /><circle class="solid" cx="5.5" cy="8" r="1.1" /><circle class="solid" cx="10.5" cy="8" r="1.1" /></svg>,
   goBack: () => <svg class="rtl-flip" viewBox="0 0 16 16"><path d="M13.5 8h-10M7 4.5L3.5 8 7 11.5" /></svg>,
   pin: () =><svg viewBox="0 0 16 16"><path d="M8 14.5s4.5-4.2 4.5-7.6a4.5 4.5 0 00-9 0c0 3.4 4.5 7.6 4.5 7.6z" /><circle cx="8" cy="6.8" r="1.6" /></svg>,
+  world: () => <svg viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M.5 4 3 2.5 7 3 6 5 4 6 3 8 1 6ZM3 8l2-.5 2.5 2L4 14l.3-3L3 10ZM8 4l3-1 4.5.5-1 3-2 2L11 6.7 9 7l2 1-2 4-1-3H6.7L7 6l2-.5ZM12 11l2-1 1.5 2-3 .5Z" /></svg>,
   globe: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M2 8h12M8 2c-2.2 2-2.2 10 0 12M8 2c2.2 2 2.2 10 0 12" /></svg>,
   // how commuters reach a station: on foot, or by a ride (car, bus, bike or lift)
   walk: () => <svg viewBox="0 0 16 16"><circle cx="9.5" cy="2.8" r="1.3" /><path d="M9.5 5.2l-1.8 3 2.3 2.3v3.7M7.7 8.2L5.3 9.4M9.6 6.4l2.4 1.8M7.7 8.2L6.2 14" /></svg>,

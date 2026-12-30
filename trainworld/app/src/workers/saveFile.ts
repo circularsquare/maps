@@ -17,7 +17,7 @@
 
 import { HEADWAY_KEYS, type HeadwayKind } from "../game/trainTypes";
 import { MERC_FRAME_KIND } from "../game/frame";
-import { STAR_SHARE } from "../game/goalRules";
+import { bestGoals } from "../game/goalRules";
 import { registry } from "../game/registryData";
 import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
@@ -1221,12 +1221,7 @@ export async function listSlots(): Promise<SaveSlot[]> {
 
 export function earnedOf(h: Pick<SaveHeader, "mode" | "copy" | "lineage" | "modded" | "achievements" | "stars" | "goals">): NonNullable<SlotSummary["earned"]> {
   if (h.mode === "sandbox" || h.copy || h.lineage?.hops?.length || h.modded?.length) return { steps: [], goals: {} };
-  const goals = Object.fromEntries(Object.keys(h.stars ?? {}).map(z => [z, STAR_SHARE]));
-  for (const [z, reached] of Object.entries(h.goals ?? {})) {
-    const shares = Object.keys(reached);
-    if (shares.length) goals[z] = Math.max(...shares.map(Number));
-  }
-  return { steps: Object.keys(h.achievements ?? {}), goals };
+  return { steps: Object.keys(h.achievements ?? {}), goals: bestGoals(h.stars, h.goals) };
 }
 
 export function needsEarned(slot: SaveSlot) {
