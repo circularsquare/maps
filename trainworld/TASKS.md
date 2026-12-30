@@ -209,7 +209,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8482 [P2] {L:map-look} Travel time to here follows the mouse (taking, 2026-12-30, agent t8482b)
+- T-8482 [P2] {L:map-look} Travel time to here follows the mouse
   - Context: the first click landing and T-8482-plan-L2.md
   - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
 - T-8483 [P2] {L:map-look} {after:T-8482} The map says when a city in view is deactivated (taking, 2026-12-30, agent t8483)
@@ -301,7 +301,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8395 [P3] {L:real-networks} Split realauto.py before its next change (taking, 2026-12-30, agent t8395)
+- T-8395 [P3] {L:real-networks} Split realauto.py before its next change
   - Context: pipeline/realauto.py is at 1,997 lines and the gate stops at 2,000, so no real-network fix fits. Fukuoka's wrong line grouping (route master 12103631 names the Kagoshima line Nagasaki) needs one, and so does a list per city in realauto.json of lines to leave out (T-8073's hand drops). Seam: names, lines and routes, writing the save. Start after T-8215's landing B is on master.
   - Goal: The file is split along that seam with every city's save the same to the byte, Fukuoka's lines are named right at its next build, and a line dropped by hand stays out.
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
@@ -440,6 +440,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
+- T-8491 [P3] {L:small-fixes} Cities can be deactivated in a new New York game
+  - Context: Found 12-30 with T-8483, read in code, not run: a new game on New York's clock (New York, another UTC-5 city, or no start city) skips newGame(), so 'Deactivate cities for performance' stays gray and the reload button in Settings stays hidden until the page is reloaded. notes/T-8491-plan.md
+  - Goal: Both buttons work in every new game as soon as there is something to save
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back
