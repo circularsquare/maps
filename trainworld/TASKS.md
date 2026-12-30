@@ -298,7 +298,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact (taking, 2026-12-30, agent t8314)
+- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Same schedule window as T-7791. Plan: notes/T-8314-plan.md
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
@@ -360,7 +360,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
-- T-8403 [P4] {L:small-fixes} {waits:Anita sees the picture of the cut line names} Japanese text fits the top bar and the line list
+- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
   - Context: Cut line names in the line list: Anita sees pictures first.
   - Goal: No overlap in the top bar in any language, and cut line names can be told apart
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
@@ -393,6 +393,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8433 [P2] {L:schematic} Buses still vanish beside a tram in the schematic (taking, 2026-12-30, agent t8433)
   - Context: 8800 on 12-30 (1ff998fca, has T-8421): hongkong-tram-bus-day3, Bus 1 shows from Jackson Rd east and is hidden under Line 1 from there to Bonham Strand; a stub starts from nowhere. With Redraw with buses it shows all the way. Pictures: scratch/looks130/4b-schematic-zoom.png, 4c-redraw-with-buses.png.
   - Goal: In the schematic no bus is hidden under a rail line it runs beside, on any held save with both
+- T-8438 [P3] {L:track-rework} {waits:T-8370 and T-8414 on master} Planned crossovers disappear as soon as no line uses them
+  - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
+  - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -422,19 +425,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8427 [P4] {L:cleanup} {waits:T-8204 (renderer.ts)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
-- T-8432 [P2] {L:checks} A landing with an outdated save level is refused
-  - Context: T-7193 waited while master's level went up: its LOCALS_OUT_LEVEL stayed 132, so today's saves would have skipped its sorting on load (caught by hand 12-30). T-4248's old tree had the same. finish runs the gates after the rebase, so a gate catches it.
-  - Goal: gates.mjs refuses a tree whose new or changed *_LEVEL in save.rs isn't the tree's own level
-- T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed (taking, 2026-12-30, agent t8434)
+- T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed
   - Context: After T-8431: t8433 stopped too (12-30), over a node count its plan asks for, because the budget line says no other measuring. Four builders stopped on such a clash in one night, each costing a round.
   - Goal: A builder never stops because its plan asks for a count or test that the budget line doesn't mention
-- T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share
+- T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share (taking, 2026-12-30, agent t8435)
   - Context: Found 12-30 after T-8426: set_part is used by one test and its helper only, so the solve always takes all origins.
   - Goal: The commute and everyday solves have no origin shares, and trip figures are the same to the byte
-- T-8436 [P3] {L:cleanup} One start and one finish for the three agent runners
+- T-8436 [P3] {L:cleanup} One start and one finish for the three agent runners (taking, 2026-12-30, agent t8436)
   - Context: gemini_agent.py, claude_agent.py and codex_agent.py each carry a copy; since 10-20, 11 of 15 commits to the Astra runner had to change all three.
   - Goal: Opening and closing a run is written once for all three runners, and their tests pass unchanged
-- T-8437 [P4] {L:cleanup} Remove app exports that nothing reads
+- T-8437 [P4] {L:cleanup} Remove app exports that nothing reads (taking, 2026-12-30, agent t8437)
   - Context: 18 exports in 16 files, about 85 lines, found by reading 12-30. pieceWordBefore looks unused but is live (clockWord.ts builds its name): it stays.
   - Goal: The listed exports are gone and the typecheck and app tests pass
 
@@ -656,10 +656,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8291 [P4] {L:demand-ideas} {waits:measured and cleared; goes in with a sim round} Superholiday rush on networks past 8,000 stations
-  - Context: Was T-1503, closed 12-24 as very large networks only and unreported. Past 8,192 stations, holiday rush days don't lean the longer trips. The old table is gone, so lifting the limit only costs time.
-  - Goal: Holiday rush days behave the same however big the network is
-  - Other: notes/T-264.md
 - T-8308 [P4] {L:demand-ideas} Train empties fully mid-line
   - Context: Was T-873, closed 12-24 as seen once in October and not measured again. The boarding account lets a train empty completely partway along a line. Check it still happens first.
   - Goal: The boarding account no longer empties trains mid-line
