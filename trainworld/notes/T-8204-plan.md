@@ -1,5 +1,7 @@
 # T-8204: Drawing and sound read each line's stored mode
 
+**Call made mid-build, 12-30 07:41 (orchestrator, to t8204):** Good, the shape is right. Now the checks you left: WASM of your tree, typecheck, the app tests of the files you changed, gates, the Rust tests of wasm/money.rs and tram_tests.rs (not --full: the landing runs it), and one game run on a save with trains, trams, buses, a ferry and a cable car (pick a held one, clock running for a minute): each is drawn at its size and color as on master, clicked, heard and on the timetable chart; two pictures. If your page says city packs are refused, set TW_PACKS to the freeze 20261230-041116 and go on. A Neon review runs beside you: its points come as a message. Then report done.
+
 **After the check (T-8204-check.md):** `networkEval.test.ts` and `curvedTerminus.test.ts` build `NetworkBuffers` by hand and call `tripAt`: give both explicit vehicle records, and run both. The mixed game run uses a scene from docs/test-scenes.md. A raised street tram whose top speeds tie keeps today's answer (track lead, 12-28). If something doesn't reproduce in 2 runs, stop and report the shape you need.
 
 Read-only review of master, 12-28. No builds or tests run. Plan after both T-8203 landings (`trainworld/notes/T-8203-plan.md:18,50,98-100`).
