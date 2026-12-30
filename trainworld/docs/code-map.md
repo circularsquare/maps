@@ -261,7 +261,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`: single/one-way track, speed limits
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard
 - `remove.ts`, `deleteHint.ts`, `issues.ts`: item removal, hints, refusal text
-- `realGraph.ts`, `realFollow.ts`, `realNetworks.json`, `runningSide.ts`: real-network graphs, starts, running side
+- `realGraph.ts`, `realFollow.ts`, `realStarts.ts`, `realNetworks.json`, `runningSide.ts`: real-network graphs, starts, running side
 - `palette.ts`, `shades.ts`, `shadeTable.ts` cover light and dark maps. `lazyText.ts` handles reactive translation arrays.
 
 ### src/i18n/
@@ -299,7 +299,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 
 - `stationGeometry.ts`, `stationSide.ts`: platform shapes, annexes, single-track side
 - `facilityPlace.ts`, `shapeGrid.ts`, `parkingLots.ts`: waiting-room/car-park placement and hit test
-- `stationNames.ts`, `stationLabels.ts`, `labelNames.ts`, `labelLayout.ts`: name suggestions and incremental collision labels
+- `stationNames.ts`, `stationLabels.ts`, `labelNames.ts`, `labelLayout.ts`: name suggestions, marker names and incremental collision labels
 - `stopCircleLayout.ts`, `stopHeading.ts`, `halfDot.ts`: stop-circle spacing, one-way arrows, half dots
 - For capacity, grade and direction marks start at `capacityMarkers.ts`, `gradeMarks.ts` and `oneWayMarks.ts`.
 - `busLayer.ts`, `busDraw.ts`, `busAhead.ts`, `busStops.ts`: bus/ferry map layer, draw tool, ahead strokes, stop editing
@@ -327,7 +327,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `trafficHold.ts`, `trafficHold.test.ts`: which of Traffic's widths are drawn: those the network on screen was laid out for; a line's last widths on the stops it has after an edit (`widthsOn`)
 - `demandViews.ts` wires the overlays. See `demandLayers.ts` for widths, `commuterView.ts` and `intercityView.ts` for bubbles and selections.
 - `trackHover.ts`, `networkTips.ts` and `trackTagRows.ts` build tags. `hoverRest.ts` covers the resting list.
-- `regionMap.ts` draws and navigates the world map of goals in `ui/RegionGoals.tsx`.
+- `regionMap.ts` draws and navigates the world map in `ui/RegionGoals.tsx` and `ui/RealNetworks.tsx`.
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
 - `demFlat.ts`: flattened hillshade
 - `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse

@@ -132,7 +132,9 @@ keeps what it had and earns no more.
   starts off and appears only when another eligible game saved in this browser has a goal. Tick it for the
   best across games, with the same exclusions as pale medals. Hover or tap for the name and best goal.
   A dot marks a region until its outline loads or while it spans less than four pixels. Drag to pan and
-  use the wheel or pinch to zoom. Reopening starts at the whole world.
+  use the wheel or pinch to zoom. Reopening starts at the whole world. This map and the real network
+  picker draw land and water under the regions from the game's coarse world water mask (`world.water`),
+  using the light or dark map palette. The regions work while the mask loads.
 - **The toast**: at the map's bottom left, above the tool notes (`#tools`): the step's medal (the highest tier's, or gold for a first;
   the folded one the accent's medal icon), the name in bold, one muted line of what was reached. Held 10 s (the pointer over it holds
   it), then a fade, in real seconds. Up to three stacked, newest at the bottom, the next shown at least 1 s after the
@@ -352,10 +354,19 @@ then removed from the address bar; other URL parameters are untouched.
   is picked: the game starts on the world map (its tutorial card begins with zooming into a city) with Homes on and every realm shown
   (zones.md "Realms"), so the zones' zoomed-out bubbles show and take a click as anywhere (ui-demand-views.md
   "Zoomed far out").
-- **Real world network** (a sandbox only): a list of shipped networks, by name
-  (`game/realNetworks.json`, written by `pipeline/realauto.py ship`; architecture.md 11), blank to begin
-  with, so the player picks one on purpose. Each network has a start zone. The network id selects the save and names file.
-  For a country network the list, Start button and slot use the country name and the city search stays blank.
+- **Real world network** (a sandbox only) opens a map of the shipped networks. Drag to pan and use the
+  wheel or pinch to zoom in to individual cities. The background shows land and water as on the region
+  goals map. It opens on the world or fits the picked regions when reopened. Regions with
+  a network have a marker, filled when picked. Tab visits markers in name order. Enter or Space picks one.
+  A click takes the closest marker within 12 px (20 on touch), then the region underneath. Pale regions
+  and the sea leave the pick alone.
+  Clicking picks the smallest network covering that region and replaces any earlier pick. Taipei and
+  Kaohsiung have their own networks. The other marked regions in Taiwan and **All of Taiwan** pick
+  the whole country. Click the same network again, its cross in the list above the map, or **Clear**
+  to clear it and keep its start city. When the focused button disappears, focus returns to the close
+  button. Escape, the close button or a click outside closes just the picker and keeps the pick.
+  The network id selects the save and names file. For a country network the list, Start button
+  and slot use the country name and the city search stays blank.
   Picking another place clears the network choice. Switching to Normal from a country network
   selects its start city and clears the network choice.
 - **No running side control** (`game/runningSide.ts`): the sheet never asks. The game's running side, for

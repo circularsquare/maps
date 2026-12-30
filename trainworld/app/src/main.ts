@@ -934,13 +934,14 @@ window.addEventListener("keydown", (e) => {
     if (!e.repeat) manageSaveSlot("save");
   }
 }, true);
+const menuOrDialogOpen = () => document.querySelector("dialog:modal, .start-menu") !== null;
 // T-5279: Shift+= / Shift+- raise or lower the drawing elevation by 1 (or the picked blueprint track's).
 // Handled on document capture so it runs after blockKeysOutside (window capture) and before MapLibre's
 // canvas keyboard handler, which would otherwise zoom the map on Shift+= / Shift+-.
 document.addEventListener("keydown", (e) => {
   if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || keyIsTheirs(e)) return;
   const delta = levelBumpOfKeyCode(e.code);
-  if (delta === null || document.querySelector("dialog:modal, .start-menu")) return;
+  if (delta === null || menuOrDialogOpen()) return;
   e.preventDefault();
   e.stopPropagation();
   if (e.repeat) return;
@@ -1119,7 +1120,7 @@ window.addEventListener("keydown", (e) => {
 });
 // A focused button would also "click" on the space bar's keyup; the key is ours.
 window.addEventListener("keyup", (e) => {
-  if (e.key === " " && !keyIsTheirs(e)) e.preventDefault();
+  if (e.key === " " && !keyIsTheirs(e) && !menuOrDialogOpen()) e.preventDefault();
 });
 
 // ---- UI ----

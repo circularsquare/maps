@@ -354,10 +354,21 @@ section + section > .changelog-head { margin-top: 16px; }
 .new-game-where { display: flex; flex-direction: column; gap: 6px; }
 .new-game-cities { display: flex; flex-wrap: wrap; gap: 6px; }
 .new-game-map { align-self: flex-start; }
-/* T-3225: the sandbox's list of real networks, its label before it */
-.new-game-real { display: flex; align-items: center; gap: 8px; }
-.new-game-real .purpose-filter { margin-left: 0; min-width: 9em; font-size: inherit; }
-.new-game-real select { width: 100%; }
+.btn.text.new-game-real { align-self: flex-start; max-width: 100%; white-space: normal; height: auto; min-height: 28px; }
+.real-networks { --real-pale: #e3e3e0; --real-available: #65acb4; }
+:root[data-shade="dark"] .real-networks { --real-pale: #3b3d42; --real-available: #488d98; }
+.real-list { display: flex; flex-wrap: wrap; gap: 5px; overflow-y: auto; min-height: 28px; max-height: 94px; margin-bottom: 8px; }
+.real-list .btn { height: 28px; }
+@container (max-width: 680px) {
+  .real-list { max-height: 61px; }
+}
+.real-map { position: relative; flex: 1; min-height: 100px; }
+.real-map canvas { position: absolute; inset: 0; height: 100%; }
+.real-map .city-picks { overflow: clip; }
+.real-map .city-pick { pointer-events: none; border: 0; background: transparent; padding: 0; font-family: inherit; }
+.real-map .city-pick[aria-pressed="true"] { z-index: 1; }
+.real-map .city-pick:focus-visible { z-index: 2; }
+.real-map .city-pick:focus-visible span { visibility: visible; background: var(--bg); color: var(--text); }
 /* T-3297: the list after a side switch, each row a click from its place */
 .side-sites { list-style: none; margin: 2px 0 6px; padding: 0; }
 .side-sites .btn.text { width: 100%; justify-content: flex-start; text-align: left; gap: 6px; }
@@ -929,7 +940,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .city-pick[data-name="left"] span { left: auto; right: 25px; }
 .city-pick[data-name="below"] span, .city-pick[data-name="above"] span { left: 50%; top: 25px; transform: translateX(-50%); }
 .city-pick[data-name="above"] span { top: auto; bottom: 25px; }
-.city-pick[data-name="hover"]:not(:hover) span { visibility: hidden; }
+.city-pick[data-name="hover"]:not(:hover, :focus-visible) span { visibility: hidden; }
 @media (pointer: coarse) {
   .city-pick { left: -20px; top: -20px; width: 40px; height: 40px; }
   .city-pick::before { inset: 12px; }

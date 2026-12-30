@@ -156,3 +156,37 @@ export function labelFont(plane: HTMLElement): LabelFont | null {
   const h = parseFloat(cs.lineHeight) || fontHeight;
   return Number.isFinite(h) && h > 0 ? { ctx: fontCtx, h: Math.round(h) } : null;
 }
+
+/** From a bubble's middle to its name, and the room kept around a bubble, px (style-main.css `.city-pick`). */
+const NAME_FROM = 13, DOT_ROOM = 10;
+
+export function placeNames<T extends { el: HTMLElement; w: number; h: number }>(
+  picks: T[], project: (p: T) => { x: number; y: number } | null, W: number, H: number, controls = 0,
+) {
+  const taken = new BoxGrid();
+  const shown = picks.flatMap((p) => {
+    const q = project(p);
+    const on = !!q && q.x > -DOT_ROOM && q.y > -DOT_ROOM && q.x < W + DOT_ROOM && q.y < H + DOT_ROOM;
+    if (p.el instanceof HTMLButtonElement) {
+      // Off-screen buttons must stay reachable by Tab.
+      if (!on) p.el.style.transform = "translate(-9999px, -9999px)"; // i18n-ignore (CSS)
+    } else p.el.hidden = !on;
+    if (!on) return [];
+    const x = Math.round(q.x), y = Math.round(q.y);
+    p.el.style.transform = `translate(${x}px, ${y}px)`; // i18n-ignore (CSS)
+    taken.add([x - DOT_ROOM, y - DOT_ROOM, x + DOT_ROOM, y + DOT_ROOM]);
+    return [{ p, x, y }];
+  });
+  for (const { p, x, y } of shown) {
+    const box = (side: string) => {
+      const l = side === "right" ? x + NAME_FROM : side === "left" ? x - NAME_FROM - p.w : x - p.w / 2;
+      const t = side === "below" ? y + NAME_FROM : side === "above" ? y - NAME_FROM - p.h : y - p.h / 2;
+      return [l, t, l + p.w, t + p.h];
+    };
+    const fits = (side: string) => { const b = box(side); return b[0] >= 0 && b[1] >= 0 && b[2] <= W - controls && b[3] <= H && !taken.hits(b); };
+    const side = ["right", "left", "below", "above"].find(fits);
+    if (side) taken.add(box(side));
+    p.el.dataset.name = side ?? "hover";
+  }
+  return shown;
+}

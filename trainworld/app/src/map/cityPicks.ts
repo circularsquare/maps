@@ -11,13 +11,11 @@ import { suppressTap } from "./touch";
 import { mapShade, tool } from "../game/ui";
 import { tPlace } from "../i18n/places";
 import { locatePlaces, playerMovedCamera } from "../ui/locate";
-import { BoxGrid } from "./labelLayout";
+import { placeNames } from "./labelLayout";
 import { hiddenOnGlobe } from "./live";
 
 interface Pick { id: CityId; at: [number, number]; el: HTMLElement; w: number; h: number }
 
-/** From a bubble's middle to its name, and the room kept around a bubble, px (style-main.css `.city-pick`). */
-const NAME_FROM = 13, DOT_ROOM = 10;
 /** The map's right edge, where the zoom buttons lie over the names, px. */
 const CONTROLS = 40;
 
@@ -34,28 +32,7 @@ export function startCityPicks(map: MlMap, box: DragBox) {
   const place = () => {
     if (!picks.length) return;
     const { clientWidth: W, clientHeight: H } = map.getContainer();
-    const taken = new BoxGrid();
-    shown = picks.flatMap((p) => {
-      const q = hiddenOnGlobe(p.at[0], p.at[1]) ? null : map.project(p.at);
-      const on = !!q && q.x > -DOT_ROOM && q.y > -DOT_ROOM && q.x < W + DOT_ROOM && q.y < H + DOT_ROOM;
-      p.el.hidden = !on;
-      if (!on) return [];
-      const x = Math.round(q.x), y = Math.round(q.y);
-      p.el.style.transform = `translate(${x}px, ${y}px)`; // i18n-ignore (CSS)
-      taken.add([x - DOT_ROOM, y - DOT_ROOM, x + DOT_ROOM, y + DOT_ROOM]);
-      return [{ p, x, y }];
-    });
-    for (const { p, x, y } of shown) {
-      const box = (side: string) => {
-        const l = side === "right" ? x + NAME_FROM : side === "left" ? x - NAME_FROM - p.w : x - p.w / 2;
-        const t = side === "below" ? y + NAME_FROM : side === "above" ? y - NAME_FROM - p.h : y - p.h / 2;
-        return [l, t, l + p.w, t + p.h];
-      };
-      const fits = (side: string) => { const b = box(side); return b[0] >= 0 && b[1] >= 0 && b[2] <= W - CONTROLS && b[3] <= H && !taken.hits(b); };
-      const side = ["right", "left", "below", "above"].find(fits);
-      if (side) taken.add(box(side));
-      p.el.dataset.name = side ?? "hover";
-    }
+    shown = placeNames(picks, p => hiddenOnGlobe(p.at[0], p.at[1]) ? null : map.project(p.at), W, H, CONTROLS);
   };
 
   const nameOf = (id: CityId) => tPlace(id, cityById(id).name);

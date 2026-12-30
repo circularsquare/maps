@@ -1902,7 +1902,10 @@ def write_app_list():
     for network in realnet.SHIPPED:
         if os.path.exists(os.path.join(ROOT, "data", "packs", "real", f"{network}.save")):
             row = entry(network)
-            have.append({"id": network, "start": row.get("start", network), **({"country": row["country"]} if row.get("country") else {})})
+            item = {"id": network, "start": row.get("start", network)}
+            if row.get("country"):
+                item.update(country=row["country"], regions=row["regions"])
+            have.append(item)
     body = json.dumps(have) + "\n"
     if not os.path.exists(APP_LIST) or open(APP_LIST, encoding="utf-8").read() != body:
         open(APP_LIST + ".part", "w", encoding="utf-8").write(body)

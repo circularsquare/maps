@@ -550,8 +550,7 @@ svg { direction: ltr; }
 :root[dir="rtl"] .save-pen,
 :root[dir="rtl"] .purpose-filter { margin-left: 0; margin-right: 6px; }
 :root[dir="rtl"] .slider .purpose-filter,
-:root[dir="rtl"] .lang-row .purpose-filter,
-:root[dir="rtl"] .new-game-real .purpose-filter { margin-right: 0; }
+:root[dir="rtl"] .lang-row .purpose-filter { margin-right: 0; }
 :root[dir="rtl"] .purpose-filter { padding: 0 6px 0 0; }
 :root[dir="rtl"] .purpose-filter select { padding: 0 0 0 4px; }
 :root[dir="rtl"] .lines-box .rows > li.in-group { padding-left: 6px; padding-right: calc(6px + 18px * var(--depth, 1)); }

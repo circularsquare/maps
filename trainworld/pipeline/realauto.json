@@ -23,7 +23,7 @@
     "mel": {"FKN": [10, 6, 3], "BEG": [6, 2, 1]}
   },
   "cities": [
-    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "left": true, "ship": true},
+    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "regions": ["tai", "kao", "tac", "tig", "yil", "zhb", "zhn", "taa", "eai", "huw"], "left": true, "ship": true},
     {"id": "sha", "name": "Shanghai", "riders_m": 3774, "ship": true},
     {"id": "bei", "name": "Beijing", "riders_m": 3621, "ship": true},
     {"id": "gua", "name": "Guangzhou", "riders_m": 3255, "ship": true},

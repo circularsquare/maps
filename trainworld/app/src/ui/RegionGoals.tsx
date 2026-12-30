@@ -4,8 +4,16 @@ import { pctWhole } from "../game/tripText";
 import { shade, theme } from "../game/ui";
 import { t, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
-import { regionMap, shares } from "../map/regionMap";
+import { GOAL_SHARES } from "../game/goalRules";
+import { regionMap } from "../map/regionMap";
 import { Modal } from "./Modal";
+
+const shares = [0, ...GOAL_SHARES];
+const colors = shares.map((_, i) => `--goal-${i}`);
+function tier(share = 0) {
+  for (let i = shares.length - 1; i > 0; i--) if (share >= shares[i]) return i;
+  return 0;
+}
 
 export function RegionGoals({ onClose }: { onClose: () => void }) {
   const [others, setOthers] = useState(false);
@@ -13,22 +21,26 @@ export function RegionGoals({ onClose }: { onClose: () => void }) {
   const map = useRef<ReturnType<typeof regionMap> | null>(null);
   const goals = goalsShown(others);
   useLayoutEffect(() => {
-    const opened = regionMap(canvas.current!, (city, share) => {
-      const name = tPlace(city.id, city.name);
-      return share ? name + "\n" + t("achievements.goalToast", { share: tNumber(share) }) : name;
-    });
+    const opened = regionMap(canvas.current!, { colors });
     map.current = opened;
     return () => opened.destroy();
   }, []);
   // Money updates include fresh records even when no goal changed.
-  useLayoutEffect(() => map.current?.update(goals), [JSON.stringify(goals), theme.value, shade.value]);
+  useLayoutEffect(() => map.current?.update({
+    level: city => tier(goals[city.id]),
+    tip: city => {
+      const name = tPlace(city.id, city.name);
+      const share = shares[tier(goals[city.id])];
+      return share ? name + "\n" + t("achievements.goalToast", { share: tNumber(share) }) : name;
+    },
+  }), [JSON.stringify(goals), theme.value, shade.value]);
 
   return <Modal open onClose={onClose} title={t("regionGoals.title")} cls="region-goals">
     <div class="region-key">
       <strong>{t("cityDetails.trainShare")}</strong>
       <div class="region-colors">
         {shares.map((share, i) => <span key={share}>
-          <i style={{ background: `var(--goal-${i})` }} />{share ? pctWhole(share / 100) : t("regionGoals.none")}
+          <i style={{ background: `var(${colors[i]})` }} />{share ? pctWhole(share / 100) : t("regionGoals.none")}
         </span>)}
       </div>
       {!!Object.keys(goalsElsewhere.value).length && <label>

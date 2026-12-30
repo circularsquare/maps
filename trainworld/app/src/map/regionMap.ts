@@ -1,22 +1,24 @@
-import { CITIES, zoneBox, type City } from "../game/cities";
+import { CITIES, cityById, zoneBox, type City } from "../game/cities";
 import { EARTH_R, makeFrame } from "../game/frame";
-import { GOAL_SHARES } from "../game/goalRules";
+import { CLICK_PX } from "./dragBox";
+import { placeNames } from "./labelLayout";
 import { allPackedOutlines, coarseOutlinesNow, forEachRingXY, inOutline, onOutlinesUpdate, packedOutlinesNow, type PackedOutlines } from "./coarseOutlines";
 import { canvasGesture, canvasPoint, type CanvasPoint as Point } from "./canvasGesture";
 import { drawnRatio } from "./graphicsInfo";
+import { drawRegionWater, regionWater } from "./regionWater";
 
 const merc = makeFrame({ kind: "merc", lon: 0, lat: 0 });
 const degree = EARTH_R * Math.PI / 180;
 const half = 180 * degree;
+const MARKER_RADIUS = 12, TOUCH_RADIUS = 20;
 type View = { x: number; y: number; scale: number };
 type Box = { k: number; left: number; right: number; top: number; bottom: number };
-type Goals = Record<string, number>;
-export const shares = [0, ...GOAL_SHARES];
-
-function tier(share = 0) {
-  for (let i = shares.length - 1; i > 0; i--) if (share >= shares[i]) return i;
-  return 0;
-}
+type Paint = {
+  level: (city: City) => number;
+  tip: (city: City) => string;
+  tap?: (id: string) => void;
+};
+type Options = { colors: string[]; marked?: HTMLElement; openOn?: string[] };
 
 // The rings are split at the date line. Keep one narrow box, tested at both edges of the world.
 function overlaps(b: Box, left: number, right: number) {
@@ -48,7 +50,7 @@ function boxesOf(p: PackedOutlines | null) {
   return boxes;
 }
 
-export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: number) => string) {
+export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }: Options) {
   // Fit the same extent before and after the full outlines arrive.
   const north = merc.fromLonLat(0, Math.max(...CITIES.map(c => zoneBox(c)[3])))[1];
   const south = merc.fromLonLat(0, Math.min(...CITIES.map(c => zoneBox(c)[1])))[1];
@@ -56,11 +58,31 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
   const picture = document.createElement("canvas");
   const copy = picture.getContext("2d")!;
   let packed = packedOutlinesNow(), boxes = boxesOf(packed);
+  let water: Awaited<ReturnType<typeof regionWater>> | undefined;
   // Interpolate every hundredth of a degree to avoid a logarithm per outline vertex.
   const ys = Float64Array.from({ length: 17801 }, (_, i) => -merc.fromLonLat(0, i / 100 - 89)[1]);
   let width = 0, height = 0, fit = 0, ratio = 1;
   let view: View = { x: 0, y: 0, scale: 0 }, drawn = view;
-  let goals: Goals = {};
+  let paint: Paint;
+  let touch = false;
+  const markers = Array.from(marked?.querySelectorAll<HTMLButtonElement>("[data-city]") ?? [], el => {
+    const city = cityById(el.dataset.city!);
+    const [mx, my] = merc.fromLonLat(...city.center);
+    const label = el.firstElementChild as HTMLElement;
+    return { city, el, mx, my, w: label.offsetWidth, h: label.offsetHeight };
+  });
+  function project({ mx, my }: typeof markers[number]) {
+    return { x: view.x + mx * view.scale, y: view.y - my * view.scale };
+  }
+  for (const marker of markers) {
+    marker.el.onfocus = () => {
+      const p = project(marker);
+      if (Math.min(p.x, p.y, width - p.x, height - p.y) < MARKER_RADIUS) {
+        move(p, { x: width / 2, y: height / 2 }, 1);
+        drawRegions();
+      }
+    };
+  }
   let timer = 0, frame = 0;
   const dots: (Point & { city: City; color: string })[] = [];
   const shapes: (Box & { city: City })[] = [];
@@ -79,13 +101,16 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
     const style = getComputedStyle(canvas);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    if (water) drawRegionWater(ctx, water, view, ratio);
     ctx.strokeStyle = style.getPropertyValue("--bg");
     ctx.lineWidth = 0.5;
     dots.length = shapes.length = 0;
-    const groups = shares.map(() => [] as City[]);
-    for (const city of CITIES) groups[tier(goals[city.id])].push(city);
+    if (marked) placeNames(markers, project, width, height);
+    const groups = colors.map(() => [] as City[]);
+    for (const city of CITIES) groups[paint.level(city)].push(city);
     groups.forEach((cities, i) => {
-      const color = style.getPropertyValue(`--goal-${i}`);
+      const color = style.getPropertyValue(colors[i]);
+      ctx.globalAlpha = water && i === 0 ? 0.65 : 1;
       ctx.fillStyle = color;
       for (const city of cities) {
         const b = boxes.get(city.id);
@@ -116,6 +141,7 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
         if (scale >= 1 / 2000) ctx.stroke();
       }
     });
+    ctx.globalAlpha = 1;
     for (const dot of dots) {
       ctx.fillStyle = dot.color;
       ctx.beginPath();
@@ -126,11 +152,18 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
     copy.drawImage(canvas, 0, 0);
   }
 
-  function regionAt(x: number, y: number) {
+  function regionAt(x: number, y: number, radius = MARKER_RADIUS) {
+    let best = radius ** 2, hit: City | undefined;
+    for (const marker of markers) {
+      const p = project(marker);
+      const d = (x - p.x) ** 2 + (y - p.y) ** 2;
+      if (d <= best) { best = d; hit = marker.city; }
+    }
+    if (hit) return hit;
     const factor = drawn.scale / view.scale;
     const dx = drawn.x + (x - view.x) * factor, dy = drawn.y + (y - view.y) * factor;
     let nearest: City | undefined, distance = (6 * factor) ** 2;
-    for (const dot of dots) {
+    if (!marked) for (const dot of dots) {
       const d = (dx - dot.x) ** 2 + (dy - dot.y) ** 2;
       if (d <= distance) { nearest = dot.city; distance = d; }
     }
@@ -161,6 +194,7 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
 
   function preview() {
     frame = 0;
+    if (marked) placeNames(markers, project, width, height);
     const f = view.scale / drawn.scale;
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(picture, view.x - drawn.x * f, view.y - drawn.y * f, width * f, height * f);
@@ -184,12 +218,20 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
     fit = Math.min(width / (2 * half), (height - 4) / (north - south));
     if (!previous) view = { scale: fit, x: 0, y: 0 };
     move(old, { x: width / 2, y: height / 2 }, previous ? fit / previous : 1);
+    if (!previous && openOn?.length) {
+      const bounds = openOn.map(id => zoneBox(cityById(id)));
+      const [left, bottom] = merc.fromLonLat(Math.min(...bounds.map(b => b[0])), Math.min(...bounds.map(b => b[1])));
+      const [right, top] = merc.fromLonLat(Math.max(...bounds.map(b => b[2])), Math.max(...bounds.map(b => b[3])));
+      const scale = 0.9 * Math.min(width / (right - left), height / (top - bottom));
+      move({ x: view.x + (left + right) / 2 * fit, y: view.y - (top + bottom) / 2 * fit },
+        { x: width / 2, y: height / 2 }, scale / fit);
+    }
     drawRegions();
   }
 
   function hover({ x, y }: Point) {
     const city = regionAt(x, y);
-    canvas.dataset.tip = city ? tip(city, shares[tier(goals[city.id])]) : "";
+    canvas.dataset.tip = city ? paint.tip(city) : "";
   }
   // tip.ts reads the tag from document capture, even on the first move off the sea.
   function beforeTip(e: PointerEvent) {
@@ -197,7 +239,14 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
   }
   window.addEventListener("pointerover", beforeTip, true);
   window.addEventListener("pointermove", beforeTip, true);
+  const pointer = (e: PointerEvent) => { touch = e.pointerType === "touch"; };
+  canvas.addEventListener("pointerdown", pointer);
   canvasGesture(canvas, {
+    clickPx: CLICK_PX,
+    tap: marked ? ({ x, y }) => {
+      const city = regionAt(x, y, touch ? TOUCH_RADIUS : MARKER_RADIUS);
+      if (city) paint.tap?.(city.id);
+    } : undefined,
     down: hover,
     move(from, to, factor) {
       move(from, to, factor);
@@ -213,22 +262,30 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
   };
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  const unsubscribe = onOutlinesUpdate(() => {
+  function redraw() {
     if (!frame) frame = requestAnimationFrame(drawRegions);
-  });
+  }
+  const unsubscribe = onOutlinesUpdate(redraw);
+  void regionWater().then(mask => {
+    if (!canvas.isConnected) return;
+    water = mask;
+    redraw();
+  }, () => { /* The regions are usable without the background. */ });
   void allPackedOutlines();
   return {
-    update(next: Goals) {
-      goals = next;
+    update(next: Paint) {
+      paint = next;
       drawRegions();
     },
     destroy() {
       window.removeEventListener("pointerover", beforeTip, true);
       window.removeEventListener("pointermove", beforeTip, true);
+      canvas.removeEventListener("pointerdown", pointer);
       unsubscribe();
       observer.disconnect();
       clearTimeout(timer);
       cancelAnimationFrame(frame);
+      width = height = 0;
       canvas.width = canvas.height = picture.width = picture.height = 0;
     },
   };

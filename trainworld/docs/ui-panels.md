@@ -116,7 +116,7 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   and the help panel covers the dock's width. Nothing changes above 600 px wide or on a short
   (landscape) screen. Every key hint is in the theme's accent (the letter on a button, the key in brackets in a hover, the Help panel's key column) [T-1835, T-1852]; on buttons and in hovers it is at 0.7 opacity, brackets and all, as a hint (the Help panel's list stays full) [T-2157].
   On a touch screen, pinching or double tapping never zooms the page, and you can pinch to zoom the map,
-  the schematic, the region goals map and the timetable chart.
+  the schematic, the region goals and real network maps and the timetable chart.
   The buttons show no key hints on touch screens, and a press held on a control
   for half a second shows its hover tag above the finger, the tap it ends in doing nothing [T-1260,
   `ui/tip.ts`]. The Select tool's selection bar leaves the top of the map for its bottom edge

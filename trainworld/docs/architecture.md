@@ -1126,6 +1126,9 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
 
 #### Real networks
 
+- `pipeline/realauto.py ship` copies a country network's `regions` from `realauto.json` into
+  `game/realNetworks.json` with its start region first. A city network covers its start region alone.
+
 - `pipeline/real_names.py [city ...]` writes `packs/real/<id>.names.json` beside each finished save.
   Station rows hold the saved name, Mercator x and y in whole millimetres and names by locale.
   Line rows hold the zero-based line index, saved name and complete names by locale.

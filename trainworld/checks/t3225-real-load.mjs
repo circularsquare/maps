@@ -1,20 +1,23 @@
 // T-3225: every real network loads from the new game sheet and reaches playable. For each city: a fresh profile's
-// new game sheet, Sandbox, the city picked in the sheet's Real world network list, Start; then seconds
+// new game sheet, Sandbox, the city picked in the sheet's Real world network map, Start; then seconds
 // from Start to the lines drawn (`drawn`), the first demand final (`final`) and the clock running
 // (`playable`), with the save's line and station counts and any page errors. From the maps root:
-//   node trainworld/checks/t3225-real-load.mjs [url] [id ...]      (default: every network in the list)
+//   node trainworld/checks/t3225-real-load.mjs [url] [id ...] [--until drawn|final|playable] [--out dir]      (default: every network in the list)
 // TW_CORES / TW_CORES_WANT as checks/cores.mjs. Writes artifacts/trainworld/t3225/load-<city>.json
 // and a shot of the sheet (sheet.png) and of each city once playable (<city>.png).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
 import { join } from 'node:path';
 import { GAME_NAVIGATION, ARTIFACTS, launchChrome, collectErrors } from './lib.mjs';
 
-const OUT = join(ARTIFACTS, 't3225', process.env.T3225_OUT ?? '');
-const until = process.env.T3225_UNTIL ?? 'playable';
+const { positionals, values } = parseArgs({ allowPositionals: true, options: { until: { type: 'string' }, out: { type: 'string' } } });
+const OUT = values.out ?? join(ARTIFACTS, 't3225', process.env.T3225_OUT ?? '');
+const until = values.until ?? process.env.T3225_UNTIL ?? 'playable';
+if (!['drawn', 'final', 'playable'].includes(until)) throw new Error('Unknown phase: ' + until);
 await mkdir(OUT, { recursive: true });
-const url = process.argv[2] ?? 'http://localhost:6136/';
+const url = positionals[0] ?? 'http://localhost:6136/';
 const all = JSON.parse(await readFile(new URL('../app/src/game/realNetworks.json', import.meta.url), 'utf8'));
-const cities = process.argv.length > 3 ? process.argv.slice(3) : all.map(({ id }) => id);
+const cities = positionals.length > 1 ? positionals.slice(1) : all.map(({ id }) => id);
 const SHOTS = process.env.SHOTS !== '0';
 const rows = [];
 for (const city of cities) {
@@ -29,7 +32,14 @@ for (const city of cities) {
     // a fresh profile opens on the new game sheet
     await page.waitForSelector('.start-menu .new-game-mode', { timeout: 120000 });
     await page.click('.start-menu .new-game-mode [data-mode="sandbox"]');
-    await page.selectOption('.start-menu .new-game-real select', city);
+    const network = all.find(row => row.id === city);
+    await page.click('.start-menu .new-game-real');
+    const dialog = page.locator('.real-networks');
+    await dialog.locator(`[data-city="${network.start}"]`).press('Enter');
+    if (network.country) await dialog.locator(`[data-network="${city}"]`).click();
+    if (SHOTS && city === cities[0]) await page.screenshot({ path: join(OUT, 'networks.png') });
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
     if (SHOTS && city === cities[0]) await page.screenshot({ path: join(OUT, 'sheet.png') });
     const failBefore = await page.evaluate(() => {
       try { return JSON.parse(localStorage.getItem('tw-open-failures') ?? 'null')?.count ?? 0; } catch { return 0; }
