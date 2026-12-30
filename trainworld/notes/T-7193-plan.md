@@ -44,7 +44,7 @@ Track lead, 12-29, against master 35a29a950 (T-7911's landings 3 to 5). Read fro
 **Rules: 0 added, 0 removed, R117 reworded** (28 words, checked, hers).
 Old: "When passing tracks are built, lines stopping there with no platform picked move onto them, except the fastest of several."
 New: "At a station with passing tracks, lines stopping there with no platform picked use them, except the fastest of several, even if that moves a line drawn earlier."
-R32 (untouched lines keep their way) gives way only as the row says, and only by a change of track on the same pieces.
+R32 (untouched lines keep their way) gives way only as the row says, and only by a change of track on the same way ("Which moves count as a change of track").
 
 ## A move has to hold (track lead, 12-30, after the first landing round; this wins over step 4)
 
@@ -73,6 +73,22 @@ searches, and in that search an Auto stop's platform is worth 0.05 s (`AUTO_MOVE
 inner track there: send me the place. `e281.mjs 0 2` (point `dir` at the build): shared and other together well under 202 of 636. More lines move than in the first round, so the list of lines over 1% fewer trains is made again.
 
 **Judged:** lines 42 (3.76 to 3.68 an hour) and 246 (8.48 to 8.43) on the outer track are the rule's price, and fine. With every shared way of `na-883` sorted by hand, two slower lines get 18% and 24% quicker round trips and a third gets 1.4% longer.
+
+### Which moves count as a change of track (track lead, 12-30, for `t4796_four_track_aabb_anchor_becomes_six_tracks`)
+
+**The test stays as it is; the plan was wrong.** On master an edit takes whatever route the search finds; only the two steps on opening an old save compare pieces. This plan put that comparison on edits too, which nobody meant. In the test the local
+reaches the new outer platforms over four crossovers, each beside the piece it replaces, and that is a change of track.
+
+**`only_tracks_differ` compares the way, not the pieces: both runs pass the same stations in the same order, and neither run is more than 100 m longer or shorter than before.** (And something changed, as now.) This replaces the piece comparison
+for all three uses: the sort, `move_off_through_tracks`, `reroute_off_passing_sides`.
+- Why not "a crossover beside the piece it replaces, between the same two ends": a node between the crossover's ends cuts the piece beside it in two, and tracks laid as a piece of their own beside the others are the same case again. Length and stations cover all of
+  them, with no word about crossovers.
+- 100 m is my pick: a crossover or a passing track adds centimetres to a few metres, and another way worth the name adds more.
+- Rename it to say what it is now (`same_way`, say). In `track-rules.md` R32 and R117 keep their wording.
+- **Flat junctions:** the sort uses built crossovers only and lays none. Where the way over them crosses the other direction, the line can lose trains. The router doesn't price that today, so it isn't refused here either: the landing's list of lines
+  over 1% fewer trains shows it. A line on that list that crosses the other direction's track to reach its platform comes to me.
+- **Test:** `t4796` unchanged. One case more: where the only way to the passing platform is over 100 m longer, the line stays.
+- **Landing:** opening the saves is counted again, player-big and the held saves, both lists (pairs joined, lines over 1% fewer trains).
 
 ## Changes (under `trainworld/sim/src/track/`)
 
