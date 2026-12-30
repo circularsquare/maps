@@ -13,7 +13,7 @@ import { demandMaxMemory } from "./deviceMemory";
 
 /** zones the pool holds at once: each is a fine city in every one of its workers */
 export const FOCUS_MAX_ZONES = 3;
-/** solving workers at most (`?focusWorkers=n` for another), fewer when the main pool is smaller; T-2495:
+/** solving workers at most, fewer when the main pool is smaller; T-2495:
  * one, since each worker is about 0.1 GB during a load and a second made the zone's first figures no sooner */
 export const FOCUS_WORKERS = 1;
 

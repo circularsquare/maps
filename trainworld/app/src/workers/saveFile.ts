@@ -576,21 +576,12 @@ export async function encodeSave(h: SaveHeader, track: Uint8Array): Promise<Uint
   return compressGzip(raw);
 }
 
-/** T-3869: a buffer the save asks for, refused as a browser short of memory refuses one; checks only
- * (`refuseSaveBuffers`), null otherwise */
-let refuse: ((bytes: number) => boolean) | null = null;
-export function refuseSaveBuffers(f: ((bytes: number) => boolean) | null) { refuse = f; }
-/** V8's own words for a buffer it could not get */
-export const NO_BUFFER = "Array buffer allocation failed"; // i18n-ignore: an engine's error text
-function room(n: number) { if (refuse?.(n)) throw new RangeError(NO_BUFFER); }
-
 /** T-3869: the compressed file in parts of at most GZ_PART bytes, the same bytes `encodeSave` gives joined, without
  * the file or the bytes it packs ever held whole: the header is written out a piece at a time (`savePieces`). Worker
  * only (it compresses on the thread that calls it). */
 export function encodeSaveParts(h: SaveHeader, track: Uint8Array): Uint8Array<ArrayBuffer>[] {
-  room(track.length);
   const json = JSON.stringify(h);
-  return compressGzipParts(() => savePieces(json, track), room);
+  return compressGzipParts(() => savePieces(json, track));
 }
 
 /** The file's bytes before compression, in pieces: the magic and the header's length, the header (UTF-8, at most
@@ -633,7 +624,6 @@ function utf8Length(s: string): number {
 export function joinParts(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   let n = 0;
   for (const p of parts) n += p.length;
-  room(n);
   const out = new Uint8Array(n);
   n = 0;
   for (const p of parts) { out.set(p, n); n += p.length; }
@@ -904,11 +894,6 @@ export class StorageReadError extends Error {
 }
 /** waits before each try after the first (T-2703) */
 const READ_BACKOFF_MS = [100, 400, 1600];
-/** reads to fail on purpose, for checks: slot reads (T-2703, `?debug=1&readFails=N`) and slot lists
- * (T-2705, `?debug=1&listFails=N`) */
-const forced = { read: 0, list: 0 };
-export function failReads(n: number) { forced.read = Math.max(0, Math.floor(n)); }
-export function failLists(n: number) { forced.list = Math.max(0, Math.floor(n)); }
 
 /** Storage this page may not use at all (cookies blocked, no IndexedDB): nothing was ever saved here,
  * and every write fails the same way. */
@@ -918,10 +903,9 @@ export function storageBlocked(err: unknown): boolean {
 
 /** T-2703: `read` tried again on a connection opened afresh after each error, the error thrown as a
  * StorageReadError when it persists; a blocked storage's error is thrown at once, as it is. */
-async function retried<T>(what: string, kind: keyof typeof forced, read: () => Promise<T>): Promise<T> {
+async function retried<T>(what: string, read: () => Promise<T>): Promise<T> {
   for (let tries = 0; ; tries++) {
     try {
-      if (forced[kind] > 0) { forced[kind]--; throw new DOMException("forced by ?debug=1", "UnknownError"); } // i18n-ignore
       return await read();
     } catch (err) {
       if (storageBlocked(err)) throw err;
@@ -939,7 +923,7 @@ async function retried<T>(what: string, kind: keyof typeof forced, read: () => P
  * A read that keeps failing throws a StorageReadError (T-2703). */
 export async function readStored(key: string): Promise<StoredSave | null> {
   try {
-    return await retried(`slot ${key}`, "read", async () => ((await req((await store("readonly")).get(key))) as StoredSave | undefined) ?? null);
+    return await retried(`slot ${key}`, async () => ((await req((await store("readonly")).get(key))) as StoredSave | undefined) ?? null);
   } catch (err) {
     if (storageBlocked(err)) return null;
     throw err;
@@ -1238,7 +1222,7 @@ const untried = ({ error: _, refused: __, ...rec }: SyncRecord): SyncRecord => r
  * StorageReadError when the reads keep failing (T-2705). */
 export async function listSlots(): Promise<SaveSlot[]> {
   await betaSavesMoved();
-  const [keys, saves, syncs] = await retried("the slot list", "list", async () => { // i18n-ignore: console text
+  const [keys, saves, syncs] = await retried("the slot list", async () => { // i18n-ignore: console text
     const keys = (await stringKeys(await store("readonly"))).filter(isSlotKey);
     const saves = await Promise.all(keys.map((k) => readApart<StoredSave>(k)));
     const syncs = await Promise.all(keys.map(async (k) => { const v = await readApart<SyncRecord>(SYNC_PREFIX + k); return v === UNREADABLE ? undefined : v; }));

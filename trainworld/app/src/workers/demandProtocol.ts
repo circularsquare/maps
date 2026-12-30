@@ -355,7 +355,7 @@ export type ToDemand =
   | { kind: "rows"; id: number; key: string; place: number }
   /** T-1174, dev server only (`twDemand.client.debugPanic`): make this worker's WASM panic, `now`
    * or in the running solve's next step */
-  | { kind: "debugPanic"; when: "now" | "solve" | "stall"; oom?: boolean }
+  | { kind: "debugPanic"; when: "now" | "solve"; oom?: boolean }
   /** T-4696, T-3160: the world's attractions as typed columns (`init`'s `attractionsFollow`) */
   | { kind: "attractions"; rows: AttractionPoints }
   /** T-1205: the pool has shrunk: this worker's periods from now on (`init`'s `periods`, `groups`) */

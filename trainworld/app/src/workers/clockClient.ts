@@ -505,16 +505,12 @@ export class ClockClient {
     this.testPage = fresh;
     const slot = choice.slot || lastSlot();
     const backupMs = Number(q.get("backupMs")) || undefined;
-    const readFails = q.get("debug") === "1" ? Number(q.get("readFails")) || undefined : undefined;
     const maskWaitMs = q.get("debug") === "1" && q.has("maskWaitMs") ? Number(q.get("maskWaitMs")) : undefined;
-    const loadPanic = q.get("debug") !== "1" ? undefined : q.get("loadPanic") === "1" ? true : q.get("loadPanic") === "late" ? "late" as const : undefined;
-    const room = q.get("debug") === "1" ? q.get("saveRoom") : null;
-    const saveRoom = room === "big" || room === "all" ? room : undefined;
     this.patchMode = q.get("patch") ?? "1";
     const files = new MessageChannel();
     serveDataFiles(files.port1);
     // (first, before any message posted ahead of the start)
-    this.waiting.unshift([{ kind: "init", browserCurrency: display.peek().currency, pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, channel, ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
+    this.waiting.unshift([{ kind: "init", browserCurrency: display.peek().currency, pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), maskWaitMs, heapStep: heapStep(), published, channel, ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
     // T-2802, T-984: send loaded realm outlines to the clock worker as they arrive (and null if unavailable)
     let sentOutlines: PackedOutlines | null | undefined;
     const sendOutlines = () => {
@@ -540,10 +536,8 @@ export class ClockClient {
   private startState: "idle" | "started" | "failed" = "idle";
   /** T-4072: the worker's start watched while the page is visible: a script not in after its limit starts it once
    * more; not in again, or its WASM not running within its own limit after the script, the load fails saying the game's
-   * files did not finish downloading (Safari 17.6 players sat 13 minutes on silent workers). `?startMs=N` sets both
-   * (checks); `?debug=1&clockStall=boot` drops the worker's `booted` (dev). */
+   * files did not finish downloading (Safari 17.6 players sat 13 minutes on silent workers). */
   private watchStart() {
-    const q = new URLSearchParams(location.search), n = Number(q.get("startMs"));
     let waited = 0, last = performance.now(), firstSpawn = 0;
     const timer = setInterval(() => {
       const now = performance.now(), step = now - last;
@@ -555,7 +549,7 @@ export class ClockClient {
       if (document.visibilityState !== "visible" || step > 3 * START_WATCH_MS) return;
       waited += step;
       const least = this.booted ? READY_LIMIT_MS : BOOT_LIMIT_MS;
-      const limit = n > 0 ? n : Math.max(least, 2 * startFiles.clockTookMs(this.booted ? "WebAssembly" : "script"));
+      const limit = Math.max(least, 2 * startFiles.clockTookMs(this.booted ? "WebAssembly" : "script"));
       // (the loading card's own quiet limit would end a longer wait first)
       if (limit > least) markAlive();
       if (waited < limit) return;
@@ -570,7 +564,7 @@ export class ClockClient {
         clearInterval(timer);
         this.failed(`its WebAssembly did not start, ${Math.round(waited / 1000)} s after its script`, "timeout"); // i18n-ignore
       }
-    }, n > 0 ? Math.min(START_WATCH_MS, Math.max(100, n / 4)) : START_WATCH_MS);
+    }, START_WATCH_MS);
     this.startWaitReset = () => { waited = 0; };
   }
   private startWaitReset = () => {};
@@ -615,13 +609,9 @@ export class ClockClient {
     w.onmessageerror = () => this.failed("a message could not be read"); // i18n-ignore
   }
   private onBooted() {
-    // (dev, T-4072: `?debug=1&clockStall=boot` the script never comes; `=ready` it comes and its WASM never starts)
-    const stall = import.meta.env.DEV && new URLSearchParams(location.search).get("debug") === "1" ? new URLSearchParams(location.search).get("clockStall") : null;
-    if (stall === "boot") return;
     this.booted = true;
     this.startWaitReset();
     noteClockStep("script in"); // i18n-ignore
-    if (stall === "ready") return;
     for (const [msg, transfer] of this.waiting) this.worker!.postMessage(msg, transfer);
     this.waiting = [];
   }

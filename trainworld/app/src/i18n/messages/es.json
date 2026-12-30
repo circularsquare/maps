@@ -2409,7 +2409,6 @@
   "startMenu.openFailed": "No se pudo abrir {name}.",
   "startMenu.savedGames": "Partidas guardadas",
   "startMenu.savesUnreadable": "No se pudieron leer tus partidas guardadas del almacenamiento del navegador. Recarga la página para intentarlo de nuevo.",
-  "startMenu.welcome": "¡Te damos la bienvenida a trainsworld!",
   "stationCircles.station": "Estación",
   "stationInspector.and": "y",
   "stationInspector.area": "Superficie",

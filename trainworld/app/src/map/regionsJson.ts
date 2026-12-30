@@ -12,8 +12,8 @@ export interface RegionsJson {
 
 const regionsCache = new Map<number, Promise<RegionsJson>>();
 
-/** Base URL for the extra real-network archives and extra stations (`?realExtra=<url prefix>` for tests). */
-export const realExtraBase = (base: string) => new URLSearchParams(location.search).get("realExtra") ?? `${base}data/`;
+/** Base URL for the extra real-network archives and extra stations. */
+export const realExtraBase = (base: string) => `${base}data/`;
 
 const extraManifestCache = new Map<number, Promise<Record<string, unknown>>>();
 /** `extra.json` manifest (fetched once, shared by realNetwork.ts and realStations.ts): region -> pmtiles size,

@@ -150,7 +150,7 @@ import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
 import { outOfMemoryText, refusedWhy } from "./game/loadText";
 import { startSaveSafety } from "./game/saveSafety";
-import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/StartMenu";
+import { choiceFromUrl, showStartMenu, worldCover } from "./ui/StartMenu";
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
@@ -704,8 +704,7 @@ startRestList(map, overlay, (x, y) => demandClick?.(x, y, false, true));
 const stationLife = startStationLife(map, overlay, (notes) => client.post({ kind: "lineNotes", notes }));
 startBuildSounds(); // T-1282: placing and constructing blueprint
 map.on("load", () => {
-  // T-974: no city names behind the start menu; T-1567: no names at all behind its logo
-  effect(() => setBasemapLabels(map, display.value.basemapLabels && !(choosing.value && START_LOGO), choosing.value));
+  effect(() => setBasemapLabels(map, display.value.basemapLabels && !choosing.value));
   effect(() => setBasemapLanguage(map, language.value)); // T-2586
   const contrast = computed(() => display.value.basemapContrast);
   effect(() => { shade.value; setBasemapShade(map, mapShade.value, contrast.value); });

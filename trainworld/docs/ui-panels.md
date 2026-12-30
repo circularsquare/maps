@@ -1389,5 +1389,5 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   Save and reload button (it asks for the autosave, at most 10 s, then reloads). It shows when an edit or read has waited for
   the clock worker with none answered and no edit's work moving, or a network for the demand pool with no download or worker
   step, for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes when the wait
-  ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the 3 minutes for checks;
+  ends. Not shown while the demand-stopped or new-version notice is.
   `window.tw.figures` (`?debug=1`) has the longest quiets seen.

@@ -26,7 +26,7 @@ import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
-import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
+import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips } from "./saveFile";
 import type { EditOp, PreviewBox, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
@@ -54,7 +54,7 @@ import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, savedMark, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
-import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
+import { loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
 import { takeFeed } from "./clockWorked";
@@ -313,10 +313,7 @@ async function dispatch(msg: ToClock) {
       cs.guideWanted = msg.guide === true;
       cs.browserCurrency = msg.browserCurrency;
       if (msg.backupMs && msg.backupMs > 0) saves.backupSteps = BACKUP_STEPS.map((s) => s / BACKUP_STEPS[0] * msg.backupMs!);
-      if (msg.readFails) failReads(msg.readFails);
       if (msg.maskWaitMs !== undefined) groundState.loadMaskWaitMs = msg.maskWaitMs;
-      if (import.meta.env.DEV && msg.loadPanic === true) panicState.panicOnLoad = true;
-      if (import.meta.env.DEV && msg.saveRoom) { const all = msg.saveRoom === "all"; refuseSaveBuffers((n) => !isRoomMade() && (all || n >= 1 << 20)); }
       // T-1196: the game picked in the saves panel before the page reloaded; a file or backup goes
       // into a slot of its own below (one that fails goes to the start menu, T-3773)
       send({ kind: "loadStep", step: "saves in the browser" }); // i18n-ignore (T-4072)
@@ -438,7 +435,7 @@ async function dispatch(msg: ToClock) {
       send({ kind: "failed", error, detail: panic ? stopModel(isMemoryFailure(error) ? error : "startup",panicDetail(err, "init")) : undefined });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
-    void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });
+    void ready.then(() => { saves.initDone = true; void cloudKick(); });
     addEventListener("online", () => { void cloudKick(); if (saves.cloudRetryAt) void cloudUp(saves.activeSlot); });
     setInterval(() => lapped("tick", tick), 1000);
     setInterval(() => { if (cs.api && cs.clk.rate > 0 && !clockAsked) { clockAsked = true; send({ kind: "clockAsk" }); } }, LIVE_MONEY_MS);

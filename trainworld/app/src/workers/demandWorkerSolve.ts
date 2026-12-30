@@ -201,7 +201,6 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
   if (total) for (const a of c.pops) if (here(a)) keepTrail(a, q, round - 1);
   for (const a of c.solveOrder) {
     if (import.meta.env.DEV && state.panicInSolve && a instanceof DemandApi) { state.panicInSolve = false; if (state.oomPanic) { oomNow(); return false; } a.debug_panic(); }
-    if (import.meta.env.DEV && state.stallInSolve) { state.stallInSolve = false; await new Promise<never>(() => {}); }
     if (!here(a) || (total === null && skip?.has(a))) continue;
     pass(r, c, a, round, q, total === null ? undefined : () => {
       let info: RefusalInfo | undefined;

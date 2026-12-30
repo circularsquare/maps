@@ -1172,7 +1172,7 @@ round bumps `demandAskTurn` so the graph and top bar hover ask again.
 
 **The focus pool** (`demandAside.ts`, `demandFocus.ts`). To spare memory, skip it on phones, tablets,
 devices reporting at most 4 GB and 32-bit browsers, or after an out-of-memory failure (`ranOut`).
-One worker solves all periods by default (`?focusWorkers=n` up to the main count). The first handles
+One worker solves all periods. It handles
 aux questions between populations. Before the network arrives only a cached viewed zone can need it for
 questions. Under the hold it can also solve an edit held behind the load. Once the hold ends,
 a viewed or selected zone needing figures can get its own solve. It runs like a rough solve (no market, the free-flow

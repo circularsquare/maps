@@ -9,7 +9,7 @@ import { compile, uniforms } from "./gl";
 import { anchor, anchorPsi } from "./geo";
 import { backBaseOf, sameRefs, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
-import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc } from "./trainSlots";
+import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, type SlotLayout, type SlotNames, type SlotSrc } from "./trainSlots";
 import type { EditTouched } from "../workers/protocol";
 import { profileLine, type ProfileMeta } from "./profiles";
 import { BAY_STRIDE } from "./terminalBays";
@@ -40,7 +40,6 @@ function packLane(v: Float32Array, first: number, count: number, lane?: Float32A
 function namedKeys(ids: readonly number[], runs: boolean): Set<number> {
   const out = new Set<number>();
   for (const id of ids) if (runs) out.add(id * 2).add(id * 2 + 1); else out.add(id);
-  if (trainNamesTest.drop) for (const k of out) { out.delete(k); break; }
   return out;
 }
 

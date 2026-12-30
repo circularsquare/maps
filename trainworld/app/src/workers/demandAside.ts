@@ -130,7 +130,7 @@ export class DemandAside {
     // (nor once the page has run out of memory: a pool that did would start again at the next edit)
     if (this.fpool || smallDevice() || addressLimited() || this.h.memCtrl.ranOut || this.h.failed) return;
     // (at most FOCUS_WORKERS solving workers: each worker is memory of its own, T-2045's follow-up)
-    const n = Math.max(1, Math.min(this.h.computeN, Number(new URLSearchParams(location.search).get("focusWorkers")) || FOCUS_WORKERS));
+    const n = Math.max(1, Math.min(this.h.computeN, FOCUS_WORKERS));
     this.fpool = new FocusPool(n, Array.from({ length: n }, (_, i) => periodsOfWorker(i, n)), {
       message: (i, msg) => this.focusMessage(i, msg),
       opened: (id) => { this.fopened.set(id, performance.now()); this.focusSoon(); },

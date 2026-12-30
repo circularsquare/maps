@@ -54,7 +54,7 @@ import { drawFrame } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
 import { drawnShapeOf, lotAt, selectedShapes, selectedStationAt, stationAt, stationReachStep, stationShapeOf, upgradeAt, type StationReach } from "./rendererSelect";
 import { sameBytes } from "../same";
-export { reachTest, reachWork, stationReachStep, type StationReach } from "./rendererSelect";
+export { reachWork, stationReachStep, type StationReach } from "./rendererSelect";
 import { hideStations, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
 import { checkTrains, flushStaged, probe, putTrain, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
 

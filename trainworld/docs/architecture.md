@@ -898,8 +898,7 @@ matching JavaScript. A changed asset hash is reported and ambiguous matches are 
   holds nothing solved, so that solve is the whole game's: such a
   restart waits until the pool is short of memory, the workers' WASM with the rest of the page (guessed
   from their needs, not their WASM) past 95% of the budget below, or the pool grows, and then until the
-  player is away: the tab hidden (at once), or no click, key or pan for 3 minutes (`game/playerAway.ts`,
-  `?awayMs=N` for checks). It waits 10 minutes at most, and not at all with the page past 100% of its budget or on a
+  player is away: the tab hidden (at once), or no click, key or pan for 3 minutes (`game/playerAway.ts`). It waits 10 minutes at most, and not at all with the page past 100% of its budget or on a
   device of one solving worker and a budget under 4 GB.
 - During loading, Auto
   drops solving workers while the page outside the workers' WASM (at least 0.6 GB, and as

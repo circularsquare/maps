@@ -2594,7 +2594,6 @@
   "startMenu.openFailed": "{name} could not be opened.",
   "startMenu.openElsewhere": "That game is open in another tab. Close it before deleting it.",
   "startMenu.savedGames": "Saved games",
-  "startMenu.welcome": "Welcome to trainsworld!",
   "stationCircles.station": "Station",
   "stationInspector.and": "and",
   "stationInspector.sub": "Station, Level {level}",

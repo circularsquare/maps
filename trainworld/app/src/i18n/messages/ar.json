@@ -2612,7 +2612,6 @@
   "startMenu.openFailed": "تعذر فتح {name}.",
   "startMenu.savedGames": "الألعاب المحفوظة",
   "startMenu.savesUnreadable": "تعذرت قراءة ألعابك المحفوظة من تخزين المتصفح. أعد تحميل الصفحة للمحاولة مجدداً.",
-  "startMenu.welcome": "مرحباً بك في trainsworld!",
   "stationCircles.station": "محطة",
   "stationInspector.addPlatform": "انقر لإضافة رصيف",
   "stationInspector.and": "و",

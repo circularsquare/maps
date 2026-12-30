@@ -2409,7 +2409,6 @@
   "startMenu.openFailed": "{name} could not be opened.",
   "startMenu.savedGames": "Saved games",
   "startMenu.savesUnreadable": "Could not read your saved games from browser storage. Reload the page to try again.",
-  "startMenu.welcome": "Welcome to trainsworld!",
   "stationCircles.station": "Station",
   "stationInspector.and": "and",
   "stationInspector.area": "Area",

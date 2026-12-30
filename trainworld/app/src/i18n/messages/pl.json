@@ -2512,7 +2512,6 @@
   "startMenu.openFailed": "Nie udało się otworzyć {name}.",
   "startMenu.savedGames": "Zapisane gry",
   "startMenu.savesUnreadable": "Nie udało się odczytać zapisanych gier z pamięci przeglądarki. Odśwież stronę, aby spróbować ponownie.",
-  "startMenu.welcome": "Witaj w trainsworld!",
   "stationCircles.station": "Stacja",
   "stationInspector.addPlatform": "Kliknij, aby dodać peron",
   "stationInspector.and": "i",

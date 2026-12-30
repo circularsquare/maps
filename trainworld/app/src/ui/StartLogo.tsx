@@ -1,4 +1,4 @@
-// T-1567: the start menu's logo (`?logo=1`), "trains" over "world" as a little network with trains running, drawn by the
+// T-1567: the start menu's logo, "trains" over "world" as a little network with trains running, drawn by the
 // game's own NetworkRenderer into a canvas of its own (map/logoNetwork.ts builds the network). The
 // camera is a flat one of the logo's own, as the complex map's snapshot has (overlay.ts); the whole
 // drawing is scaled to the screen by drawing it at a smaller or larger pixel ratio, so lines, boxes and

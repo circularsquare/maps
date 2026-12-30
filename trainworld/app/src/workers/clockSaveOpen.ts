@@ -25,7 +25,7 @@ import { openInactive, putInactive } from "./clockInactive";
 import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
 import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
-import { afterRebuild, isPanic, kept, savedLines, MODEL_RESTORED, openFailReason, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
+import { afterRebuild, isPanic, kept, savedLines, MODEL_RESTORED, openFailReason, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { ranInV04 } from "./ranInV04";
 import { copyOf, cs, dayPinned, dayShift, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
@@ -95,9 +95,6 @@ export function saveParts(): Uint8Array[] {
 // replacements have reopened what they held.
 /** a failure for want of memory, not a panic (which the model's recovery handles) */
 export function outOfRoom(err: unknown): boolean { return !isPanic(err) && isMemoryFailure(String((err as Error | null)?.message ?? err)); }
-/** the page answered "room": its demand workers were replaced (checks' refused buffers are given while it holds) */
-let roomMade = false;
-export function isRoomMade(): boolean { return roomMade; }
 /** the saves waiting on the replaced workers, and the page's answer they wait for */
 let roomUsers = 0;
 let roomAsked: Promise<void> | null = null;
@@ -138,14 +135,10 @@ export async function roomFor<T>(make: () => Promise<T>, always: boolean): Promi
     }
     throw last;
   } finally {
-    if (--roomUsers === 0) {
-      roomMade = false;
-      roomAsked = roomAnswered = null;
-    }
+    if (--roomUsers === 0) roomAsked = roomAnswered = null;
   }
 }
 export function roomIsMade() {
-  roomMade = true;
   roomAnswered?.();
 }
 
@@ -396,7 +389,6 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     send({ kind: "loadStep", step: "kept trips' key" }); // i18n-ignore
     await sendNetKey(net, h, false);
   }
-  if (import.meta.env.DEV && panicState.panicOnLoad) { panicState.panicOnLoad = false; panicNow(); }
   // The network bytes determine which repairs apply, even when a new game resets the clock and finances.
   await openNetwork(net, decoded.header.level ?? 0, fresh?.names);
   const a = cs.api!;

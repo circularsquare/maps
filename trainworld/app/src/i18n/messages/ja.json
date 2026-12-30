@@ -2409,7 +2409,6 @@
   "startMenu.openFailed": "{name}を開けませんでした。",
   "startMenu.savedGames": "セーブデータ",
   "startMenu.savesUnreadable": "ブラウザのストレージからセーブデータを読み込めませんでした。ページを再読み込みして、もう一度お試しください。",
-  "startMenu.welcome": "trainsworldへようこそ！",
   "stationCircles.station": "駅",
   "stationInspector.and": "と",
   "stationInspector.area": "面積",

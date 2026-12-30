@@ -111,8 +111,6 @@ export const panicState = {
   /** `?debug=1` probes (dev server only): the next edit panics after it is applied */
   panicAfterEdit: false,
   panicOnPreview: false,
-  /** T-3773 probes (dev server only): the next game opened panics after its decode (`?debug=1&loadPanic=1`) */
-  panicOnLoad: false,
 };
 
 /** Take the crash copy. With `edit` (the edit's follow-up ended): a network-only edit is written down and only the cash and

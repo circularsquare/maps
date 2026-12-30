@@ -296,9 +296,6 @@ export interface StationReach { net: NetworkBuffers; r: Float32Array; halfWidth:
 /** T-4314: work counters for the stations' reach pass (last call and totals) */
 export const reachWork = { calls: 0, patched: 0, whole: 0, lastStations: 0, stations: 0 };
 
-/** `?reachTest=drop` (checks): skips the first named station in `patch.stations.changed`, which `?patch=check` must catch */
-export const reachTest = { drop: typeof location !== "undefined" && new URLSearchParams(location.search).get("reachTest") === "drop" };
-
 function stationReachAt(n: NetworkBuffers, i: number): number {
   const sh = platformShapeAt(n, i);
   const q = platformPoints(sh);
@@ -326,7 +323,7 @@ export function stationReachStep(n: NetworkBuffers, prev: StationReach | null, c
   let touched = 0;
   if (sp) {
     const s = n.stationShape;
-    const changed = reachTest.drop && sp.changed.length ? sp.changed.slice(1) : sp.changed;
+    const { changed } = sp;
     let r: Float32Array;
     let halfWidth = 0, maxHwAt = -1;
     if (sp.runs === null && changed.length === 0) {

@@ -438,13 +438,13 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `app/src/ui/StartMenu.tsx` reads the opening choice in `choiceFromUrl`. `?new=1&city=<id>&mode=sandbox` starts a test game without a slot.
   `city` and `mode` alone leave the menu up. `?continue=1` resumes, `?paused=1` resumes paused and `?slot=<k>` selects a slot.
 - The saves panel passes `?load=file|restore|new&p=<pending id>`. Add `&trips=off` for file or restore. The new-game branch returns before that switch.
-- `?opened=all`, `?logo=0`, `?rawdem=1` for realm, logo and terrain checks.
+- `?opened=all` for realm checks.
 - `?demandWorkers=N` overrides Settings for integers from 1 through the number of periods. Other values including `auto` leave the normal choice in force.
-  See `app/src/workers/demandClientCores.ts`. Also `?focusWorkers=N`, `?memFree=MB` and `?lod=fine|coarse`.
+  See `app/src/workers/demandClientCores.ts`. Also `?lod=fine|coarse`.
 - `?patch=check` compares patched and whole results. See also `?perfOff=...`.
 - `?acct=local|live|off` sets or clears the saved local account server choice. On anita.garden the server is always live.
   `?share=<id>` opens a share. `?lang=<code>|pseudo` overrides language. `?notrack` saves the opt-out from play pings. `?track` clears it.
-- Timing overrides for checks are `?backupMs=N`, `?quietMs=N`, `?keepMs=N` and `?awayMs=N`.
+- Timing overrides for checks are `?backupMs=N`, `?quietMs=N` and `?keepMs=N`.
 
 ### Build
 

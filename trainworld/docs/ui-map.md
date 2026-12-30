@@ -89,7 +89,7 @@ ground is, which the worker also works out from the tile's blocks (the page does
 centres, so a lone hilly cell in flat ground is mostly drawn flat. What the shade shows as relief is
 then what the track pays for. A tile waits up to 1.5 s for the terrain blocks under it (only blocks with a
 file, so open sea does not wait) and is drawn again when a late block comes; a tile where no block is loaded is
-drawn as it comes. `?rawdem=1` draws every tile as it comes. Off, no layer draws and no tile is fetched. Its hover in Settings gives the
+drawn as it comes. Off, no layer draws and no tile is fetched. Its hover in Settings gives the
 terrain price factors (track-and-service.md 6.4). Mapterhorn's hosted tiles were left aside: no terms
 for use by an app are stated; for a published game the fallback is our own Terrarium tiles on R2
 cut from GEDTM30 (notes/T-1270.md).

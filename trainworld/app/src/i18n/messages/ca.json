@@ -2409,7 +2409,6 @@
   "startMenu.openFailed": "No s’ha pogut obrir {name}.",
   "startMenu.savedGames": "Partides desades",
   "startMenu.savesUnreadable": "No s’han pogut llegir les partides desades de l’emmagatzematge del navegador. Recarrega la pàgina per tornar-ho a provar.",
-  "startMenu.welcome": "Et donem la benvinguda a trainsworld!",
   "stationCircles.station": "Estació",
   "stationInspector.and": "i",
   "stationInspector.area": "Superfície",

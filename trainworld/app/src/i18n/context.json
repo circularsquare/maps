@@ -2573,7 +2573,6 @@
   "startMenu.openFailed": "Grey text on the start menu after a saved game failed to open (damaged, or the game crashed or ran out of memory while opening it) and the page came back to the menu. {name} is the saved game's name. The save is left untouched; its card on the menu says why it failed.",
   "startMenu.openElsewhere": "Grey text on the start menu when the player deletes a game that another browser tab has open.",
   "startMenu.savedGames": "Heading above the list of saved games on the start menu.",
-  "startMenu.welcome": "Heading of the start menu when the logo is turned off (a debug switch).",
   "stationCircles.station": "Name of a ridership circle when its station has no name.",
   "stationInspector.and": "Small word between the two stations of a passage row in a complex view, \"Canal St and Spring St\".",
   "stationInspector.area": "Row label in the station building section: its floor area.",

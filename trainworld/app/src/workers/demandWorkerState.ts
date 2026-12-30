@@ -60,9 +60,8 @@ export const state = {
   groupMasks: [] as number[],
   /** T-1205: the periods the pool dealt this worker when it shrank, taken up between solves */
   dealt: null as Extract<ToDemand, { kind: "periods" }> | null,
-  /** `debugPanic` (dev server only): the next step of a solve panics / stalls / OOMs */
+  /** `debugPanic` (dev server only): the next step of a solve panics / OOMs */
   panicInSolve: false,
-  stallInSolve: false,
   oomPanic: false,
   work: null as Work | null,
   /** T-263: the world's attractions, loaded with the WASM */
