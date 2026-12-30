@@ -81,7 +81,7 @@ a player picked with a list runs on, so L1 binds nothing that runs another way t
    `station_platforms`' skip of an end's other side on a normal line goes.
 5. On a normal line whose trains run on, trains stand at the station again on their way back (`Run::end_back`): that `<` is lit too, as she approved ("a line that already turns past the station shows lit > and <"). The two
    are one stop, so a click on either takes it off and hovering lights both, as at any other stop of a normal line (`wholeStop`). `lights` knows that `<` too, so a click that reaches the sim as a platform does the same.
-6. `save/blocks/late.rs`: flag bit 6 in `LRS1`. `read_lrs1` refuses bits above 5 today, so a new `sim/save-levels/T-8371.level`. A save from before has no such flag: its ends stay free, and nothing is converted.
+6. `save/blocks/late.rs`: flag 128 in `LRS1` (T-8314, which lands first, takes 64 for a stop's own time). `read_lrs1` refuses flags it doesn't know, so a new `sim/save-levels/T-8371.level`. A save from before has no such flag: its ends stay free, and nothing is converted.
 7. `buttonsFor`: signs and all arrows, always.
 
 ## 4. Readers
