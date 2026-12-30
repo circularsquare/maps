@@ -259,7 +259,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:Anita's answer to a-2026-12-29-63} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:its smaller plan, notes/T-4248-plan-3.md, being written} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Of the built landings (trees t4248, stack90) keep 2 to 4 and the part of 1 they use, drop 5 to 8: top of notes/T-4248-plan-2.md. No rework until she answers a-2026-12-29-63.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares over it are right
   - Other: notes/T-4248.md
@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
+- T-8345 [P2] {L:achievements} Thirteen new achievements
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} {waits:T-3377, T-8345 and T-8361 on master first} Pale medals for achievements from your other games
@@ -501,7 +501,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats
   - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
   - Goal: No corner or tuft shows at four times the size, on any of the eight hats
-- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere
+- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere (taking, 2026-12-29, agent t8368)
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
 
@@ -798,7 +798,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-5764 [P3] {L:achievements} A map of all regions by highest goal reached
+- T-5764 [P3] {L:achievements} {waits:T-8346 on master first} A map of all regions by highest goal reached
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
 - T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
