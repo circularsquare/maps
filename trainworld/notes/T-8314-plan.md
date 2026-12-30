@@ -24,6 +24,8 @@
 
 **Call made mid-build, 12-30 09:57 (orchestrator, answering t8314's question 2):** Then leave the stand-in case out: it needs a patch after the fill for something rare (a loop's other end turned at a stand-in station), and master loses the platform there too. Take back what you wrote for it, name it in your report in one line, and go on with the mend of review 3 and the closing checks. Question: "Rotation by node alone cannot restore a stand-in: autofill at runs.rs:843 then matches by serves and node while t.stops is physical nodes. For second turns I propose after rotating by node, use the rotated station as the first and last visit of lap 0 after autofill where its node matches the new start. Or allow autofill to match by node on second turns only. I recommend the former to keep the change local to turn_data. Which do you prefer?"
 
+**Call made mid-build, 12-30 10:10 (orchestrator, to t8314):** The look agent tried the stop time box: all works (fleet, two visits, undo, copy, Simple question, trams). Two small things while you are at the closing checks: a message under the first of two boxes stands against the second row: put it directly under its own box, with the space after it; and the button in the Simple question says 'Drop train changes' ('Drop tram changes') though it drops stop times too: make it 'Drop changes' for both, one string, and list it old -> new. No new game run for these.
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
