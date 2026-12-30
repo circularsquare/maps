@@ -16,8 +16,8 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Running: round B on tree stack118 (t7193m, t8460, t8418, t8479): the full Rust run, and its WASM, edit-work, trains per hour (tph.mjs in the landing scratch folder) and riders (`figures`, typical and big, master against stack118). Last in: round A at 16:34, t8461 (25977b121), t8452 (560564330) and t8417 (8d5978d2e), changelog c281 to c283; t8466 (9dcc8a68b, 16:20, the Korea crash; held saves pass, that save too); t8478 (80f770f32, the Modes window; Anita: "new modes looks good!"); t8469 (ba03f0a5b, 15:18); before it t8464 (39af6f79f), t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (ea7e9b1d) passed the full Rust tests here (1,826 passed).
-World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothing touches `pipeline/*.py` outside `real*.py`, nor realauto.json, without its word.
+Running: **round B without t8460**, on tree stack119 (t7193m, t8418, t8479): the full Rust run. The run with t8460 (stack118) failed one test, t6318_tram_beside_train_joins_one_station_and_shared_strip (station_join_tests.rs:456: a tram line stays broken after its waypoint is moved back onto its own track). That test runs on t8460 alone too. If the round is green without it, the three land and t8460 goes back to its builder. Also running: riders (`figures`, typical and big, base118 for master against stack118). Last in: T-8472 (eeb3b31d4), T-8430 (320a9f396), T-8477 (e60e6803c), T-8465 (b9db1206f); before them round A (c281 to c283), t8466, t8478. Master's sim/ (ea7e9b1d) passed the full Rust tests here (1,826 passed).
+World data's Taiwan and Mongolia run goes on since 17:47: sim/ and app/ land freely, but nothing touches `pipeline/` outside `real*.py`, nor realauto.json, until the orchestrator passes on its word. 8800 stays on freeze 20261230-041116.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
 - A `--left` text has at most 60 words. `--task` is refused while the task's newest report says "left", also when that is done since: use `--left T-n "Nothing left, close it."` and close it by hand.
@@ -31,19 +31,21 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 
 ## Next, in this order
 
-1. **Round B**, all four ready, stacked in stack118 without a conflict, gates pass. Lands with `finish t7193m ... --and t8460 ... --and t8418 ... --and t8479 ...` once the runs above are green:
+1. **Round B**: t7193m, t8418, t8479, stacked in stack119, gates pass. Lands with `finish t7193m ... --and t8418 ... --and t8479 ...` once the run above is green:
    - **t7193m** (T-7193, `--rules-ok a-2026-12-30-13`, level 135, item t7193-1): edit-work at most +2% on both saves (goal 3%), held saves pass (457 lines), trains per hour the same in total (3 of 460 lines by up to 0.12).
-   - **t8460** (T-8460, `--rules-ok a-2026-12-30-30`, item t8460-1): Opus passed it; edit-work the same in all 93 steps on both saves.
+   - **t8460** (T-8460, `--rules-ok a-2026-12-30-30`, item t8460-1): **not in this round**, see the failed test above. On a stopped line it now tries only the nearest places for a waypoint.
    - **t8418** (T-8418, `--rules-ok a-2026-12-30-26`, item t8418-1, r-58f81ba2): Opus's last two points mended and read here; the game look on line 29 of Polska day 15922 is good.
    - **t8479** (T-8479, small, wasm/stations.rs, r-d37a8e77): Opus PASS, Fate done.
-2. **Round C** (at most four): t8470, t8481 and t4248c are ready, plus t6660 or t8468, whichever reports first. **Round D:** the other one, t8476. T-8486 goes before either when it comes.
+2. **Round C**, all ready: t8470, t8481, t4248c, t8468. **Round D:** t6660, t8476, t8484. T-8486 goes before either when it comes.
    - **t6660** (T-6660, `--rules-ok a-2026-12-30-4`, R122, item t6660-1): the second Opus look said FIX 1, 2 (newest t6660 file in review/: a single track from an end station past a joint is refused; the refusal text at a platform). With its Astra builder since 16:54. Then edit-work typical and big, trains per hour.
-   - **t8468** (T-8468, flat track over water, no changelog item): its Astra builder mends Opus's three points since 15:44, only drawing goes to 90 m, the check on laid track stays at 125 m. **Edit-work typical and big are for the landing:** the same work as master apart from flat and bridge choices.
+   - **t8468** (T-8468, r-35a88ffa, flat track over water, no changelog item): ready. Only drawing goes to 90 m, the check on laid track stays at 125 m; the last mends read here and good. For the landing: full run, edit-work typical and big (the same work as master apart from flat and bridge choices).
+   - **t8484** (T-8484 landing 1, r-c7866b66, weekend headways): Opus FIX 1 (a switch to train counts can use a stale stored weekend count), with its Astra builder since 17:19. For the landing: full run, edit-work, held saves by name, and tell the orchestrator how many lines and saves get other weekend rates or cars. Lands with `--left`, landings 2 to 4 follow.
 
 **App trees**
-- **t8472** (T-8472, Taiwan's regions, r-13f96d54, item t8472-1): done, the first review's three findings mended, land and water and zoom added on Anita's words, a real Taiwan start in the game. The orchestrator likes the pictures. The short Opus look at the new parts passed: ready, waits only for world data's word that China has ended. For whoever touches it next: a city name on a teal region (Nagoya) is hard to read. It changes pipeline/realauto.json and realauto.py: **lands only after world data says China has ended.** en.json and the language files clash with t8482.
-- **t8482** (T-8482 landing 1, the travel time map, the base map's buildings hidden): r-7e949075: Opus FIX 1 to 5 (artifacts/trainworld/review/t8482-T-8482-final-20261230165529759160-opus.md), all in the page code. With its Astra builder since 17:00, with a short touch run. Shares style-main.css and ui-panels.md with t8472. T-8483 waits for it. Lands with `--left`, more landings are planned.
-- **t8465** (T-8465, the phone line list, r-3ea25045, no changelog item): Opus FIX 1 (the status word of lines that don't run squeezes the name), with its Helium builder since 17:08. Then `finish` on its own at once.
+- A city name on a teal region (Nagoya) is hard to read on the region map: for whoever touches it next.
+- **t8482** (T-8482 landing 1, r-83d5c30d): ready, landing now with `--left`.
+- **t8484r** (T-8484 landing 2, app only, r-2b4467b7, red number at the track's limit): Opus FIX 1 (weekend rows borrow the weekday limit while their own is pending), with its Astra builder since 17:30. Then a read and alone with `--left`. Doesn't need landing 1.
+- **t8488** (T-8488, app only, Helium, r-bea79eff, the Metro offer for saves from before 0.6): Opus FIX 1, 2 (failed queries of every panel would ask again; the starting state), with its Helium builder since 17:46. Then a read, a rebase for ToolNotes.tsx, and alone after t8482.
 
 **More on the round after**
 - **t8470** (T-8470, real lines' kinds, sim, r-19a64520): Opus PASS (newest t8470 file in review/). Its three cities are fine (Tokyo refuses until T-8474, as expected): rebase and land it in this round.
