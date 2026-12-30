@@ -1272,18 +1272,19 @@ impl TrackApi {
         res
     }
 
-    /// The unbuilt automatic crossovers no other line needs at each Terminal end of line `l` where edit `d` changes which
-    /// platforms are picked. `own` is the line's crossovers. Asked before the edit is sketched: a line sent without a way has none.
+    /// The unbuilt automatic crossovers line `l` uses at each Terminal end where edit `d` changes which platforms are picked, other
+    /// lines' among them. `own` is the line's crossovers. Asked before the edit is sketched: a line sent without a way has none.
     pub(super) fn earlier_xos(&self, l: u32, d: &LineData, own: &[u32]) -> [Vec<u32>; 2] {
         let net = &self.w.net;
         let (now, was) = (d.circuit.runs(), net.line_runs(l));
         [0, 1].map(|r| {
             let (Some(now), Some(was)) = (now.get(r).and_then(|x| x.last()), was.get(r).and_then(|x| x.last())) else { return vec![] };
-            if now.node != was.node || now.keys() == was.keys() || net.station_upgrades(was.node) & crate::track::upgrades::TERMINAL == 0 {
+            if now.node != was.node || now.keys() == was.keys() || net.station_upgrades(was.node) & crate::track::upgrades::TERMINAL == 0
+                || !own.iter().any(|&x| self.is_blueprint_turnback(x))
+            {
                 return vec![];
             }
-            let free = self.turnbacks_unwanted(own, Some(l));
-            if free.is_empty() { free } else { self.end_xos(l, r).into_iter().filter(|x| free.contains(x)).collect() }
+            self.end_xos(l, r).into_iter().filter(|&x| self.is_blueprint_turnback(x)).collect()
         })
     }
 
@@ -1329,12 +1330,15 @@ impl TrackApi {
         let was = self.end_result(l, &ends, laid);
         let line = self.w.net.line_data(l)?;
         let first = self.unlay_to(laid, mark);
+        // (asked only now: at a Terminal many lines share it looks for ways for each of them)
+        let gone = self.turnbacks_unwanted(&earlier.concat(), Some(l));
+        if gone.is_empty() {
+            self.lay_back(laid, first, l, line);
+            return None;
+        }
         let own = laid.from.own.clone();
-        let gone = earlier.concat();
         for &xo in &gone {
-            if self.w.net.edge_ok(xo) {
-                self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
-            }
+            self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
         }
         // (the next piece laid takes a freed id, and is none of the line's own)
         laid.from.own.retain(|x| !gone.contains(x));
