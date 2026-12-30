@@ -424,14 +424,25 @@ impl TrackApi {
         })
     }
 
-    /// T-5140: other rail lines occupying each platform direction `[node, side, place, other_line]` for an exact line
-    /// (`line` and its hidden twins excluded). Includes both lines stopping at and lines passing through each platform track.
+    /// T-5140: the other rail lines on each platform direction, `[node, side, place, other_line]`: those that stop there,
+    /// turn back there or pass on its track. For an exact line at every station, for a normal one at those it stops at.
     pub fn line_platform_users(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         let Some(d) = net.line_data(line) else { return vec![] };
-        if !d.exact || d.bus.is_some() || d.ferry.is_some() {
+        if d.bus.is_some() || d.ferry.is_some() {
             return vec![];
         }
+        let stops: Option<Vec<u32>> = (!d.exact).then(|| {
+            let mut at: Vec<u32> = net.line_runs(line).iter().flatten().map(|s| s.node).collect();
+            at.sort_unstable();
+            at.dedup();
+            at
+        });
+        let asked = |n: u32| stops.as_ref().is_none_or(|at| at.binary_search(&n).is_ok());
+        let others = match &stops {
+            Some(at) => crate::track::passing::rail_lines_at_both_ways(net, at),
+            None => (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)).collect(),
+        };
         let mut seen: std::collections::HashSet<(u32, u8, u8, u32)> = Default::default();
         let mut out: Vec<f64> = vec![];
         let mut push = |s: u32, side: u8, place: u8, vis: u32| {
@@ -439,18 +450,23 @@ impl TrackApi {
                 out.extend([s as f64, side as f64, place as f64, vis as f64]);
             }
         };
-        for other in 0..net.line_count() as u32 {
-            if other == line || !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
-                continue;
-            }
-            let vis = other;
+        for other in others.into_iter().filter(|&l| l != line) {
             let path = net.line_path(other);
             if path.is_empty() {
                 continue;
             }
-            for (s, side, place) in crate::track::runs::runs_places(net.line_runs(other)) {
-                if side < 2 {
-                    push(s, side, place, vis);
+            for (s, side, place) in crate::track::runs::runs_places(net.line_runs(other)).into_iter().filter(|x| asked(x.0)) {
+                push(s, side, place, other);
+            }
+            for end in net.line_runs(other).iter().filter_map(|run| run.last()).filter(|s| s.side < 2 && asked(s.node)) {
+                // Trains leave each of them by the side they came in, but where the line's own way runs on past the station.
+                let [come, go] = self.end_runs(other, end.node);
+                let turns = come.last().zip(go.first()).is_none_or(|(&a, &b)| net.turns_back(a, b));
+                for p in (0..16u8).filter(|&p| end.lit >> p & 1 != 0) {
+                    push(end.node, end.side, p, other);
+                    if turns || end.place != Some(p) {
+                        push(end.node, 1 - end.side, p, other);
+                    }
                 }
             }
             let back = net.back_path(other);
@@ -460,31 +476,31 @@ impl TrackApi {
                 let key = path_key(pe);
                 let dir = path_dir(pe) as u8;
                 let (from, to) = net.path_nodes(pe);
-                if net.node_ok(to) && net.is_station(to) {
+                if asked(to) && net.node_ok(to) && net.is_station(to) {
                     if net.by_track(to) {
                         if let (Some(side), Some(tr)) = (net.arrive_side(pe), net.entry_track(pe)) {
                             if side < 2 {
                                 if let Some(place) = net.arrive_place(to, side, tr) {
-                                    push(to, side, place, vis);
+                                    push(to, side, place, other);
                                 }
                             }
                         }
                     } else if let Some(side) = net.arrive_side(pe) {
                         if side < 2 {
-                            push(to, side, NO_PLACE as u8, vis);
+                            push(to, side, NO_PLACE as u8, other);
                         }
                     }
                 }
-                if net.node_ok(from) && net.is_station(from) && net.by_track(from) {
+                if asked(from) && net.node_ok(from) && net.is_station(from) && net.by_track(from) {
                     if net.anchor_of(from).is_some_and(|a| a.0 == e) {
                         if dir < 2 && net.station_places(from).contains(&key) {
-                            push(from, dir, key, vis);
+                            push(from, dir, key, other);
                         }
                     } else if let (Some(leave), Some(tr)) = (net.leave_side(pe), net.entry_track(pe)) {
                         let side = 1 - leave;
                         if side < 2 {
                             if let Some(place) = net.arrive_place(from, side, tr) {
-                                push(from, side, place, vis);
+                                push(from, side, place, other);
                             }
                         }
                     }
@@ -606,7 +622,7 @@ impl TrackApi {
             let at = if r == 0 { row + 1 } else { d.stops.len() - row - 1 };
             d.stops.insert(at, station);
             let from = self.w.net.edit_from(id);
-            let view = from.see_stops(&self.w.net, &Runs::default(), &d.stops, &d.circuit);
+            let view = from.see_stops(&self.w.net, &Runs::default(), &d.stops, &d.circuit, d.pick);
             d.circuit.set_runs(&self.w.net, autofill(&self.w.net, &was, &d.stops, d.one_way, PathHint::Search(view)));
         }
         let allow_dup = d.exact;
@@ -1001,8 +1017,8 @@ pub(super) fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData
 }
 
 /// Loop offers must pass the same checks as a stop click (R36).
-pub(super) fn route_existing<'v>(net: &Network, id: u32, d: &LineData, allow_dup: bool, view: impl Into<LineView<'v>>) -> Option<LineData> {
-    route_on_track(net, id, d, view.into(), false, None).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
+pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bool, view: LineView) -> Option<LineData> {
+    route_on_track(net, id, d, view, false, None).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
 }
 
 /// T-5729 / T-5667 / T-6026: moving a balloon's first stop (its turning end) unsets its loop kind (`apply_runs`
@@ -1212,8 +1228,8 @@ impl TrackApi {
 
     /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network: its cycle on
     /// existing track, else the line with no path, for `lay_line`. Never refuses and never commits.
-    pub(super) fn plan_removal_ops<'v>(&self, id: u32, d: LineData, view: impl Into<LineView<'v>>) -> Vec<Op> {
-        let mut ld = route_on_track(&self.w.net, id, &d, view.into(), false, None).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
+    pub(super) fn plan_removal_ops(&self, id: u32, d: LineData, view: LineView) -> Vec<Op> {
+        let mut ld = route_on_track(&self.w.net, id, &d, view, false, None).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
         ld.end_at_turns(&self.w.net);
         vec![Op::Line { id, data: Some(ld) }]
     }
@@ -1221,7 +1237,8 @@ impl TrackApi {
     /// `plan_removal_ops` for line `l`, which loses a stop as its station goes: an end that gives it takes free platforms
     /// that have a way in and out, for no crossovers are laid. Left sketched in `sketched`, for the next line to count.
     pub(super) fn plan_lost_stop(&mut self, l: u32, d: LineData, from: crate::track::net::EditFrom, view: crate::track::net::View, sketched: &mut Vec<Sketch>) -> Vec<Op> {
-        let mut ops = self.plan_removal_ops(l, d, view);
+        let pick = d.pick;
+        let mut ops = self.plan_removal_ops(l, d, view.with_pick(pick));
         let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return ops };
         let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };
         self.pick_free_platforms(l, None, &mut laid);
@@ -1528,7 +1545,7 @@ impl TrackApi {
             return Err(PlatReach::NoRoute);
         }
         let all_nodes: Vec<u32> = d.circuit.runs()[0].iter().chain(&d.circuit.runs()[1]).map(|s| s.node).collect();
-        if self.train_kept_off(&all_nodes, station) {
+        if self.train_kept_off(&all_nodes, station, d.pick) {
             return Err(PlatReach::Tram);
         }
         let balloon = d.balloon();

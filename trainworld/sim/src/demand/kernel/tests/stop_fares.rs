@@ -340,7 +340,7 @@ fn every_reader_charges_every_pair_the_same() {
                     let (weighed, booked) = (sk.cost(a, b) - time, booked.iter().sum::<f32>());
                     assert!((weighed - shown).abs() < 0.002 && (booked - shown).abs() < 0.002, "{at}: weighed {weighed}, booked {booked}, shown {shown}");
                 }
-                let fans = FanCosts::new(&g, &p, &sk, &[false, false, false, true], &Places::all(12), |_| true).expect("fans");
+                let fans = FanCosts::new(&g, &p, &sk, &net.line_kind, &Places::all(12), |_| true).expect("fans");
                 for (ij, &(from, to)) in fans.ride.iter().enumerate().filter(|(_, r)| r.0 != NONE) {
                     let ends = [from, to].map(|r| g.rn_station[r as usize] as usize);
                     let distance = (from..to).map(|r| g.rn_fare[r as usize]).sum::<f32>();

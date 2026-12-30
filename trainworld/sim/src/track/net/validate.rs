@@ -805,7 +805,10 @@ impl Network {
             return Ok(stops.to_vec());
         }
         let [fwd, ret] = [0, 1].map(|r| crate::track::runs::way_rows(runs, stops, r));
-        let tram = self.stops_tram(stops) || self.stops_tram(&fwd.nodes) || !once && self.stops_tram(&ret.nodes);
+        let pick = self.line_pick[l as usize];
+        let tram = self.run_type([stops, &[]], pick) == TrainType::Tram
+            || self.run_type([&fwd.nodes, &[]], pick) == TrainType::Tram
+            || !once && self.run_type([&ret.nodes, &[]], pick) == TrainType::Tram;
         let own = super::cycle::stop_nodes_of(runs, once);
         let stands = both_stands(runs, once);
         let e = self.shunt_m(&own);

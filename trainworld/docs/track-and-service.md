@@ -1969,7 +1969,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Where a line turns back, every platform on the side its trains arrive by has a button, whichever way its track runs
   (`TurnEnd`): at a Terminal a click adds the platform or takes it off, elsewhere it moves the stop (R93, R67). The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
+  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at, turning back at or passing through each platform direction, for a normal line at its own stops only.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
@@ -2849,7 +2849,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   schedules and removing constructed track or stations (T-1649: the undo puts back what was
   removed, free, charging only trains it needs). Any edit that charges for something built is final
   (`EditMode::charged`), as is removing a constructed bus route (no track to put back): they clear the undo
-  history, so undo never builds anything for free.
+  history, so undo never builds anything for free. The exception is a crossover the game built for an edit, as Edit stops
+  closed (T-8352, `EditHistory::Built`, `world/again.rs`): undoing the edit that needed it takes it back and gives its price
+  back, and redo builds and pays for it again, refused if the cash is short. One an earlier edit needs stays built. Trains stay bought.
 - **Trains** (T-028): a 20 m car costs US$2.5M, a high-speed car US$3.75M (T-817), a tram car US$2M, a monorail
   car US$3M, a rubber-tired metro car US$2.5M, a maglev car US$10M. The network owns cars of
   each kind apart, and spares of one kind never serve another: a line switched to high-speed
@@ -3071,7 +3073,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   start and every-country keys plus the city's own under its country's key), so a trip between cities
   pays and is weighed as one between countries: the base at the mean of the first and last stops'
   multiples (`base_pair`, `lineBaseScale`), each stretch at the mean of its two stops' multiples
-  (`meanScale`, `scalesOf`, `set_fare_mul`), and a stop outside every city zone takes its nearest
+  (`meanScale`, `scalesOf`, `FareIn.mul`), and a stop outside every city zone takes its nearest
   city's (`stationFareCity`). Zone prices are charged times the population's own rate multiple, as a country's.
   Both lists are kept whichever is in use (switching changes no stored number), and demand sees only the
   one in use (`demandFares`). The multiples read against the reference country's default fares then,
@@ -3092,19 +3094,19 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   The curve's fares are kept to a hundredth of a cent, so a fare typed where the scale is not 1
   reads back as typed. A trip that changes lines pays it once on its whole length, and costs the same
   in both directions (T-6525): **riders weigh the exact fare income charges** — the base at the mean of
-  the first and last stops' multiples (`set_base_at`, `base_pair`, `lineBaseScale`), and each stretch at
-  the mean of its two stops' multiples (`meanScale`, `scalesOf`, `set_fare_mul`; a stop outside every
+  the first and last stops' multiples (`FareIn.base_at`, `base_pair`, `lineBaseScale`), and each stretch at
+  the mean of its two stops' multiples (`meanScale`, `scalesOf`, `FareIn.mul`; a stop outside every
   city zone takes its nearest city's, `stationFareCity`). Each population's `fare_extra` and `base_extra`
   come back in dollars charged directly (`DemandNetwork` per-station `fareS` and `baseS`, `setUpPops`; no
   `sumAll` conversion); the transfer fare stays at the rider's own multiple in choice and income. On the
-  regional market, `set_fare_weight` and `fareFactors` scale charged dollars to each origin country's
+  regional market, `FareIn.weight` and `fareFactors` scale charged dollars to each origin country's
   value of time without multiplying by its fare scale. The region split (`regionRules.ts`) still divides
   a line's base fares by each boarding stop's multiple (the line's total is unaffected). In
   demand, route search charges the first stretch as a base and a rate per km on each ride
-  (`set_fares`; T-3739: a first stretch shorter than 10 km charges no more a km than the curve's average
+  (`set_fare_inputs`; T-3739: a first stretch shorter than 10 km charges no more a km than the curve's average
   over its first 10 km, `firstStretch`, so a step 0.1 km out does not price every long ride at the step's
   slope; what riders pay is still the curve, the pair's extra making up the difference), and each station pair's cost adds what the rest of the curve adds at the expected
-  km of its strategy (the riders' split over lines by their departures; `set_fare_curve`,
+  km of its strategy (the riders' split over lines by their departures; `FareIn.curve`,
   `kernel::trip_km`). The assignment puts that extra, the trips times the curve's extra at their
   pair's km, on the stretches they ride, each by its km, split as they split (`Loads::rn_fare_x`,
   each population's `fare_extra`, T-1516); the trip explorer shows each route's extra on its rides
@@ -3123,7 +3125,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   refused when the line's base fare in its country or city times it is over `FARE_MAX` US$1,000; old saves keep theirs;
   only lines set off 1, saved in the header; an older save has none), set in the line's panel, times the line's
   kind's multiple in `lineFareMul`, so it rides the same path everywhere, and it scales the base too [T-3578]: a
-  trip pays the base times the largest own multiple among its lines (`set_base_mul`, `Graph::rn_base_mul`, taken per
+  trip pays the base times the largest own multiple among its lines (`FareIn.base_mul`, `Graph::rn_base_mul`, taken per
   station pair by `trip_base_mul` into the route cost; in income the base pool takes it, `base_extra` and
   `baseTrips`, demand-runtime.md "Fare calculation").
   A deleted line's is kept in hand, not saved, until an undo brings the line
@@ -3170,7 +3172,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   ([ui-panels.md](ui-panels.md#advanced-fares), notes/T-3740.md). An area's name, its next id and an area no station
   is in reach no demand input, so naming or making one recalculates no trips.
   Demand takes it as each route node's
-  multiplier (`set_fare_mul`, `Graph::rn_fare_mul`): ride edges charge their rate times it, a
+  multiplier (`FareIn.mul`, `Graph::rn_fare_mul`): ride edges charge their rate times it, a
   station pair's curve extra is times the strategy's expected high-speed-weighted km over its km,
   and the assignment spreads the extra over each km times its multiplier; the market's income
   groups weigh the same fares (`IntercityApi::fare_col`). Fare income takes the rate times it on
@@ -3202,7 +3204,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   part by the region of each boarding stop and the per-km part by passenger-km, each stretch
   between two stops half to each stop's region (a bus route by its own points, about 200 m at a time to the region there); running cost by route km, split the same way.
   A paid edit's construction goes to regions by the cost of the track it newly built in each
-  (track midpoint's region; with no track, its new stations' regions, evenly; with neither, a station
+  (track midpoint's region; built track cut in two, as by a crossover, lays nothing, T-8415; with no track, its new stations' regions, evenly; with neither, a station
   building's by the region of its outline's middle, T-2218); its new trains by the
   route km of the line the edit names, else as its construction. The main thread works out these
   shares (it has the zone boundaries) and sends them; a charge waits under "" until its shares

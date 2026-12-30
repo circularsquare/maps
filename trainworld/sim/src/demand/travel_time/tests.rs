@@ -5,8 +5,8 @@ use crate::demand::{api::FARE_MIN_PER_USD, intercity::travel_walkable, network::
 const XY: [f32; 4] = [0., 0., 12000., 0.];
 const TIMES: [f32; 12] = [120., 0., 120., 0., 120., 0., 0., 120., 0., 120., 0., 120.];
 
-fn prices(transfer: f32) -> TravelFares {
-    TravelFares { weight: FARE_MIN_PER_USD, base: 10., transfer, limit: vec![100., 1.], ..TravelFares::default() }
+fn prices(km: &[f32], transfer: f32) -> FareIn {
+    FareIn { weight: FARE_MIN_PER_USD, base: 10., km: km.to_vec(), transfer: Some(transfer), limit: vec![100., 1.], ..FareIn::default() }
 }
 
 fn city() -> DemandApi {
@@ -30,7 +30,7 @@ fn one_way() -> NetIn {
 }
 
 fn one_way_times(api: &DemandApi, entries: &[f64]) -> Vec<f32> {
-    api.travel_stations(entries, &XY, &[2], &[0, 1], &TIMES, &[12.; 3], &[4.], one_way(), &[12., 0., 0., 12.], prices(0.))
+    api.travel_stations(entries, &XY, &[2], &[0, 1], &TIMES, &[12.; 3], &[4.], one_way(), prices(&[12., 0., 0., 12.], 0.))
 }
 
 // docs/ui-demand-views.md "Travel time to here"
@@ -64,7 +64,7 @@ fn travel_time_transfer_fare_changes_the_route_only() {
     let xy = [0., 0., 6000., 0., 12000., 0.];
     let times = [TIMES, TIMES, TIMES.map(|v| v * 10.)].concat();
     let run = |fare| api.travel_stations(&[2., 0.], &xy, &[2; 3], &[0, 1, 1, 2, 0, 2], &times,
-        &[12.; 9], &[4.; 3], NetIn::default(), &[0.; 12], prices(fare))[0];
+        &[12.; 9], &[4.; 3], NetIn::default(), prices(&[0.; 12], fare))[0];
     assert_eq!(run(0.), 2. * (2.5 + 2.));
     assert_eq!(run(10.), 2.5 + 20.);
 }
@@ -166,8 +166,8 @@ fn travel_time_mismatch_answers_empty() {
     assert!(api.travel_cells(&[4], &[], Some(2), 0., 0., &[]).is_empty());
     assert!(one_way_times(&api, &[2., 0.]).is_empty());
     assert!(one_way_times(&api, &[1., f64::INFINITY]).is_empty());
-    assert!(api.travel_stations(&[0., 1.], &[], &[], &[], &[], &[], &[], NetIn::default(), &[], prices(0.)).is_empty());
-    assert!(api.travel_stations(&[0., 1.], &XY, &[2], &[0, 1], &TIMES, &[12.; 3], &[4.], one_way(), &[], prices(0.)).is_empty());
+    assert!(api.travel_stations(&[0., 1.], &[], &[], &[], &[], &[], &[], NetIn::default(), prices(&[], 0.)).is_empty());
+    assert!(api.travel_stations(&[0., 1.], &XY, &[2], &[0, 1], &TIMES, &[12.; 3], &[4.], one_way(), prices(&[], 0.)).is_empty());
 }
 
 // docs/ui-demand-views.md "Travel time to here"
@@ -180,7 +180,7 @@ fn travel_time_snapshot_indices_bridge_different_merges() {
     api.set_network(&xy, &[2], &[1, 2], &TIMES, &[12.; 3], &[4.], NetIn::default()).unwrap();
     assert_eq!(api.station_map(), [0, 0, 1]);
     let net = NetIn { apart: vec![0, 1], ..NetIn::default() };
-    let t = api.travel_stations(&[2., 0.], &xy, &[2], &[1, 2], &TIMES, &[12.; 3], &[4.], net, &[0.; 4], prices(0.));
+    let t = api.travel_stations(&[2., 0.], &xy, &[2], &[1, 2], &TIMES, &[12.; 3], &[4.], net, prices(&[0.; 4], 0.));
     assert_eq!(t, [f32::INFINITY, 4.5, f32::INFINITY]);
     assert_eq!(api.travel_cells(&[0], &t, None, 12000., 0., &[0]), [4.5]);
 }

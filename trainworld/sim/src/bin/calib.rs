@@ -27,7 +27,7 @@
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use trainworld_sim::demand::api::{DemandApi, NetIn};
+use trainworld_sim::demand::api::{DemandApi, FareIn, NetIn};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{RealNet, PERIODS};
@@ -124,9 +124,10 @@ fn main() {
         Some((a.parse().unwrap(), k.parse().unwrap()))
     };
     if let Some((base, km)) = fares {
-        api.set_fares(base, km, &hop_km).unwrap();
+        let input = FareIn { weight: api.params_mut().fare_w, ..FareIn::linear(base, km, &hop_km) };
+        api.set_fare_inputs(input.clone()).unwrap();
         if let Some(e) = ev.as_mut() {
-            e.set_fares(base, km, &hop_km).unwrap();
+            e.set_fare_inputs(input).unwrap();
         }
     }
     let t_net = now_ms() - t1;

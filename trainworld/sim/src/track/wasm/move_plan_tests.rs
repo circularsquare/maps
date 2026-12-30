@@ -253,11 +253,11 @@ fn waiting_branch_drawing() {
     assert_eq!(a.move_node(joint, 0.0, 200.0), 0, "{}", a.issues());
     assert_eq!(a.line_polylines_of(&[running]), live);
     let hover = a.click_path(line, west);
-    assert!(hover[4 + hover[3] as usize] > 0.0, "{hover:?}");
+    assert!(hover[3] > 0.0, "{hover:?}");
     assert_eq!(a.toggle_stop(line, west), 0, "{}", a.issues());
     let (frames, rows, _) = waiting_move_rows(&mut a);
     assert!(rows[0] > 0.0);
-    assert_eq!(&hover[4 + hover[3] as usize..], rows.as_slice());
+    assert_eq!(&hover[3..], rows.as_slice());
     assert_eq!(a.discard_move_plan(), 0, "{}", a.issues());
     assert!(a.move_plan_rows().is_empty());
     assert_eq!(a.undo(), 0);
@@ -350,12 +350,12 @@ fn waiting_line_beside_move(joined: bool, built: bool) {
     assert!(!a.w.net.line_path(line).is_empty());
     assert!(a.w.net.line_path(line).iter().all(|&p| path_edge(p) == beside));
     let hover = a.click_path(line, mid);
-    assert!(hover[4 + hover[3] as usize] > 0.0, "{hover:?}");
+    assert!(hover[3] > 0.0, "{hover:?}");
     assert_eq!(a.toggle_stop(line, mid), 0, "{}", a.issues());
     let (frames, rows, _) = waiting_move_rows(&mut a);
     assert_ne!(bits(frames[&mid].clone()), old_box);
     assert!(rows[0] > 0.0);
-    assert_eq!(&hover[4 + hover[3] as usize..], rows.as_slice());
+    assert_eq!(&hover[3..], rows.as_slice());
     assert_ne!(a.line_polylines_of(&[line]), rows);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_constructed_points(&a, line, &rows);

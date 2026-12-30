@@ -357,6 +357,111 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
         assert!(game.line_crossovers(l).iter().all(|&xo| automatic(game, xo)));
         assert!(game.runs_join(l) && !game.line_broken(l));
     }
+    undo_takes_back_the_crossover_built_for_its_edit();
+}
+
+/// T-8352, docs/track-and-service.md "Blueprint, trains and running costs": a crossover the game builds for a stop edit goes with
+/// it on undo and its price comes back; one an earlier edit still needs stays built and paid.
+fn undo_takes_back_the_crossover_built_for_its_edit() {
+    // a constructed double line with stations at `xs`, and a line over the first, the third and the last
+    let scene = || {
+        let mut a = api_rich();
+        let mut ends = free_at(0.0, 0.0, 0);
+        ends.extend(free_at(9000.0, 0.0, 0));
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let mut at = vec![];
+        for (name, x) in [("A", 300.0), ("D", 2500.0), ("B", 5000.0), ("C", 8500.0)] {
+            assert_eq!(a.add_station_as(3, edge_under(&a, x, 0.0), x, 0.0, 200, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+            at.push(a.last_stations()[0]);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[at[0], at[2], at[3]], 4, 2, 1, 0, 0, "Line".into()), 0, "{}", a.issues());
+        a.finalize_line_crossovers(l);
+        (a, l, at)
+    };
+    let state = |a: &TrackApi| (a.save(), a.cash());
+    let same = |a: &TrackApi, was: &(Vec<u8>, f64), what: &str| {
+        assert!((a.cash() - was.1).abs() < 1e-6, "{what}: cash {} for {}", a.cash(), was.1);
+        assert!(a.save() == was.0, "{what}: the save");
+    };
+    let built = |a: &TrackApi, l: u32| a.line_crossovers(l).into_iter().filter(|&x| a.w.net.edge_built[x as usize]).count();
+    // undone and made again three times over
+    let there_and_back = |a: &mut TrackApi, start: &(Vec<u8>, f64), done: &(Vec<u8>, f64), what: &str| {
+        for _ in 0..3 {
+            assert_eq!(a.undo(), 0, "{what}: {}", a.issues());
+            same(a, start, what);
+            assert_eq!(a.redo(), 0, "{what}: {}", a.issues());
+            same(a, done, what);
+        }
+    };
+
+    // the end stop taken off: the crossover goes with the undo and its price comes back
+    let (mut a, l, at) = scene();
+    let (short, shorter) = ([at[0], at[2]], [at[0], at[1], at[2]]);
+    let before = state(&a);
+    assert_eq!(a.add_route(&[free_at(0.0, 3000.0, 0), free_at(2000.0, 3000.0, 0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let start = state(&a);
+    assert_eq!(a.set_stops(l, &short), 0, "{}", a.issues());
+    let was = built(&a, l);
+    let fin = a.finalize_line_crossovers(l);
+    assert!(fin[0] == 1.0 && fin[1] > 1.0 && built(&a, l) == was + 1, "{fin:?}");
+    assert!((start.1 - a.cash() - fin[1]).abs() < 1e-6);
+    let done = state(&a);
+    there_and_back(&mut a, &start, &done, "one edit");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!((a.last_charge() + fin[1]).abs() < 1e-6, "the price paid back is the step's charge, {}", a.last_charge());
+    // a redo the cash is short for changes nothing
+    a.set_cash(fin[1] / 2.0);
+    let poor = state(&a);
+    assert_eq!(a.redo(), 1);
+    assert!(a.issue_kinds().starts_with("Money"), "{}", a.issue_kinds());
+    same(&a, &poor, "a refused redo");
+    a.set_cash(start.1);
+    assert_eq!(a.redo(), 0, "a refused redo can be made later: {}", a.issues());
+    same(&a, &done, "the redo after a refused one");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.can_redo() && a.can_undo());
+    assert_eq!(a.undo(), 0, "an edit from before still undoes");
+    same(&a, &before, "the edit before");
+
+    // two stop edits: only the first needs the crossover, so the undo of the second leaves it built and paid
+    let (mut a, l, _) = scene();
+    let start = state(&a);
+    assert_eq!(a.set_stops(l, &short), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(l, &shorter), 0, "{}", a.issues());
+    a.finalize_line_crossovers(l);
+    let done = state(&a);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!((a.cash() - done.1).abs() < 1e-6 && built(&a, l) == was + 1 && !a.line_broken(l));
+    let first = state(&a);
+    there_and_back(&mut a, &start, &first, "the first of two");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+
+    // the second undone before the crossover is built: its redo keeps it built and paid
+    assert_eq!(a.set_stops(l, &short), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(l, &shorter), 0, "{}", a.issues());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.finalize_line_crossovers(l)[0], 1.0, "{}", a.issues());
+    let first = state(&a);
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert!((a.cash() - done.1).abs() < 1e-6 && built(&a, l) == was + 1 && !a.line_broken(l), "built between the undo and the redo");
+    let done = state(&a);
+    there_and_back(&mut a, &first, &done, "the second");
+    assert_eq!((a.undo(), a.undo()), (0, 0));
+    same(&a, &start, "and all of it undone");
+
+    // a terminal's crossovers, of which some share a junction
+    let (mut a, l, at) = scene();
+    assert_eq!(a.set_station_upgrade(&[at[2]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let start = state(&a);
+    assert_eq!(a.set_stops(l, &short), 0, "{}", a.issues());
+    let new: Vec<u32> = a.line_crossovers(l).into_iter().filter(|&x| a.is_blueprint_turnback(x)).collect();
+    let ends = |x: u32| { let mut v = [a.w.net.edge_a[x as usize], a.w.net.edge_b[x as usize]]; v.sort_unstable(); v };
+    assert!(new.len() == 2 && ends(new[0]) == ends(new[1]), "{new:?}");
+    a.finalize_line_crossovers(l);
+    let done = state(&a);
+    there_and_back(&mut a, &start, &done, "a terminal");
 }
 
 #[test]

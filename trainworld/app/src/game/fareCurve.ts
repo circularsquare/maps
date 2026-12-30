@@ -4,8 +4,8 @@
 // never below the base and a longer trip never costs less.
 //
 // `base` and `perKm` are the first stretch as a line (the fare at 0 km and its slope). Demand's
-// route search uses the average slope during stop discounts and the first stretch otherwise (`set_fares`), the sim adds the rest of the curve on each
-// trip's expected length (`set_fare_curve`, `curveKnots`) and reports that extra on the lines the
+// route search uses the average slope during stop discounts and the first stretch otherwise (`set_fare_inputs`), the sim adds the rest of the curve on each
+// trip's expected length (`FareIn.curve`, `curveKnots`) and reports that extra on the lines the
 // trips ride, by km (T-1516); fare income is `faresFor` plus that extra (game/money.ts), so demand and income
 // charge the same trips the same fares. A new game starts at `START_NODES`; an older save's straight
 // line becomes nodes on it at 0, 20 and 100 km.
@@ -321,7 +321,7 @@ export function isStraight(f: Fares): boolean {
   return f.nodes.every(([k, v]) => Math.abs(v - (f.base + f.perKm * k)) < 1e-6);
 }
 
-/** The knots the sim takes (`set_fare_curve`): km and US$ in pairs, none for a straight line. */
+/** The knots the sim takes (`FareIn.curve`): km and US$ in pairs, none for a straight line. */
 export function curveKnots(f: { base: number; perKm: number; nodes?: FareNode[] }): Float32Array {
   const full = faresOf(f, f);
   return isStraight(full) ? new Float32Array(0) : new Float32Array(full.nodes.flat());

@@ -88,9 +88,10 @@ impl DemandApi {
         // the strategies are shared with the other populations on the same service (T-119)
         let (mo, l, od_sub) = with_skims(g, p, &self.want, |sk| {
             // the access stations, and the ports while any line is a ferry
-            let pl = self.places(g, &self.ferry);
+            let ferry = self.ferry_lines();
+            let pl = self.places(g, ferry);
             // T-3892: the ferry fans' costs, only while any line is a ferry
-            let fans = if self.ferry.is_empty() { None } else { CommuteFans::new(g, p, sk, &self.ferry, &pl, |x| sk.slot[x] != u32::MAX) };
+            let fans = if ferry.is_empty() { None } else { CommuteFans::new(g, p, sk, ferry, &pl, |x| sk.slot[x] != u32::MAX) };
             let mut mo = mode_choice(&self.z, &self.gr, sz, sk, &pl, p, &self.nr, self.part, fans.as_ref());
             // the trips home: the same station pairs reversed
             let s = pl.len();
@@ -142,8 +143,12 @@ impl DemandApi {
         (mo.rail, mo.rail_walk, l, mo.pairs, sub, mo.sense, mo.len)
     }
 
-    /// The stations the population's trips start and end at (`od_st`), with every port of its `ferry` lines.
-    pub(crate) fn places(&self, g: &Graph, ferry: &[bool]) -> Places<'_> {
+    pub(crate) fn ferry_lines(&self) -> &[LineKind] {
+        let kind = &self.svc().kind;
+        if kind.contains(&LineKind::Ferry) { kind } else { &[] }
+    }
+
+    pub(crate) fn places(&self, g: &Graph, ferry: &[LineKind]) -> Places<'_> {
         if ferry.is_empty() {
             Places { st: self.od_st.as_slice().into(), at: self.od_at.as_slice().into() }
         } else {

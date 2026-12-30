@@ -61,8 +61,10 @@ export interface CircleItem {
   place: number;
 }
 
+/** Whether a station's circles show at this zoom. Further out a lone exact one does too, and a pair where a normal line turns back. */
 export function platsFit(plats: readonly CirclePlat[], exact: boolean, zoom: number): boolean {
-  return plats.length <= (exact ? 1 : 2) || zoom >= (exact ? EXACT_PLAT_BUTTON_ZOOM : PLAT_BUTTON_ZOOM);
+  const few = exact ? 1 : plats.some((p) => p.turn !== undefined) ? 2 : 0;
+  return plats.length <= few || zoom >= (exact ? EXACT_PLAT_BUTTON_ZOOM : PLAT_BUTTON_ZOOM);
 }
 
 export function stationCircles(

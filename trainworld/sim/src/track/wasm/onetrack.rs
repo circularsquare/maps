@@ -273,7 +273,7 @@ impl TrackApi {
                     }
                 }
             });
-            let view = crate::track::net::View::of_built(running);
+            let view = crate::track::net::View::of_built(running).with_pick(d.pick);
             let mut planned = self.plan_removal_ops(l, d.clone(), view);
             // If an Auto stop at `node` made the line unroutable or fail `check_route_with` (e.g. `OneTrackStop`
             // after removing its only serving platform), drop it and re-plan.

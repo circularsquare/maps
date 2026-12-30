@@ -1384,7 +1384,12 @@ fn assert_a_circle_lists_only_where_its_trains_stop() {
         l
     };
     let (ring, other) = (add(&[st_a, st_b, st_c, st_a], "Ring"), add(&[st_b, st_c], "Other"));
+    // a normal line asks about its own stops alone, and gets there what an exact one gets
+    let users = |a: &TrackApi| a.line_platform_users(other).chunks(4).map(|u| [u[0], u[1], u[2], u[3]].map(|x| x as u32)).collect::<std::collections::BTreeSet<_>>();
+    let normal = users(&a);
     assert_eq!(a.set_line_exact(other, true), 0, "{}", a.issues());
+    let at_stops = users(&a).into_iter().filter(|u| u[0] == st_b || u[0] == st_c).collect();
+    assert!(normal == at_stops && [st_b, st_c].iter().all(|n| normal.iter().any(|u| u[0] == *n)), "{normal:?} {at_stops:?}");
 
     let at_first = |plats: &[(u32, u8, u8)]| plats.iter().filter(|p| p.0 == st_a).map(|p| (p.1, p.2)).collect::<Plats>();
     let arrivals = |a: &TrackApi| a.w.net.line_runs(ring).iter().filter_map(|run| run.last()).map(|s| (s.node, s.side, s.place.unwrap())).collect::<Vec<_>>();

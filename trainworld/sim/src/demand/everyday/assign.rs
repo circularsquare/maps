@@ -326,7 +326,7 @@ fn stop_fares_on_fans_sailings() {
             curve: vec![0., 2., 1., 3., 2., 3., 3., 5.], zones, ..Default::default() }.put(&mut g, &p);
         set_crowding(&mut g, &[1.; 6]);
         let sk = skims(&g, &p);
-        let fans = CommuteFans::new(&g, &p, &sk, &[true], &pl, |_| true).expect("fans");
+        let fans = CommuteFans::new(&g, &p, &sk, &net.line_kind, &pl, |_| true).expect("fans");
         let fc = &fans.fc;
         let mut rides = vec![[0.; 3]; fc.np() * fc.np()];
         rides[2] = [1.; 3];

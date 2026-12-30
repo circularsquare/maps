@@ -100,13 +100,20 @@ pub enum PastStep {
 /// They come in two lists so an edit can lend the ones it is laying beside the line's own.
 #[derive(Clone, Copy)]
 pub struct LineView<'a> {
+    pub pick: TrainType,
     pub view: View,
     pub own: [&'a [u32]; 2],
 }
 
+impl View {
+    pub(in crate::track) fn with_pick(self, pick: TrainType) -> LineView<'static> {
+        LineView { view: self, pick, own: [&[], &[]] }
+    }
+}
+
 impl From<View> for LineView<'_> {
     fn from(view: View) -> Self {
-        LineView { view, own: [&[], &[]] }
+        view.with_pick(TrainType::Train)
     }
 }
 
@@ -132,12 +139,12 @@ impl EditFrom {
     /// something not built yet or no one joined part of the built track holds all its stops and waypoints, which leaves
     /// no built way to look for.
     pub fn see(&self, net: &Network, d: &LineData) -> LineView<'_> {
-        self.see_stops(net, d.circuit.runs(), &d.stops, &d.circuit)
+        self.see_stops(net, d.circuit.runs(), &d.stops, &d.circuit, d.pick)
     }
 
     /// `see` for the parts of a line the player sets, the waypoints from `vias`; `stops` counts where `runs` names none yet.
-    pub fn see_stops(&self, net: &Network, runs: &Runs, stops: &[u32], vias: &Circuit) -> LineView<'_> {
-        LineView { view: View::of_built(self.running && net.picks_built(runs, stops, vias, &self.own)), own: [&self.own, &[]] }
+    pub fn see_stops(&self, net: &Network, runs: &Runs, stops: &[u32], vias: &Circuit, pick: TrainType) -> LineView<'_> {
+        LineView { pick, view: View::of_built(self.running && net.picks_built(runs, stops, vias, &self.own)), own: [&self.own, &[]] }
     }
 }
 
@@ -167,7 +174,7 @@ impl CycleInput {
 
     /// Line `id` running `d`: each run's stops as its runs name them. Bus and ferry lines have no cycle.
     pub fn of<'v>(net: &Network, id: u32, d: &LineData, view: impl Into<LineView<'v>>) -> Option<CycleInput> {
-        let LineView { view, own } = view.into();
+        let LineView { view, own, .. } = view.into();
         if d.bus.is_some() || d.ferry.is_some() || d.circuit.runs()[0].len() < 2 {
             return None;
         }
@@ -203,7 +210,9 @@ impl CycleInput {
         };
         let runs = [r0, r1];
         let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], &d.circuit, r));
-        let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
+        let tram = net.run_type([&runs[0], &[]], d.pick) == TrainType::Tram
+            || net.run_type([&runs[1], &[]], d.pick) == TrainType::Tram
+            || net.path_tram(&d.path);
         let exact = [d.circuit.runs()[0].clone(), ex1];
         // (an edit not laid yet can still list in `d.stops` those it had before)
         let stops = d.stations(&exact);
@@ -229,7 +238,7 @@ impl CycleInput {
         if !d.circuit.runs()[0].is_empty() || d.stops.len() < 2 {
             return Self::of(net, id, d, view);
         }
-        let view = view.into();
+        let view = LineView { pick: d.pick, ..view.into() };
         let mut d = d.clone();
         d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
         Self::of(net, id, &d, view)
@@ -477,7 +486,7 @@ impl CycleRuns<'_> {
     }
 
     fn line_view(&self) -> LineView<'_> {
-        LineView { view: self.view, own: self.own }
+        LineView { view: self.view, own: self.own, pick: TrainType::Train }
     }
 
     fn is_loop(&self) -> bool {
@@ -1513,16 +1522,19 @@ impl Network {
     /// pass `[r0, r1]`, closed orders pass `[stops, &[]]` (`LapMode::Circle` first when closing/keeping a circle, else
     /// `Either`).
     pub fn plain_cycle<'v>(&self, runs: [&[u32]; 2], line: Option<u32>, vias: Option<&Circuit>, view: impl Into<LineView<'v>>) -> Option<Cycle> {
-        let LineView { view, own } = view.into();
+        let LineView { view, own, pick } = view.into();
         if runs[0].len() < 2 { return None; }
         let closed = stops_closed(runs[0]);
         let one_way = closed && runs[1].is_empty();
         if !one_way && runs[1].len() < 2 { return None; }
         let line = line.filter(|&l| self.line_ok(l));
         let (v0, v1) = (self.cycle_vias(runs[0], vias, 0), if one_way { vec![] } else { self.cycle_vias(runs[1], vias, 1) });
-        let tram = self.stops_tram(runs[0]) || self.stops_tram(runs[1]);
+        let live_pick = line.map(|l| self.line_pick[l as usize]);
+        let pick = live_pick.unwrap_or(pick);
+        let tram = self.run_type([runs[0], &[]], pick) == TrainType::Tram
+            || self.run_type([runs[1], &[]], pick) == TrainType::Tram;
         let turn_s = line.map_or_else(|| self.train_stands(runs, TrainType::Train), |l| self.stands_on(l, runs)).into();
-        let motion = self.run_type(runs, line.map_or(TrainType::Train, |l| self.line_pick[l as usize])).spec().motion();
+        let motion = self.run_type(runs, live_pick.unwrap_or(TrainType::Train)).spec().motion();
         let prefer_circle = closed && line.is_some_and(|l| !stops_closed(self.line_stops(l)) || self.line_kind[l as usize] == LoopKind::Circle);
         let try_lap = |lap: LapMode| {
             let cr = CycleRuns {
@@ -1546,10 +1558,10 @@ impl Network {
         let one_way = stops_closed(stops);
         let rev: Vec<u32> = if one_way { vec![] } else { stops.iter().rev().copied().collect() };
         let runs = if one_way { [stops, &[][..]] } else { [stops, &rev[..]] };
-        let tram = self.stops_tram(stops);
+        let kind = self.run_type([stops, &[]], TrainType::Train);
         let turn_s = self.train_stands(runs, TrainType::Train).into();
         let cr = CycleRuns {
-            runs, vias: [&[], &[]], one_way, tram, motion: self.run_type(runs, TrainType::Train).spec().motion(), line: None, turn_s,
+            runs, vias: [&[], &[]], one_way, tram: kind == TrainType::Tram, motion: kind.spec().motion(), line: None, turn_s,
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
         };
         self.route_cycle(&cr).map(|cy| { let [p, _] = cy.runs; p }).filter(|p| !p.is_empty())
@@ -1809,7 +1821,7 @@ impl Network {
     }
 
     /// Whether `entry` waits on unbuilt track under `view` (last choice in the cycle search).
-    pub(in crate::track) fn waits_on(&self, LineView { view, own }: LineView, entry: PathEntry) -> bool {
+    pub(in crate::track) fn waits_on(&self, LineView { view, own, .. }: LineView, entry: PathEntry) -> bool {
         view.built_only && !self.entry_built(entry)
             && !own.iter().any(|x| x.contains(&path_edge(entry)))
             && !(view.planned_crossovers && self.is_crossover_single(path_edge(entry)))

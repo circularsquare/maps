@@ -458,7 +458,6 @@ impl Params {
             "park_min" => self.park_min = v,
             "fare_min" => self.fare_min = v,
             "xfer_fare" => self.xfer_fare = v,
-            // before `set_fares`, which reads it
             "fare_w" => self.fare_w = v,
             "transfer_min" => self.transfer_min = v,
             "train_in_min" => self.train_in_min = v,

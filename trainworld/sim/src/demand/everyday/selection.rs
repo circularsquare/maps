@@ -50,10 +50,6 @@ impl EverydayApi {
         self.shown.as_ref().map_or(0, |h| h.mask)
     }
 
-    /// Each enabled purpose: 30 timing values + 4 far-cell mode blocks (rail, walk, drive, no way). All legs; no cut.
-    pub fn selection(&self, end: u32, cells: &[u32]) -> Vec<f32> {
-        self.selection_day(end, cells, WEEKDAY as u32)
-    }
     /// `selection_day` packed for the demand worker (T-285, T-2256): only the far cells some sample of
     /// the selection reaches, the same numbers. Per purpose kind: 30 timing values, `m`, then `m`
     /// far cells (ascending), their rail, walking, driving and no-way legs, then the four legs among
@@ -97,8 +93,13 @@ impl EverydayApi {
         (edge_pair, periods)
     }
 
-    /// `selection` on a kind of day (T-260): that day's trips and period shares.
-    pub fn selection_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
+    #[cfg(test)]
+    pub(super) fn selection(&self, end: u32, cells: &[u32]) -> Vec<f32> {
+        self.selection_day(end, cells, WEEKDAY as u32)
+    }
+
+    #[cfg(test)]
+    pub(super) fn selection_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
         let n = self.engine.city.len();
         let stride = 30 + 4 * n;
         let mut out = vec![0.0; self.totals.len() * stride];

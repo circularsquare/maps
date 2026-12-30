@@ -7,7 +7,7 @@
 //! A pack in the old single-pack form (`sites` with a market column: test fixtures only) opens as
 //! a closed world over its own zones with the ground curve alone.
 use super::{
-    api::{fare_x_usd, same_bits, FareInputs, scale_triples, DemandApi, NetIn, Service, FARE_MIN_PER_USD, PEAK_HOUR_FACTOR, TO_HOME, TO_WORK},
+    api::{FareIn, same_bits, FareInputs, scale_triples, DemandApi, NetIn, Service, FARE_MIN_PER_USD, PEAK_HOUR_FACTOR, TO_HOME, TO_WORK},
     clock::now_ms,
     days::{lean_sign, load_factor, share_out, share_ret, tour_tilt},
     everyday::KIND_COUNT,

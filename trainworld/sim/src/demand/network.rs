@@ -568,7 +568,7 @@ pub fn hash_words(words: impl IntoIterator<Item = u64>) -> u64 {
 #[cfg(not(target_arch = "wasm32"))]
 mod population {
     use super::hash_words;
-    use crate::demand::{api::DemandApi, everyday::EverydayApi, intercity::IntercityApi};
+    use crate::demand::{api::{DemandApi, FareIn}, everyday::EverydayApi, intercity::IntercityApi};
     use serde::Deserialize;
     use serde_json::Value;
     use std::collections::BTreeMap;
@@ -609,21 +609,26 @@ mod population {
         fn set_on(&self, api: &mut T, km: &[f32]) -> Result<(), String>;
     }
 
+    impl PopFares {
+        fn input(&self, km: &[f32]) -> FareIn {
+            let z = &self.zones;
+            FareIn {
+                weight: self.weight, limit: self.limit.to_vec(), base: self.base, per_km: self.per_km,
+                km: km.to_vec(), mul: self.mul.clone(), base_mul: self.base_mul.clone(), base_at: self.base_at.clone(),
+                curve: self.curve.clone(), per_stop: self.per_stop, stop_at: self.stop_at.clone(), transfer: Some(self.transfer),
+                st: z.st.clone(), off: z.off.clone(), usd: z.usd.clone(), dist: z.dist.clone(), pass_off: z.pass_off.clone(), pass: z.pass.clone(),
+            }
+        }
+    }
+
     macro_rules! setters {
-        ($api:ty, $p:ident, $f:ident, $specific:expr) => {
+        ($api:ty $(, $set_factors:ident)?) => {
             impl SetOn<$api> for PopFares {
-                fn set_on(&$f, $p: &mut $api, km: &[f32]) -> Result<(), String> {
-                    $p.set_fare_weight($f.weight)?;
-                    $p.set_fare_limit($f.limit[0], $f.limit[1]);
-                    $p.set_fares($f.base, $f.per_km, km)?;
-                    $p.set_fare_mul(&$f.mul)?;
-                    $p.set_base_mul(&$f.base_mul)?;
-                    $p.set_base_at(&$f.base_at)?;
-                    $p.set_fare_curve(&$f.curve)?;
-                    $p.set_per_stop($f.per_stop, &$f.stop_at)?;
-                    let z = &$f.zones;
-                    $p.set_fare_zones(&z.st, &z.off, &z.usd, &z.dist, &z.pass_off, &z.pass)?;
-                    $specific
+                fn set_on(&self, api: &mut $api, km: &[f32]) -> Result<(), String> {
+                    api.set_fare_inputs(self.input(km))?;
+                    $(let factors = self.factors.as_ref().ok_or("no market fare factors")?;
+                    api.$set_factors(&serde_json::to_string(factors).unwrap())?;)?
+                    Ok(())
                 }
             }
 
@@ -631,18 +636,15 @@ mod population {
                 fn set_on(&self, api: &mut $api, km: &[f32]) -> Result<(), String> {
                     match self {
                         Some(fares) => fares.set_on(api, km),
-                        None => api.set_fares(1.5, 0.1, km),
+                        None => api.set_fare_inputs(FareIn::linear(1.5, 0.1, km)),
                     }
                 }
             }
         };
     }
-    setters!(DemandApi, p, self, p.set_transfer_fare(self.transfer));
-    setters!(EverydayApi, p, self, p.set_transfer_fare(self.transfer));
-    setters!(IntercityApi, p, self, {
-        let factors = self.factors.as_ref().ok_or("no market fare factors")?;
-        p.set_fare_factors(&serde_json::to_string(factors).unwrap())
-    });
+    setters!(DemandApi);
+    setters!(EverydayApi);
+    setters!(IntercityApi, set_fare_factors);
 
     pub(super) fn read(value: Value, inputs: &mut Vec<(String, usize, u64)>) -> Result<BTreeMap<String, PopFares>, String> {
         let rows: BTreeMap<String, Value> = serde_json::from_value(value).map_err(|e| format!("fares: {e}"))?;

@@ -1,9 +1,9 @@
-import { TravelFares, travel_walkable, type DemandApi } from "../wasm/demand/sim";
+import { travel_walkable, type DemandApi } from "../wasm/demand/sim";
 import { cityToLonLat, cityToWorld, worldToCity, type CityId } from "../game/cities";
 import { BUBBLE_RES, cellGroups, cellWidthM } from "./commutersProtocol";
 import type { TravelArea, TravelPoint, TravelPin } from "./demandProtocol";
 import type { JobCluster } from "./demandWorkerState";
-import { cityNetwork } from "./demandWorkerTools";
+import { cityNetwork, fareIn } from "./demandWorkerTools";
 import { popFares } from "./popFares";
 
 export function destination(a: DemandApi, c: JobCluster | undefined, point: TravelPoint): TravelPin | "noCell" | null {
@@ -22,27 +22,9 @@ export function destination(a: DemandApi, c: JobCluster | undefined, point: Trav
     entries[i] = remap[entries[i]];
     if (!(entries[i] >= 0)) return null;
   }
-  const m = c.net, f = popFares(m, city), z = f.zones;
-  const prices = new TravelFares();
-  prices.weight = f.weight;
-  prices.base = f.base;
-  prices.per_km = f.perKm;
-  prices.transfer = f.transfer;
-  prices.per_stop = f.perStop ?? 0;
-  prices.limit = Float32Array.from(f.limit);
-  prices.mul = f.mul;
-  prices.base_mul = f.baseMul;
-  prices.base_at = f.baseAt;
-  prices.stop_at = f.stopAt ?? new Float32Array();
-  prices.curve = f.curve;
-  prices.st = z.st;
-  prices.off = z.off;
-  prices.usd = z.usd;
-  prices.dist = z.dist;
-  prices.pass_off = z.passOff;
-  prices.pass = z.pass;
+  const m = c.net;
   const { xy, net } = cityNetwork(m, city);
-  const result = a.travel_stations(entries, xy, m.lineN, m.stops, m.times, m.tph, m.cars, net, m.hopKm, prices);
+  const result = a.travel_stations(entries, xy, m.lineN, m.stops, m.times, m.tph, m.cars, net, fareIn(popFares(m, city), m.hopKm));
   if (result.length !== xy.length / 2) return null;
   return { ...pin, times: Float32Array.from(c.stLocal, i => i < 0 ? Infinity : result[i]) };
 }
