@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} {waits:a free builder place; resume t8021 with scratch/orchestrator/t8021_note2.txt} Stored route price differs from its search
+- T-8021 [P3] {L:edit-speed} {waits:a free builder place; resume t8021 with scratch/orchestrator/t8021_note2.txt} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
   - Context: Step 3 of the plan stopped it, 12-29: the difference (4.5 s, Warsaw line 5) comes from the switch a shunt is measured from. The search counts piece 658 inside the 220 m shunt, the stored route counts it separately. The wrong-way charge is not the cause. Evidence notes/T-8021.md; being planned anew.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -108,7 +108,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8250 [P2] {L:small-fixes} Bus stops keep their names and get a naming setting
+- T-8250 [P2] {L:small-fixes} Bus stops keep their names and get a naming setting (taking, 2026-12-29, agent t8250)
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -210,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track (taking, 2026-12-29, agent t7193)
+- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -291,7 +291,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
 - T-8169 [P2] {L:track-simplify} {waits:cloud builder A's T-8370; then it builds the map part} Show and pick each line's platforms without a switch
-  - Context: Anita asked for it 12-28 with the Terminals change. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
+  - Context: Anita asked for it 12-28 with the Terminals change. The station panel part is on master. Left: the map part. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
   - Goal: In Edit stops each stop shows its platforms and the lines on them, and a click picks one
 - T-8209 [P2] {L:track-simplify} {after:T-8169} {waits:T-8169 and T-8232 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md, checked; R25's wording has her yes.
@@ -403,7 +403,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
 - T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart
-  - Context: Anita, 12-29: they should go at the zoom where drawn lines stop being bundled (lanes.t in rendererDraw.ts, now pairXoFade), and have the normal blueprint color and style (BP_MID_RGB, BP_RAIL_RGB), not the darker markBlueprint
+  - Context: On master and looked at, nothing left. Close it.
   - Goal: Markers show only zoomed out, in blueprint color
 - T-8333 [P2] {L:edit-speed} Small changes no longer go through the whole network
   - Context: Anita 12-29: 'could we maybe systematically find every check that like looks through all line piece or looks through all drawings in general or something?' Nine Neons read app and sim: about 200 rows in artifacts/trainworld/review/scans.
@@ -423,10 +423,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements
-  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
-  - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
-  - Other: Plan: notes/T-8345-plan.md
 - T-8346 [P3] {L:achievements} {waits:T-3377, T-8345 and T-8361 on master first} Pale medals for achievements from your other games
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
@@ -439,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
-- T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train (taking, 2026-12-29, agent t8351)
+- T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
   - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
   - Goal: While dragging, the hint says when the new time needs another train
 - T-8352 [P3] {L:small-fixes} {waits:T-7911's last part on master: both change what Stop editing does. Anita said yes 12-29 (a-2026-12-29-62)} Undo survives a crossover built after stop editing
@@ -502,7 +498,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8388 [P3] {L:track-rework} Removing all stops of a running line shows an error (taking, 2026-12-29, agent t8388)
   - Context: Seen on looks2 12-29 (not checked on master): Edit stops with Use exact stops, all stops of a running line removed: '[invariant] line.empty-run: running with 1 stops and 0 path entries'. The sim still calls a one stop line running.
   - Goal: A line with fewer than two stops isn't running, in either stops mode, and no error shows
-- T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money (taking, 2026-12-29, agent t8390)
+- T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
   - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
   - Goal: A planned station no line uses costs the page no more than a piece of track
 - T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master
@@ -511,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8392 [P2] {L:map-look} {waits:T-8357 on master, same files} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
-- T-8393 [P2] {L:small-fixes} {waits:T-8169's panel part on master, same files} Station names cut to one letter in joined stations
+- T-8393 [P2] {L:small-fixes} Station names cut to one letter in joined stations (taking, 2026-12-29, agent t8393)
   - Context: Look agent 12-29, player-big, RS Cairo North (6 stations): each row's name shows one letter, also where few lines stop, so rows can't be told apart. Master too. Now that each row has a picture that names the lines, the row may not need them. Picture artifacts/trainworld/scratch/looks1/big_cx.png.
   - Goal: Every row of a joined station shows a readable name, however many lines stop there
 
