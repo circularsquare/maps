@@ -20,6 +20,8 @@
 
 **Call made mid-build, 12-30 18:41 (orchestrator, to t8460):** No full Rust suite in your tree: the landing runs it. Only the filters named in the note.
 
+**Call made mid-build, 12-30 18:52 (orchestrator, answering t8460's question 1):** Right on both: no rebase, filtered tests only. Don't spend a run confirming the refusal: skip edit-work here, the landing runs typical and big after its rebase. Measure line 29 here, then report. Question: "Master sim has moved since the merge base, including trainworld/sim/save-levels/T-7193.level. edit-work.mjs rejects this at its simChange check. I recommend keeping no rebase, running typical once to confirm, measuring line 29 here, and leaving typical to landing if rejected. Is that right, and is this still filtered tests only as previously directed despite the standard full footer?"
+
 Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Takes nothing from T-8418. Written by reading; the counts are line 29's (Polska day 15922, 53 stops).
 
 **Fault.** `price_vias` searches a line without a route once per place, with no limit, then proposes crossovers per place: 104 full searches and up to 104 proposals. Then the waypoint goes in the nearest hop, which needed no search.
