@@ -36,6 +36,14 @@ Counted on player-big with T-8337 (`artifacts/trainworld/scratch/hov/a-looks2.js
 
 **Time:** 30 minutes, Astra. **Waits for:** T-8398, which has pick.ts and trackHover.ts open.
 
+## After the check (this wins over the steps)
+notes/T-8313-check.md has file and line for each point.
+1. Only the map's own mousemove shares: `map.on("mousemove", ...)` passes its event on. `hoverWith(tools.hoverMouse)` (after a bus stop edit or undo) wraps a saved, older event and must pick afresh. One row in the test: an edit between two calls with the same event object, the second through `hoverWith`, gives the new answer.
+2. The kept answer is matched on the overlay as well as on event, point and trains setting.
+3. `capacityMarkers.ts` picks outside `hoverOnly` on the same event: give it the event too, if it is a line or two; else name it in the note as left out.
+4. Changelog: `--area performance --fix`.
+5. After T-8398 is on master, whose code this changes.
+
 ## Production files
 trainworld/app/src/map/pick.ts
 trainworld/app/src/map/demandHover.ts
