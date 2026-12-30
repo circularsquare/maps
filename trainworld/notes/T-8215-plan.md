@@ -118,3 +118,13 @@ Pass: every row there with these ends; no main-line station without a line (157 
 - Japan later: private suburban railways are `rail` too and would get 1 an hour. They need a second stored fact, such as the operator class in the national register. Shinkansen services aren't numbered one by one, so they need stated rates.
 
 VERDICT: simplest
+
+## Production files
+
+Landing B:
+- `trainworld/app/src/game/realNetworks.json`
+- `trainworld/app/src/ui/NewGame.tsx`
+- `trainworld/app/src/workers/saveFile.ts`
+- `trainworld/app/src/workers/clockSaveOpen.ts`
+- `trainworld/pipeline/realauto.py`
+- `trainworld/checks/t3225-real-load.mjs`
