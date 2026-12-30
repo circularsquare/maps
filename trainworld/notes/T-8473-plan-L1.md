@@ -1,5 +1,48 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Mends after the Opus review, 12-30 evening (track lead, to t8473; do them after the rebase on round B).** All four points hold in the code. 1, 2 and one line of 4
+are this landing. 3 and the rest of 4 are a landing of their own before mixed games ship (landing 4), text below. No rule row changes its words: R68 says a
+drawn-on track takes the direction, R55 that a direction is the player's or automatic; the mark only says which. The comment on `TrackRec::set` and the paragraph "Stored
+ways and lay-time copying" in `docs/track-and-service.md` get the new sentence: a direction copied from a track the player set counts as set by the player.
+
+*1. The mark goes with the direction.* The rule: a pair running the other way round without the mark is a network's own; with it, it is the player's doing.
+- `net/conns.rs` `carried_ways` also gives, per slot, whether the partner's direction is the player's: `set` on a piece of 2 or more, a stored way on a single (there it is
+  the mark). `carry_run` writes it wherever it writes a way, and only there. Where the ways already agree nothing is written, so a flyover's far piece gets no mark.
+- `tracks.rs` `without`: deleting the outer two of a quad laid A B A B leaves a pair the wrong way round with no mark (run on master: [2, 1, 2, 1] becomes [1, 2]). Where
+  what is left has a side other than the game's and the piece didn't have that same side before, every track left gets `set`.
+- Seen by a player: the arrows of a piece drawn on from a reversed one now look set by the player, and the hover says so (reused string). Before they looked automatic,
+  though Automatic did turn them. Name it in the report. Nothing else reads `set` in a way that changes a train.
+- Old saves are not converted: pieces drawn on from a reversed double before this keep no mark, so Automatic leaves them and Reverse turns them. In 30 saves (about 98,900
+  pieces of 2 or more tracks) there is no pair the wrong way round at all, marked or not.
+- *Test, both sides:* A drawn and reversed with `set_tracks_way`, B drawn on from its end. Both have the reversed ways and the mark. Automatic on A: both have stored
+  way 0 and no mark. That is what master does (`artifacts/trainworld/scratch/track-lead/sides/auto.mjs`). Again with a quad A B A B, its outer tracks deleted, Automatic on
+  what is left: way 0. And a single between the reversed A and a normal double: Add a track, a station's loop and passing tracks there all take the game's side.
+
+*2. A station's loop has one side.* My "Left as it is" further down was wrong: the case can be reached, and is mended.
+- The side is the station's, `station_sides(n).near`, read before the splits. `loop_plans` goes station by station: where one of the station's pieces already has a side in
+  this edit it takes that, else its own, and gives it to all its plans (`LoopPlan.side`). `loop_edit` hands it with each part through `loop_edges` to `loop_tracks`, which no
+  longer asks `side_near` itself. So two stations whose loops share a piece agree too.
+- `wasm/platpic.rs` 453 asks `station_sides(n).near` instead of `side_near(e)`.
+- *Test.* A loop across a joint has two parts on master (`joint.mjs` there: singles 0 to 2000 constructed and 2000 to 4000 planned, doubles beyond both ends, a 200 m
+  station at 2000 and again at 2060). In the turned save: the west double from the save, the east one drawn after opening, so it has the game's side. Both parts have the same
+  `slot_ways`, equal to the picture's rows; a line over the whole stretch still runs after Construct.
+- Left as it is, today's behaviour too: a single so short that the loop fills it to both ends, between doubles of different sides, still meets one of them the wrong way.
+
+*4, one line now.* `wasm/platforms.rs` 1829 asks `side_of` of the home piece (else the game's side) instead of `station_sides(s).near`. That is the app's rule (`stationSide`),
+so riders and platforms agree at every station. It is only drawing.
+
+**Its own landing, before landing 4: the side a pair runs on is read from its ways, whoever set them** (3 and the rest of 4)
+- *Why apart:* it changes one-side games. A flyover off a double the player reversed gets the right leg over (today it stays flat), and platforms, drawn riders and ties on such
+  a double follow the way its trains really run. Landing 1 promises that one-side games stay as they are. It gets its own changelog item.
+- *Two questions in place of one.* `side_of(e)`: which side it runs on, from its ways alone, the mark ignored. `laid_side` keeps skipping marked tracks and is read only by
+  `side_near` (what new or Automatic track follows) and by the drawing (`drawn_by_track`, the app's `isApart`), so a reversed double keeps its two strokes.
+- *Readers that then use the ways:* `flyover.rs` 480, `platgoal.rs` 299, `net/stations.rs` 228 and 608, the ties in `net/conns.rs` and `end_join.rs`, `draw.rs` 1161,
+  `platforms.rs` 1829, and in the app `stationSide`.
+- *The app's Automatic button:* `canMakeAuto` guesses what Automatic would give. The sim should say it: one read next to `agreed_ways`, for the track the player has picked
+  only, that gives the way `oneway_plan` would lay for way 0. The button is offered where that differs or the mark is set. No side per station needs sending.
+- *Tests:* a flyover off a reversed double, both sides; the platform order and the drawn riders on one; the Automatic button on an [1, 2, 1] triple in a turned save.
+- *At landing:* `fresh.mjs` on the saves. I expect no line to change, as none of the 30 has such a pair.
+
 **Call made mid-build, 12-30 17:27 (orchestrator, to t8473):** The track lead found it, and it is a fault of this tree, not of the scene: the mend is at the top of trainworld/notes/T-8473-plan-L1.md on master (2c06f0498; read it with git show master:trainworld/notes/T-8473-plan-L1.md). In short: a new branch copies its main's directions only in end_ops, but with_flyovers plans before that, so the branch still reads as the game's side and every candidate is dropped. Take the direction-copying part of end_ops out as one function and let with_flyovers use it to put the branch's directions into the edit before it plans. First check it with your prints: the 'plan J' line for the turned save should show fwd and branch with opposite ways. If they are the same, stop and say so. Then mend, take the prints in flyover.rs and flip_tests.rs out again, keep every assertion, and go on with the plan's checks.
 
 **Answer to the failing flyover scene, 12-30 (track lead, to t8473).** The scene is right and the code is one reader short; my plan missed it. Keep every assertion.
@@ -75,7 +118,7 @@ Everything else in the test stays. No old expectation changes.
 and `drawn_by_track` match the table. App: `sideOf` agrees with `laid_side`, player-set tracks included; `keep` goes through both copying paths and
 `SAME_FIELDS`, and a station is worked out again when its home piece changes.
 
-*Left as it is:* a platform across a joint between two singles, with doubles of opposite sides at the far ends, could get a loop whose halves disagree. No
+(Withdrawn 12-30 evening, see 2 at the top.) *Left as it is:* a platform across a joint between two singles, with doubles of opposite sides at the far ends, could get a loop whose halves disagree. No
 network has mixed sides today, so no code for it; name it in the report.
 
 *Proof at the landing, unchanged:* `fresh.mjs` reports nothing on all 61 networks and `act.mjs bru` gives 0 broken. Fix 1 also runs when a save opens
