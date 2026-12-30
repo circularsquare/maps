@@ -440,6 +440,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint clicked in Edit stops had not come after 306 s and nothing on screen shows work. add_line_via tries about 100 places, each a search that finds no route. By reading, master too. Measured in T-8418.
   - Goal: A waypoint on any line, running or stopped, is added in a few seconds, and the page shows that it is working meanwhile
+- T-8462 [P3] {L:workflow} Clash warnings ignore changes two trees inherited together
+  - Context: 12-30: t8305 and t8458 both start from t8454's tip, and the watch sent about 55 clash messages for files neither changed. It compares each tree with master. Compare from the two trees' own common commit, and send one message for a pair, with the files counted.
+  - Goal: A clash message means two trees each changed the same thing themselves, and a pair gets one message
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
