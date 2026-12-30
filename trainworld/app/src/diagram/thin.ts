@@ -380,16 +380,18 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
   const path = spans(0, n - 1), kept = path.filter((s) => !folds(s));
   if (!kept.length) return;
   const last = kept[kept.length - 1], tail = path[path.length - 1];
+  const join = (p: Span, q: Span) => {
+    const at = meet(p.last, q.first);
+    if (!at || folds({ ...p, to: at }) || folds({ ...q, from: at })) return false;
+    p.to = q.from = at;
+    return true;
+  };
   if (kept.length < path.length) {
     let prev = closed ? kept.at(-1) : undefined;
     for (const s of kept) {
-      if (prev && !endsAt(prev.to, ...s.from)) {
-        const at = meet(prev.last, s.first);
-        if (at && !folds({ ...prev, to: at }) && !folds({ ...s, from: at })) prev.to = s.from = at;
-        else {
-          prev.to = offset(prev.last, 1);
-          s.from = offset(s.first, 0);
-        }
+      if (prev && !endsAt(prev.to, ...s.from) && !join(prev, s)) {
+        prev.to = offset(prev.last, 1);
+        s.from = offset(s.first, 0);
       }
       prev = s;
     }
@@ -398,6 +400,19 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
       kept[0].from = offset(kept[0].first, 0);
     }
     if (!closed && last !== tail) last.to = offset(last.last, 1);
+  }
+  // A short jog can dip under the rail and back even when neither bend folds.
+  const margin = closed ? 0 : 1;
+  for (let i = margin; i < kept.length - margin; i++) {
+    if (closed && kept.length <= 3) break; // Joining the last two sides collapses a triangle to a point.
+    const j = kept[i];
+    if (j.first !== j.last || j.r.shift || j.r.length > pitch) continue;
+    const p = kept.at(i - 1)!, q = kept[(i + 1) % kept.length];
+    const a = run(p.last).shift, b = run(q.first).shift, bend = turn(q.first, p.last);
+    if ((a * bend > 0 && a * turn(j.first, p.last) < 0) ||
+        (b * bend > 0 && b * turn(q.first, j.last) < 0)) {
+      if (join(p, q)) kept.splice(i--, 1);
+    }
   }
   for (const { from, to, r } of kept) { add(from, 0); add(to, r.shift); }
   if (!closed && last !== tail) add(tail.to, 0);
