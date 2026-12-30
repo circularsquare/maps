@@ -37,9 +37,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line
   - Context: rebuildq.py why_not starts a job only when no core claim waits, so on a busy day it never starts: on 12-29 the US run gave way for 45 minutes and more to every newer check. Its courtesy is right for big runs at night, wrong for a one-hour job.
   - Goal: A ready job files a waiting claim like everyone else and starts in its turn; jobs marked for the night still give way; a unit test covers both.
-- T-8430 [P3] {L:world-tooling} A freeze is refused when commutes point at missing zones
-  - Context: tools/ops/pack_integrity.py checks a market pack's own place and zone count, not where its commuters go. One pack that points at a missing zone makes the game refuse every market sent with it (T-8428-diagnosis.md).
-  - Goal: pack_integrity.py fails a pack whose commuters or everyday outings go to a place that doesn't exist or past that place's zones, and freeze 20261230-041116 passes.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -169,9 +166,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8488 [P2] {L:other-modes} The switch to Metro is offered once per old save
-  - Context: Anita 12-30: 'we should make sure conversion of train lines to metro is only suggested once on conversion of pre 0.6 save'. Yes and No are remembered; a first opening that finds no line isn't, so a later one can ask (ToolNotes.tsx). notes/T-8488-plan.md
-  - Goal: A save from before 0.6 gets the question at its first opening in 0.6 or never; a game started in 0.6 never does
 - T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
   - Context: {waits:her talk about it} Anita 12-30: 'if we lower the speed limit of a line it reduces the costs slightly up to a point? we can discuss later'. Facts for the talk: notes/line-speed-cost-2026-12-30.md
   - Goal: Agreed with Anita what a lower speed limit saves, and where it stops saving
@@ -215,10 +209,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8482 [P2] {L:map-look} Travel time to here follows the mouse (taking, 2026-12-30, agent t8482)
-  - Context: Anita 12-30: button right of the pencil; the legend 'is like completely a different style from every other panel', make it match, bottom left like the track one; 'it shouldnt require a click, it shoud just show stuff from where you hover, like the track isochrone tool'. Picture: scratch/orchestrator/isochrone-legend.png. Why it did nothing: notes/diag-asia-bubbles-2026-12-30.md.
+- T-8482 [P2] {L:map-look} Travel time to here follows the mouse (taking, 2026-12-30, agent t8482b)
+  - Context: the first click landing and T-8482-plan-L2.md
   - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
-- T-8483 [P2] {L:map-look} {after:T-8482} The map says when a city in view is deactivated
+- T-8483 [P2] {L:map-look} {after:T-8482} The map says when a city in view is deactivated (taking, 2026-12-30, agent t8483)
   - Context: Anita 12-30, big Asia save: 'i just odnt see any deemand bubbles and no indication that anything is happening'. 168 cities, Osaka and Nagoya among them, are deactivated there, and the status tag skips such cities. notes/diag-asia-bubbles-2026-12-30.md has the cause and files.
   - Goal: Zoomed in on a deactivated city with trip bubbles on, the player reads that it is deactivated and where to activate it
 
@@ -267,7 +261,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8454 and T-8305 on master (the same Issue list and texts); plan checked, tree t6660 to be rebased first} No refusal near the end of a track piece (taking, 2026-12-30, agent t6660)
+- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8454 and T-8305 on master (the same Issue list and texts); plan checked, tree t6660 to be rebased first} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7911 [P1] {L:track-rework} {waits:T-8371, and Anita playing it on 8800} Terminals work the way players expect
@@ -307,7 +301,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8395 [P3] {L:real-networks} Split realauto.py before its next change
+- T-8395 [P3] {L:real-networks} Split realauto.py before its next change (taking, 2026-12-30, agent t8395)
   - Context: pipeline/realauto.py is at 1,997 lines and the gate stops at 2,000, so no real-network fix fits. Fukuoka's wrong line grouping (route master 12103631 names the Kagoshima line Nagasaki) needs one, and so does a list per city in realauto.json of lines to leave out (T-8073's hand drops). Seam: names, lines and routes, writing the save. Start after T-8215's landing B is on master.
   - Goal: The file is split along that seam with every city's save the same to the byte, Fukuoka's lines are named right at its next build, and a line dropped by hand stays out.
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
@@ -378,10 +372,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
   - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
   - Goal: In a real network each line has the mode the map data gives it, and every line still runs
-- T-8472 [P2] {L:real-networks} Pick a real network on a map
-  - Context: Anita 12-30: 'instead of a dropdown, be able to select regions on a map to include? ... a little zoomable map where we can click to include zones'. First of two steps (notes/real-network-map-design.md, version A): a Real world network button opens a small map, and a click picks the network of that region or all of Taiwan.
-  - Goal: In a new sandbox you pick a real network by clicking its region on a small map you can zoom
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-30, agent t8473)
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
@@ -405,6 +396,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8487 [P3] {L:track-rework} {after:T-8476} Shunts pass a station on the other two tracks
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
+- T-8490 [P2] {L:track-rework} {after:T-8473} A track's side is read from its directions alone
+  - Context: Track lead and Opus review of T-8473, 12-30: a double the player reversed still counts as running on the game's side, so a flyover off it fails; app and sim give different sides where a track has none. Text: notes/T-8473-plan-L1.md, the separate landing. Before landing 4 of T-8473 ships.
+  - Goal: Flyovers and platforms follow the way a double really runs, in one-side games too, and app and sim agree
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -437,20 +431,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds (taking, 2026-12-30, agent t8460)
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
-  - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
-  - Goal: On a phone, line names can be read in the line list and no columns overlap
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484r)
-  - Context: Anita 12-30, keeping first come, first served: a cut line says 'Was 6 min' with a button to set it back, red when it is at the most its track fits, the same for headway and number of trains. Players 12-30: headways change by themselves, also on weekends only, perhaps while trips calculate. Comparison: notes/train-assignment-2026-12-30.md.
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number
+  - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
 ## Waits on a rebuild
@@ -527,9 +518,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-8246 [P3] {L:world-rebuild} Drives with no road path come out 7% too long
   - Context: Opus, reading T-6852's docs: pipeline/routes.py:799,848-849,917 stores 1.3 for a pair with no road path, and drive_factor (sim/src/demand/kernel.rs:628) multiplies by 1.3 / 1.210 again, so about 1.40 of the straight line. Islands and far pairs without a road. Storing 1.210 for these pairs mends it with the next route build.
   - Goal: A pair without a road path is driven at 1.3 times the straight line.
-- T-8477 [P1] {L:world-rebuild} Zones just outside their simplified outline keep their jobs
-  - Context: The denser centers run drops a pack cell that lies a few metres outside the shipped, simplified outline, so its jobs become 0 and the whole country group is refused. Taiwan was (Tainan); about 21 more zones would stop Pakistan, Myanmar, Turkey, Spain and others. Must land before the next part of the run.
-  - Goal: Every cell a pack already has counts as inside when jobs are redrawn, so no group is refused for an empty cell.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
