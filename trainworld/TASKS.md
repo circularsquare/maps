@@ -102,7 +102,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
   - Other: also from T-3346: weekend rows with their own hours, weekend-only lines and the board's weekday/weekend tabs (half built, notes/T-3346.md and artifacts/trainworld/tt2-unported-2026-11-19.patch), reusing GabrielMoraez's PR 13, credited
-- T-3572 [P4] {L:accounts-server} Money and costs much higher on another device (taking, 2026-12-30, agent t3572)
+- T-3572 [P4] {L:accounts-server} {waits:built, in review} Money and costs much higher on another device
   - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
 
@@ -537,9 +537,9 @@ Short fields; the full context is in each task's notes file.
 - T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
-- T-7248 [P4] {L:small-fixes} Street and real-route ghosts don't wait on trip calculating
-  - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
-  - Goal: Ghosts keep up with the pointer while trips are calculating
+- T-7248 [P4] {L:small-fixes} The real network ghost follows the pointer while it moves
+  - Context: Street and real-route ghosts no longer wait on calculating (T-6772, 12-18). Left: with Snap to real world network on, the ghost stands still until the pointer has rested 0.12 s, then jumps.
+  - Goal: The ghost shows the newest route found while the pointer moves
 - T-8077 [P4] {L:small-fixes} {waits:T-3572 on master, same files; plan checked} Unused testing options leave the page address
   - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.
   - Goal: Every option the page reads is used by something
@@ -576,7 +576,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7554, closed 12-26 as named on the update card and slowing every load. C06 L415 needs a longer route search. The other line's naming is done (T-7469).
   - Goal: C06 L415 runs after loading if that costs other saves nothing
   - Other: notes/T-7554-plan.md landing 2; check the save first
-- T-8289 [P4] {L:track-rework} Deleting a line beside passing tracks settles the others immediately
+- T-8289 [P4] {L:track-rework} {waits:cloud B builds it (claude/t-8289)} Deleting a line beside passing tracks settles the others immediately
   - Context: Was T-7594, closed 12-26 as rare and unreported. Read in code, not run: the remaining lines wait a few seconds too long at each such station until the save is reopened.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md

@@ -1,0 +1,35 @@
+# T-8291 plan: holidays and rush days work the same on the largest networks
+
+**What a player sees now.** On a connected network past 8,192 stations: on superholiday rush days the trains' long trips don't lean from big places to small
+ones and back; and Holidays has no part of its own on lines and stations, only one Long trips part (T-7842). Bubbles, selections and the trip explorer do lean
+and do split there, so the two disagree. Cause: `intercity/pass.rs`, `lean_on = s * s * 4 <= LEAN_OD_BYTES` (`costs.rs`, 256 MB). It guarded a table of every
+station by every station. That table is gone (T-1545, notes/T-1169.md "Not done").
+**Rule.** Holiday and rush-day loads are worked out for every network, whatever its size. Exceptions: none.
+**Change.**
+1. Delete `LEAN_OD_BYTES` and `lean_on`. In `pass.rs` the weights' columns (`wcol`), `wl` and `wts` are always there, `mwl` when `windowed`.
+2. `r_avg` in `logsum.rs` stays an array of `Option<Loads>`: `exports.rs` reads it and is changed in t8411's tree. Only its comment changes. The comments in
+   `pass.rs` that name the limit go too.
+3. The app needs no change: `lean_loads` answers with nine blocks and `demandWorkerMarket.ts` adds them as on any network. `allLong` and `splitFilter` stay, for
+   figures an older build kept in the browser.
+**Stays the same.** Every network under the limit, to the bit. On the largest ones, an ordinary day's trips, riders and fares: the weights only add columns beside the
+loads.
+**Cost, from the code.** Each destination's walk carries 3 more numbers per station, and each station with trips in hand holds 12 bytes per station (24 in a
+window) during the pass. That is what a network of 8,000 stations pays today: with 2,000 in hand (all of Japan, the comment in `pass.rs`) 196 MB at 8,192
+stations and 244 MB at 10,171, the largest whole country we hold. It grows with stations, not their square. No edit work: only the calculation in the
+background, on networks past the limit.
+**Step 1, before the clean-up:** find a network we hold whose market part passes 8,192 stations (whole Japan, notes/T-737.md; Belgrade with bus stops, 8,512,
+notes/T-8083-plan.md, may have no market) and run it once natively on master and on the tree with the pass's own `stats` and the counting allocator
+(`bin/demand_mem.rs --network`, unchanged). Report both peaks and pass times. If the tree's peak is more than a quarter over master's, stop and report: then
+Anita decides, since the limit was there for memory. If none has a market part that big, say so and give the bound above.
+**Proof.** `rush_days_lean_towards_smaller_places` and `t7842` pass unchanged. No new test: a network of 8,193 stations is too slow for one, and the branch is
+gone. `agent_cargo.py test --full`, typecheck. No game run.
+**Docs, strings, changelog.** docs/demand-market.md: the two places naming the limit ("A superholiday's lean and the zone pairs", and the line about a network
+"over the station limit" under the holiday share, where only an older build's kept figures remain). docs/ui-inspectors.md "Riders by purpose": drop its last
+sentence. No strings. Changelog, demand, `--fix`: "holidays and rush days now show on networks past 8,000 stations".
+
+## Production files
+- `trainworld/sim/src/demand/intercity/pass.rs`
+- `trainworld/sim/src/demand/intercity/costs.rs#LEAN_OD_BYTES`
+- `trainworld/sim/src/demand/intercity/logsum.rs`
+- `trainworld/docs/demand-market.md`
+- `trainworld/docs/ui-inspectors.md`
