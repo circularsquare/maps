@@ -1508,6 +1508,11 @@ pub fn solve(cap: &mut Capacity, net: &Network) {
     }
 }
 
+/// What the edit marked in `v` (per piece, node or line); anything it has no place for, such as removed track, counts as marked.
+fn flag(v: &[bool], i: u32) -> bool {
+    v.get(i as usize).copied().unwrap_or(true)
+}
+
 impl Capacity {
     /// Bring the resources up to date after an edit, rebuilding only around what it touched.
     /// `edges` and `nodes`: what the edit touched (geometry, ports, tracks, platforms, flying
@@ -1589,7 +1594,6 @@ impl Capacity {
                 kk[net.d_slot(d)] = true;
             }
         }
-        let flag = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(true);
         // T-1924: a line's following losses come from every line on its track, so all of them go
         // and are built again when any edge it runs over is hot
         let mut follow = vec![false; lines.len()];

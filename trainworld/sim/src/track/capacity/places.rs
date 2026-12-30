@@ -141,21 +141,22 @@ impl Capacity {
                 for i in 0..ns {
                     // (nothing to mark where all it can reach is hot, or none of it)
                     let reach = i + PASSING_STEPS + 1;
-                    let mut near = (i..=if wrap { reach } else { reach.min(ns - 1) }).map(|j| he[piece(j) as usize]);
+                    let mut near = (i..=if wrap { reach } else { reach.min(ns - 1) }).map(|j| flag(he, piece(j)));
                     let first = near.next();
                     if near.all(|h| Some(h) == first) {
                         continue;
                     }
                     let Some(after) = past_passing(net, segs, i, wrap) else { continue };
                     let end = if after > i { after } else { after + ns };
-                    if (i..=end).any(|j| he[piece(j) as usize]) {
+                    if (i..=end).any(|j| flag(he, piece(j))) {
                         extra.extend([piece(i), piece(end)]);
                     }
                 }
             }
         }
         for e in extra {
-            if !std::mem::replace(&mut he[e as usize], true) {
+            if !flag(he, e) {
+                he[e as usize] = true;
                 he_list.push(e);
             }
         }
