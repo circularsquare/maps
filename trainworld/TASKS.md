@@ -489,6 +489,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere (taking, 2026-12-29, agent t8368)
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
+- T-8369 [P3] {L:cleanup} The hourly cleanup also removes finished joint trees
+  - Context: Anita 12-29 asked how often worktrees are cleaned up. agent-tree.mjs park runs hourly but passes over the stack and looks trees, so 14 had piled up (about 0.25 GB each). The landing agent removes them by hand until then.
+  - Goal: A joint tree whose every change is on master, or kept in its own tree or branch, is removed within the hour; any other is listed with its reason
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
