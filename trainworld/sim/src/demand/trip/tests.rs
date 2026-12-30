@@ -379,10 +379,9 @@ fn no_way_by_the_port(more: &[f32], ends: [u32; 4], hops: [[f32; 12]; 2], port: 
     let from: Vec<(f32, f32)> = cells.iter().map(|&c| at(c)).collect();
     let answers = |api: &DemandApi| from.iter().map(|o| api.trip(0, o.0, o.1, x, 0.0)).collect::<Vec<_>>();
     let fans = answers(&api);
-    // the same network, its ferry's own stations and all, solved with no fans
+    // the same solved period, asked with no fans: the explorer takes the ferries from the service, the ride's costs from
+    // the period
     api.svc.as_mut().unwrap().kind.clear();
-    api.per.iter_mut().for_each(|p| *p = None);
-    assert!(api.solve(0));
     assert_eq!(fans, answers(&api));
 }
 
