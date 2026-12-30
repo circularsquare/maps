@@ -70,9 +70,9 @@ The check alone would keep the rule but not the speed. The search would still fl
 - `trainworld/sim/src/track/net/cycle.rs`, `net/cut_off.rs`, `net/aims.rs`, `net/cycle_tests.rs`
 - `trainworld/docs/track-rules.md` (R123), `trainworld/docs/track-and-service.md`, `trainworld/wiki/tracks.md`, `trainworld/wiki/read/tracks.md`, `trainworld/changelog/next.json`
 
-## Its own reason (added 12-30, from the code in tree t8418; nothing run)
+## Its own reason (added 12-30, corrected the same day after measuring on Polska day 15922 in tree t8418)
 
-**What the line gets today.** `route_faults` (`wasm/gap.rs`) finds the reason afresh, in this order: a gap or one-way track between two stops, tracks meeting head on, `turn_place`, and only then the search (`CycleInput::reach`). `turn_place` doesn't ask what refused the line. It reads the stored path, and where an open line has no stored return it always names the end of the outward path (`line_gap`). Tarnów Centralny is such an end; that line 29 has no stored return is my inference, not checked in the save. The search does know the right hop (`late` in `SearchEnd`), but is never asked, and `Reach::Fails` drops the `late`.
+**What the line gets today.** `route_faults` (`wasm/gap.rs`) finds the reason afresh, in this order: a gap or one-way track between two stops, tracks meeting head on, `turn_place`, and only then the search (`CycleInput::reach`). `turn_place` doesn't ask what refused the line. It reads the stored path, and where an open line has no stored return it always names the end of the outward path (`line_gap`). Tarnów Centralny is such an end, and line 29 has no stored return (checked). The search does know the right hop (`late` in `SearchEnd`), but is never asked, and `Reach::Fails` drops the `late`.
 **Who reads it.** The alerts, the line panel and the map mark with its hover all take the one row of `route_faults` (`game/routeFaults.ts`), so one mend fixes them all. The Lines list shows only "Broken", and "# lines stopped running" gives no reason: both stay.
 
 **Rule.** The reason shown is the one that refused the line. A stored path only says where a turn is missing once the search has said a turn is what's missing.
@@ -88,16 +88,25 @@ The check alone would keep the rule but not the speed. The search would still fl
 3. `routeFaults.ts`: `REASON.tooLong: 7`. `faultText` takes both station names for it, and `brokenLineText` passes them. The mark stands halfway between the two stations, as for "no route", and "Show" frames both. No new icon.
 Cost: one search per stopped line that `turn_place` answered alone until now, only when alerts or that line are open.
 
-**Wording (new, for Anita; tram version with "Trams").**
-- A, my pick: "Trains would go over an hour out of their way from {from} to {to}". On the map hover: "Trains would go over an hour out of their way here".
-- B: "The only way from {from} to {to} takes trains over an hour too long".
-- Under either: "Try: change track direction or build a crossover between these stations".
+**What stops line 29 (measured).** Two places, both on the lap the search found, against the quickest built track:
+- Kielce end, Śródmieście to Szydłówek: 4,081 s, 37 s direct. Trains arrive at Śródmieście on one track and must leave on the other, with no crossover there, so they run on to a far turn and come back. This is the hop the search names (the first late one of the lap).
+- Dębica Wschodnia to Pustynia, return run: 10,539 s. Trains leave the platform eastbound on the right lane (piece 772). At node 1152 that lane leads only on to piece 1166. The single track (1167) is reached only from the left lane, which runs the other way: no join, and direction. Not sharpness, R121 or the platform. Dębica to Dębica Wschodnia is fine (35 s).
+- Tarnów Centralny, the station named today, isn't late, but only just: turning there takes 3,497 s.
 
-**Do the suggestions cure it?**
-- Track: the limit compares with built track taken either way, so shorter track is there, but trains can't follow it. Direction cures it where that track runs the wrong way, a crossover where trains can't change to the right track. Neither helps where two tracks meet too sharply. I don't know which it is at Dębica: look there before the wording goes to Anita.
-- A waypoint: yes by the rule, also on a line that has already stopped. `put_via` searches afresh with the waypoint in, and `late_hop` and `late_on_lap` skip that hop. It must lie on the long way, and the trains then go the 386 km again. On the direct track it cures nothing, as trains can't run there. I left it out of the text because of the next point.
+**What cures it (each tried on a fresh copy, built).** No single change: each place alone leaves the line stopped.
+- Kielce: one crossover, on either side of Śródmieście, either direction (all four work).
+- Dębica, with Kielce cured: a second single track from the right lane onto the branch; or piece 772 two-way plus a crossover from the right to the left lane between the two Dębicas (818 may stay one-way). Two-way alone or the crossover alone: still stopped. A crossover east of the platform is refused, no room. So the look agent's cure was right for Dębica; the Kielce end hid it. Another platform wasn't tried.
 
-**The shift click that did nothing.** By the code a waypoint is not refused silently. With no route it is still put in (`ViaSlot::Unrouted`, `commit_unrouted`) and its dot drawn; a refusal puts its reason at the pointer. But the answer may take very long. For a line with 53 stops `price_vias` tries about 100 places, one per hop and direction, several times each. With a waypoint trains can't reach, neither proof stops a search early: `broken_hop` ignores waypoints and `late_hop` skips that hop. At up to seconds a search that can be minutes, with nothing on screen meanwhile. So the script probably looked too early. It would be the same on master for any stopped line. To settle it: one timed `add_line_via` on line 29, once on the direct track and once on the long way. If slow, it is its own task, and the text shouldn't suggest a waypoint until then.
+**Wording (new, for Anita; tram version with "Trams").** One line, no "Try:". The cure can be a crossover behind the first station, a direction plus a crossover before it, or new track, so no general advice is certain.
+- "Trains would go over an hour out of their way from {from} to {to}". On the map hover: "Trains would go over an hour out of their way here".
+- The earlier B ("The only way from ...") is dropped: it blames the track between the two stations, and at Kielce that track is fine.
+- It names one pair, the first late one. When that is cured the next shows: Śródmieście to Szydłówek, then Dębica Wschodnia to Pustynia.
+
+**The waypoint: its own task.** Timed: one `add_line_via` on the direct track (818) of stopped line 29, native test build, automatic crossovers off. It was stopped unfinished after about 8 minutes of searching:
+- 104 places (52 hops, two runs). The two limited passes cost nothing (12 searches, 0 s); the unlimited pass searched all 104: 222 s, none found.
+- Then a crossover proposal for each place: 32 done in 272 s, the last eight about 26 s each. The other 72 at 2 to 26 s would add 2 to 31 minutes. One plain search of the line (`reach`) takes 1.8 s.
+- General fault: a line with no route is tried in full at every place, though the waypoint is put in anyway (`ViaSlot::Unrouted`).
+- Suggested rule, not tried: on a line that has no route, price only the place with the least estimate (`floors`), once, and put the waypoint there whether or not it gives a route. In `price_vias` (`wasm/vias.rs`), which the hover (`via_path`) uses too. That is 1 place, not 104, but its one proposal can still take 26 s. To check when planning: a waypoint on the long way still gets the hop it cures.
 
 **Files.** `sim/src/track/net/cycle.rs` (`Reach`, `route_reach`), `sim/src/track/wasm/gap.rs` (and its list of reasons), `app/src/game/routeFaults.ts`, `app/src/i18n/messages/en.json`, `app/src/i18n/context.json`, `docs/ui-building.md` (by "One-way and turn-back marks"); other languages after Anita's yes, through `l10n.mjs`.
 **Tests.**
