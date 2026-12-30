@@ -1,5 +1,7 @@
 # A planned station no longer recounts the network's money
 
+**Call made mid-build, 12-29 22:22 (orchestrator, to t8390):** The baseline is good enough, no repeat: each of the seven edits made one new object, which is what the plan needs to be true ("stop if fewer than 7" is about the fault not being there). The eighth came from the interruption. Write that into the note and go on with the plan's steps. Then the plan's tests, typecheck and gates, and the same count once on your tree at the end: planned stations off built track make no new money figures; one that does change the money (on built track, or bought) still does. If cores don't come within ten minutes for that last game run: Code written, with it under Left.
+
 T-8333, package L. For a big save, mostly with Track display on Profit. One production file, about 20 lines. Sonnet, about 30 minutes. No plan M: see the end.
 
 ## Measured (Anita's recording of 12-29, a build from before T-8312 and T-8338)
