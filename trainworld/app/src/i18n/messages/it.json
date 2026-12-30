@@ -1327,7 +1327,6 @@
   "issues.edgeLoop": "Un binario non può iniziare e finire nello stesso punto.",
   "issues.fallback": "Impossibile posizionare qui.",
   "issues.flatCrossing": "Le funivie non possono incrociare altri binari allo stesso livello.",
-  "issues.groundOverWater": "I binari a livello terra non possono attraversare l'acqua. Scegli un viadotto o un tunnel.",
   "issues.insertStop": "Nessun binario collega queste stazioni con quella fermata inserita. Controlla i collegamenti dei binari.",
   "issues.internal": "La modifica non è riuscita ed è stata annullata.",
   "issues.islandHere": "Una banchina a isola va tra due binari.",

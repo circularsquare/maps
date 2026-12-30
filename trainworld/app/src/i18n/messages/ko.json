@@ -1257,7 +1257,6 @@
   "issues.edgeLoop": "선로는 같은 곳에서 시작하고 끝날 수 없어요.",
   "issues.fallback": "여기에는 놓을 수 없어요.",
   "issues.flatCrossing": "케이블카는 같은 층에서 다른 선로와 교차할 수 없습니다.",
-  "issues.groundOverWater": "지상 선로는 물을 건널 수 없어요. 고가나 터널을 고르세요.",
   "issues.insertStop": "그 정차역을 넣으면 이 역들을 잇는 선로가 없어요. 선로 연결을 확인해 보세요.",
   "issues.internal": "그 편집은 실패해서 되돌렸어요.",
   "issues.levelRange": "레벨은 −30부터 +30까지예요.",

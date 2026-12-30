@@ -1257,7 +1257,6 @@
   "issues.edgeLoop": "線路の始点と終点を同じ場所にはできません。",
   "issues.fallback": "ここには置けません。",
   "issues.flatCrossing": "ケーブルカーは同じレベルで他の線路と交差できません。",
-  "issues.groundOverWater": "地上の線路は水面を渡れません。高架かトンネルを選んでください。",
   "issues.insertStop": "この停車駅を入れると、駅どうしをつなぐ線路がありません。線路のつながりを確かめてください。",
   "issues.internal": "編集に失敗したため、元に戻しました。",
   "issues.levelRange": "高さは−30から+30までです。",

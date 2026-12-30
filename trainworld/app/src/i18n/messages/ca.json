@@ -1257,7 +1257,6 @@
   "issues.edgeLoop": "La via no pot començar i acabar al mateix lloc.",
   "issues.fallback": "Això no es pot posar aquí.",
   "issues.flatCrossing": "Els telefèrics no poden creuar altres vies al mateix nivell.",
-  "issues.groundOverWater": "La via en superfície no pot travessar l’aigua. Tria un viaducte o un túnel.",
   "issues.insertStop": "Cap via no uneix aquestes estacions amb aquesta parada afegida. Revisa les connexions de la via.",
   "issues.internal": "Aquest canvi ha fallat i s’ha desfet.",
   "issues.levelRange": "Els nivells van de −30 a +30.",
