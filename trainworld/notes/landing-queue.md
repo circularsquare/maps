@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 15:06)
+# Trees waiting to land (landing agent, 12-30 15:13)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -26,20 +26,26 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 
 ## Next, in this order
 
-1. **t8466** (T-8466, sim, the Korea crash, r-4a34a31f, no changelog item): code written, rebased, gates pass; Neon reviews it since 15:06. Then resume its builder once: findings, gates, and trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save
-   opening on its own WASM with master's rows and all its lines running. Then the full Rust run and the held saves with that save by name (`--landing` doesn't open it). It waits for nothing else.
+1. **t8466** (T-8466, sim, the Korea crash, r-4a34a31f, no changelog item): Neon said FIX 1 (a second crash: editing the stop time box of a return stop the loop does not store). Its Astra builder mends it since 15:10, then opens trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save
+   on its own WASM with master's rows, all its lines running. Then rebase, the full Rust run and the held saves with that save by name (`--landing` doesn't open it). It waits for nothing else.
 2. **One round of sim/ trees after it**, each rebased on 6a1cddf4c, gates pass, no conflicts. After T-8466 rebase again and make the WASM then:
    - **t8461** (T-8461, r-9569f7a4): needs the full Rust run.
    - **t8452** (T-8452, r-3154a7b3): needs the full Rust run here. Looked at: track-rules.md changes only test names in the code column, so no `--rules-ok`. A test that loads a kept save must have `kept_save` in its name from then on.
    - **t7193m** (T-7193, `--rules-ok a-2026-12-30-13`, level 135 = 59 + 76 files, item t7193-1): needs WASM, edit-work typical and big, held saves, the full Rust run.
    At most four sim/ trees a round. Round A: t8461, t8452, t7193m and whichever of the next two is ready first. Round B: the other, with t8460.
-   - **t8418** (T-8418, `--rules-ok a-2026-12-30-26`, R123's text is word for word hers, item t8418-1, r-3e1ef45d): a second Opus look at the five fixes of notes/T-8418-review-4.md runs since 15:06. No check has pressed Show on an over an hour hop in the game yet (both stations framed,
+   - **t8418** (T-8418, `--rules-ok a-2026-12-30-26`, R123's text is word for word hers, item t8418-1, r-3e1ef45d): the second Opus look said FIX 1, 2 (artifacts/trainworld/review/t8418-T-8418-final-20261230150528625487-opus.md); 2 changes the plan (which searches share the label budget), so it waits for the orchestrator, then its builder. No check has pressed Show on an over an hour hop in the game yet (both stations framed,
      line 29 of Polska day 15922, reason 7, station 2607 to 2567): the orchestrator starts that look, `finish` doesn't cover it.
    - **t8417** (T-8417, `--rules-ok a-2026-12-30-27`, R7's text is word for word hers, item t8417-1): Neon's last review said FIX 1, 2 (`Whole::target`; artifacts/trainworld/review/t8417-T-8417-code-written-20261230145731009755-neon.md). Its Astra builder
      mends them since 15:03 and reports "ready to land"; read that small fix here, no further review. It passed the NYC run, 12 held saves and edit-work typical before that. t7193m also changes world/reroute.rs and wasm/links.rs, in other places.
-   - **t8460** (T-8460, `--rules-ok a-2026-12-30-30`, r-8cf71f4a): code written, Opus reviews it since 15:06. Then resume its builder once: findings, remaining tests, gates, changelog item, edit-work typical and big.
+   - **t8460** (T-8460, `--rules-ok a-2026-12-30-30`, r-8cf71f4a): Opus passed it. Its Astra builder does the rest since 15:07: remaining tests, gates, changelog item, edit-work typical and big.
+   - **t6660** (T-6660, `--rules-ok a-2026-12-30-4`, R122, item t6660-1, r-9dc0c644): Opus said FIX 1, 2, 3 (artifacts/trainworld/review/t6660-T-6660-code-written-20261230150902849334-opus.md); 1 changes the plan (Add point measures from the click), so it waits for the orchestrator. Then resume
+     its builder once, with the approved test change too: edit_table_tests.rs:101, the halfway click moves to 1 m nearer y = 0 (expects y = 0), plus the mirrored click 1 m nearer y = -9 (expects -9), no tie rule in the code, listed old and new. After that full checks, gates and one game look at Add point near a junction.
 
-Still being built, leave alone: t6660.
+**App only, land when ready, they wait for nothing:**
+- **t8469** (T-8469, the settings tick goes): Opus said FIX 1, 2, both small leftovers; its Helium builder mends them since 15:11. It rewords the live item c232: check it in next.json after the landing. buildSound.test.ts also changes in t8461.
+- **t8464** (T-8464, a loop's closing row names its next stop, r-41e3c30f, no changelog item): Opus looks since 15:12.
+
+Still being built, leave alone: t4248c, t8468.
 
 - **claude/t-8414**: don't land it. The new plan of T-8438 replaces it.
 - Tree **t4248** stays until T-4248 landing 2 is on master.
