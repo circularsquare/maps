@@ -278,7 +278,7 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
 
 /** The unbuilt cost as the state posts it (US$M). Null while a load or a rebuild is under way: it posts its own state, and
  * a read before all its ground is in would build the kept money only to refresh nearly every record. */
-function unbuiltCost(a: TrackApi): number | null {
+export function unbuiltCost(a: TrackApi): number | null {
   if (cs.midLoad || saves.rebuilding) return null;
   const [total, built] = a.costs();
   return Math.max(total - built, 0);
@@ -470,7 +470,7 @@ export async function ensureStreets(ids: Iterable<string>): Promise<void> {
     }
   });
   if (retimed.length) {
-    sendStateOutside();
+    sendStateOutside(true);
     scheduleSnapshot(`streets ${retimed.join(" ")} (${lines} bus lines)`); // i18n-ignore: diagnostics, not shown to players
   }
 }

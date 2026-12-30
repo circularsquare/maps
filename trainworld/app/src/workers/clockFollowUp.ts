@@ -7,9 +7,12 @@ import { forget, game, sendRows, sendState, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, panicLater, recover } from "./clockPanic";
 import { postCfg, postDiagram, posted } from "./clockPost";
 import { cs, gameNow, lapped, send } from "./clockState";
+import { unbuiltCost } from "./clockGround";
 import { editSteps, loadsOwed, scheduleSnapshot, STEP_SLICE_MS } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
 import { checkEditInvariants } from "./clockInvariants";
+import { landingState } from "./groundState";
+import { saves } from "./slots";
 import { signsWork, underSign } from "./stopSign";
 
 export { holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp };
@@ -49,8 +52,9 @@ export interface Waiting { shareRows: boolean; owes: () => boolean; worldSent: (
  * a few ms a task (the boarding account's lines), true while more is left; previews asked meanwhile are answered
  * between the steps. `job`: the state being built in slices, `rows` the rows it has built. `carry`: an
  * edit came before the state went, so the next edit's follow-up takes this one in (one state for both). `sign`: the newest
- * edit's, by which the page calls the train work off (workers/stopSign.ts); used up once it did. */
-interface FollowUp { ask: StateAsk; after: () => void; fail: () => void; waiting: Waiting[]; step?: () => boolean; sign?: string; job?: Generator<void, void, void>; rows?: ClockState; carry?: boolean }
+ * edit's, by which the page calls the train work off (workers/stopSign.ts); used up once it did. `landings`: how often
+ * ground landing began its state again (`sendStateOutside`). */
+interface FollowUp { ask: StateAsk; after: () => void; fail: () => void; waiting: Waiting[]; step?: () => boolean; sign?: string; job?: Generator<void, void, void>; rows?: ClockState; carry?: boolean; landings?: number }
 export let followUp: FollowUp | null = null;
 export let followTimer = 0;
 function schedulePiece(f: FollowUp, next: (f: FollowUp) => void, delay = 0) {
@@ -96,6 +100,7 @@ function joined(a: FollowUp, b: FollowUp): FollowUp {
     step: b.step ?? a.step,
     // (the later edit called the earlier's off as it was posted)
     sign: b.sign,
+    landings: Math.max(a.landings ?? 0, b.landings ?? 0),
   };
 }
 /** T-4442/T-7316: the owed train work's pieces, by name for the worker's laps (`owed_piece`, `settle_owed_step`) */
@@ -116,12 +121,16 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   cs.timing.fromApply = performance.now() - f.ask.at;
   const model = cs.api!;
   const a = f.ask, light = !a.net;
-  const state = (trips: boolean) => stateSteps(light, a.effectiveAt, trips, a.early, true, (s, post) => {
-    if (f.waiting.some((w) => w.shareRows)) {
-      post();
-      worldSent(f);
-    } else f.rows = s;
-  }, a.service ? a.at : undefined);
+  const state = function* (trips: boolean) {
+    const check = !light && postCfg.patchMode === "check", landing = landings, price = check ? unbuiltCost(model) : null;
+    yield* stateSteps(light, a.effectiveAt, trips, a.early, true, (s, post) => {
+      if (f.waiting.some((w) => w.shareRows)) {
+        post();
+        worldSent(f);
+      } else f.rows = s;
+    }, a.service ? a.at : undefined);
+    if (check && (landing !== landings || price !== unbuiltCost(model))) console.error("T-8381 check: a state went that was begun before ground landed"); // i18n-ignore: diagnostics, not shown to players
+  };
   // The route is ready. Keep the current trips until the new services and boarding agree.
   if (!light && a.path && model.owes_trains()) {
     yield* state(false);
@@ -342,12 +351,40 @@ export async function guardedFollowUp(why: string) {
     else send({ kind: "error", message: String(err) });
   }
 }
-/** A full state sent outside the message queue (ground or streets fetched, a quote that moved). T-3803: as for trips,
- * a waiting follow-up goes first, so an edit's own state and answer come before it (the page splits a paid edit's
- * charge between the world before its state and the one with it). A state begun is begun again, so none goes out after
- * this one built from rows older than it. */
-export function sendStateOutside() {
+/** ground landings that repriced the network, for `?patch=check` */
+let landings = 0;
+/** the game whose ground asked for a state after the waiting follow-up's, and whether trips change with it */
+let owedState: { game: number; trips: boolean } | null = null;
+/** A full state for a change from outside the message queue (ground, water or streets landed and repriced the network);
+ * `trips`: it timed lines again. T-8381: it is asked for, never built here, except while a message is handled
+ * (`landingState`). A state begun is begun again, so none goes out built from rows older than the change. */
+export function sendStateOutside(trips = false) {
+  landings++;
   const f = followUp;
+  const how = landingState({ handling: cs.handling || saves.rebuilding, waiting: f && { net: f.ask.net, landings: f.landings ?? 0 } });
+  if (how === "whole") return wholeStateNow(f);
+  if (!f) return later({ net: true, name: false, service: false, trips: true, path: false, early: false, at: performance.now() }, () => {}, () => {}, null, 0);
+  f.landings = (f.landings ?? 0) + 1;
+  f.job = undefined;
+  f.rows = undefined;
+  if (how === "join") f.ask.trips ||= trips;
+  else {
+    const owed = owedState?.game === game ? owedState : null;
+    owedState = { game, trips: trips || !!owed?.trips };
+    // (asked again, not built: an edit already queued may have a follow-up of its own by then, which brings it)
+    if (!owed) whenNoneWaits(() => {
+      const o = owedState;
+      if (o?.game !== game) return;
+      owedState = null;
+      sendStateOutside(o.trips);
+    });
+  }
+  startNow(f);
+}
+/** T-3803: a waiting follow-up goes first, so an edit's own state and answer come before this one (the page splits a paid
+ * edit's charge between the world before its state and the one with it). */
+function wholeStateNow(f: FollowUp | null) {
+  owedState = null;
   if (f) {
     f.job = undefined;
     f.rows = undefined;

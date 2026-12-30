@@ -144,10 +144,13 @@ Web first, so it can be shared as a link.
   On a first build that reaches `BUSY_MS` by the station step, the worker sends `trackAhead`.
   The first build reads run tables and station complexes after the station step, just before drawing lines.
   A page with no world or no stations draws it until the first full state replaces it.
-  Previews and eligible edits can go between tasks. Any other message, or a full state sent when fetched ground or streets reprice the
-  blueprint, runs what is left first (for that state, begun again on the new model; a held one stays held), so nothing
+  Previews and eligible edits can go between tasks. Any other message runs what is left first, so nothing
   else sees the model ahead of its state and an edit's answer comes with the first world holding it (the page splits a
   paid edit's charge by it).
+- **Ground that lands asks for a state, never builds one** (`sendStateOutside`, `landingState`): fetched ground, water or streets that
+  reprice the network begin a waiting network state again, which brings them; behind a light one (a train count) a full state is asked
+  for once it went; with nothing waiting they get a follow-up of their own. Only a third landing on one follow-up, or
+  one while an edit, a load or a save is handled, runs what is left in one block and sends its own state after it.
 - **Every message kind has its answer to a waiting follow-up**: [the message table](../app/src/workers/clockFollowUpOrder.ts)
   (`CLOCK_MSG_CLASS`) says which pass, wait or run it first, and when an edit is answered (`answerAt`). A panel reads its figures against the world it holds,
   so its questions wait in order (`keepUntilState`; a question from a game no longer in hand is answered empty,
