@@ -200,7 +200,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:its two last faults, with its builder; then player-big and the held saves again} Where both stop, the slower line takes the passing track (taking, 2026-12-30, agent t7193)
+- T-7193 [P2] {L:passing-tracks} {waits:its last two mends in review; then its own round with the save lists} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
-- T-8366 [P4] {L:track-rework} {waits:T-8362 on master, same files} Waypoints stay put when their track is reshaped
+- T-8366 [P4] {L:track-rework} {waits:cloud builder B, once T-8362 is on master} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8370 [P1] {L:track-rework} {after:T-7911} {waits:its count on the held saves, then the track lead's word on one shape} Trains backing out of a platform run over crossovers
@@ -428,7 +428,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} {waits:three narrow points of its last review, then the comparison again} Hovering a new piece no longer walks the whole network (taking, 2026-12-30, agent t8398)
+- T-8398 [P3] {L:edit-speed} {waits:its last comparison on player-big} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
@@ -440,7 +440,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line
   - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
   - Goal: Both checks stay silent after adding lines and trains
-- T-8402 [P3] {L:cleanup} Every demand rule's named test fails when it is broken
+- T-8402 [P3] {L:cleanup} {waits:three cells and a shorter note with cloud builder B} Every demand rule's named test fails when it is broken
   - Context: T-6852 broke 57 demand rules on purpose: 19 of the named tests didn't notice (7 wrong, 12 emptied). The 113 Check cells filled before were never tried. Also no test covers what a longer trip's car, sea crossing and flight cost (M194, M196, M197, M199). Cloud builder B.
   - Goal: Each Check cell in demand-rules.md names a test that fails when its rule is broken
 - T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
@@ -487,6 +487,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} Eleven more airports get airport trips
   - Context: 14 airports have their trips, in freeze 20261229-054833. Two more rows found 12-29: Ulaanbaatar 2,180,000 (2024) and St Kitts 337,676 (estimate), in scratch/orchestrator/t8110/rows2.csv; they join the next data run. Avalon, Santa Cruz and Freeport wait for three small files (asked 12-29). Nothing usable published for Vientiane, Yangon, Kabul, Alexandria, Paro and St Vincent after two searches.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
+- T-8409 [P3] {L:airports} Big hubs leave out passengers changing planes (taking, 2026-12-30, agent t8409)
+  - Context: Rule M26 leaves out passengers changing planes, but only the US, Canada and 13 hubs have a share (HUB_OD_SHARE, od_share). Madrid, Zurich, Kuala Lumpur, Bangkok, Addis Ababa, Panama and others count every passenger, so they get too many trips. From T-8402.
+  - Goal: Every airport over 5 million passengers a year with a known transfer share of 15% or more has its share, with a source, before the big data run reaches it.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
@@ -581,7 +584,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.
   - Goal: The preview an undo shows at once matches the network that follows
   - Other: notes/T-7874.md
-- T-8307 [P4] {L:small-fixes} Points hold while an only line's end is moved (taking, 2026-12-30, agent t8307)
+- T-8307 [P4] {L:small-fixes} {waits:cleared, in the next app round} Points hold while an only line's end is moved
   - Context: Was T-8066, closed 12-28 as half a second, unreported. Moving the only running line's end can send the leaderboard a 0 until the next send. Avoid the wait that hid points (T-7865).
   - Goal: Points and the fare estimate never use a figure from before the edit
   - Other: artifacts/trainworld/review/fix-study-2026-12-27/finished-figures-plan.md
