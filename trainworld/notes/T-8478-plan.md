@@ -1,5 +1,7 @@
 # T-8478: the Modes window fits and has fewer headers
 
+**Call made mid-build, 12-30 15:50 (orchestrator, to t8478):** Opus's quick look found one small thing: C:\Users\anita\projects\maps\artifacts\trainworld\review\t8478-T-8478-final-20261230154844464618-opus.md. Check it in the code, then fix it: in ui/ModesSheet.tsx, second header row with inlineGroups, the unit cell becomes <th scope="col" class=...>{c.sub}</th> with the same classes, so a screen reader still reads the unit with each figure; it must look the same on screen (check that no th rule in style.css changes weight, alignment or padding). Correct the line about <td> in notes/T-8478.md, and in docs/ui-building.md if it says so. The tree is rebased onto 7e4d02a28: don't rebase. Then npm run check, gates and vite-config. No game run unless a th rule does change its look. No other changes. Report with Fate: done.
+
 Anita's words, 12-30, with two pictures of 8800 (saved in `artifacts/trainworld/scratch/t8478/`):
 "in this panel the panel width maxes out slightly too narrowly / the contents are slightly too big so the scroll bar cuts off the rightmost
 column. also i think we can abbreviate trains per hour to "tph" and tooltip "Trains per hour" for a narrower column there. also we could get rid
