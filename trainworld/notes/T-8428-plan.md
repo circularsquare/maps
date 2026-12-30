@@ -1,5 +1,7 @@
 # T-8428 plan: test copies of the game always use matching city data
 
+**Call made mid-build, 12-30 07:42 (orchestrator, to t8428):** The one game run in the plan's proof is allowed: this task's budget is 'app logic' (one game run), not tooling. Build the plan now, all steps, with the node test and that one run.
+
 Cause and proof: notes/T-8428-diagnosis.md (read it first). A tree's page takes its places from its own registry.json and its zone counts from its own market-rows.json, but the city packs from the main folder's data/packs, which a world run rewrites. Packs that don't fit are refused, and with them every pack sent along, so game checks in trees can run without long trips and nobody notices.
 
 **Rule.** A tree's page serves the packs its own registry.json and market-rows.json were made with, or it doesn't start and says why.
