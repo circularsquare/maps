@@ -284,7 +284,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8169 [P2] {L:track-simplify} {waits:cloud builder A's T-8370; then it builds the map part} Show and pick each line's platforms without a switch
+- T-8169 [P2] {L:track-simplify} {waits:map part in review, goes in after T-7911's part 6} Show and pick each line's platforms without a switch
   - Context: Anita asked for it 12-28 with the Terminals change. The station panel part is on master. Left: the map part. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
   - Goal: In Edit stops each stop shows its platforms and the lines on them, and a click picks one
 - T-8209 [P2] {L:track-simplify} {after:T-8169} {waits:T-8169 and T-8232 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
@@ -330,7 +330,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:part 2 is in review; its Rust test and game run are left} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:part 2 is in review; its Rust test and game run are left} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -382,7 +382,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8329 [P3] {L:track-drawing} {waits:cloud builder A adds one test row} A one-way single starts from the rail its ring marks
+- T-8329 [P3] {L:track-drawing} {waits:reviewed, goes in with the round after T-7193's} A one-way single starts from the rail its ring marks
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
 - T-8333 [P2] {L:edit-speed} Small changes no longer go through the whole network
@@ -421,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} {waits:T-8362 on master, same files} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8370 [P1] {L:track-rework} {after:T-7911} {waits:cloud builder A builds the second plan} Trains backing out of a platform run over crossovers
+- T-8370 [P1] {L:track-rework} {after:T-7911} {waits:its count on the held saves, then the track lead's word on one shape} Trains backing out of a platform run over crossovers
   - Context: A train turning back may run against its track only to the nearest crossover, so each new one takes a turn away from other platforms. Anita's Terminal lost its route on Stop editing. notes/T-8370-plan.md, notes/T-7911-terminal-diagnosis.md
   - Goal: No crossover ever costs a line its way back
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
