@@ -1,0 +1,21 @@
+# T-8433 plan: buses still vanish beside a tram in the schematic
+
+T-8421 (notes/T-8421.md, code in diagram/thin.ts and draw.ts) mended Rome. On hongkong-tram-bus-day3 Bus 1 is still drawn exactly under tram Line 1 from Bonham Strand to Jackson Rd in the default view, and its blue stub west of Jackson Rd starts from nowhere. East of Jackson Rd it runs beside the tram, as it should. "Redraw with buses" is right everywhere. Pictures: artifacts/trainworld/scratch/looks130/4b-schematic-zoom.png (wrong), 4c-redraw-with-buses.png.
+
+**Rule (T-5987, T-8421).** Where a bus runs along a rail line in the schematic, it is drawn beside it for the whole shared stretch, and it is one continuous line from its first stop to its last.
+
+**Steps**
+1. Count first, over every held save with buses and rail: the length of bus drawing covered by a rail line that runs the same way, per save and bus line, by calling the diagram code directly in a node test or probe (no game). This says whether Hong Kong is one case or many, and it is the proof at the end.
+2. Find why: this one bends 45 degrees at the end of the shared stretch and the bus leaves the tram's axis just before a stop. Trace which step drops it (railLegs, nearest axis, run merging, the fold test).
+3. Mend the rule, not this place: one way to decide "beside" that holds across a bend and a stop where the bus joins or leaves. No second tolerance, no case for a shape. If step 1 shows that the fold test is what keeps dropping good stretches, question it.
+4. A stretch that can't be moved beside the rail line must still be seen: say what is drawn then, and count how often it happens. Never a bus that vanishes.
+
+**Proof.** The count before and after, zero covered length or each case left named with its reason. Rome, New York and T-5987's fixtures unchanged. The Hong Kong scene as a test case. One page picture of Hong Kong in the default view. If the cause isn't clear after reading and one probe, report what you know instead of trying shapes.
+
+Strings none. Changelog: none, T-8421's line covers it.
+
+## Production files
+
+- `trainworld/app/src/diagram/thin.ts`
+- `trainworld/app/src/diagram/draw.ts`
+- `trainworld/docs/ui-diagram.md`

@@ -390,6 +390,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8429 [P3] {L:loading} One city's bad data no longer drops its neighbors' trips (taking, 2026-12-30, agent t8429)
   - Context: From T-8428's diagnosis: one market pack that doesn't fit refuses every pack sent with it, and a load sends them all together. MarketPacks::add checks each pack's own targets, so only the bad one is refused, by name. Plan: notes/T-8429-plan.md.
   - Goal: A pack that doesn't fit is refused alone and named; the others open
+- T-8433 [P2] {L:map-look} Buses still vanish beside a tram in the schematic
+  - Context: 8800 on 12-30 (1ff998fca, has T-8421): hongkong-tram-bus-day3, Bus 1 shows from Jackson Rd east and is hidden under Line 1 from there to Bonham Strand; a stub starts from nowhere. With Redraw with buses it shows all the way. Pictures: scratch/looks130/4b-schematic-zoom.png, 4c-redraw-with-buses.png.
+  - Goal: In the schematic no bus is hidden under a rail line it runs beside, on any held save with both
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -416,15 +419,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8426 [P4] {L:cleanup} Leftovers of splitting one trip calculation over workers go
-  - Context: Neon's search of 12-30: job.part and splitRound (T-1543) and the pool of several focus workers can't run any more, the count is fixed at one. About 95 lines in app/src/workers. Plan in notes.
-  - Goal: One focus worker without the dead branches, the same figures
 - T-8427 [P4] {L:cleanup} {waits:T-8204 (renderer.ts)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
-- T-8431 [P3] {L:workflow} A brief's test budget fits what its plan asks for
-  - Context: Three builders stopped on 12-30 (T-8282, T-8287, T-8428): the plan asked for one game run, and brief.py gave the tooling budget, which forbids any. brief.py picks the kind from the files alone.
-  - Goal: brief.py gives a budget that allows the runs its plan names, or refuses to start and says which --kind to pass
 - T-8432 [P2] {L:checks} A landing with an outdated save level is refused
   - Context: T-7193 waited while master's level went up: its LOCALS_OUT_LEVEL stayed 132, so today's saves would have skipped its sorting on load (caught by hand 12-30). T-4248's old tree had the same. finish runs the gates after the rebase, so a gate catches it.
   - Goal: gates.mjs refuses a tree whose new or changed *_LEVEL in save.rs isn't the tree's own level
