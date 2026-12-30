@@ -348,7 +348,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
   - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
   - Goal: A click on the turn back sign always turns trains there
-- T-8401 [P3] {L:track-rework} {waits:counted, no false marks; Anita's yes to R58's new text} Track joins no train can use are marked at stations
+- T-8401 [P3] {L:track-rework} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
@@ -360,7 +360,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
-- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
+- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list (taking, 2026-12-30, agent t8403)
   - Context: Cut line names in the line list: Anita sees pictures first.
   - Goal: No overlap in the top bar in any language, and cut line names can be told apart
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
@@ -396,6 +396,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8370 and T-8414 on master} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
+- T-8439 [P1] {L:loading} The first loading screen is just the big logo
+  - Context: Anita 12-30, of the card on opening the page: 'i dont like it. … could we switch to just showing this big trainsworld logo? also it should look white so that the big logo doesn't stand out weirdly against the light background.' Only the screen before the main menu; the map's own loading card stays.
+  - Goal: Opening the page shows only the big trains world! logo on a white page until the main menu
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
