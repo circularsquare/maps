@@ -478,14 +478,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} Hovering a new piece no longer walks the whole network
+- T-8398 [P3] {L:edit-speed} Hovering a new piece no longer walks the whole network (taking, 2026-12-29, agent t8398)
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P4] {L:passing-tracks} Removing a planned crossover leaves platforms where they are
   - Context: From T-7193's third review: deleting a crossover whose cut has become real rejoins the piece, which counts as changed track and can move a lone express to the passing track. Undo restores it. After T-7193.
   - Goal: Joining a cut piece again never changes a line's platform
-- T-8400 [P2] {L:small-fixes} Trains drawn on another line's track after adding a line
-  - Context: Look agent 12-29, New York, new game with ?patch=check, on master too: line 1 on double track, then line 2 on level -1 with 4 trains added. T-4153 check: 29 train samples' strokes belong to another line; T-4274 check: the trains' slot tables differ. Scripts scratch/looks1/k3.js, m1.js.
+- T-8400 [P3] {L:small-fixes} Trains drawn on another line's track after adding a line
+  - Context: Look agent 12-29, New York, new game with ?patch=check, on master too: line 1 on double track, then line 2 on level -1 with 4 trains added. T-4153 check: 29 train samples' strokes belong to another line; T-4274 check: the trains' slot tables differ. Lasts one update of 69, just as line 2 gets its first trains (both lines had stroke base 0); nothing seen on screen. Likely T-8348 (4c763db53), untested. Scripts scratch/looks1/k3.js, m1.js.
   - Goal: Both checks stay silent after adding lines and trains
 
 ## Code health
