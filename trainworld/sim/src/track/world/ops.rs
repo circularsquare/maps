@@ -642,7 +642,19 @@ impl TrackWorld {
         self.net.touch.op_cuts = std::mem::take(&mut self.net.touch.cuts);
         let splits = self.net.planned_splits(nodes);
         if !splits.is_empty() {
+            // Forced cuts only renumber the host. Both halves inherit any actual edit to it.
+            let t = &self.net.touch;
+            let (edges, nodes) = (t.built_edges.len(), t.built_nodes.len());
             undo.apply(self, Op::Batch(splits))?;
+            let t = &mut self.net.touch;
+            t.built_edges.truncate(edges);
+            t.built_nodes.truncate(nodes);
+            let changed: std::collections::HashSet<_> = t.built_edges.iter().copied().collect();
+            for cut in &t.cuts {
+                if let TrackRemap::Split { edge, new_edge, .. } = cut {
+                    if changed.contains(edge) { t.built_edges.push(*new_edge); }
+                }
+            }
         }
         Ok(undo.into_op())
     }
@@ -775,7 +787,9 @@ impl TrackWorld {
             }
             op @ (Op::Line { .. } | Op::RestoreLine { .. } | Op::CarryLine { .. }) => {
                 let restore = matches!(op, Op::RestoreLine { .. });
-                let rerouted = matches!(op, Op::CarryLine { .. }).then(|| self.net.touch.route_lines.len());
+                let carried = matches!(op, Op::CarryLine { .. }).then(|| {
+                    (self.net.touch.route_lines.len(), self.net.touch.backs.len())
+                });
                 let (Op::Line { id, data } | Op::RestoreLine { id, data } | Op::CarryLine { id, data }) = op else { unreachable!() };
                 let gone = data.is_none();
                 // T-4547: a line removed takes its moved trains with it, one turned round (its first and last stops swapped)
@@ -821,7 +835,10 @@ impl TrackWorld {
                 } else {
                     self.net.set_line_with_service(id, data, built)?
                 };
-                if let Some(n) = rerouted { self.net.touch.route_lines.truncate(n); }
+                if let Some((routes, backs)) = carried {
+                    self.net.touch.route_lines.truncate(routes);
+                    self.net.touch.backs.truncate(backs);
+                }
                 let inv = Op::RestoreLine { id, data: old };
                 // T-3742: a line removed holds none of its rows; its undo holds them again
                 let held = if gone { super::nudge::release(&mut self.net, id) } else { vec![] };
@@ -883,7 +900,6 @@ impl TrackWorld {
                 n.touch.laid.push(&l);
                 Op::Batch(vec![])
             }
-            Op::Outer { .. } => Op::Batch(vec![]),
             Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
             Op::JoinSpread { target, parts } => {
                 n.touch.joins.push((target, parts.iter().map(|p| p.piece).collect()));

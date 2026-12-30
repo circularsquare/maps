@@ -207,6 +207,32 @@ fn add_centre(a: &mut TrackApi) -> Vec<u32> {
     (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 2 && mid(e) > 2000.0 && mid(e) < 4000.0).collect()
 }
 
+#[test]
+fn t7193_passing_stations_on_separate_one_way_legs() {
+    for reverse in [false, true] {
+        let (mut a, [west, x, y, east], north, south) = pair_wide(true, 200.0, &[0.0], &[0.0]);
+        let legs = [north[0], south[0]];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let inner = legs.map(|n| a.w.net.station_data(n).unwrap().at[0].place());
+        for n in legs {
+            assert_eq!(a.set_station_upgrade(&[n], crate::track::upgrades::PASSING, true), 0, "{}", a.issues());
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let express = new_line(&mut a, &[west, north[0], south[0], east]);
+        super::passloop_tests::construct_if_planned(&mut a, express);
+        let mut stops = [west, x, north[0], south[0], y, east];
+        if reverse { stops.reverse(); }
+        let local = new_line(&mut a, &stops);
+        let net = &a.w.net;
+        assert_eq!(net.line_stops(local)[0], stops[0]);
+        for (n, key) in legs.into_iter().zip(inner) {
+            let place = |l| net.line_runs(l).iter().flatten().find(|s| s.node == n).unwrap().place.unwrap();
+            assert_eq!(place(express), key, "reverse={reverse} at {n}");
+            assert_ne!(place(local), key, "reverse={reverse} at {n}");
+        }
+    }
+}
+
 /// Neither run of line `l` uses any of `centre`.
 fn assert_off_centre(a: &TrackApi, l: u32, centre: &[u32], what: &str) {
     for (r, run) in a.w.svc.lines[l as usize].runs.iter().enumerate() {

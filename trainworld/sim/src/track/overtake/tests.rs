@@ -57,7 +57,7 @@ pub(crate) fn shinkansen_joined(join: bool) -> (TrackWorld, Vec<u32>, u32, u32) 
 }
 
 /// T-3972: passing tracks at `nodes` laid as real track, built (`TrackWorld::passing_ops`), in one forward edit so
-/// stopping lines move out (`Op::Outer`), as a v0.4 save's are; `on` false takes them off again (`passing_off`).
+/// stopping lines move out, as a v0.4 save's are; `on` false takes them off again (`passing_off`).
 pub(crate) fn set_passing(w: &mut TrackWorld, nodes: &[u32], on: bool) {
     let ops = if on { passing_on(w, nodes) } else { nodes.iter().flat_map(|&x| passing_off(w, x)).collect() };
     w.apply(Op::Batch(ops)).unwrap();
@@ -999,7 +999,7 @@ fn t7658_a_line_turning_back_beyond_its_last_station_passes_nothing_there() {
         let local_place = net.line_runs(local).iter().flatten().find(|s| s.node == d && s.side == 1).unwrap().place;
         assert!(place.is_some() && place != local_place, "{stops:?}: on another track than the local");
 
-        let moves = a.w.outer_plat_ops(&[d]).iter().any(|op| matches!(op, Op::Line { id, .. } if *id == express));
+        let moves = net.line_runs(express).iter().flatten().any(|s| s.node == d && s.side == 1 && s.place == local_place);
         let cap = &a.w.svc.cap;
         let passed = (0..cap.res.len()).flat_map(|r| cap.plans_of(r))
             .any(|p| p.fast.0 == l && p.slow.0 == local && p.points.iter().any(|pt| pt.passing && pt.node == d));

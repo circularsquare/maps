@@ -202,7 +202,8 @@ impl Network {
             for (n, side, p) in arrivals {
                 let Some(side) = side.filter(|_| here.contains(&n)) else { continue };
                 let seen = out.entry(n).or_default();
-                if seen.iter().any(|x| (x.0, x.1) == (l, side)) || used.iter().flatten().any(|s| s.node == n && s.side == side) {
+                // Arrivals are grouped by line, with at most two entries per station for that line.
+                if seen.iter().rev().take_while(|x| x.0 == l).any(|x| x.1 == side) || used.iter().flatten().any(|s| s.node == n && s.side == side) {
                     continue;
                 }
                 seen.push((l, side, self.entry_track(p).and_then(|t| self.arrive_place(n, side, t))));

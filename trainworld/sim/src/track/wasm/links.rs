@@ -291,25 +291,11 @@ impl TrackApi {
             return Err(Issue::NothingToConstruct);
         }
         let net = &self.w.net;
-        // T-3972: the stations whose planned passing tracks are built now (`Op::Outer`)
-        let mut pass_st: Vec<u32> = vec![];
-        let mut clear_st: Vec<u32> = vec![];
-        for o in &ops {
-            match o {
-                Op::Edge { id, .. } if net.edge_recs[*id as usize].any_planned() => {
-                    pass_st.extend(net.platforms_on(*id, 0.0).into_iter().map(|p| p.node).filter(|&n| net.station_passing_state(n) == 1));
-                    pass_st.extend([net.edge_a[*id as usize], net.edge_b[*id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
-                }
-                Op::Station { node, data: Some(d) } if d.built && !net.station_built(*node) => clear_st.push(*node),
-                _ => {}
-            }
-        }
-        pass_st.sort_unstable();
-        pass_st.dedup();
-        if !pass_st.is_empty() {
-            ops.push(Op::Outer { stations: pass_st });
-        }
-        clear_st.retain(|&n| !self.w.net.crossovers_in_way(n).is_empty());
+        let clear_st: Vec<u32> = ops.iter().filter_map(|op| match op {
+            Op::Station { node, data: Some(d) } if d.built && !net.station_built(*node)
+                && !net.crossovers_in_way(*node).is_empty() => Some(*node),
+            _ => None,
+        }).collect();
         let turned = self.turned_past(&ops);
         if clear_st.is_empty() && turned.is_empty() {
             return Ok((Op::Batch(ops), Default::default(), Default::default()));
