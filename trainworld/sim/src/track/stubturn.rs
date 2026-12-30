@@ -90,6 +90,16 @@ impl StubTurns {
     }
 }
 
+/// The places the other way from X where a walk could turn, each within `THROAT_MAX_M` of it.
+struct Behind {
+    /// Metres to the nearest: infinite where there is none.
+    near: f64,
+    /// `near` for the places that trains running now can turn at.
+    built: f64,
+    /// The unbuilt stations among them.
+    planned: Vec<(u32, f64)>,
+}
+
 /// A stub walk about to run entry `p`, `m` metres from X.
 struct StubLeg {
     p: PathEntry,
@@ -99,6 +109,8 @@ struct StubLeg {
     forked: bool,
     /// Where it last passed a place to turn, m from X.
     turned: Option<f64>,
+    /// `turned` for the places that trains running now can turn at.
+    turned_built: Option<f64>,
     /// What unbuilt it passed that stands in its way.
     passed: Vec<Passed>,
     /// Planned singles it passed that stand in the way only of a turn past the throat.
@@ -507,32 +519,44 @@ impl Network {
         (on.collect(), fork)
     }
 
-    /// How far it is from X, where a stub walk starts with entry `start`, to the nearest place the other way where a walk
-    /// could turn: infinite past `THROAT_MAX_M`.
-    fn turn_behind(&self, start: PathEntry) -> f64 {
-        let mut near = f64::INFINITY;
-        let mut seen: Vec<(PathEntry, f64)> = vec![];
-        let mut pending = vec![(flip(start), 0.0)];
-        while let Some((p, m)) = pending.pop() {
+    /// Whether the end of entry `p`, a place to turn (`stub_end`), is one for trains running now.
+    fn turns_now(&self, p: PathEntry) -> bool {
+        let n = self.path_nodes(p).1;
+        self.entry_built(p) && (self.platform_len(n) == 0 || self.station_built(n) || !self.at_cut(p) && self.turn_end(n))
+    }
+
+    /// The places to turn the other way from X, where a stub walk starts with entry `start`.
+    fn turn_behind(&self, start: PathEntry) -> Behind {
+        let mut found = Behind { near: f64::INFINITY, built: f64::INFINITY, planned: vec![] };
+        // (each entry with whether trains running now can get to it)
+        let mut seen: Vec<(PathEntry, f64, bool)> = vec![];
+        let mut pending = vec![(flip(start), 0.0, self.entry_built(start))];
+        while let Some((p, m, built)) = pending.pop() {
             let Some(slot) = self.stub_slot(p) else { continue };
             if p != flip(start) {
                 let (turns, on) = self.stub_end(p);
                 if turns {
-                    near = near.min(m);
+                    found.near = found.near.min(m);
+                    let n = self.path_nodes(p).1;
+                    if built && self.turns_now(p) {
+                        found.built = found.built.min(m);
+                    } else if self.platform_len(n) > 0 {
+                        found.planned.push((n, m));
+                    }
                 }
-                if turns || !on {
+                if !on {
                     continue;
                 }
             }
             for (q, _) in self.stub_on(p, slot).0 {
-                let m = m + self.entry_len(q);
-                if m <= super::throat::THROAT_MAX_M && !seen.iter().any(|&(x, at)| x == q && at <= m) {
-                    seen.push((q, m));
-                    pending.push((q, m));
+                let (m, built) = (m + self.entry_len(q), built && self.entry_built(q));
+                if m <= super::throat::THROAT_MAX_M && !seen.iter().any(|&(x, at, b)| x == q && at <= m && b >= built) {
+                    seen.push((q, m, built));
+                    pending.push((q, m, built));
                 }
             }
         }
-        near
+        found
     }
 
     /// The walks from `start`, its first entry past X, to each place a train could turn, with what unbuilt each passed that
@@ -544,11 +568,10 @@ impl Network {
         // Whether a walk from a single `at` m along this one, back past X, could turn in the throat too, `turned` the last
         // turning place passed. Their steps would then join into a run between the two crossovers against the track's
         // way with no turn, so neither walk passes the other's.
-        let meets = |at: f64, turned: Option<f64>| {
-            turned.map_or_else(|| at + *behind.get_or_init(|| self.turn_behind(start)), |t| at - t) <= THROAT
-        };
-        let mut pending = vec![StubLeg { p: start, m: 0.0, out: vec![], forked: false, turned: None, passed: vec![], planned: vec![] }];
-        while let Some(StubLeg { p, m, mut out, mut forked, mut turned, mut passed, mut planned }) = pending.pop() {
+        let behind = || behind.get_or_init(|| self.turn_behind(start));
+        let meets = |at: f64, turned: Option<f64>| turned.map_or_else(|| at + behind().near, |t| at - t) <= THROAT;
+        let mut pending = vec![StubLeg { p: start, m: 0.0, out: vec![], forked: false, turned: None, turned_built: None, passed: vec![], planned: vec![] }];
+        while let Some(StubLeg { p, m, mut out, mut forked, mut turned, mut turned_built, mut passed, mut planned }) = pending.pop() {
             let e = path_edge(p);
             let Some(slot) = self.stub_slot(p) else { continue };
             if out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
@@ -572,6 +595,9 @@ impl Network {
                 let far = planned.iter().filter(|_| m > THROAT);
                 walks.push((out.clone(), passed.iter().chain(far).copied().collect()));
                 turned = Some(m);
+                if self.turns_now(p) {
+                    turned_built = turned;
+                }
             }
             if !on {
                 continue;
@@ -591,10 +617,19 @@ impl Network {
             for (q, singles) in next {
                 let blocks = !singles.is_empty() && meets(m, turned);
                 let (waits, built): (Vec<u32>, Vec<u32>) = singles.into_iter().partition(|&x| self.edge_built[e as usize] && !self.edge_built[x as usize]);
+                let mut in_way: Vec<Passed> = vec![];
                 if blocks && !built.is_empty() {
-                    continue;
+                    // (an unbuilt station in the throat takes no running train's turn: the walk only goes past it)
+                    let now = turned_built.map_or_else(|| m + behind().built, |t| m - t) <= THROAT;
+                    if now || !self.edge_built[e as usize] {
+                        continue;
+                    }
+                    if turned_built.is_none() {
+                        in_way.extend(behind().planned.iter().filter(|x| m + x.1 <= THROAT).map(|x| Passed::Station(x.0)));
+                    }
                 }
-                let mut leg = StubLeg { p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), turned, passed: passed.clone(), planned: planned.clone() };
+                let mut leg = StubLeg { p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), turned, turned_built, passed: passed.clone(), planned: planned.clone() };
+                leg.passed.extend(in_way);
                 if blocks { &mut leg.passed } else { &mut leg.planned }.extend(waits.into_iter().map(Passed::Single));
                 pending.push(leg);
             }

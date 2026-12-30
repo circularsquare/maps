@@ -181,7 +181,7 @@ impl TrackApi {
         // (one candidate per round, as an edit lays them: a split piece leaves a second candidate on it a dead id)
         let mut laid = Laid { from, ..Laid::default() };
         let edit = PendingLineEdit::Detour { id, data: d, via_xys };
-        let verified = self.lay_used(id, &mut laid, |api, laid, again| {
+        let verified = self.lay_used(id, false, &mut laid, |api, laid, again| {
             if !again {
                 let mut known = super::turns::seed_known(laid, Some((inp.clone(), Some(now.clone()))));
                 let _ = api.lay_input(&inp, false, MidRun::Lay, false, laid, &mut known);

@@ -231,13 +231,13 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         let spec = |x: f64| crossovers::CrossoverSpec { ends: [[x, -1.9], [x + 100.0, 1.9]], keys, way: 3, turn: false, node: None, alongside: false };
         let before = crate::track::save::encode(&a.w.net);
         let (mut laid, mut asked, mut first) = (crossovers::Laid::default(), 0, None);
-        let kept = a.lay_used(l, &mut laid, |a, laid, again| {
+        let kept = a.lay_used(l, false, &mut laid, |a, laid, again| {
             asked += 1;
             if again {
-                assert!(a.lay_specs(&[spec(1200.0)], laid));
+                assert!(a.lay_specs(&[spec(1200.0)], false, laid));
                 return false;
             }
-            assert!(a.lay_specs(&[spec(1000.0)], laid));
+            assert!(a.lay_specs(&[spec(1000.0)], false, laid));
             // As an op of the laying, or sketched only, as an offer's line is.
             let mut d = a.w.net.line_data(l).unwrap();
             d.colour = 0x00ff00;
@@ -273,7 +273,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
     let e = edge_under(&a, 2000.0, 0.0);
     let keys = [0, 1].map(|x| a.w.net.edge_recs[e as usize].recs()[x].key);
     let mut laid = crossovers::Laid::default();
-    let kept = a.lay_used(l, &mut laid, |a, laid, again| {
+    let kept = a.lay_used(l, false, &mut laid, |a, laid, again| {
         if again {
             let xo = laid.singles.pop().unwrap();
             laid.specs.pop();
@@ -281,7 +281,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
             return true;
         }
         a.lay_lit_turns(l, |_| true, false, View::Planned, laid);
-        a.lay_specs(&[crossovers::CrossoverSpec { ends: [[2000.0, 0.0], [2100.0, 0.0]], keys, way: 3, turn: false, node: None, alongside: false }], laid)
+        a.lay_specs(&[crossovers::CrossoverSpec { ends: [[2000.0, 0.0], [2100.0, 0.0]], keys, way: 3, turn: false, node: None, alongside: false }], false, laid)
     });
     assert!(kept && a.end_ways(l)[0].is_some_and(|end| (end.keys, end.work) == (0b1111, 0b1111)), "{:?}", a.end_ways(l));
 }

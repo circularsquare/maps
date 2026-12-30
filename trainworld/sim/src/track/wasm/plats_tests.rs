@@ -1757,4 +1757,57 @@ pub(super) fn a_seven_track_throat_keeps_every_way() {
             }
         }
     }
+    // A station drawn on the double behind the crossovers takes no way before Construct.
+    let (mut a, e) = scene();
+    let l = line(&mut a, e);
+    (0..7).for_each(|key| click(&mut a, l, e, key, true));
+    a.finalize_line_crossovers(l);
+    ladder.iter().for_each(|&(x, slots)| cross(&mut a, x, slots));
+    a_drawn_station_keeps_the_ways(&mut a, l, 7, -200.0, 120);
+    // So one between two crossovers: the further one still serves the platform that needs it.
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let trunk = scenes::piece_near(&a, 1500.0, 0.0);
+    assert_eq!(a.add_station(3, trunk, 300.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    let trunk = scenes::piece_near(&a, 1500.0, 0.0);
+    assert_eq!(a.add_station(3, trunk, 2880.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    draw_xo(&mut a, 2420.0, 2.0, 2494.0, -2.0);
+    draw_xo(&mut a, 2700.0, -2.0, 2774.0, 2.0);
+    let ends = [node_near(&a, 300.0), node_near(&a, 2880.0)];
+    assert_eq!(a.set_station_upgrade(&[ends[1]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &ends, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    (0..2).for_each(|key| click(&mut a, l, ends[1], key, true));
+    a.w.settle_owed();
+    a.finalize_line_crossovers(l);
+    a_drawn_station_keeps_the_ways(&mut a, l, 2, 2597.0, 60);
+}
+
+/// Running line `l` turns back at its last stop on each of `tracks` platforms alone, and on them all, over built track. That
+/// stays as it is while a station of `platform` metres is only drawn at `x`.
+fn a_drawn_station_keeps_the_ways(a: &mut TrackApi, l: u32, tracks: u32, x: f64, platform: u16) {
+    use crate::track::net::{path_dir, path_edge, path_key};
+    // the pieces and tracks each way runs on
+    let ways = |a: &TrackApi| -> Vec<_> {
+        let net = &a.w.net;
+        let on = |path: &[PathEntry]| path.iter().map(|&p| (path_edge(p), path_dir(p), path_key(p))).collect::<Vec<_>>();
+        let mut all = vec![on(net.line_path(l)), on(&net.back_path(l).unwrap())];
+        for key in 0..tracks {
+            let alone = a.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
+            all.extend(alone.unwrap_or_else(|| panic!("platform {key} has no way")).iter().map(|p| on(p)));
+        }
+        all.iter_mut().for_each(|w| w.dedup());
+        all
+    };
+    assert!(a.w.net.line_constructed(l) && a.line_issue(l).is_empty(), "premise: it runs, {} {}", a.w.net.line_constructed(l), a.line_issue(l));
+    let was = (ways(a), a.end_ways(l)[0].unwrap().work);
+    assert_eq!(was.1.count_ones(), tracks, "premise: every platform works");
+    let e = scenes::piece_near(a, x, 0.0);
+    assert_eq!(a.add_station(3, e, x, 0.0, platform, "New".into()), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert_eq!((ways(a), a.end_ways(l)[0].unwrap().work), was, "a station drawn at {x}");
+    assert_eq!(a.line_issue(l), "");
 }
