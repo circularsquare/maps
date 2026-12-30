@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-30 10:54 (orchestrator, to t8448):** Last mend, from trainworld/notes/T-8448-review-2.md points 1 to 3, all one case: a tree whose folder or .git is gone but which git still has registered. Prune whenever .git is absent; hide the branch -D error only when the branch doesn't exist, otherwise say what is left and exit non-zero. If git's entry still holds a detached HEAD not on the branch, a staged index or parked changelog items, save them too or refuse. A test through the remove command itself: a registered tree whose folder was deleted, and an empty one: branch and entry gone, 'new' with that name works. Then rerun remove's tests and the gates, and report Fate: done.
 
+**Call made mid-build, 12-30 10:56 (orchestrator, answering t8448's question 1):** Yes, targeted: only the named entry, after its admin directory is checked. No global prune. Question: "git worktree prune removes every missing registration, including other trees with staged or detached work. I would prune just the named missing entry via git worktree remove after checking its admin directory and clearing an empty folder, covered by the new command test. Alternative is global prune with a refusal if any unrelated missing entry risks loss. Is targeted pruning OK?"
+
 **Why 92 piled up.** Four rules each left the trees to another: the hourly `park`, the landing agent (its own stacks), the watch's 12-hour `trees:` line, the handoff's keep list. A landing is squashed, so a landed tree still "differs from master", and `park` and `remove` refused nearly all of them.
 
 **Rule.** A tree stays only while one line says what the folder itself is needed for, and until which task. Any other goes, its work saved first.
