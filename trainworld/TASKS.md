@@ -94,9 +94,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
-- T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
-  - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
-  - Goal: No frame over 50 ms from these on the North America save
+- T-8313 [P3] {L:edit-speed} {after:T-8398} One mouse move looks for what is under the pointer once
+  - Context: Several readers each pick under the pointer: 3.6 to 4.3 picks a move in Line, Speed and Level on the big save. The other two causes (a new network with fresh riders, trip results added on the page) are gone or small since T-8310, T-8338 and T-8380. Plan: notes/T-8313-plan.md.
+  - Goal: At most 65 picks for 60 moves, with the same tags, lights and clicks
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
