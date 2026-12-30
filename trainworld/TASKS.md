@@ -91,7 +91,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
 - T-8217 [P3] {L:edit-speed} {waits:compared and reviewed, goes in with the next sim round} Far waypoints on big networks take up to a minute
-  - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
+  - Context: On master, compared on three lines of player-big (notes/T-8217-compare.md), nothing left. Close it.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
@@ -237,7 +237,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
 - T-3418 [P3] {L:map-look} {waits:reviews done, goes in after T-7911's sixth part} Isochrone map mode
-  - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
+  - Context: Landing 2 is on master: click a place and the map shows the travel time from it. Left: the finer hexagons are T-8382; names and texts wait for Anita's list. Plan: notes/T-3418-plan.md.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -343,10 +343,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
-- T-8272 [P2] {L:track-rework} {waits:reviews done, goes in after T-7911's sixth part} Flat track crosses small water without a bridge
-  - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
-  - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
-  - Other: Plan: notes/T-8272-plan.md
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
@@ -504,7 +500,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8394 [P3] {L:cleanup} {waits:in its review, then the next sim round} Unused track and demand methods go
   - Context: Scan of 12-29 (notes/cleanup-scan-2026-12-29.md, rows 2 to 5 and 6 to 12): about 25 methods the app can call but never does, some only in Rust tests, and two helper scripts nobody runs. video-record.mjs stays, Anita's launch video uses it. About 220 lines.
   - Goal: The methods, their structs and the two scripts are gone, tests use the methods the game uses
-- T-8396 [P3] {L:cleanup} {waits:in Neon's review} The switched-off guess at a line's path goes
+- T-8396 [P3] {L:cleanup} {waits:reviewed, its tests run with the sim round after stack99} The switched-off guess at a line's path goes
   - Context: Since T-6075 (12-10) a stop click shows only the calculated line; the guess drawn ahead of it is off behind LINE_PATH_AHEAD = false, with lineGuess, pathWord and their readers still there. Found by the cleanup scan of 12-29.
   - Goal: The code behind LINE_PATH_AHEAD is gone, and what a player sees stays the same
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
