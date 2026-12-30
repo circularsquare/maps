@@ -357,13 +357,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved (taking, 2026-12-30, agent t8417)
+- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
-- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds (taking, 2026-12-30, agent t8418)
+- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
@@ -378,7 +378,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
+- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8461 [P2] {L:timetables} Exact has a train count for each way (taking, 2026-12-30, agent t8461)
+- T-8461 [P2] {L:timetables} Exact has a train count for each way
   - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes; today it can be 1 to 3 apart), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both, while Add and Remove change one way. Plan: notes/T-8461-plan.md, after T-8454 and T-8458.
   - Goal: In Exact each way has its own number with its own - and +, and both start equal when a line switches
 
@@ -427,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Such a click ends after a few searches, with the answer it gives today
 - T-8464 [P3] {L:timetables} Stop time boxes on a loop name their direction (taking, 2026-12-30, agent t8464)
   - Context: Seen 12-30 on 8800: on a loop line in Exact, both stop time boxes read "via Station", so the directions can't be told apart. The tabs above say "via Financial District" and "via Theater District". From T-8314; T-8461 names its two boxes too, so use one helper. Picture: review/8800-stop-time.png.
-  - Goal: Each stop time box carries the same direction name as its tab, loops too
+  - Goal: At a loop's first station each stop time box carries the same direction name as its tab. Its other stations are T-8471
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
