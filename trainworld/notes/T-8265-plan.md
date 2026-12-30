@@ -5,6 +5,7 @@
 - **A passage over the last gap is refused: fine.** Up to 300 m riders walk by themselves, and a passage is allowed over every other gap.
 - **T-8368 (walks measured at New York's latitude) lands before this one, not after.** Until then the walk between two 200 m platforms with a 60 m gap isn't there north of about 48 degrees: at 60 N the reach is really 198 m east-west. A ring through Canada or Siberia needs it. If T-8368 is turned down, this comes back to me.
 - **The refusal needs other words.** "Track can't go all the way round the Earth." is wrong for a passage, a bus or a building, and wrong for a 55 m gap. Draft, one text for all, through the normal string review: "Leave a gap of at least {distance} somewhere on the way round the Earth." T-4248's landing 6 can take it too, with its own distance.
+- **Goal Track 4** lists every reason to refuse track and doesn't have this one, so it needs a line and Anita's yes before the refusal ships. Draft: "it would leave no gap of at least 60 m anywhere on the way round the Earth". Ask her once, with this number and not T-4248's 6 km.
 - **T-8266 comes straight after.** The room between 60 and 94 m is hard to hit by eye, so the changelog item for players waits for T-8266. It never puts its gap on the 180th meridian, where there is no walk.
 
 12-29, from reading tree stack90 (T-4248's landings 1 to 5). Nothing was run. **S** = `trainworld/sim/src/track/`, **D** = `trainworld/sim/src/demand/`.
