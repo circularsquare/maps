@@ -293,7 +293,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8169 [P2] {L:track-simplify} {waits:T-7911's part 6 on master, and the check of its plan} Show and pick each line's platforms without a switch
+- T-8169 [P2] {L:track-simplify} {waits:T-7911 part 6 on master; the station panel part is free now} Show and pick each line's platforms without a switch
   - Context: Anita asked for it 12-28 with the Terminals change. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
   - Goal: In Edit stops each stop shows its platforms and the lines on them, and a click picks one
 - T-8209 [P2] {L:track-simplify} {after:T-8169} {waits:T-8169 and T-8232 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
@@ -360,7 +360,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
-- T-8275 [P3] {L:timetables} Next stops count the wait of a held train
+- T-8275 [P3] {L:timetables} Next stops count the wait of a held train (taking, 2026-12-29, agent t8275)
   - Context: Was T-6352; Anita saw it. A train held 6 minutes behind another shows every time in its panel's list 6 minutes short, and later under a minute while it stands. Plan notes/T-8275-plan.md. The timetable stays the day's plan: holds exist only in the drawing, near the view. Close with that reason.
   - Goal: The train panel's times to the next stops are right for a train that is waiting
   - Other: notes/flicker-2026-12-12.md
@@ -380,7 +380,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 - T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from
-  - Context: Anita said yes to the whole country as one start (12-29). Landing A, the build, is world data's and is being landed from tree t8215. Left: landing B, Taiwan in the new game window (notes/T-8215-plan.md, 'Settled after the check' wins), then landing C, world data builds, judges and ships it. Japan later.
+  - Context: Landing A, the builder, is on master. Landings B and C are open (notes/T-8215.md).
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
   - Context: World data rebuilds the 42 cities with it, once, and ships them.
@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
+- T-8345 [P2] {L:achievements} Thirteen new achievements
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} {waits:T-3377, T-8345 and T-8361 on master first} Pale medals for achievements from your other games
@@ -447,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation (taking, 2026-12-29, agent t8350)
+- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
