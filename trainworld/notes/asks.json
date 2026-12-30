@@ -14,5 +14,12 @@
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-22",
+    "title": "Test terminals again on 8800 (T-8370 is in)",
+    "text": "At Sunnyside Gardens 2 in your New York test game: click each platform's turn back sign for Line 2 alone, then several; delete the extra crossovers and do it again; then a new Terminal on a double track that widens. Trains should turn at the platform you light, with at most one new crossover before the track widens. Not in yet: both signs together (T-8371), two double tracks meeting (T-8419), click order (T-8420).",
+    "since": "2026-12-30",
+    "by": "track lead"
   }
 ]
