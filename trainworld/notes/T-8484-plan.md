@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 17:30 (orchestrator, to t8484r):** Opus's review of landing 2: C:/Users/anita/projects/maps/artifacts/trainworld/review/t8484r-T-8484-final-20261230172802898659-opus.md (FIX 1). Check it in the code, then mend it: while the weekend answer is still pending, weekend rows borrow the weekday limit and can go red (ui/inspector/schedule.tsx, the defaults restLimits = limits and restCaps = caps). An unknown limit is unknown: default to NO_LIMITS and [], as weekday rows have before their answer. First check every caller that passes no weekend limits on purpose, so that none loses a limit it needs. Its last note (a count row at the 1,000 ceiling) stays as it is. The tree is rebased onto today's master with your work committed as WIP: don't rebase. Then typecheck, app tests and gates; a test if the rule can be tested without the game. No game run, no player text. End the report with Fate: left: landings 3 and 4.
 
+**Call made mid-build, 12-30 17:33 (orchestrator, to t8484):** Your claim 't8484' has held 2 cores for 13 minutes without a pid while others wait. If nothing of yours is running on it, release it now: venv\Scripts\python.exe cores.py release t8484. Claim again when you start the next run.
+
 Written 12-30 from the code on master. Nothing was built, tested or run. First come, first served stays (Anita, 12-30).
 **Differs from her words**: "Was 6 min" is the hover of a small clock button, not text in the row (her later message, 12-30). There is no "set all back" button.
 ## Diagnosis
