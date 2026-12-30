@@ -408,6 +408,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8442 [P2] {L:small-fixes} Load a mod is an icon button beside Settings (taking, 2026-12-30, agent t8442)
   - Context: Anita 12-30: 'this new load a mod button is quite conspicuous. i think lets have it as an icon button next to settings. maybe a folder icon? idk what icon peple usually use to denote mods. hover should say load a mod'. Her picture: the main menu's gear beside the language menu. A puzzle piece is what most programs use.
   - Goal: The main menu's row with the gear has a puzzle piece button with the hover Load a mod, and the text button is gone
+- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
+  - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
+  - Goal: A line given its first trains shows them on the chart at once
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -443,10 +446,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share (taking, 2026-12-30, agent t8435)
   - Context: Found 12-30 after T-8426: set_part is used by one test and its helper only, so the solve always takes all origins.
   - Goal: The commute and everyday solves have no origin shares, and trip figures are the same to the byte
-- T-8436 [P3] {L:cleanup} One start and one finish for the three agent runners (taking, 2026-12-30, agent t8436)
+- T-8436 [P3] {L:cleanup} One start and one finish for the three agent runners
   - Context: gemini_agent.py, claude_agent.py and codex_agent.py each carry a copy; since 10-20, 11 of 15 commits to the Astra runner had to change all three.
   - Goal: Opening and closing a run is written once for all three runners, and their tests pass unchanged
-- T-8437 [P4] {L:cleanup} Remove app exports that nothing reads (taking, 2026-12-30, agent t8437)
+- T-8437 [P4] {L:cleanup} Remove app exports that nothing reads
   - Context: 18 exports in 16 files, about 85 lines, found by reading 12-30. pieceWordBefore looks unused but is live (clockWord.ts builds its name): it stays.
   - Goal: The listed exports are gone and the typecheck and app tests pass
 
