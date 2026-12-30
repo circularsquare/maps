@@ -1,0 +1,106 @@
+# T-8482 landing 1b plan: travel times before the trips are done
+
+Written 12-30 from diagnostics (75) and (74), the code on master and landing 1's code in tree t8482. Nothing was built or run. App only: no Rust, no WASM build. Goes after landing 1 and before landing 2, which touches the same two map files.
+
+Anita, 12-30: "for travel time to here, on my huge asia save it really does take like >5min. for the first click. downloaded diagnostics. following clicks are super fast".
+
+## Cause
+**No travel question is sent until the trips of the newest network are final.** `travelVersion` stays undefined while `demandUpdating` is true or `finalWorld` is behind `networkWorld`, and `startTravelTime` then returns without asking.
+
+Recorded, session ec019392 (292 lines, 3,620 stations, 259 cities, one solving worker of 1,762 MB and a helper of 33 MB). Seconds from the start:
+| At | What |
+|---|---|
+| 64 | the network arrives |
+| 109 | sent to the workers, after 45 s waiting for city data |
+| 163 | first whole trip figures |
+| 451-497 | 13 headway edits on line 84; the network they make is held back until the trips in hand are final |
+| 582 | trips for the first network final; the edited network is sent |
+| 722 | the recording ends, trips for the edited network not final |
+
+So no click could be answered at any time in that recording. The wait had lasted nearly 11 minutes when the recording ended. With no edits it would have been 8.6.
+- **Not recorded**: her clicks. Nothing in the diagnostics names this tool.
+- **From the code**: the answer needs no trips. `destination` and `travel_stations` read the network, its timetable, its fares and the walks, on free flow, never crowding. Once asked, it is the fast click she sees later.
+- **Ruled out as the minutes**: the 14.9 MB `market-rows.json`, a full worker queue (nothing was in it), files per worker, cells in view.
+- **Guess**: the fast clicks came after a final, with no edit since.
+
+## Model and invariant
+**Travel times are asked of the newest network the workers were sent, and the helper worker answers them.** Whether its trips are final doesn't matter.
+The helper already gets every network and sets it up, solves nothing, and has its own copy of the cities on and near the screen. So a question never waits for the solving worker and never slows it.
+
+Simpler ways that fall short:
+- Drop the wait but keep asking the solving worker: it takes questions only between passes, and one pass between cities can take a minute. After an edit it isn't on the new network until its local solve ends (122 s in the recording).
+- Answer from the last final: helps after an edit, never on a load.
+
+No track rule rows added or removed. No goal is made less true. Nothing saved.
+
+## What the player will see
+- On a load, travel times work once the network has been sent to the workers (about 110 s into that recording, not 582 s or more), plus the helper's set-up of it, which isn't recorded.
+- After an edit the last picture stays, under "Updating travel times", until the helper has the new network. If older trips are still finishing, the new network waits for them as it does today (85 s in the recording). Hovering meanwhile answers for the network before the edit, under the same text.
+- While paused after an edit: times for the last network sent, under "Trips recalculate when you unpause".
+- "Calculating trips" shows only before any network has been sent. That is true then.
+- In a wide view, the pin's city and the cities the helper has are colored first. Others join when the solving worker answers, and the legend says "Updating travel times" until they do.
+
+## Steps
+1. **Say which network was sent** (`demand.ts`, `demandClientSolve.ts#dispatch`). New signal `sentNetwork`: the solve's version and the world it was made from (`netWorld`). `dispatch` writes it where it sets `cur`, for a quiet refresh too. Not written by rough solves or `endWork`, which cover some cities only. `submitNetwork` moves its world on when a new network is one the solve in hand already has (it does the same for `netWorld`), or an edit that changes nothing for trips would read as updating for good. Cleared in both places that set `versionBeforeGame` (`submitNetwork`, `forgetFigures`), so an old game's network never answers for a new one.
+2. **Ask by it** (`travelState.ts`). `travelVersion` is the sent version, or -1 for a settled network without stations as now, or undefined before the first. New `travelBehind`: an edit in hand, a paused hold, or a sent world older than `networkWorld`. `travelNote` reads `travelBehind` for "Updating travel times" once there is a version. A refresh of the same world keeps the picture: only the version of the next question moves.
+3. **The helper answers** (`demandQueries.ts#travel`).
+   - The pin question, and the area question for the pin's own city, always go to the helper: the cell number in the pin belongs to that copy. Wait for the copy with `whenAuxOpen`.
+   - Another city goes to the helper when it has the city open, else to its solving holder as now.
+   - A city the sent solve covers needs the full copy, never the bare one, or a newly reached city would show walks only. Take the covered cities from that solve in `h.log`.
+   - On a phone the one worker is both, so its questions go where they do now.
+4. **Copies the helper keeps** (`demandClientPacks.ts#auxWanted`). Add the pin's city (`travelCity`). Leave `nearbyZones` alone: with bubbles switched off it is empty and other cities come second, but it also steers levels of detail and marks.
+5. **The network the question names** (`demandWorkerQuery.ts`, `demandWorkerPlan.ts#setupAuxCity`).
+   - A travel question for a version that is pending or still being set up joins `waiting`, in the helper too, and is answered when its set-up ends.
+   - In the helper, a city not set on the version asked about is set up with `setupAuxCity`, as `cellModes` does. It now returns the cluster it builds, and `destination` and `travelArea` take that. Keep the cluster until the city's network changes, so a hover doesn't rebuild it.
+6. **Draw in two goes** (`travelTime.ts#startTravelTime`). Draw when the helper's cities have answered, then again with the rest. Today one slow city holds up the whole picture.
+
+## Cost
+- **Loading, trips, edits**: the solving worker gets fewer questions than today. No new solve, download or set-up of a network. The helper is shared with the bubbles, which this tool hides.
+- **Memory**: one more city copy in the helper at most, and only when the pin's city is off screen. Six cities took 12 MB more in T-5382. The working memory of a question moves from the solving worker to the helper, and a worker's memory never shrinks. Its size on 3,620 stations is not measured, so the builder reports the helper's MB before and after the first pin.
+
+## Derived state
+`sentNetwork` is written by `dispatch`, moved on by `submitNetwork` and cleared for another game. The kept cluster in step 5 belongs to the helper's copy of a city and goes when the copy closes or gets another network.
+
+## Readers (grep before editing)
+- `travelVersion`: travelTime.ts, travelState.ts (`travelNote`), travelState.test.ts.
+- `setupAuxCity`: demandWorkerQuery.ts (`cellModes`) only; it reads the result as yes or no and must still work.
+- `auxWanted`: demandClientPacks.ts only (`ensureAux`, the sweep that closes copies, and downloads).
+- `finalWorld`, `demandUpdating`: other readers unchanged.
+
+## Strings
+None new or changed. "Updating travel times", "Calculating trips" and "Trips recalculate when you unpause" are landing 1's.
+
+## Not asked for
+Nothing.
+
+## Deletes
+The wait for the final in `travelVersion`. In `travel()`, the `refused` refresh case, which the sent version covers. Keep the `releveling` wait only for cities asked of a solving worker.
+
+## Tests and done
+- `travelState.test.ts`: expected results that change, approved here: with trips calculating, or an edit or pause in hand, `travelVersion` is the last sent version (was undefined), and `travelBehind` is true for the edit and the pause. Undefined before the first network stays.
+- `travelQueries.test.ts`: add that a question asked while the helper sets the network up is answered after it, and that a pin never goes to a busy solving worker when there is a helper. The refused refresh and relevel cases there test the old route: move them to the city asked of a solving worker.
+- `npm run check --prefix trainworld/app`, then `npm run test:ts --prefix trainworld/app src/map/travelState.test.ts` and the same for `src/workers/travelQueries.test.ts`.
+- One game run on her save: `node trainworld/tools/diag_report.mjs "C:/Users/anita/Downloads/trainsworld-diagnostics (75).json" --extract-save <scratch>/asia.save`, then `play.mjs start` on it and `do --file <probe.js>`. Pin in a city as soon as the workers have the network, while trips calculate. Then one headway edit and a second pin. Report both times and the helper's MB.
+- Done when both pins are answered while the game still says trips are calculating.
+- Docs: `docs/ui-demand-views.md` "Travel time to here" (who answers and when), `docs/demand-runtime.md` where it lists what the helper does.
+
+Budget row: App logic (typecheck + 1 game run showing the change; no benchmarks)
+
+Estimate: 100 min, Astra. The game run is about 5 of them.
+
+## Production files
+- `trainworld/app/src/game/demand.ts#sentNetwork`
+- `trainworld/app/src/workers/demandClientSolve.ts#dispatch`
+- `trainworld/app/src/workers/demandClient.ts#submitNetwork`
+- `trainworld/app/src/workers/demandClientPublish.ts#forgetFigures`
+- `trainworld/app/src/workers/demandClientPacks.ts#auxWanted`
+- `trainworld/app/src/workers/demandQueries.ts#travel`
+- `trainworld/app/src/workers/demandWorkerQuery.ts#query`
+- `trainworld/app/src/workers/demandWorkerPlan.ts#setupAuxCity`
+- `trainworld/app/src/workers/travelQueries.test.ts`
+- `trainworld/app/src/map/travelState.ts#travelVersion#travelBehind#travelNote`
+- `trainworld/app/src/map/travelState.test.ts`
+- `trainworld/app/src/map/travelTime.ts#startTravelTime`
+- `trainworld/docs/ui-demand-views.md`
+- `trainworld/docs/demand-runtime.md`
+VERDICT: simplest

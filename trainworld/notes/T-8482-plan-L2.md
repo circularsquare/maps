@@ -1,6 +1,6 @@
 # T-8482 landing 2 plan: hexagon edges and a longer color scale
 
-Written 12-30 against landing 1's code as it stood in tree t8482 that afternoon (not landed yet). The app was not built or run. App only: no Rust, no WASM build. Starts after landing 1 is on master.
+Written 12-30 against landing 1's code as it stood in tree t8482 that afternoon (not landed yet). The app was not built or run. App only: no Rust, no WASM build. Starts after landing 1 and the first-click landing (`T-8482-plan-first-click.md`) are on master.
 
 **Differs from her words**: no rounds from near to far (she dropped them, 12-30: "clicks are quite fast now. nvm about the rounds thing"). And pink in place of red on the scale: she picked version B of the picture (12-30: "i liek color map B").
 
@@ -20,7 +20,6 @@ Cells exist only where people live or work, so the edge is where the city's data
 - The outer edge and the edges of gaps are hexagon sides, like the borders between cells.
 - Colors keep changing up to 10 hours, in her order: light yellow, light green, light blue, light purple, pink, dark yellow, dark green, dark blue, dark purple, dark red.
 - The bar reads 0min, 30min, 1h, 2h, 4h, 10h.
-- The first picture after switching the tool on comes sooner when several cities are in view.
 
 ## Steps
 1. **Empty places** (`travelTime.ts`, new helper `emptyPlaces`, on the page because neighboring cities come from different workers).
@@ -40,12 +39,8 @@ Cells exist only where people live or work, so the edge is where the city's data
 4. **Head start** (`watchTravel`): switching the tool on calls `loadMarketRows()`. One line. See below.
 
 ## The first click
-What only the first one waits for, read from the code:
-- **A 14.9 MB file (`market-rows.json`)**, fetched and read on the page the first time another city is in view (`ask`). Around Tokyo that is always. It only says which cities a walk can cross between. Later clicks have it already. Step 4 starts it when the tool is switched on. With a single city in view the file would then be fetched without need; the browser keeps it.
-- **Trips still calculating.** Today's legend says "Calculating travel times" for that wait too, so her picture can't tell the two apart. Landing 1 says "Calculating trips" instead.
-- **The clicked city's data**, if it isn't loaded, and possibly the walks around water, 0.6 to 1.2 ms a station (notes/T-8382-plan.md).
-
-With landing 1 the first hover already starts everything but the file, so nothing more is planned here. How much of her wait was the file is not measured. The builder's game run notes the time of the first and the second click.
+The first click waits for trips to become final, which takes 8.6 minutes or more on her Asia save. Cause and fix are in `T-8482-plan-first-click.md`, a landing of its own that goes before this one. An earlier version of this section blamed a file, which was wrong.
+What step 4 is still for: `market-rows.json` (14.9 MB) and `market-drives.bin` are fetched the first time another city is in view. They say which cities a walk can cross between. Fetching starts when the tool is switched on. A small gain, not measured. With a single city in view they are then fetched without need; the browser keeps them.
 
 ## The scale, checked
 Picture: `C:\Users\anita\projects\maps\artifacts\trainworld\review\t8482-scale.png`. Both versions, legend and cells over a light and a dark map at the new opacity (221 of 255), and the bars as two kinds of red-green color blindness show them.
@@ -87,13 +82,13 @@ The old stops and colors, and the pixel loop in `picture` that both chose the ow
 - New `travelPicture.test.ts` for `emptyPlaces` and `ownership`: a lone cell among its neighbors' gaps is six-sided; a big cell beside small ones leaves no hole between them; two cities' cells side by side get no empty place between. Its comment cites docs/ui-demand-views.md "Travel time to here". `emptyPlaces`, `ownership` and `paint` move to a new `travelPicture.ts` so the test needs no map.
 - `travelState.test.ts`: add that a time's place rises all the way from 0 to 600 min and stays at the end after. No expected value changes.
 - `npm run check --prefix trainworld/app`, then `npm run test:ts --prefix trainworld/app src/map/travelPicture.test.ts` and the same for `src/map/travelState.test.ts`.
-- One game run on `artifacts/trainworld/perfbench/saves/player-big.save`: `node trainworld/checks/play.mjs start <save> --port <your Vite>`, then `do --file <probe.js>`. Pin at Cairo (31.2357, 30.0444), zoom 13 light and dark at the city's southeast edge, zoom 9 light. Note the first and second click's times in the report, no pass mark.
+- One game run on `artifacts/trainworld/perfbench/saves/player-big.save`: `node trainworld/checks/play.mjs start <save> --port <your Vite>`, then `do --file <probe.js>`. Pin at Cairo (31.2357, 30.0444), zoom 13 light and dark at the city's southeast edge, zoom 9 light.
 - Done when no edge in the zoom 13 pictures is an arc and the bar shows the six marks.
 - Docs: `docs/ui-demand-views.md` "Travel time to here" (marks, scale, edges), `docs/code-map.md` for the new file.
 
 Budget row: App logic (typecheck + 1 game run showing the change; no benchmarks)
 
-Estimate: 75 min, Astra. Waits for landing 1 on master.
+Estimate: 75 min, Astra. Waits for landing 1 and the first-click landing on master.
 
 ## Production files
 - `trainworld/app/src/map/travelPicture.ts` (new)
@@ -109,5 +104,5 @@ VERDICT: simplest
 ## Settled after the check (`T-8482-check-L2.md`)
 - `void loadMarketRows()` goes in the `travelOpen` effect of `startTravelTime` (`travelTime.ts`), not in `watchTravel`: there it would fetch inside `travelState.test.ts`.
 - The kept ownership is compared by value (view box, resolution, cell centers and radii), never by object: `ask` makes new objects each time. It is dropped when the tool closes.
-- `loadMarketRows()` also fetches `market-drives.bin`; the first click's timing in the report counts both files.
+- `loadMarketRows()` also fetches `market-drives.bin`.
 - Scale B is Anita's pick (12-30); the check read the plan just before that was written in.
