@@ -3,7 +3,7 @@
 
 import { isTram } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import { CAR_M, accountCars } from "../game/boarding";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";

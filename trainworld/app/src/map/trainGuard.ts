@@ -33,7 +33,7 @@
 import { lineOfRow } from "./trainEval";
 import { arriveS, backBaseOf, profileS, trainFrame, trainFrameInto } from "./networkEval";
 import { CameraKey, type LocalCamera } from "./gl";
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import { isRailVehicle, vehicleKind, vehicleMetres, type NetworkBuffers } from "./networkTypes";
 import { throatAt } from "./lineTails";
 import { BAY_SLOTS, BAY_STRIDE, bayP } from "./terminalBays";

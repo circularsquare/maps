@@ -292,7 +292,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact (taking, 2026-12-30, agent t8314)
+- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Same schedule window as T-7791. Plan: notes/T-8314-plan.md
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
@@ -372,18 +372,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8433 [P2] {L:schematic} Buses still vanish beside a tram in the schematic
-  - Context: 8800 on 12-30 (1ff998fca, has T-8421): hongkong-tram-bus-day3, Bus 1 shows from Jackson Rd east and is hidden under Line 1 from there to Bonham Strand; a stub starts from nowhere. With Redraw with buses it shows all the way. Pictures: scratch/looks130/4b-schematic-zoom.png, 4c-redraw-with-buses.png.
-  - Goal: In the schematic no bus is hidden under a rail line it runs beside, on any held save with both
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8443 [P3] {L:track-rework} Direction view shows where trains run back along a track
   - Context: Hers 12-30, after R121: make the track trains leave on really two way, or mark it differently in the Direction view. The track lead picked marking: two thirds of lines do this, and two way would change directions, platforms and other lines. notes/T-8443-plan.md.
   - Goal: In the Direction view every stretch where trains run against its direction has arrows both ways, in that track's own color
-- T-8439 [P1] {L:loading} The first loading screen is just the big logo
-  - Context: Anita 12-30, of the card on opening the page: 'i dont like it. … could we switch to just showing this big trainsworld logo? also it should look white so that the big logo doesn't stand out weirdly against the light background.' Only the screen before the main menu; the map's own loading card stays.
-  - Goal: Opening the page shows only the big trains world! logo on a white page until the main menu
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -393,18 +387,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8314 on master (same chart file)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors
-  - Context: Anita 12-30, with a picture of the mode buttons: cable car sound 'like 35% as loud', bus 'like 60%'; monorail 'a little lighter', it 'feels quite similar to rubber tyred', and 'shifted down like a px'; 'maglev can be a tad redder'. Her full words in the plan.
-  - Goal: Bus arrivals play at 60% and cable cars at 35% of today; monorail reads apart from rubber-tired and sits 1 px lower; maglev is a little redder
 - T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
   - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
   - Goal: Back or Close during the download leaves the player where they were, and no game starts
-- T-8450 [P3] {L:schematic} {waits:T-8433 on master (thin.ts); plan and check are ready} A bus leaves a rail line from beside it
+- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it
   - Context: After T-8433 a bus beside a tram dips under it for a few pixels where it turns away, since the join goes to the rail's corner instead of where the shifted and the next run meet. Hong Kong Bus 1 near Jackson Rd, scratch/looks133/b-hk-after.png.
   - Goal: A bus in the schematic turns away from the side it runs on, without crossing under the rail line
 - T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
   - Context: Seen 12-30 in the start menu on a phone: the line with lines and stations goes under the download button when a save's name or place takes more rows. Picture scratch/looks133/t-phone-list-bottom.png. Not checked whether 0.5 does it too.
   - Goal: On a phone every line of a save's card can be read beside its buttons
+- T-8454 [P1] {L:timetables} Exact schedule changes work or say why
+  - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
+  - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
+- T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme
+  - Context: Anita 12-30: 'yeah dark fine prob.' T-8439 made the first screen the big logo on white for everyone. The theme is known before the app loads only if index.html reads the stored setting (and the system's, for a new player) in its own small script. The logo's white train windows and outline have to work on dark.
+  - Goal: With the dark theme on, opening the game never flashes white, and the logo stays where it is
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -443,6 +440,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8452 [P2] {L:workflow} {waits:T-8448 on master, both change agent_cargo.py; plan and check are ready} A cloud builder's full test run counts at the landing
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
+- T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
+  - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
+  - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
+- T-8455 [P2] {L:workflow} edit-work runs in a tree behind master's app (taking, 2026-12-30, agent t8455)
+  - Context: 12-30: edit-work.mjs refused t8314, t8418 and t7193m because master's app/ had moved since their rebase; each needs a new rebase and WASM build (10 to 20 minutes, 2 cores), and by then master has moved again. t7193m's builder counted with the tree's own app/ for both builds by a script of its own: scratch/t7193-krakow/ew.mjs.
+  - Goal: A builder gets edit-work's verdict in its tree without a rebase when only app files moved, and the comparison stays honest
+- T-8456 [P3] {L:workflow} The 8800 build checks the app before the WASM
+  - Context: 12-30: a build ran 21 minutes of WASM and then failed because vite.config.ts could not load (T-8439 with T-8204). Loading the config and the typecheck take seconds and could run first, or beside the WASM. Same in deploy.py's build.
+  - Goal: A build that can't work because of the app says so in its first minute
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe

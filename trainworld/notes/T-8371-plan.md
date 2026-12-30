@@ -30,7 +30,7 @@ Nothing simpler: showing both buttons alone leaves two buttons that do the same 
 no arrows. At 258 they run on; 256 of those have arrows and no sign. The other 2 are Auto ends with a list (`trainsworld-world-sandbox-day-73.save`, Lines 6 and 10), which don't bind: they stay as they are. No end
 a player picked with a list runs on, so L1 binds nothing that runs another way today. 1,217 of the 2,499 are at a station with platforms for both ways: those get arrows in L2.
 
-**Track rules: no row added or removed, one reworded** (R93; her yes needed, text in section 6). That the clicked button is obeyed is the precedence already written there: `player act >
+**Track rules: no row added or removed, one reworded** (R93; her yes 12-30, "turn back signs: yes", a-2026-12-30-24; text in section 6). That the clicked button is obeyed is the precedence already written there: `player act >
 ... > cheapest automatic choice`.
 
 ## 2. L1: what changes

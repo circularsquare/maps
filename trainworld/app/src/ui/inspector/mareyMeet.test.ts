@@ -4,7 +4,7 @@
 import type { LocalCamera } from "../../map/gl";
 import { lineTrips, sameDepartures } from "./lineTrips";
 import { profileS } from "../../map/networkEval";
-import { LineKind } from "../../workers/demandProtocol";
+import { LineKind } from "../../workers/lineKind";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { metaAt, packMeta, phaseCount, phaseFirst, profileOf, tripSeconds } from "../../map/profiles";
 import { timeAt, TrainGuard } from "../../map/trainGuard";

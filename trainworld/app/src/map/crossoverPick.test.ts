@@ -3,7 +3,7 @@
 // out, before the tracks part, the double is picked as one stroke. Built and blueprint, in either drawing order.
 // Run with: npx vite-node src/map/crossoverPick.test.ts
 import "./testLocation";
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { CELL_SIDES } from "./cellIndex";

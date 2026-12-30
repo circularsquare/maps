@@ -4,7 +4,7 @@
 
 import { placeAlong, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import { carCount, vehicleKind, vehicleMetres, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { metaAt, pathLength, phaseArriveS, phaseCount, phaseFirst, profileLine, profileRun, shownSeconds, tripDrawn, tripSeconds, type ProfileMeta } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";

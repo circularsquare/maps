@@ -34,6 +34,8 @@
 
 **Call made mid-build, 12-30 10:42 (orchestrator, to t8314):** Review 4 passes the code (trainworld/notes/T-8314-review-4.md). One mend, no Rust: schedulePanel.dropTrainChanges is still in the 15 translations and their sources, which smoke refuses: node trainworld/checks/l10n.mjs drop schedulePanel.dropTrainChanges. And see that the message under the box has the red of the other field errors (its class 'bad' may have no rule there): use the class the other fields use. Then on with held saves and edit-work; WASM stays as it is.
 
+**Call made mid-build, 12-30 10:57 (orchestrator, to t8314):** For your information: master between f0a7ff819 and a fix now on its way can't load app/vite.config.ts (import.meta.glob is not a function), so app tests, Vite and game pages fail in a tree that has it. Not your fault and not yours to fix. Do what doesn't need the app; if only app checks are left, report 'Code written' naming them, and I resume you after the fix.
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.

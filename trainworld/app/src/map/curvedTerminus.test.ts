@@ -4,7 +4,7 @@
 // Run with: npm run test:ts --prefix trainworld/app src/map/curvedTerminus.test.ts
 import { rowWays, throatAt, WAY_ENTRY, WAY_HDR, wayAt, wayHeader, waysGlsl } from "./lineTails";
 import { lineAt } from "./networkEval";
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import type { NetworkBuffers } from "./networkTypes";
 import { packMeta, profileOf } from "./profiles";
 import draw from "./rendererDraw.ts?raw";

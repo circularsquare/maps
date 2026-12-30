@@ -7,7 +7,8 @@ import { cityFareScales } from "../game/fareDefault";
 import { getWorldFrame } from "../game/cities";
 import { stationFareCity } from "../game/moneyRules";
 import { LEVEL } from "./demandClusters";
-import { LineKind, type DemandNetwork } from "./demandProtocol";
+import type { DemandNetwork } from "./demandProtocol";
+import { LineKind } from "./lineKind";
 import type { Service, Solve } from "./demandClient";
 
 export const PERIOD_STRIDE = 6;
