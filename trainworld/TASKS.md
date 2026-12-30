@@ -204,7 +204,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:one failed test with its builder, two lines' trains an hour with the track lead} Where both stop, the slower line takes the passing track (taking, 2026-12-30, agent t7193)
+- T-7193 [P2] {L:passing-tracks} {waits:the track lead's call: may a line reach a passing track over a crossover; and HSR5 at Banha} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -381,9 +381,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P2] {L:edit-speed} {waits:Anita's next recording on 8800, behind:question blueprintQuote} The blueprint's price never holds up the next click
   - Context: On master. Left: the orchestrator's count on Anita's recorded clicks, whether about half of the edit waiting is gone.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8339 [P2] {L:edit-speed} {after:T-3418} {waits:reviewed, goes in with the next app round} No freeze when the map stops with a build tool
-  - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
-  - Goal: Stopping the map redraws only shading that is new on the screen, in slices
 - T-8346 [P3] {L:achievements} {waits:three small points of its review with its builder; goes in after T-8250} Pale medals for achievements from your other games (taking, 2026-12-30, agent t8346)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
@@ -417,9 +414,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
-- T-8381 [P2] {L:edit-speed} {waits:measured, passes; goes in with the next app round} No freeze when ground heights arrive after an edit
-  - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
-  - Goal: Previews are answered while ground heights land, and the state is built once
 - T-8382 [P2] {L:map-look} {waits:reviewed, goes in with the round after T-7193's} Travel time map shows more detail near stations
   - Context: Anita, 12-29, on T-3418's pictures: 'itd be nice if we had higher granularity at a local level. maybe even having lower granularity at a further level if thathelps, idk. especially far from stations.' After T-3418 is on master.
   - Goal: Zoomed in, the colors follow the walk from each station, without a slower map on a big save
@@ -429,7 +423,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8401 [P3] {L:track-rework} {after:T-8329} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
-- T-8392 [P2] {L:map-look} Smaller station size hides station dots sooner when zooming out (taking, 2026-12-30, agent t8392)
+- T-8392 [P2] {L:map-look} {waits:its review and the Vienna pictures; goes in after T-8250} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 - T-8396 [P3] {L:cleanup} {waits:reviewed, its tests run with the sim round after stack99} The switched-off guess at a line's path goes
@@ -444,6 +438,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
   - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
   - Goal: Joining a cut piece again never changes a line's platform
+- T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
+  - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
+  - Goal: A line that ends at a station no longer counts as running through it.
 - T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line
   - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
   - Goal: Both checks stay silent after adding lines and trains
