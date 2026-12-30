@@ -1,5 +1,9 @@
 # T-7193 plan: where both stop, the slower line takes the passing track
 
+**Track lead's call, 12-30 evening: a line that is broken doesn't count when lines are sorted at passing tracks, as built. It can land.** It runs no trains, so nothing has to keep apart from it. In the New York saves of day 489 and 506, C and A shared the passing track while AX is broken;
+now C goes in and the two lines that run are apart, each with one train fewer for the same trains per hour. The 20 "newly shared" pairs are all C with AX, so the count for lines that run is 0 (mark: at most 1).
+Run on the tree's WASM of 16:45 (`artifacts/trainworld/scratch/track-lead/t7193/restart.mjs`, bit 8): a double with an express, a middle and a local line. Express's track deleted: the middle one goes in. Track laid again: it goes back out at Construct, the express inside alone.
+
 **Call made mid-build, 12-30 18:27 (orchestrator, on the close check's finding):** Deleting, shortening, rerouting or breaking a line sorts the lines left at its passing stations in the same edit, as built. R117's words, which Anita approved, hold at all times and name no exception for deleting; without the sort the same lines would move at the next edit there, for no reason the player sees. Undo puts them all back. On the typical save 2 of 50 deletions moved others, two lines each.
 
 **Track lead's call, 12-30 07:00: the lists of the last round (`n2` in `scratch/t7193-krakow/fleet`) are good enough to land.** Run again by me against s104: "other ends here" 3, newly shared 1 (Medina), over 1% fewer trains only the accepted 42, 62, 63 and sandbox 18, Krakow's lines 1 and 2 as on s104, 8,318.4 -> 8,318.1 trains an hour in all.
