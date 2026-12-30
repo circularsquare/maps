@@ -992,7 +992,7 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
         let turn = &a.w.svc.lines[l as usize].ends[0];
         assert_eq!((a.w.net.line_runs(l)[0].last().unwrap().keys() as u32, turn.places(), turn.why), (pair, 2, None));
     }
-    a_load_repair_lays_nothing_for_an_old_list();
+    a_load_repair_lays_the_pair_for_an_old_list();
     a_platform_with_no_room_alone_says_so();
     a_crossover_bought_at_the_other_end_stays();
     a_line_broken_elsewhere_gets_no_word_of_room();
@@ -1086,19 +1086,48 @@ fn a_line_broken_elsewhere_gets_no_word_of_room() {
     }
 }
 
-/// An old save's open end names every platform while a load repair lays a line again: only its round trip gets a crossover.
-fn a_load_repair_lays_nothing_for_an_old_list() {
+/// An old save's open end names every platform while a load repair lays a line again: its own and the paired one get the
+/// crossovers they lack, the others none, and an end where the player set a platform only those of its round trip. So the
+/// line keeps its trains an hour through opening, saving and opening again.
+fn a_load_repair_lays_the_pair_for_an_old_list() {
     use crate::track::wasm::test_util::{api_rich, scenes};
-    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
-    assert_eq!(a.set_station_upgrade(&[stations[1]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
-    let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
-    let mut d = a.w.net.line_data(l).unwrap();
-    d.circuit.change_stop(0, 1, |s| s.light(0b1111));
-    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
-    let mut laid = Laid::default();
-    assert!(a.try_turns(l, Some((true, MidRun::UntilClosed)), &mut laid, |_, _| true));
-    assert_eq!((laid.singles.len(), a.w.net.line_runs(l)[0].last().unwrap().keys()), (0, 0b1111));
+    let singles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()).collect::<Vec<_>>();
+    for set in [false, true] {
+        let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stations, 60, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+        let (tph, laid) = (a.w.net.line_tph[l as usize], singles(&a));
+        // (as an old save has it, without the crossovers its round trip needs)
+        let mut d = a.w.net.line_data(l).unwrap();
+        for r in 0..2 {
+            d.circuit.change_stop(r, 1, |s| if set { s.pin_to(s.node, s.side, s.place) } else { s.light(0b1111) });
+        }
+        let mut undo = vec![a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap()];
+        for &x in &laid {
+            a.drop_turnback_ops(x, &mut undo, &mut vec![]);
+        }
+        let old = a.save();
+        for inv in undo.into_iter().rev() {
+            a.w.unsketch(inv);
+        }
+        let open = |bytes: &[u8], level: u32| {
+            let mut b = api_rich();
+            b.set_load_level(level);
+            assert!(b.load(bytes));
+            let ends = b.w.svc.lines[l as usize].ends.each_ref().map(|e| e.places());
+            assert_eq!((b.line_broken(l), ends), (false, if set { [1, 1] } else { [2, 2] }), "level {level}, set {set}");
+            assert_eq!(singles(&b).len(), if set { 2 } else { laid.len() }, "level {level}, set {set}: crossovers");
+            b
+        };
+        let once = open(&old, 60);
+        let twice = open(&once.save(), TrackApi::save_level());
+        let [now, then] = [&once, &twice].map(|b| b.w.net.line_tph[l as usize]);
+        assert_eq!(now, then);
+        assert_eq!(now == tph, !set, "{now:?} for {tph:?}");
+    }
 }
 
 /// T-7911: automatic crossovers off, a click that adds a platform offers the crossovers it lacks for the line to run on that
