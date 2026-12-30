@@ -412,7 +412,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8355 [P3] {L:cleanup} {waits:T-8362 on master first} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
-- T-8362 [P2] {L:edit-speed} {waits:in its second Opus review} Asking a price no longer prices every station again
+- T-8362 [P2] {L:edit-speed} {waits:review passes; two small test additions, then the round after T-7193's} Asking a price no longer prices every station again (taking, 2026-12-30, agent t8362)
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
 - T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
