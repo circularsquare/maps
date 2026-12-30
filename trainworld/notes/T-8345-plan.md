@@ -179,6 +179,12 @@ Tests, each failing on the tree as it is. `achievements.test.ts` (call `startLin
 
 `npm run test:ts --prefix trainworld/app src/game/achievements.test.ts`, then `src/game/lineFigures.test.ts` and `src/workers/demandKept.test.ts` the same way.
 
+### After the check of this design (this wins, notes/T-8345-design-check.md)
+
+- The line signature in `lineFigures.ts` also holds `l.tphP`, `st?.restTph`, `st?.daily`, `st?.stopRuns`, `st?.stopOnly` and `st?.backRun`: a headway changed in one period, on weekends or in an exact timetable, and a skipped or board-only stop, count as a line waiting for its riders. A case for a period headway: no Money pit on the old fares with the new running cost.
+- `demandClient.ts`: the microtask that stamps `networkWorld` first asks `this.lastSnap === s`, as the other two do, so an older network never stamps over a newer one.
+- Test 4 (delete, then undo) passes on the tree already: keep it as a guard, don't look for its failure. Calling `startLineFigures()` in the tests makes earlier cases wait too: give those the `finalWorld` they need, expected results unchanged.
+
 ## Production files
 
 - `trainworld/app/src/game/achievements.ts`
