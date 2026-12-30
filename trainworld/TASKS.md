@@ -210,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
+- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track (taking, 2026-12-29, agent t7193)
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -414,7 +414,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8333 [P2] {L:edit-speed} Small changes no longer go through the whole network
   - Context: Anita 12-29: 'could we maybe systematically find every check that like looks through all line piece or looks through all drawings in general or something?' Nine Neons read app and sim: about 200 rows in artifacts/trainworld/review/scans.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
-- T-8334 [P2] {L:edit-speed} The blueprint's price never holds up the next click (taking, 2026-12-29, agent t8334)
+- T-8334 [P2] {L:edit-speed} The blueprint's price never holds up the next click
   - Context: T-8333, 12-29, Anita's recording on her big save: 39 of 164 clicks waited behind a blueprint price, 16.7 of 33.4 s of all edit waiting. The next click calls the price off with the stop signs hovers use.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
 - T-8336 [P2] {L:edit-speed} Handles and snapping look only near the pointer
@@ -447,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
+- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation (taking, 2026-12-29, agent t8350)
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
