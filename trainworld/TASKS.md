@@ -37,7 +37,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line
   - Context: rebuildq.py why_not starts a job only when no core claim waits, so on a busy day it never starts: on 12-29 the US run gave way for 45 minutes and more to every newer check. Its courtesy is right for big runs at night, wrong for a one-hour job.
   - Goal: A ready job files a waiting claim like everyone else and starts in its turn; jobs marked for the night still give way; a unit test covers both.
-- T-8430 [P3] {L:world-tooling} A freeze is refused when commutes point at missing zones
+- T-8430 [P3] {L:world-tooling} A freeze is refused when commutes point at missing zones (taking, 2026-12-30, agent targets)
   - Context: tools/ops/pack_integrity.py checks a market pack's own place and zone count, not where its commuters go. One pack that points at a missing zone makes the game refuse every market sent with it (T-8428-diagnosis.md).
   - Goal: pack_integrity.py fails a pack whose commuters or everyday outings go to a place that doesn't exist or past that place's zones, and freeze 20261230-041116 passes.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -218,9 +218,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:plan 4 (notes/T-4248-plan-4.md) in its check; then after T-8204 and T-8314} Track across the 180th meridian
-  - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first, then ferries. Plan: notes/T-4248-plan-3.md. Trees t4248, stack90 and stack91 stay until both are on master.
-  - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares over it are right
+- T-4248 [P3] {L:track-drawing} {waits:T-8204 (network.ts, rendererDraw.ts, trainSound.ts); plan 4 is checked} Track across the 180th meridian
+  - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first (38 files), then ferries. Plan: notes/T-4248-plan-4.md. Trees t4248, stack90 and stack91 stay until both are on master.
+  - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
@@ -384,10 +384,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8428 [P2] {L:checks} Test copies of the game always use matching city data
+- T-8428 [P2] {L:checks} Test copies of the game always use matching city data (taking, 2026-12-30, agent t8428)
   - Context: Diagnosed 12-30: a tree keeps the last freeze's registry while data/packs moves on with a world run, so packs are refused and long trips are missing in game checks (275 packs in t8287). Old saves and live are fine. Plan: notes/T-8428-plan.md.
   - Goal: A tree's page serves the freeze that fits its registry, or refuses to start and says why
-- T-8429 [P3] {L:borders} One city's bad data no longer drops its neighbors' trips
+- T-8429 [P3] {L:borders} One city's bad data no longer drops its neighbors' trips (taking, 2026-12-30, agent t8429)
   - Context: From T-8428's diagnosis: one market pack that doesn't fit refuses every pack sent with it, and a load sends them all together. MarketPacks::add checks each pack's own targets, so only the bad one is refused, by name. Plan: notes/T-8429-plan.md.
   - Goal: A pack that doesn't fit is refused alone and named; the others open
 
