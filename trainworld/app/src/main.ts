@@ -599,6 +599,7 @@ if (tracing()) onRecordingStop(startFrameTrace(trace, renderer.guard.steadyCount
   const hidden = hiddenNums.peek();
   return {
     speed: clock.rate(), paused: !clock.running.peek(), zoom: +map.getZoom().toFixed(1), moving: map.isMoving(),
+    colour: answer.peek() ? "reach" : d.trackColour, globe: overlay.globe, globeOn: d.projection === "globe", focus: document.hasFocus(),
     tool: tool.peek(), panel: selection.peek()?.kind ?? tab.peek(),
     demand: d.commuters ? d.commuterEnd : "off", calculating: demandUpdating.peek(),
     loading: !!document.querySelector(".loading-card"),
@@ -608,7 +609,7 @@ if (tracing()) onRecordingStop(startFrameTrace(trace, renderer.guard.steadyCount
 }, () => ({
   gameMinute: clock.minute.peek() % 1440, from: { ...renderer.mapStrokesFrom }, instances: renderer.strokeInstances,
   redraws: renderer.strokeRedraws, upBytes: renderer.gpuBytes.up, gpuMs: renderer.gpuMs,
-})));
+}), map));
 effect(() => {
   const w = world.value;
   // (T-4150 stage 2: the stations by id only once a hidden level or kind asks)

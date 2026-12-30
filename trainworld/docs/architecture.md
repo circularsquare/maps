@@ -793,6 +793,19 @@ before GPU clipping. The worker keeps up to 3,000 slow frames and minute summari
 3,000 gaps separately. Each of three previous sessions exports up to 1,500 of each group alongside
 its usual 800 other events.
 
+Minutes, slow frames and gaps include the track colouring (including reach), the projection drawn,
+the globe setting and window focus. At close zoom a globe setting can give a flat drawing.
+`page-focus` records focus and visibility at startup, on focus or blur and on visibility changes.
+It shares the budget for other events. The report totals time without focus from retained changes
+and counts gaps by focus at their end.
+
+Each gap includes `parts` by name in milliseconds and calls. These cover timed phases (including
+the overlay and map frame hooks) and dispatch of move, zoom, moveend and mousemove. Only the
+latest 200 completed calls are buffered. Each frame consumes calls started before its timestamp,
+even for short intervals. Hiding or stopping clears the buffer. Nested calls count in both names
+but only once in `partMs`. The report groups retained gap time by colouring, drawn projection and
+part. Rest includes MapLibre work outside the timed calls.
+
 `tools/diag_report.mjs` ranks minutes and script positions by activity. For each gap it shows, the report
 counts time covered by retained long frames once, even when they overlap or arrive late. The rest is
 unknown. Stroke redraws and uploaded bytes show the change since the previous retained gap alongside

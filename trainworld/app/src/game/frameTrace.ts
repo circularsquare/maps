@@ -1,3 +1,5 @@
+import { collectParts, framePart, takeParts } from "./freezeTrace";
+
 type Steady = { hide: number; back: number; jump: number };
 type LongFrame = PerformanceEntry & {
   blockingDuration: number;
@@ -62,7 +64,18 @@ function slowFrame(e: LongFrame) {
 }
 
 /** `drawing` is read only for a gap over the limit: what the last draw sent */
-export function startFrameTrace(trace: (event: string, detail: unknown) => void, steady: Steady, context: () => object, drawing: () => object) {
+export function startFrameTrace<F extends (...args: never[]) => unknown>(
+  trace: (event: string, detail: unknown) => void, steady: Steady, context: () => object,
+  drawing: () => object, map: { fire: F }) {
+  const fire = map.fire;
+  map.fire = new Proxy(fire, {
+    apply(target, self, args) {
+      const ev = args[0], type = typeof ev === "string" ? ev : ev?.type;
+      const run = () => Reflect.apply(target, self, args);
+      return type === "move" || type === "zoom" || type === "moveend" || type === "mousemove"
+        ? framePart("map-on-" + type, run) : run();
+    },
+  });
   const minute = new FrameMinute();
   let before = { ...steady };
   function post(summary: ReturnType<FrameMinute["finish"]>) {
@@ -74,13 +87,19 @@ export function startFrameTrace(trace: (event: string, detail: unknown) => void,
   let observer: PerformanceObserver | undefined;
   function sample(now: number) {
     const last = minute.last;
+    const timing = takeParts(now);
     if (last !== undefined && now - last > 50)
-      trace("frame-gap", { gap: now - last, t: performance.timeOrigin + now, ...context(), ...drawing() });
+      trace("frame-gap", { gap: now - last, t: performance.timeOrigin + now, ...context(), ...drawing(), ...timing });
     const summary = minute.tick(now);
     if (summary) post(summary);
     id = requestAnimationFrame(sample);
   }
+  function focus() {
+    trace("page-focus", { t: Date.now(), focus: document.hasFocus(), visible: !document.hidden });
+  }
   function visibility() {
+    focus();
+    collectParts(!document.hidden);
     if (document.hidden) {
       cancelAnimationFrame(id);
       post(minute.finish());
@@ -89,6 +108,8 @@ export function startFrameTrace(trace: (event: string, detail: unknown) => void,
       id = requestAnimationFrame(sample);
     }
   }
+  window.addEventListener("blur", focus);
+  window.addEventListener("focus", focus);
   document.addEventListener("visibilitychange", visibility);
   visibility();
   function record(entries: PerformanceEntry[]) {
@@ -101,6 +122,10 @@ export function startFrameTrace(trace: (event: string, detail: unknown) => void,
     observer.observe({ type: "long-animation-frame", buffered: true });
   }
   return () => {
+    map.fire = fire;
+    collectParts(false);
+    window.removeEventListener("blur", focus);
+    window.removeEventListener("focus", focus);
     document.removeEventListener("visibilitychange", visibility);
     cancelAnimationFrame(id);
     if (observer) {
