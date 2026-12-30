@@ -29,6 +29,13 @@ Deleted: nothing. Production about +6 lines. Saves don't change. No cost to edit
 **Shared files:** `ring.rs` with T-7911 landing 6 (another function), otherwise no code with T-7193, T-8370, T-8250 or T-8362; `docs/track-rules.md` with the first three (other rows). Separate from T-8389: another cause.
 **Done:** `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t7210`, then `... test --full`; `npm run check --prefix trainworld/app`. One game run: the clicks above in Exact, no `line.empty-run` in the console.
 
+## After the check (this wins over the steps)
+From `T-8388-check.md` (pass with fixes):
+- `drop_stops` (`ring.rs`): an emptied line is reset in both branches, also where a loop is emptied in one go (the early return). `only` and `xo_drops` go too, since a new line has neither.
+- `svc_any` asks `!self.net.is_bus(l)` with fewer than two stops, so ferries whose port is deleted and cable cars are covered as well.
+- R35 in `docs/track-rules.md`: add "a line with no stops left keeps no waypoints", joined with a semicolon (30 words at most).
+- Build the WASM before the game run. If cores don't come within ten minutes, leave it and the run under Left.
+
 ## Production files
 - `trainworld/sim/src/track/wasm/service.rs#svc_any`
 - `trainworld/sim/src/track/ring.rs#drop_stops`
