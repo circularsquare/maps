@@ -399,15 +399,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8454 [P1] {L:timetables} Exact schedule changes work or say why (taking, 2026-12-30, agent t8454)
   - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
   - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
-- T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme (taking, 2026-12-30, agent t8457)
+- T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme
   - Context: Anita 12-30: 'yeah dark fine prob.' T-8439 made the first screen the big logo on white for everyone. The theme is known before the app loads only if index.html reads the stored setting (and the system's, for a new player) in its own small script. The logo's white train windows and outline have to work on dark.
   - Goal: With the dark theme on, opening the game never flashes white, and the logo stays where it is
 - T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
-- T-8459 [P2] {L:small-fixes} The region goals map is missing most of Africa (taking, 2026-12-30, agent t8459)
-  - Context: Found 12-30 on 8800 (9b4020b6b) in the Helsinki save: after 30 s the map still has no Africa but the north and south, little of Australia, no Greenland, gaps in Canada and Siberia. The freeze's outlines.json has those zones (los, cai, per). T-5764's builder saw 4,950 outlines load from another save.
-  - Goal: Every region is drawn on the region goals map in any game, however it was opened
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
