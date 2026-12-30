@@ -43,7 +43,7 @@ gives up after 180 s of silence, or 600 s while it has a bar. I did not check wh
 times slower would get the failure screen and could never open the save.
 
 ## Simplest fix
-1. **Ask earlier whether there is a way**: `NO_WAY_AT` from 20,000 to 1,000. One number. Tried: searches without a way 59 to 31 s here,
+1. (Counted later and dropped, [T-8413.md](T-8413.md): edits in newer saves get dearer.) **Ask earlier whether there is a way**: `NO_WAY_AT` from 20,000 to 1,000. One number. Tried: searches without a way 59 to 31 s here,
    21 to 6 s on day 324. The opened network, saved again, is byte for byte the same on both. It also runs in every search of
    the pointer's tools, so `edit-work.mjs` has to show it costs nothing there.
 2. **Give `outer_plat_ops` the `no_route` list**: about 5 lines, saves about 12 s more after 1. Not tried.

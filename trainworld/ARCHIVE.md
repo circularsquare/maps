@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open (2026-12-30): closed without code: It is a 0.4 save, converted once, then opens in 6 s. The one number that might have helped every game makes ordinary hovers dearer (notes/T-8413.md).
+- T-2375 [P4] {L:cleanup} Move debug probes out of main.ts (2026-12-30): main.ts loads debugProbes.ts only with ?debug=1; no CSS key or class without a use is left. Close check (Neon): done.
+- T-8398 [P3] {L:edit-speed} Hovering a new piece no longer walks the whole network (2026-12-30): closed without code: on master as 67972277c.
+- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it (2026-12-30): In the schematic a bus that shares a street with a rail line runs beside it, visible. Close check (Neon): done.
+- T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line (2026-12-30): After New line and after adding trains, the way back keeps its own row; both patch checks stay silent. Close check (Neon): done.
 - T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks (2026-12-30): 20 of 23 new cities start as real networks (freeze 20261230-041116); Jakarta, Hamburg and Sydney are T-8410. Rest: T-8410.
 - T-8409 [P3] {L:airports} Big hubs leave out passengers changing planes (2026-12-30): Every airport over 5 million passengers with a known transfer share of 15% or more has its share, with a source. Close check (Neon): done.
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games (2026-12-30): closed without code: on master as f3ed0f232.

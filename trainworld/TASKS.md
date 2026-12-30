@@ -313,7 +313,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:cleared, in the next sim round} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:its look failed in the game; an Opus agent works out why} Planned moves of track draw lines and stations there too
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -410,9 +410,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8411 [P3] {L:cleanup} {waits:cleared; equal trip figures on both builds, then the next sim round} The three trip calculators share fares, lines and readers
   - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 1 to 4): local, everyday and longer trips each repeat eleven readers and ten fare setters, ferries are told twice, and five exports have no caller. Every new fare rule costs three copies, and a wrong order of calls caused T-3512.
   - Goal: One set of fare inputs and one set of readers, about 300 lines fewer, every trip figure the same to the bit
-- T-8413 [P3] {L:edit-speed} {waits:four settings are being counted} A united Korea save takes over six minutes to open
-  - Context: Seen 12-30 by the landing agent and the track lead: trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save (161 lines) needs 393 s in the script, the same without T-7911's landing 6, while other big saves need far less. First step: one run with the time of each step on opening, and whether a second opening after saving is quick.
-  - Goal: The save opens in a time like other saves of its size, or we know which step costs it and why
 - T-8414 [P3] {L:edit-speed} {waits:cleared (claude/t-8414, 60fbcd6af); R81's new words need Anita's yes} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -422,6 +419,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8416 [P3] {L:cleanup} Builders can run the edit work count
   - Context: The count asks for the tree by name, and the builders' command filter refuses that option even for their own tree, so t8413a stopped before counting.
   - Goal: A builder's edit-work count on its own tree starts, with the filter as strict as before.
+- T-8417 [P2] {L:track-rework} A stop click keeps the track you moved
+  - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
+  - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
+- T-8418 [P2] {L:edit-speed} Making long lines' track one way doesn't freeze the hover
+  - Context: On player-big, pointing at the middle piece of the longest or busiest line with the one way tool runs a search of 1.1 million states, 27 G of work, about 5 to 6 s. Seen while counting T-8413 (notes/T-8413.md).
+  - Goal: That hover costs no more than others on the same line
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -537,7 +540,7 @@ Short fields; the full context is in each task's notes file.
 - T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
-- T-7248 [P4] {L:small-fixes} The real network ghost follows the pointer while it moves
+- T-7248 [P4] {L:small-fixes} The real network ghost follows the pointer while it moves (taking, 2026-12-30, agent t7248)
   - Context: Street and real-route ghosts no longer wait on calculating (T-6772, 12-18). Left: with Snap to real world network on, the ghost stands still until the pointer has rested 0.12 s, then jumps.
   - Goal: The ghost shows the newest route found while the pointer moves
 - T-8077 [P4] {L:small-fixes} {waits:T-3572 on master, same files; plan checked} Unused testing options leave the page address
@@ -596,7 +599,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7416, closed 12-27 as one line, old saves only, platform pickable by hand. On loading, the A stays off the passing track though its own track with the other platform would do.
   - Goal: A local moves to the passing track whenever its own track allows, without going another way
   - Other: notes/T-7416.md
-- T-8290 [P4] {L:passing-tracks} Departure spacing ignores flat crossings
+- T-8290 [P4] {L:passing-tracks} Departure spacing ignores flat crossings (taking, 2026-12-30, agent t8290)
   - Context: Was T-1937, closed 12-24 as unreported. Lines that meet only at a flat crossing aren't spread apart, so two trains now and then reach it together.
   - Goal: Lines meeting at a flat crossing get their departures spaced for it
 - T-8298 [P4] {L:passing-tracks} Passing tracks button also joins loose outer tracks
@@ -680,7 +683,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8291 [P4] {L:demand-ideas} Superholiday rush on networks past 8,000 stations
+- T-8291 [P4] {L:demand-ideas} Superholiday rush on networks past 8,000 stations (taking, 2026-12-30, agent t8291)
   - Context: Was T-1503, closed 12-24 as very large networks only and unreported. Past 8,192 stations, holiday rush days don't lean the longer trips. The old table is gone, so lifting the limit only costs time.
   - Goal: Holiday rush days behave the same however big the network is
   - Other: notes/T-264.md
