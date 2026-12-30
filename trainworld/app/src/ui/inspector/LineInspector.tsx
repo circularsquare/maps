@@ -570,11 +570,10 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
 function stretchTip(s: { reached: number; limit: number; why: number } | undefined, vehicle: Vehicle): string | undefined {
   if (!s) return undefined;
   const lim = speed(s.limit);
-  // T-2927: on a tram line the track's cap is street tram track's 60 km/h or tram track's 80
-  const track = vehicle !== "tram" ? "track" : s.limit <= TRACK_SPECS.streetTram.vCapKmh + 0.5 ? "street" : "tram";
-  // i18n-ignore: select option names; T-3405: 4 is a piece's own speed limit
-  // T-3027: 5 is a ramp
-  const why = s.why === 4 ? tr("lineInspector.whyLimit", { speed: lim, vehicle }) : s.why === 5 ? tr("lineInspector.whyRamp", { speed: lim, vehicle }) : tr("lineInspector.why", { why: s.why === 0 ? "top" : s.why === 1 ? track : "curve", speed: lim, vehicle }); // i18n-ignore: select option ids
+  const reason = s.why === 0 ? "top" : s.why === 1 ? "track" : s.why === 6 ? "street" : s.why === 7 ? "tram" : "curve"; // i18n-ignore: select option ids
+  const why = s.why === 4 ? tr("lineInspector.whyLimit", { speed: lim, vehicle })
+    : s.why === 5 ? tr("lineInspector.whyRamp", { speed: lim, vehicle })
+    : tr("lineInspector.why", { why: reason, speed: lim, vehicle });
   return tr("lineInspector.reach", { speed: speed(s.reached), vehicle }) + "\n" + why + (s.reached < s.limit - 1 ? "\n" + tr("lineInspector.tooClose") : "");
 }
 
@@ -651,6 +650,7 @@ function RailLineInspector({ id }: { id: string }) {
   const looks = traffic && st.status === "running" ? stretchLooks(l, l.stops.map((s) => name.get(s) ?? ""), crowded) : null;
   const times = st.fromStartByLevel[lev] ?? st.fromStartS;
   const hops = st.stretches;
+  const vehicle = vehicleOf({ bus: st.bus, type: st.type, tram: st.type === "tram" });
   const hasFigures = st.status !== "broken" && st.status !== "owed";
   const hasTrip = l.stops.length >= 2 && hasFigures;
 
@@ -793,7 +793,7 @@ function RailLineInspector({ id }: { id: string }) {
             {name.get(s)}
           </span>
           {picks && <StopChip p={picks} stop={s} colour={shown} name={chipName} byId={(m) => byId.get(m)} open={chipAt === i} onOpen={(o) => setChipAt(o ? i : null)} />}
-          {t !== undefined && <span class="t muted num" data-tip={stretchTip(hops[above], vehicleOf(st))}>{duration(t)}</span>}
+          {t !== undefined && <span class="t muted num" data-tip={stretchTip(hops[above], vehicle)}>{duration(t)}</span>}
           {revTph !== undefined && (
             <span class="rev-stop" data-tip={tr("lineInspector.reverseTip", { time: duration(st.turnaroundS), vehicle: vehicleOf(st), n: Math.floor(revTph * 10) / 10 })}>
               <Icon.uturn />
