@@ -11,7 +11,7 @@ import { checkPatches } from "../game/worldDiff";
 import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
 import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
+import { assignPeerClearance, CHEVRON_STRIDE, sampleOneWayTracks, stopGridFlat, type OneWayTrack } from "./oneWayMarks";
 import { PLACE_STRIDE } from "./linePlace";
 import { fractionAlong } from "./stationSnap";
 import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_BLUEPRINT, ST_ONE, ST_ONE_NEG } from "./stationGeometry";
@@ -169,16 +169,19 @@ export function aheadChevrons(n: NetworkBuffers, edges: ReadonlyMap<number, Edge
     return false;
   };
   for (let k = 0; k + CHEVRON_STRIDE <= base.length; k += CHEVRON_STRIDE) if (!on(base[k], base[k + 1])) keep.push(k);
-  const fresh: number[] = [], runs: OneWayEdge[] = [];
-  for (const [e, way] of ways) if (way === 1 || way === 2 || way === 3) {
-    const list = idx.get(e), ends = edges.get(e)?.ends;
-    if (list?.length && ends) runs.push({ a: ends[0], b: ends[1], way, strokes: pick(T, list) });
+  const fresh: number[] = [], tracks: OneWayTrack[] = [];
+  for (const [edgeId, way] of ways) if (way) {
+    const i = idx.get(edgeId)?.[0], pts = n.edgePts.get(edgeId);
+    if (i === undefined || !pts || !edges.get(edgeId)?.ends) continue;
+    const flags = T.flags[i], bpCode = !(flags & F_BLUEPRINT) ? 0 : flags & F_OFF ? 2 : 1;
+    tracks.push({ pts, way, set: true, sepM: 1e9, bpCode, edgeId, speed: 0 });
   }
-  if (runs.length) {
-    const clear: [number, number][] = [];
-    for (let i = 0; i < n.stationCount; i++) clear.push([n.stations[i * 3], n.stations[i * 3 + 1]]);
-    for (let i = 0; i + 1 < n.junctions.length; i += 2) clear.push([n.junctions[i], n.junctions[i + 1]]);
-    oneWayTrackRuns(runs, clear, fresh);
+  if (tracks.length) {
+    const clear: number[] = [];
+    for (let i = 0; i < n.stationCount; i++) clear.push(n.stations[i * 3], n.stations[i * 3 + 1]);
+    for (const v of n.junctions) clear.push(v);
+    sampleOneWayTracks(tracks, stopGridFlat(clear), fresh);
+    assignPeerClearance(fresh, 0);
   }
   const out = new Float32Array(keep.length * CHEVRON_STRIDE + fresh.length);
   keep.forEach((k, j) => out.set(base.subarray(k, k + CHEVRON_STRIDE), j * CHEVRON_STRIDE));

@@ -1,14 +1,14 @@
 // T-6069: Direction view chevron look (headings from toLocal points, two-way, set bit) and peer clearance isolation.
 import { HOME_ANCHOR, toLocal } from "./geo";
-import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, OneWayChevrons, oneWayTrackChevrons, oneWayTrackRuns, sampleOneWayTracks, stopGridFlat, trainChevrons, type OneWayTrack } from "./oneWayMarks";
-import { joinStrokes } from "./lineAhead";
+import { assignPeerClearance, CHEVRON_LOOK, CHEVRON_PEER, CHEVRON_SEP, CHEVRON_STRIDE, chevronLook, OneWayChevrons, sampleOneWayTracks, stopGridFlat, trainChevrons, type OneWayTrack } from "./oneWayMarks";
+import { aheadChevrons, joinStrokes } from "./lineAhead";
 import { placeAt, placeScale } from "./linePlace";
 import type { LocalCamera } from "./gl";
 import { lineRampPx } from "./strokeWidth";
-import { F_BLUEPRINT, F_OFF, type LineStrokes } from "./networkTypes";
+import { F_BLUEPRINT, F_OFF, type LineStrokes, type NetworkBuffers } from "./networkTypes";
 import { hidden } from "./visibility";
 import { placeRows, placeShader } from "./testPlaces";
-import { StrokeBuilder } from "./trackStrokes";
+import { ghostChevrons, StrokeBuilder } from "./trackStrokes";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -167,12 +167,13 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
         hidden.blueprints = off;
         for (const length of [1, 500]) {
           const b = new StrokeBuilder();
-          b.add([0, 0, 0, length, 0, 0], 0, 0, F_BLUEPRINT | F_OFF);
-          const strokes = b.build(), marks: number[] = [];
-          oneWayTrackChevrons(strokes, 1, [], marks);
-          const next = marks.length / CHEVRON_STRIDE;
-          oneWayTrackRuns([{ a: 0, b: 1, way: 1, strokes }], [], marks);
-          arrows.setNetwork(Float32Array.from(marks));
+          const pts = Float32Array.of(0, 0, 0, length, 0, 0);
+          b.add(pts, 0, 0, F_BLUEPRINT | F_OFF);
+          const track = b.build(), preview = ghostChevrons(track, [1])!;
+          const net = { track, edgePts: new Map([[0, pts]]), stationCount: 0, junctions: new Float32Array() } as NetworkBuffers;
+          const edited = aheadChevrons(net, new Map([[0, { oneWay: 1, ends: [0, 1] }]]))!;
+          const next = preview.length / CHEVRON_STRIDE;
+          arrows.setNetwork(Float32Array.of(...preview, ...edited));
           arrows.draw({} as LocalCamera, [800, 600], 16, 1, {
             wLine: 5, band: 0, places: {}, mPx: 1, sel: -1,
             track: { bpRgb: [], darken: 0, apartPx: 0, paint: {

@@ -34,7 +34,7 @@ import {
   type Strokes,
   type TrackStrokes,
 } from "./networkTypes";
-import { oneWayTrackChevrons } from "./oneWayMarks";
+import { assignPeerClearance, sampleOneWayTracks, stopGridFlat, type OneWayTrack } from "./oneWayMarks";
 import { LAYOUT_EPS_M, mirrorSpan, platformSpans, runsAgainst, spanForRun, TRAM_BOX, type BoxRoom, type PlatformSpan } from "./stationGeometry";
 
 /** Stroke segments into typed arrays that grow by doubling (number[] pushes cost ~25 ms for a
@@ -694,8 +694,22 @@ export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" |
 export function ghostChevrons(s: Strokes, ways: ArrayLike<number> | undefined): Float32Array | undefined {
   if (!ways?.length || !ways[0]) return undefined;
   for (let k = 1; k < ways.length; k++) if (ways[k] !== ways[0]) return undefined;
-  const out: number[] = [];
-  oneWayTrackChevrons(s, ways[0] as 1 | 2, [], out);
+  const out: number[] = [], tracks: OneWayTrack[] = [];
+  // Each preview part restarts its distance, so no arrow can land in a gap between tracks.
+  for (let i = 0; i < s.count;) {
+    const start = i++;
+    while (i < s.count && s.dist[i] > 0) i++;
+    const pts = new Float32Array(3 * (i - start + 1));
+    pts.set(s.seg.subarray(4 * start, 4 * start + 2));
+    for (let j = start; j < i; j++) {
+      const k = 3 * (j - start + 1);
+      pts[k] = s.seg[4 * j + 2];
+      pts[k + 1] = s.seg[4 * j + 3];
+    }
+    tracks.push({ pts, way: ways[0] as 1 | 2, set: false, sepM: 1e9, bpCode: 1, edgeId: -1, speed: 0 });
+  }
+  sampleOneWayTracks(tracks, stopGridFlat([]), out);
+  assignPeerClearance(out, 0);
   return out.length ? new Float32Array(out) : undefined;
 }
 
