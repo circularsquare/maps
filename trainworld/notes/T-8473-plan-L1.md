@@ -50,6 +50,8 @@ No saved field, no new rule row: R55 ("2+ tracks keep their laid direction") and
 | `draw.rs` 711, `end_join.rs` 112 (new quad), `compile::span_slot`, `wasm/snapshot.rs`, `crossovers.rs`, `flip_right_hand` | new track on open ground, or both sides turned | none |
 
 App (one helper, `sideOf(edge, rightHand)` in `game/trackShare.ts`, same rule as `laid_side`, from the row's `ways` and `setSlots`):
+- `map/networkEdges.ts` `isApart` (read by `clockPatch.ts` 98 too): the app's own copy of `drawn_by_track`, splits every double that has `ways`. It must
+  change in the same build as the sim's, or the track is drawn as two and its lines as one.
 - `game/blueprintPick.ts` `canMakeAuto`: a track nobody set on a double with a side of its own already is automatic, so no button.
 - `map/network.ts` `keep` becomes one value per station (its home piece's side), read by `platformCrowds.ts` 176 and `stationLife.ts` 133 (waiting riders;
   this was T-8405's step 5) and by the rail stops' half dots: `stopMarkers.ts` 981, `LineInspector.tsx` 772 and 786, `RelatedStops.tsx` 202.
@@ -86,6 +88,7 @@ No derived state. `side_of` is a few compares on a piece already at hand. `side_
 - `trainworld/sim/src/track/wasm/flyover.rs#lay_flyover`
 - `trainworld/sim/src/track/wasm/platpic.rs`, `trainworld/sim/src/track/wasm/platforms.rs`
 - `trainworld/app/src/game/trackShare.ts#sideOf`, `trainworld/app/src/game/blueprintPick.ts#canMakeAuto`
+- `trainworld/app/src/map/networkEdges.ts#isApart`
 - `trainworld/app/src/map/network.ts`, `trainworld/app/src/map/platformCrowds.ts`, `trainworld/app/src/map/stationLife.ts`, `trainworld/app/src/map/stopMarkers.ts`
 - `trainworld/app/src/ui/inspector/LineInspector.tsx`, `trainworld/app/src/ui/inspector/RelatedStops.tsx`
 - `trainworld/docs/world.md` "Running side" (it still says the sim reads the side only in `compile.rs` and `ways.rs`), `trainworld/docs/track-and-service.md` "One track of a double"
