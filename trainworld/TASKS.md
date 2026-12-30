@@ -44,10 +44,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8241 [P3] {L:new-countries} Zones for Fiji, Chukotka and the Aleutians
   - Context: None is registered, so T-4248's lookups over 180 have nothing to find, and a station on Adak would charge Petropavlovsk's fares, the nearest zone's. Their boxes and outlines must run on past 180, which the pipeline doesn't write yet (T-4248's landing 2, notes/T-4248.md on claude/t-4248-l2). World data's.
   - Goal: Stations in Fiji, Chukotka and the Aleutians have a zone of their own country
-- T-8282 [P3] {L:solve-speed} The same intercity network always shows the same profit (taking, 2026-12-30, agent t8282)
-  - Context: Was T-6287 (player report 1796732708), merged 12-24 into T-6581, which checked riders and fares. Undo didn't restore profit. T-7858 may have fixed it: check that first on an intercity save.
-  - Goal: Undoing an edit brings an intercity line's profit back to what it was
-  - Other: notes/T-6581-check.md
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
@@ -219,7 +215,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:T-8411 on master (everyday.rs)} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first, then ferries. Plan: notes/T-4248-plan-3.md. Trees t4248, stack90 and stack91 stay until both are on master.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares over it are right
   - Other: notes/T-4248.md
@@ -299,7 +295,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8314 [P2] {L:timetables} {waits:T-8203's stored mode on master; the plan is settled} Set how long trains stand at each stop, in Exact
+- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Design: notes/T-8314-design.md; after T-7791, same schedule window.
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
@@ -370,9 +366,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8414 [P3] {L:edit-speed} {waits:cleared (claude/t-8414, 60fbcd6af); R81's new words need Anita's yes} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8416 [P3] {L:cleanup} {waits:cleared, in the next app round} Builders can run the edit work count
-  - Context: The count asks for the tree by name, and the builders' command filter refuses that option even for their own tree, so t8413a stopped before counting.
-  - Goal: A builder's edit-work count on its own tree starts, with the filter as strict as before.
 - T-8417 [P2] {L:track-rework} A stop click keeps the track you moved
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
@@ -385,9 +378,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8418 [P2] {L:edit-speed} {waits:Anita's yes to the one hour limit (morning 12-30), then T-8370 first} Making a long line's track one way takes seconds
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
-- T-8421 [P3] {L:map-look} {waits:cleared, in the next app round} A bus on a tram street shows in the schematic
-  - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
-  - Goal: The whole bus line shows beside the trams, as it does beside a train line
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
@@ -417,9 +407,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8424 [P4] {L:cleanup} Two unused app features are deleted
-  - Context: Neon's search of 12-30: timetable layouts B and C (never switched on since layout A was picked, T-4276) and the old sign out and remove games flow (its button went with T-1851). About 150 lines, no callers.
-  - Goal: Both are gone and the timetable and signing out work as before
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -513,7 +500,7 @@ Short fields; the full context is in each task's notes file.
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
 - T-8077 [P4] {L:small-fixes} {waits:cleared, in the next app round} Unused testing options leave the page address
-  - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.
+  - Context: debugStall and its worker handling went too, at the landing. Nothing left, close it.
   - Goal: Every option the page reads is used by something
 - T-8300 [P4] {L:small-fixes} Undo's instant preview shows the track as it was
   - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.

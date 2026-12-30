@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8282 [P3] {L:solve-speed} The same intercity network always shows the same profit (2026-12-30): closed without code: Measured: undoing a train change gives the same profit to the cent after the full refresh, at most two minutes later (notes/T-8282.md)
+- T-8424 [P4] {L:cleanup} Two unused app features are deleted (2026-12-30): Timetable layouts B and C and the sign out and remove flow are gone; nothing used them. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8421 [P3] {L:map-look} A bus on a tram street shows in the schematic (2026-12-30): Buses that run along trams are drawn beside them in the schematic. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8416 [P3] {L:cleanup} Builders can run the edit work count (2026-12-30): A builder can run edit-work.mjs on its own tree. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8287 [P3] {L:edit-speed} Deleting a long track on a big save doesn't hang (2026-12-30): closed without code: Measured: 80 pieces over 901 km delete in 1.3 s (6 s in December), nothing blocks the page over 0.2 s; the reporter's save never came (notes/T-8287.md)
 - T-3418 [P3] {L:map-look} Isochrone map mode (2026-12-30): closed without code: The map mode and its finer hexagons (T-8382) are in; its seven texts are in Anita's list of new texts.
 - T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (2026-12-30): closed without code: Taiwan is in the game with all 53 lines running, high speed included (freeze 20261230-041116); Japan is T-8425.
