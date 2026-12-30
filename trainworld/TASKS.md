@@ -212,7 +212,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8482 [P2] {L:map-look} Travel time to here follows the mouse
   - Context: Anita 12-30: button right of the pencil; the legend 'is like completely a different style from every other panel', make it match, bottom left like the track one; 'it shouldnt require a click, it shoud just show stuff from where you hover, like the track isochrone tool'. Picture: scratch/orchestrator/isochrone-legend.png. Why it did nothing: notes/diag-asia-bubbles-2026-12-30.md.
   - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
-- T-8483 [P2] {L:map-look} The map says when a city in view is deactivated
+- T-8483 [P2] {L:map-look} {after:T-8482} The map says when a city in view is deactivated
   - Context: Anita 12-30, big Asia save: 'i just odnt see any deemand bubbles and no indication that anything is happening'. 168 cities, Osaka and Nagoya among them, are deactivated there, and the status tag skips such cities. notes/diag-asia-bubbles-2026-12-30.md has the cause and files.
   - Goal: Zoomed in on a deactivated city with trip bubbles on, the player reads that it is deactivated and where to activate it
 
@@ -221,7 +221,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian (taking, 2026-12-30, agent t4248c)
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
   - Context: Landing 1, the flat map, is in. Plan: notes/T-4248-L2-plan.md. Left is landing 2: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -390,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
 - T-8479 [P3] {L:track-rework} A click at the track's end joins the station there
