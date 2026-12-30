@@ -1,0 +1,38 @@
+# T-8474: real networks give monorails and maglevs their own track (pipeline part of T-8470)
+
+The reasons, counts and figures are in trainworld/notes/T-8470-plan.md. **After T-8470's sim part is on master** (an older `realsave` doesn't know
+the kind `maglev`). realauto.py is not touched, so it waits for neither T-8395 nor T-8405.
+
+**Invariant: lines share a piece of track or a station node only where the game lets their trains share it.** Today only trams and light rail are
+kept apart from trains; a monorail counts as a train.
+
+1. `realnet.py`: `auto_city` passes the city's row of a new table `kinds` in `realauto.json` on its source, and `load_osm` lets it win over the
+   route's kind where `route_kind` is stored (looked up by the route's ref or name, as `tph` is). Frequencies, train length and speed stay the
+   route's. A row that names no route of the city stops the step. Two rows: Shanghai "Shanghai Maglev Line" and Changsha "Maglev" are `maglev`.
+   They go in the net step, so no extract is made again.
+2. `realcorridors.py` `track_bucket`: monorail and maglev each get a bucket of their own. `fresh_split` and `fam_min`, which split off trams with
+   a test for bucket 2, split off every bucket whose track others can't use (tram, monorail, maglev) with one loop. Light rail and rail stay as now.
+3. `reallevels.py` `assign`: takes the monorail and maglev edges as `raised`, and gives them level 1 from end to end where it would sample the map.
+   The game has no monorail track below ground, and today's levels come from whatever other track is near (22 of the 25 lines are off the map
+   graph). One level also means no ramps. `realcorridors.py` `build` passes them beside `tram_edges`.
+4. `realnet.py` `cmd_gamesave`: the fleet fields and the sum over `trains` go. The game gives a start every car its lines run as it opens
+   (`clockSaveOpen.ts` `openSave`, `buy_missing`, unpaid for a new game from a real network).
+
+## Tests
+- `test_realcorridors.py`, new: a monorail and a train the router laid on one chain get a pair each, and share no node. A tram and a train come out
+  as before.
+- `test_real_tram.py`, new beside `test_reallevels_keeps_street_tram_above_subway`: a monorail over a subway tunnel is at level 1 all along.
+- `test_realnet_world.py`: `test_gamesave_and_ship_stamp_both_fields` drops its `fleet` input; new: a stated kind wins, and one naming no route stops.
+- By hand, in a scratch `REALNET_OUT` with copied extracts: Tokyo, Chongqing and Shanghai built whole. Every line of the last build runs, nothing is
+  left out, and Mexico City (no own-track line) gives the same `_real_corridors.json` to the byte.
+
+## Production files
+- `trainworld/pipeline/realnet.py#auto_city#load_osm#cmd_gamesave`
+- `trainworld/pipeline/realauto.json`
+- `trainworld/pipeline/realcorridors.py#build`
+- `trainworld/pipeline/reallevels.py#assign`
+- `trainworld/pipeline/test_realcorridors.py`
+- `trainworld/pipeline/test_real_tram.py`
+- `trainworld/pipeline/test_realnet_world.py`
+
+VERDICT: simplest
