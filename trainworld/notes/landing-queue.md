@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 16:40)
+# Trees waiting to land (landing agent, 12-30 16:46)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -26,6 +26,7 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 - A close check that ends in "no close check result" can be a brief git clash in the tree (t8466, `git add` exit 128): look at its log, then run `finish` for that tree again.
 - The main tree's `app/src/wasm/.sim-tree` isn't rewritten by a landing, so an old stamp there says nothing: compare the date of the .wasm files.
 - After a rebase, compare the tree's changelog with master's: t8461 brought back five items that had landed under c-numbers (taken out 12-30).
+- **Trains per hour:** some sim commit since 12-29 16:02 cuts trains on real networks by about 28% (world data: Mexico City 232 to 169, Tokyo 2,346 to 1,693; busy line ends stop near 13 an hour; T-7911 suspected, an Opus agent is on it). For every tree that touches line ends or turning (t7193m with shunt.rs and platgoal.rs, t6660, t8476) compare trains per hour before and after and tell the orchestrator.
 
 ## Next, in this order
 
@@ -42,7 +43,7 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 - **t8482** (T-8482 landing 1, the travel time map, the base map's buildings hidden): with its builder. Lands with `--left`, more landings are planned.
 
 **The round after round B**
-- **t8470** (T-8470, real lines' kinds, sim, r-19a64520): Opus PASS (newest t8470 file in review/). World data builds Mexico City, Taiwan and Tokyo from its tree since 16:28: **no rebase, resume or landing until the orchestrator says so.**
+- **t8470** (T-8470, real lines' kinds, sim, r-19a64520): Opus PASS (newest t8470 file in review/). Its three cities are fine (Tokyo refuses until T-8474, as expected): rebase and land it in this round.
 - **t8479** (T-8479, sim, small, wasm/stations.rs, r-c20046d0): Opus PASS. Its Neon builder is back since 16:35 for the bay ghost test, gates and its report. Can go with round B.
 - **t8481** (T-8481, station buildings to 200 points, sim and app, r-7bad2f4e, item t8481-1): Opus FIX 1 (cost of the selection glow in map/buildingFloors.ts). Its Helium builder is back since 16:31 with that, the save test, WASM, the work count, pictures and gates.
 
