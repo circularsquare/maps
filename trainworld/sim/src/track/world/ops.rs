@@ -1215,13 +1215,14 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         added: &mut Vec<(u32, u8)>,
         new_bundled: &mut Vec<(u32, Vec<u8>)>,
         split_new: &mut Vec<u32>,
+        deleted: &mut std::collections::HashSet<u32>,
         final_stations: &mut std::collections::BTreeMap<u32, Option<StationData>>,
         new_node_pos: &mut std::collections::HashMap<u32, (f64, f64)>,
         has_geom: &mut bool,
         next_mp: &mut Option<&'a MovePlan>,
     ) {
         match op {
-            Op::Batch(v) => v.iter().for_each(|o| walk(o, net, added, new_bundled, split_new, final_stations, new_node_pos, has_geom, next_mp)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, net, added, new_bundled, split_new, deleted, final_stations, new_node_pos, has_geom, next_mp)),
             Op::Node { id, data } => {
                 *has_geom = true;
                 if let Some(d) = data {
@@ -1232,7 +1233,8 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                 *has_geom = true;
                 split_new.push(*new_edge);
             }
-            Op::Edge { id, data: Some(d) } if net.edge_ok(*id) => {
+            // (a piece that takes the number of one deleted before it is new, not that one with other tracks)
+            Op::Edge { id, data: Some(d) } if net.edge_ok(*id) && !deleted.contains(id) => {
                 *has_geom = true;
                 let old = &net.edge_recs[*id as usize];
                 for r in d.tracks.recs() {
@@ -1245,7 +1247,11 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                 *has_geom = true;
                 new_bundled.push((*id, d.tracks.recs().iter().map(|r| r.key).collect()));
             }
-            Op::Edge { .. } | Op::DeleteEdge { .. } => *has_geom = true,
+            Op::Edge { id, data: None } | Op::DeleteEdge { id } => {
+                *has_geom = true;
+                deleted.insert(*id);
+            }
+            Op::Edge { .. } => *has_geom = true,
             Op::Station { node, data } => {
                 *has_geom = true;
                 final_stations.insert(*node, data.clone());
@@ -1257,7 +1263,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     let mut plan = SpreadPlan::default();
     let mut new_bundled = vec![];
     let mut split_new = vec![];
-    walk(op, net, &mut plan.added, &mut new_bundled, &mut split_new, &mut final_stations, &mut new_node_pos, &mut has_geom, &mut next_mp);
+    walk(op, net, &mut plan.added, &mut new_bundled, &mut split_new, &mut Default::default(), &mut final_stations, &mut new_node_pos, &mut has_geom, &mut next_mp);
     for (id, keys) in new_bundled {
         if !split_new.contains(&id) {
             plan.new_bundled.push(id);
