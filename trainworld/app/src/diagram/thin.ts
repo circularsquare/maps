@@ -11,7 +11,7 @@ import type { DiagramGraph } from "./graph";
 import type { CarryMap } from "./sheetThin";
 import type { DiagramLayout } from "./layout";
 import { carryMap, hopPts, type Carry, type SheetLines } from "./sheetLines";
-import { STUB, stubEnd, RADIUS_W, STROKE_SHARE, THIN, pillSize, straightPieces, sampleBend, type Drawing, type V } from "./draw";
+import { STUB, stubEnd, RADIUS_W, STROKE_SHARE, THIN, pillSize, railLeg, straightPieces, sampleBend, type Drawing, type V } from "./draw";
 import type { DiagramWater } from "./water";
 import { toCoast, waterGrid, waterPath, wetAt } from "./ferryWater";
 
@@ -231,23 +231,14 @@ const railMaps = new WeakMap<Carry, CarryMap>();
 const LANE = 0.5 + (THIN.stopR + THIN.stopOutline) * STROKE_SHARE, MAX_SHIFT = 6;
 type Leg = { c: number; lo: number; hi: number };
 
-function project(x: number, y: number, dx: number, dy: number) {
-  const length = hyp(dx, dy);
-  const dir = DIRS8.findIndex(([u, v]) => dx * u + dy * v > 0 && parallel(dx * v - dy * u, length));
-  if (dir < 0) return;
-  const axis = dir % 4, [u, v] = DIRS8[axis], s = x * u + y * v, t = s + dx * u + dy * v;
-  return { axis, dir, length, c: y * u - x * v, lo: Math.min(s, t), hi: Math.max(s, t) };
-}
-
 function railLegs(d: Drawing) {
   const legs = Array.from({ length: 4 }, (): Leg[] => []);
   d.lines.forEach((line, i) => {
     if (line.bus || line.ferry) return;
     const r = d.ribbons[i];
     for (const [a, b] of straightPieces(line.cmds, r)) {
-      const x = r[2 * a], y = r[2 * a + 1], dx = r[2 * b] - x, dy = r[2 * b + 1] - y;
-      const leg = project(x, y, dx, dy);
-      if (leg) legs[leg.axis].push(leg);
+      const leg = railLeg(r[2 * a], r[2 * a + 1], r[2 * b], r[2 * b + 1]);
+      legs[leg.axis].push(leg);
     }
   });
   for (const row of legs) {
@@ -299,10 +290,10 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
   const runs: { u: number; v: number; length: number; strip: ReturnType<typeof blocked>; shift: number }[] = [];
   for (let i = 0; i + 3 < points.length; i += 2) {
     const x = points[i], y = points[i + 1], dx = points[i + 2] - x, dy = points[i + 3] - y;
-    const bus = project(x, y, dx, dy);
-    if (!bus) return;
+    const bus = railLeg(x, y, points[i + 2], points[i + 3]), length = hyp(dx, dy);
     const [u, v] = DIRS8[bus.dir];
-    runs.push({ u, v, length: bus.length, strip: blocked(legs[bus.axis], bus, pitch), shift: 0 });
+    if (!parallel(dx * v - dy * u, length)) return;
+    runs.push({ u, v, length, strip: blocked(legs[bus.axis], bus, pitch), shift: 0 });
   }
   const n = runs.length, index = (i: number) => closed ? (i + n) % n : i, run = (i: number) => runs[index(i)];
   const turn = (i: number) => {
@@ -315,6 +306,28 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
     const p = run(j - 1), q = run(j), r = run(i);
     return t ? [x + (p.shift * q.u - q.shift * p.u) / t, y + (p.shift * q.v - q.shift * p.v) / t]
       : [x - r.v * r.shift, y + r.u * r.shift];
+  };
+  // A collapsed jog can leave its intersection beyond the next bend. Only the ends of
+  // the surviving straight matter, both for detecting folds and for drawing the path.
+  type Span = { from: [number, number]; to: [number, number]; r: typeof runs[number] };
+  const continues = (p: Span, q: Span) =>
+    p.r.u === q.r.u && p.r.v === q.r.v && endsAt(p.to, ...q.from);
+  const spans = (a: number, b: number) => {
+    const out: Span[] = [];
+    if (closed) b = Math.min(b, a + n - 1);
+    for (let i = a; i <= b; i++) {
+      const r = run(i);
+      if (!r) continue;
+      const from = end(i, 0), to = end(i, 1);
+      if (endsAt(from, ...to)) continue;
+      const last = out.at(-1), next = { from, to, r };
+      if (last && continues(last, next)) last.to = to;
+      else out.push(next);
+    }
+    if (closed && b - a + 1 === n && out.length > 1 && continues(out[out.length - 1], out[0])) {
+      out[0].from = out.pop()!.from;
+    }
+    return out;
   };
   // Start a loop at a break so that a shared stretch can straddle the terminus.
   const first = closed ? Math.max(0, runs.findIndex((r, i) => !turn(i) || (!r.strip && r.length > pitch))) : 0;
@@ -330,17 +343,15 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
     const approach = Math.sign(turn(a)) + Math.sign(turn(b + 1));
     const from = 2 * index(a), to = 2 * index(b + 1), dx = points[to] - points[from], dy = points[to + 1] - points[from + 1];
     const side = Math.abs(diff) > pitch / 2 ? Math.sign(diff) : approach || (dx > 0 || (!dx && dy > 0) ? -1 : 1);
+    let ok = true;
     for (let j = a; j <= b; j++) {
       const r = run(j);
       if (r.strip) r.shift = side > 0 ? r.strip.left : r.strip.right;
+      if (Math.abs(r.shift) > MAX_SHIFT * pitch) ok = false;
     }
-    // Trimming an approach can reverse it too. A jog closing to zero is fine.
-    let ok = true;
-    for (let j = a - 1; j <= b + 1; j++) {
-      const r = run(j);
-      if (!r) continue;
-      const [x, y] = end(j, 0), [xx, yy] = end(j, 1);
-      if (Math.abs(r.shift) > MAX_SHIFT * pitch || (xx - x) * r.u + (yy - y) * r.v < -1e-9) ok = false;
+    // Trimming an approach can reverse it too.
+    for (const { from: [x, y], to: [xx, yy], r } of spans(a - 1, b + 1)) {
+      if ((xx - x) * r.u + (yy - y) * r.v < -1e-9) ok = false;
     }
     if (!ok) for (let j = a; j <= b; j++) run(j).shift = 0;
     a = b;
@@ -352,7 +363,7 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
     moved.push(x, y);
     incoming.push(shift);
   };
-  runs.forEach((r, i) => { add(end(i, 0), 0); add(end(i, 1), r.shift); });
+  for (const { from, to, r } of spans(0, n - 1)) { add(from, 0); add(to, r.shift); }
   if (moved.length < 4) return;
   if (closed && endsAt(moved)) incoming[0] = incoming[incoming.length - 1];
   const radius = (k: number, sine: number) => sine * incoming[k] > 0 && sine * (incoming[k + 1] ?? 0) > 0 ? RADIUS_W * STROKE_SHARE * pitch : CORNER * pitch;

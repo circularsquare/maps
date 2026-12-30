@@ -250,6 +250,14 @@ export function besideShifts(g: DiagramGraph, lay: DiagramLayout): Float64Array 
   return out;
 }
 
+/** Straight rail can lean slightly off its axis. Use the midpoint so reversing a leg keeps its lane. */
+export function railLeg(x: number, y: number, xx: number, yy: number) {
+  const dir = ((Math.round(atan2(yy - y, xx - x) / (Math.PI / 4)) % 8) + 8) % 8;
+  const axis = dir % 4, [u, v] = DIRS8[axis];
+  const a = u * x + v * y, b = u * xx + v * yy;
+  return { dir, axis, c: (-v * (x + xx) + u * (y + yy)) / 2, lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+
 /** Legs of two pieces still drawn along each other, nearer than their bundles' half widths together (the
  * layout's spacing failed there), over more than a pitch: the piece with fewer strokes moved aside until the
  * two bundles sit side by side, the way it already lies, else the way its stations lie in reality
@@ -264,9 +272,8 @@ function apart(g: DiagramGraph, lay: DiagramLayout, shift: Float64Array): void {
     for (let j = 2; j < v.length; j += 2) {
       const dx = v[j] - v[j - 2], dy = v[j + 1] - v[j - 1], l = hyp(dx, dy);
       if (l < pu) continue;
-      const p = ((Math.round(atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8, q = p % 4, [ux, uy] = DIRS8[q];
-      const ta = ux * v[j - 2] + uy * v[j - 1], tb = ux * v[j] + uy * v[j + 1];
-      legs.push({ k, q, sgn: p < 4 ? 1 : -1, c: (-uy * (v[j - 2] + v[j]) + ux * (v[j - 1] + v[j + 1])) / 2, t0: Math.min(ta, tb), t1: Math.max(ta, tb) });
+      const { dir, axis, c, lo, hi } = railLeg(v[j - 2], v[j - 1], v[j], v[j + 1]);
+      legs.push({ k, q: axis, sgn: dir < 4 ? 1 : -1, c, t0: lo, t1: hi });
     }
   });
   if (legs.length < 2) return;

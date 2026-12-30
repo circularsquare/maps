@@ -53,3 +53,28 @@ check(loop[0] === loop.at(-2) && loop[1] === loop.at(-1) && loop[1] === lane, "l
 const inset = lane - 0.25;
 const corner = draw([...street, 20.5, 0.5, 20.5, 20], [[0, -inset, 20, -inset], [20.5 + inset, 0.5, 20.5 + inset, 20]]);
 check(corner.cmds[7] === 20.25 && corner.cmds[8] === 0.25, "collapsed diagonal keeps the corner between the surviving runs");
+
+const leaning = draw(street, [[0, -0.004, 20, 0.004]]);
+check(leaning.ribbon[1] === -lane, "a slightly tilted tram still blocks its lane");
+
+// Rome's fitted bus along Viale Trastevere. Rounding the little diagonal joins would change their directions.
+const pitches = (points: number[]) => points.map(v => v / 102.77506151143376);
+const rome = draw(pitches([
+  38380.874616154, 36108.03228817746, 38271.80840127629, 35998.96607329976,
+  38271.80840127629, 35904.362748212785, 38271.80840127629, 35818.04372399099,
+  38283.20124127439, 35806.65088399289, 38283.20124127439, 34813.524770049364,
+  38284.998673130816, 34811.72733819294, 38284.998673130816, 34355.9234438086,
+  38284.92232471072, 34355.847095388504, 38284.92232471072, 33889.318012281066,
+  38297.76725854273, 33876.47307844906, 38297.76725854273, 33663.426090548426,
+  38278.05754528971, 33643.71637729541,
+]), [
+  [38328.3844624209, 35845.595500374344, 38329.44507134815, 33365.05634445242],
+  [38225.5935300895, 35882.69200768499, 38226.56697267802, 33606.016416118204],
+  [38225.55525773043, 35972.20293185739, 38226.56697267802, 33606.016416118204],
+  [39890.46796504992, 37620.677918764064, 38277.237813299726, 36007.44776701386],
+  [38122.80812503434, 36086.693622214625, 38122.80812503434, 34070.9178400356],
+].map(pitches));
+const [east, north, south] = pitches([38330, 35500, 34000]);
+check(rome.ribbon.some((x, i, r) => i % 2 === 0 && x > east + 0.5 && x === r[i + 2] && r[i + 1] >= north && r[i + 3] <= south),
+  "one straight clears both trams between the rounded turns on Viale Trastevere");
+check(rome.ribbon.every((y, i, r) => i % 2 === 0 || i === 1 || y <= r[i - 2]), "no fold at a collapsed jog");
