@@ -1,5 +1,7 @@
 # T-8483 plan: the map says when the city in view is deactivated
 
+**Call made mid-build, 12-30 17:53 (orchestrator, answering t8483's question 1):** B: the small New York game on :6160. Deactivate New York in the Cities panel as a player does, one picture in each theme, plus one read with the city active again (no tag). Her big Asia save isn't needed, it takes minutes and the cores are full. Check that the tag shows when bubbles are on, and that the words are the ones from deactivatedCity.ts. Question: "diag_report.mjs --extract-save on trainsworld-diagnostics (73).json in Downloads was refused by the tool permission check. Code edits, typecheck, cityBubbles.test.ts, gates, vite-config and changelog t8483-1 are all done and passing. How should I get the deactivated-city screenshot in both themes (and the 3 tag reads)? Options: (A) Provide an already-extracted save path inside maps/artifacts or allow diag_report.mjs --extract-save so I can reload it in play.mjs; (B) Use the open nyc game on :6160 (after play.mjs reload): lay a small line, deactivate NYC via Cities panel Save and reload, then c"
+
 Written 12-30 against master 058ec1a3c and tree t8482 as it stood. Code read, nothing built or run. One landing after T-8482, app only: no Rust, no WASM build. Cause: notes/diag-asia-bubbles-2026-12-30.md.
 
 ## Rule
