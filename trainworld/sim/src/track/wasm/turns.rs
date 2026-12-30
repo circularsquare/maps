@@ -1066,12 +1066,8 @@ impl TrackApi {
     }
 
     /// The crossovers line `l`'s trains lack for the platforms they turn back on. `near`: before an edit lays the line's
-    /// crossovers, which a whole search would hold up. A load repair lays none: it only gives a line its round trip back, and
-    /// an old save's ends name every platform until `light_old_ends`.
+    /// crossovers, which a whole search would hold up.
     fn lit_turns(&mut self, l: u32, built: bool, near: bool, view: View, out: &mut Laid, known: &mut Known) {
-        if out.load_repair {
-            return;
-        }
         let existing = CycleInput::line(&self.w.net, l, out.line_view(view))
             .and_then(|inp| if near { self.existing_near(&inp, out, known) } else { self.existing_cycle(&inp, out, known) });
         // (a drawn crossover can't stand in for the built one a running line lost, where that is built again now)
