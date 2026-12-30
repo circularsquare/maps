@@ -33,7 +33,10 @@ out but at a high level start thinking". What misses it is decided when release 
 | T-6660 | No refusal near the end of a track piece | being built |
 | T-4248 | Track across the 180th meridian, the map | to land |
 | T-8371 | Turn back signs and arrows together | after T-8418 |
-| T-8468 | Flat track no longer crosses rivers wider than 100 m | to measure |
+| T-8468 | Flat track rarely crosses rivers wider than 100 m | simple version, being built |
+| T-8472, T-8473 | Real networks picked on a map, any mix of regions (hers, 12-30) | window being planned, joining being designed |
+| T-8470 | Real networks use each line's own mode (hers, 12-30) | world data plans it, then a rebuild of the cities |
+| T-8469 | No tick for settings, achievement sound at 60% (hers, 12-30) | being built |
 
 ## What decides when it is ready
 

@@ -211,7 +211,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
 - T-8469 [P2] {L:map-look} Settings no longer tick (taking, 2026-12-30, agent t8469)
   - Context: Anita 12-30: 'i actually dont like it. its an unpleasant sound kinda nails on chalkboardy. i also think it just applies in way too many situations. for now lets just turn it off?' The tick came with T-8224 (app/src/map/buildSound.ts, buildVoices.ts, ui/widgets.tsx, main.ts). Snap, pop, knock, chime and the rest stay.
-  - Goal: Changing a setting, a fare or a selection makes no sound; building and trains sound as before
+  - Goal: Changing a setting, a fare or a selection makes no sound; the achievement sound plays at 60% of its volume; building and trains sound as before
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -375,6 +375,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8472 [P2] {L:real-networks} Pick a real network on a map
   - Context: Anita 12-30: 'instead of a dropdown, be able to select regions on a map to include? ... a little zoomable map where we can click to include zones'. First of two steps (notes/real-network-map-design.md, version A): a Real world network button opens a small map, and a click picks the network of that region or all of Taiwan.
   - Goal: In a new sandbox you pick a real network by clicking its region on a small map you can zoom
+- T-8473 [P2] {L:real-networks} {after:T-8472} Any mix of real cities and regions in one game
+  - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Design in notes/real-network-map-design.md and real-network-join-design.md (being written). Hard part: one running side for a whole game.
+  - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
