@@ -28,6 +28,12 @@ Sim, about 60 lines. Opus, about 50 minutes. After T-8362 (it holds edits.rs and
 ## Tests (built networks, no save)
 In `wasm/vias_tests.rs`: a corner dragged on planned track, waypoint within 0.5 m of its nearest point, undone to the bit; the same on built track, unmoved until Construct; a whole piece dragged, `s` unchanged; two waypoints and a station round a sharp corner keep their order and the line runs; a piece with no waypoint gives the same ops as before. `agent_cargo.py test --full`, then `edit-work.mjs <tree> --saves typical`, then `--saves big` (the orchestrator's, if a cloud builder has no saves).
 
+## After the check (this wins over the steps)
+From `T-8366-check.md` (pass with fixes); the track lead has answered the order question at the top.
+- R25 holds five tests already: the new cases extend `vias_tests.rs` tests R25 names, or go under R52.
+- `agent_cargo.py wasm` comes before `edit-work.mjs`.
+- `waypoints_stay` is needed only at `stations_stay`'s last return, and takes the new places of stations and joints too (`extra`, and `plan.anchors` in `move_plan_ops`) to keep the order.
+
 ## Production files
 - `trainworld/sim/src/track/net/move_plan.rs`, `trainworld/sim/src/track/wasm/edits.rs` (T-8362 has edits.rs)
 - `trainworld/sim/src/track/wasm/vias_tests.rs`, `trainworld/docs/track-and-service.md`, `trainworld/docs/track-rules.md`
