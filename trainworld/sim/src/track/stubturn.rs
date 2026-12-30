@@ -82,10 +82,22 @@ pub struct StubTurns {
 }
 
 impl StubTurns {
+    #[cfg(test)]
+    pub(crate) fn rows(&self) -> usize {
+        self.moves.len()
+    }
+
     fn passed(&self, m: (PathEntry, PathEntry)) -> impl Iterator<Item = Passed> + '_ {
         self.past[self.past.partition_point(|x| x.0 < m)..].iter().take_while(move |x| x.0 == m).map(|x| x.1)
     }
 }
+
+/// For `t8370_count` alone: 0 the rule, 1 a built single ends a walk (as before), 2 the rule without the guard against
+/// running between two crossovers; and the walks found, as (first entry, where it turns, built singles passed).
+#[cfg(test)]
+pub(crate) static COUNT_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+#[cfg(test)]
+pub(crate) static COUNT_WALKS: std::sync::Mutex<Vec<(PathEntry, u32, u32)>> = std::sync::Mutex::new(vec![]);
 
 /// A stub walk about to run entry `p`, `m` metres from X.
 struct StubLeg {
@@ -100,6 +112,8 @@ struct StubLeg {
     passed: Vec<Passed>,
     /// Planned singles it passed that stand in the way only of a turn past the throat.
     planned: Vec<Passed>,
+    #[cfg(test)]
+    over: u32,
 }
 
 /// A stub turn's W: the extra seconds its wrong-way legs past `THROAT_MAX_M` cost at `WRONG_WAY_V`, and R's node.
@@ -232,7 +246,7 @@ impl Network {
     }
 
     #[cfg(test)]
-    pub(super) fn compile_stub_turns(&self) -> StubTurns {
+    pub(crate) fn compile_stub_turns(&self) -> StubTurns {
         let parts: Vec<_> = (0..self.edge_count() as u32).filter_map(|s| self.stub_part(s)).collect();
         Self::merge_stub_parts(&parts)
     }
@@ -544,8 +558,10 @@ impl Network {
         let meets = |at: f64, turned: Option<f64>| {
             turned.map_or_else(|| at + *behind.get_or_init(|| self.turn_behind(start)), |t| at - t) <= THROAT
         };
-        let mut pending = vec![StubLeg { p: start, m: 0.0, out: vec![], forked: false, turned: None, passed: vec![], planned: vec![] }];
-        while let Some(StubLeg { p, m, mut out, mut forked, mut turned, mut passed, mut planned }) = pending.pop() {
+        let mut pending = vec![StubLeg { p: start, m: 0.0, out: vec![], forked: false, turned: None, passed: vec![], planned: vec![], #[cfg(test)] over: 0 }];
+        #[cfg(test)]
+        let mode = COUNT_MODE.load(std::sync::atomic::Ordering::Relaxed);
+        while let Some(StubLeg { p, m, mut out, mut forked, mut turned, mut passed, mut planned, #[cfg(test)] over }) = pending.pop() {
             let e = path_edge(p);
             let Some(slot) = self.stub_slot(p) else { continue };
             if out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
@@ -566,6 +582,8 @@ impl Network {
             let (turns, on) = self.stub_end(p);
             if turns {
                 // (a planned single takes no turn inside the throat away, once built either)
+                #[cfg(test)]
+                COUNT_WALKS.lock().unwrap().push((start, self.path_nodes(p).1, over));
                 let far = planned.iter().filter(|_| m > THROAT);
                 walks.push((out.clone(), passed.iter().chain(far).copied().collect()));
                 turned = Some(m);
@@ -588,10 +606,12 @@ impl Network {
             for (q, singles) in next {
                 let blocks = !singles.is_empty() && meets(m, turned);
                 let (waits, built): (Vec<u32>, Vec<u32>) = singles.into_iter().partition(|&x| self.edge_built[e as usize] && !self.edge_built[x as usize]);
+                #[cfg(test)]
+                let blocks = if mode == 0 { blocks } else { mode == 1 };
                 if blocks && !built.is_empty() {
                     continue;
                 }
-                let mut leg = StubLeg { p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), turned, passed: passed.clone(), planned: planned.clone() };
+                let mut leg = StubLeg { p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), turned, passed: passed.clone(), planned: planned.clone(), #[cfg(test)] over: over + built.len() as u32 };
                 if blocks { &mut leg.passed } else { &mut leg.planned }.extend(waits.into_iter().map(Passed::Single));
                 pending.push(leg);
             }
