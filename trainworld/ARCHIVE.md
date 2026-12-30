@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8077 [P4] {L:small-fixes} Unused testing options leave the page address (2026-12-30): closed without code: The testing options nobody used are out of the address and the code, debugStall too (df436a8e6)
 - T-8282 [P3] {L:solve-speed} The same intercity network always shows the same profit (2026-12-30): closed without code: Measured: undoing a train change gives the same profit to the cent after the full refresh, at most two minutes later (notes/T-8282.md)
 - T-8424 [P4] {L:cleanup} Two unused app features are deleted (2026-12-30): Timetable layouts B and C and the sign out and remove flow are gone; nothing used them. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8421 [P3] {L:map-look} A bus on a tram street shows in the schematic (2026-12-30): Buses that run along trams are drawn beside them in the schematic. Close check (Neon): done. (on the worker's report; tree unchanged).
