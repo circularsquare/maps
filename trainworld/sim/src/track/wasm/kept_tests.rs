@@ -329,7 +329,7 @@ fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
         all_back(&a, l, &format!("{what}, paid for later"));
         // trains at weekends only are trains (`NOW` is a weekday)
         let (mut a, l, _) = scene(first, 4);
-        assert_eq!(a.set_line_weekend_counts(l, 4, 4, 4), 0, "{}", a.issues());
+        assert_eq!(a.set_line_row_weekend(l, vec![4, 4, 4], vec![]), 0, "{}", a.issues());
         assert_eq!(a.set_train_counts(l, 0, 0, 0), 0, "{}", a.issues());
         a.settle_owed();
         drop_first(&mut a, l);
@@ -340,7 +340,7 @@ fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
         // trains set a moment before the stop goes have not run, or only for the minutes since: those that left are out
         for (minutes, weekend, before) in [(0, 0, 0), (0, 4, 0), (10, 0, 0), (10, 0, 4)] {
             let (mut a, l, _) = scene(first, before);
-            assert_eq!(a.set_line_weekend_counts(l, weekend, weekend, weekend), 0, "{}", a.issues());
+            assert_eq!(a.set_line_row_weekend(l, vec![weekend; 3], vec![]), 0, "{}", a.issues());
             a.settle_owed();
             a.w.svc.eras.clear();
             // (taken off ten minutes earlier, the trains of before still finish their runs)

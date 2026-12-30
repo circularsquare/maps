@@ -327,7 +327,8 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `demandViews.ts` wires the overlays. See `demandLayers.ts` for widths, `commuterView.ts` and `intercityView.ts` for bubbles and selections.
 - `trackHover.ts`, `networkTips.ts` and `trackTagRows.ts` build tags. `hoverRest.ts` covers the resting list.
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
-- `demFlat.ts`, `terrainTint.ts`: flattened hillshade and build-time terrain wash
+- `demFlat.ts`: flattened hillshade
+- `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse
 
 ### src/ferry/
 

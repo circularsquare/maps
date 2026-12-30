@@ -94,16 +94,23 @@ terrain price factors (track-and-service.md 6.4). Mapterhorn's hosted tiles were
 for use by an app are stated; for a published game the fallback is our own Terrarium tiles on R2
 cut from GEDTM30 (notes/T-1270.md).
 
-**The class tint** [T-1270 stage 3]: with Terrain on and a build tool on (track, station, delete,
-blueprint), hills (both classes) and mountains get a faint brown wash, stronger by class (light:
-brown at 8%, 15%, 24%; dark: a lighter tan at 6%, 11%, 18%); flat ground is bare. It is drawn from
+**The class tint** [T-1270 stage 3]: with Terrain on and a build tool on,
+hills (both classes) and mountains get a faint brown wash, stronger by class (light:
+brown at 8%, 15%, 24%; dark: a lighter tan at 8%, 14%, 23%); flat ground is bare. It is drawn from
 the terrain blocks the clock worker sends the page (track-and-service.md 6.4), one "terrain" message a block
-(`game/terrain.ts`), so it shows exactly what is charged, and nothing where no block is loaded. `map/terrainTint.ts` draws
+(`game/terrain.ts`), so it shows what is charged wherever a block was available at draw time. `map/terrainTint.ts` draws
 one image over the view and half its size again around it, rows even in mercator, each hex (T-2890,
 T-3372: the hexes track is charged by, track-and-service.md 6.4) the class of the lattice cell at its centre
-(nearest, no smoothing; halved in size once a hex is under an image pixel), redrawn when the camera stops; above the hillshade, under the
+(halved in size once a hex is under an image pixel), above the hillshade, under the
 water, roads and labels; hidden below zoom 9, where a view is wider than the blocks the view brings in. Keep `water_over_shade` on while Terrain or [Travel time to here](ui-demand-views.md#travel-time-to-here) is on. Washed ground
 has no hover of its own; the track tool's tag names the class and its factor [T-1797].
+
+When the camera stops or the wash shows again, reuse the image while it covers the view and the
+requested resolution is at most 5% finer. A new map style, a change of map theme or the arrival of a
+missing block within reach of the image also calls for a new image. Hiding the wash or unloading a
+block leaves the image intact. `map/terrainPaint.ts` draws the replacement in slices with a 4 ms
+budget, checked every 16 rows. The last image stays in place meanwhile, so after a long pan the
+newly exposed edge may briefly lack the wash.
 
 ## Zoom bands
 

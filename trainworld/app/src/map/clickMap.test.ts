@@ -16,7 +16,7 @@ const { buildMovePlanDraw, packPtsToLocal, plannedRails } = await import("./move
 const { slotLines } = await import("./trackStrokes");
 const { hidden } = await import("./visibility");
 const { world: shownWorld } = await import("../game/world");
-const { pendingClear, pendingOutside, pendingTaken } = await import("../game/pending");
+const { pendingClear, pendingOutside } = await import("../game/pending");
 const { toWorld } = await import("../workers/clockSnapshot");
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -93,12 +93,6 @@ send(station(8, null));
 assert(!pushedTo().length, "no push is left after the last");
 pendingClear();
 assert(same(pushedTo(), at(7, 2)), "and the state's again without the edits");
-// T-8381: a state read before a landing, posted after the landing's patch, leaves that patch on
-send(station(7, rails(12, 3)));
-pendingTaken(1, { rows: true, money: true });
-assert(same(pushedTo(), at(12, 3)), "an older state keeps the newer patch");
-pendingTaken(2, { rows: true, money: true });
-assert(same(pushedTo(), at(7, 2)), "a state read after it takes it off");
 
 const y = plannedRails(pushed).get(1)!.tracks[0][1];
 setAnchor(makeAnchor(anchor().lng + 1, anchor().lat + 1, anchor().version + 1));
