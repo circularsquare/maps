@@ -165,6 +165,7 @@ fn t5415_stub_turn_arrival_side() {
     crate::track::wasm::polylines::polylines_tests::check_i5(&a, "t5415-stub-turn");
     no_run_between_two_crossovers();
     a_crossover_drawn_nearer_keeps_a_far_turn();
+    a_shunt_ends_at_its_own_switch();
 }
 
 /// T-8370: a step of a walk past a crossover joins no run against a track's way from one crossover to another without a
@@ -222,6 +223,39 @@ fn a_crossover_drawn_nearer_keeps_a_far_turn() {
         let singles = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()).count();
         assert_eq!(singles, 3, "{down}: only those drawn");
     }
+}
+
+/// T-8370: a train that shunts backs out at the switch it shunted past, not on past it to a crossover farther out: the line
+/// check would call that shunt too short. A quad's Terminal end with crossovers between its tracks, one more drawn.
+fn a_shunt_ends_at_its_own_switch() {
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 6000.0, &[(800.0, "W"), (5200.0, "E")]);
+    let draw = |a: &mut TrackApi, x: f64, from: f64, to: f64| {
+        let ends = [[x, from], [x + 60.0, to]].map(|[x, y]| [2.0, scenes::piece_near(a, x, y) as f64, x, y, 0.0]);
+        a.set_route_join(&[x, from, x + 60.0, to]);
+        assert_eq!(a.add_route(&ends.concat(), &[], 1, false), 0, "{x}: {}", a.issues());
+        a.set_route_join(&[]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+    };
+    draw(&mut a, 4964.0, 2.0, 6.0);
+    draw(&mut a, 4766.0, 6.0, 2.0);
+    assert_eq!(a.set_station_upgrade(&stations[1..], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    for key in [3, 2, 1, 0] {
+        let end = *a.w.net.line_runs(l)[0].last().unwrap();
+        if end.keys() >> key & 1 == 0 && a.platform_stop(l, stations[1], end.side as u32, key) != 0 {
+            assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+        }
+    }
+    a.finalize_line_crossovers(l);
+    a.construct_all();
+    a.w.settle_owed();
+    draw(&mut a, 4832.0, -2.0, 2.0);
+    // (a search compares its price with the found trip's as the line check measures it)
+    (0..4).for_each(|key| _ = a.on_platform_alone(l, 0, 1 << key, &a.w.net.edit_from(l)));
+    assert!(a.line_running(l) && a.line_issue(l).is_empty(), "{}", a.line_issue(l));
 }
 
 /// Test 12: a stub used both ways is terminal throat (250 m to its crossover), so capacity holds its turns as a

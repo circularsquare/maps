@@ -218,8 +218,8 @@ impl Network {
     /// to try them. First the platforms whose track runs onto one of the line's two tracks further out (`throat_start`), the
     /// farthest place first, which serves the most of them. Then each platform, nearest first: from its own track straight to
     /// the line's (`straight_start`), the one trains run against its way first; or to the nearest platform that `works`.
-    /// Then between the line's two tracks, for those a crossover reaches. Last, for one
-    /// that lacks only one way, to a platform that works straight along the track the line's run crosses over from.
+    /// Then between the line's two tracks, for those a crossover reaches. Last, for a platform that lacks only one way,
+    /// from its track to one that works straight along the track the line's run crosses over from.
     pub(in crate::track) fn turn_tries(&self, at: &EndStand, lacking: &[(usize, &[Option<AltWay>; 2])], works: &[usize], line: [&[PathEntry]; 2]) -> Vec<TurnTry> {
         let a_try = |(edge, s, fwd, slots): TurnStart, facing| TurnTry {
             need: TurnNeed { station: at.station, edge, dir_in: u32::from(fwd), slot_in: slots[0], slot_out: slots[1], is_terminal: true },
@@ -255,11 +255,9 @@ impl Network {
             }
             let mut works = works.to_vec();
             works.sort_unstable_by_key(|&w| (w.abs_diff(slot), w));
-            let same = |p: &PathEntry, q: &PathEntry| (path_edge(*p), path_key(*p)) == (path_edge(*q), path_key(*q));
-            let on_run = |w: usize| {
-                let run = half(ways).map_or(vec![], |(leaves, _)| self.run_further_out(line, leaves));
-                w != at.slot && self.track_out(at, w).iter().any(|p| run.iter().any(|q| same(p, q)))
-            };
+            let track = |p: &PathEntry| (path_edge(*p), path_key(*p));
+            let run = half(ways).map_or(vec![], |(leaves, _)| self.run_further_out(line, leaves));
+            let on_run = |w: usize| w != at.slot && self.track_out(at, w).iter().any(|p| run.iter().any(|q| track(p) == track(q)));
             for (k, beside) in works.into_iter().enumerate().filter(|&(k, w)| k == 0 || on_run(w)) {
                 let need = TurnNeed { station: at.station, edge: at.edge, dir_in: at.dir_in, slot_in: beside, slot_out: slot, is_terminal: true };
                 if let Some(start) = self.arrival_start(&need) {

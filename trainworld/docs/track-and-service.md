@@ -504,7 +504,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   makes the cycle more than 20 s faster) and at a Terminal for the platforms in the end's list that trains lack a way in or out of
   (`lay_lit_turns`; the places in order: `turn_tries`). Where the platform tracks have come together on the line's two tracks further
   out, one crossover there serves them all, and the one for the other direction goes across it as an X. Elsewhere each platform gets a
-  crossover straight to the line's track, the one trains run against its way nearest the platform. One is laid at a time, and what
+  crossover straight to the line's track. One is laid at a time, and what
   is still missing is asked again after it. Where the same edit laid a crossover beside the platform for the line's own turn, that
   one comes off again if the line then takes at most 20 s longer and every platform keeps its way in and out (`lay_used`). A load repair
   lays them too; the ends of a save from before the lists (`Network::ends_old`) ask only for their own platform and the paired one, which
@@ -2129,7 +2129,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   T-3541), by a stub move (at a stop or track end; walking past unbuilt stations and unbuilt crossovers on
   built track with those moves marked in `StubTurns::past`, free when unbuilt stations are ignored (`View::AsBuilt`) and last choice under
   `View::Planned` so running lines keep their turn until Construct, T-7319; under `View::AsBuilt` any unbuilt track or blueprint platform is last choice via `waits_on` / `waits_on_stop`, T-7334; `View::Waiting` counts unbuilt stations and crossovers as
-  there and other unbuilt track as last choice, so Construct brings only the crossovers a running line has no way round without), at a lent turn point (built
+  there and other unbuilt track as last choice, so Construct brings only the crossovers a running line has no way round without; a train backing out of a stop runs straight on past
+  crossovers and branches on its track, built or not, up to 450 m from the one it takes. Such an unbuilt one counts as passed only on a longer
+  turn, or where a train could turn within 450 m in both directions past the two: there each turn stops at the other's crossover, or the
+  steps of both would make a run against the track's way from one to the other with no turn (`stub_walk`)), at a lent turn point (built
   stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right
   past a non-station switch (`shunt.rs`, also walking past unbuilt stations' cuts on built track when unbuilt
   stations are ignored, marked `past` under `View::Planned`). A shunt can follow built two-way track across several single-track pieces.

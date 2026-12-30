@@ -75,13 +75,16 @@ impl Network {
             }
         }
         // Include reversals even if the first state here cannot turn. Their price belongs to the state.
+        // A shunt's way back leaves at its switch: a train backing past it to a crossover farther out shunts from that
+        // one, which is where the line check measures it from.
         let stubs = cache.stubs.get_or_insert_with(|| {
             self.stub_steps(st, Some(0.0)).filter_map(|(q, _, slow, past)| {
-                Some((exit(q)?, slow, self.turns_back(st, q), self.stub_shunt_out_ok(st, q), past))
+                let rev = self.turns_back(st, q);
+                Some((exit(q)?, slow, rev, self.stub_shunt_out_ok(st, q) || !rev && self.track_of(q).is_none(), past))
             }).collect()
         });
-        for &((q, time_s), slow_s, rev, shunt_out_ok, past) in stubs.iter() {
-            if (rules.from_shunt && shunt_out_ok) || (rev && !rules.may_turn) {
+        for &((q, time_s), slow_s, rev, not_from_shunt, past) in stubs.iter() {
+            if (rules.from_shunt && not_from_shunt) || (rev && !rules.may_turn) {
                 continue;
             }
             emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: past.in_way(rules.view.view) || self.waits_on(rules.view, q) });

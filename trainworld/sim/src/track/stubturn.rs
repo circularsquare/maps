@@ -7,7 +7,10 @@
 //! including a one-way single, from X to the first station
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
-//! The walk stops at a separate hand-linked single or another single that can start a stub turn on that track.
+//! A single that joins the track on the way (a crossover or a branch) is passed straight ahead, and the walk past it
+//! ends `THROAT_MAX_M` from X too. It ends at the single where a train could turn within `THROAT_MAX_M` in both directions
+//! past the two: the steps of the one turn and of the other would join into a run against the track's way from one
+//! crossover to the other with no turn in it.
 //! A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
