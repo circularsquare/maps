@@ -428,12 +428,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share
   - Context: Found 12-30 after T-8426: set_part is used by one test and its helper only, so the solve always takes all origins.
   - Goal: The commute and everyday solves have no origin shares, and trip figures are the same to the byte
-- T-8448 [P1] {L:workflow} Worktrees get a real review twice a day (taking, 2026-12-30, agent t8448)
+- T-8448 [P1] {L:workflow} Worktrees get a real review twice a day
   - Context: Anita 12-30: 'way too many worktrees. i asked you to trim these every 6 hours.' 92 trees, about 25 in use. Then: 'less regularly but more thoroughly and actually think about what we need to keep'. The hourly job skips joint trees and trees that differ from master.
   - Goal: Twice a day every tree is either kept for a named reason or removed with its unlanded files saved; the hourly job only clears build folders
 - T-8452 [P2] {L:workflow} {waits:T-8448 on master, both change agent_cargo.py; plan and check are ready} A cloud builder's full test run counts at the landing
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
+- T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
+  - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
+  - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
