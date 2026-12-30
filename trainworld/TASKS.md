@@ -250,7 +250,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:T-8368 on master first} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Of the built landings (trees t4248, stack90) keep 2 to 4 and the part of 1 they use, drop 5 to 8: top of notes/T-4248-plan-2.md. No rework until she answers a-2026-12-29-63.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares over it are right
   - Other: notes/T-4248.md
@@ -258,9 +258,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8265 [P3] {L:track-drawing} {waits:goes in with T-8368} Riders walk between stations on either side of 180
-  - Context: Anita 12-29: the gap stays at 180 degrees, so the planned empty strip, its refusal and the goal line are off (track lead). Left: the market has no walk over 180. T-8368's distance helper takes the short way round and its grid looks over 180; close this with it.
-  - Goal: Two stations within 300 m on either side of 180 are a walk apart, as anywhere else
 - T-8266 [P3] {L:track-drawing} {waits:T-4248 and T-8368 on master first} Drawing track over 180 adds an end on each side
   - Context: Anita 12-29: ideally players just draw a track across and it builds this setup by itself. Always at 180, an end and a station on each side; none of T-4248-auto-gap.md's moving gap. The track lead counts it anew once T-4248 and T-8368 are in.
   - Goal: Track drawn over 180 in one piece gets a station on each side by itself
@@ -393,16 +390,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
-  - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
-  - Goal: While dragging, the hint says when the new time needs another train
 - T-8352 [P3] {L:small-fixes} {waits:T-7911's last part on master: both change what Stop editing does. Anita said yes 12-29 (a-2026-12-29-62)} Undo survives a crossover built after stop editing
   - Context: Found 12-29, same before: remove a line's end stop, Stop editing: the game builds the crossover the new end needs ($40.1M in the look) and the whole undo list empties, as Construct does. The player only edited stops. The track lead decides how.
   - Goal: After Stop editing, Ctrl+Z still brings back the line as it was
 - T-8355 [P3] {L:cleanup} {waits:T-8362 on master first} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
-- T-8362 [P2] {L:edit-speed} {waits:review passes; two small test additions, then the round after T-7193's} Asking a price no longer prices every station again (taking, 2026-12-30, agent t8362)
+- T-8362 [P2] {L:edit-speed} {waits:reviewed and tested, goes in with one of the next two sim rounds} Asking a price no longer prices every station again
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
 - T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
@@ -417,9 +411,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
   - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
   - Goal: A click on the turn back sign always turns trains there
-- T-8368 [P2] {L:route-choice} {waits:reviewed, goes in with the next sim round} Walks between stations are measured on the ground everywhere
-  - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
-  - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
 - T-8373 [P2] {L:track-rework} {waits:read and cleared, goes in with the next round} Trains stay when an edit moves the last stop
   - Context: T-8348's look, 12-29 on player-big: a stop edit that lays a new turnback empties the line, also on master since T-5049; after Stop editing its trains come back one by one over 20 game minutes. Second step in notes/T-8348-plan.md, run 1 first. Trains would appear mid-line, against Anita's T-206 rule: ask her.
   - Goal: After Stop editing, the line has the trains its new timetable has under way at that minute, also while paused
@@ -438,18 +429,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
   - Context: T-8021, 12-29: on Sao Paulo day 925 ten stop removals on line 17 have a stored price 1.2 s off its search (1150.53 against 1151.74 s) and no other switch fits, so the cause is another one than T-8021's. Players see nothing; only our own check. notes/T-8021.md.
   - Goal: The two prices agree there without relaxing assert_price, or the difference is shown harmless
-- T-8388 [P3] {L:track-rework} {waits:reviewed, goes in with the next sim round} Removing all stops of a running line shows an error
-  - Context: Seen on looks2 12-29 (not checked on master): Edit stops with Use exact stops, all stops of a running line removed: '[invariant] line.empty-run: running with 1 stops and 0 path entries'. The sim still calls a one stop line running.
-  - Goal: A line with fewer than two stops isn't running, in either stops mode, and no error shows
 - T-8401 [P3] {L:track-rework} {after:T-8329} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
 - T-8392 [P2] {L:map-look} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
-- T-8394 [P3] {L:cleanup} {waits:in its review, then the next sim round} Unused track and demand methods go
-  - Context: Scan of 12-29 (notes/cleanup-scan-2026-12-29.md, rows 2 to 5 and 6 to 12): about 25 methods the app can call but never does, some only in Rust tests, and two helper scripts nobody runs. video-record.mjs stays, Anita's launch video uses it. About 220 lines.
-  - Goal: The methods, their structs and the two scripts are gone, tests use the methods the game uses
 - T-8396 [P3] {L:cleanup} {waits:reviewed, its tests run with the sim round after stack99} The switched-off guess at a line's path goes
   - Context: Since T-6075 (12-10) a stop click shows only the calculated line; the guess drawn ahead of it is off behind LINE_PATH_AHEAD = false, with lineGuess, pathWord and their readers still there. Found by the cleanup scan of 12-29.
   - Goal: The code behind LINE_PATH_AHEAD is gone, and what a player sees stays the same
