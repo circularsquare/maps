@@ -478,6 +478,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8402 [P3] {L:cleanup} Every demand rule's named test fails when it is broken
   - Context: T-6852 broke 57 demand rules on purpose: 19 of the named tests didn't notice (7 wrong, 12 emptied). The 113 Check cells filled before were never tried. Also no test covers what a longer trip's car, sea crossing and flight cost (M194, M196, M197, M199). Cloud builder B.
   - Goal: Each Check cell in demand-rules.md names a test that fails when its rule is broken
+- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
+  - Context: Seen on 8800, 12-30, Fukuoka with the game in Japanese: the word for Sandbox runs into the clock in the top bar, and long line names are cut so early in the list that two lines look the same (JR Kagoshima Main Line's two parts). Look at other long languages too.
+  - Goal: No overlap in the top bar in any language, and cut line names can be told apart
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
