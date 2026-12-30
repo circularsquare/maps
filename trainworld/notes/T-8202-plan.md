@@ -64,6 +64,11 @@ From T-8202-check.md (simplest, pass with fixes). Everything in it is taken:
 - **Related lines view:** its `after` slot is asked for exact lines also when nothing is edited and there are no waypoints, and its last row calls it on a circle that isn't turned.
 - **`useRailRows`** gets the number of calls on an exact line, not of rows, so a second call at a station that is listed already clears the open add row.
 - **CSS and checks:** the list of an exact line keeps the class `exact`; `addExactStop` in checks/lib/actions.mjs waits for the number of calls, not of rows.
+- **Added 12-30 by the track lead, from a second check (`T-8202-check-2.md`):**
+  - A call belongs to a row when `row.occ` holds its `place`, never by `row.i` or the row's index: a turned line passes its stem twice, and the way back's calls there would otherwise look like calls without a row.
+  - The related lines view draws its dots beside the list, for `li[data-r]` rows only, and its CSS hides the list's own. A call without a row gets its half dot there from CSS on `--spine`; it is no row of that layout.
+  - `waypointRows` gives `before: false` on an exact line, also where the way goes up the list: "after" is in running order.
+  - The platform chip (`stopPicks`) and the related view's button to add a side line's stop stay off on an exact line, as today.
 - **Commands:** `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/game/exactRows.test.ts`; `node trainworld/checks/i18n.mjs`; `node trainworld/checks/gates.mjs`; one play.mjs run on artifacts/trainworld/held-saves/saves/trainsworld-sao-paulo-day-925.save. The new tests cite docs/ui-building.md "Exact stops". BusInspector.tsx keeps its four imports.
 - en.json, context.json and docs/ui-building.md are changed in other trees too: add the one string and change the two paragraphs, nothing else there.
 - It stops at "Code written" with the pictures, each beside master's: Anita sees them before it lands. T-8371 and T-8403's line list part come after it.
