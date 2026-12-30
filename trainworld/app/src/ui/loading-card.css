@@ -1,15 +1,3 @@
-/* --light-bg and --light-accent keep their value in dark, for what stays light there (--handle-hot) */
-:root,
-:root[data-theme="pink"]  { --light-bg: #fbf7f0; --light-accent: #d9788e; --text: #4b403a; }
-:root[data-theme="blue"]  { --light-bg: #f6f9fb; --light-accent: #4f8ac6; --text: #2f4255; }
-:root[data-theme="green"] { --light-bg: #f6f6ec; --light-accent: #7f9f4f; --text: #3d4535; }
-:root { --bg: var(--light-bg); --accent: var(--light-accent); }
-/* T-039: the dark theme, each colour's background a near-black tinted towards it */
-:root[data-shade="dark"],
-:root[data-shade="dark"][data-theme="pink"]  { --bg: #262120; --text: #ebe3de; --accent: #e08aa0; }
-:root[data-shade="dark"][data-theme="blue"]  { --bg: #1d232a; --text: #dfe7ef; --accent: #6fa3da; }
-:root[data-shade="dark"][data-theme="green"] { --bg: #22241d; --text: #e3e6d8; --accent: #9dbb68; }
-.opening { --accent: var(--light-accent); }
 :root, .opening {
   --muted: color-mix(in srgb, var(--text) 58%, var(--bg));
   --rule: color-mix(in srgb, var(--text) 22%, var(--bg));

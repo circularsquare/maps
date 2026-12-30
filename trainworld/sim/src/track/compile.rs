@@ -1791,7 +1791,7 @@ impl Network {
 
     /// Compiled end indices at node `n` that end `k` exchanges trains with — by node move, stub turn, or shunt
     /// wrong-way leg (either way; turns on the same end stay out). Shared by `leads_at` (`ends::reached`) and R58
-    /// (`end_unusable`).
+    /// (`unusable_ends`).
     pub(crate) fn end_moves(&self, n: u32, k: usize) -> impl Iterator<Item = usize> + '_ {
         let nt = self.node_compiled(n);
         let (x_in, x_out) = (self.end_entry(n, &nt.ends[k], false), self.end_entry(n, &nt.ends[k], true));
@@ -1807,40 +1807,47 @@ impl Network {
         })
     }
 
-    fn end_unusable_with(&self, n: u32, k: usize, connect: impl Fn(usize, usize) -> bool) -> u8 {
+    /// Whether a train turns round at node `n` on its compiled end `k`: on the node's own turns, or back against the track's
+    /// way (a stub turn's reversal).
+    fn turns_on_end(&self, n: u32, k: usize) -> bool {
         let nt = self.node_compiled(n);
-        if !(0..nt.ends.len()).any(|b| connect(k, b)) {
-            return 0;
-        }
-        if self.end_moves(n, k).next().is_some() {
-            return 0;
-        }
-        let x = &nt.ends[k];
-        (if x.arrive { UNUSABLE_IN } else { 0 }) | (if x.leave { UNUSABLE_OUT } else { 0 })
+        nt.turns.iter().any(|&(a, b)| a as usize == k || b as usize == k)
+            || self.stub_move_ok(self.end_entry(n, &nt.ends[k], false), self.end_entry(n, &nt.ends[k], true))
     }
 
-    /// R58: whether compiled end `k` at two-sided non-station node `n` is unusable — joined across `n` (`connector`)
-    /// with no train move through `n` (`end_moves`) starting or ending on it. Returns `UNUSABLE_IN` when it carries
-    /// trains in, `UNUSABLE_OUT` when it carries them out (both on an unused two-way end), or 0.
-    #[cfg(test)]
-    pub(crate) fn end_unusable(&self, n: u32, k: usize) -> u8 {
-        let nt = self.node_compiled(n);
-        let p = self.ports_at(n);
-        let at: Vec<EndAt> = nt.ends.iter().map(|x| self.end_at(n, x)).collect();
-        self.end_unusable_with(n, k, self.connector(n, &p, &at, true))
-    }
-
-    /// R58: any track end joined across non-station node `n` (`connector`) that no train move through `n` (`end_moves`)
-    /// starts or ends on. Bit `UNUSABLE_IN` if its track carries trains in, `UNUSABLE_OUT` if it carries them out
-    /// (both on an unused two-way end). Unjoined ends, one-sided nodes and stations say nothing.
-    pub fn node_unusable(&self, n: u32) -> u8 {
-        if self.one_sided(n) || self.platform_len(n) > 0 {
-            return 0;
+    /// R58: each compiled end at node `n` that is joined across it (`connector`) and that no train can use: none goes between it
+    /// and another end (`end_moves`), nor, at a station, turns round on it (`turns_on_end`). With `UNUSABLE_IN` where its track
+    /// carries trains in, `UNUSABLE_OUT` where it carries them out (both on an unused two-way end). None at a one-sided node.
+    pub(crate) fn unusable_ends(&self, n: u32) -> Vec<(usize, u8)> {
+        if self.one_sided(n) {
+            return vec![];
         }
         let nt = self.node_compiled(n);
         let p = self.ports_at(n);
         let at: Vec<EndAt> = nt.ends.iter().map(|x| self.end_at(n, x)).collect();
         let connect = self.connector(n, &p, &at, true);
-        (0..nt.ends.len()).fold(0, |out, k| out | self.end_unusable_with(n, k, &connect))
+        let station = self.platform_len(n) > 0;
+        nt.ends.iter().enumerate()
+            .filter(|&(k, _)| (0..nt.ends.len()).any(|b| connect(k, b)) && self.end_moves(n, k).next().is_none() && !(station && self.turns_on_end(n, k)))
+            .map(|(k, x)| (k, if x.arrive { UNUSABLE_IN } else { 0 } | if x.leave { UNUSABLE_OUT } else { 0 }))
+            .collect()
+    }
+
+    /// R58: what `node_info` says of node `n`: the ways of all its `unusable_ends`.
+    pub fn node_unusable(&self, n: u32) -> u8 {
+        self.unusable_ends(n).iter().fold(0, |out, x| out | x.1)
+    }
+
+    /// Where a station's R58 mark stands: on the first unusable track carrying trains in, else on the first, at its platform's end.
+    pub(crate) fn unusable_at(&self, n: u32) -> Option<[f64; 2]> {
+        let ends = self.unusable_ends(n);
+        let &(k, _) = ends.iter().find(|x| x.1 & UNUSABLE_IN != 0).or(ends.first())?;
+        let x = &self.node_compiled(n).ends[k];
+        let (ce, host) = self.port_end(n, x.port);
+        let (len, reach) = (self.edge_len[ce as usize >> 1], self.platform_reach(n));
+        let from = host.map_or(if ce & 1 == 0 { 0.0 } else { len }, |(_, b)| b.chainage());
+        let s = if ce & 1 == 0 { from + reach } else { from - reach }.clamp(0.0, len);
+        let (x, y, _) = self.track_pos_at(ce >> 1, self.track(x.track).key, s);
+        Some([x, y])
     }
 }

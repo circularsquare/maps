@@ -254,6 +254,11 @@ impl TrackApi {
         }
         out
     }
+    /// T-8401: where the mark of track no train can use stands at a station, [x, y]; empty without one.
+    pub fn unusable_at(&self, node: u32) -> Vec<f64> {
+        self.w.net.unusable_at(node).map_or(vec![], |p| p.to_vec())
+    }
+
     /// T-4214: `nodes_info`'s numbers for the live nodes among `ids` (a gone one has none); the lines' conflict nodes
     /// are worked out only for a built junction among them.
     pub fn nodes_info_of(&mut self, ids: &[u32]) -> Vec<f64> {

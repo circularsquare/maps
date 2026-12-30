@@ -2344,7 +2344,6 @@
   "schedulePanel.dailyWeekendsCustom": "Custom",
   "schedulePanel.dailyWeekendsSame": "Same as weekdays",
   "schedulePanel.departures": "Departures",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {Drop tram changes} other {Drop train changes}}",
   "schedulePanel.exact": "Exact",
   "schedulePanel.exactTip": "{vehicle, select, tram {Move, add and remove single trams} other {Move, add and remove single trains}}",
   "schedulePanel.joinAskGame": "{rows} will run the most trains of the {count, select, 2 {two} other {three}} on every line without its own periods.",

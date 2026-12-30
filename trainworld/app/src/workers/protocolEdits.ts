@@ -297,6 +297,7 @@ export type EditOp =
   /** T-4558: line `line`'s auto-space on or off (`TrackApi.set_line_autospace`). Undoable */
   | { op: "autoSpace"; line: number; on: boolean }
   /** T-5116: switch line `line` into or out of Exact daily train count mode (`TrackApi.set_line_daily_mode`). Undoable */
+  | { op: "setStopTime"; line: number; run: number; stop: number; seconds: number }
   | { op: "setDailyMode"; line: number; on: boolean }
   /** T-5116: set line `line` to `count` daily trains each way (`TrackApi.set_line_daily_count`). Undoable */
   | { op: "setDailyCount"; line: number; count: number; weekend?: boolean }
@@ -631,6 +632,7 @@ export type ToClock =
         | { what: "lineAutospace"; line: number }
         | { what: "fasterLines"; from: TrainType; to: TrainType }
         | { what: "lineTypesCars"; lines: number[]; type: TrainType }
+        | { what: "lineStopTimes"; line: number }
         | { what: "lineDaily"; line: number; weekend?: boolean }
         /** [fleet after the move, fleet now] in the same timetable, empty for an invalid departure move. */
         | { what: "movedFleet"; line: number; run: number; fromSec: number; toSec: number; weekend: boolean }

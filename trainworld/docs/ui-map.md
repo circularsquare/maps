@@ -487,12 +487,13 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     on a ramp less than a level apart" [T-2226]. Where tram track crosses rail, the X's tram stroke stops short
     either side of the rail's, and where two tram tracks cross both stop short of the centre (hover "Trams yield
     here") (`Network::crossing_trams`) [T-3062, T-3535].
-  - **One-way track no train can use** [T-3164, T-6081, T-6141, T-7829, `Network::node_unusable`]: at a node with no station
-    and two or more track ends, a track end joined to another across the node (`Network::connector`) that
+  - **One-way track no train can use** [T-3164, T-6081, T-6141, T-7829, T-8401, `Network::unusable_ends`]: at a node
+    with track on two sides, a track end joined to another across the node (`Network::connector`) that
     no move (including reversing via a stub turn) uses at all gets a red badge with two arrows, pointing at each other or apart, sized
     as the junction badge (big on blueprint, a node counting as built once all its ends are). Hover
     "Unusable converging one-way track" or "Unusable diverging one-way track"; where a node has both,
-    converging. Unjoined ends, bare ends (a stub being drawn), and stations (a line may end there) get none.
+    converging. At a station the track also counts as used where a train can turn round on it, and the badge stands on that track at
+    the platform's end (`unusable_at`), not on the station's dots. Unjoined ends and bare ends (a stub being drawn) get none.
   - A **ramp** (a trapezoid, its narrow end a quarter of its wide end, so it does not read as a
     one-way arrow, T-3189) for every change of level along track, 0 to +3, 0 to -3, 1 to 2, -1 to -2
     and the rest. One mark per ramp (a stretch where the height keeps rising or keeps falling), at its
@@ -550,7 +551,7 @@ takes its heading colour at full strength. On shared roads the top line shows, w
 Built busways show only their kerbs. The route hover adds a matching arrow beside the name, double-headed on
 two-way stretches, including on a built busway. A click there still opens the busway. Ferry landings stay plain
 track grey without an arrow.
-Its stop rings are half filled, the half on the right of the way the buses go, where the sim serves the stop one way (`line_stop_ways`, T-3147), and the bus stop hover has the line's chevron after its bullet. In stop editing, the hover over a stop served one way has "One way stop" above "Click to remove the stop" (T-3211). A train loop run one way
+Its stop rings are half filled, the half on the side of the way they go that buses keep to (`busRightHand`, world.md "Buses in a real network"), where the sim serves the stop one way (`line_stop_ways`, T-3147), and the bus stop hover has the line's chevron after its bullet. In stop editing, the hover over a stop served one way has "One way stop" above "Click to remove the stop" (T-3211). A train loop run one way
 has a tiny white chevron on the line instead, on the edges its path runs once (a balloon's tail runs both
 ways), from zoom 13 where the line or its band is at least 4.5 px wide, in the Line view only.
 Train chevrons are spaced about 300 m apart. Selecting the line draws its 500 m

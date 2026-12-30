@@ -3913,7 +3913,6 @@
   "schedulePanel.continues": "{station} yönüne devam ediyor",
   "schedulePanel.removeTrain": "{vehicle, select, tram {Tramvayı kaldır} other {Treni kaldır}}",
   "schedulePanel.leaveExactAsk": "{vehicle, select, tram {Taşıdığın, eklediğin ve kaldırdığın tramvaylar kaybolacak.} other {Taşıdığın, eklediğin ve kaldırdığın trenler kaybolacak.}}",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {Tramvay değişikliklerini at} other {Tren değişikliklerini at}}",
   "schedulePanel.stay": "Kal",
   "schedulePanel.wait": "{lines} ile ortalama bekleme: {wait}",
   "schedulePanel.waitDir": "{direction} yönünde {lines} ile ortalama bekleme: {wait}",

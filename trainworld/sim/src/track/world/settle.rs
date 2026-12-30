@@ -281,7 +281,8 @@ impl TrackWorld {
             // (T-7928: a line whose type or boat now stands another time, as its stops becoming tram stops makes it, takes
             // its place on full track again, as a rerouted one does)
             let timed = |l: &u32| match (snap.lines.get(*l as usize), self.svc.lines.get(*l as usize)) {
-                (Some(was), Some(now)) => was.ok && now.ok && was.stand != now.stand,
+                (Some(was), Some(now)) => was.ok && now.ok && (was.stand != now.stand
+                    || was.runs.iter().zip(&now.runs).any(|(a, b)| a.stand_words().ne(b.stand_words()))),
                 _ => false,
             };
             let mut routed: Vec<u32> = t.route_lines.iter().copied().chain(lines.iter().copied().filter(timed)).collect();

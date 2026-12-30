@@ -557,8 +557,8 @@ export function buildSnapshot(): NetworkSnapshot {
       ...passFaresObj,
       turnaroundS: li[i + LINE_COL.turn], cars: accountCars({ type, bus: ferry ? { ferry: { boat } } : bus ? { size: a.bus_size(id) as BusSize } : undefined, cars: li[i + LINE_COL.carsFit] }),
       ...(bus ? { catches: bus } : {}),
-      // T-6632: runs whose trains carry on past their last stop into another run (or the same run on a circle), standing the dwell there
-      ...(runsOn ? { runsOn, onS: Math.max(1, li[i + LINE_COL.dwell]) } : {}),
+      // T-6632: runs whose trains carry on past their last stop into another run (or the same run on a circle)
+      ...(runsOn ? { runsOn, onS: Array.from(a.line_closing_stands(id)) as [number, number] } : {}),
       ...(spanOut ? { span: spanOut } : {}),
       ...(gapsOut ? { gaps: gapsOut } : {}),
       ...(islandsOut ? { islands: islandsOut } : {}),

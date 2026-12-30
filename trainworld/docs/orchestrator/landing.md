@@ -75,7 +75,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   GitHub: `finish` pushes master to `tw/master-tests` and waits for GitHub's run first. Tasks, reports and the board are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
   A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
-  passed: `agent_cargo.py test --full` in the main tree.
+  passed: `agent_cargo.py test --full` in the main tree. **Trees without sim/ changes land meanwhile**: take them out of a stack
+  that holds a sim/ tree and land them at once (12-30: six finished ones waited an hour for nothing).
 - **GitHub runs the full Rust tests at most 20 times a day** (New York time), counting every push of a `tw/` branch that touches sim/, refused and
   cancelled runs too. The limit is `MAX_RUNS_A_DAY` in `.github/workflows/sim-tests.yml` and changes only on Anita's word.
 - **Several simulation trees in one landing** (`--and`, up to four): hold the first for at most 30 minutes to collect others; app trees and a fix

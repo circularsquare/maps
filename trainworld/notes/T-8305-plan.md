@@ -1,5 +1,7 @@
 # T-8305 plan: a refusal says why
 
+**Call made mid-build, 12-30 13:29 (orchestrator, to t8305):** An Opus review (notes/T-8305-review.md in the main checkout) passes prices, buttons, the five route saves and size, and finds one fault, older than your change: a refused ferry save leaves its new ports behind as blueprints, and each retry adds another, which Construct all would charge for. addPorts takes ports back only when a port itself is refused (app/src/workers/clockDemand.ts:742-746); ferryRoute returns the money refusal with its ports still in (clockEdits.ts:411-415), and addFerryLine has the same gap (402-409). Fix with one rollback for both edits: on any refusal, port or line, read the reason first, then take back every port added, with take_back() and not undo(), so Redo can't bring them back. One case in the test that covers ferry edits if there is one, otherwise one short game run: a new port with too little cash, refused twice, no port left, then saved once with the money: one port. Add to the changelog item or a second one in player words: fixed ports staying behind when a ferry route was refused. Typecheck and gates again; no full suite. Commit nothing.
+
 App only. From reading the code at 253e5262e; nothing was built or tried in a game.
 **The three.** `Issue` kinds with no entry in `TEXT` (`game/issues.ts`), so `describeIssue` falls to "That cannot be placed here."
 Comparing the whole enum with `issues.ts` gives four, the three and `NoSuchKeep`. (`Alongside` is gone from the sim.)

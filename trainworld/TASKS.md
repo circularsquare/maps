@@ -255,7 +255,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8183 part 2 on master; Anita said yes (a-2026-12-30-4), with merge 1 of T-6334-merges.md} No refusal near the end of a track piece
+- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8454 and T-8305 on master (the same Issue list and texts); plan checked, tree t6660 to be rebased first} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7911 [P1] {L:track-rework} {waits:T-8370, then Anita plays it on 8800} Terminals work the way players expect
@@ -390,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
   - Context: Seen 12-30 in the start menu on a phone: the line with lines and stations goes under the download button when a save's name or place takes more rows. Picture scratch/looks133/t-phone-list-bottom.png. Not checked whether 0.5 does it too.
   - Goal: On a phone every line of a save's card can be read beside its buttons
-- T-8454 [P1] {L:timetables} Exact schedule changes work or say why (taking, 2026-12-30, agent t8454)
+- T-8454 [P1] {L:timetables} Exact schedule changes work or say why
   - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
   - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
 - T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme
@@ -399,6 +399,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
+- T-8461 [P2] {L:timetables} Exact has a train count for each way
+  - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes; today it can be 1 to 3 apart), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both, while Add and Remove change one way. Plan: notes/T-8461-plan.md, after T-8454 and T-8458.
+  - Goal: In Exact each way has its own number with its own - and +, and both start equal when a line switches
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -428,12 +431,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8427 [P4] {L:cleanup} {waits:T-8443 on master (same arrow file)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
-- T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing
+- T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing (taking, 2026-12-30, agent t8452)
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
 - T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
   - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
   - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
+  - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint clicked in Edit stops had not come after 306 s and nothing on screen shows work. add_line_via tries about 100 places, each a search that finds no route. By reading, master too. Measured in T-8418.
+  - Goal: A waypoint on any line, running or stopped, is added in a few seconds, and the page shows that it is working meanwhile
+- T-8462 [P3] {L:workflow} Clash warnings ignore changes two trees inherited together
+  - Context: 12-30: t8305 and t8458 both start from t8454's tip, and the watch sent about 55 clash messages for files neither changed. It compares each tree with master. Compare from the two trees' own common commit, and send one message for a pair, with the files counted.
+  - Goal: A clash message means two trees each changed the same thing themselves, and a pair gets one message
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -584,7 +593,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7962, merged 12-27 into T-7751, which closed with it undone. Counted 12-28: three saved lines still get no crossover for want of a few metres on one piece, though hand drawing works.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7751-count-l3-result.md part 3, T-7960.md
-- T-8305 [P3] {L:track-simplify} Three station refusals say why
+- T-8305 [P3] {L:track-simplify} Three station refusals say why (taking, 2026-12-30, agent t8305)
   - Context: Was T-6615, closed 12-26 as hardly reachable in play. Three refusals all say 'That cannot be placed here.', so a player can't tell what to change. Wording goes to Anita first.
   - Goal: Each of the three refusals gives its own reason in plain words
   - Other: notes/refusals-2026-12-14.md

@@ -335,7 +335,7 @@ export interface LineStats {
   back?: number[];
   /** a rail line's runs track by track, as the map draws them */
   runRows?: import("../map/runRows").RunRows;
-  /** dwell at each intermediate stop, and the layover at each end, s */
+  /** normal dwell at an intermediate stop, and the layover at each end, s */
   dwellS: number;
   turnaroundS: number;
   /** seconds the line's local time runs ahead of the game clock (T-309, game/localTime.ts) */

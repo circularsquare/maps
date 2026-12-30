@@ -90,6 +90,32 @@ fn broken_line_adds_beside_interior_pick() {
     assert!(run[1..3] == [old, new] || run[1..3] == [new, old], "{run:?}");
 }
 
+#[test]
+fn t8314_repeat_and_one_way() {
+    let (mut s, l) = crate::track::wasm::balloon_tests::end_loop();
+    let a = &mut s.a;
+    assert_ne!(a.set_stop_time(l, 0, 1, 240), 0);
+    assert_eq!(a.set_line_one_way(l, true), 0);
+    a.settle_owed();
+    assert_eq!(a.set_line_daily_mode(l, true), 0);
+    assert_ne!(a.set_stop_time(l, 1, 1, 240), 0);
+    assert_ne!(a.set_stop_time(l, 0, 4, 240), 0);
+    assert_ne!(a.set_stop_time(l, 0, 1, 29), 0);
+    assert_ne!(a.set_stop_time(l, 0, 1, crate::track::daily::MAX_STOP_S + 1), 0);
+    assert!(matches!(a.w.apply(Op::StopTime {
+        id: l, run: 0, stop: 1, stop_s: Some(crate::track::daily::MAX_STOP_S + 1),
+    }), Err(issues) if matches!(issues.as_slice(), [Issue::LineSchedule { line }] if *line == l)));
+    let before = a.w.svc.lines[l as usize].runs[0].free.duration;
+    assert_eq!(a.set_stop_time(l, 0, 1, 240), 0);
+    let run = &a.w.svc.lines[l as usize].runs[0];
+    assert!((run.free.duration - before - 210.0).abs() < 1e-6);
+    assert_eq!(a.w.net.line_runs(l)[0][3].stop_s, None);
+    assert_eq!(a.set_stop_time(l, 0, 3, 90), 0);
+    assert_eq!(a.w.net.line_runs(l)[0][1].stop_s, Some(240));
+    assert_eq!(a.set_stop_time(l, 0, 1, 30), 0);
+    assert_eq!(a.w.net.line_runs(l)[0][1].stop_s, None);
+}
+
 fn ring_compares_against_arrival() {
     use crate::track::runs::{exact_closed, reclose_laps, RunStop};
     let (mut a, w, stations) = quad_stations(&[1600.0]);
@@ -1444,7 +1470,7 @@ fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
                 .map(|c| {
                     let place = if c[5] >= 255.0 { None } else { Some(c[5] as u8) };
                     let pin = if c[6] > 0.5 { Pin::Pinned } else { Pin::Auto };
-                    (c[0] as u8, RunStop { node: c[2] as u32, side: c[4] as u8, place, pin, lit: 0, one: false, serves: c[2] as u32 })
+                    (c[0] as u8, RunStop { node: c[2] as u32, side: c[4] as u8, place, pin, lit: 0, one: false, stop_s: None, serves: c[2] as u32 })
                 })
                 .collect();
             let made_count = m0.len() + m1.len();

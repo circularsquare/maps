@@ -41,7 +41,7 @@ import { SPEED_LEVEL, speedAt } from "./networkEval";
 import { topSeg } from "./pick";
 import { hidden } from "./visibility";
 import { headingAtPlane } from "./halfDot";
-import { linesByNum, namedBusStops, rightHand, stationsById } from "../game/world";
+import { busRightHand, linesByNum, namedBusStops, stationsById } from "../game/world";
 import { busStopName } from "../game/stops";
 import { lineNameRow } from "./trackTagRows";
 import type { TipLine } from "./networkTips";
@@ -1141,7 +1141,7 @@ export class BusLayer {
     gl.uniform1f(p.u_rim, Math.max(1, 0.45 * bus));
     gl.bindVertexArray(vao);
     gl.uniform1f(p.u_rings, rings ? 1 : 0);
-    gl.uniform1f(p.u_keep, rightHand.peek() ? 1 : -1);
+    gl.uniform1f(p.u_keep, busRightHand.peek() ? 1 : -1);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     gl.bindVertexArray(null);
   }

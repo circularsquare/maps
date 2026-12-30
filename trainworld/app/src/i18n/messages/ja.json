@@ -3913,7 +3913,6 @@
   "schedulePanel.continues": "そのまま{station}へ直通",
   "schedulePanel.removeTrain": "{vehicle, select, tram {トラムを削除} other {列車を削除}}",
   "schedulePanel.leaveExactAsk": "{vehicle, select, tram {移動・追加・削除したトラムは失われます。} other {移動・追加・削除した列車は失われます。}}",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {トラムの変更を破棄} other {列車の変更を破棄}}",
   "schedulePanel.stay": "そのままにする",
   "schedulePanel.wait": "{lines}と合わせた平均待ち時間：{wait}",
   "schedulePanel.waitDir": "{direction}の{lines}と合わせた平均待ち時間：{wait}",

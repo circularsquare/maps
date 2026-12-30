@@ -1241,7 +1241,7 @@ fn t6141_her_tallinn_badges() {
             if net.crossover(e).is_some() {
                 crossover_nodes.push((n, e));
             }
-            if net.end_unusable(n, k) != 0 {
+            if net.unusable_ends(n).iter().any(|x| x.0 == k) {
                 let way = net.track(x.track).way;
                 let tracks = net.edge_tracks[e as usize];
                 unused.push(format!("e{e}({tracks}t,way={way},in={},out={})", x.arrive as u8, x.leave as u8));
@@ -1465,8 +1465,12 @@ fn t7118_her_warsaw_joints_heal_on_load() {
     let trip_m = [&healed, &skipped].map(|a| a.stored_trip(6).1);
     assert!(!healed.line_broken(6) && !skipped.line_broken(6), "line 6 runs in both loads");
     assert!(trip_m[0] < 80_000.0 && trip_m[1] > 94_000.0, "line 6's round trip, healed and not: {trip_m:?} m");
+    // T-8370 allows line 4 a shorter way that `relay_detours` (T-7847) then takes.
+    let out_m = [&healed, &skipped].map(|a| a.w.net.line_path(4).iter().map(|&p| a.w.net.entry_len(p)).sum::<f64>());
+    assert!(!healed.line_broken(4) && !skipped.line_broken(4), "line 4 runs in both loads");
+    assert!(out_m[0] < 10_000.0 && out_m[1] > 25_000.0, "line 4's way out, healed and not: {out_m:?} m");
     for l in 0..healed.w.net.line_count() as u32 {
-        if healed.w.net.line_ok(l) && l != 6 {
+        if healed.w.net.line_ok(l) && l != 4 && l != 6 {
             assert_eq!(healed.w.net.line_path(l), skipped.w.net.line_path(l), "line {l} path unchanged");
             assert_eq!(healed.w.net.back_path(l), skipped.w.net.back_path(l), "line {l} back path unchanged");
         }

@@ -257,11 +257,23 @@ impl Network {
         (st != StubTurns::default()).then_some(st)
     }
 
-    pub(super) fn update_stub_turns(&mut self, saved: StubTurns, reached: &[u32], edges: &[u32]) {
+    /// Both end nodes of every piece a train runs on in `st`: the nodes whose R58 mark can read it (`unusable_ends`).
+    fn stub_nodes<'a>(&'a self, st: &'a StubTurns) -> impl Iterator<Item = u32> + 'a {
+        let moves = st.moves.iter().chain(&st.shunt_in).chain(&st.shunt_out);
+        moves.flat_map(|&(a, b)| [path_edge(a), path_edge(b)]).filter(|&e| self.edge_ok(e))
+            .flat_map(|e| [self.edge_a[e as usize], self.edge_b[e as usize]])
+    }
+
+    /// Returns the nodes at which a changed turn is or was made (`stub_nodes`), however far from what was edited.
+    pub(super) fn update_stub_turns(&mut self, saved: StubTurns, reached: &[u32], edges: &[u32]) -> Vec<u32> {
         let mut changed = false;
+        let mut turned = vec![];
         for &e in edges {
             if !self.edge_ok(e) {
-                changed |= self.stub_parts.remove(&e).is_some();
+                if let Some(was) = self.stub_parts.remove(&e) {
+                    changed = true;
+                    turned.extend(self.stub_nodes(&was));
+                }
             }
         }
         for &s in reached {
@@ -272,6 +284,7 @@ impl Network {
             let next = self.stub_part(s);
             if self.stub_parts.get(&s) != next.as_ref() {
                 changed = true;
+                turned.extend(self.stub_parts.get(&s).into_iter().chain(next.as_ref()).flat_map(|x| self.stub_nodes(x)));
                 if let Some(part) = next {
                     self.stub_parts.insert(s, part);
                 } else {
@@ -281,6 +294,7 @@ impl Network {
         }
         // Single id order preserves the old input order for ties in the unstable sorts.
         self.stubs = if changed { Self::merge_stub_parts(self.stub_parts.values()) } else { saved };
+        turned
     }
 
     #[cfg(test)]

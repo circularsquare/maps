@@ -3913,7 +3913,6 @@
   "schedulePanel.continues": "繼續開往{station}",
   "schedulePanel.removeTrain": "{vehicle, select, tram {移除路面電車} other {移除列車}}",
   "schedulePanel.leaveExactAsk": "{vehicle, select, tram {你移動、新增和移除的路面電車都會遺失。} other {你移動、新增和移除的列車都會遺失。}}",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {放棄路面電車變更} other {放棄列車變更}}",
   "schedulePanel.stay": "留下",
   "schedulePanel.wait": "與{lines}合計平均候車：{wait}",
   "schedulePanel.waitDir": "{direction}與{lines}合計平均候車：{wait}",

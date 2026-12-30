@@ -162,6 +162,10 @@ impl Network {
     pub fn line_tram(&self, l: u32) -> bool {
         self.run_type([self.line_stops(l), &[]], self.line_pick[l as usize]) == TrainType::Tram
     }
+    pub(crate) fn stop_times_allowed(&self, l: u32) -> bool {
+        self.daily_of(l as usize).is_some() && self.line_holds_track(l)
+    }
+
     pub(crate) fn line_holds_track(&self, l: u32) -> bool {
         !self.is_bus(l) && self.line_type(l).spec().holds_track
     }

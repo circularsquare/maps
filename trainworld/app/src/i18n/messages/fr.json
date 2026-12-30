@@ -3913,7 +3913,6 @@
   "schedulePanel.continues": "Continue vers {station}",
   "schedulePanel.removeTrain": "{vehicle, select, tram {Supprimer le tram} other {Supprimer le train}}",
   "schedulePanel.leaveExactAsk": "{vehicle, select, tram {Vos trams déplacés, ajoutés et supprimés seront perdus.} other {Vos trains déplacés, ajoutés et supprimés seront perdus.}}",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {Abandonner les changements de trams} other {Abandonner les changements de trains}}",
   "schedulePanel.stay": "Rester",
   "schedulePanel.wait": "Attente moyenne avec {lines} : {wait}",
   "schedulePanel.waitDir": "Attente moyenne {direction} avec {lines} : {wait}",

@@ -362,6 +362,7 @@ export const cs = {
   home: undefined as string | undefined,
   legacyAsked: false,
   typesAsked: false,
+  busesOpposite: undefined as boolean | undefined,
   pageModded: [] as string[],
   modded: undefined as string[] | undefined,
   borders: {} as Record<string, number>,

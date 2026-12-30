@@ -3913,7 +3913,6 @@
   "schedulePanel.continues": "{station} 방면으로 계속 운행",
   "schedulePanel.removeTrain": "{vehicle, select, tram {트램 제거} other {열차 제거}}",
   "schedulePanel.leaveExactAsk": "{vehicle, select, tram {옮기거나 추가·제거한 트램 설정이 사라져요.} other {옮기거나 추가·제거한 열차 설정이 사라져요.}}",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {트램 변경 버리기} other {열차 변경 버리기}}",
   "schedulePanel.stay": "머무르기",
   "schedulePanel.wait": "{lines}와 합친 평균 대기: {wait}",
   "schedulePanel.waitDir": "{direction} {lines}와 합친 평균 대기: {wait}",

@@ -261,6 +261,7 @@ impl TrackApi {
     /// Without new-line defaults a copy starts empty, retaining the source's scheduling mode.
     pub fn copy_line(&mut self, source: u32, id: u32, name: String, symbol: Option<String>, headways: Option<Vec<u32>>, weekend: Option<u32>) -> u32 {
         let Some(mut d) = self.w.net.line_data(source) else { return self.refuse(Issue::NoSuchLine { line: source }) };
+        d.circuit.each_stop(|s| s.stop_s = None);
         d.name = name;
         if let Some(s) = symbol { d.symbol = s; }
         if let Some(share) = weekend { d.weekend = schedule::weekend_share(share); }
@@ -721,6 +722,10 @@ impl TrackApi {
             _ => 0,
         }
     }
+    pub fn line_closing_stands(&self, line: u32) -> Vec<f64> {
+        self.svc_geom(line).map_or_else(Vec::new, |ls| ls.close_stands().to_vec())
+    }
+
     /// T-6632: per run (0, 1), the run it carries on into (`LineSvc::after(r)` where `carries_on[r]`),
     /// or -1 where trains turn back; empty for a line with no service.
     pub fn line_runs_on(&self, line: u32) -> Vec<i32> {

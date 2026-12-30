@@ -1,6 +1,8 @@
 # T-6334: where the game can handle two cases the same way (12-30)
 
 **12-30, later:** merge 2 is off (T-8422, closed): one search would hold nine differences and slow a waypoint hover or save little. R53 stays.
+**Merge 1 is off too:** Anita refused sliding a clicked station on 12-08 (a-2026-12-08-1: "drop the slide; a click that doesn't fit is refused with a reason"), and
+`platform_shift` does none of what a cut needs (notes/T-6660-check.md). T-6660 is built alone, with R122.
 
 Reading only, master at ed6dec7ed. Nothing built or run. [I] = my conclusion, not tried. Line counts are guesses. Paths under `trainworld/sim/src/track/`.
 

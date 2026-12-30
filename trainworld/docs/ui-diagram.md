@@ -139,7 +139,9 @@ networks"). The rail lines alone make the graph, so a network's rail layout is t
   If a move would leave a run in place or fold one back, try the other side for the whole stretch. Prefer the side
   that leaves less of the run length in place. Where neither side avoids a fold, skip the folded run and meet
   its neighbours at their new intersection. Join their ends directly if they are parallel or meeting would
-  reverse either neighbour. Keep the terminus when the first or last approach folds. Inside bends use the rail radius
+  reverse either neighbour. Keep the terminus when the first or last approach folds.
+  Skip an unshifted jog of up to one pitch that would take the bus under the rail and back if its neighbours
+  can meet without reversing and a loop would keep at least three sides. Inside bends use the rail radius
   (six strokes). A stop clear of its station pill gets its own dot. Buses on the same street can still cover each other.
 - **A ferry over the drawn water** (T-3824; Anita, 2026-11-20: "draw ferries after drawing water so that their ports
   actually line up closer to the coastline"): with the water on, the drawn sea, bands and fillets are put on a grid

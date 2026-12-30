@@ -41,6 +41,7 @@ import { bulletEpoch } from "../game/bullet";
 import { lineShapes, shapeOf } from "../game/lineShapeState";
 import { keyIsTheirs } from "../game/keys";
 import { live } from "../map/live";
+import { canvasGesture, canvasPoint, type CanvasPoint } from "../map/canvasGesture";
 import { screenRatio } from "../map/graphicsInfo";
 import { toLocal } from "../map/geo";
 import { afterPaint, hideBusy, showBusy } from "../game/busy";
@@ -1357,59 +1358,46 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
       : "thin" in hit ? { kind: "line", line: String(s.d.thin![hit.thin].id) }
       : { kind: "line", line: String(s.graph.lines[s.d.lineOf[hit.line]].id) };
   };
-  let drag: { x: number; y: number; x0: number; y0: number; far: boolean; ghost: Ghost | null } | null = null;
-  const local = (e: MouseEvent): [number, number] => {
-    const r = canvas.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
-  };
-  canvas.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    // T-3826: a city is added only by a click on a ghost already showing (a tap shows none first, so adds nothing unseen)
-    drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: false, ghost: ghostHot };
-    canvas.setPointerCapture(e.pointerId);
-    hideTag();
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!drag) {
-      hover(...local(e));
-      return;
-    }
+  function move(from: CanvasPoint, to: CanvasPoint, factor: number) {
     if (!scale) return;
-    if (!drag.far && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < CLICK_PX) return;
-    if (!drag.far) (drag.far = true), (canvas.style.cursor = "grabbing");
-    cx -= (e.clientX - drag.x) / scale;
-    cy += (e.clientY - drag.y) / scale;
-    drag = { ...drag, x: e.clientX, y: e.clientY };
+    // A drawing that shrank may already be past the cap. Zooming out must never push it back in.
+    const next = Math.max(scale * factor, Math.min(scale, minScale()));
+    const x = canvas.clientWidth / 2, y = canvas.clientHeight / 2;
+    cx += (from.x - x) / scale - (to.x - x) / next;
+    cy -= (from.y - y) / scale - (to.y - y) / next;
+    scale = next;
     (moved = true), (fitChoice = false);
     draw();
+  }
+  let pressedGhost: Ghost | null = null;
+  canvasGesture(canvas, {
+    clickPx: CLICK_PX,
+    down() {
+      // A tap without a preceding hover must not add an unseen city.
+      pressedGhost = ghostHot;
+      hideTag();
+    },
+    move(from, to, factor) {
+      canvas.style.cursor = "grabbing";
+      move(from, to, factor);
+    },
+    tap({ x, y }) {
+      if (pressedGhost && ghostAt(x, y)?.zone === pressedGhost.zone) {
+        const now = diagramCities.peek();
+        if (!now.includes(pressedGhost.zone)) diagramCities.value = [...now.filter((c) => c !== NO_CITIES), pressedGhost.zone].sort();
+      } else click(x, y);
+    },
+    hover: p => hover(p.x, p.y),
+    leave() {
+      canvas.style.cursor = "grab";
+      hideTag();
+    },
   });
-  canvas.addEventListener("pointerup", (e) => {
-    const g = drag && !drag.far ? drag.ghost : null;
-    if (g && ghostAt(...local(e))?.zone === g.zone) {
-      const now = diagramCities.peek();
-      if (!now.includes(g.zone)) diagramCities.value = [...now.filter((c) => c !== NO_CITIES), g.zone].sort();
-    } else if (drag && !drag.far) click(...local(e));
-    drag = null;
-    hover(...local(e));
-  });
-  canvas.addEventListener("pointercancel", () => {
-    drag = null;
-    canvas.style.cursor = "grab";
-  });
-  canvas.addEventListener("pointerleave", () => drag || hideTag());
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    if (!scale) return;
     hideTag();
-    const r = canvas.getBoundingClientRect(), px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
-    // never below the cap, but a view already past it (the drawing shrank) is not pushed back by a zoom out
-    const to = Math.max(scale * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), Math.min(scale, minScale()));
-    // the point under the pointer stays there
-    cx += px / scale - px / to;
-    cy -= py / scale - py / to;
-    scale = to;
-    (moved = true), (fitChoice = false);
-    draw();
+    const p = canvasPoint(canvas, e);
+    move(p, p, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
   }, { passive: false });
   window.addEventListener("keydown", (e) => {
     if (keyIsTheirs(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;

@@ -237,6 +237,8 @@ export interface ClockNode {
   /** T-3164: one-way single track no train can use: 1 pointing in with no way on, 2 pointing out
    * with no way in, 3 both */
   unusable?: 1 | 2 | 3;
+  /** T-8401: where that mark stands at a station, on the track itself */
+  unusableAt?: readonly [lng: number, lat: number];
   platform: number;
   stationBuilt: boolean;
   /** a blueprint station switched off (T-333) */
@@ -666,6 +668,8 @@ export interface ClockState {
   platforms?: Float64Array;
   /** T-3297: the running side, false where trains keep left (`TrackApi.right_hand`); absent: right */
   rightHand?: boolean;
+  /** T-8405: the same for buses, the other side where `SaveHeader.busesOpposite` */
+  busRightHand?: boolean;
   /** T-4774: the game has a piece of 3 or more tracks, so the station bar shows its track count; absent: as last posted */
   wide?: boolean;
   /** absent as posted when `moneyPatch` carries it: the client puts it back before anything reads the state */

@@ -2539,6 +2539,15 @@ Greedy on
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to
   about half a minute where every other train of a 30 min row moves 6 min, and riders see it only at shared stops (6.3 above,
   demand-rules.md M124).
+- **Stop time** (T-8314). In Exact, select a station above the departures board to set the minimum for each arriving
+  train or tram visit separately, in seconds, minutes and seconds or a duration such as `5min`, up to one hour.
+  Every departure on both
+  kinds of day uses the longer of that time and the current vehicle type's normal dwell. Entering the normal time
+  clears the choice. Passing waits come on top. A continuing end counts once, on arrival, and trains cannot leave
+  early out of the extra time set there. Reversals keep their turnaround. The platform counts the full stop and
+  its usual margin. Overload can add delay and require more trains but leaves Exact departures in place.
+  The choice stays with the visit through edits and changes of train type (`LRS1` flag 64, seconds after the platform
+  list). New visits and copies start without one. Confirming Simple drops all choices with the daily schedule.
 - **Exact daily trains** (T-5116, pairing with T-3346 Exact mode; `track/daily.rs`, `Network::line_daily`, `Op::DailySchedule`):
   a rail line may switch from Simple (period-based) mode to Exact mode in the schedule panel, storing explicit sorted local-day
   departure times (`0..86400` s, up to 1440 per direction per day) for each direction (`run 0`, `run 1`; run 0 alone on a one-way

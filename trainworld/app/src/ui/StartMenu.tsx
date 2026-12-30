@@ -177,6 +177,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   const manualSheet = useRef(false);
   const openSheet = () => { endSaveRun(); manualSheet.current = true; setSheet(true); };
   const [draft, setDraft] = useState(newGameDraft);
+  const closeSheet = () => { setDraft(newGameDraft()); setSheet(false); };
   useEffect(() => { if (!sheet && !failureScreenUp.peek()) first.current?.focus(); }, [sheet]);
   // T-988: the slots again once the account has settled them (downloads, deletions, forks)
   const [listed, setListed] = useState(initial);
@@ -198,7 +199,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   const account = accountOnly(slots), otherAccount = accountOtherOnly(otherSlots), left = betaLeft.value ?? [];
   // games found after the first render take the sheet a first visit opened on away, unless the player opened it
   const found = slots.length + account.length + otherSlots.length + otherAccount.length + left.length > 0;
-  useEffect(() => { if (found && !manualSheet.current) setSheet(false); }, [found]);
+  useEffect(() => { if (found && !manualSheet.current && sheet) closeSheet(); }, [found]);
   const [died] = useState(diedSlot);
   const open = (id: string, source: Source, stations?: number) => runSave(id, async () => {
     await settled();
@@ -232,7 +233,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
     {sheet ? <div class="start-box new-game-box">
       <BetaBar />
       <div class="start-titlebar"><h1 id="start-title" class="big">{t("startMenu.newGame")}</h1><div class="start-top"><AccountButton kind="start" /></div></div>
-      <NewGameSheet heading={false} draft={draft} onBack={() => { setDraft(newGameDraft()); setSheet(false); }} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
+      <NewGameSheet heading={false} draft={draft} onBack={closeSheet} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
     </div> : <div class="start-box">
       <BetaBar />
       <div class="save-files">

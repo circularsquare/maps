@@ -3913,7 +3913,6 @@
   "schedulePanel.continues": "Lanjut ke {station}",
   "schedulePanel.removeTrain": "{vehicle, select, tram {Hapus trem} other {Hapus kereta}}",
   "schedulePanel.leaveExactAsk": "{vehicle, select, tram {Trem yang kamu geser, tambah, dan hapus akan hilang.} other {Kereta yang kamu geser, tambah, dan hapus akan hilang.}}",
-  "schedulePanel.dropTrainChanges": "{vehicle, select, tram {Buang perubahan trem} other {Buang perubahan kereta}}",
   "schedulePanel.stay": "Tetap di sini",
   "schedulePanel.wait": "Rata-rata tunggu dengan {lines}: {wait}",
   "schedulePanel.waitDir": "Rata-rata tunggu {direction} dengan {lines}: {wait}",

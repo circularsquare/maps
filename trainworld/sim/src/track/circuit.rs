@@ -113,7 +113,7 @@ fn join(laps: &mut Laps) -> Starts {
             let of_back_run = if out == 0 { start } else { end };
             let from = usize::from(!stops_of(&laps[0]).any(|s| s.node == of_back_run.node));
             let s = RunStop { one: false, ..if from == out { end } else { start } };
-            let s = if s.is_pinned() { s } else { RunStop { serves: s.serves, ..RunStop::auto(s.node) } };
+            let s = if s.is_pinned() { s } else { RunStop { stop_s: s.stop_s, serves: s.serves, ..RunStop::auto(s.node) } };
             if from == out { laps[back].insert(0, Entry::Stop(s)) } else { laps[out].push(Entry::Stop(s)) }
             s
         };

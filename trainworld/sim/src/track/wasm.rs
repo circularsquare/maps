@@ -705,7 +705,7 @@ impl TrackApi {
     }
     fn stop_seconds(&self, line: usize) -> f64 {
         let ls = &self.w.svc.lines[line];
-        ls.dwell_stops as f64 * ls.stand.dwell_s
+        ls.dwell_seconds
     }
     /// Capacity holds are delay. A reversal covered by an end turnaround counts only once.
     pub fn line_dwell_split(&self, line: u32) -> Vec<f64> {

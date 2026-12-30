@@ -50,6 +50,8 @@ const back = draw([0, 8, ...street, 0, 0, 0, -8]);
 check(back.cmds[15] === 20 && back.cmds[16] === lane && back.cmds[23] === 20 && back.cmds[24] === -lane, "out and back keep separate ends at the reversal");
 const loop = draw([...street, 20, 10, 0, 10, 0, 0]).ribbon;
 check(loop[0] === loop.at(-2) && loop[1] === loop.at(-1) && loop[1] === lane, "loop closes at the shifted terminus");
+const triangle = draw([0, 0, 1.25, 0, 0.625, 0.625, 0, 0], [[0, 0.5, 20, 0.5]]).ribbon;
+check(triangle.some((y, i) => i % 2 === 1 && y < 0), "a three-sided loop keeps its outward shift");
 const inset = lane - 0.25;
 const corner = draw([...street, 20.5, 0.5, 20.5, 20], [[0, -inset, 20, -inset], [20.5 + inset, 0.5, 20.5 + inset, 20]]);
 check(corner.cmds[7] === 20.25 && corner.cmds[8] === 0.25, "collapsed diagonal keeps the corner between the surviving runs");
@@ -86,9 +88,12 @@ const hongKong = draw([
   184.7465103847614, 295.1040058718444, 184.7465103847614, 294.70057864115495,
   194.11061211583353, 294.70057864115495,
 ], [tram]);
+const clearsTram = (x: number, y: number) => (x + y - tram[0] - tram[1]) / Math.SQRT2 > lane - 1e-9;
 check(hongKong.ribbon.some((x, i, r) => i % 2 === 0 && x < 160 && r[i + 2] > 182 &&
-  (x + r[i + 1] - tram[0] - tram[1]) / Math.SQRT2 > lane - 1e-9),
+  clearsTram(x, r[i + 1])),
   "Bus 1 clears the tram for the whole diagonal before Jackson Rd");
+check(hongKong.ribbon.every((x, i, r) => i % 2 === 1 || x <= 160 || clearsTram(x, r[i + 1])),
+  "Bus 1 stays clear of the tram as it turns away before Jackson Rd");
 
 // On the Rudno route the two components of a tiny fitted diagonal differ by rounding.
 const poland = (v: number) => v / 172.3190854395862;

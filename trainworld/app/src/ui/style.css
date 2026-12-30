@@ -1,10 +1,10 @@
-/* trainworld UI. Three colour tokens (loading-card.css) per colour theme and light or dark (--bg, --text, --accent),
+/* trainworld UI. Three colour tokens (index.html) per colour theme and light or dark (--bg, --text, --accent),
    two for warnings (--bad, --warn); everything else in the UI is mixed from them. The map's own
    light and dark colours (--map-land, --map-ink) are set from game/shades.ts. Line, mode and level
    colours never change (game/palette.ts). Nunito, Zen Maru Gothic for kana and kanji; sizes 12, 14, 18 px (16 for the top bar's figures); weights 400, 700 and 500 (the top bar's figures). No transitions. */
 
 :root { --bad: #b23a3a; --warn: #c0661c; --yellow: #c9a01c; --good: #3f8a3a; --map-land: #f2f2ef; --map-ink: #2b2b2b; }
-:root[data-shade="dark"] { color-scheme: dark; --dark-ink: 100%; --bad: #ec7b7b; --warn: #eb9a52; --yellow: #e5c34a; --good: #7cc576; }
+:root[data-shade="dark"] { --dark-ink: 100%; --bad: #ec7b7b; --warn: #eb9a52; --yellow: #e5c34a; --good: #7cc576; }
 /* T-1835, T-1852: every hotkey hint (key letters on buttons, bracketed keys in hovers, the Help panel's keys) is in the theme's accent */
 .key, .key.muted, .tip-key, .help-panel dt { color: var(--accent); }
 /* T-2157: a hint, not a figure: the keys on buttons and in hovers (brackets and all) at 0.7; the Help panel's list keeps full ink */
@@ -348,6 +348,9 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .sp-periods .btn.text.mini { height: 26px; padding: 0 7px; }
 .sp-exact { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
 .sp-exact-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sp-stop-row { row-gap: 2px; }
+.sp-stop-row .bad { flex-basis: 100%; text-align: end; margin-bottom: 4px; color: var(--bad); }
+.sp-stop-time { width: 14ch; margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
 .sp-exact-fleet { font-size: 12px; }
 .sp-right, .sp-group { flex: 1; min-width: 0; }
 /* two long terminal names are wider than a phone on their own, so a switch's buttons wrap too */
@@ -883,4 +886,3 @@ body.resizing, body.resizing * { user-select: none; }
 .confirmation-rows > .stopped > svg { color: var(--bad); }
 .confirmation-rows .confirmation-lines { margin: 6px 0 0; gap: 4px; }
 .confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-

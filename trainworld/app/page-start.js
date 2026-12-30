@@ -4,6 +4,17 @@
 (function (texts) {
   // a browser without modules runs none of the game: legacy-browser.js says so
   if (!("noModule" in document.createElement("script"))) return;
+  // ui.ts takes its initial colours from the page so the menu opens in the same theme.
+  var root = document.documentElement;
+  try {
+    var saved = JSON.parse(localStorage.getItem("trainworld-ui") || "{}");
+    // Keep choices saved before the colour names changed.
+    var oldThemes = { cream: "pink", sky: "blue", matcha: "green" };
+    if (typeof saved.theme === "string") root.dataset.theme = oldThemes[saved.theme] || saved.theme;
+    if (typeof saved.shade === "string") root.dataset.shade = saved.shade;
+  } catch (e) {}
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--bg").trim();
+
   var failed = false, box = null;
   // where the page's own files are (the build names them ./assets/...): another site's or an extension's are not ours
   var home = new URL("./", location.href).href;

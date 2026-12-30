@@ -15,7 +15,7 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   Noto Sans merged in for every other script, Greek and Cyrillic included, so a word never mixes the two; Zen Maru's Latin is extended with the Vietnamese, Latin Extended-A and Romanian letters it lacked by `pipeline/zenmaru_ext.py`); kana and kanji are drawn in the system font for now
   [T-057, notes/T-056.md].
 - **Few colour tokens**: background, text, one accent, plus `--bad`, `--warn` and `--yellow` for warnings, as
-  CSS variables (`ui/loading-card.css` and `ui/style.css`); everything else is mixed from them, so a theme is a token swap.
+  CSS variables (`index.html` and `ui/style.css`); everything else is mixed from them, so a theme is a token swap.
   No paper texture. **Light or dark** [T-039], each with **three colours**: pink (cream, sakura
   accent), blue (cornflower), green (matcha); in dark the background is a near-black tinted towards
   the colour and the accent a little lighter. The map's own colours (`--map-land`, `--map-ink` for
@@ -115,7 +115,9 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   it. The width handle is gone
   and the help panel covers the dock's width. Nothing changes above 600 px wide or on a short
   (landscape) screen. Every key hint is in the theme's accent (the letter on a button, the key in brackets in a hover, the Help panel's key column) [T-1835, T-1852]; on buttons and in hovers it is at 0.7 opacity, brackets and all, as a hint (the Help panel's list stays full) [T-2157].
-  On a touch screen the buttons show no key hints, and a press held on a control
+  On a touch screen, pinching or double tapping never zooms the page, and you can pinch to zoom the map,
+  the schematic, the region goals map and the timetable chart.
+  The buttons show no key hints on touch screens, and a press held on a control
   for half a second shows its hover tag above the finger, the tap it ends in doing nothing [T-1260,
   `ui/tip.ts`]. The Select tool's selection bar leaves the top of the map for its bottom edge
   [T-1263, [ui-building.md](ui-building.md) "The Select tool"].
@@ -1193,7 +1195,7 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert
   never shows it. The map card shows the percentage under the bar on the left (the count instead during conversion)
   and in the bar's hover ("42% loaded"). Until the main menu opens or a game starts loading, the page shows only
-  the menu logo on white in both themes. Startup errors appear below it. The window size sets the logo's position
+  the menu logo on white in light mode or on the saved dark background. Startup errors appear below it. The window size sets the logo's position
   on the opening screen and throughout the start menu, so changing sheets leaves the logo in place. The sheet scrolls
   between the logo and the footer. On short screens the whole menu can scroll too, with the footer below the sheet.
   The card has no Cancel (a reload does the same). While

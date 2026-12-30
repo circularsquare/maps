@@ -75,7 +75,7 @@ const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
   bought: opt(arr(str)), guide: opt(plain), achievements: opt(rec((a) => plain(a) && num(a.at) && opt(str)(a.of) && opt(num)(a.v) && opt(arr(str))(a.in))),
   home: opt(str), copy: opt(str), lineage: opt(isSaveLineage), modded: opt(arr(str)),
   borders: opt((v) => plain(v) && Object.keys(savedBorders(v)).length === Object.keys(v).length),
-  inactive: opt(arr(str)), legacyAsked: opt((v) => v === true), typesAsked: opt((v) => v === true),
+  inactive: opt(arr(str)), legacyAsked: opt((v) => v === true), typesAsked: opt((v) => v === true), busesOpposite: opt((v) => typeof v === "boolean"),
 };
 
 /** Whether a parsed value stays inside the limits: depth, node (up to `maxNodes`) and key counts, string lengths,

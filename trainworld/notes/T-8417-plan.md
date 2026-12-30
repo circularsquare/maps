@@ -98,3 +98,15 @@ and are charged whole though their rails stay. Rare, and the price shows it.
 `world/join.rs`, `world/remap.rs`. `world.rs`, `world/ops.rs` and `wasm/links.rs` go back to master.
 **Opus should build it.** The calls are made, but the first build failed by adding a case per kind of edit, and a wrong stretch here
 shows up as a wrong price or a kink, never as an error.
+
+First step: put `world.rs`, `world/ops.rs` and `wasm/links.rs` back to HEAD in the tree (the marker goes); the task changes nothing in them.
+
+## Production files
+- `trainworld/sim/src/track/net/move_plan.rs`
+- `trainworld/sim/src/track/wasm/crossovers.rs`
+- `trainworld/sim/src/track/wasm/move_plan_tests.rs`
+- `trainworld/sim/src/track/world/reroute.rs`
+- `trainworld/sim/src/track/world/join.rs`
+- `trainworld/sim/src/track/world/remap.rs`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/track-rules.md`

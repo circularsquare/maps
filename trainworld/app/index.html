@@ -3,6 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      /* --light-bg and --light-accent keep their value in dark, for what stays light there (--handle-hot) */
+      :root,
+      :root[data-theme="pink"]  { --light-bg: #fbf7f0; --light-accent: #d9788e; --text: #4b403a; }
+      :root[data-theme="blue"]  { --light-bg: #f6f9fb; --light-accent: #4f8ac6; --text: #2f4255; }
+      :root[data-theme="green"] { --light-bg: #f6f6ec; --light-accent: #7f9f4f; --text: #3d4535; }
+      :root { --bg: var(--light-bg); --accent: var(--light-accent); }
+      /* T-039: the dark theme, each colour's background a near-black tinted towards it */
+      :root[data-shade="dark"],
+      :root[data-shade="dark"][data-theme="pink"]  { --bg: #262120; --text: #ebe3de; --accent: #e08aa0; }
+      :root[data-shade="dark"][data-theme="blue"]  { --bg: #1d232a; --text: #dfe7ef; --accent: #6fa3da; }
+      :root[data-shade="dark"][data-theme="green"] { --bg: #22241d; --text: #e3e6d8; --accent: #9dbb68; }
+      :root[data-shade="dark"] { color-scheme: dark; background: var(--bg); }
+      :root:not([data-shade="dark"]) .opening {
+        --bg: white; --text: #333; --accent: var(--light-accent); color-scheme: light;
+      }
+    </style>
+    <meta name="theme-color" content="#fbf7f0" />
     <!-- page-start.js, inline: it must stay ahead of the content policy, which would refuse it -->
     <!--page-start-->
     <!-- here, not in the stylesheet: the map sizes its canvases from #map, so #map must never take its size from
@@ -11,8 +29,7 @@
     <style>
       .opening {
         position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 101;
-        --bg: white; --text: #333;
-        overflow: auto; scrollbar-gutter: stable both-edges; text-align: center; background: var(--bg); color: var(--text); color-scheme: light;
+        overflow: auto; scrollbar-gutter: stable both-edges; text-align: center; background: var(--bg); color: var(--text);
       }
       /* Center the logo and a default New game sheet as one block, independent of the menu contents. */
       :root { --start-top: max(16px, calc((100dvh - 600px) / 2)); }
@@ -39,7 +56,6 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-192.png" />
-    <meta name="theme-color" content="#fbf7f0" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="trainsworld" />
