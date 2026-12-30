@@ -37,7 +37,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line
   - Context: rebuildq.py why_not starts a job only when no core claim waits, so on a busy day it never starts: on 12-29 the US run gave way for 45 minutes and more to every newer check. Its courtesy is right for big runs at night, wrong for a one-hour job.
   - Goal: A ready job files a waiting claim like everyone else and starts in its turn; jobs marked for the night still give way; a unit test covers both.
-- T-8430 [P3] {L:world-tooling} A freeze is refused when commutes point at missing zones (taking, 2026-12-30, agent targets)
+- T-8430 [P3] {L:world-tooling} A freeze is refused when commutes point at missing zones
   - Context: tools/ops/pack_integrity.py checks a market pack's own place and zone count, not where its commuters go. One pack that points at a missing zone makes the game refuse every market sent with it (T-8428-diagnosis.md).
   - Goal: pack_integrity.py fails a pack whose commuters or everyday outings go to a place that doesn't exist or past that place's zones, and freeze 20261230-041116 passes.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
