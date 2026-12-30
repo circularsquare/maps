@@ -627,8 +627,8 @@ pub struct LineData {
     pub auto: Option<[u32; 3]>,
     /// Cars per train; 0 = as many as the shortest platform allows.
     pub cars: u8,
-    /// The type of train the player picked: Train, Metro, Intercity or HighSpeed on a line of train stations alone, Train on
-    /// every other line. What the line runs is `Network::line_type`. Saved in `LHS1` and `LTY1`.
+    /// The type of train the line runs; Train on a bus or ferry line. Each edit that stores the line settles it by its stops
+    /// and route (`Network::store_type`); the player picks among `TrainType::PICKS`. Saved in `LHS1` and `LTY1`.
     pub pick: TrainType,
     /// A bus line (T-1464): its route; its stops and path stay empty (`bus::plan` places the stops).
     pub bus: Option<BusRoute>,
@@ -696,10 +696,17 @@ impl LineData {
         self.loop_kind == LoopKind::Balloon
     }
 
+    /// A circle's trains turn back nowhere, so its stops have no list of platforms.
+    pub(in crate::track) fn clear_circle_lists(&mut self) {
+        if self.loop_kind == LoopKind::Circle {
+            self.circuit.each_stop(|s| s.lit = 0);
+        }
+    }
+
     /// Whether `o` is set to the same service: everything but the stops and path they run over (and what hangs on
-    /// those). An edit that keeps it (`Network::same_service`) sets no rates, so none is owed a settle (`sets_rates`) and
+    /// those). An edit that keeps it sets no rates, so none is owed a settle (`sets_rates`) and
     /// `set_line` leaves the rates as they are.
-    fn same_service(&self, o: &LineData) -> bool {
+    pub(in crate::track) fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
             let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, circuit: Default::default(), xo_drops: vec![], back: None, ..d.clone() };

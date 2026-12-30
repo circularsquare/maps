@@ -524,7 +524,7 @@ fn runs_as_kinds(net: &Network) -> std::collections::BTreeMap<String, bool> {
             let rules = StepRules {
                 may_turn: false, shunt: Some(ShuntRule { slot: 0, shunt_m: SHUNT_M, stops: &[] }), from_shunt: false, way,
                 stops: [&[]; 2],
-                far: FarTurn { shunt_m: SHUNT_M, tram: false, mirror: &[] }, view: View::AsBuilt.into(),
+                far: FarTurn { shunt_m: SHUNT_M, tram: false, mirror: &[] }, view: View::AsBuilt.with_pick(TrainType::Train),
             };
             let mut took = vec![];
             net.train_steps(&mut Default::default(), p, rules, |s| if matches!(s.kind, StepKind::Shunt { .. }) { took.push((s.q, s.way)) });

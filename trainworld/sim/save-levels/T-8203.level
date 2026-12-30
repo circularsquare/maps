@@ -1,0 +1,1 @@
+LTY1 names every type of train a line runs (3 tram, 4 monorail, 5 rubber-tired metro, 6 cable, 7 maglev). In saves below it a line's type is found on load by its stops, and by tram track on its way.

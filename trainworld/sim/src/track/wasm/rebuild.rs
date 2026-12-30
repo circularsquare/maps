@@ -766,7 +766,8 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
             continue;
         }
         let Some(mut d) = net.line_data(l) else { continue };
-        if d.stops.iter().any(|&n| stop_after(n)) {
+        // (a line that loses its tram stops any other way stays a tram line)
+        if d.pick == TrainType::Tram && d.stops.iter().any(|&n| net.tram_stop(n)) && !d.stops.iter().any(|&n| stop_after(n)) {
             d.pick = TrainType::Train;
         }
         ops.push(Op::Line { id: l, data: Some(d) });

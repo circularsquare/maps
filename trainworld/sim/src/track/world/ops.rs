@@ -132,10 +132,10 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 /// or set one's trains, headways, rates or rows. `commit_local` answers such edits by keeping the pre-run snapshot in
 /// `Owed::snap` (T-7316), while keeping their undo/redo and `take_back_local` on the whole path so `Rates`
 /// restores them exactly (`Rates::local`, `step_local`, `take_back_local`). A line moved through a new station or around
-/// a split keeps its service unchanged (`same_service`).
+/// a split keeps its service unchanged (`LineData::same_service`).
 pub(super) fn line_service_changed(net: &Network, id: u32, was: &Option<LineData>) -> bool {
     match (was, net.line_data(id)) {
-        (Some(w), Some(n)) => !net.same_service(id, w, &n),
+        (Some(w), Some(n)) => !w.same_service(&n),
         (None, None) => false,
         _ => true,
     }

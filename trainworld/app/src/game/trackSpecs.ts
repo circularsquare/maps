@@ -89,6 +89,7 @@ export const SINGLE_STATION_COST = 0.7;
 export const SMALL_WATER_M = 100;
 export const WATER_COST = 2;
 export const WATER_SURCHARGE = 2.5;
+export const NEW_LINE_CARS = 5;
 export const HAND_STATION_REACH_M = 120;
 export const HAND_TRY_STOP_M = 75;
 export const HAND_TRY_START_M = 250;

@@ -831,9 +831,57 @@ fn t7691_a_lines_type_follows_its_stops_and_pick() {
         runs(&mut a, 20, train);
     }
 
+    types_off_the_rails();
+
     // T-7985: stop-to-stop type comparisons, car limits, batch switch undo and car quote.
     faster_lines_checks_stop_spacing_and_car_limit();
     set_line_types_batch_undo_and_cars_quote();
+}
+
+/// T-8203: a line of one train station given a stop of another mode, its first one taken off and a second one of that mode
+/// added runs that mode. So does each line of a save from before a line's type was stored.
+fn types_off_the_rails() {
+    let mut a = api();
+    a.set_cash(1e6);
+    let mut ends_of = |a: &mut TrackApi, kind: TrackKind, y: f64| {
+        a.set_route_kind(kind as u8);
+        let ends = [0.0, 0.0, 0.0, y, 1.0, 0.0, 0.0, 2000.0, y, 1.0];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{kind:?}: {}", a.issues());
+        let last = a.route_end();
+        let n = &a.w.net;
+        let first = (0..n.node_count() as u32).find(|&k| n.node_ok(k) && n.node_x[k as usize] == 0.0 && n.node_y[k as usize] == y).unwrap();
+        let platform = kind.spec().platform.0.max(20);
+        [tool_station(a, first, platform, &format!("{kind:?} West")), tool_station(a, last, platform, &format!("{kind:?} East"))]
+    };
+    let rail = ends_of(&mut a, TrackKind::Regular, 0.0);
+    let kinds = [
+        (TrackKind::Monorail, TrainType::Monorail), (TrackKind::RubberTyred, TrainType::RubberTyred), (TrackKind::Cable, TrainType::Cabin),
+        (TrackKind::Maglev, TrainType::Maglev), (TrackKind::Tram, TrainType::Tram),
+    ];
+    let lines: Vec<(u32, TrainType)> = kinds.iter().enumerate().map(|(i, &(kind, want))| {
+        let own = ends_of(&mut a, kind, 5000.0 * (i + 1) as f64);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &rail[..1], 2, 1, 1, 0, 0, format!("{kind:?}")), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(l, own[0]), 0, "{kind:?}: {}", a.issues());
+        assert_eq!(a.line_type(l), TrainType::Train as u8, "{kind:?} out of reach");
+        assert_eq!(a.take_stop(l, rail[0]), 0, "{kind:?}: {}", a.issues());
+        assert_eq!(a.add_stop(l, own[1]), 0, "{kind:?}: {}", a.issues());
+        assert_eq!((a.line_type(l), a.line_broken(l), a.line_stops(l)), (want as u8, false, own.to_vec()), "{kind:?}: {}", a.issues());
+        (l, want)
+    }).collect();
+    let types = |x: &TrackApi| lines.iter().map(|&(l, _)| (x.line_type(l), x.line_broken(l), x.w.net.line_path(l).is_empty())).collect::<Vec<_>>();
+    let want: Vec<_> = lines.iter().map(|&(_, t)| (t as u8, false, false)).collect();
+    assert_eq!(types(&a), want);
+    for old in [false, true] {
+        let mut b = api();
+        if old {
+            // (`LTY1` had no number for these)
+            for &(l, _) in &lines { a.w.net.line_pick[l as usize] = TrainType::Train; }
+            b.set_load_level(crate::track::save::LINE_MODES_LEVEL - 1);
+        }
+        assert!(b.load(&a.save()));
+        assert_eq!(types(&b), want, "old {old}");
+    }
 }
 
 fn lay_corridor(a: &mut TrackApi, y: f64, xs: &[f64], kind: TrackKind, platform: u16) -> Vec<u32> {

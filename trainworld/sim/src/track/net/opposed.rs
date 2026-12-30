@@ -15,7 +15,7 @@ pub struct OpposedJoint {
 
 impl CycleInput {
     /// The opposed joint that alone stops live line `l`, were it to run `runs`.
-    pub fn opposed_joint<'v>(net: &Network, l: u32, runs: &Runs, view: impl Into<LineView<'v>>) -> Option<OpposedJoint> {
+    pub fn opposed_joint<'v>(net: &Network, l: u32, runs: &Runs, view: impl LineTrack<'v>) -> Option<OpposedJoint> {
         let d = net.line_data(l)?;
         let inp = Self::of(net, l, &LineData { circuit: d.circuit.with_runs(net, runs.clone()), ..d }, view)?;
         net.opposed_joint(&inp.runs())

@@ -503,7 +503,7 @@ impl TrackWorld {
             let (Some(d), back) = (net.line_data(l), net.back_path(l).unwrap_or_default()) else { continue };
             let mut hops = vec![];
             let real_m = |h: &crate::track::net::detour::Hop| Some(h.whole_m(net)).filter(|&m| in_reach(h.from, h.to, net.passage_m(h.from, h.to), m));
-            net.each_detour(l, &d, [&d.path, &back], View::of_built(was_built).into(), real_m, |h, m, _, short| {
+            net.each_detour(l, &d, [&d.path, &back], View::of_built(was_built).with_pick(d.pick), real_m, |h, m, _, short| {
                 if short.iter().any(|&p| pieces.binary_search_by_key(&path_edge(p), |x| x.0).is_ok()) {
                     hops.push(RanHop { run: h.run, at: h.at, from: h.from, to: h.to, m });
                 }

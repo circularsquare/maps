@@ -1,6 +1,6 @@
 # Train length and cars
 
-Each line has a train length in cars. A new line starts at the length you set last, or {{app/src/workers/saveFile.ts:NEW_LINE_CARS}} cars before you have set one. A new tram line always starts short. A crowded line is the cue to lengthen it.
+Each line has a train length in cars. A new line starts at the length you set last, or {{sim/src/track/params.rs:NEW_LINE_CARS}} cars before you have set one. A new tram line always starts short. A crowded line is the cue to lengthen it.
 
 **What a car holds.** A car is {{sim/src/track/params.rs:CAR_LEN|0}} m long. What it holds depends on the train type, at its rated load and squeezed to the limit ([[full-trains]]):
 

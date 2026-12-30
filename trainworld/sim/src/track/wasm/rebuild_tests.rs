@@ -1196,13 +1196,15 @@ fn rebuilds_between_rail_and_tram() {
     let one = a.new_line_id();
     assert_eq!(a.set_line_with_trains(one, &st[..1], 2, 1, 0, 0, 0, "One".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_type(one, TrainType::Metro as u8), 0, "{}", a.issues());
+    assert_eq!(a.set_line_cars(line, 8), 0, "{}", a.issues());
     let edges = live(&a);
     let now = |a: &TrackApi| (edges.iter().map(|&e| a.w.net.edge_kind[e as usize]).collect::<Vec<_>>(), [line, one].map(|l| a.w.net.line_data(l)));
     let before = now(&a);
     assert_eq!(a.set_edges_kind(&edges, 3), 0, "{}", a.issue_kinds());
     for l in [line, one] {
-        assert_eq!((a.w.net.line_pick[l as usize], a.w.net.line_type(l)), (TrainType::Train, TrainType::Tram));
+        assert_eq!((a.w.net.line_pick[l as usize], a.w.net.line_type(l)), (TrainType::Tram, TrainType::Tram));
     }
+    assert_eq!(a.w.net.line_cars[line as usize], 2, "a tram of 8 cars is too long");
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(now(&a), before);
 }

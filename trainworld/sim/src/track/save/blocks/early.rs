@@ -76,11 +76,18 @@ pub(crate) fn read_lhs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
 
 // --- LTY1 ---
 
+/// The lines' types by number, but for Train (which has none) and HighSpeed (`LHS1`).
 pub(crate) fn write_lty1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     w.numbers(tag, c.lines, |l| match c.net.line_pick[l as usize] {
+        TrainType::Train | TrainType::HighSpeed => None,
         TrainType::Metro => Some(1),
         TrainType::Intercity => Some(2),
-        _ => None,
+        TrainType::Tram => Some(3),
+        TrainType::Monorail => Some(4),
+        TrainType::RubberTyred => Some(5),
+        TrainType::Cabin => Some(6),
+        TrainType::Maglev => Some(7),
+        TrainType::SmallBoat | TrainType::MediumBoat | TrainType::LargeBoat => None, // (a ferry line's is its route's)
     });
 }
 
@@ -90,6 +97,11 @@ pub(crate) fn read_lty1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
         let pick = match r.u()? {
             1 => TrainType::Metro,
             2 => TrainType::Intercity,
+            3 => TrainType::Tram,
+            4 => TrainType::Monorail,
+            5 => TrainType::RubberTyred,
+            6 => TrainType::Cabin,
+            7 => TrainType::Maglev,
             _ => return Err(NEWER_FORMAT.into()),
         };
         if i < c.n_lines {

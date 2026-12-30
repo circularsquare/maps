@@ -66,8 +66,9 @@ impl Laid {
         LineView { own: [&self.from.own, &self.singles], ..self.line_view(view) }
     }
 
+    /// (`CycleInput` takes the type from the line)
     fn line_view(&self, view: View) -> LineView<'_> {
-        LineView { own: [&self.from.own, &[]], ..view.into() }
+        LineView { own: [&self.from.own, &[]], ..view.with_pick(TrainType::Train) }
     }
 
     pub(in crate::track::wasm) fn mark(&self) -> [usize; 8] {
@@ -1558,7 +1559,7 @@ impl TrackApi {
         let net = &self.w.net;
         let own = net.edit_from(l).own;
         let way = |planned_crossovers: bool, as_built: &[u32]| {
-            let view = LineView { own: [&own, as_built], ..View { planned_crossovers, ..view }.into() };
+            let view = LineView { own: [&own, as_built], ..View { planned_crossovers, ..view }.with_pick(net.line_pick[l as usize]) };
             CycleInput::line(net, l, view).and_then(|inp| net.route_cycle(&inp.runs())).filter(|cy| !cy.past)
         };
         let mut out: Vec<u32> = vec![];

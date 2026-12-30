@@ -12,7 +12,7 @@ use super::blocks::{self, CornerLevels, DecodeCtx};
 use super::{
     file_tracks, is_newer_magic, is_old_model, join_in, tracks_in, where_on, BLOCKS, R, BODY_LEVEL, BRANCH_BIT,
     BRANCH_BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LAID_BODY_LEVEL, LEVEL, MAGIC_TWT7, NEWER_FORMAT,
-    OFFSET_BODY_LEVEL, OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, KIND_BODY_LEVEL, RAMPS_BODY_LEVEL, SET_BIT,
+    OFFSET_BODY_LEVEL, OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, KIND_BODY_LEVEL, LINE_MODES_LEVEL, RAMPS_BODY_LEVEL, SET_BIT,
     SET_BODY_LEVEL, WAYS_BODY_LEVEL, XO_BODY_LEVEL,
 };
 
@@ -162,6 +162,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         .map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load.
         net.line_circuit[id as usize] = Default::default();
+        // (the store gives it a type by what is read so far; `LHS1` and `LTY1` say it)
+        net.line_pick[id as usize] = TrainType::Train;
     }
     net.next_line_number = n_lines as u32 + 1;
     let mut ctx = DecodeCtx {
@@ -194,6 +196,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     blocks::prune_moves(&mut ctx);
     let unknown = ctx.unknown;
     let manual = ctx.manual;
+    if level < LINE_MODES_LEVEL {
+        give_types(&mut net);
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }
@@ -216,6 +221,23 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         net.take_touch();
     }
     Ok((net, bytes.len() - r.1 + unknown))
+}
+
+/// The types of the lines of a save from before they were stored: a tram line was one with a tram stop. One whose listed
+/// stop is a joined station's platform on other track is known by the tram track it runs on.
+fn give_types(net: &mut Network) {
+    for l in 0..net.line_count() as u32 {
+        let i = l as usize;
+        if !net.line_ok(l) || net.line_bus[i].is_some() || net.line_ferry[i].is_some() {
+            continue;
+        }
+        let back = net.line_back[i].as_ref().map_or(&[][..], |b| &b.path);
+        net.line_pick[i] = if net.path_tram(net.line_path(l)) || net.path_tram(back) {
+            TrainType::Tram
+        } else {
+            TrainType::of_line(net.stops_family(net.line_stops(l)), net.line_pick[i])
+        };
+    }
 }
 
 /// The ramps of a save from before they were stored (body level 18), placed where the game placed them from the corners'

@@ -357,10 +357,9 @@ impl Network {
         self.with_mates(&d.stops.iter().copied().chain(runs).collect::<Vec<_>>())
     }
 
-    /// Whether a search among `stands` for a line running `path` takes tram track. Any tram stop does it: a
-    /// platform of a higher family among them would outrank it in `run_type`.
-    pub(in crate::track) fn stands_tram(&self, stands: &[u32], path: &[PathEntry]) -> bool {
-        stands.iter().any(|&n| self.tram_stop(n)) || self.path_tram(path)
+    /// Whether a search among `stands` for a line of type `pick` takes tram track.
+    pub(in crate::track) fn stands_tram(&self, stands: &[u32], pick: TrainType) -> bool {
+        self.run_type([stands, &[]], pick) == TrainType::Tram
     }
 
     /// `cut_off` over existing track and any crossovers, as a step of the hover that asks; None where the hover pauses.
@@ -377,13 +376,14 @@ impl Network {
         let here = if stop.is_pinned() { vec![stop.stand()] } else { stands(self.with_mates(&[stop.node])) };
         let there = stands(self.stop_stations(d));
         let [own, others] = [&here, &there].map(|x| x.iter().map(|s| s.node).collect::<Vec<u32>>());
+        let nodes: Vec<u32> = d.circuit.runs().iter().flatten().chain([stop]).map(|s| s.node).collect();
         let c = CycleRuns {
             // (none named, so a shunt may pass any station)
             runs: [&[], &[]],
             vias: [&[], &[]],
             one_way: false,
-            tram: self.stands_tram(&[own.as_slice(), &others].concat(), &d.path),
-            motion: self.run_type([&d.stops, &[]], d.pick).spec().motion(),
+            tram: self.stands_tram(&[own.as_slice(), &others].concat(), d.pick),
+            motion: self.run_type([&d.stops, &nodes], d.pick).spec().motion(),
             line: None,
             turn_s: TurnCosts { terminus_s: 0.0, dwell_s: 0.0 },
             exact: [&[], &[]],

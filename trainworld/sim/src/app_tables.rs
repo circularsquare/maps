@@ -105,6 +105,7 @@ fn render_ts() -> String {
         export const SMALL_WATER_M = {SMALL_WATER_M};\n\
         export const WATER_COST = {WATER_COST};\n\
         export const WATER_SURCHARGE = {WATER_SURCHARGE};").unwrap();
+    writeln!(out, "export const NEW_LINE_CARS = {NEW_LINE_CARS};").unwrap();
     writeln!(out, "export const HAND_STATION_REACH_M = {};", crate::track::bus::HAND_STATION_REACH_M).unwrap();
     writeln!(out, "export const HAND_TRY_STOP_M = {};\nexport const HAND_TRY_START_M = {};\nexport const HAND_TRY_STATION_M = {};",
         crate::track::bus::HAND_TRY_STOP_M, crate::track::bus::HAND_TRY_START_M, crate::track::bus::HAND_TRY_STATION_M).unwrap();

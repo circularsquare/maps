@@ -982,6 +982,8 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   (`LTW1` / `LTW2`) fold into plain lines. Saves below `END_GAPS_LEVEL` work out the whole-gap
   overtake end stands (`LEK1`) once on load. In saves below `ONE_CROSSOVER_LEVEL` a rail line stored on a way its check
   refuses takes another on the track that is there, once on load (`route_broken_lines`); one with none left stays stopped.
+  A line's type is in `LTY1`, by number (`LHS1` for a high-speed line, nothing for Train). Saves below `LINE_MODES_LEVEL` name only the
+  types a player picks, and a load gives the other lines theirs by their stops, and Tram where a line runs on tram track (`give_types`).
   While a line's trains change over after a service
   edit, the network bytes end with the service's eras and shifts, their length and the tag `ERA1`
   (`Service::encode_eras`), so the trains load where they were; the network decoder stops

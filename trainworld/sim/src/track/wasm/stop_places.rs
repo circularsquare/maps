@@ -505,7 +505,7 @@ impl TrackApi {
         if let Some(next) = fallback {
             return self.finish_line_edit(id, next, false, false, crossovers::EditKind::Add, Err(PlatReach::NoRoute));
         }
-        if let Some(&anchor) = d.stops.iter().find(|&&s| self.w.net.tram_stop(s)).or_else(|| d.stops.first()) {
+        if let Some(&anchor) = d.stops.first() {
             return self.no_route(id, anchor, station, d.pick);
         }
         self.refuse(Issue::LinePath { line: id })
