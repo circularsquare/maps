@@ -105,7 +105,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8250 [P2] {L:small-fixes} {waits:second Opus review, then first in the round after stack101} Bus stops keep their names and get a naming setting
+- T-8250 [P2] {L:small-fixes} {waits:two small faults of its second review, then first in the round after stack101} Bus stops keep their names and get a naming setting (taking, 2026-12-30, agent t8250)
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -343,7 +343,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8314 [P2] {L:timetables} {waits:after T-7791 and T-8203's stored mode are on master; the plan is settled} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Design: notes/T-8314-design.md; after T-7791, same schedule window.
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
-- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks (taking, 2026-12-30, agent t8073b)
+- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks
   - Context: Anita 12-28: 'yes new cities', for 0.6, after a look at each on the map. The 23 with every line running stand in notes/T-8073.md. First each is opened in the game and looked at; the good ones ship through world data. Then menu entry, running side, names in all languages.
   - Goal: Each of the 23 can be picked as a real world network, and looks right on the map
 - T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (taking, 2026-12-30, agent t8215c)
