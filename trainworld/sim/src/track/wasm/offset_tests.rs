@@ -369,6 +369,34 @@ fn r4_a_push_that_stops_millimetres_short_holds_to_the_end() {
     assert_eq!(a.check_invariants_pushes().matches(r#""inv":"I8""#).count(), 2);
     a.w.net.set_station_spread(st, half(0).chain(half(1)).collect());
     assert_eq!(a.check_invariants_pushes(), "");
+
+    // T-8365: `[piece, 160 m platform's middle, push from, push to]`, m. A push that stops where the station's own platform
+    // does, on a piece too short to close up, is let through as a game opens (two old stations have it) but not after an
+    // edit; one that stops anywhere else on the piece is reported by both.
+    for ([len, mid, from, to], opening, edit) in [
+        ([163.0, 81.55, 0.0, 161.55], 0, 2),
+        ([168.0, 84.0, 4.0, 168.0], 0, 2),
+        ([163.0, 81.55, 0.0, 161.3], 2, 2),
+        ([1000.0, 694.0, 500.0, 1000.0], 2, 2),
+    ] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(len, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        let j = a.w.net.edge_b[e as usize];
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(len + 166.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let next = a.route_pieces[0];
+        assert_eq!(a.add_station(3, e, mid, 0.0, 160, "S".into()), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let on = |piece: u32, s: [f64; 2]| pushes.iter().map(|p| Push { piece, s, ..*p }).collect::<Vec<_>>();
+        a.w.net.set_station_spread(st, on(e, [from, to]));
+        let found = |a: &TrackApi, piece: u32| (a.check_invariants_pushes().matches(r#""inv":"I8""#).count(), a.w.net.push_end_breaks([piece], false).len());
+        assert_eq!(found(&a, e), (opening, edit), "{len} m, {from} to {to}");
+        if to == 161.55 {
+            // The same place on the next piece, where the station has no platform.
+            a.w.net.set_station_spread(st, on(next, [0.0, 161.55]));
+            assert_eq!(found(&a, next), (2, 2), "on the next piece");
+        }
+    }
 }
 
 /// T-5401: snapshot dense world rail polylines for every track of every live piece in `net`,
