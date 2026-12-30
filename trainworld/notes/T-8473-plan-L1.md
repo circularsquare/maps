@@ -1,5 +1,53 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Answer to the failing check, 12-30 (track lead, to t8473).** The code's 1 is right and the test's scene is wrong. But the scene leads to a place
+the plan's table missed, and that one is a real fault: `loop_tracks` in `loops.rs`. "Run" = today on master's WASM, "read" = from the tree's code.
+
+*Why 1 is right (run).* A station with both platforms on a two-way single gets its passing loop at once, so (2000, 4000) is no longer single track:
+
+    x:  -2000 ===== 0 ----- 1915 ===== 2085 ----- 4000 ===== 6000        === double [2,1]   --- single
+                                  Mid
+
+`add_track(&[e], 1)` there adds a third track left of a double [2,1]. Its neighbour runs 2, so the new one runs 1: [1,2,1]. That is the rule for
+three tracks and has nothing to do with the side. The passing check after it can't pass either: Mid is on a loop, so Add passing tracks is refused
+(`PassingHere`), and a two-way single never becomes three tracks that way.
+
+*Fix 1, the missed place (run on master, read in the tree).* `loops.rs` 480-495, `loop_tracks`: both records get `way: 0`, which means the game's side.
+A station built on a single between other-side doubles gets a loop running against both. Set the ways by slot after the tracks are in place, for
+either order: `default_way(2, slot, net.side_near(p))` on slots 0 and 1 of the chosen `laid_beside` result; `repair` in `set_edge` turns them back to
+0 where they are the game's. `side_near` is read before the edit, as now everywhere else. `planned` and `held` stay as they are. `platpic.rs` already
+draws this loop by `side_near`, so today the picture and the track disagree. `extend_tracks` copies its target's ways and needs nothing.
+
+*Fix 2, one reading and one choice (read).* `added_track_way` and `passing_sides` use one `right_hand` for two things: to read ways stored as 0, and
+to choose the new track's side. A stored 0 always means the game's side. `station_add_ops` (`addtrack.rs` 685) hands them `side_near`, so a double
+whose direction the player set to the game's own (`set`, stored 0, no laid side) beside other-side doubles is read backwards, and its passing tracks go
+on the wrong edges. Give both functions the two sides apart: `ways(..)` and `run_ways(..)` always with `net.right_hand`; the near side only in
+`added_track_way`'s single case and in `passing_sides`' tie. Then the "1 track" guard in `segment_ops` (`crossings.rs` 484) can go.
+
+*Fix 3, the same side for checking and laying (read).* `station_layout` (282), `may_stop` (401) and `station_add_quote` ask `side_of(e)`, but
+`station_add_ops` lays by `side_near` of the home piece. On a one-way single between other-side doubles the room, the joints and the price are then
+worked out for a track on the other edge. One helper, the station's side (`home_of(n)`, then `side_near`, else the game's), for all four.
+
+*The test (scenes run on master, so the shapes hold; the directions are what this landing must give).* `ways` as you have it, [2,1] for right.
+1. Leave Mid out of the stored scene, so the single stays single from 0 to 4000.
+2. Second track: `add_track(&[single], 1)` in `away` gives slot 0 `ways[0]`, slot 1 stays 3 (both ways). Master gives 1 and 3 for right.
+3. Loop, for fix 1: in a fresh `away`, `add_station(2, single, 2000, y, 120, "Mid")`; the piece at 2000 has 2 tracks and its ways are `ways`.
+   Master gives the game's.
+4. Passing, for fix 3: another single with a double at each end, on a free height, set one way a to b before its station is added (one-way track gets no
+   loop). After `add_passing_tracks` in `away` the piece at the station has 2 tracks, both running 1, and the planned one is slot 1 for right,
+   slot 0 for left. Master has it the other way round.
+Everything else in the test stays. No old expectation changes.
+
+*Rest of the diff (read): no other mistake of this kind.* `side_of`, `side_near`'s walk, Automatic, the flyover legs, the joins, the platform choices
+and `drawn_by_track` match the table. App: `sideOf` agrees with `laid_side`, player-set tracks included; `keep` goes through both copying paths and
+`SAME_FIELDS`, and a station is worked out again when its home piece changes.
+
+*Left as it is:* a platform across a joint between two singles, with doubles of opposite sides at the far ends, could get a loop whose halves disagree. No
+network has mixed sides today, so no code for it; name it in the report.
+
+*Proof at the landing, unchanged:* `fresh.mjs` reports nothing on all 61 networks and `act.mjs bru` gives 0 broken. Fix 1 also runs when a save opens
+and lays an old loop, so `fresh.mjs` has to be run after it, not before.
+
 **Call made mid-build, 12-30 16:17 (orchestrator, to t8473):** Your plan is checked, not a draft: notes/T-8473-check-L1.md passes (the tool looked for another file name). Build landing 1 as the plan's settled text says.
 
 Track lead, 2026-12-30. Design: `real-network-join-design.md` "The running side", option A. **Measured** = run today on master's WASM and the
