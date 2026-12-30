@@ -5,6 +5,8 @@
 - Step 4: `cmd_gamesave`'s closing print loses its fleet figures too (it would fail on the missing key). `realsave.rs` keeps writing the three
   fields until its next change; nothing reads them then.
 - The new tests name `docs/architecture.md` "Real networks". The worker's check is the three test files under unittest.
+- Along the way (red on master since T-8428, found by T-8477): `test_freeze_app.py` `reached` skips a path outside trainworld/, which vite.config.ts
+  now names (`../../..`), instead of failing in `relative_to`. Add `trainworld/pipeline/test_freeze_app.py#reached` to the launch's files.
 - The four whole-city builds: the worker runs them through a scratch runner as T-8073's did (notes/T-8073.md). If that is refused it says so and
   stops there, and world data runs them before landing.
 
