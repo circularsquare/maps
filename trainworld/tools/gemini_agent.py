@@ -84,7 +84,9 @@ import sys
 import tempfile
 import time
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional, TextIO
 
 HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
@@ -868,32 +870,75 @@ def scribe_settings(note_path):
                             "deny": worker_allowlist.agy_deny_rules() + [r"command(regex:.*)"]}}
 
 
-def run(a):
+@dataclass
+class Run:
+    run_dir: Path
+    state_path: Path
+    state: dict
+    changed_before: Optional[list]
+    log: TextIO
+    t0: float
+
+    def say(self, msg):
+        self.log.write("%s %s\n" % (now(), msg))
+        self.log.flush()
+
+
+def _new_run_dir(parent, name):
+    return parent / ("%s-%s" % (name, time.strftime("%Y%m%d-%H%M%S")))
+
+
+def open_run(a, runs_dir, aside, *, hook=False, **extra):
     win_pin.pin_self()
-    run_dir = Path(a.run_dir) if a.run_dir else runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M")))
+    run_dir = Path(a.run_dir) if a.run_dir else _new_run_dir(runs_dir, a.name)
     run_dir.mkdir(parents=True, exist_ok=True)
     state_path = run_dir / "state.json"
-    state = {"name": a.name, "pid": os.getpid(), "born": run_history.born(os.getpid()),
-             "status": "running", "started": now(), "tree": a.tree,
-             "task": a.task, "model": a.model, "trial": a.trial, "effort": a.effort or None, "timeout": a.timeout,
-             "game_arg": a.game, "banner_task": getattr(a, "banner_task", None), "pool": getattr(a, "pool", None)}
-    changed_before = []
     if a.resume:
         old = load_json(state_path, {})
         worker_messages.migrate_count(run_dir, old)
         changed_before = old.get("changed")
         state = {**continued(old, a.note, now()), "timeout": a.timeout}
-        set_aside(run_dir, len(state["continued"]),
-                  ("agy.log", "report.md", "steps.txt", question.QUESTION, question.REPLY))
+        set_aside(run_dir, len(state["continued"]), (*aside, "report.md", question.QUESTION, question.REPLY))
+    else:
+        changed_before = []
+        state = {"name": a.name, "pid": os.getpid(), "born": run_history.born(os.getpid()),
+                 "status": "running", "started": now(), "tree": a.tree, "task": a.task, "model": a.model,
+                 "effort": a.effort or None, "timeout": a.timeout, "game_arg": a.game,
+                 "banner_task": getattr(a, "banner_task", None), "pool": getattr(a, "pool", None), **extra}
+    if hook:
+        state["hook"] = True
     save_json(state_path, state)
-    runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
+    log = open(run_dir / "runner.txt", "a", encoding="utf-8")
+    return Run(run_dir, state_path, state, changed_before, log, time.time())
 
-    def say(msg):
-        runner_log.write("%s %s\n" % (now(), msg))
-        runner_log.flush()
 
+def end_work(run, a, tree, before, started):
+    close_game(tree, run.state.get("game"), run.say)
+    release_cores(a.tree, run.say)
+    changed = run_history.changed_since(tree, before) if started else []
+    run.state["changed"] = all_changed(run.changed_before, changed)
+    return round((time.time() - run.t0) / 60)
+
+
+def finish_run(run, a, tree, text, status, foot, notes_before, *, kind, agent_id, description, **fields):
+    with run.log:
+        report, status = runner_report(text, status, foot, notes_before, tree, a.task, a.name, run.state, run.say)
+        with open(run.run_dir / "report.md", "w", encoding="utf-8", newline="\n") as f:
+            f.write(report + "\n")
+        box = reports.Box(str(twpaths.main()))
+        rec = box.add(a.name, report, task=a.task, tree=a.tree, kind=kind, session=kind, model=a.model,
+                      agent_id=agent_id, description=description)
+        run.state.update(status=status, ended=now(), report=rec["id"], **fields)
+        save_json(run.state_path, run.state)
+        box.announce(rec, status)
+        run.say("report %s, status %s" % (rec["id"], status))
+    return status
+
+
+def run(a):
+    ctx = open_run(a, runs_dir(), ("agy.log", "steps.txt"), trial=a.trial)
     tree = trees_dir() / a.tree
-    t0 = time.time()
+    run_dir, state_path, state, say, t0 = ctx.run_dir, ctx.state_path, ctx.state, ctx.say, ctx.t0
     sess, wrap, text, status = None, None, "", "failed"
     before, started = None, False
     notes_before = rerun_notes(tree, a.task, a.name)
@@ -1024,32 +1069,20 @@ def run(a):
         for s in (sess, wrap):
             if s:
                 s.close()
-        close_game(tree, state.get("game"), say)
-        release_cores(a.tree, say)
-        state["changed"] = all_changed(changed_before, run_history.changed_since(tree, before) if started else [])
-        minutes = round((time.time() - t0) / 60)
+        minutes = end_work(ctx, a, tree, before, started)
         undelivered = len(unread(run_dir, state))
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,
                                                                  summary(sess, tree, minutes, undelivered,
                                                                          state.get("questions")),
                                                                  run_dir / "agy.log")
-        report, status = runner_report(text, status, foot, notes_before, tree, a.task, a.name, state, say)
-        (run_dir / "report.md").write_text(report + "\n", encoding="utf-8")
         if sess:
             with open(run_dir / "steps.txt", "w", encoding="utf-8") as f:
                 for s in sess.steps:
                     f.write("%s %s %s %s\n" % (s["state"], s["name"], s["args"], s["error"]))
-        box = reports.Box(str(twpaths.main()))
-        rec = box.add(a.name, report, task=a.task, tree=a.tree, kind="gemini", model=a.model,
-                      agent_id="gemini-%s-%s" % (a.name, (sess.conversation if sess else None) or
-                                                 run_dir.name),
-                      description="Gemini agent %s in tree %s%s" % (a.name, a.tree,
-                                                                    " (trial)" if a.trial else ""))
-        state.update(status=status, ended=now(), report=rec["id"])
-        save_json(state_path, state)
-        box.announce(rec, status)
-        say("report %s, status %s" % (rec["id"], status))
-        runner_log.close()
+        conversation = sess.conversation if sess else None
+        finish_run(ctx, a, tree, text, status, foot, notes_before, kind="gemini",
+                   agent_id="gemini-%s-%s" % (a.name, conversation or run_dir.name),
+                   description="Gemini agent %s in tree %s%s" % (a.name, a.tree, " (trial)" if a.trial else ""))
 
 
 def release_from_board(name, tw=None):
@@ -1143,7 +1176,7 @@ def start_run(a, runs_dir, script, label, extra=()):
         print(f"can't start {a.name}: {why}")
         return 1
     win_pin.pin_self()
-    run_dir = runs_dir / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
+    run_dir = _new_run_dir(runs_dir, a.name)
     run_dir.mkdir(parents=True, exist_ok=True)
     spawn_detached(run_dir, [*run_args(script, a, run_dir), *extra])
     print("started %s agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
@@ -1311,16 +1344,14 @@ def main():
         add_extra=lambda s: s.add_argument("--trial", action="store_true", help="a test run: not counted as a round"),
         say=True,
     )
-    if a.cmd in ("start", "run"):
-        return start(a) if a.cmd == "start" else run(a)
-    if a.cmd == "resume":
-        return resume(a)
-    if a.cmd == "stop":
-        return stop(a)
-    if a.cmd == "say":
-        return say_cmd(a)
-    list_runs(runs_dir(), a.all)
-    return 0
+    return dispatch(a, start, run, resume, stop, say_cmd, runs_dir)
+
+
+def dispatch(a, start, run, resume, stop, say, runs_dir):
+    if a.cmd == "list":
+        list_runs(runs_dir(), a.all)
+        return 0
+    return {"start": start, "run": run, "resume": resume, "stop": stop, "say": say}[a.cmd](a)
 
 
 if __name__ == "__main__":

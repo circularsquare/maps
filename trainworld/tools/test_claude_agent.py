@@ -6,6 +6,7 @@ Run from the maps root:
 import argparse
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -316,7 +317,7 @@ class ResumeTests(unittest.TestCase):
         listed = None if procs is None else list(procs)
         with mock.patch.object(gemini_agent, "spawn_detached") as spawn, \
                 mock.patch.object(claude_agent.handoff, "process_lines", return_value=listed), \
-                mock.patch.object(claude_agent.win_pin, "pin_self"), redirect_stdout(self.out):
+                mock.patch.object(gemini_agent.win_pin, "pin_self"), redirect_stdout(self.out):
             return claude_agent.resume(a), spawn
 
     def test_released_resume_needs_room_or_approval(self):
@@ -424,13 +425,13 @@ class ResumeTests(unittest.TestCase):
         row = {"name": "fix-a", "started": datetime.fromtimestamp(run_history.latest_start(again)).astimezone().isoformat()}
         self.assertEqual(run_history.run_folder(str(self.root), row), self.dir.name)
 
-    def run_worker(self, execute):
+    def run_worker(self, execute, expected_rc=0):
         a = argparse.Namespace(name="fix-a", brief="b.md", task="T-1", tree="fix-a", new_tree=False, model="sonnet",
                                account=2, effort="", game=None, timeout=30, dry_run=False, run_dir=str(self.dir),
                                resume=True, note="Continue", pool="main")
         self.save(self.state)
         with (
-            mock.patch.object(claude_agent.win_pin, "pin_self"),
+            mock.patch.object(gemini_agent.win_pin, "pin_self"),
             mock.patch.object(claude_agent.claude_audit, "find_claude", return_value="claude"),
             mock.patch.object(claude_agent.claude_audit, "clean_env", return_value={}),
             mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)),
@@ -439,11 +440,32 @@ class ResumeTests(unittest.TestCase):
             mock.patch.object(claude_agent, "run_until", side_effect=execute),
             mock.patch.object(gemini_agent, "report_held", return_value=None),
             mock.patch.object(gemini_agent, "close_game"),
-            mock.patch.object(gemini_agent, "release_cores"),
+            mock.patch.object(gemini_agent, "release_cores") as release,
             mock.patch.object(gemini_agent, "sh", return_value=(0, "")),
         ):
-            self.assertEqual(claude_agent.run(a), 0)
+            self.assertEqual(claude_agent.run(a), expected_rc)
+        release.assert_called_once_with(a.tree, mock.ANY)
         return (self.dir / "report.md").read_text(encoding="utf-8")
+
+    def test_dead_worker_reports_failure_in_same_session(self):
+        def execute(cmd, prompt, tree, env, run, until, tick):
+            (run / "claude.json").touch()
+            (run / "claude-stderr.txt").touch()
+            return -9, False
+
+        report = self.run_worker(execute, expected_rc=1)
+        state = wm.load_json(self.dir / "state.json", {})
+        self.assertEqual(set(state), set(self.state) |
+                         {"pid", "born", "resumed", "idle_s", "continued", "hook", "cost_usd", "num_turns"})
+        self.assertEqual(state["status"], "failed")
+        self.assertEqual(state["pid"], os.getpid())
+        self.assertEqual(state["account"], 1)
+        self.assertEqual(state["effort"], "medium")
+        self.assertEqual(state["session_id"], "sid-1")
+        self.assertIn("Claude exited -9", report)
+        rec, = gemini_agent.reports.Box(str(self.root)).all()
+        self.assertEqual(rec["id"], state["report"])
+        self.assertEqual(rec["agent_id"], "claude-fix-a-sid-1")
 
     def test_answer_and_late_message_reach_the_session_once(self):
         import inbox
@@ -535,7 +557,7 @@ class ResumeTests(unittest.TestCase):
         a = argparse.Namespace(name="fix-a", brief="b.md", task="T-1", tree="fix-a", new_tree=False, model="sonnet",
                                account=2, effort="", game=None, timeout=30, dry_run=False, run_dir=str(run_dir),
                                resume=False, note=None, pool=None)
-        with mock.patch.object(claude_agent.win_pin, "pin_self"), \
+        with mock.patch.object(gemini_agent.win_pin, "pin_self"), \
                 mock.patch.object(claude_agent.claude_audit, "find_claude", return_value="claude"), \
                 mock.patch.object(claude_agent.claude_audit, "clean_env", return_value={}), \
                 mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)), \
@@ -577,7 +599,7 @@ class ResumeTests(unittest.TestCase):
         a = argparse.Namespace(name="fix-a", brief="b.md", task="T-1", tree="fix-a", new_tree=False, model="sonnet",
                                account=2, effort="", game=None, timeout=30, dry_run=False, run_dir=str(run_dir),
                                resume=False, note=None, pool=None)
-        with mock.patch.object(claude_agent.win_pin, "pin_self"), \
+        with mock.patch.object(gemini_agent.win_pin, "pin_self"), \
                 mock.patch.object(claude_agent.claude_audit, "find_claude", return_value="claude"), \
                 mock.patch.object(claude_agent.claude_audit, "clean_env", return_value={}), \
                 mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)), \

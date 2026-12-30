@@ -1030,7 +1030,7 @@ class InterruptTests(unittest.TestCase):
         with open(self.run_dir / gemini_agent.MESSAGES, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps({"at": at, "text": text}) + "\n")
 
-    def run_with_fakes(self, work_fn, times_fn=None):
+    def run_with_fakes(self, work_fn, times_fn=None, *, resume=False):
         sessions = []
 
         class FakeRunSession:
@@ -1062,7 +1062,7 @@ class InterruptTests(unittest.TestCase):
 
         a = argparse.Namespace(name="w1", brief="b.md", task="T-1", tree="w1", new_tree=False,
                                model="gemini-4-neon-medium", effort="", game=None, timeout=30,
-                               trial=False, run_dir=str(self.run_dir), resume=False, note=None, pool=None)
+                               trial=False, run_dir=str(self.run_dir), resume=resume, note=None, pool=None)
         patches = [
             mock.patch.object(gemini_agent.win_pin, "pin_self"),
             mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)),
@@ -1073,7 +1073,6 @@ class InterruptTests(unittest.TestCase):
             mock.patch.object(gemini_agent.agy_session, "work", side_effect=work_fn),
             mock.patch.object(gemini_agent, "pump_spinning"),
             mock.patch.object(gemini_agent, "close_game"),
-            mock.patch.object(gemini_agent, "release_cores"),
             mock.patch.object(gemini_agent, "sh", return_value=(0, "")),
             mock.patch.object(gemini_agent, "release_from_board"),
             mock.patch.object(worker_messages, "ASK_ROUNDS", 0),
@@ -1082,11 +1081,45 @@ class InterruptTests(unittest.TestCase):
         if times_fn is not None:
             patches.append(mock.patch.object(gemini_agent.worker_clock, "times", side_effect=times_fn))
         from contextlib import ExitStack
-        with ExitStack() as stack:
+        with ExitStack() as stack, mock.patch.object(gemini_agent, "release_cores") as release:
             for p in patches:
                 stack.enter_context(p)
             gemini_agent.run(a)
+        release.assert_called_once_with(a.tree, mock.ANY)
         return sessions
+
+    @mock.patch.object(gemini_agent.brief, "closing_lines", return_value=[])
+    def test_resume_old_conversation(self, closing):
+        path = self.run_dir / "state.json"
+        old = dict(name="w1", tree="w1", task="T-1", status="stopped", conversation="old",
+                   changed=["old.py"], messages_delivered=1, trial=True, timeout=15, effort="high",
+                   questions=[{"n": 1, "sent_to": "main"}])
+        gemini_agent.save_json(path, old)
+        pending = {"n": 1, "text": "Which fruit?"}
+        gemini_agent.save_json(self.run_dir / question.QUESTION, pending)
+        self.append_msg("already read")
+        (self.run_dir / "steps.txt").write_text("previous", encoding="utf-8")
+
+        def work(sess, prompt, marker, deadline, **kwargs):
+            return {"response": "Complete.\nFate: done\n" + marker}, 0
+
+        sessions = self.run_with_fakes(work, resume=True)
+        self.assertEqual(sessions[0].conversation, "old")
+        state = gemini_agent.load_json(path, {})
+        self.assertEqual(set(state), (set(old) - {"messages_delivered", "questions"}) |
+                         {"pid", "born", "resumed", "idle_s", "continued", "ended", "report"})
+        self.assertFalse((self.run_dir / question.QUESTION).exists())
+        self.assertEqual(gemini_agent.load_json(self.run_dir / "question-1.json", {}), pending)
+        self.assertEqual(state["pid"], os.getpid())
+        self.assertEqual(state["effort"], "high")
+        self.assertEqual(state["status"], "done")
+        self.assertTrue(state["trial"])
+        self.assertEqual(state["changed"], ["old.py"])
+        self.assertEqual(state["timeout"], 30)
+        self.assertEqual(state["continued"][0]["after"], "stopped")
+        self.assertEqual(worker_messages.delivered(self.run_dir, state), 1)
+        self.assertEqual((self.run_dir / "steps-1.txt").read_text(encoding="utf-8"), "previous")
+        self.assertTrue((self.run_dir / "steps.txt").exists())
 
     def test_message_waits_for_idle_then_restarts_same_conversation(self):
         checks = []
