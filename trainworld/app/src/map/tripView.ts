@@ -33,7 +33,8 @@ import { placeAt, zoneAt } from "../game/zones";
 import { demandPending } from "../ui/Spinner";
 import { heldLegs } from "./cellLegs";
 import { addFinder } from "./demandHover";
-import { toLngLat, toLocal, unitPerPxAt } from "./geo";
+import { anchor, eastStep, localToMerc, toLngLat, toLocal, unitPerPxAt } from "./geo";
+import { worldStep } from "../game/frame";
 import { fitSparse } from "./gl";
 import type { NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
@@ -75,7 +76,7 @@ function snapToDemandCell(pt: [number, number], lng: number, lat: number, scale:
   let near = -1, nearD2 = (CELL_HIT_M * scale) ** 2;
   let best = -1, bestD2 = (SNAP_RADIUS_M * scale) ** 2;
   for (let c = 0; c < L.legs.length; c++) {
-    const d2 = (L.xy[2 * c] - px) ** 2 + (L.xy[2 * c + 1] - py) ** 2;
+    const d2 = worldStep(L.xy[2 * c] - px) ** 2 + (L.xy[2 * c + 1] - py) ** 2;
     if (d2 < nearD2) (nearD2 = d2), (near = c);
     if (L.legs[c] > 0 && d2 < bestD2) (bestD2 = d2), (best = c);
   }
@@ -122,6 +123,15 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     const s = map.project(toLngLat(p[0], p[1]));
     return [s.x, s.y] as [number, number];
   };
+  const screenPath = (points: [number, number][]) => {
+    if (overlay.cam?.over == null) return points.map(screenLocal);
+    const project = overlay.mercRunToScreen();
+    return points.map(([x, y]) => {
+      const p = localToMerc(x, y);
+      project(p[0], p[1], p);
+      return p;
+    });
+  };
 
   const font = `600 12px ${getComputedStyle(map.getContainer()).fontFamily || "sans-serif"}`;
   /** T-1902: the main route's named stations, right of their dots on a halo of the land; a name
@@ -165,7 +175,7 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     ctx.lineJoin = "round";
     const shades = shadeColours();
     for (const p of drawn?.parts ?? []) {
-      const pts = p.pts.map(screenLocal);
+      const pts = screenPath(p.pts);
       if (pts.length < 2) continue;
       ctx.globalAlpha = p.alpha;
       const path = () => {
@@ -197,7 +207,7 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     }
     ctx.globalAlpha = 1;
     if (straight && marks.to) {
-      const [ax, ay] = screen(marks.from), [bx, by] = screen(marks.to);
+      const [[ax, ay], [bx, by]] = screenPath([packLocal(marks.from), packLocal(marks.to)]);
       ctx.setLineDash([0.1, 7]);
       for (const [colour, width] of [[shades.casing, 6], [shades.mapInk, 3.5]] as const) {
         ctx.beginPath();
@@ -341,10 +351,9 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     const [lx, ly] = toLocal(p.lng, p.lat);
     const z = map.getZoom();
     const tol = HIT_PX * unitPerPxAt(z);
-    const loc = (p: [number, number]) => { const [lng, lat] = packToLngLat(p[0], p[1]); return toLocal(lng, lat); };
     for (const [p, tip, at, st] of [[marks.to, "tripView.endsWhere", "tripView.endsAt", marks.toStation], [marks.from, "tripView.startsWhere", "tripView.startsAt", marks.fromStation]] as const) {
       if (!p) continue;
-      const [x, y] = loc(p);
+      const [x, y] = packLocal(p);
       const name = stationName(st);
       if (Math.hypot(x - lx, y - ly) <= tol * 1.5) return [name ? tr(at, { name: escapeHtml(name) }) : tr(tip)];
     }
@@ -358,7 +367,7 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
       const pts = parts[i].pts;
       for (let k = 1; k < pts.length; k++) if (segDist(lx, ly, pts[k - 1], pts[k]) <= tol) return parts[i].tip;
     }
-    if (straight && marks.to && segDist(lx, ly, loc(marks.from), loc(marks.to)) <= tol) return straight;
+    if (straight && marks.to && segDist(lx, ly, packLocal(marks.from), packLocal(marks.to)) <= tol) return straight;
     return null;
   });
 
@@ -556,7 +565,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
   const cellAt = (pt: [number, number]) => {
     let best = -1, bestD = 600 * 600;
     for (let c = 0; c < cells.n; c++) {
-      const d = (cells.xy[2 * c] - pt[0]) ** 2 + (cells.xy[2 * c + 1] - pt[1]) ** 2;
+      const d = worldStep(cells.xy[2 * c] - pt[0]) ** 2 + (cells.xy[2 * c + 1] - pt[1]) ** 2;
       if (d <= bestD) (bestD = d), (best = c);
     }
     return best;
@@ -568,7 +577,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
     if (id) return cityById(id).place;
     let best = -1, bestD = FAR_PLACE_M;
     for (const c of CITIES) {
-      const p = lngLatToPack(c.center[0], c.center[1]), d = Math.hypot(p.x - pt[0], p.y - pt[1]);
+      const p = lngLatToPack(c.center[0], c.center[1]), d = Math.hypot(worldStep(p.x - pt[0]), p.y - pt[1]);
       if (d <= bestD) (bestD = d), (best = c.place);
     }
     return best;
@@ -599,7 +608,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
   const selected = long ? ic.byPurpose?.get(long) : ic;
   if (!selected) return places();
   const flowsOf = end === "home" ? selected.starts : selected.ends;
-  const dist = (p: { x: number; y: number }) => Math.hypot(p.x - other[0], p.y - other[1]);
+  const dist = (p: { x: number; y: number }) => Math.hypot(worldStep(p.x - other[0]), p.y - other[1]);
   const theirs = pair[a >= 0 ? 1 : 0];
   const matches = (z: { all: number; place: number }) => z.all > 0 && z.place === theirs;
   const zone = flowsOf.zones.filter(matches).sort((p, q) => dist(p) - dist(q))[0];
@@ -608,7 +617,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
 }
 
 function segDist(x: number, y: number, a: [number, number], b: [number, number]): number {
-  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const step = b[0] - a[0], dx = anchor().round ? eastStep(step) : step, dy = b[1] - a[1];
   const l2 = dx * dx + dy * dy;
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
   return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);

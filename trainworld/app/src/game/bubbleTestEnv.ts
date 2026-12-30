@@ -1,6 +1,6 @@
 (globalThis as { location?: unknown }).location ??= { search: "", hash: "", href: "http://localhost/" };
 (globalThis as { localStorage?: unknown }).localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {}, createElement: () => ({ style: {} }) };
+(globalThis as { document?: unknown }).document ??= { baseURI: "http://localhost/", documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {}, createElement: () => ({ style: {} }) };
 (globalThis as { window?: unknown }).window ??= { location, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 // a second takes 5 ms here

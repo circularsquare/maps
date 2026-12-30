@@ -295,10 +295,11 @@ export class BusStopMarkers {
   private routeAt(px: number, py: number): [number, number] | null {
     const m = this.merc, p = this.scratch;
     let best = ROUTE_SLOP_PX * ROUTE_SLOP_PX, at: [number, number] | null = null;
-    this.overlay.mercToScreen(m[0], m[1], p);
+    const project = this.overlay.mercRunToScreen();
+    project(m[0], m[1], p);
     let [ax, ay] = p;
     for (let i = 1; i < m.length >> 1; i++) {
-      this.overlay.mercToScreen(m[2 * i], m[2 * i + 1], p);
+      project(m[2 * i], m[2 * i + 1], p);
       const [bx, by] = p;
       const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
       const k = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;

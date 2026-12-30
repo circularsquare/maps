@@ -11,6 +11,8 @@ import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, getWorldFrame, widenBox, zoneBox, type CityId } from "../game/cities";
 import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
 import { cellModes, cityCells, demandAskTurn, demandView, type DemandView } from "../game/demand";
+import { boxHolds } from "../game/frame";
+import { viewBox } from "./geo";
 import { count } from "../game/format";
 import { language, t, tNumber } from "../i18n";
 import type { DemandDay } from "../game/days";
@@ -206,12 +208,11 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     const w = overlay.cssW, h = overlay.cssH;
     let k = 0;
     if (display.peek().attractionsAndAirports && all.n && z >= minZoom() && !cityOverview.peek() && w > 0 && h > 0) {
-      const b = map.getBounds();
-      const w0 = b.getWest(), e0 = b.getEast(), s0 = b.getSouth(), n0 = b.getNorth();
+      const view = viewBox(map);
       const { n: total, lng, lat } = all;
       for (let i = 0; i < total; i++) {
         const alng = lng[i], alat = lat[i];
-        if (alng < w0 || alng > e0 || alat < s0 || alat > n0) continue;
+        if (!boxHolds(view, alng, alat)) continue;
         if (z < showsFrom(i)) continue;
         const { x, y } = map.project([alng, alat]);
         if (x < -SIZE || y < -SIZE || x > w + SIZE || y > h + SIZE || hiddenOnGlobe(alng, alat)) continue;

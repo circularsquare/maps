@@ -7,7 +7,7 @@
 import { signal } from "@preact/signals";
 import { registry as registryJson } from "./registryData";
 import { oneNear } from "./oneNear";
-import { M_PER_DEG, makeFrame, type Frame, type FrameSpec } from "./frame";
+import { lonsMeet, M_PER_DEG, makeFrame, type Frame, type FrameSpec } from "./frame";
 import { wasNamed, zoneAliases, zoneName } from "./zoneNames";
 import { carUsdPerKm, fareWeight, incomeGroups } from "./income";
 import { attractionsLoaded } from "./attractions";
@@ -186,15 +186,15 @@ const centreGrid = () => {
   }), off });
 };
 
-/** The cells a box [w, s, e, n] in degrees covers; null for one the grid cannot hold (crossing the
- * antimeridian, or not a number). */
+/** The cells a box [w, s, e, n] in degrees covers, on over 180; null for one the grid cannot hold (its west past its
+ * east, or not a number). */
 function boxCells(w: number, s: number, e: number, n: number): number[] | null {
   if (!(w <= e && s <= n)) return null;
   // clamped, not cut, so two boxes that meet off the grid still share its edge cells
-  const cx = (v: number) => Math.min(GRID_W - 1, Math.max(0, Math.floor(v) + 180)), cy = (v: number) => Math.min(GRID_H - 1, Math.max(0, Math.floor(v) + 90));
-  const x0 = cx(w), x1 = cx(e), y0 = cy(s), y1 = cy(n);
+  const cy = (v: number) => Math.min(GRID_H - 1, Math.max(0, Math.floor(v) + 90));
+  const x0 = Math.floor(w) + 180, x1 = Math.min(Math.floor(e) + 180, x0 + GRID_W - 1), y0 = cy(s), y1 = cy(n);
   const out: number[] = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push(y * GRID_W + x);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push(y * GRID_W + ((x % GRID_W) + GRID_W) % GRID_W);
   return out;
 }
 let boxes: { grid: Grid; always: number[] } | null = null;
@@ -326,7 +326,7 @@ function widenedBy(marginM: number): Widened {
 }
 
 function meetsZone(box: Float64Array, i: number, w: number, s: number, e: number, n: number): boolean {
-  return w <= box[4 * i + 2] && e >= box[4 * i] && s <= box[4 * i + 3] && n >= box[4 * i + 1];
+  return s <= box[4 * i + 3] && n >= box[4 * i + 1] && lonsMeet(w, e, box[4 * i], box[4 * i + 2]);
 }
 
 /** The zones whose boxes, widened by `marginM` metres, meet the box [w, s, e, n] in degrees, in

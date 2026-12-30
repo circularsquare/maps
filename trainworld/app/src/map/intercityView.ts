@@ -224,10 +224,11 @@ function flatBox(map: MlMap, W: number, H: number, m: Marks, k: number): [number
   let rMax = 0;
   for (let i = 0; i < m.discs.length / DISC; i++) rMax = Math.max(rMax, m.discs[i * DISC + 2]);
   const pad = rMax * k + LABEL_OFFSET;
-  const nw = map.unproject([-pad, -pad]), se = map.unproject([W + pad, H + pad]);
+  const north = map.unproject([0, -pad]).lat, south = map.unproject([0, H + pad]).lat;
+  const mid = map.getCenter().lng, half = ((W / 2 + pad) * 360) / (512 * 2 ** map.getZoom()), west = mid - half, east = mid + half;
   // a view that wraps past the antimeridian, or out of the poles, is left to the full pass
-  if (nw.lng < -180 || se.lng > 180 || !(se.lat > -85) || !(nw.lat < 85)) return null;
-  return [nw.lng, se.lat, se.lng, nw.lat];
+  if (west < -180 || east > 180 || !(south > -85) || !(north < 85)) return null;
+  return [west, south, east, north];
 }
 
 export function startIntercityView(view: DemandOverlay, map: MlMap) {

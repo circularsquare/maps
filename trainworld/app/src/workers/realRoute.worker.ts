@@ -20,7 +20,7 @@
 
 import init, { TrackApi } from "../wasm/track/sim";
 import { NEW_GAME_FRAME } from "../game/cities";
-import { EARTH_R } from "../game/frame";
+import { boxesMeet, EARTH_R, lonsMeet, metresToBox } from "../game/frame";
 import { inRing, ringBox } from "../game/rings";
 import { realGraph, type RealGraph } from "../game/realGraph";
 import { keepUnlessRejected, patientFetch } from "./patientFetch";
@@ -555,7 +555,7 @@ function reachIn(on: Uint8Array, box: [number, number, number, number], step: nu
   const [w, s, e, n] = box, xy: number[] = [], off: number[] = [0], cls: number[] = [];
   const b = net.box;
   for (let c = 0; c < on.length; c++) {
-    if (!on[c] || b[c * 4] > e || b[c * 4 + 2] < w || b[c * 4 + 1] > n || b[c * 4 + 3] < s) continue;
+    if (!on[c] || b[c * 4 + 1] > n || b[c * 4 + 3] < s || !lonsMeet(b[c * 4], b[c * 4 + 2], w, e)) continue;
     if (b[c * 4 + 2] - b[c * 4] < step && b[c * 4 + 3] - b[c * 4 + 1] < step) continue;
     const g = net.graph[net.cg[c]], l = net.cl[c], v0 = g.off[l], v1 = g.off[l + 1];
     let lx = g.lon[v0], ly = g.lat[v0];
@@ -680,10 +680,10 @@ async function handle(m: ToRouter) {
     if (extraOn) await builtRegions(), await Promise.all([...tried].map(([cc, p]) => p.then((ok) => ok && extraRegions.has(cc) ? loadExtra(cc) : undefined, () => undefined)));
   } else if (m.kind === "view") {
     const all = await regionOutlines();
-    const cx = (m.w + m.e) / 2, cy = (m.s + m.n) / 2;
+    const view = [m.w, m.s, m.e, m.n] as const, cx = (m.w + m.e) / 2, cy = (m.s + m.n) / 2;
     const near = all
-      .filter((o) => o.boxes.some((b) => b[0] <= m.e && b[2] >= m.w && b[1] <= m.n && b[3] >= m.s))
-      .map((o) => ({ cc: o.cc, d: Math.min(...o.boxes.map((b) => Math.hypot(Math.max(0, b[0] - cx, cx - b[2]), Math.max(0, b[1] - cy, cy - b[3])))) }))
+      .filter((o) => o.boxes.some((b) => boxesMeet(b, view)))
+      .map((o) => ({ cc: o.cc, d: Math.min(...o.boxes.map((b) => metresToBox(b, cx, cy))) }))
       .sort((p, q) => p.d - q.d)
       .slice(0, 3);
     // in the background: a route asked meanwhile is not held up behind it
@@ -693,10 +693,9 @@ async function handle(m: ToRouter) {
     if (!m.a) return void (reached = null);
     const t0 = performance.now();
     const a = m.a, key = `${a[0]},${a[1]},${m.ra},${m.mode},${extraOn}`;
-    const [w, s, e, n] = m.box;
     const here = await regionsAt(a[0], a[1], 0);
     const all = await regionOutlines();
-    const inView = all.filter((o) => !here.includes(o.cc) && o.boxes.some((b) => b[0] <= e && b[2] >= w && b[1] <= n && b[3] >= s)).slice(0, 4).map((o) => o.cc);
+    const inView = all.filter((o) => !here.includes(o.cc) && o.boxes.some((b) => boxesMeet(b, m.box))).slice(0, 4).map((o) => o.cc);
     await Promise.all([...here, ...inView].map(loadRegion));
     if (m.seq !== latestReach) return;
     if (reached?.key !== key || reached.C !== net.C) reached = { key, C: net.C, ...reachFrom(a[0], a[1], m.ra, followFor(m.mode, extraOn)) };
