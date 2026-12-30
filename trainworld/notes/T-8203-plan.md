@@ -164,7 +164,7 @@ notes/T-8203-check.md has file and line for each point.
 6. `HopTable::prepare_with`: a line that isn't live has no `line_pick`; take the view's pick then. The two `LineView`s that only serve `waits_on` pass Train.
 7. Proof: build the tree's WASM first (`agent_cargo.py wasm`), then `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `--saves big`. Pass: the same work and no changed line in every step, as the tool judges it. Instruction counts may differ by the size of the extra field. `test --full` is the landing's.
 
-## Production files
+## Files of 1a (landed, 1e9de382c)
 - `trainworld/sim/src/track/net/aims.rs#order_floor`
 - `trainworld/sim/src/track/net/cycle.rs#*`
 - `trainworld/sim/src/track/net/edit.rs#*`
@@ -184,7 +184,7 @@ notes/T-8203-check.md has file and line for each point.
 - `trainworld/sim/src/track/world/load.rs#*`
 - `trainworld/sim/src/track/world/impact.rs#*`
 
-## Files of 1b
+## Production files
 - `trainworld/sim/src/track/net.rs#LineData`
 - `trainworld/sim/src/track/params.rs#TrainType`
 - `trainworld/sim/src/track/params.rs#NEW_LINE_CARS`

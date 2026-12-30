@@ -163,7 +163,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8203 [P2] {L:other-modes} {waits:1a cleared, in the next sim round; 1b waits for Anita's answer on tram stops} Each line stores its own mode
+- T-8203 [P2] {L:other-modes} Each line stores its own mode
   - Context: 1b and later: lines store tram; waits for Anita's answer.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8204 [P3] {L:other-modes} Drawing and sound read each line's stored mode
@@ -378,7 +378,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8420 [P3] {L:track-rework} {after:T-8419} {waits:cloud builder A, once its two mends of T-8419 are in} Platforms clicked singly get what picking them together gives
   - Context: Plan: notes/T-8420-plan.md, checked. From T-8379's and T-8419's counts: in 14 of 24 click orders of scene 24 a platform is refused because an earlier crossover is in the way, and scenes 16, 17 and 19 keep one too many
   - Goal: The order platforms are clicked in costs a line no platform and no extra unbuilt crossover
-- T-8418 [P2] {L:edit-speed} {waits:T-8370 on master; Anita said yes to the one hour limit (a-2026-12-30-12)} Making a long line's track one way takes seconds
+- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
@@ -396,7 +396,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8443 [P3] {L:track-rework} {after:T-8370} Direction view shows where trains run back along a track (taking, 2026-12-30, agent t8443)
   - Context: Hers 12-30, after R121: make the track trains leave on really two way, or mark it differently in the Direction view. The track lead picked marking: two thirds of lines do this, and two way would change directions, platforms and other lines. notes/T-8443-plan.md.
   - Goal: In the Direction view every stretch where trains run against its direction has arrows both ways, in that track's own color
-- T-8439 [P1] {L:loading} The first loading screen is just the big logo (taking, 2026-12-30, agent t8439)
+- T-8439 [P1] {L:loading} The first loading screen is just the big logo
   - Context: Anita 12-30, of the card on opening the page: 'i dont like it. … could we switch to just showing this big trainsworld logo? also it should look white so that the big logo doesn't stand out weirdly against the light background.' Only the screen before the main menu; the map's own loading card stays.
   - Goal: Opening the page shows only the big trains world! logo on a white page until the main menu
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -411,7 +411,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors
+- T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors (taking, 2026-12-30, agent t8447)
   - Context: Anita 12-30, with a picture of the mode buttons: cable car sound 'like 35% as loud', bus 'like 60%'; monorail 'a little lighter', it 'feels quite similar to rubber tyred', and 'shifted down like a px'; 'maglev can be a tad redder'. Her full words in the plan.
   - Goal: Bus arrivals play at 60% and cable cars at 35% of today; monorail reads apart from rubber-tired and sits 1 px lower; maglev is a little redder
 
