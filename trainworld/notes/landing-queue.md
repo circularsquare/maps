@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 15:53)
+# Trees waiting to land (landing agent, 12-30 15:59)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,7 +16,7 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Running since 15:50: the full Rust run on tree stack117 (t8466 + t8461 + t8452 + t8417 on 7e4d02a28) and the held saves on t8466's WASM. If a test is red there, t8466 goes alone. Last in: t8469 (ba03f0a5b, 15:18); before it t8464 (39af6f79f), t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed). **It crashes on opening the held Korea save**, see T-8466 below.
+Running since 15:50: the full Rust run on tree stack117 (t8466 + t8461 + t8452 + t8417 on 7e4d02a28) and the held saves on t8466's WASM. If a test is red there, t8466 goes alone. Last in: t8478 (80f770f32, the Modes window; Anita: "new modes looks good!"); t8469 (ba03f0a5b, 15:18); before it t8464 (39af6f79f), t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed). **It crashes on opening the held Korea save**, see T-8466 below.
 World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothing touches `pipeline/*.py` outside `real*.py`, nor realauto.json, without its word.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
@@ -41,14 +41,13 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
    - **t8468** (T-8468, flat track over water, r-81831edc, no changelog item): Opus said FIX 1, 2, 3 (artifacts/trainworld/review/t8468-T-8468-code-written-20261230153225103162-opus.md). Settled by the orchestrator and the track lead: only drawing goes to 90 m, the check on laid track stays at 125 m. Its Astra builder mends all three since 15:44, then full checks, edit-work typical and big, the Harlem picture.
 
 **App trees**
-- **t8478** (T-8478, the Modes window, r-fa360443, no changelog item): the orchestrator passed its pictures; Opus FIX 1 (units read by screen readers), with its Helium builder since 15:53. Then `finish` on its own at once.
-- **t8472** (T-8472, Taiwan's regions, r-cee1fbe8, item t8472-1): Opus review running since 15:48. Then its builder once: findings, Escape after All of Taiwan, the sandbox start in the game. It changes pipeline/realauto.json and realauto.py: **lands only after world data says China has ended.** en.json and the language files clash with t8478 and t8482.
+- **t8472** (T-8472, Taiwan's regions, r-cee1fbe8, item t8472-1): Opus FIX 1, 2, 3 (artifacts/trainworld/review/t8472-T-8472-final-20261230154843910205-opus.md). Its Astra builder is resumed at the next free slot (my waiter runs) with those, Escape, the sandbox start, and Anita's "should be zoomable. also should show the base map water / land under the regions". It changes pipeline/realauto.json and realauto.py: **lands only after world data says China has ended.** en.json and the language files clash with t8482.
 
 **Later than round B**
-- **t4248c** (T-4248 landing 2, ferries over 180 degrees, sim and app, r-24fe1614): Opus FIX 1, 2 (artifacts/trainworld/review, newest t4248c file: port order in game/northUp.ts; a boat over 180 drawn across the map in map/trainEval.ts, its shader and trainCull.ts). Not sent yet, needs a slot. Then full checks and one game run. Its level number is set at the landing, after 135 and 136. Lands with `--left`, landing 3 stays open.
+- **t4248c** (T-4248 landing 2, ferries over 180 degrees, sim and app, r-24fe1614): Opus FIX 1, 2 (artifacts/trainworld/review, newest t4248c file: port order in game/northUp.ts; a boat over 180 drawn across the map in map/trainEval.ts, its shader and trainCull.ts). Its Astra builder is resumed at the free slot after t8472's. Then full checks and one game run. Its level number is set at the landing, after 135 and 136. Lands with `--left`, landing 3 stays open.
 
 **Cloud branches, after both rounds** (merged with master 27a3f2ab7 and pushed; a finding that needs a builder goes to the orchestrator, the cloud session task_d7f31379 can take it):
-- **claude/t-8203-1b** (7df6bca1a, T-8203 landing 1b, state in its notes/T-8203-1b.md, level 136, so it compiles only after t7193m is on master): 1,828 Rust tests pass there with a stand-in for T-7193's level file. Opus against master: FIX 1, small, in wasm/rebuild.rs:770 (a line stays Tram after its tram track is rebuilt as train track, at a joined station; review/t8203b-T-8203-1b-opus.md), for its builder. Tree t8203b holds the branch. An old train line whose path runs on tram track loads as Tram: name each one in the count. Later here: the count in the held saves,
+- **claude/t-8203-1b** (ae09fe724 has Opus's fix, read here and good; not merged into tree t8203b yet; reviewed at 7df6bca1a, T-8203 landing 1b, state in its notes/T-8203-1b.md, level 136, so it compiles only after t7193m is on master): 1,828 Rust tests pass there with a stand-in for T-7193's level file. Opus against master: FIX 1, small, in wasm/rebuild.rs:770 (a line stays Tram after its tram track is rebuilt as train track, at a joined station; review/t8203b-T-8203-1b-opus.md), for its builder. Tree t8203b holds the branch. An old train line whose path runs on tram track loads as Tram: name each one in the count. Later here: the count in the held saves,
   held saves, edit-work, typecheck, app tests, a game run.
 - **claude/t-8438** (6a4b84761, T-8438, replaces T-8414): Opus looked at the mends: FIX 3, one line in wasm/gap.rs:990 (a refused stop on a stopped loop marks the old gap; review/t8438-T-8438-mend-opus.md), for its builder. Tree t8438 holds the branch.
   After t8418 the two meet in `route_faults`: keep from T-8438 `against`, the gap search over every hop and the one `one_way` answer after the loop; from T-8418 the budget wrapper, `missing_return`, `reach` before "can't turn back", `late` and reason 7; and
