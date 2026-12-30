@@ -188,7 +188,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:the cause at Krakow, an Opus agent looks for it} Where both stop, the slower line takes the passing track
+- T-7193 [P2] {L:passing-tracks} {waits:Krakow is right now; review, the track lead's lists, and Anita's yes to R117's words} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -413,7 +413,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8421 [P3] {L:map-look} {waits:cleared, in the next app round} A bus on a tram street shows in the schematic
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
-- T-8422 [P3] {L:track-rework} A waypoint's place is priced by the stops' own search
+- T-8422 [P3] {L:track-rework} {waits:its plan is being written} A waypoint's place is priced by the stops' own search
   - Context: Merge 2 in notes/T-6334-merges.md: price_vias and price_slots do one job twice; about 150 lines out, 40 in, and track rule R53 goes (goal Track 8). Players see nothing but how ties fall. Risk is speed: edit-work typical and big.
   - Goal: One search prices stops and waypoints, R53 is gone, and no edit does more work
 
