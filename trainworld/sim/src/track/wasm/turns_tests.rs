@@ -1031,31 +1031,28 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
     four_platforms_come_off_down_to_any_one(true);
 }
 
-/// Automatic crossovers off and three drawn Xs in the way: the click that would leave the platform no crossover fits for says
-/// there is no room, as pointing at it does, and the line stays as it was.
+/// Automatic crossovers off, another station just before E and no track past it: the click that would leave the platform no crossover fits for,
+/// lit as an old save can hold it, says there is no room, as pointing at it does, and the line stays as it was.
 fn a_platform_with_no_room_alone_says_so() {
     use crate::track::wasm::platforms::PlatReach;
-    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
-    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
-    let e = stations[1];
+    use crate::track::wasm::test_util::{api_rich, auto_off, scenes};
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 3260.0, &[(800.0, "W"), (3050.0, "Before"), (3200.0, "E")]);
+    let e = stations[2];
     assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
-    for (x, y) in [(3000.0, 0.0), (2880.0, 4.0), (2760.0, -4.0)] {
-        draw_xo(&mut a, x, y - 2.0, x + 80.0, y + 2.0);
-        draw_xo(&mut a, x, y + 2.0, x + 80.0, y - 2.0);
-    }
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[stations[0], e], 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
     auto_off(&mut a);
     let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
     let side = end(&a).side;
-    assert_eq!(a.platform_stop(l, e, side as u32, 0), 1);
-    assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
-    assert_eq!(a.platform_stop(l, e, side as u32, 2), 0, "{}", a.issues());
-    assert_eq!(end(&a).keys(), 0b1001);
-    assert_eq!(a.can_platform_stop(l, e, side, 3), PlatReach::NoRoom { from: e, to: e });
-    assert_eq!(a.platform_stop(l, e, side as u32, 3), 1);
+    let mut old = a.w.net.line_data(l).unwrap();
+    let last = old.circuit.runs()[0].len() - 1;
+    old.circuit.change_stop(0, last, |s| s.light(0b1010));
+    assert_eq!(a.run(Op::Line { id: l, data: Some(old) }), 0, "{}", a.issues());
+    assert_eq!(end(&a).keys(), 0b1010);
+    assert_eq!(a.can_platform_stop(l, e, side, 1), PlatReach::NoRoom { from: e, to: e });
+    assert_eq!(a.platform_stop(l, e, side as u32, 1), 1);
     assert!(a.issue_text().contains("NoRoomForCrossovers"), "{}", a.issues());
-    assert_eq!((end(&a).keys(), a.line_broken(l)), (0b1001, false));
+    assert_eq!((end(&a).keys(), a.line_broken(l)), (0b1010, false));
 }
 
 /// Automatic crossovers off and one drawn crossover near E: E's first platform alone needs a crossover at W too, and leaving
@@ -1065,7 +1062,7 @@ fn a_crossover_bought_at_the_other_end_stays() {
     let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 6000.0, &[(800.0, "W"), (5200.0, "E")]);
     let e = stations[1];
     assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
-    draw_xo(&mut a, 4735.0, -2.0, 4815.0, 2.0);
+    draw_xo(&mut a, 4900.0, -2.0, 4980.0, 2.0);
     auto_off(&mut a);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
@@ -1616,9 +1613,9 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     assert!(!wrong_way(net, arrive_w), "arrives at W on the platform track's own way; fwd={fwd:?} back={back:?} upper={upper} lower={lower}");
     assert!(wrong_way(net, leave_w) && net.line_slots(path_edge(leave_w), false).len() >= 2, "leaves W wrong-way on the double");
     assert_eq!(path_edge(fwd[1]), upper, "leaves W's double straight onto the two-way upper leg: {fwd:?}");
-    assert!(net.stubs_use_single(fwd.iter().copied().rev()), "stubs_use_single accepts the outbound arrival-flavour path");
-    assert!(net.stubs_use_single(back.iter().copied().rev()), "stubs_use_single accepts the return path");
-    assert!(net.stubs_use_single(back.iter().chain(fwd).copied().rev()), "stubs_use_single accepts the turn at W across back -> fwd");
+    assert!(net.ways_hold(fwd, [&[]; 2]), "ways_hold accepts the outbound arrival-flavour path");
+    assert!(net.ways_hold(&back, [&[]; 2]), "ways_hold accepts the return path");
+    assert!(net.ways_hold(&[&back[..], &fwd[..]].concat(), [&[]; 2]), "ways_hold accepts the turn at W across back -> fwd");
 
     // T-8107: the single joins the north track of a double alone, both tracks pointing at the station. The loose track
     // beside it doesn't take the turn away.
@@ -1836,7 +1833,7 @@ fn t7219_siding_on_merged_leg_keeps_merge_and_stem_ways() {
 
 /// A double along y = 0 with a joint at each of `xs`, its pieces `two_way` (by index) running both ways on both tracks,
 /// auto crossovers off.
-fn jointed_double(xs: &[f64], two_way: &[usize]) -> TrackApi {
+pub(crate) fn jointed_double(xs: &[f64], two_way: &[usize]) -> TrackApi {
     use crate::track::wasm::test_util::{at_node, auto_off, ends};
     let mut a = api();
     auto_off(&mut a);
@@ -2302,7 +2299,7 @@ fn t7443_a_track_end_is_a_turn_of_its_own() {
     ] {
         let k = legs.len() + 1;
         let path: Vec<_> = std::iter::once(arrival).chain(legs.iter().copied()).chain(legs.iter().rev().map(|&p| net.shunt_back(p).unwrap())).collect();
-        assert!(net.path_runs(&path));
+        assert!(net.path_runs(&path, &[vec![], vec![]]));
         assert_eq!(net.reversal(e, &[], &path, k), want, "{e} m, {legs:?}");
         assert_eq!(net.shunts(e, &[], &path) == [k], matches!(want, Reversal::Shunt { .. }));
         assert_eq!(net.shunt_short(e, &[], &path), (want == Reversal::ShortShunt).then_some(k));

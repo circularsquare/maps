@@ -1,6 +1,7 @@
 use super::*;
 use crate::track::net::{entry_part, path_dir, ShuntRule, StepCache, StepKind, StepRules};
 use crate::track::shunt::FarTurn;
+use crate::track::stubturn::Way;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
@@ -14,46 +15,47 @@ impl Network {
         for (seed, start) in starts.into_iter().enumerate() {
             if self.track_of(start).is_none() { continue; }
             let mut heap = BinaryHeap::new();
-            let mut shunt_best: HashMap<PathEntry, f64> = HashMap::new();
+            // (the fewest metres to the end of an entry, by how a train's run stands there and whether it just shunted)
+            let mut best: HashMap<(PathEntry, Way, bool), f64> = HashMap::new();
             // Blueprint branches end shorter windows of the same through path.
             for p in self.windows_ahead(start) {
                 let Some((a, b)) = self.path_window(p) else { continue };
                 if a <= bounds[0] && b >= bounds[1] {
                     let extra = if seed == 0 { b - bounds[1] } else { bounds[0] - a };
-                    heap.push(Reverse((extra.to_bits(), p, false)));
+                    // (how the train came here isn't known, and the other two ways may go nowhere these can't)
+                    for way in self.ways_on(p).filter(|way| matches!(way, Way::Own | Way::Over)) {
+                        heap.push(Reverse((extra.to_bits(), p, way, false)));
+                    }
                 }
             }
             // Nonnegative metres sort in the same order as their bits.
-            while let Some(Reverse((bits, p, from_shunt))) = heap.pop() {
+            while let Some(Reverse((bits, p, way, from_shunt))) = heap.pop() {
                 let metres = f64::from_bits(bits);
-                if from_shunt {
-                    if shunt_best.get(&p).is_some_and(|&b| metres > b) { continue; }
-                } else if let Some(d) = self.entry_d(p) {
-                    let best = dist[self.d_slot(d)][2 * seed + path_dir(p) as usize];
-                    if metres > best + self.entry_len(p) { continue; }
-                }
+                if best.get(&(p, way, from_shunt)).is_some_and(|&b| metres > b) { continue; }
                 let rules = StepRules {
                     may_turn: self.turn_point(p),
                     shunt: Some(ShuntRule { slot: 0, shunt_m, stops: &[] }),
                     from_shunt,
+                    stops: [&[]; 2],
+                    way,
                     far,
                     view: crate::track::net::View::AsBuilt.into(),
                 };
                 self.train_steps(cache.entry(p).or_default(), p, rules, |step| {
-                    if let StepKind::Shunt { metres: extra, .. } = step.kind {
-                        let next = metres + extra;
-                        let best = shunt_best.entry(step.q).or_insert(f64::INFINITY);
-                        if next < *best {
-                            *best = next;
-                            heap.push(Reverse((next.to_bits(), step.q, true)));
-                        }
-                        return;
-                    }
-                    let Some(d) = self.entry_d(step.q) else { return };
-                    let best = &mut dist[self.d_slot(d)][2 * seed + path_dir(step.q) as usize];
-                    if metres < *best {
-                        *best = metres;
-                        heap.push(Reverse(((metres + self.entry_len(step.q)).to_bits(), step.q, false)));
+                    // (it may not stop at a station it can't come through)
+                    if step.way == Way::Owes && self.at_station(step.q) { return; }
+                    let (next, shunts) = if let StepKind::Shunt { metres: extra, .. } = step.kind {
+                        (metres + extra, true)
+                    } else {
+                        let Some(d) = self.entry_d(step.q) else { return };
+                        let at = &mut dist[self.d_slot(d)][2 * seed + path_dir(step.q) as usize];
+                        *at = at.min(metres);
+                        (metres + self.entry_len(step.q), false)
+                    };
+                    let to = (step.q, step.way, shunts);
+                    if best.get(&to).is_none_or(|&b| next < b) {
+                        best.insert(to, next);
+                        heap.push(Reverse((next.to_bits(), step.q, step.way, shunts)));
                     }
                 });
             }

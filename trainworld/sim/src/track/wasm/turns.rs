@@ -1192,7 +1192,7 @@ impl TrackApi {
     /// found late can leave an earlier one unused, or do its work too (`beside_shared`): then only the others are laid, on the
     /// map as it was, and `lay` runs `again` on them. The spare stays where the line can't run without it, or only more than
     /// `XO_TIE_S` slower, or a platform would lose its way in or out: the first laying then goes back as it was.
-    pub(in crate::track::wasm) fn lay_used(&mut self, l: u32, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
+    pub(in crate::track::wasm) fn lay_used(&mut self, l: u32, built: bool, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
         let mark = laid.mark();
         if !lay(self, laid, false) {
             return false;
@@ -1211,7 +1211,7 @@ impl TrackApi {
         }
         let first = self.unlay_to(laid, mark);
         for used in tries {
-            if self.lay_specs(&used, laid)
+            if self.lay_specs(&used, built, laid)
                 && lay(self, laid, true)
                 && laid.singles.len() - mark[5] < first.singles.len()
                 && self.spares(l, &laid.singles[mark[5]..]).is_empty()
@@ -1234,7 +1234,7 @@ impl TrackApi {
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
         let (mut seed, mut res) = (seed, Ok(()));
-        self.lay_used(l, laid, |api, laid, again| {
+        self.lay_used(l, false, laid, |api, laid, again| {
             // (forced again: with its crossovers there already, a running line would keep its old way)
             let answer = api.lay_line(l, false, MidRun::Lay, refuse, again, view, laid, seed.take());
             if !again {
@@ -1254,14 +1254,17 @@ impl TrackApi {
         for (line, relay) in lines {
             let (mark, built, view) = (laid.mark(), relay.built, relay.view());
             if relay.running && self.runs_join(line) {
-                let mut known = seed_known(laid, None);
-                if !self.w.net.line_path(line).is_empty() {
-                    self.lit_turns(line, built, false, view, laid, &mut known);
-                }
-                if let Some(inp) = CycleInput::line(&self.w.net, line, laid.line_view(view)) {
-                    let _ = self.lay_input(&inp, built, MidRun::UntilClosed, false, laid, &mut known);
-                }
-                if !self.planned_cycle_ok(line) {
+                let closes = self.lay_used(line, built, laid, |api, laid, _| {
+                    let mut known = seed_known(laid, None);
+                    if !api.w.net.line_path(line).is_empty() {
+                        api.lit_turns(line, built, false, view, laid, &mut known);
+                    }
+                    if let Some(inp) = CycleInput::line(&api.w.net, line, laid.line_view(view)) {
+                        let _ = api.lay_input(&inp, built, MidRun::UntilClosed, false, laid, &mut known);
+                    }
+                    api.planned_cycle_ok(line)
+                });
+                if !closes {
                     self.unlay_to(laid, mark);
                 }
             } else {
@@ -1335,7 +1338,9 @@ impl TrackApi {
     }
 
     pub(in crate::track::wasm) fn stored_paths_run(&self, l: u32) -> bool {
-        self.stored_paths(l).into_iter().all(|path| self.w.net.path_runs(path))
+        let net = &self.w.net;
+        let own = crate::track::net::stop_nodes_of(net.line_runs(l), net.line_one_way[l as usize]);
+        self.stored_paths(l).into_iter().all(|path| net.path_runs(path, &own))
     }
 
     /// A closed join cannot make an invalid step inside either run traversable.

@@ -7,7 +7,10 @@
 //! including a one-way single, from X to the first station
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
-//! The walk stops at a separate hand-linked single or another single that can start a stub turn on that track.
+//! A single that joins the track on the way (a crossover or a branch) is passed straight ahead, and the walk past it
+//! ends `THROAT_MAX_M` from X too. So the steps of two turns can join into a run against the track's way from one crossover
+//! to another with no turn in it: the table holds steps, and which of them a train may run on from each other is the rule
+//! of `ways_along`. What is unbuilt never ends a walk, which only marks it.
 //! A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
@@ -85,6 +88,70 @@ impl StubTurns {
     fn passed(&self, m: (PathEntry, PathEntry)) -> impl Iterator<Item = Passed> + '_ {
         self.past[self.past.partition_point(|x| x.0 < m)..].iter().take_while(move |x| x.0 == m).map(|x| x.1)
     }
+}
+
+/// How a train's run stands since it last turned, came through a station or ran its own one-way track.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(in crate::track) enum Way {
+    /// Nothing that matters yet.
+    Own,
+    /// It came off a single, and may run against a track's way.
+    Over,
+    /// It came off a single and ran against a track's way: it may not leave by a single.
+    Crossed,
+    /// It ran against a track's way without coming off a single: it must leave by one.
+    Owes,
+}
+
+impl Way {
+    pub const ALL: [Way; 4] = [Way::Own, Way::Over, Way::Crossed, Way::Owes];
+
+    /// After a turn, a station or its own one-way track; None where the train may not.
+    pub fn clear(self) -> Option<Way> {
+        (self != Way::Owes).then_some(Way::Own)
+    }
+
+    /// On a single.
+    pub fn single(self) -> Option<Way> {
+        (self != Way::Crossed).then_some(Way::Over)
+    }
+
+    fn onto(self, ground: Ground) -> Option<Way> {
+        match ground {
+            Ground::Against => Some(if matches!(self, Way::Over | Way::Crossed) { Way::Crossed } else { Way::Owes }),
+            Ground::Single => self.single(),
+            Ground::BothWays => Some(self),
+            Ground::Own => self.clear(),
+        }
+    }
+}
+
+/// The nodes each run of a line stops at.
+pub(in crate::track) type Stops<'a> = [&'a [u32]; 2];
+
+/// What a track entry is to a train's run.
+#[derive(Clone, Copy)]
+enum Ground {
+    Against,
+    /// The one track in use there.
+    Single,
+    /// Both-ways track beside other track.
+    BothWays,
+    /// One-way track beside other track, its way.
+    Own,
+}
+
+/// A stub walk about to run entry `p`, `m` metres from X.
+struct StubLeg {
+    p: PathEntry,
+    m: f64,
+    out: Vec<PathEntry>,
+    /// It may go no further than the throat: it took a fork, passed a built single or a built track's end.
+    forked: bool,
+    /// The unbuilt stations it passed.
+    stations: Vec<Passed>,
+    /// The unbuilt singles it passed.
+    singles: Vec<Passed>,
 }
 
 /// A stub turn's W: the extra seconds its wrong-way legs past `THROAT_MAX_M` cost at `WRONG_WAY_V`, and R's node.
@@ -409,156 +476,196 @@ impl Network {
         }
     }
 
+    /// Whether entry `p` ends at a station that ends a stub walk along it: any built one, and for planned track a planned one.
+    pub(in crate::track) fn at_station(&self, p: PathEntry) -> bool {
+        let n = self.path_nodes(p).1;
+        self.platform_len(n) > 0 && (self.station_built(n) || !self.entry_built(p))
+    }
+
+    /// Whether a stub walk can turn at the end of entry `p`, and whether it goes on from there.
+    fn stub_end(&self, p: PathEntry) -> (bool, bool) {
+        let n = self.path_nodes(p).1;
+        // (an anchor's cut is always a station's; an unbuilt station still offers its own turn for planned lines
+        // while letting the walk continue past it so running lines keep their turn until Construct)
+        if self.platform_len(n) > 0 {
+            let stops = self.arrive_side(p).zip(self.key_track(p)).is_some_and(|(side, t)| self.stop_point(n, side, t).is_some());
+            if self.at_station(p) {
+                return (stops, false);
+            }
+            if !self.at_cut(p) && self.turn_end(n) {
+                return (true, false);
+            }
+            return (stops, true);
+        }
+        let end = self.turn_end(n);
+        (end, !end || self.port_count(n) != 1)
+    }
+
+    /// Where a stub walk goes on from the end of entry `p` on its track `slot`, never onto a single track that links to it:
+    /// each next entry with the singles it goes straight past there, and whether the track forks.
+    fn stub_on(&self, p: PathEntry, slot: usize) -> (Vec<(PathEntry, Vec<u32>)>, bool) {
+        let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
+        if self.at_cut(p) {
+            let next_part = if end == 0 { path_part(p) + 1 } else { path_part(p) - 1 };
+            return (vec![(with_part(entry(e, key, end), next_part), vec![])], false);
+        }
+        let n = self.path_nodes(p).1;
+        // (a node planned inside the piece: the walk back past a planned crossover starts there)
+        if self.blueprint_host(n).is_some_and(|h| h.0 == e) {
+            return (vec![(self.leaving_port(n, e << 1 | end, key), vec![])], false);
+        }
+        let ports = &self.ports_at(n);
+        let w = 1 - end;
+        let count = self.line_slots(e, false).len();
+        let Some(mine) = ports.find(e, w) else { return (vec![], false) };
+        let mut across = ports.ends().iter().enumerate().filter_map(|(j, &c)| {
+            let o = c >> 1;
+            (ports.side[j] != ports.side[mine] && self.line_slots(o, false).len() == count)
+                .then_some((o, (c & 1) as usize))
+        });
+        // A straight continuation can bypass the platform on a diverging leg.
+        let first = across.next();
+        let next = if across.next().is_some() {
+            None
+        } else {
+            self.track_step(e, w as usize, slot, Through::PastTurnout).or_else(|| {
+                let (o, which) = first?;
+                let dir_of = |q: u32, end: usize| {
+                    let s = self.port_s(n, q << 1 | end as u32);
+                    let (_, _, h) = super::geom::pos_at(self.edge_pieces(q), s);
+                    let h = if end == 0 { h } else { h + std::f64::consts::PI };
+                    (h.cos(), h.sin())
+                };
+                let (mx, my) = dir_of(e, w as usize);
+                let (qx, qy) = dir_of(o, which);
+                if qx * mx + qy * my < -0.95 {
+                    self.joint_slot(e, w as usize, o, which, slot).map(|s| (o, which, s))
+                } else {
+                    None
+                }
+            })
+        };
+        let fork = next.is_none();
+        let targets = next.map_or_else(|| self.tracks_into(e, w as usize, slot), |t| vec![t]);
+        let on = targets.into_iter().filter_map(|(o, which, s)| {
+            let c = o << 1 | which as u32;
+            let singles: Vec<u32> = super::pair_walk::single_links(self, n, [(e << 1 | w, slot), (c, s)]).collect();
+            (!singles.contains(&o)).then(|| (self.leaving_port(n, c, self.edge_recs[o as usize].recs()[s].key), singles))
+        });
+        (on.collect(), fork)
+    }
+
+    /// The walks from `start`, its first entry past X, to each place a train could turn, with what unbuilt each passed that
+    /// stands in its way now or once built.
     fn stub_walk(&self, start: PathEntry) -> Vec<(Vec<PathEntry>, Vec<Passed>)> {
+        const THROAT: f64 = super::throat::THROAT_MAX_M;
         let mut walks = vec![];
-        let mut pending = vec![(start, Vec::new(), 0.0, false, Vec::new())];
-        while let Some((p, mut out, distance, mut forked, mut passed)) = pending.pop() {
-            let (e, end, key) = (path_edge(p), path_dir(p), path_key(p));
-            let count = self.line_slots(e, false).len();
-            let Some(slot) = self.edge_recs[e as usize].slot_of(key) else { continue };
-            let slot = slot as usize;
-            if !self.stub_track(e, slot, count) || out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
+        let mut pending = vec![StubLeg { p: start, m: 0.0, out: vec![], forked: false, stations: vec![], singles: vec![] }];
+        while let Some(StubLeg { p, m, mut out, mut forked, mut stations, mut singles }) = pending.pop() {
+            let e = path_edge(p);
+            let Some(slot) = self.edge_recs[e as usize].slot_of(path_key(p)).map(|s| s as usize) else { continue };
+            if !self.stub_track(e, slot, self.line_slots(e, false).len()) || out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
                 continue;
             }
             // Forks share one price at X. Only a complete turn inside the throat has zero slow seconds.
-            let distance = distance + self.entry_len(p);
-            if forked && distance > super::throat::THROAT_MAX_M {
+            let m = m + self.entry_len(p);
+            if forked && m > THROAT {
                 continue;
             }
-            out.push(p);
             // T-8074: single track drawn on this piece doesn't cut it until it is built (T-7422), so what the walk passes
             // inside `p` is marked here; it goes on, for lines running already
             for q in self.windows_ahead(p).skip(1) {
-                let single = super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot)), |_| false);
-                passed.extend(single.map(Passed::Single));
+                singles.extend(super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot))).map(Passed::Single));
+            }
+            out.push(p);
+            let (turns, on) = self.stub_end(p);
+            if turns {
+                // (an unbuilt single ends the walk at `THROAT` once it is built)
+                let in_way = if m > THROAT { &singles[..] } else { &[] };
+                walks.push((out.clone(), [&stations[..], in_way].concat()));
+            }
+            if !on {
+                continue;
             }
             let n = self.path_nodes(p).1;
-            // (an anchor's cut is always a station's; an unbuilt station still offers its own turn for planned lines
-            // while letting the walk continue past it so running lines keep their turn until Construct)
             if self.platform_len(n) > 0 {
-                let stops = self.arrive_side(p).zip(self.key_track(p)).is_some_and(|(side, t)| self.stop_point(n, side, t).is_some());
-                if self.station_built(n) || !self.entry_built(p) {
-                    if stops {
-                        walks.push((out, passed));
-                    }
-                    continue;
-                }
-                if stops {
-                    walks.push((out.clone(), passed.clone()));
-                }
-                if self.at_cut(p) {
-                    let next_part = if end == 0 { path_part(p) + 1 } else { path_part(p) - 1 };
-                    passed.push(Passed::Station(n));
-                    pending.push((with_part(entry(e, key, end), next_part), out, distance, forked, passed));
-                    continue;
-                }
-                if self.turn_end(n) {
-                    if !stops {
-                        walks.push((out, passed));
-                    }
-                    continue;
-                }
-                passed.push(Passed::Station(n));
-            } else if self.turn_end(n) {
-                if self.port_count(n) == 1 {
-                    walks.push((out, passed));
-                    continue;
-                }
+                stations.push(Passed::Station(n));
+            } else if turns {
                 // (blueprint goes on past the end of built track, for planned lines. From built track only inside the
                 // throat, as at a fork, so running trains that turn here are not slowed by the longer walk.)
-                walks.push((out.clone(), passed.clone()));
                 forked |= self.entry_built(p);
             }
-            let ports = &self.ports_at(n);
-            let w = 1 - end;
-            let Some(mine) = ports.find(e, w) else { continue };
-            let mut across = ports.ends().iter().enumerate().filter_map(|(j, &c)| {
-                let o = c >> 1;
-                (ports.side[j] != ports.side[mine] && self.line_slots(o, false).len() == count)
-                    .then_some((o, (c & 1) as usize))
-            });
-            // A straight continuation can bypass the platform on a diverging leg.
-            let first = across.next();
-            let next = if across.next().is_some() {
-                None
-            } else {
-                self.track_step(e, w as usize, slot, Through::PastTurnout).or_else(|| {
-                    let (o, which) = first?;
-                    let dir_of = |q: u32, end: usize| {
-                        let s = self.port_s(n, q << 1 | end as u32);
-                        let (_, _, h) = super::geom::pos_at(self.edge_pieces(q), s);
-                        let h = if end == 0 { h } else { h + std::f64::consts::PI };
-                        (h.cos(), h.sin())
-                    };
-                    let (mx, my) = dir_of(e, w as usize);
-                    let (qx, qy) = dir_of(o, which);
-                    if qx * mx + qy * my < -0.95 {
-                        self.joint_slot(e, w as usize, o, which, slot).map(|s| (o, which, s))
-                    } else {
-                        None
-                    }
-                })
-            };
-            let mut push = |target, path, forked| {
-                let (o, which, s) = target;
-                let single = super::pair_walk::single_links(self, n, [(e << 1 | w, slot), (o << 1 | which as u32, s)], |_| false);
-                if single.is_none() || super::pair_walk::turn_step_clear_with(self, e, w, slot, target, true) {
-                    let next = self.leaving_port(n, o << 1 | which as u32, self.edge_recs[o as usize].recs()[s].key);
-                    pending.push((next, path, distance, forked, passed.iter().copied().chain(single.map(Passed::Single)).collect()));
-                }
-            };
-            if let Some(target) = next {
-                push(target, out, forked);
-            } else if distance <= super::throat::THROAT_MAX_M {
-                for target in self.tracks_into(e, w as usize, slot) {
-                    push(target, out.clone(), true);
-                }
+            let (next, fork) = self.stub_on(p, slot);
+            if fork && m > THROAT {
+                continue;
+            }
+            for (q, links) in next {
+                let (waits, built): (Vec<u32>, Vec<u32>) = links.into_iter().partition(|&x| self.edge_built[e as usize] && !self.edge_built[x as usize]);
+                let singles = singles.iter().copied().chain(waits.into_iter().map(Passed::Single)).collect();
+                pending.push(StubLeg { p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), stations: stations.clone(), singles });
             }
         }
         walks
     }
 
-    /// Two Ys can offer opposite halves of a stub turn on the same track. Between reversals a
-    /// wrong-way leg must actually reach the single, even if part of the walk runs both ways.
-    pub(crate) fn stubs_use_single(&self, reversed: impl Iterator<Item = PathEntry> + Clone) -> bool {
-        // Only a leg against its track's way can need the single.
-        if self.stubs.legs.is_empty() || reversed.clone().all(|p| self.track_of(p).is_some()) {
-            return true;
+    /// What entry `q` is to a train's run.
+    fn ground(&self, q: PathEntry) -> Ground {
+        let e = path_edge(q);
+        let mut slots = self.line_slots(e, false);
+        if self.track_of(q).is_none() {
+            Ground::Against
+        } else if slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(q)) {
+            Ground::Single
+        } else if self.track_of(flip(q)).is_some() {
+            Ground::BothWays
+        } else {
+            Ground::Own
         }
-        enum Walk { Normal, NeedsSingle, HasSingle }
-        let mut walk = Walk::Normal;
-        let mut next = None;
-        for p in reversed {
-            let e = path_edge(p);
-            let mut slots = self.line_slots(e, false);
-            let runs = self.track_of(p).is_some();
-            let single = runs && slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(p));
-            if let Some((q, next_single)) = next {
-                if self.stub_w(p, q).is_some() {
-                    if !runs && matches!(walk, Walk::NeedsSingle) {
-                        return false;
-                    }
-                    walk = if runs { Walk::Normal } else { Walk::HasSingle };
-                } else if single {
-                    if matches!(walk, Walk::NeedsSingle) && !self.stub_shunt_in_ok(p, q) {
-                        return false;
-                    }
-                    walk = Walk::Normal;
-                } else if next_single {
-                    walk = if self.stub_shunt_out_ok(p, q) { Walk::HasSingle } else { Walk::Normal };
-                } else if !matches!(walk, Walk::Normal) && self.turns_back(p, q) {
-                    if matches!(walk, Walk::NeedsSingle) {
-                        return false;
-                    }
-                    walk = Walk::Normal;
-                }
-            }
-            if matches!(walk, Walk::Normal) && !runs {
-                walk = Walk::NeedsSingle;
-            }
-            next = Some((p, single));
+    }
+
+    /// How the train's run stands once it goes onto entry `q`; None where it may not.
+    pub(in crate::track) fn way_onto(&self, way: Way, q: PathEntry) -> Option<Way> {
+        way.onto(self.ground(q))
+    }
+
+    /// `way_onto` for a train that just turned.
+    pub(in crate::track) fn way_turned(&self, q: PathEntry) -> Way {
+        self.way_onto(Way::Own, q).expect("free to run on any track")
+    }
+
+    /// The rule for running against a track's way: from where a train last turned, came through a station or ran its own
+    /// one-way track, up to where it next does, a stretch that runs against a track's way has a single at exactly one end.
+    /// For each way (as `Way::ALL`) the run of a train on entry `p` may stand, how it stands once it has run on over `path`;
+    /// None where that breaks the rule. `stops`: as `starts_anew`.
+    pub(in crate::track) fn ways_along(&self, p: PathEntry, path: impl IntoIterator<Item = PathEntry>, stops: Stops) -> [Option<Way>; Way::ALL.len()] {
+        let on = path.into_iter().fold((Way::ALL.map(Some), p), |(ways, p), q| {
+            let (anew, ground) = (self.turns_back(p, q) || self.starts_anew(p, stops), self.ground(q));
+            (ways.map(|way| if anew { way?.clear() } else { way }?.onto(ground)), q)
+        });
+        on.0
+    }
+
+    /// Every way the run of a train on entry `p` may stand.
+    pub(in crate::track) fn ways_on(&self, p: PathEntry) -> impl Iterator<Item = Way> {
+        let ground = self.ground(p);
+        Way::ALL.into_iter().filter(move |&way| way.onto(ground) == Some(way))
+    }
+
+    /// Whether trains of a line that makes `stops`, setting out from one on the first entry of `path`, may run it all by the rule
+    /// of `ways_along`.
+    pub(crate) fn ways_hold(&self, path: &[PathEntry], stops: Stops) -> bool {
+        let Some((&first, on)) = path.split_first() else { return true };
+        // Only a leg against its track's way can break it.
+        path.iter().all(|&p| self.track_of(p).is_some()) || {
+            let end = self.ways_along(first, on.iter().copied(), stops)[self.way_turned(first) as usize];
+            end.is_some_and(|way| way != Way::Owes || !self.starts_anew(path[path.len() - 1], stops))
         }
-        !matches!(walk, Walk::NeedsSingle)
+    }
+
+    /// Whether the run of a train arriving on `p` starts anew there: at a station, one only drawn on built track too where it
+    /// is among `stops`, the ones its line makes, since the line doesn't run before they are built.
+    pub(in crate::track) fn starts_anew(&self, p: PathEntry, stops: Stops) -> bool {
+        self.at_station(p) || stops.iter().any(|run| run.contains(&self.path_nodes(p).1))
     }
 
     /// The track path entry `p` runs on: its own (`track_of`), or where it is a stub turn's wrong-way leg, that leg's.
