@@ -357,7 +357,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved
+- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved (taking, 2026-12-30, agent t8417)
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
@@ -390,13 +390,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
   - Context: Seen 12-30 in the start menu on a phone: the line with lines and stations goes under the download button when a save's name or place takes more rows. Picture scratch/looks133/t-phone-list-bottom.png. Not checked whether 0.5 does it too.
   - Goal: On a phone every line of a save's card can be read beside its buttons
-- T-8454 [P1] {L:timetables} Exact schedule changes work or say why (taking, 2026-12-30, agent t8454)
+- T-8454 [P1] {L:timetables} Exact schedule changes work or say why
   - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
   - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
 - T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme
   - Context: Anita 12-30: 'yeah dark fine prob.' T-8439 made the first screen the big logo on white for everyone. The theme is known before the app loads only if index.html reads the stored setting (and the system's, for a new player) in its own small script. The logo's white train windows and outline have to work on dark.
   - Goal: With the dark theme on, opening the game never flashes white, and the logo stays where it is
-- T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
+- T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from (taking, 2026-12-30, agent t8458)
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
 
@@ -434,6 +434,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
   - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
   - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
+  - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint clicked in Edit stops had not come after 306 s and nothing on screen shows work. add_line_via tries about 100 places, each a search that finds no route. By reading, master too. Measured in T-8418.
+  - Goal: A waypoint on any line, running or stopped, is added in a few seconds, and the page shows that it is working meanwhile
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
