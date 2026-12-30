@@ -1,5 +1,7 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Call made mid-build, 12-30 16:55 (orchestrator, to t8473):** The track lead judged the failing check and reviewed your diff. Its text is at the top of notes/T-8473-plan-L1.md on master (commit 9dfc53cd5): follow it as written.  In short: your code's direction 1 is right; the new test's scene was wrong (Mid's station lays its passing loop at once, so the added track was a third one).  Change in the code: (1) loops.rs 480-495 `loop_tracks`: a new station's loop takes the near side, `default_way(2, slot, net.side_near(p))`. (2) `added_track_way` and `passing_sides`: a stored 0 is always read by the game's side; only the choice of a new track's side uses the near side. (3) `station_layout`, `may_stop`, `station_add_quote` and `station_add_ops`: one helper for all four.  Change in the new part of the test only: the three scenes the note gives, with its expected ways. No older expectation changes; if one fails, stop and ask.  Then finish landing 1's remaining checks from the plan and report done. The cores are full: one run at a time. fresh.mjs and act.mjs are run at the landing.
+
 **Answer to the failing check, 12-30 (track lead, to t8473).** The code's 1 is right and the test's scene is wrong. But the scene leads to a place
 the plan's table missed, and that one is a real fault: `loop_tracks` in `loops.rs`. "Run" = today on master's WASM, "read" = from the tree's code.
 
