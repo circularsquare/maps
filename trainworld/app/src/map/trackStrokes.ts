@@ -577,6 +577,7 @@ let shownNet: Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | undefined;
 let patchedNetOf: (() => Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | null | undefined) | undefined;
 export function putShownNet(n: Pick<NetworkBuffers, "edgePts" | "edgeDraw">) { shownNet = n; }
 export function setPatchedNetReader(fn: (() => Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | null | undefined) | undefined) { patchedNetOf = fn; }
+export const drawnNetworks = () => [shownNet, patchedNetOf?.()] as const;
 
 const plannedRails = new WeakMap<Float32Array, DrawnEdge>();
 /** The rails along `pts`, a piece's planned line, which no drawn network holds. */
