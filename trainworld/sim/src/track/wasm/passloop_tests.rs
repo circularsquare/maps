@@ -656,6 +656,7 @@ fn t7007_single_track_ends_turn_by_the_owner() {
     // the loop's other track.
     let mut b = reload(&a);
     crate::track::wasm::test_util::light_all_ends(&mut b);
+    b.w.settle_owed();
     assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 2);
     assert_eq!(runrows_tests::sent(&b, l).places[0].len(), 2);
     let alts = b.terminal_alt_ends(l);
@@ -969,7 +970,9 @@ fn t7403_locals_use_passing_tracks_built_later() {
             let raw = old.save();
             assert_eq!(routes(&load(&raw, LEVEL), local), inside, "rh={rh} {pin:?}: this level leaves it");
             let want = if pin == Pin::Auto { &out } else { &inside };
-            assert_eq!(&routes(&load(&raw, THROUGH_TRACK_LEVEL), local), want, "rh={rh} {pin:?}: an older save");
+            let loaded = load(&raw, THROUGH_TRACK_LEVEL);
+            assert_eq!(&routes(&loaded, local), want, "rh={rh} {pin:?}: an older save");
+            assert_eq!(loaded.mend.relaid.contains(&local), pin == Pin::Auto, "rh={rh} {pin:?}: noted as moved");
         }
 
         // An express already on the passing track: the local stays on the through track.

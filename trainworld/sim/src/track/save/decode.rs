@@ -73,6 +73,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.legacy_04 = level > super::OLD_STATION_WAYS && level <= super::LEGACY_04_LEVEL;
     net.station_ways_old = level <= super::OLD_STATION_WAYS;
     net.conns_old = level < super::STORED_JOINS_LEVEL;
+    net.ends_old = level < super::LIT_LEVEL;
     net.one_way_marks_old = level < super::ONE_WAY_MARKS_LEVEL;
     net.links_old = level < super::LINKED_ENDS_LEVEL;
     net.end_k_old = level < super::END_GAPS_LEVEL;
