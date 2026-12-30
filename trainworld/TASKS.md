@@ -377,7 +377,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
   - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
   - Goal: A click on the turn back sign always turns trains there
-- T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
+- T-8379 [P2] {L:track-rework} {after:T-8370} {waits:counted (notes/T-8379.md); the track lead decides on a solver} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
 - T-8401 [P3] {L:track-rework} {waits:counted, no false marks; Anita's yes to R58's new text} Track joins no train can use are marked at stations
@@ -528,7 +528,7 @@ Short fields; the full context is in each task's notes file.
 - T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
-- T-7248 [P4] {L:small-fixes} {waits:built, in review} The real network ghost follows the pointer while it moves
+- T-7248 [P4] {L:small-fixes} {waits:two mends from its review} The real network ghost follows the pointer while it moves (taking, 2026-12-30, agent t7248)
   - Context: Street and real-route ghosts no longer wait on calculating (T-6772, 12-18). Left: with Snap to real world network on, the ghost stands still until the pointer has rested 0.12 s, then jumps.
   - Goal: The ghost shows the newest route found while the pointer moves
 - T-8077 [P4] {L:small-fixes} {waits:T-3572 on master, same files; plan checked} Unused testing options leave the page address
