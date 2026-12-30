@@ -584,6 +584,7 @@ Web first, so it can be shared as a link.
 
 ### Workers
 
+- An edit or save calls off the blueprint and Construct prices together, and the panels keep the last prices until the worker answers again.
 - **Simulation and demand**: Rust compiled to WebAssembly in Web Workers: one clock worker (track
   model, lines, money, the boarding account, autosave) and a pool of demand workers. The crate
   builds two WASM modules, the clock worker's and the demand workers', so each downloads only its

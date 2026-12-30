@@ -580,8 +580,62 @@ fn t6362_station_over_built_and_planned_track() {
     }
 }
 
+fn cut_running_quote(build: impl Fn() -> TrackApi) {
+    let state = |a: &TrackApi| {
+        let n = &a.w.net;
+        let trips: Vec<_> = (0..n.line_count() as u32).map(|l| {
+            a.line_trips(l, 0.0, 7.0 * 86400.0).into_iter().map(f64::to_bits).collect::<Vec<_>>()
+        }).collect();
+        let weekend = (n.rest_solved, n.line_tph_rest.clone(), a.w.weekend_own());
+        (a.save(), n.line_tph.clone(), trips, weekend, a.phases(), a.w.svc.spans.clone(), a.cash(), a.fleet(), a.can_undo(), a.can_redo())
+    };
+    let undo = |a: &mut TrackApi| {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        a.settle_owed();
+        state(a)
+    };
+    let mut twin = build();
+    let before = state(&twin);
+    assert!(before.2.iter().all(|trips| !trips.is_empty()) && before.3.0);
+    let undone = undo(&mut twin);
+    assert!(undone.0 != before.0 && undone.1 == before.1);
+    let mut finished = build();
+    assert!(finished.blueprint_quote().len() > 1);
+    let kept = finished.save() == before.0;
+    for looks in 0.. {
+        let mut a = build();
+        a.begin_question();
+        let rows = crate::track::hover::with_looks(looks, || a.blueprint_quote());
+        let off = a.end_question();
+        let after = state(&a);
+        assert!(after.0 == before.0, "save changed after {looks} looks, completed quote kept save = {kept}");
+        assert!(after.2 == before.2, "timetables after {looks} looks");
+        assert!(after.3 == before.3, "weekend after {looks} looks");
+        assert!(after == before, "line or money changed after {looks} looks");
+        assert!(undo(&mut a) == undone, "undo after {looks} looks");
+        if !off {
+            assert!(kept && looks > 3 && rows.len() > 1);
+            break;
+        }
+        assert!(rows.is_empty());
+    }
+}
+
 #[test]
 fn blueprint_construct_run() {
+    cut_running_quote(|| {
+        let (mut a, mid, _, line) = super::reach_tests::t7329_scene_at(620.0, 700.0, 520.0);
+        a.set_auto_crossovers(true);
+        assert_eq!(a.set_line_weekend_share(line, 50), 0);
+        let bus = crate::track::wasm::test_util::planned_brt(&mut a);
+        let rates = a.w.net.line_tph[bus as usize];
+        assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!(a.w.net.line_tph[bus as usize], rates);
+        assert!(a.line_running(line) && !a.w.net.crossovers_in_way(mid).is_empty());
+        a
+    });
+
     let mut a = api();
     a.set_auto_crossovers(false);
     // A straight 3 km route, then a station at each end and one in the middle.
@@ -617,6 +671,19 @@ fn blueprint_construct_run() {
     a.set_cash(6000.0);
     let trains = a.line_train_cost(id);
     assert!(trains > 0.0);
+    let state = |a: &TrackApi| (a.save(), a.phases(), a.w.svc.spans.clone(), a.cash(), a.fleet(), a.can_undo(), a.can_redo());
+    let before = state(&a);
+    for looks in 0.. {
+        a.begin_question();
+        let rows = crate::track::hover::with_looks(looks, || a.blueprint_quote());
+        let off = a.end_question();
+        assert_eq!(state(&a), before, "blueprint after {looks} looks");
+        if !off {
+            assert!(looks > 0 && rows.len() > 1);
+            break;
+        }
+        assert!(rows.is_empty(), "a cancelled price ran the refusal path");
+    }
     let quote = a.blueprint_cost_items();
     let total: f64 = quote.chunks_exact(7).map(|r| r[6]).sum();
     assert!((total - (a.blueprint_cost() + trains)).abs() < 1e-8);

@@ -902,6 +902,31 @@ fn t7316_delete_five_row_line_exchanges_slot_tables() {
     assert_eq!(a.w.svc.shifts.get(y as usize), twin.w.svc.shifts.get(y_t as usize), "surviving line shifts must match twin");
     assert_eq!(a.w.svc.line_trips(&a.w.net, y as usize, now, now + 1e-3).len(), trips_before.len());
     assert_eq!(a.save(), twin.save(), "save must match whole-path twin");
+
+    // The station's inverse sees five slots, but by the time it is undone the deletion has retired two.
+    let mut a = api(false);
+    let (line, _) = rail(&mut a, 4, 2000.0);
+    let weekend = bus(&mut a, &[0.0, 5000.0, 1.0, 6000.0, 5000.0, 1.0]);
+    assert_eq!(a.construct_line(weekend), 0, "{}", a.issues());
+    let five = bus(&mut a, &[0.0, 10000.0, 1.0, 6000.0, 10000.0, 1.0]);
+    assert_eq!(a.set_line_periods(five, 5), 0);
+    assert_eq!(a.set_line_weekend_share(weekend, 50), 0);
+    let i = line as usize;
+    let extra = |a: &TrackApi| a.w.net.extra_of(a.w.net.line_tph[i]);
+    assert!(a.w.net.runs_own_weekend(weekend as usize) && !a.w.net.runs_own_weekend(i),
+        "weekday {:?}, weekend {:?}", a.w.net.line_tph, a.w.net.line_tph_rest);
+    assert_eq!(a.remove_line(five), 0, "{}", a.issues());
+    assert!(a.owes() && extra(&a).iter().all(|&rate| rate > 0.0));
+    let edge = crate::track::wasm::test_util::edge_at(&a, 1000.0);
+    assert_eq!(a.add_station(3, edge, 1000.0, 0.0, 120, "Infill".into()), 0, "{}", a.issues());
+    assert!(a.owes() && a.w.net.slot_worked(1) && a.w.net.slot_worked(2));
+    a.settle_owed();
+    assert_eq!(extra(&a), [0.0; 2]);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(!a.w.net.slot_worked(1) && !a.w.net.slot_worked(2));
+    assert_eq!(extra(&a), [0.0; 2], "undo must not revive unused rates");
+    assert!(!a.w.net.runs_own_weekend(i));
 }
 
 /// T-7578: the app holds riders, money and settings by line id, so a new line's is never a deleted line's.

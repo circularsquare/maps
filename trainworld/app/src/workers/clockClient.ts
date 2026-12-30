@@ -67,7 +67,7 @@ import { addTownOutline, clearTownOutlines } from "../map/townArea";
 import { breakRun, canLayPatch, pendingAnswer, pendingClear, pendingOutside, pendingRows, pendingSent, pendingTaken, pendingWord, releaseClickWait } from "../game/pending";
 import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } from "../map/clickMap";
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
-import { callOffFor, signFor, signForEdit } from "./stopSign";
+import { callOffFor, PriceRetry, signFor, signForEdit } from "./stopSign";
 import {
   downloadSave, endOpening, gameStamp, lastSlot, leavingGame, numberedAt, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
   storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
@@ -90,6 +90,7 @@ const PANEL_HOLD_MS = 250;
 const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "lineTurnSigns", "linePlatformsAgainst", "linePlatformUsers", "linePlatformVisits", "platformReach", "routeFaults", "lineDetours", "editPath", "passedStations"]);
 /** Identity distinguishes a skipped read from a computed empty answer. */
 export const SKIPPED_QUERY = new Float64Array(0);
+const copyAnswer = (d: Float64Array) => d === SKIPPED_QUERY ? d : d.slice();
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" }>;
 type ClientQuery = Exclude<ClockQ, PickQuery> | (PickQuery & { asker: object });
@@ -110,7 +111,7 @@ function addAsker(waits: Map<string, Waiting>, key: string, q: ClockQ, a: Asker)
 }
 /** each live asker its own copy */
 function answer(h: Waiting, d: Float64Array) {
-  h.askers.filter((a) => a.live()).forEach((a, k) => a.res(k && d !== SKIPPED_QUERY ? d.slice() : d));
+  h.askers.filter((a) => a.live()).forEach((a, k) => a.res(k ? copyAnswer(d) : d));
 }
 /** T-3801: the panels' reads, asked again as the clock, the network or the account moves (docs/architecture.md
  * "Workers"). The worker answers in turn, so an edit waits behind every one sent before it: they wait on the page
@@ -298,6 +299,10 @@ export function queryClock(q: ClientQuery, soon = false, live?: () => boolean, f
   return current ? current.query(q, soon, live, fresh) : Promise.resolve(null);
 }
 
+export function retryPrice(refresh: () => void) {
+  current?.priceRetry.skipped(current.unansweredEdits, refresh);
+}
+
 /** T-3297: every train, tram and bus to the other side; the sites the flip fixed and left (`ToClock` "flipSide"). */
 export function flipSide(): Promise<Float64Array | null> {
   return current ? current.flipSide() : Promise.resolve(null);
@@ -356,6 +361,7 @@ export class ClockClient {
   private waiting: [ToClock, Transferable[]][] = [];
   private seq = 0;
   private pending = new Map<number, (a: EditAnswer) => void>();
+  readonly priceRetry = new PriceRetry();
   get unansweredEdits() { return this.pending.size; }
   /** T-3313: the edits and reads not answered yet, and when each went (the worker answers them in order) */
   private sent = new Map<number, { what: string; at: number }>();
@@ -1075,6 +1081,7 @@ export class ClockClient {
       // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs
       const next = nextWorld(this.worldBefore, msg.state, this.since);
       this.since = { edges: new Set(), nodes: new Set() };
+      if (next.version !== this.worldBefore?.version) this.priceRetry.versionChanged();
       world.value = next;
       setClickBase(msg.state);
       pendingTaken(msg.state.upTo, { rows: true, money: true });
@@ -1391,6 +1398,7 @@ export class ClockClient {
       }
       case "applied": {
         const { seq, word, upTo, patch } = msg;
+        if (!msg.noNet) this.priceRetry.versionComing();
         applyColours(this.lastNet, word);
         const before = patch ? clickWorld() : null;
         pendingWord(seq, word, upTo, !!msg.noNet, this.takePatch(upTo, patch));
@@ -1402,6 +1410,7 @@ export class ClockClient {
         pendingAnswer(msg.seq, msg.ok, msg.upTo);
         const f = this.pending.get(msg.seq);
         this.pending.delete(msg.seq);
+        this.priceRetry.answered(this.pending.size);
         this.answered(msg.seq);
         this.editLog.push({ worker: msg.ms, stateMs: this.lastStateMs });
         if (this.editLog.length > 40) this.editLog.shift();
@@ -1516,7 +1525,7 @@ export class ClockClient {
     // goals); with nothing posted since the first, one answer serves them all (each its own copy past the account reads)
     const poll = POLL_READS.has(q.what), key = poll || PANEL_READS.has(q.what) ? JSON.stringify(q) : "";
     const same = key ? this.readsOut.get(key) : undefined;
-    if (same && same.posts === this.posts && performance.now() - same.at < POLL_LOST_MS) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
+    if (same && same.posts === this.posts && performance.now() - same.at < POLL_LOST_MS) return PANEL_READS.has(q.what) ? same.p : same.p.then(copyAnswer);
     if (poll) this.dropUnwanted();
     if (poll && !fresh && (this.pollWait.has(key) || !this.pollGoes(key, soon))) {
       return new Promise((res) => {
@@ -1527,7 +1536,7 @@ export class ClockClient {
     const queued = poll ? this.pollWait.get(key) : undefined;
     if (queued) this.pollWait.delete(key);
     const p = this.sendQuery(q, key, poll);
-    if (queued) void p.then((d) => answer(queued, d.slice()));
+    if (queued) void p.then((d) => answer(queued, copyAnswer(d)));
     return p;
   }
   private sendQuery(q: ClockQ, key: string, poll: boolean): Promise<Float64Array> {

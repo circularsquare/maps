@@ -569,7 +569,7 @@ impl TrackApi {
 
     /// Construct cost (US$M) of a single pending move group `root`, matching `construct_move_group`.
     pub fn move_plan_group_cost(&mut self, root: u32) -> f64 {
-        self.pay_owed();
+        if !self.begin_quote() { return 0.0; }
         let (ops, _) = self.move_group_ops(root);
         if ops.is_empty() {
             return 0.0;
