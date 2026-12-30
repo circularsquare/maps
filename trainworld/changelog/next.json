@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "t8419-1",
+      "text": "fixed a Terminal where two double tracks meet refusing a platform for lack of room, when a crossover fits on the double track the line uses",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8419",
+      "by": "t8419",
+      "at": "2026-12-30T11:32:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "from T-8379's count"
+    },
+    {
       "id": "c229",
       "text": "fixed trains losing their way out of a platform when another crossover was built between it and the one they use",
       "edited": null,

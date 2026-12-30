@@ -1025,10 +1025,54 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
     }
     a_load_repair_lays_the_pair_for_an_old_list();
     a_platform_with_no_room_alone_says_so();
+    every_platform_where_two_doubles_meet();
     a_crossover_bought_at_the_other_end_stays();
     a_line_broken_elsewhere_gets_no_word_of_room();
     four_platforms_come_off_down_to_any_one(false);
     four_platforms_come_off_down_to_any_one(true);
+}
+
+/// Four platform tracks run onto two doubles at one joint, and a line comes by the second, which joins the middle two. The
+/// last platform has its way out only over a crossover on that double, past the joint.
+fn every_platform_where_two_doubles_meet() {
+    use crate::track::net::EndWhy;
+    use crate::track::wasm::test_util::{api_rich, at_node, auto_off};
+    let mut a = api_rich();
+    let mut joint = u32::MAX;
+    for y in [0.0, -900.0] {
+        assert_eq!(a.add_route(&[free(3700.0, y), free(3000.0, y)].concat(), &[], 1, false), 0, "{}", a.issues());
+        let end = if y == 0.0 { free(400.0, 0.0) } else { at_node(&a, joint) };
+        assert_eq!(a.add_route(&[at_node(&a, a.route_end()), end].concat(), &[], 2, false), 0, "{}", a.issues());
+        if y == 0.0 {
+            joint = a.route_end();
+            assert_eq!(a.add_route(&[at_node(&a, joint), free(0.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        }
+    }
+    let piece = scenes::piece_near(&a, 90.0, 0.0);
+    assert_eq!(a.add_station_as(3, piece, 90.0, 0.0, 160, "E".into(), crate::track::wasm::stations::TEMPLATE_ISLAND, 4, 90.0, 0.0), 0, "{}", a.issues());
+    let e = a.last_stations()[0];
+    let piece = scenes::piece_near(&a, 3500.0, -900.0);
+    assert_eq!(a.add_station(3, piece, 3500.0, -900.0, 160, "W".into()), 0, "{}", a.issues());
+    let w = a.last_stations()[0];
+    assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    add_line(&mut a, l, w, e);
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let turn = |a: &mut TrackApi| {
+        a.w.settle_owed();
+        let turn = &a.w.svc.lines[l as usize].ends[0];
+        (turn.places(), turn.why)
+    };
+    assert_eq!(a.platform_stop(l, e, end(&a).side as u32, 0), 0, "{}", a.issues());
+    assert_eq!((end(&a).keys(), turn(&mut a)), (0b0111, (3, None)));
+    let on = a.platform_stop(l, e, end(&a).side as u32, 3);
+    assert_eq!((on, end(&a).keys(), turn(&mut a)), (0, 0b1111, (4, None)), "{}", a.issues());
+    // with automatic crossovers off and the one on the double taken off, there is room for it again
+    auto_off(&mut a);
+    let n = &a.w.net;
+    let far = (0..n.edge_count() as u32).find(|&x| n.edge_ok(x) && n.crossover(x).is_some() && n.node_x[n.edge_a[x as usize] as usize] > 400.0).unwrap();
+    assert_eq!(a.delete_edge(far), 0, "{}", a.issues());
+    assert_eq!((end(&a).keys(), turn(&mut a)), (0b1111, (3, Some(EndWhy::MissingCrossover))));
 }
 
 /// Automatic crossovers off, another station just before E and no track past it: the click that would leave the platform no crossover fits for,

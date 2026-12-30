@@ -13,7 +13,7 @@
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
 use crate::track::compile::TrackId;
-use crate::track::net::{AltWay, slide_spot, xo_clicks, Candidate, Candidates, Cycle, CycleRuns, EditFrom, HopBounds, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, EndStand, TurnNeed, View};
+use crate::track::net::{AltWay, slide_spot, xo_clicks, Candidate, Candidates, Cycle, CycleRuns, EditFrom, HopBounds, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, EndStand, TurnNeed, TurnTry, View};
 use crate::track::pair_walk::placement::Walk;
 use crate::track::shunt::{FarTurn, WalkAction, XoStretch};
 use crate::track::stubturn::Passed;
@@ -1550,6 +1550,19 @@ impl TrackApi {
         out
     }
 
+    /// Lay the crossover of `t` for line `l`, whose runs at that end are `line`; false where it has no room or goes where the
+    /// player took one off.
+    fn lay_try(&mut self, l: u32, t: &TurnTry, built: bool, line: &[Vec<PathEntry>; 2], out: &mut Laid) -> bool {
+        let mark = out.mark();
+        if self.lay_turn(&t.need, Some(t.start), t.facing, built, None, None, &[Walk::Throat], Some([&line[0], &line[1]]), out)
+            && !self.on_dropped(l, &out.singles[mark[5]..])
+        {
+            return true;
+        }
+        self.unlay_to(out, mark);
+        false
+    }
+
     /// Lay the crossovers line `l`'s trains lack to get in and out of each platform they turn back on, at the Terminal ends
     /// `at` takes, one at a time: each can serve several platforms, so what is lacking is asked again after it. One that
     /// opens no way is taken off again. `ways` is the view that finds a way there already.
@@ -1572,8 +1585,14 @@ impl TrackApi {
                 let tries = self.w.net.turn_tries(&at, &lacking, &works, [&line[0], &line[1]]);
                 let opened = tries.into_iter().any(|t| {
                     let mark = out.mark();
-                    let laid = self.lay_turn(&t.need, Some(t.start), t.facing, built, None, None, &[Walk::Throat], Some([&line[0], &line[1]]), out);
-                    if laid && !self.on_dropped(l, &out.singles[mark[5]..]) && ask(self).is_some_and(|(_, now)| missing(&now) < was) {
+                    let mut laid = self.lay_try(l, &t, built, &line, out);
+                    if let Some(joint) = t.past {
+                        // (looked up again: the first can have cut the piece)
+                        let line = self.end_runs(l, station);
+                        let again = ask(self).and_then(|(at, _)| self.w.net.past_joints(&at, [&line[0], &line[1]]).get(joint).copied());
+                        laid |= again.is_some_and(|start| self.lay_try(l, &TurnTry::from_start(station, start, !t.facing), built, &line, out));
+                    }
+                    if laid && ask(self).is_some_and(|(_, now)| missing(&now) < was) {
                         return true;
                     }
                     self.unlay_to(out, mark);
