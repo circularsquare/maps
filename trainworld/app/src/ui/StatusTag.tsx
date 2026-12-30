@@ -8,6 +8,7 @@ import { tripsWait } from "../game/tripsWait";
 import { loadFailText } from "../game/loadText";
 import { cityNames, demandIdle, demandStopped, loadFailure, loadingCardShown, loadLines, loadProgress, memoryResolve, oldestDownload, tripsOff, zoneFailures, zoneLoads, zoneSteps } from "../game/loading";
 import { selection } from "../game/ui";
+import { inactiveInView } from "../game/cityBubbles";
 import { tripView } from "../game/trip";
 import { LoadBar } from "../map/LoadBar";
 import { bubblesWaiting, farWaiting } from "../map/commuterView";
@@ -16,6 +17,7 @@ import { retryGround } from "../workers/clockClient";
 import { basemapSlow } from "../map/basemap";
 import { t } from "../i18n";
 import { tPlace } from "../i18n/places";
+import { deactivatedCity } from "./deactivatedCity";
 
 /** T-2409: whole game days since the oldest edit no final covers, while figures in play still miss it
  * (a line with no riders or old ones, or the zone in view recomputing); 0 otherwise. A computed, so
@@ -121,8 +123,10 @@ export function StatusTag() {
   const click = !stopped && clickWait.value;
   const terrainFailed = !failure && !zoneFailure && groundNet.value.failed && Date.now() >= retryHoldUntil;
   const failed = !!failure || !!zoneFailure || terrainFailed;
-  let kind: string, busy: string, base = "";
+  const inactive = !stopped && !tripsOff.value ? inactiveInView.value : null;
+  let kind = "", busy = "", base = "";
   let placed: number | null = null, timed: number | null = null, counted: number | null = null;
+  let note: { text: string; tip: string } | null = null;
   if (failure) {
     kind = "failure";
     busy = t("statusTag.demandFailed");
@@ -136,8 +140,7 @@ export function StatusTag() {
     busy = t("statusTag.terrainFailed");
     base = t("statusTag.terrainFailTip");
   } else if (!stopped && demandHeld.value) {
-    waitOn(null); tickBar(false); tickSlow(false);
-    return <div class="status-tag" role="status" data-tip={t("statusTag.heldPausedTip")}><span class="demand-busy">{t("statusTag.heldPaused")}</span></div>;
+    note = { text: t("statusTag.heldPaused"), tip: t("statusTag.heldPausedTip") };
   } else if (terrainSlow.value !== null && (!trips || terrainVerySlow() || Date.now() < retryHoldUntil)) {
     kind = "terrain";
     busy = t("statusTag.terrainDownloading");
@@ -169,9 +172,12 @@ export function StatusTag() {
     busy = zone?.step === STAGE_TEXT.data ? t("statusTag.loadingPlace", { name: tPlace(click, cityById(click).name) }) : t("statusTag.loadingDataDots");
     placed = zoneLoads.value.get(click) ?? null;
     base = loadLines(zone && { leftMs: zone.leftMs, at: zone.at }).join("\n");
-  } else {
+  } else if (inactive) {
+    note = deactivatedCity(inactive);
+  }
+  if (!busy) {
     waitOn(null); tickBar(false); tickSlow(false);
-    return null;
+    return note && <div class="status-tag" role="status" data-tip={note.tip}><span class="demand-busy">{note.text}</span></div>;
   }
   const tip = [base, kind !== "terrain" && !card && clock.capped.value ? t("statusTag.capped", { cap: DEMAND_CAP }) : ""].filter(Boolean).join("\n");
   const wait = waitOn(failed || placed !== null ? null : kind);

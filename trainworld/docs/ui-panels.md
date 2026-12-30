@@ -195,16 +195,20 @@ date moves nothing.
   (`ui/DemandSelector.tsx`; the buttons stay at the top left). It appears and goes in one step and moves nothing. The loading
   card stands in only for the load's own news (its stage, bar and time left), so while it is up the tag leaves those out:
   "Loading data" for the load, or for figures or bubbles wanted, and every case of trips being calculated or behind. It still
-  says that terrain or the map could not load or is on its way, that edits are held while paused, and what a click waits for. On
+  says that terrain or the map could not load or is on its way, that edits are held while paused, what a click waits for, or
+  that the city in view is deactivated. On
   a map column under 520 px the tag (and the busy tag after it) goes under the day and night picture at the top right,
-  right-aligned and as wide as its text (`MapSky`), taking no row of its own; the demand row stops short of the day and night
+  right-aligned and as wide as its text (`MapSky`), taking no row of its own (not while the network diagram is open); the demand row stops short of the day and night
   picture at the top right. Top-centre bars and notices can share the find button's row.
 
   **"Calculating trips…"** stays until all cities and all queued changes have their figures. Moving the map, clicking a
   city or finishing the city in view leaves the tag and bar in place. The idle refresh stays quiet unless an edit waits
   for it. Failures take priority, then "Trips recalculate when you unpause" for held edits with "Recalculate trips while
   paused" off, then a slow terrain download (Loading, below). City data, map tiles, bubbles and clicks have their own
-  status only outside this wait. With no calculation, missing map tiles show "Loading map…" after 3 s.
+  status only outside this wait. With no calculation, missing map tiles show "Loading map…" after 3 s. Last of all, when
+  zoomed in on a deactivated city with trip bubbles on (never at overview zoom, even with a trip purpose or bubble
+  selected, nor in the city picker, "Travel time to here", or games with trips off), the tag names the city ("Osaka is
+  deactivated"), and its hover says to activate it in the Cities panel.
 
   The hover gives the time left for the entire wait in the loading card's words ("About 5 min left", "About 40 s left",
   "A few seconds left") once there is an estimate. While capped it adds "Time capped at 4x while calculating trips".
@@ -216,7 +220,8 @@ date moves nothing.
   whose cluster is already done, keeps its split unfaded. The split's hover ends "(calculating trips…)" in the same cases. A
   city loading later shows "Loading data" with a thin bar after it (Loading, below).
 
-  Every status text has a thin bar after it and nothing before it (no bar on a failure or on edits held while paused), past half
+  Every status text has a thin bar after it and nothing before it (no bar on a failure, edits held while paused, or a deactivated
+  city), past half
   only where measured (Loading, "Every bar passes half only on a measured time left"): the load's own bar for "Loading data"; a
   zone's bar (`zoneLoads`) for a wait on a zone's load, for data or bubbles on their way and a click waiting on a zone; else,
   while calculating trips, the share of the wait given by the hover's estimate (empty before the first estimate);

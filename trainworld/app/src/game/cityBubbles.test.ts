@@ -18,7 +18,7 @@ const { startup, takeGameLoadHold, zoneFailures } = await import("./loading");
 const { nearbyZones, zonesLoadForView } = await import("./zones");
 const { display, selection, shownDay, tool } = await import("./ui");
 const { setInactive } = await import("./inactiveCities");
-const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, focusFrame } = await import("./cityBubbles");
+const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, focusFrame, focusMissing, inactiveInView } = await import("./cityBubbles");
 const { DemandClientPacks } = await import("../workers/demandClientPacks");
 const { DemandClientPublish } = await import("../workers/demandClientPublish");
 const { ALL_PERIODS } = await import("../workers/demandProtocol");
@@ -781,6 +781,37 @@ for (const city of [VIEW, BESIDE]) {
   display.value = { ...display.peek(), commuters: false };
   globalThis.Worker = savedWorker;
   globalThis.requestAnimationFrame = savedFrame;
+}
+// T-8483: inactiveInView follows viewedZone (not activeCity) when trip bubbles are on and zoomed in.
+{
+  const { cityOverview, zoomedOut } = await import("../map/intercityView");
+  focusFrame.value = null;
+  zoomedOut.value = false;
+  cityOverview.value = false;
+  display.value = { ...display.peek(), commuters: true };
+  activeCity.value = viewedZone.value = VIEW;
+  setInactive([VIEW]);
+  if (inactiveInView.value !== VIEW || focusMissing.value) fail("A deactivated city in view with bubbles on must set inactiveInView and clear focusMissing");
+  zoomedOut.value = true;
+  if (inactiveInView.value !== null) fail("inactiveInView must be null when zoomed out even if cityOverview is false");
+  zoomedOut.value = false;
+  cityOverview.value = true;
+  if (inactiveInView.value !== null) fail("inactiveInView must be null while cityOverview is on");
+  cityOverview.value = false;
+  display.value = { ...display.peek(), commuters: false };
+  if (inactiveInView.value !== null) fail("inactiveInView must be null with bubbles off");
+  display.value = { ...display.peek(), commuters: true };
+  setInactive([BESIDE]);
+  if (inactiveInView.value !== null) fail("inactiveInView must be null when only a neighbour is deactivated");
+  setInactive([VIEW]);
+  viewedZone.value = null;
+  if (inactiveInView.value !== null) fail("inactiveInView must be null over dead space");
+  activeCity.value = BESIDE;
+  viewedZone.value = VIEW;
+  if (inactiveInView.value !== VIEW) fail("inactiveInView must follow viewedZone when activeCity is another city");
+  setInactive([]);
+  activeCity.value = viewedZone.value = VIEW;
+  display.value = { ...display.peek(), commuters: false };
 }
 globalThis.setTimeout = realTimeout;
 console.log("ok: first drawings never wait for a solving worker");

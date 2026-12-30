@@ -14,6 +14,7 @@ import { PERIODS, periodAt } from "../game/periods";
 import { SkyBanner } from "./SkyBanner";
 import { StatusTag } from "./StatusTag";
 import { BusyTag } from "./BusyTag";
+import { diagramShown } from "../diagram/view";
 import { ViewedLike } from "./Community";
 import { calculateViewTrips } from "../game/community";
 import { lighter } from "../game/lighter";
@@ -198,7 +199,7 @@ export function MapSky() {
   return <div class="map-sky">
     <SkyBanner skyTip={hols.length ? hols.join("\n") : undefined} bandTip={periodTip(minute)} />
     <ViewedLike />
-    <div class="sky-status"><StatusTag /><BusyTag /></div>
+    {!diagramShown.value && <div class="sky-status"><StatusTag /><BusyTag /></div>}
   </div>;
 }
 

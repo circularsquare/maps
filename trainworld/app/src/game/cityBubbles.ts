@@ -4,11 +4,12 @@
 import { computed, signal } from "@preact/signals";
 import { activeCity, viewedZone, type CityId } from "./cities";
 import { bubblesDone, cellModes, firstModes, legsKey, type CellModes, type DemandView } from "./demand";
-import { isActive } from "./inactiveCities";
+import { isActive, isInactive } from "./inactiveCities";
 import { loadFailure, zoneFailures } from "./loading";
 import type { PurposeFilter } from "./purposes";
 import type { BubbleEnd } from "./types";
-import { display, selection } from "./ui";
+import { selection, display } from "./ui";
+import { cityOverview, zoomedOut } from "../map/intercityView";
 import { zonesLoadForView } from "./zones";
 
 /** A missed first drawing still retries, but other cities need not wait for the retry. */
@@ -20,6 +21,11 @@ export const focusMissing = computed(() => {
     && !(focusFrame.value?.city === id && focusFrame.value.drawn);
 });
 export const focusFirst = computed(() => focusMissing.value && focusFrame.value?.city !== activeCity.value);
+/** The deactivated city at the centre of the view while trip bubbles are on and zoomed in, or null. */
+export const inactiveInView = computed<CityId | null>(() => {
+  const id = viewedZone.value;
+  return display.value.commuters && !zoomedOut.value && !cityOverview.value && id && isInactive(id) ? id : null;
+});
 
 /** the full answer gets this long before a first drawing is made */
 export const FIRST_AFTER_MS = 1000;
