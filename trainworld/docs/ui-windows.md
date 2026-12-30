@@ -401,8 +401,7 @@ then removed from the address bar; other URL parameters are untouched.
   are then tied to no account). Saving or removing the recovery email and deleting ask for the current password, and a
   Google account deletes through Google's button instead.
 - **Signing out** signs out at once; the account's games stay in the browser,
-  tied to it, and sync again at the next sign-in. The "Remove games" choice (`signOutRemoving` in
-  `game/accountGames.ts`) is no longer offered (Anita, 2026-10-30).
+  tied to it, and sync again at the next sign-in.
 - **The sign-in question**: signing in, or a load already signed in, with slots tied to no
   account (made signed out, never answered) opens the account panel on a question whether to add them, with Add (lit) and Don't add;
   Don't add asks once more, saying games kept only in this browser are lost if its storage is

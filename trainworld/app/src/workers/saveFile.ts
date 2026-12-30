@@ -1061,26 +1061,6 @@ export async function writeClonedSlot(name: string, stored: StoredSave, acct?: s
   return key;
 }
 
-/** T-5215: on explicit sign-out-and-remove, remove this account's synced slots from the other channels' DBs too (leaving
- * local-only, unsynced, or open-in-another-tab slots untouched). */
-export async function removeOtherAccountSlots(acct: string): Promise<void> {
-  for (const db of otherSaveDbs()) await inOtherDb(db, undefined, async (other) => {
-    for (const key of (await stringKeys(storeOf(other, "readonly"))).filter(isSlotKey)) {
-      const mine = async () => { const rec = await readApartFrom<SyncRecord>(other, SYNC_PREFIX + key); return rec?.acct === acct && !rec.local ? rec : null; };
-      if (!await mine()) continue;
-      const run = async () => {
-        const stored = await readApartFrom<StoredSave>(other, key), rec = await mine();
-        if (!stored || !rec || (stored.at !== rec.syncedAt && !rec.gaveWay)) return;
-        await together(storeOf(other, "readwrite"), (s) => dropSlot(s, key));
-      };
-      await (navigator.locks
-        ? navigator.locks.request(`${db}-save-${key}`, { ifAvailable: true }, (lock) => (lock ? run() : undefined))
-        : run()).catch(() => {});
-    }
-  }).catch(() => { /* best-effort */ });
-  otherSlots = null;
-}
-
 // ---------------------------------------------------------------- T-7482: the released beta's saves
 //
 // Each game in the merged beta's database moves once into the main one. IndexedDB cannot commit across two databases, so the

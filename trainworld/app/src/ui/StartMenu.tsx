@@ -191,8 +191,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
     void result.then((value) => { if (live) setListed(value); });
     return () => { live = false; };
   }, [changed]);
-  // T-5215: the slots the beta offers copies of, after render so the menu never blocks on reading another DB, and again on
-  // slotsChanged so sign-out-and-remove clears deleted cards immediately
+  // Read the other databases after render so the menu never blocks on them.
   const [otherSlots, setOtherSlots] = useState<OtherSlot[]>([]);
   useEffect(() => {
     let live = true;

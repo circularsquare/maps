@@ -1514,10 +1514,6 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
     game's copy and opened as a new version of the game through Open a file's path, the origin
     passed with it (`filePending`); the route names a
     backup by place, so the page checks its `X-Rev`.
-  - **Signing out with Remove** marks the account in sessionStorage (`trainworld.signout-remove`),
-    goes to the start menu if a game is open, and there settles, deletes every slot of the account
-    not changed since its last sync (never from the account; its score entry is forgotten here so
-    its figures stay), then signs out (`removeOnStart`).
   - A page whose `/noritetsu/config` did not answer asks again on `online` and every 2 minutes.
   - `?new=1` syncs nothing; localhost syncs only with `?acct=local` or
     `?acct=live` given once. `checks/t988-cloud.mjs` runs it against a local server.

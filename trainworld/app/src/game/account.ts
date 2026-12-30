@@ -583,14 +583,6 @@ export async function sendScores(now = false): Promise<void> {
   }
 }
 
-/** T-988: slots removed from this browser at sign-out whose games stay on the account, figures and all:
- * forgotten here, so they are not taken off as deleted. */
-export function forgetScoreSlots(keys: string[]) {
-  const all = games();
-  for (const k of keys) delete all[k];
-  lsSet(GAMES_KEY, all);
-}
-
 /** T-3720: each slot's entry matched to its game. One under the slot's account id takes the slot's origin, so a later new
  * id for the slot (`splitOff`) still finds it the slot's own; an earlier game's is put aside under `EARLIER`, so the
  * slot's game writes its own entry and the earlier one is still there to take off the account. */
