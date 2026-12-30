@@ -440,6 +440,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8478 [P2] {L:small-fixes} The Modes window fits and has fewer headers
   - Context: Anita 12-30, on 8800: the scroll bar cuts off the rightmost column; 'abbreviate trains per hour to tph'; no headers Speed and capacity, Cost, Track; no 'Against the other modes' key; Track per km and Station on the line of Running cost; 'how does this look for color blind people? maybe slightly different colormap'. ModesSheet.tsx, modeFigures.ts.
   - Goal: Every column of the Modes window shows on her window, its headers take two lines, and best and worst differ for color blind players
+- T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
+  - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
+  - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
 - T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens (taking, 2026-12-30, agent t8466)
   - Context: Since T-8314 (218241a4a), on master and 8800, not live. build_run in service/build.rs reads the stop time from cycle.exact[r][i], likely empty for one direction of some lines. The held Korea save (gloomilktea, day 1737) crashed twice out of two; the morning WASM of 12-30 opens it.
   - Goal: Every held save opens, and a line without a stop list for a direction can't crash the game
