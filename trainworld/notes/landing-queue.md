@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 15:28)
+# Trees waiting to land (landing agent, 12-30 15:30)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -44,7 +44,7 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
      its builder once, with the approved test change too: edit_table_tests.rs:101, the halfway click moves to 1 m nearer y = 0 (expects y = 0), plus the mirrored click 1 m nearer y = -9 (expects -9), no tie rule in the code, listed old and new. After that full checks, gates and one game look at Add point near a junction.
 
 **Cloud branches, after both rounds** (merged with master 27a3f2ab7 and pushed; a finding that needs a builder goes to the orchestrator, the cloud session task_d7f31379 can take it):
-- **claude/t-8203-1b** (7df6bca1a, T-8203 landing 1b, state in its notes/T-8203-1b.md, level 136, so it compiles only after t7193m is on master): 1,828 Rust tests pass there with a stand-in for T-7193's level file. An Opus review against master runs since 15:24 (tree t8203b holds the branch; review/t8203b-T-8203-1b-opus.md). Later here: the count in the held saves,
+- **claude/t-8203-1b** (7df6bca1a, T-8203 landing 1b, state in its notes/T-8203-1b.md, level 136, so it compiles only after t7193m is on master): 1,828 Rust tests pass there with a stand-in for T-7193's level file. Opus against master: FIX 1, small, in wasm/rebuild.rs:770 (a line stays Tram after its tram track is rebuilt as train track, at a joined station; review/t8203b-T-8203-1b-opus.md), for its builder. Tree t8203b holds the branch. An old train line whose path runs on tram track loads as Tram: name each one in the count. Later here: the count in the held saves,
   held saves, edit-work, typecheck, app tests, a game run.
 - **claude/t-8438** (6a4b84761, T-8438, replaces T-8414): Opus looked at the mends: FIX 3, one line in wasm/gap.rs:990 (a refused stop on a stopped loop marks the old gap; review/t8438-T-8438-mend-opus.md), for its builder. Tree t8438 holds the branch.
   After t8418 the two meet in `route_faults`: keep from T-8438 `against`, the gap search over every hop and the one `one_way` answer after the loop; from T-8418 the budget wrapper, `missing_return`, `reach` before "can't turn back", `late` and reason 7; and
