@@ -2,6 +2,18 @@
 
 Track lead, 2026-12-30, from Anita's Mumbai save. Small: one helper and its two callers. Read and replayed on her save; the fix itself is not built or tried.
 
+**Added 12-30, while it is being built: the rule and the change stay, two more test cases.** The other pair's station need not be at the same spot. On a fresh quad (`scratch/track-lead/mumbai/scratch_quad.mjs`, `WY=<m>`: where the west station is clicked; the line's last stop is on the east pair at 153 m, 300 m platforms, automatic crossovers on):
+
+| West station at | Built after the line's | Built before it |
+|---|---|---|
+| 153 m, same spot (click at 2 m) | can't turn back | works |
+| 203 m and 303 m | can't turn back | can't turn back |
+| 700 m | works | works |
+
+So step 5 also tests 203 m and 303 m, both orders: each must turn, with 2 crossovers planned as without the west station. If 303 m needs more than `THROAT_MAX_M` past the station, stop and report the metres.
+With the west station at 700 m, 3, 10 and 18 km the line's figures (`lines_info`, `line_delays`) are the same as without it, so nothing else is known to be wrong.
+It is in the live game (0.5.2.1 has this code word for word; run on a build of 12-26) and dates from T-5415 (12-03).
+
 ## Her words and what happens
 
 "this fairly simple situation where i have a quad track and want to run on a line on the eastern two tracks, it's unable to turn the trains at the last station. i tried building a manual crossover and after that it also didnt work."
