@@ -26,17 +26,20 @@ def named(rows, routes=()):
 
 
 class Register(unittest.TestCase):
-    def runs(self, calls):
-        import realtracks
+    def runs(self, calls, shapeless=None):
+        import realcountry
         stations = {f"n{i}": {"x": i / 100, "y": 0, "e": str(i)} for i in range(10)}
         line = {"id": "a", "kind": "rail", "name_en": "A",
                 "sections": [(f"n{i}", f"n{i+1}", 1) for i in range(9)]}
         routes = [{"id": j, "tags": {"route": "train"}, "members": [{"ref": i, "role": "stop"} for i in seq]}
                   for j, seq in enumerate(calls)]
-        with mock.patch.object(realtracks, "register_lines", return_value=[(line, stations)]):
+        with mock.patch.object(realcountry, "register_lines", return_value=[(line, stations)]):
             nodes = {i: (i / 100, 0) for seq in calls for i in seq}
-            found, _ = realtracks.register_locals("xx", routes, nodes, {}, {})
+            found, _ = realcountry.register_locals("xx", routes, nodes, {}, {}, shapeless)
         return [[i for i, _, _ in row["stop_nodes"]] for row in found]
+
+    def test_unordered_train_cannot_replace_a_register_local(self):
+        self.assertEqual(self.runs([list(range(11))], shapeless={0}), [list(range(10))])
 
     def test_express_covers_nothing(self):
         self.assertEqual(self.runs([[0, 4, 9]]), [list(range(10))])
@@ -48,9 +51,9 @@ class Register(unittest.TestCase):
         self.assertEqual(self.runs([[0, 1, 1.5, 2, 3]]), [list(range(3, 10))])
 
     def test_unmatched_stop_cannot_bridge_disconnected_track(self):
-        import realtracks
+        import realcountry
         adj = {"a": ["b"], "b": ["a"], "c": ["d"], "d": ["c"]}
-        self.assertEqual(realtracks.local_hops(adj, ["a", "b", None, "c", "d"]),
+        self.assertEqual(realcountry.local_hops(adj, ["a", "b", None, "c", "d"]),
                          {frozenset("ab"), frozenset("cd")})
 
     def test_unmatched_stop_does_not_hide_skipped_stations(self):
@@ -60,14 +63,33 @@ class Register(unittest.TestCase):
         self.assertEqual(self.runs([range(4), range(6, 10)]), [[3, 4, 5, 6]])
 
     def test_tourist_track(self):
-        import realtracks
+        import realcountry
         line = {"id": "a", "service": False, "sections": [["n1", "n2", 1]], "display": ["n1", "n2"]}
         files = [{"stations": {}}, {"lines": ["a"], "ways": {"1": [0]}}, {"lines": [line]}]
         with mock.patch("builtins.open", mock.mock_open()), mock.patch("json.load", side_effect=files):
-            self.assertEqual(list(realtracks.register_lines("xx", {1: ({"usage": "tourism"}, [])})), [])
+            self.assertEqual(list(realcountry.register_lines("xx", {1: ({"usage": "tourism"}, [])})), [])
 
 
 class Places(unittest.TestCase):
+    def test_country_register_orders_and_follows_sections(self):
+        import realcountry
+        adj = {"a": ["b"], "b": ["a", "c"], "c": ["b"]}
+        self.assertEqual(realcountry.ordered_calls(adj, ["a", "c", "b"], [1, 3, 2]), [1, 2, 3])
+        self.assertIsNone(realcountry.ordered_calls(adj, ["a", None, "c"], [1, 3, 2]))
+        with mock.patch("os.path.isfile", return_value=True), mock.patch("builtins.open", mock.mock_open()), \
+                mock.patch("json.load", return_value={"a|b": [1, 2], "c|b": [4, 3]}):
+            self.assertEqual(realcountry.register_shape("xx", {"id": "x"}, ["a", "b", "c"]), [1, 2, 3, 4])
+
+    def test_missing_stop_order_needs_other_service_at_every_stop(self):
+        import realcountry
+        el = [{"type": "relation", "id": i, "tags": {"route": "train", "type": "route"},
+               "members": [{"ref": j, "role": "stop"} for j in seq]}
+              for i, seq in enumerate([(1, 2), (2, 1), (2, 3)])]
+        keys = {i: str(i) for i in range(3)}
+        realcountry.drop_unordered(el, keys, {1, 2}, [], {i: (i, 0) for i in range(1, 4)}, mock.Mock())
+        self.assertEqual([r["id"] for r in el], [0, 2])
+        self.assertEqual(set(keys), {0, 2})
+
     def test_detour_only_on_the_return(self):
         model = {"nodes": [{"xy": [x, 0]} for x in (0, 250, 2000)], "edges": [{"a": 0, "b": 2}],
                  "lines": [None, {"stops": [0, 1, 2], "path": [0]}]}
