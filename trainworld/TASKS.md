@@ -84,13 +84,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} Stored route price differs from its search
+- T-8021 [P3] {L:edit-speed} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
   - Context: Step 3 of the plan stopped it, 12-29: the difference (4.5 s, Warsaw line 5) comes from the switch a shunt is measured from. The search counts piece 658 inside the 220 m shunt, the stored route counts it separately. The wrong-way charge is not the cause. Evidence notes/T-8021.md; being planned anew.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute (taking, 2026-12-29, agent t8217)
+- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
@@ -203,7 +203,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings
+- T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings (taking, 2026-12-29, agent t8224)
   - Context: Arrival sounds are done (T-8330). Left, by Anita's rule of 12-29: click when the world changes, pop for trains and how things run, tick for settings, fares and selecting, and the track click 4 semitones lower for deleting. notes/T-8224-plan.md, where 'From the plan check' wins.
   - Goal: Most controls answer with a sound, by one rule a player can hear
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -477,7 +477,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
   - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
   - Goal: A click on the turn back sign always turns trains there
-- T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats (taking, 2026-12-29, agent t8367)
+- T-8367 [P3] {L:small-fixes} {waits:judged, goes in with looks3} Hair fits under the shop's hats
   - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
   - Goal: No corner or tuft shows at four times the size, on any of the eight hats
 - T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere (taking, 2026-12-29, agent t8368)
