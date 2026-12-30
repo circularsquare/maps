@@ -2,6 +2,12 @@
 
 **World data orchestrator, 12-30:** split first, then the features, as planned. The two comments in `app/src/map/realStations.ts` are left out (app/ isn't world data's to edit): the report names the lines and their new file, and the trainworld orchestrator takes them. The builder doesn't run the proof scripts; world data does, before each landing.
 
+**From the check (Neon, T-8395-check.md), 12-30; these win over the text below:**
+- **This run builds landing 1 only.** Landing 2 is a second run after landing 1 is on master.
+- Landing 1: `realauto.json`'s note cites `realside.running_side` instead of `realauto.running_side`. `realtracks.py`'s readers are at 631, 637 and 656. `sim/src/bin/realsave.rs:5` names `side` too: like realStations.ts, only listed in the report.
+- Landing 2, `own_lines`: a line counts as "other" only if it shares a stop with the route being split, so another city's line 3 or 4 never splits Delhi's Blue Line in a whole-country network. A test case covers it.
+- Landing 2, `cut`: call `own_lines` before `masters` and `routes` are filled, so no later step still sees the old master.
+
 **Invariant:** each part of an automatic real network has one file (settings, names, stops, side, extract, build), imports go one way,
 and whatever the map says about a route, or we say about it, is applied in one place: the extract.
 
