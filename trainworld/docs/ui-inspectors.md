@@ -877,8 +877,9 @@ instead.
   live or work" or inter-city trips sections.
 - **Complex view**, under a subtitle with how many stations it has:
   - **Its stations** [`ComplexStations` in `ui/inspector/StationInspector.tsx`]: one row per station of the complex, busiest by the
-    forecast first so the order holds through the day (a line order the player set reorders them): name (muted on a blueprint), up
-    to three chips of the lines stopping there (a name once, by top-level line group in the Lines tab's order, busiest first
+    forecast first so the order holds through the day (a line order the player set reorders them): name (muted on a blueprint,
+    full name on hover), then as many line bullets as fit after reserving about 12 letters for the name, with "+" for the rest
+    (a name once, by top-level line group in the Lines tab's order, busiest first
     within each, or in the order picked in Settings' "Sort lines by"), each selecting its line, riders waiting now at it (red when its platform is full or a last train left riders behind),
     boardings there in the past 24 hours, and the station view's terminal button (same price and click; a port has none,
     TerminalButton in `ui/inspector/StationUpgrades.tsx`). A click on the row opens that station alone in station view

@@ -48,6 +48,7 @@ import { pickTool, RENAME_KEY } from "../toolKeys";
 import { complexTitle } from "../../game/complexLead";
 import { locateStation } from "../locate";
 import { ComplexMap } from "./ComplexMap";
+import { StationChips } from "../StationChips";
 import { ClosestStations } from "./ClosestStations";
 import { PurposeSplit } from "./PurposeSplit";
 import { StationUpgrades, TerminalButton } from "./StationUpgrades";
@@ -81,9 +82,6 @@ interface ComplexRow {
   today: number | null;
   waitTip: string;
 }
-
-/** Bullets a station's row shows before the "+" (as the line view's stop rows do). */
-const ROW_CHIPS = 3;
 
 function complexRows(members: string[], atMap: Map<string, LineInput[]> | null, byId: Map<string, StationInput>, now: ComplexNow | null, today: Map<string, LineToday>, sortLines: (ls: readonly LineInput[]) => LineInput[]): ComplexRow[] {
   const rows: ComplexRow[] = [];
@@ -207,7 +205,7 @@ function ComplexStations({ id, members, byId, now, pic }: { id: string; members:
     <ul class="rows pick complex-stations">
       <li class="cols muted small">
         <span class="grow">{tr("stationInspector.stations")}</span>
-        <span class="lines-col">{tr("stationInspector.lines")}</span>
+        <span>{tr("stationInspector.lines")}</span>
         <span class="val">{tr("stationInspector.waiting")}</span>
         <BoardingsHeader compact />
         <span class="terminal-slot" />
@@ -215,13 +213,10 @@ function ComplexStations({ id, members, byId, now, pic }: { id: string; members:
       {rows.map((r) => (
         <li key={r.station.id} class={r.station.id === id ? "on" : ""} onClick={() => openStation(r.station.id)}>
           <span class="complex-name">
-            <span class={"grow" + (r.built ? "" : " muted")}>{r.station.name}</span>
+            <span class={"grow" + (r.built ? "" : " muted")} data-tip={r.station.name}>{r.station.name}</span>
             <BindStationName s={r.station} />
           </span>
-          <span class="lines-col">
-            <span class="bullets">{r.lines.slice(0, ROW_CHIPS).map((l) => <Chip line={l} size="sm" />)}</span>
-            {r.lines.length > ROW_CHIPS && <span class="stop-more" data-tip={r.lines.slice(ROW_CHIPS).map((l) => l.name).join("\n")}>+</span>}
-          </span>
+          <StationChips bullets={r.lines.map((line) => ({ kind: "line", line }))} />
           <span class={"val" + (r.full ? " bad" : "")} data-tip={r.waitTip || undefined}>{r.waiting !== null ? count(r.waiting) : ""}</span>
           <span class="val">{r.today !== null ? count(r.today) : ""}</span>
           <span class="terminal-slot" onClick={(e) => e.stopPropagation()}><TerminalButton s={r.station} /></span>

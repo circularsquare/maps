@@ -4,7 +4,7 @@ import { memo } from "preact/compat";
 import { signal, untracked } from "@preact/signals";
 import { demandView } from "../game/demand";
 import { stationUse, useFigure } from "../game/stationUse";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { count } from "../game/format";
 import { type LineInput, type StationInput } from "../game/types";
 import { complexes } from "../game/complexView";
@@ -16,8 +16,8 @@ import { display, selection, shownDayPhrase, stationSort, uiScale, type StationU
 import { listStats, listWorld, scopedLists } from "../game/listScope";
 import { accountVersion } from "../game/boarding";
 import { stationsToday, today, todayLoaded, useToday } from "../game/today";
-import { Chip, Icon, SortHead } from "./widgets";
-import { GroupPill } from "./GroupPill";
+import { Icon, SortHead } from "./widgets";
+import { StationChips, type StationBullet } from "./StationChips";
 import { locateStation } from "./locate";
 import { byNear, ListFind, ListFindButton, MoreRows, nameHas, natural, Near, ScopeToggle, stationsFind, stationsFindOpen, useRowLimit } from "./listParts";
 import { stationLineOrder, type StationLineOrder } from "./stationLines";
@@ -52,22 +52,6 @@ function StationToday({ n, mode }: { n: number | null; mode: StationUseMode }) {
   return <span class="val w-num" data-tip={n !== null ? stationRidersTip(n, mode) : undefined}>{n !== null ? count(n) : ""}</span>;
 }
 
-/** Width kept for the "+" after a row's last whole bullet, px. */
-const PLUS_W = 10;
-const fitters = new WeakMap<Element, () => void>();
-let chipsObserver: ResizeObserver | null = null;
-/** Calls `f` once a frame while any of `els` changes size: a row narrowing, or a bullet drawn wider once
- * its symbol is measured (plain text until then, game/bullet.ts `bulletTextSoon`), reshaped or renamed. */
-function watchSize(els: Element[], f: () => void) {
-  chipsObserver ??= new ResizeObserver((es) => { for (const g of new Set(es.map((e) => fitters.get(e.target)))) g?.(); });
-  for (const el of els) { fitters.set(el, f); chipsObserver.observe(el); }
-  return () => { for (const el of els) { chipsObserver?.unobserve(el); fitters.delete(el); } };
-}
-
-type StationBullet =
-  | { kind: "line"; line: LineInput }
-  | { kind: "group"; g: number; ls: LineInput[]; here: LineInput[] };
-
 function rowBullets(lines: readonly LineInput[], order: StationLineOrder, collapse: boolean): StationBullet[] {
   if (!collapse) return lines.map((line) => ({ kind: "line", line }));
   const out: StationBullet[] = [];
@@ -84,56 +68,6 @@ function rowBullets(lines: readonly LineInput[], order: StationLineOrder, collap
     b.here.push(l);
   }
   return out;
-}
-
-/** T-521, T-530: a station row's bullets, laid out with the row's name (`.grow > span`, its sibling)
- * in the room the fixed columns leave (Anita: the name comes first). Every bullet shows when the
- * whole name fits beside them; otherwise as many as fit beside the whole name, never fewer than 3,
- * and only then is the name cut. Bullets left out sit behind a "+" whose hover names their lines;
- * they stay in the box, clipped, so their widths can be measured. */
-function Chips({ bullets, name }: { bullets: StationBullet[]; name: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [fit, setFit] = useState<{ shown: number; width: number }>({ shown: bullets.length, width: -1 });
-  const key = bullets.map((b) => (b.kind === "line" ? b.line.id : "g:" + b.g)).join(",");
-  useLayoutEffect(() => {
-    const el = ref.current, row = el?.parentElement;
-    if (!el || !row) return;
-    const bullets = () => el.querySelectorAll<HTMLElement>(":scope > :is(.chip, .group-pill)");
-    const measure = () => {
-      const chips = bullets();
-      const n = chips.length;
-      const right = (i: number) => chips[i].offsetLeft + chips[i].offsetWidth;
-      const cs = getComputedStyle(row);
-      const gap = parseFloat(cs.columnGap) || 0;
-      let room = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - gap * (row.children.length - 1);
-      let nameW = 0;
-      for (const c of row.children) {
-        if (c === el) continue;
-        if (c.classList.contains("grow")) nameW = (c.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
-        else room -= (c as HTMLElement).offsetWidth;
-      }
-      let shown = n;
-      if (n && nameW + right(n - 1) > room) {
-        shown = Math.min(3, n);
-        for (let k = n - 1; k > 3; k--) if (nameW + right(k - 1) + 2 + PLUS_W <= room) { shown = k; break; }
-      }
-      const width = n ? right(Math.max(shown, 1) - 1) + (shown < n ? 2 + PLUS_W : 0) : 0;
-      setFit((f) => (f.shown === shown && f.width === width ? f : { shown, width }));
-    };
-    measure();
-    return watchSize([row, ...bullets()], measure);
-  }, [key, name]);
-  const shown = Math.min(fit.shown, bullets.length);
-  return (
-    <span class="chips" ref={ref} style={{ width: fit.width >= 0 ? `${fit.width}px` : undefined }}>
-      {bullets.map((b, i) => b.kind === "line"
-        ? <Chip key={b.line.id} line={b.line} size="sm" gone={i >= shown} />
-        : <GroupPill key={"g:" + b.g} ls={b.ls} g={b.g} gone={i >= shown} tip={b.here.map((l) => l.name).join("\n")}
-            onClick={(e) => { e.stopPropagation(); playerPick({ kind: "group", group: b.g }); }} />)}
-      {shown < bullets.length && <span class="chips-more" style={{ left: `${fit.width - PLUS_W}px` }}
-        data-tip={[...new Set(bullets.slice(shown).flatMap((b) => (b.kind === "line" ? [b.line.name] : b.here.map((l) => l.name))))].join("\n")}>+</span>}
-    </span>
-  );
 }
 
 /** A Stations tab row: a station complex (T-530), or a station on its own. */
@@ -218,7 +152,7 @@ const StationItem = memo(function StationItem({ r, cls, near, renaming, setRenam
         // T-2786: a triple click renames (a double click snaps the camera)
         <span class={"grow" + (r.built ? "" : " muted")}><span onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); setRenamingStation(r.lead.id); } }}>{r.name}</span></span>
       )}
-      <Chips bullets={bullets} name={r.name} />
+      <StationChips bullets={bullets} name={r.name} />
       {r.built ? <StationToday n={n} mode={mode} /> : <span class="val w-num">{t("stationsTab.plan")}</span>}
       {near && <Near m={r.dist} />}
     </li>

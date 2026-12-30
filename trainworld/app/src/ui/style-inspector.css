@@ -98,17 +98,15 @@ svg.junction-map { display: block; margin: 8px auto 2px; width: 112px; height: 1
 .complex-stations .val { min-width: 40px; }
 .complex-stations .val.bad, .rows .val.bad { color: var(--bad); }
 .rows > li.line-fare-cap { color: var(--bad); font-size: 12px; min-height: 0; padding: 0 0 4px; }
-/* T-3154, T-3173: a station's row: name, a Lines column of up to 3 bullets and a "+", figures, terminal button.
-   T-6059: the rows share one grid, so the Lines column is as wide as the widest row's bullets and the name gives way */
-.rows.complex-stations { display: grid; grid-template-columns: minmax(0, 1fr) max-content auto auto 28px; column-gap: 8px; }
-.rows.pick.complex-stations > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; row-gap: 0; padding-top: 1px; padding-bottom: 1px; }
+/* The busiest row sets the Lines width for every station. Reserve the name and its link button first. */
+.rows.complex-stations { display: grid; grid-template-columns: minmax(calc(12ch + 26px), 1fr) minmax(3ch, max-content) auto auto 28px; column-gap: 4px; }
+.complex-stations .chips { min-width: 0; }
+.rows.pick.complex-stations > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: inherit; row-gap: 0; padding-top: 1px; padding-bottom: 1px; }
 .complex-picture { grid-column: 1 / -1; cursor: default; }
 .rows.pick.complex-stations > li:not(.on):has(.complex-picture:hover) { background: none; }
 .complex-stations .terminal-slot { display: inline-flex; justify-content: flex-end; }
 .complex-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .complex-name .btn.icon { width: 22px; min-width: 22px; height: 22px; }
-.complex-stations .lines-col { display: flex; align-items: center; gap: 2px; }
-.complex-stations .lines-col .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
 .rows.pick.complex-stations > li.cols { cursor: default; background: none; min-height: 20px; }
 .moves > li { align-items: flex-start; padding: 3px 0; }
 .board-bar { position: relative; display: block; height: 8px; margin: 8px 0 6px; border: 1px solid var(--rule); background: var(--bg); }
