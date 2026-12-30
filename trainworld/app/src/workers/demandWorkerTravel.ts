@@ -29,34 +29,31 @@ export function destination(a: DemandApi, c: JobCluster | undefined, point: Trav
   return { ...pin, times: Float32Array.from(c.stLocal, i => i < 0 ? Infinity : result[i]) };
 }
 
-interface CityTimes {
+interface CityGeometry {
   h3: BigUint64Array;
   xy: Float32Array;
-  minutes: Float32Array;
-  levels: Map<number, Float64Array>;
+  cells: Uint32Array;
+  levels: Map<number, ReturnType<typeof groups>>;
+  times?: { city: CityId; cell: number; version: number; minutes: Float32Array };
 }
 
-// One owner per holder. The page orders a clear before the next destination or network.
-let cache = new WeakMap<DemandApi, CityTimes>();
+let cache = new WeakMap<DemandApi, CityGeometry>();
 export function clearTravel() { cache = new WeakMap(); }
 
-function project(a: DemandApi, c: JobCluster | undefined, city: CityId, q: TravelArea): CityTimes | null {
+function project(a: DemandApi, c: JobCluster | undefined, city: CityId, q: TravelArea, cells: Uint32Array) {
   const { pin } = q, view = c?.views.get(a);
   const local = new Float32Array(view && pin.times.length ? view.net.stXY.length / 2 : 0).fill(Infinity);
   if (view && local.length) {
     if (pin.times.length !== view.stLocal.length) return null;
     view.stLocal.forEach((s, i) => { if (s >= 0) local[s] = pin.times[i]; });
   }
-  const h3 = a.cell_h3(), cells = Uint32Array.from(h3, (_, i) => i);
   const own = city === pin.city, p = worldToCity(pin.x, pin.y, city);
   const walk = own ? new Uint8Array() : new Uint8Array(cells.length).fill(travel_walkable(Float64Array.of(q.road), q.pinRoad)[0] ?? 0);
   const minutes = a.travel_cells(cells, local, own ? pin.cell : undefined, p.x, p.y, walk);
-  if (minutes.length !== cells.length) return null;
-  return { h3, xy: a.cell_xy(), minutes, levels: new Map() };
+  return minutes.length === cells.length ? minutes : null;
 }
 
-function groups(city: CityId, data: CityTimes, res: number) {
-  const { h3, xy, minutes } = data;
+function groups(city: CityId, { h3, xy }: Pick<CityGeometry, "h3" | "xy">, res: number) {
   const { count, groupOf } = cellGroups(h3, res);
   const values = new Float64Array(4 * count);
   const n = new Uint32Array(count);
@@ -64,7 +61,6 @@ function groups(city: CityId, data: CityTimes, res: number) {
     const g = groupOf[i], k = 4 * g;
     values[k] += xy[2 * i];
     values[k + 1] += xy[2 * i + 1];
-    values[k + 2] = n[g] ? Math.min(minutes[i], values[k + 2]) : minutes[i];
     n[g]++;
   }
   for (let g = 0; g < count; g++) {
@@ -74,15 +70,35 @@ function groups(city: CityId, data: CityTimes, res: number) {
     const r = res === BUBBLE_RES[0] ? Number(h3[g] >> 52n & 15n) : res;
     values[k + 3] = cellWidthM(r) * 0.75;
   }
-  return values;
+  return { values, groupOf, ready: false };
 }
 
-export function travelArea(a: DemandApi, c: JobCluster | undefined, city: CityId, q: TravelArea) {
-  const data = cache.get(a) ?? project(a, c, city, q);
-  if (!data) return null;
-  cache.set(a, data);
-  const v = data.levels.get(q.res) ?? groups(city, data, q.res);
-  data.levels.set(q.res, v);
+export function travelArea(a: DemandApi, c: JobCluster | undefined, city: CityId, version: number, q: TravelArea) {
+  let data = cache.get(a);
+  if (!data) {
+    const h3 = a.cell_h3();
+    data = { h3, xy: a.cell_xy(), cells: Uint32Array.from(h3, (_, i) => i), levels: new Map() };
+    cache.set(a, data);
+  }
+  const { pin } = q, old = data.times;
+  if (!old || old.city !== pin.city || old.cell !== pin.cell || old.version !== version) {
+    const minutes = project(a, c, city, q, data.cells);
+    if (!minutes) return null;
+    for (const level of data.levels.values()) level.ready = false;
+    data.times = { city: pin.city, cell: pin.cell, version, minutes };
+  }
+  const level = data.levels.get(q.res) ?? groups(city, data, q.res);
+  data.levels.set(q.res, level);
+  const { values: v, groupOf } = level;
+  if (!level.ready) {
+    const { minutes } = data.times!;
+    for (let i = 2; i < v.length; i += 4) v[i] = Infinity;
+    for (let i = 0; i < groupOf.length; i++) {
+      const k = groupOf[i] * 4 + 2;
+      v[k] = Math.min(v[k], minutes[i]);
+    }
+    level.ready = true;
+  }
   const out: number[] = [];
   for (let i = 0; i < v.length; i += 4) {
     const x = v[i], y = v[i + 1];

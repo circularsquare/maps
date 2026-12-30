@@ -21,6 +21,7 @@
   /* T-2548: no room for the purpose picker beside the demand row; it is in the settings tab */
   .demand-selector .purpose-filter { display: none; }
   #tools { right: 10px; }
+  #tools:has(.map-scale) { bottom: 46px; }
   #tool-notes { width: auto; max-width: none; }
   .help-panel { left: 0; width: 100%; max-height: calc(100% - 48px); border-left: 0; border-right: 0; }
   .help-q { min-height: calc(32px / var(--ui, 1)); }

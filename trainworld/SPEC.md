@@ -310,7 +310,7 @@ count the past 24 hours from the boarding account (labelled "today", the profit 
 coloured by mode share, line widths by riders, station ridership circles, inter-city trips) show demand's
 whole day: the average day by default, or a weekday, a Saturday or a Sunday [T-464, T-262]. On the map, lines sharing track are drawn side by side,
 station dots show from zoom 9 depending on size, all from 13, with true platforms from 14, and trains fill like a gauge with
-their riders. With trips on, the clock shows [travel time to a picked point](docs/ui-demand-views.md#travel-time-to-here)
+their riders. With trips on, the clock shows [travel time to the point under the mouse or a pinned point](docs/ui-demand-views.md#travel-time-to-here)
 by walking and midday transit.
 
 ## 9. Checking the demand model

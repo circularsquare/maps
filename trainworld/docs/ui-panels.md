@@ -663,7 +663,7 @@ with every section showing while searching.
 - then two sliders: Line width (50-200% of the drawn width of lines, track, casings and trains, 100% by default; station shapes
   and picking follow it; once double track parts into its two tracks up close, those keep their width on the ground)
 - and Base map (contrast, 0-100%, 100% by default: below it every basemap colour but water and the land, so roads, parks, woods,
-  buildings, boundaries and airfields, is mixed that much toward the land colour, in both themes, the basemap's labels fade
+  boundaries and airfields, is mixed that much toward the land colour, in both themes, the basemap's labels fade
   toward transparent by it instead, text and halo alike, so a faded name never leaves a pale patch on water; the real network is
   left as it is; `map/basemap.ts`),
 - "Rotate map with right drag" (off by default, Anita 2026-11-02: with no tilt it adds little; off turns the map back to north;

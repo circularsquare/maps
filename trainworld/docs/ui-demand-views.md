@@ -54,12 +54,24 @@ closest pair, airport and Holidays), the same in the pie, bars, filter swatch an
 
 ## Travel time to here
 
-With trips enabled, the clock under station ridership hides demand bubbles and
-their picks. Click or tap to set a destination. Each move of the pin clears the
-previous picture. Escape or another click on the clock restores the previous
-bubble settings. The pin and picture are not saved.
+With trips enabled, the clock beside the pencil in the Find row hides
+demand bubbles and their picks. Hover to see travel
+times to a point. A dot moves with each new picture. Click or tap to pin
+or move the destination. With a pin, hovering shows the time to it and
+marks that time on the bottom-left scale. Escape, the cross or another
+click on the clock restores the previous view. Nothing is saved.
 
-The pin city's worker answers once per destination and final network. Each
+Over water, outside a shown city or where no cell is available, the key
+says Nothing modeled here. In a deactivated city it names the city and
+explains how to activate it on hover. Keep the last picture when hovering
+there or leaving the map. Clicking a blocked spot clears the pin and picture.
+
+Finish one picture before asking for the latest hover. Skip moves within
+the same displayed area, except clicks. Wait 250 ms before downloading a
+missing city on hover. A click asks at once. Leaving a city releases the
+wait for its download.
+
+The destination city's worker answers once per destination and final network. Each
 visible, loaded city's worker, including the helper for a city without stations,
 applies those station times to its own walks. Panning reuses those answers.
 Show walks alone without lines or in a city outside the settled network.
@@ -69,18 +81,20 @@ keep it through network edits. Moving or removing the pin releases that
 pack unless something else needs it. Reject the pin if the pack is broken
 or the worker finds no cell there.
 
-The picture and hover times are either current or marked as updating. This
-includes edits held while paused. A question waits only for work that will
+Keep the marker on the destination its colors describe. Show Updating travel
+times immediately for edits or pin changes and after 250 ms for hover.
+Explain a paused recalculation, or show Calculating trips if waiting on the
+network before the first picture. A question waits only for work that will
 wake it when it ends, even on failure. Otherwise answer with what is available.
 Keep the pin and draw the other cities' answers. Choose the resolution from
-fresh answers alone. Reuse a busy city's cells only at that resolution,
+fresh answers alone. Reuse a busy city's cells only for the same destination at that resolution,
 otherwise leave its area blank until it answers. Before the first picture
 the key says Calculating travel times.
 
 Start with individual cells regardless of the bubble detail setting. Group
 them only as needed to keep areas about four screen pixels across or larger
 and fit at most 300,000 per picture. Show the fastest time in each area
-without smoothing. The key marks 15, 30, 45, 60, 90 and 120
+without smoothing, at 221/255 opacity. The key marks 15, 30, 45, 60, 90 and 120
 minutes. Grey means unreachable. Water and gaps have no time.
 
 The simulation measures journeys **toward** the pin on the whole connected network

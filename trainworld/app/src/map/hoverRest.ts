@@ -16,6 +16,7 @@ import { worldDiff } from "../game/worldDiff";
 import { busPlaceOf } from "../game/busLinks";
 import { hoverHeld } from "../game/blurHold";
 import { complexOf } from "../game/complexView";
+import { travelOpen } from "./travelState";
 import { hoverAt, hoverDisc } from "./demandHover";
 import { setListHot, type Hot } from "./hovered";
 import { markAt } from "./gradeMarks";
@@ -26,7 +27,7 @@ import { hoverOnly, hoverPick, linesAt, SLOP_PX } from "./pick";
 import { lineBullet } from "./trackTagRows";
 import { sortByLine } from "../game/placeLineOrder";
 
-const REST_MS = 250;
+export const REST_MS = 250;
 const MAX_LINES = 3;
 
 /** One entry: its row and what clicking it selects. */
@@ -147,7 +148,7 @@ export function startRestList(map: MlMap, ov: Overlay, bubbleSelect: (x: number,
     const px = e.clientX - r.left, py = e.clientY - r.top;
     if (restHolds(px, py)) return;
     hide();
-    if (e.buttons || e.target !== map.getCanvas()) return;
+    if (travelOpen.peek() || e.buttons || e.target !== map.getCanvas()) return;
     timer = window.setTimeout(() => rest(px, py), REST_MS);
   });
   // a press on the list is the list's own, never the map's (no drag, no pick beneath it)
@@ -159,6 +160,7 @@ export function startRestList(map: MlMap, ov: Overlay, bubbleSelect: (x: number,
   effect(() => {
     selection.value;
     tool.value;
+    travelOpen.value;
     display.value;
     ask.value;
     hide();

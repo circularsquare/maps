@@ -357,6 +357,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 
 See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 
+- `ToolNotes.tsx` uses `MapScale.tsx` for track distances and travel times. `deactivatedCity.ts` gives the city status and hover text.
 - Start with `Dock.tsx` for the side panel, `TopBar.tsx` for the top bar and `SkyBanner.tsx` for the sky and demand banner.
 - Build controls live in `BuildTab.tsx`, `Blueprint.tsx`, `ToolBar.tsx` and `TouchBar.tsx`. See `toolKeys.ts` for shortcuts and `trackPrice.ts` for quotes.
 - `LinesTab.tsx`, `StationsTab.tsx` and `Cities.tsx` are the list tabs. `CitiesBar.tsx` handles inactive cities.

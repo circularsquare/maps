@@ -59,10 +59,10 @@ const ROADS: Record<string, keyof typeof ROAD_WEIGHT> = {
 };
 /** Roads of the smaller classes appear later than Positron has them. */
 const ROAD_MINZOOM: Record<string, number> = { highway_minor: 11, highway_path: 14 };
-/** Positron layers that only add clutter: road casings, the airfield casing, minor road names. */
+/** Building footprints account for most of the geometry in dense city tiles. */
 const HIDDEN = new Set([
   "highway_major_casing", "highway_motorway_casing", "highway_motorway_bridge_casing", "tunnel_motorway_casing",
-  "aeroway-runway-casing", "highway-name-path", "highway-name-minor",
+  "building", "aeroway-runway-casing", "highway-name-path", "highway-name-minor",
 ]);
 
 /** T-1270: the optional hillshade (Settings, Terrain), from the Terrain Tiles on AWS Open Data
@@ -164,7 +164,6 @@ function paintFor(c: ShadeColours, dark: boolean): Paint {
     water: { "fill-color": c.water },
     waterway: { "line-color": c.water },
     landuse_residential: { "fill-color": mixHex(land, warm, 0.03) },
-    building: { "fill-color": mixHex(land, warm, 0.04), "fill-outline-color": mixHex(land, warm, 0.08) },
     road_area_pier: { "fill-color": land },
     road_pier: { "line-color": land },
     "aeroway-taxiway": { "line-color": air },
@@ -862,4 +861,3 @@ export function setBasemapLanguage(map: maplibregl.Map, lang: Lang) {
   for (const { id, base } of basemapTextFields)
     if (map.getLayer(id)) map.setLayoutProperty(id, "text-field", localizeTextField(base, lang) as maplibregl.DataDrivenPropertyValueSpecification<string>);
 }
-

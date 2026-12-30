@@ -6,6 +6,7 @@ import { DISC } from "../workers/commutersProtocol";
 import { toLocal, unitPerPxAt, type Anchor } from "./geo";
 import { hoverHeld } from "../game/blurHold";
 import { hoverOnly } from "./pick";
+import { travelOpen, travelTag } from "./travelState";
 import { restHolds } from "./hoverRest";
 import { bubblePad, setPointerDisc, type DiscHit } from "./hovered";
 import { placeMapTag } from "./labelLayout";
@@ -88,6 +89,7 @@ export const hoverAbove: { at: ((px: number, py: number) => boolean) | null } = 
  * `click`: asked for a click, so `tagOnly` finders are passed over. */
 export function hoverAt(map: MlMap, px: number, py: number, under = false, click = false): string[] | null {
   answered = null;
+  if (travelOpen.peek()) return click ? null : travelTag();
   if (!finders.length || (!under && hoverAbove.at?.(px, py))) return null;
   const p = pointerAt(map, px, py);
   asking = true;

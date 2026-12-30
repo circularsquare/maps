@@ -251,7 +251,7 @@ export function query(msg: Query) {
       const network = !msg.bare && sameNet && a && msg.version !== -1 ? cl : undefined;
       const api = msg.bare ? bare.get(msg.city)?.a : msg.version === -1 ? cities.get(msg.city) : network ? a : undefined;
       const q = msg.request;
-      const answer = !api || !q ? null : "pin" in q ? travelArea(api, network, msg.city, q) : destination(api, network, q);
+      const answer = !api || !q ? null : "pin" in q ? travelArea(api, network, msg.city, msg.version, q) : destination(api, network, q);
       sendMessage({ kind: "travel", id: msg.id, answer }, answer && answer !== "noCell" ? [answer instanceof Float64Array ? answer.buffer : answer.times.buffer] : []);
     } else if (msg.kind === "cells") {
       // not open here (a focus change raced the client's wait): an empty answer, never a pool failure

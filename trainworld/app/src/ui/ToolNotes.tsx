@@ -30,7 +30,9 @@ import { InstallBanner, installBannerApplies } from "./InstallBanner";
 import { RetryNote } from "./RetryNote";
 import { gameStamp, markLegacyAsked, markTypesAsked, purchaseText, queryClock, saveSlotsState } from "../workers/clockClient";
 import { displayedStopCount } from "../game/exactRows";
-import { t } from "../i18n";
+import { t, tNumber } from "../i18n";
+import { MapScale } from "./MapScale";
+import { travelGradient, travelMarks, travelMinutes, travelNote, travelOpen, travelPercent, travelPinned } from "../map/travelState";
 
 // The build tools carry no hint (Anita, T-1159); the line and trip tools do (toolNotes.lineHint, tripHint).
 
@@ -119,18 +121,17 @@ function Ask() {
   );
 }
 
-/** Track coloring's color bar: round distances in the shown unit, each under its place on the scale, and a marker
- * at the pointer's distance. */
-function ReachScale() {
+function DistanceBar() {
   const round = (display.value.usUnits ? [1, 30] : [2, 50]).map(metresFromShown);
   const at = hoverM.value;
-  return (
-    <div class="reach-scale muted" dir="ltr">
-      <i style={{ background: REACH_GRADIENT }} />
-      {at !== null && <svg><rect x={reachPercent(at)} width="2" height="10" /></svg>}
-      {[0, ...round, REACH_END_M].map((m) => <span key={m} style={{ left: reachPercent(m) }}>{m ? bigDistance(m) : shortDistance(m)}</span>)}
-    </div>
-  );
+  return <MapScale gradient={REACH_GRADIENT} marker={at === null ? undefined : reachPercent(at)}
+    marks={[0, ...round, REACH_END_M].map(m => ({ at: reachPercent(m), label: m ? bigDistance(m) : shortDistance(m) }))} />;
+}
+
+function TimeBar() {
+  const at = travelMinutes.value;
+  return <MapScale gradient={travelGradient} marker={Number.isFinite(at) ? travelPercent(at) : undefined}
+    marks={travelMarks.map(m => ({ at: travelPercent(m), label: t("inspector.min", { n: tNumber(m) }) }))} />;
 }
 
 function Notice() {
@@ -145,7 +146,9 @@ function Notice() {
   const looping = loopTap.value;
   const viaing = viaTap.value;
   const rowAdd = tl === "line" && stopRowAdd.value?.mode === "rail" && stopRowAdd.value.line === draft.line ? stopRowAdd.value : null;
-  const hint = reachOn.value ? (pinned.value ? "" : t("toolNotes.reachHint", { touch }))
+  const travel = travelOpen.value ? travelNote.value : null;
+  const hint = travel ? (travelPinned.value ? "" : t("travel.pinHint", { touch }))
+    : reachOn.value ? (pinned.value ? "" : t("toolNotes.reachHint", { touch }))
     : looping ? t("toolNotes.loopTap", { what: tl === "bus" ? "point" : tl === "ferry" ? "port" : "stop" }) // i18n-ignore (select values)
     : viaing ? t("toolNotes.viaTap")
     : tl === "ferry" && stopRowAdd.value?.mode === "ferry" ? t("ferryDraw.addPortHint")
@@ -169,7 +172,7 @@ function Notice() {
   // T-2284: what a click does now, first, by the mode's colour; the simple modes' words and a cross to leave
   const mode = clickMode.value;
   const linkFrom = linking.value;
-  const simple = reachOn.value ? (calculating.value ? t("toolNotes.calculatingReach") : t("toolNotes.reach"))
+  const simple = travel ? travel.text : reachOn.value ? (calculating.value ? t("toolNotes.calculatingReach") : t("toolNotes.reach"))
     : mode === "point" ? t("toolNotes.addPoint", { touch })
     : mode === "passage" ? (fromBusStop(linkFrom) ? t("toolNotes.connection", { name: (world.value && stationNames(world.value).get(linkFrom.stop)) || t("world.busStop") })
     : joining(linkFrom) ? t("toolNotes.joining", { station: (world.value && stationsById(world.value).get(linkFrom.join)?.name) || t("toolNotes.aStation") })
@@ -187,9 +190,13 @@ function Notice() {
   function heading(title: string, actions?: preact.JSX.Element) {
     return (
       <p class={actions ? "stop-edit-head" : "stop-edit-head mode-desc"}>
-        <span>{sq}{title}</span>
+        <span data-tip={travel?.tip}>{sq}{title}</span>
         {actions ? <span class="bus-acts">{actions}</span>
-          : <button class="btn icon mini mode-stop" data-tip={t("toolNotes.stopTip")} aria-label={t("toolNotes.stop")} onClick={() => (mode === "passage" ? cancelLink() : live.tools?.exit())}><Icon.cross /></button>}
+          : <button class="btn icon mini mode-stop" data-tip={t("toolNotes.stopTip")} aria-label={t("toolNotes.stop")} onClick={() => {
+            if (travel) travelOpen.value = false;
+            else if (mode === "passage") cancelLink();
+            else live.tools?.exit();
+          }}><Icon.cross /></button>}
       </p>
     );
   }
@@ -222,7 +229,7 @@ function Notice() {
         <button class="btn text" onClick={() => live.tools?.exit()}>{t("toolNotes.done")}</button>
       </>)}
       {hint && <p class="muted">{hint}</p>}
-      {(pinned.value || answer.value) && <ReachScale />}
+      {travel ? <TimeBar /> : (pinned.value || answer.value) && <DistanceBar />}
       {message}
     </div>
   );

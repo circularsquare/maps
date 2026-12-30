@@ -111,7 +111,7 @@ import { startRouteFaults } from "./game/routeFaults";
 import { lineSizeAt, startTrackHover } from "./map/trackHover";
 import { startTerrainTint } from "./map/terrainTint";
 import { travelOpen } from "./map/travelState";
-import { placeTravelPin } from "./map/travelTime";
+import { travelPointer } from "./map/travelTime";
 import { startRestList } from "./map/hoverRest";
 import { startOverChrome } from "./map/overChrome";
 import { startStationLife } from "./map/stationLife";
@@ -756,14 +756,14 @@ effect(() => {
   // a shift-click places a refused track point (T-410), which MapLibre's shift-drag zoom would eat
   if (tool.value === "select") map.boxZoom.enable();
   else map.boxZoom.disable();
-  map.getCanvas().style.cursor = tool.value === "select" || tool.value === "cities" ? "" : "crosshair";
+  map.getCanvas().style.cursor = travelOpen.value || tool.value === "select" || tool.value === "cities" ? "" : "crosshair";
   if (tool.value !== "track") tools.reset();
 });
 
 // ---- picking and tools ----
 map.on("click", (e) => {
   if (consumeHandledTap()) return;
-  if (travelOpen.peek()) return placeTravelPin(map, e.lngLat);
+  if (travelOpen.peek()) return travelPointer(map, e.lngLat, true);
   if (tool.peek() === "cities") cityPicks.click(e.originalEvent);
   else if (tool.peek() === "trip") tripTool.click(e); // T-195
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
@@ -886,6 +886,7 @@ const hoverMap = (e: MapMouseEvent, move?: Event) => hoverOnly(() => {
   if (e.originalEvent.buttons) return; // dragging the map: no hover
   if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
   tools.hoverMouse = e.originalEvent;
+  if (travelOpen.peek()) return travelPointer(map, e.lngLat, false);
   if (tool.peek() === "trip") {
     // a station under the pointer is picked as the trip's end (T-221)
     const c = tripTool.stationAt(e.point.x, e.point.y) ? "pointer" : "crosshair";
@@ -921,6 +922,9 @@ const hoverMap = (e: MapMouseEvent, move?: Event) => hoverOnly(() => {
   if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
 }, move);
 map.on("mousemove", (e) => hoverMap(e, e.originalEvent));
+map.getContainer().addEventListener("mouseleave", () => {
+  if (travelOpen.peek()) travelPointer(map, null, false);
+});
 // The focused control's own keys stay with it: all of them in a text field, the arrows, Enter and
 // Space in a select (game/keys.ts, T-183, the same rule as the search box's "/").
 releaseSelectsAfterMousePick();

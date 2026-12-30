@@ -137,7 +137,7 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .map-top-left > * { pointer-events: auto; }
 /* T-1868: the top row leaves the day and night picture's corner free */
 .map-top-row { max-width: calc(100cqw / var(--ui, 1) - var(--sky-w) - 30px); }
-.map-find:has(.map-search:not(.closed)) .map-pencil { display: none; }
+.map-find:has(.map-search:not(.closed)) :is(.map-pencil, .travel-clock) { display: none; }
 .draw-swatch { display: inline-block; width: 13px; height: 13px; margin-inline-end: 5px; border: 1px solid var(--rule); }
 .tool-bar.draw-bar { flex-direction: column; align-items: center; }
 .draw-bar .cpick { width: 240px; max-height: 45vh; overflow-y: auto; }
@@ -146,20 +146,6 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
   .tool-bar.draw-bar .tb-row { display: flex; justify-content: center; gap: 4px; }
 }
 .map-find { display: flex; align-items: center; gap: 6px; max-width: 100%; }
-.travel-row { display: flex; align-items: flex-start; gap: 6px; max-width: 100%; }
-.travel-key { width: 318px; min-width: 0; background: var(--bg); border: 1px solid var(--rule);
-  padding: 7px 10px; border-radius: 9px; box-shadow: 0 2px 6px #0002; font-size: 12px; }
-.travel-key strong { margin-inline-end: 8px; }
-.travel-key [role=status] { display: inline-block; font-size: 11px; }
-.travel-ramp { height: 9px; margin: 6px 0 3px; border-radius: 5px; }
-.travel-marks { direction: ltr; display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 7.142857%;
-  font-size: 10px; text-align: center; font-weight: 700; }
-.travel-pin { z-index: 3; width: 20px; height: 26px; pointer-events: none; filter: drop-shadow(0 1px 2px #0008); }
-.travel-pin::before, .travel-pin::after { box-sizing: content-box; }
-.travel-pin::before { content: ""; display: block; width: 16px; height: 16px; border: 2px solid white;
-  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #b52243; }
-.travel-pin::after { content: ""; position: absolute; left: 7px; top: 7px; width: 6px; height: 6px;
-  background: white; border-radius: 50%; }
 .demand-selector { display: flex; flex-wrap: wrap; max-width: 100%; }
 /* T-5512: single top-centre stack for tool bars, selection bar, and error notices so they never overlap */
 .map-top-center { position: absolute; left: 0; right: 0; top: calc(10px * var(--ui, 1));
@@ -579,15 +565,15 @@ button.save-add:hover { color: var(--text); }
 .pane .price { margin-top: 4px; }
 #tool-notes { max-width: 640px; padding: 6px 10px; background: var(--bg); width: max-content; border: 1px solid var(--rule); }
 #tool-notes p + p { margin-top: 4px; }
-.reach-scale { position: relative; min-width: 180px; margin-top: 6px; padding-bottom: 13px; font-size: 10px; line-height: 12px; }
-.reach-scale i { display: block; height: 8px; border: 1px solid var(--rule); }
+.map-scale { position: relative; min-width: 280px; margin-top: 6px; padding-bottom: 13px; font-size: 10px; line-height: 12px; }
+.map-scale i { display: block; height: 8px; border: 1px solid var(--rule); }
 /* the marker is an SVG shape because its edges blend at a fractional place; a box's round to whole pixels, so its width flips */
-.reach-scale svg { position: absolute; top: -1px; left: 0; width: 100%; height: 10px; overflow: visible; pointer-events: none; }
-.reach-scale rect { transform: translateX(-1px); fill: #000; stroke: none; }
-:root[data-shade="dark"] .reach-scale rect { fill: #fff; }
-.reach-scale span { position: absolute; bottom: 0; translate: -50%; white-space: nowrap; }
-.reach-scale span:first-of-type { translate: none; }
-.reach-scale span:last-of-type { translate: -100%; }
+.map-scale svg { position: absolute; top: -1px; left: 0; width: 100%; height: 10px; overflow: visible; pointer-events: none; }
+.map-scale rect { transform: translateX(-1px); fill: #000; stroke: none; }
+:root[data-shade="dark"] .map-scale rect { fill: #fff; }
+.map-scale span { position: absolute; bottom: 0; translate: -50%; white-space: nowrap; }
+.map-scale span.start { translate: none; }
+.map-scale span.end { translate: -100%; }
 .tool-pick > .btn, .tool-modes > .btn { padding: 0 6px; gap: 4px; }
 /* T-1802: the construct icons a tad bigger than the 14 px text-button glyph and the 16 px icon-button one */
 .tool-pick > .btn svg, .tool-modes > .btn svg { width: 17px; height: 17px; }
@@ -658,6 +644,8 @@ button.save-add:hover { color: var(--text); }
 .ui-tag { position: fixed; left: 0; top: 0; right: auto; bottom: auto; margin: 0; height: auto; overflow: visible; z-index: 1000; pointer-events: none; width: max-content; }
 /* T-3897: the square under the pointer, the point a press drags: larger, with a ring of the land's colour round it */
 .pi-mark.hot { width: 12px; height: 12px; margin: -6px 0 0 -6px; box-shadow: 0 0 0 2px var(--map-land); }
+.pi-mark.travel-point { z-index: 3; pointer-events: none; margin: 0; }
+.pi-mark.travel-point:not(.hot) { border-radius: 50%; }
 .pi-mark.hot, .pi-mark.drag:hover::before { background: var(--handle-hot); }
 /* T-2977: a curve's corner is a diamond, so it never reads as a node's square; the element is the hit area,
    the pseudo-element the diamond (the element's own transform places it) */
@@ -1002,4 +990,3 @@ html.no-blueprints .stn-label.plan { display: none; }
   #topbar .clock { justify-self: start; }
   #topbar .clock-text { justify-content: flex-start; }
 }
-

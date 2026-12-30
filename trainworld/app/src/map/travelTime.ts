@@ -1,38 +1,47 @@
 import { Marker, MercatorCoordinate, type Map as MlMap } from "maplibre-gl";
-import { effect, untracked } from "@preact/signals";
+import { effect } from "@preact/signals";
 import { cityById, getWorldFrame, widenBox, worldToLonLat, zonesTouching } from "../game/cities";
 import { demandAskTurn } from "../game/demand";
-import { isActive } from "../game/inactiveCities";
+import { inactiveAt, isActive } from "../game/inactiveCities";
 import { loadMarketRows, marketRow } from "../game/marketRule";
 import { zoneShown } from "../game/realms";
 import { mercLat } from "../game/terrain";
 import { placeAt } from "../game/zones";
-import { t, tNumber } from "../i18n";
+import { REST_MS } from "./hoverRest";
 import { BUBBLE_RES, cellWidthM } from "../workers/commutersProtocol";
 import { travelQueries } from "../workers/demandClient";
 import type { TravelPin, TravelPoint } from "../workers/demandProtocol";
-import { addFinder, refreshHover } from "./demandHover";
+import { refreshHover } from "./demandHover";
 import { styleUp } from "./styleReady";
 import { mapRaster, rasterBox, type RasterBox } from "./terrainTint";
-import { travelColour, travelParts, travelPending, travelPin, travelStatus, travelTarget as target, travelVersion, watchTravel, type TravelCells } from "./travelState";
+import { travelColour, travelOpen, travelParts, travelPending, travelPicture, travelPin, travelPinned, travelSpot,
+  travelQuestion, travelStatus, travelTarget, travelVersion, watchTravel, type TravelCells } from "./travelState";
 
 const water = (map: MlMap, lng: number, lat: number) =>
   !!map.getLayer("water") && map.queryRenderedFeatures(map.project([lng, lat]), { layers: ["water"] }).length > 0;
 
-export function placeTravelPin(map: MlMap, { lng, lat }: { lng: number; lat: number }) {
+export function travelPointer(map: MlMap, place: { lng: number; lat: number } | null, click: boolean) {
+  if (!place) return travelSpot(null, false);
+  const { lng, lat } = place;
+  const inactive = inactiveAt(lng, lat);
+  if (inactive) return travelSpot(null, click, { inactive });
   const city = placeAt(lng, lat, true);
+  if (!city || !zoneShown(city) || water(map, lng, lat)) return travelSpot(null, click, {});
   const [x, y] = getWorldFrame().fromLonLat(lng, lat);
-  target.value = city && zoneShown(city) && isActive(city) && !water(map, lng, lat) ? { x, y, city } : null;
+  travelSpot({ x, y, city }, click);
 }
 
 function picture(box: RasterBox, parts: Float64Array[]) {
   const { W, H, x0, x1, y0, y1 } = box;
   const sx = W / (x1 - x0), sy = H / (y1 - y0);
   const minutes = new Float32Array(W * H).fill(NaN);
+  const areas = new Uint32Array(W * H);
+  let area = 0;
   const distance = new Float32Array(W * H).fill(Infinity);
   const pixels = new Uint8ClampedArray(W * H * 4);
   // Assign overlaps to the nearest centre. The radius limits each area's reach at gaps in the data.
   for (const part of parts) for (let i = 0; i < part.length; i += 4) {
+    area++;
     const p = MercatorCoordinate.fromLngLat([part[i], part[i + 1]]);
     const cx = (p.x - x0) * sx - 0.5, cy = (p.y - y0) * sy - 0.5;
     const r = part[i + 3] * p.meterInMercatorCoordinateUnits() * sx;
@@ -46,62 +55,62 @@ function picture(box: RasterBox, parts: Float64Array[]) {
         if (d > r * r || d >= distance[j]) continue;
         distance[j] = d;
         minutes[j] = time;
+        areas[j] = area;
         pixels[4 * j] = rgb >> 16;
         pixels[4 * j + 1] = rgb >> 8 & 255;
         pixels[4 * j + 2] = rgb & 255;
-        pixels[4 * j + 3] = 186;
+        pixels[4 * j + 3] = 221;
       }
     }
   }
-  return { pixels, at(lng: number, lat: number) {
-    const p = MercatorCoordinate.fromLngLat([lng, lat]);
+  function index(point: TravelPoint) {
+    const p = MercatorCoordinate.fromLngLat(worldToLonLat(point.x, point.y));
     const x = Math.floor((p.x - x0) * sx), y = Math.floor((p.y - y0) * sy);
-    return x >= 0 && x < W && y >= 0 && y < H ? minutes[y * W + x] : NaN;
-  } };
+    return x >= 0 && x < W && y >= 0 && y < H ? y * W + x : -1;
+  }
+  return { pixels, area: (p: TravelPoint) => areas[index(p)] ?? 0, minutes: (p: TravelPoint) => minutes[index(p)] ?? NaN };
 }
 
-type Request = { point: TravelPoint; version: number; pin?: TravelPin };
+type Request = NonNullable<ReturnType<typeof travelQuestion>> & { pin?: TravelPin };
 
 export function startTravelTime(map: MlMap) {
   const raster = mapRaster(map, "travel-time", "nearest");
   const element = document.createElement("div");
-  element.className = "travel-pin";
-  const marker = new Marker({ element, anchor: "bottom" });
-  let hover: ReturnType<typeof picture>["at"] | undefined;
+  element.className = "pi-mark travel-point";
+  const marker = new Marker({ element });
   const visible = new Map<string, TravelCells>();
-  let current: Request | undefined, wanted = 0, busy = false;
-  const reset = (pinChanged = false) => {
-    if (current || pinChanged) travelQueries()?.clearTravel(target.peek()?.city);
-    current = undefined;
-    wanted++;
-  };
-  const clear = () => {
-    reset(true);
-    marker.remove();
-    raster.hide();
-    visible.clear();
-    hover = undefined;
-    refreshHover();
-    travelStatus.value = "travel.pick";
-  };
-  addFinder(40, ({ lng, lat }) => {
-    const m = hover?.(lng, lat);
-    if (m === undefined || Number.isNaN(m) || water(map, lng, lat)) return null;
-    return [Number.isFinite(m) ? t("travel.time", { time: t("inspector.min", { n: tNumber(Math.round(m)) }) }) : t("travel.none")];
-  }, true);
+  let current: Request | undefined, queued = false, epoch = 0, busy = false;
+  let rest = 0;
 
-  const ask = async (job: Request, turn: number) => {
+  travelPicture.subscribe(frame => {
+    if (frame) {
+      element.classList.toggle("hot", frame.pinned);
+      marker.setLngLat(worldToLonLat(frame.point.x, frame.point.y));
+      if (!element.isConnected) marker.addTo(map);
+    } else {
+      epoch++;
+      current = undefined;
+      queued = false;
+      marker.remove();
+      raster.hide();
+      visible.clear();
+    }
+    refreshHover();
+  });
+
+  const ask = async (job: Request) => {
+    const turn = job.view.epoch;
     const pool = travelQueries();
     if (!pool || !styleUp(map)) return;
     const { point, version } = job;
     if (!job.pin) {
       const reply = await pool.travel(point.city, version, point);
-      if (job !== current) return;
-      const pin = travelPin(reply, !!hover);
+      if (turn !== epoch || (reply === "noCell" && point !== travelTarget.peek())) return;
+      const pin = travelPin(reply, !!travelPicture.peek());
       if (!pin) return;
       job.pin = pin;
     }
-    if (turn !== wanted) return;
+    if (turn !== epoch) return;
     const pin = job.pin, box = rasterBox(map, 0.08);
     const south = mercLat(box.y1), north = mercLat(box.y0);
     const cities = zonesTouching(box.lonW, south, box.lonE, north)
@@ -111,70 +120,105 @@ export function startTravelTime(map: MlMap) {
     const metres = 1 / (512 * 2 ** map.getZoom() * MercatorCoordinate.fromLngLat(map.getCenter()).meterInMercatorCoordinateUnits());
     const limit = Math.min(300_000, Math.ceil(map.getCanvas().clientWidth * map.getCanvas().clientHeight / 16));
     let res: number = BUBBLE_RES[0];
-    while (turn === wanted) {
+    while (turn === epoch) {
       const width = cellWidthM(res);
       if (width < 4 * metres && res > 0) { res--; continue; }
       const [west, s, east, n] = widenBox([box.lonW, south, box.lonE, north], width);
       const replies = await Promise.all(cities.map(c => pool.travel(c.id, version, {
         pin, res, west, south: s, east, north: n, road: marketRow(c.place)?.road ?? NaN, pinRoad,
       })));
-      if (turn !== wanted || !styleUp(map)) return;
-      const parts = travelParts(replies, !!hover, i => visible.get(cities[i].id), res, limit);
+      if (turn !== epoch || !styleUp(map)) return;
+      const previous = travelPicture.peek();
+      const parts = travelParts(replies, !!previous, i => previous?.point === point ? visible.get(cities[i].id) : undefined, res, limit);
       if (!parts) return;
       if (parts === "coarser") { res--; continue; }
+      const completeAt = travelStatus.peek() === null ? job.view : null;
       visible.clear();
       parts.forEach((cells, i) => { if (cells) visible.set(cities[i].id, { res, cells }); });
-      const frame = picture(box, parts.filter(v => v !== undefined));
-      raster.draw(box, frame.pixels);
-      hover = frame.at;
-      refreshHover();
+      const { pixels, area, minutes } = picture(box, parts.filter(v => v !== undefined));
+      raster.draw(box, pixels);
+      travelPicture.value = { point, pinned: job.pinned, area, minutes, completeAt };
       return;
     }
   };
+
+  // Only a view or network change invalidates work in flight. Mouse moves replace the next job.
   const run = async () => {
     if (busy) return;
     busy = true;
     try {
-      while (current) {
-        const turn = wanted;
-        await ask(current, turn);
-        if (turn === wanted) break;
+      while (queued) {
+        queued = false;
+        const job: Request | null = travelQuestion(epoch);
+        if (!job) break;
+        const frame = travelPicture.peek();
+        if (current?.point === job.point && current.version === job.version) job.pin = current.pin;
+        current = job;
+        const updating = !job.pinned && frame ? window.setTimeout(() => {
+          if (epoch === job.view.epoch && travelTarget.peek()) travelPending(true);
+        }, REST_MS) : undefined;
+        try { await ask(job); }
+        finally { clearTimeout(updating); }
+        if (travelPinned.peek() && job.point !== travelPinned.peek()) travelPending(!!travelPicture.peek());
       }
     } finally { busy = false; }
   };
-  const redraw = () => { if (current) { wanted++; untracked(() => void run()); } };
+  let scheduled = false;
+  const schedule = () => {
+    if (scheduled) return;
+    scheduled = true;
+    // A snapshot with unchanged service advances both world counters in the same task.
+    queueMicrotask(() => {
+      scheduled = false;
+      if (!travelOpen.peek()) return;
+      const point = travelTarget.peek(), version = travelVersion.peek();
+      const pool = travelQueries(), pinned = !!travelPinned.peek(), frame = travelPicture.peek();
+      clearTimeout(rest);
+      queued = false;
+      if (current && version !== current.version) {
+        epoch++;
+        current = undefined;
+        pool?.clearTravel(point?.city);
+        if (frame) travelPending(true);
+      }
+      pool?.travelDestination(point?.city);
+      if (!point || version === undefined) {
+        if (busy && current && current.point !== frame?.point) epoch++;
+        return;
+      }
+      if (!frame || (pinned && point !== frame.point)) travelPending(!!frame);
+      const submit = () => {
+        queued = true;
+        void run();
+      };
+      if (!pinned && !pool?.travelOpen(point.city)) rest = window.setTimeout(() => {
+        travelPending(!!frame);
+        submit();
+      }, REST_MS);
+      else submit();
+    });
+  };
+  const redraw = () => {
+    if (!travelOpen.peek()) return;
+    epoch++;
+    schedule();
+  };
   map.on("moveend", redraw);
   map.on("style.load", redraw);
   watchTravel();
-  // Hover and marker work can read the changing network. Only a new destination retires the frame.
-  target.subscribe(point => {
-    clear();
-    if (point) {
-      travelPending(false);
-      marker.setLngLat(worldToLonLat(point.x, point.y)).addTo(map);
-    }
+  effect(() => {
+    if (!travelOpen.value) return;
+    return () => {
+      epoch++;
+      current = undefined;
+      queued = false;
+      clearTimeout(rest);
+      travelQueries()?.clearTravel(undefined);
+    };
   });
   effect(() => {
-    const point = target.value;
-    if (!point) return;
-    void travelVersion.value, demandAskTurn.value;
-    // A snapshot with unchanged service advances both world counters in the same task.
-    let obsolete = false;
-    queueMicrotask(() => {
-      if (obsolete) return;
-      const version = travelVersion.peek();
-      if (version === undefined) {
-        reset();
-        travelPending(!!hover);
-        return;
-      }
-      if (current?.version !== version) {
-        reset();
-        travelPending(!!hover);
-        current = { point, version };
-      }
-      redraw();
-    });
-    return () => { obsolete = true; };
+    if (!travelOpen.value) return;
+    void travelTarget.value, travelVersion.value, demandAskTurn.value;
+    schedule();
   });
 }

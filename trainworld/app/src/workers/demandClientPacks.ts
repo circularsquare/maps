@@ -470,6 +470,8 @@ export class DemandClientPacks {
     const old = this.pinCity;
     this.pinCity = id;
     if (old && old !== id) {
+      // Free the travel query now. Keep the waiter for bareOpened to release a late helper copy.
+      for (const w of this.onOpen) if (w.pin && w.item === old) w.f(false);
       this.releasePin(old);
       this.sweep();
     }

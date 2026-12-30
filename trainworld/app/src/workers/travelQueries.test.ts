@@ -18,7 +18,7 @@ function check(ok: unknown, why: string) { if (!ok) failed.push(why); }
 const api = {
   travel_pin: () => Float64Array.of(0, 0, 0, 5, 6),
   cell_h3: () => BigUint64Array.of(9n << 52n), cell_xy: () => Float32Array.of(0, 0),
-  travel_cells: (_cells: Uint32Array, times: Float32Array) => Float32Array.of(times.length ? 99 : 4),
+  travel_cells: (_cells: Uint32Array, times: Float32Array, cell: number) => Float32Array.of(times.length ? 99 : 4 + cell),
 } as unknown as DemandApi;
 cities.set(city, api);
 const solve = { version: 7, cities: [] as string[], plan: { cities: [] as { id: string; by: number }[] } };
@@ -56,7 +56,17 @@ for (const version of [-1, 7]) {
   check(cells instanceof Float64Array && cells[2] === 4, "A walking city ignores times from an unrelated service");
 }
 
+const moved = await queries.travel(city, 7, { ...area, pin: { ...area.pin, cell: 1 } });
+check(moved instanceof Float64Array && moved[2] === 5, "Moving the pin replaces times without a clear");
+
 packs.opened.delete(city);
+const sweep = packs.sweep;
+packs.sweep = () => {};
+packs.fetchCity = () => {};
+const downloading = queries.travel(city, -1, point);
+queries.travelDestination(undefined);
+check(await downloading === "noCell", "Leaving a downloading city frees the travel query before the bytes arrive");
+packs.sweep = sweep;
 let opened = false;
 packs.fetchCity = (id, mode) => {
   opened = mode === "bare";

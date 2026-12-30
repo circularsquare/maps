@@ -17,7 +17,7 @@ import { diagramShown } from "../diagram/view";
 import { DiagramTopLeft } from "./DiagramButton";
 import { live, mapBearing } from "../map/live";
 import { reachOn, toggleReach } from "../map/trackReach";
-import { travelGradient, travelMarks, travelOpen, travelStatus } from "../map/travelState";
+import { travelOpen } from "../map/travelState";
 import { showDrawings } from "../map/pencilTool";
 import { tool } from "../game/ui";
 import { pickTool, DEMAND_KEY } from "./toolKeys";
@@ -42,12 +42,12 @@ export function MapTopLeft() {
     </div>
     <TrackDisplay />
     {trips && <StationRidership />}
-    {!noTrips.value && <TravelButton />}
     <div class="map-find">
       <Search />
       {showDrawings.value && <button class={"btn icon map-pencil" + (tool.value === "draw" ? " on" : "")}
         aria-pressed={tool.value === "draw"} aria-label={t("draw.title")} data-tip={t("draw.title")}
         onClick={() => pickTool("draw")}><Icon.pencil /></button>}
+      {!noTrips.value && <TravelButton />}
       <NorthButton />
       <KeepDot />
     </div>
@@ -70,20 +70,12 @@ function NorthButton() {
 }
 
 function TravelButton() {
-  const on = travelOpen.value, title = t("travel.title"), status = travelStatus.value;
-  return <div class="travel-row">
-    <button type="button" class={"btn icon travel-clock" + (on ? " on" : "")}
+  const on = travelOpen.value, title = t("travel.title");
+  return <button type="button" class={"btn icon travel-clock" + (on ? " on" : "")}
       aria-pressed={on} aria-label={title} data-tip={title} onClick={() => {
         if (!on) pickTool("select");
         travelOpen.value = !on;
-      }}><Icon.travel /></button>
-    {on && <div class="travel-key">
-      <strong>{title}</strong>
-      {status && <span role="status">{t(status)}</span>}
-      <div class="travel-ramp" style={{ background: travelGradient }} />
-      <div class="travel-marks">{travelMarks.map(m => <span key={m}>{t("inspector.min", { n: tNumber(m) })}</span>)}</div>
-    </div>}
-  </div>;
+      }}><Icon.travel /></button>;
 }
 
 const KEY = DEMAND_KEY.toUpperCase();

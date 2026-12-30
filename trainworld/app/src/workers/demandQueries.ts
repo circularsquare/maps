@@ -452,7 +452,7 @@ export class DemandQueries {
     return this.tracked<TravelAnswer>(async late => {
       const h = this.h, packs = h.packs, area = "pin" in request;
       const missing = area ? new Float64Array() : "noCell";
-      if (!area) packs.travelCity = city;
+      if (!area) this.travelDestination(city);
       if (h.levels.releveling.has(city)) { late.n++; return null; }
       if (!packs.isOpen(city) && (area || !await packs.openTravelPin(city) || packs.travelCity !== city)) return missing;
       // Reopening a transit pack can leave only geometry available until the paused solve resumes.
@@ -472,8 +472,10 @@ export class DemandQueries {
     });
   }
 
+  travelDestination(city: CityId | undefined) { this.h.packs.travelCity = city; }
+
   clearTravel(city: CityId | undefined) {
-    this.h.packs.travelCity = city;
+    this.travelDestination(city);
     const msg: ToDemand = { kind: "travel", id: -1, city: activeCity.peek(), version: -1, round: -1, request: null, bare: false };
     for (const worker of this.h.workers) worker.postMessage(msg);
   }
