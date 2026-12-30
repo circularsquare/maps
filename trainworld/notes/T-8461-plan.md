@@ -44,7 +44,7 @@ No new strings. Reused: "Daily trams", "to {station}", "via {station}", "5 trams
 - `trainworld/sim/src/track/daily.rs`
 - `trainworld/sim/src/track/wasm/schedule.rs`
 - `trainworld/app/src/workers/clockEdits.ts`
-- `trainworld/app/src/workers/protocolEdits.ts`
+- `trainworld/app/src/workers/protocolEdits.ts#EditOp`
 - `trainworld/app/src/ui/inspector/SchedulePanel.tsx`
 - `trainworld/app/src/ui/inspector/schedule.tsx`
 - `trainworld/app/src/ui/style.css`
