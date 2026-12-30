@@ -1,64 +1,58 @@
 # T-8476: a station on other tracks doesn't stop trains turning back
 
-Track lead, 2026-12-30, from Anita's Mumbai save. Small: one helper and its two callers. Read and replayed on her save; the fix itself is not built or tried.
-
-**Added 12-30, while it is being built: the rule and the change stay, two more test cases.** The other pair's station need not be at the same spot. On a fresh quad (`scratch/track-lead/mumbai/scratch_quad.mjs`, `WY=<m>`: where the west station is clicked; the line's last stop is on the east pair at 153 m, 300 m platforms, automatic crossovers on):
-
-| West station at | Built after the line's | Built before it |
-|---|---|---|
-| 153 m, same spot (click at 2 m) | can't turn back | works |
-| 203 m and 303 m | can't turn back | can't turn back |
-| 700 m | works | works |
-
-So step 5 also tests 203 m and 303 m, both orders: each must turn, with 2 crossovers planned as without the west station. If 303 m needs more than `THROAT_MAX_M` past the station, stop and report the metres.
-With the west station at 700 m, 3, 10 and 18 km the line's figures (`lines_info`, `line_delays`) are the same as without it, so nothing else is known to be wrong.
-It is in the live game (0.5.2.1 has this code word for word; run on a build of 12-26) and dates from T-5415 (12-03).
+Track lead, 2026-12-30, from Anita's Mumbai save. **Second version, 15:30, after `T-8476-check.md`:** all its points are taken in; what changed is listed at the end. Read and replayed on her save; the fix itself is not built or tried. In the next update, no hotfix (hers 12-30: "next update").
 
 ## Her words and what happens
 
 "this fairly simple situation where i have a quad track and want to run on a line on the eastern two tracks, it's unable to turn the trains at the last station. i tried building a manual crossover and after that it also didnt work."
 
-Quad laid ABAB, 300 m platforms, the track ends 3 m past them. Kalbadevi (24) is on slots 2 and 3, Khadak (25) on slots 0 and 1, both at 153 m on piece 0. Line 2 ends at Kalbadevi.
+Quad laid ABAB, 300 m platforms, the track ends 3 m past them. Kalbadevi (24) is on slots 2 and 3, Khadak (25) on slots 0 and 1, both at 153 m on piece 0. Line 2 ends at Kalbadevi: "can't turn back", with her own crossover built too. With Khadak removed it works.
+The other station need not be at the same spot. On a fresh quad (`artifacts/trainworld/scratch/track-lead/mumbai/scratch_quad.mjs`), the line's last stop on the east pair at 153 m:
 
-Replayed on her saves (`artifacts/trainworld/scratch/track-lead/mumbai_before.save`, no crossovers yet; `mumbai_after.save`, her own and the game's built; scripts in `mumbai/` beside them, run from the maps root):
+| West station at | Built after the line's | Built before it |
+|---|---|---|
+| 153 m, same spot | can't turn back | works |
+| 203 m and 303 m | can't turn back | can't turn back |
+| 700 m | works | works |
 
-| | Kalbadevi as the last stop |
-|---|---|
-| as saved, automatic crossovers on or off | "can't turn back", none planned |
-| Khadak removed, `before` | works, 2 crossovers planned (one at each end of the line) |
-| Khadak removed, `after`, automatic off | works on the built crossover |
-| both removed, one station over all four tracks | works, nothing planned |
-| Khadak as the last stop, Kalbadevi kept | works |
-
-Every other station of the line works as the last stop. Not from T-8370: builds 7671208a and c62edfe8 (12-29 and 12-30, before it) fail the same way.
-
-## Cause
-
-`stubturn.rs` `at_station` says a station ends the walk whether or not it has a platform on the walk's track. From the crossover the walk meets Khadak first (same spot, the nearer cut), which has no platform on it, so `stub_end` answers (no turn, stop) and never reaches Kalbadevi. No turn is stored, so neither a built nor a planned crossover helps.
+It is in the live game (0.5.2.1 has this code word for word; run on a build of 12-26) and dates from T-5415 (12-03). With the west station at 700 m, 3, 10 and 18 km the line's figures are the same as without it.
 
 ## The rule
 
-A station counts on a track only if it has a platform on that track (R14: each platform serves the tracks it touches). R121 keeps its words.
+**A station without a platform on a track is no station at all for that track** (R14: each platform serves the tracks it touches). No exception and no distance cap. R121 keeps its words.
 
 ## The change
 
-1. `at_station(p)`: also asks that `stop_point` finds a platform for `p`'s side and track, the question `stub_end` already asks as `stops`. One helper for both. `starts_anew` and `wasm/reach.rs` read `at_station`, so the run rule follows: without that the way out of Kalbadevi would be refused at Khadak (`Owes`).
-2. `stub_end`: a station without a platform on the track, built or not, is passed: (no turn, go on).
-3. The walk's caller: such a station is not pushed as `Passed::Station` (that marks what waits for Construct), but from there on the walk ends `THROAT_MAX_M` from the crossover, as past a crossover (`forked`). This also bounds the table on long express tracks.
-4. The file's header says "the first station (R where the track has a platform)": make it the first station with a platform on the track.
+1. `stubturn.rs` `at_station(p)`: also asks that `stop_point` finds a platform for `p`'s side and track (what `stub_end` works out as `stops`). `starts_anew` and `wasm/reach.rs` read it, so the run rule follows; without that the way out of Kalbadevi is refused at Khadak (`Owes`).
+2. `stub_end(p)`: the station branch is entered only where the station serves the track. Any other node, a station on other tracks included, falls through to today's last lines (`let end = self.turn_end(n); (end, !end || self.port_count(n) != 1)`), so a track end there keeps its turn.
+3. The walk (`if self.platform_len(n) > 0 { stations.push(..) }`): push `Passed::Station` only for a station that serves the track. An unbuilt station on other tracks marks nothing, so running lines keep their turn (R33).
+4. `net/propose.rs` `build_cands`: `bounded(n)` counts a station only if it has a platform on `t1` or `t2` (`slot_has_platform`), so it moves inside the `t2` loop. Today the stretch between two stations at one spot has no length and both ends count, so `room` is 0 and no crossover is proposed. With one end not counted, `corridor_run` gives the room, and `turn_has_spot` still asks for a real spot.
+5. `net/paths.rs` `stub_reach` and `stations_between`: a walk now goes past more stations, so the search back must too. A built station counts only if **every** track of the piece it is reached over has a platform there (`slot_has_platform(.., built_only: true)` for each slot): then any walk on that piece ends at it. Else it counts as none. This only ever takes in more. The assert in `derive.rs` (stored turns against compiled ones) is the check that it is enough.
+6. The file's header: "the first station (R where the track has a platform)" becomes the first station with a platform on the track; `stub_reach`'s comment likewise.
 
-Not changed: `propose.rs` `build_cands` and its walk also stop at any station. They only place crossovers. If step 5's second case plans none, stop and report.
+Left alone: `far_cand` stops at a node station on any track. Only old saves have node stations (none is built since 12-18), and stopping there only withholds a proposal. `turn_has_spot`, `xo_room` and `anchor_obstacle` already ask which slots a station is on. `turn_point` is right as it is: `platform_turn` asks for the track.
 
 ## Tests
 
-5. `wasm/stubturn_tests.rs`: a quad laid the game's way, two stations at one spot on slots 0-1 and 2-3, 3 m from the track's end. (a) with a built crossover on each pair, a line ending at either station has a round trip, in both building orders; (b) with automatic crossovers on and none built, the same; (c) a crossover 600 m from the stop with the other pair's station between: no turn stored from it.
-6. On her two saves, `mumbai/khadak.mjs`: "removed nothing" gives no issue in all four rows.
+One Rust test in `wasm/stubturn_tests.rs`, named on row R121's test column (no other change to that row): a quad laid the game's way, 300 m platforms, the line's last stop 3 m from the track's end.
+- (a) West station at the same spot, at +50 m and at +150 m, each built before and after the line's: with automatic crossovers on and none built, a round trip and the same number of planned crossovers as without the west station. If the +150 m case plans none for lack of a spot within `THROAT_MAX_M`, stop and report the metres.
+- (b) The same spot, one crossover per pair built first, automatic crossovers off: a round trip.
+- (c) West station still a blueprint, the line running: it keeps its turn, before and after Construct.
+- (d) Still refused: a station with platforms on the line's own tracks between the crossover and the last stop ends the walk.
+- (e) Edits: with two west stations between the crossover and the line's stop, move or delete the stop, then the crossover; `derive.rs`'s assert must hold.
 
-## What could go wrong
+Then in the tree: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, `agent_cargo.py wasm`, and `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `--saves big` before the report.
+Her save, optional: copy `mumbai/khadak.mjs` and `term1229/open.mjs` from `artifacts/trainworld/scratch/track-lead/` into the tree's own scratch folder, fix the import, and run with `WASM=<tree's track WASM folder>`; "removed nothing" must give no issue in all four rows.
+`node trainworld/checks/held-saves.mjs --new <tree's track WASM folder>` doesn't start by itself for this file, so it is run by name, once, about 10 minutes: the orchestrator's, at landing. The same command with `--new trainworld/app/src/wasm/track` gives master's result. Only failures master doesn't have count.
 
-- A train that ran against a track's way through a station without a platform there started anew at it; now it doesn't, so a stored way could break. Run the save check that comes with `stubturn.rs`: no line may lose its way or get longer. One does: stop, with the line and the station.
-- Edit work: `edit-work.mjs --saves typical` once. Over 1% more: stop.
+## Stop and report
 
-Changelog: one item (trains turn back at a station on two of four tracks when another station is beside it). No string, wiki or rule row.
+- A running line that loses its way, gets longer or loses trains: the line and the station. (A train that ran against a track's way past a station on other tracks started anew there; now it doesn't.)
+- Edit work over 1% more on either save: the count, and how many pieces `stub_reach` returns before and after. Don't add a cap; the answer comes from me.
 
-Astra or Opus. Untouched by T-8417's and T-8418's trees (12-30); before T-8371 L1.
+Changelog: one item (trains turn back at a station on two of four tracks when another station is near it on the other two). No string or wiki.
+Astra or Opus. Before T-8371 L1.
+
+## Changed from the first version
+
+The 450 m cap past such a station is dropped: with two stations at one spot over 450 m out, it made the building order decide, and an unbuilt station could take a running line's turn. New: `build_cands`, `stub_reach`, the fall through to `turn_end`, tests (c) to (e), and commands a worker may run.
