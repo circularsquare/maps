@@ -51,6 +51,7 @@ svg.ach-medal { width: 16px; height: 22px; flex: none; stroke: none; overflow: v
 .m-emerald { --face: #3fc68c; --rim: #177a54; }
 /* a medal's place, or a faint outline where one not yet earned would go */
 .ach-slot { flex: none; display: inline-flex; width: 16px; height: 22px; }
+.ach-slot.pale .ach-medal { opacity: .2; }
 .ach-slot.empty { box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--rule) 70%, var(--bg)); }
 
 /* a tier not yet reached leaves its place blank (the hover stays) */

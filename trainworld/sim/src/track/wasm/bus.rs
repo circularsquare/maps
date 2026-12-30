@@ -149,6 +149,7 @@ impl TrackApi {
         r.hand_kept = kept.iter().filter_map(placed).collect();
         // T-4333: street-stop boarding/disembarking restrictions follow their stop onto the new route
         let only = only.into_iter().filter_map(|m| onto(&m.0, m.2).map(|q| (m, (q, m.1, m.2)))).collect();
+        bus::redrawn_marks(net, &old, r);
         let now = bus::end_stations(net, r, false);
         r.ends = [0, 1].map(|k| ends[k].unwrap_or(now[k]));
         r.only = bus::redrawn_only(net, id, [&old, r], &mut d.only, only);
@@ -264,6 +265,9 @@ impl TrackApi {
         };
         let mut d = self.w.net.line_data(id);
         let Some((r, (hand, first_off))) = d.as_mut().and_then(|d| d.bus.as_mut()).zip(hand) else { return 0 };
+        if hand.iter().any(|h| h.mark == r.marks[2]) {
+            r.marks[2] = 0;
+        }
         (r.hand, r.first_off) = (Some(hand), first_off);
         self.run(Op::Line { id, data: d })
     }
@@ -331,7 +335,7 @@ impl TrackApi {
                 return Ok(Some((BusStopPut { verdict: refused(&on.first, &before), x: px, y: py, hand: None }, None)));
             }
         }
-        let new_stop = HandStop { p: [quant(px), quant(py)], at, way: None };
+        let new_stop = HandStop { p: [quant(px), quant(py)], at, way: None, mark: 0 };
         // the first of `ways` (None: every direction there) that goes, else why the first does not
         let put = |ways: &[Option<f64>]| {
             let mut verdict = None;
@@ -346,7 +350,7 @@ impl TrackApi {
                 // is farther than HAND_GAP_M from it along the road; within that gap the player's stop takes its place
                 if bus::loop_needs_half(closed, before.len()) && wanted.iter().all(|w| (w.at.0 - 0.5 * len).abs() >= bus::HAND_GAP_M) {
                     let (mx, my) = poly.at_road(0.5 * len);
-                    let half = HandStop { p: [quant(mx), quant(my)], at: HandAt::Near, way: None };
+                    let half = HandStop { p: [quant(mx), quant(my)], at: HandAt::Near, way: None, mark: r.marks[2] };
                     // Store as Near so a station built later can take it; only use Exact when a station already in reach would pull it off its drawn spot.
                     let street = on.places(&half).iter().all(|p| p.at.2.is_none());
                     hand.push(if street { half } else { HandStop { at: HandAt::Exact, ..half } });
@@ -524,6 +528,52 @@ impl TrackApi {
     pub fn bus_stops(&self, line: u32) -> Vec<f64> {
         let Some(plan) = self.w.svc.lines.get(line as usize).and_then(|l| l.bus.as_ref()) else { return vec![] };
         stops_flat(plan)
+    }
+
+    pub fn bus_stop_marks(&self, line: u32) -> Vec<u32> {
+        let net = &self.w.net;
+        let i = line as usize;
+        let (Some(plan), Some(r)) = (self.w.svc.lines.get(i).and_then(|l| l.bus.as_ref()), net.line_bus.get(i).and_then(Option::as_ref)) else { return vec![] };
+        let mut marks = vec![0; plan.stops.len()];
+        if let Some(hand) = &r.hand {
+            for (h, passes) in hand.iter().zip(bus::placed_as(net, line, r, plan)) {
+                for j in passes {
+                    if marks[j] == 0 { marks[j] = h.mark; }
+                }
+            }
+        }
+        for (j, s) in plan.stops.iter().enumerate() {
+            if s.station.is_some() {
+                marks[j] = 0;
+            } else if s.kind == bus::KIND_END {
+                marks[j] = r.marks[usize::from(j != 0 && !bus::is_closed(&r.points))];
+            } else if r.hand.is_some() && marks[j] == 0 {
+                marks[j] = r.marks[2];
+            }
+        }
+        marks
+    }
+
+    pub fn bus_mark_count(&self) -> u32 {
+        self.w.net.stop_names.len() as u32
+    }
+
+    pub fn bus_stop_name(&self, mark: u32) -> String {
+        self.w.net.stop_names.get(mark.wrapping_sub(1) as usize).cloned().unwrap_or_default()
+    }
+
+    pub fn name_bus_stops(&mut self, marks: &[u32], names: Vec<String>) {
+        let net = &mut self.w.net;
+        let mut changed = std::collections::HashSet::new();
+        for (&mark, name) in marks.iter().zip(names) {
+            if let Some(slot) = net.stop_names.get_mut(mark.wrapping_sub(1) as usize).filter(|s| s.is_empty()) {
+                *slot = name;
+                changed.insert(mark);
+            }
+        }
+        // Copies can share a mark, including copies made while the lookup was in flight.
+        let lines: Vec<_> = net.bus_lines().into_iter().filter(|&l| net.line_bus[l as usize].as_ref().unwrap().stop_marks().any(|m| changed.contains(&m))).collect();
+        self.w.svc.note_edited(&lines);
     }
     /// Each of a bus line's stops' stretch of route (`bus::BusStop::cover`) as points, for demand's
     /// corridor: per stop in run 0's order its point count (0 at a station), then x, y per point.

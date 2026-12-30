@@ -150,6 +150,7 @@ export interface DisplaySettings {
   stationNameLang: StationNameLang;
   railNameSource: StationNameSource;
   tramNameSource: StationNameSource;
+  busNameSource: StationNameSource;
   /** T-3691, T-4711: the level buttons offer -3 to +3, -5 to +5, or any level (one level between a down and an up
    * arrow, to `LEVEL_CAP`), and the game's own tools (a ramp over track, a flyover) may go as far. Track already
    * further up or down draws and works whichever is picked */
@@ -244,6 +245,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   stationNameLang: "auto",
   railNameSource: "real",
   tramNameSource: "street",
+  busNameSource: "street",
   trackLevels: "three",
   chartOtherLines: true,
   scheduleOffsets: false,
@@ -335,7 +337,7 @@ if (_moreCores && migratedDisplay.cores === undefined) migratedDisplay.cores = M
 // T-4711: "Use levels −5 to +5" ticked became Track levels' −5 to +5
 if (!TRACK_LEVELS.includes(migratedDisplay.trackLevels as TrackLevels)) migratedDisplay.trackLevels = _allLevels ? "five" : undefined;
 if (migratedDisplay.trackLevels === undefined) delete migratedDisplay.trackLevels;
-for (const key of ["railNameSource", "tramNameSource"] as const)
+for (const key of ["railNameSource", "tramNameSource", "busNameSource"] as const)
   if (!STATION_NAME_SOURCES.includes(migratedDisplay[key] as StationNameSource)) delete migratedDisplay[key];
 if (!STATION_NAME_LANGS.includes(migratedDisplay.stationNameLang as StationNameLang)) delete migratedDisplay.stationNameLang;
 if (!PLACE_LINE_ORDERS.includes(migratedDisplay.placeLineOrder as PlaceLineOrder)) delete migratedDisplay.placeLineOrder;

@@ -355,7 +355,7 @@ const fn after(before: fn(&mut blocks::DecodeCtx), block: Block) -> Block {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [Block; 79] = [
+pub const BLOCKS: [Block; 80] = [
     rw(b"LUI1", blocks::early::write_lui1, blocks::early::read_lui1),
     rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
     rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
@@ -435,6 +435,7 @@ pub const BLOCKS: [Block; 79] = [
     rw(b"LES1", blocks::late::write_les1, blocks::late::read_les1),
     ro(b"LWT1", blocks::late::read_lwt1),
     rw(b"LTY1", blocks::early::write_lty1, blocks::early::read_lty1),
+    after(blocks::mid::assign_marks, rw(b"LNB1", blocks::mid::write_lnb1, blocks::mid::read_lnb1)),
 ];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen

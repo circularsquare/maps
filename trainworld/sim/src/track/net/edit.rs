@@ -584,7 +584,10 @@ impl Network {
         self.write_line_with_service(id, data, old, running)
     }
 
-    fn write_line_with_service(&mut self, id: u32, data: Option<LineData>, old: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
+    fn write_line_with_service(&mut self, id: u32, mut data: Option<LineData>, old: Option<LineData>, running: bool) -> Result<Option<LineData>, Issue> {
+        if let Some(r) = data.as_mut().and_then(|d| d.bus.as_mut()) {
+            r.assign_marks(&mut self.stop_names);
+        }
         let before = old.clone().and_then(|d| d.built_view(self, id, running));
         // T-4249: a bus route as other bus lines' stops read it (`bus::plan_by`'s crossings), as it was and as it is
         let (was, now) = (old.as_ref().and_then(|o| o.bus.as_ref()), data.as_ref().and_then(|d| d.bus.as_ref()));

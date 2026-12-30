@@ -34,11 +34,10 @@ import { editBusRoute, editFerryRoute, toggleEditStops } from "../../game/lineAc
 import { busDraft } from "../../map/busDraw";
 import { ferryDraft } from "../../map/ferryDraw";
 import { edit, fleetOf, linesById, namedBusStops, say, stationNames, world } from "../../game/world";
+import { busStopName } from "../../game/stops";
 import { BoardingsHeader, Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { demandView, complexTransfers } from "../../game/demand";
-import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
-import { endsInStation, placeName } from "../../map/stationNames";
 import type { ClockBus } from "../../workers/protocol";
 import { RoundTrip, ScheduleButtons, StopToday, StopTransfers, StretchHalf, stretchLooks } from "./LineInspector";
 import { DotHit, oneWayClass, oneWaySide, oneWayTip, SplitStopDot, stopMarkClass } from "./stopOnly";
@@ -111,39 +110,6 @@ function stopRows(bus: ClockBus, named: ReadonlyMap<string, string>): StopRow[] 
 /** Every stop of a route, the street stops included, or a ferry's ports (`bus.stops` has none under two); a loop's first
  * stop once. */
 const stopCount = (bus: ClockBus, loop: boolean) => (bus.ferry?.ports ?? bus.stops).length + (bus.street.length >> 1) - (loop ? 1 : 0);
-
-const endNames = new Map<string, string>();
-const endKey = (lng: number, lat: number) => `${lng.toFixed(4)},${lat.toFixed(4)}`;
-
-/** An end's name as a new station is named from its place (the list's neighbourhood, else the nearest
- * place, else the town), minus the street the basemap would give at street zoom: a name that stays
- * the same at any zoom. "End" where the places list holds nothing near. */
-async function nameEnd(lng: number, lat: number, taken: Set<string>): Promise<string> {
-  const [listed, towns] = await Promise.all([placesNear(lng, lat).catch(() => []), townsNear(lng, lat).catch(() => [])]);
-  const near = listed.filter((n) => !endsInStation(n.place.name, n.place.kind));
-  return placeName(hoodsNear(near), taken) ?? placeName(near, taken) ?? placeName(towns.filter((n) => !endsInStation(n.place.name, n.place.kind)), taken) ?? t("busInspector.end");
-}
-
-/** The names of a route's two ends (and manual stops, T-4333), by stop index; empty until the places list has answered. */
-export function useEndNames(bus: ClockBus | undefined, stationsTaken: Set<string>): Map<number, string> {
-  const [, bump] = useState(0);
-  const ends = (bus?.stops ?? []).map((s, i) => ({ s, i })).filter((a) => a.s.kind === 0 || (bus?.hand && a.s.station < 0));
-  const key = ends.map((a) => endKey(a.s.lng, a.s.lat)).join("|");
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const taken = new Set(stationsTaken);
-      for (const { s } of ends) {
-        const k = endKey(s.lng, s.lat);
-        if (!endNames.has(k)) endNames.set(k, await nameEnd(s.lng, s.lat, taken));
-        taken.add(endNames.get(k)!);
-      }
-      if (live) bump((n) => n + 1);
-    })();
-    return () => { live = false; };
-  }, [key]);
-  return new Map(ends.flatMap((a) => (endNames.has(endKey(a.s.lng, a.s.lat)) ? [[a.i, endNames.get(endKey(a.s.lng, a.s.lat))!] as const] : [])));
-}
 
 /** how far a row is dragged before it counts as a drag, not a click (px) */
 const DRAG_PX = 4;
@@ -459,7 +425,6 @@ export function BusInspector({ id }: { id: string }) {
   useToday();
   const st = w && l ? w.lineStats[l.id] : undefined;
   const bus = st?.bus;
-  const endName = useEndNames(bus, new Set((w?.save.stations ?? []).map((s) => s.name)));
   if (!w || !l || !st || !bus) return null;
   const names = stationNames(w);
 
@@ -500,12 +465,12 @@ export function BusInspector({ id }: { id: string }) {
 
   const shown = title.shown;
   // T-4378: an end the player named shows that name, else its place's
-  const stopName = (r: StopRow & { kind: "end" | "station" }) => (r.kind === "end" ? named.get(String(bus.stops[r.i].id)) ?? endName.get(r.i) ?? t("busInspector.end") : names.get(r.station) ?? t("busInspector.station"));
+  const stopName = (r: StopRow & { kind: "end" | "station" }) => (r.kind === "end" ? busStopName(named, bus.stops[r.i].id, bus.stops[r.i].name) ?? t("busInspector.end") : names.get(r.station) ?? t("busInspector.station"));
   const labelOf = (i: number) => {
     const s = bus.stops[i];
     if (!s) return "";
     if (s.station >= 0) return names.get(String(s.station)) ?? t("busInspector.station");
-    return named.get(String(s.id)) ?? endName.get(i) ?? (s.kind === 0 ? t("busInspector.end") : t("world.busStop"));
+    return busStopName(named, s.id, s.name) ?? (s.kind === 0 ? t("busInspector.end") : t("world.busStop"));
   };
   const dirLabels: [string, string] = st.loop
     ? [t("schedulePanel.via", { station: labelOf(1) }), t("schedulePanel.via", { station: labelOf(bus.stops.length - 2) })]

@@ -99,6 +99,17 @@ function layerName(r: Reader, end: number): string {
 /** The lines of a tile's `transportation` layer that `keep` accepts (true or a weight above 0); none
  * when the tile has no such layer. */
 export function decodeRoads(buf: ArrayBuffer, keep: RoadKeep = (c) => BUS_CLASSES.has(c)): RoadLines {
+  return decodeLines(buf, keep);
+}
+
+export function decodeStreetNames(buf: ArrayBuffer) {
+  const properties: Record<string, string>[] = [];
+  const { extent, lines } = decodeLines(buf, (cls) => DRIVE_CLASSES.has(cls), properties);
+  return { extent, lines, properties };
+}
+
+function decodeLines(buf: ArrayBuffer, keep: RoadKeep, properties?: Record<string, string>[]): RoadLines {
+  const source = properties ? "transportation_name" : "transportation";
   const b = new Uint8Array(buf);
   const t = new Reader(b);
   while (t.pos < t.end) {
@@ -112,7 +123,7 @@ export function decodeRoads(buf: ArrayBuffer, keep: RoadKeep = (c) => BUS_CLASSE
     // place layers took most of a tile's 2-22 ms
     const r = new Reader(b, end);
     r.pos = t.pos;
-    if (layerName(r, end) !== "transportation") {
+    if (layerName(r, end) !== source) {
       t.pos = end;
       continue;
     }
@@ -135,10 +146,11 @@ export function decodeRoads(buf: ArrayBuffer, keep: RoadKeep = (c) => BUS_CLASSE
       else r.skip(fw);
     }
     t.pos = end;
-    if (name !== "transportation") continue;
+    if (name !== source) continue;
     const classKey = keys.indexOf("class"), brunnelKey = keys.indexOf("brunnel"), layerKey = keys.indexOf("layer"), serviceKey = keys.indexOf("service"), accessKey = keys.indexOf("access"), subclassKey = keys.indexOf("subclass"), onewayKey = keys.indexOf("oneway");
     const lines: Int32Array[] = [], weights: number[] = [], levels: number[] = [], ways: number[] = [];
     for (const [s, e] of feats) {
+      const props: Record<string, string> | undefined = properties ? {} : undefined;
       const fr = new Reader(b, e);
       fr.pos = s;
       let type = 0, geomStart = -1, geomEnd = -1, cls: string | null = null, brunnel: string | null = null, layer = 0;
@@ -149,6 +161,7 @@ export function decodeRoads(buf: ArrayBuffer, keep: RoadKeep = (c) => BUS_CLASSE
           const te = fr.len();
           while (fr.pos < te) {
             const k = fr.varint(), v = fr.varint();
+            if (props && keys[k].startsWith("name") && values[v]) props[keys[k]] = values[v]!;
             if (k === classKey) cls = values[v] ?? null;
             else if (k === brunnelKey) brunnel = values[v] ?? null;
             else if (k === layerKey) layer = Number(values[v]) || 0;
@@ -173,7 +186,10 @@ export function decodeRoads(buf: ArrayBuffer, keep: RoadKeep = (c) => BUS_CLASSE
       g.pos = geomStart;
       let x = 0, y = 0, cur: number[] | null = null;
       const push = () => {
-        if (cur && cur.length >= 4) lines.push(Int32Array.from(cur)), weights.push(weight), levels.push(level), ways.push(oneway);
+        if (cur && cur.length >= 4) {
+          lines.push(Int32Array.from(cur)), weights.push(weight), levels.push(level), ways.push(oneway);
+          if (props) properties!.push(props);
+        }
       };
       while (g.pos < geomEnd) {
         const cmd = g.varint(), id = cmd & 7;

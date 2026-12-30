@@ -23,6 +23,7 @@ import { display, selection, uiScale } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
 import { onRails, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
+import { busStopName } from "../../game/stops";
 import { t, tNumber } from "../../i18n";
 import { tipKeys } from "../tip";
 import { live } from "../../map/live";
@@ -31,7 +32,6 @@ import { useModalDialog, useOutsideClose } from "../Modal";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Icon, Segmented } from "../widgets";
 import { placeLines } from "./BusConnections";
-import { useEndNames } from "./BusInspector";
 import { CrowdingUpgrades } from "./CrowdingUpgrades";
 import { transferLines } from "./LineInspector";
 import { carsText, vehiclesText } from "./schedule";
@@ -363,8 +363,6 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   // Stop names and metadata (rail, tram, bus, BRT, ferry).
   const bus = st.bus;
   const ferry = !!bus?.ferry;
-  const stationTaken = useMemo(() => new Set(w.save.stations.map((s) => s.name)), [w.save.stations]);
-  const endName = useEndNames(bus && !ferry ? bus : undefined, stationTaken);
 
   const n = l.stops.length;
   const sCount = Math.max(0, n - 1);
@@ -411,7 +409,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
           };
         }
         const bsId = bs ? String(bs.id) : stopId;
-        const name = namedBus.get(bsId) ?? (bs?.kind === 0 ? endName.get(i) : undefined) ?? t("crowdingPanel.stopNum", { n: i + 1 });
+        const name = busStopName(namedBus, bsId, bs?.name) ?? t("crowdingPanel.stopNum", { n: i + 1 });
         const pl = bs ? busPlaceOf(w, bs.id) : null;
         const others = pl ? placeLines(w, pl).filter((o) => o.id !== l.id) : [];
         return {
@@ -450,7 +448,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
         others,
       };
     });
-  }, [stopOrder, w, l, bus, ferry, isLoop, n, endName, display.value.placeLineOrder]);
+  }, [stopOrder, w, l, bus, ferry, isLoop, n, display.value.placeLineOrder]);
 
   // Horizontal related-lines layout (same algorithm as RelatedStops, transposed to horizontal).
   // Station columns shrink toward their readable minimum to fit the modal before scrolling, and expand for wide multi-line pills.

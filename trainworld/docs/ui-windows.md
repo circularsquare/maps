@@ -74,9 +74,13 @@ keeps what it had and earns no more.
   itself; its hover while unearned adds the hours so far).
   **An earned step stays earned** (Anita, 2026-11-10): the save's record is only added to, so a rule made
   stricter later takes nothing from a game that already has the step.
-- **Hidden firsts**: not listed in the view or counted in its "n/N" until earned, then listed
+- **Other games** [T-8346]. A step missing here but earned in another game saved in this browser
+  has a pale medal, even for a hidden first. Hover for the name of the most recently saved game
+  with that step. Sandboxes, modded games and copies of shared networks contribute none. Deleting
+  a save removes its contribution. Only steps earned here count toward n/N, points and notices.
+- **Hidden firsts** count in "n/N" only once earned here, then appear
   like the others (no rule hover, since none was shown). A grey button under the list adds
-  the unearned ones, muted like the other unearned firsts, after the rest, and takes them out again (the
+  the ones still missing in every game, muted like the other unearned firsts, after the rest, and takes them out again (the
   list is closed again each time the view opens, and the "n/N" stays as it was). Gold medal, name, and a hover of what earned
   it. Three kinds. **Corridors** (`CORRIDORS` in `game/achievements.ts`): one network of running lines, joined
   where two lines share a station or a complex (the places a rider changes), has a built station at each

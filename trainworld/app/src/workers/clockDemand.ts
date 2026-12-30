@@ -2,6 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { asProfileMeta } from "../map/profiles";
+import { savedMark } from "./clockNames";
 import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
@@ -648,6 +649,7 @@ function passFaresOf(a: TrackApi, id: number): { passFares?: number[][][] } {
 export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   if (a.is_ferry(id)) return ferryRow(a, id);
   const r = a.bus_route(id), st = a.bus_stops(id), rs = a.bus_reach(id);
+  const stopMarks = a.bus_stop_marks(id);
   // T-2982: a stop at a station is on the route beside it; the station's own place, for the transfer's dashes
   const reachAt = new Map<number, [number, number]>();
   const reach: ClockBus["reach"] = [];
@@ -660,6 +662,13 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   for (let k = 0; k + 7 < st.length; k += 8) {
     const [lng, lat] = packLngLat(st[k + 1], st[k + 2]);
     const s: ClockBus["stops"][number] = { id: st[k], x: st[k + 1], y: st[k + 2], lng, lat, kind: st[k + 4], station: st[k + 5] };
+    const mark = stopMarks[k / 8];
+    if (mark) {
+      s.mark = mark;
+      const name = a.bus_stop_name(mark);
+      if (name) s.name = name;
+      if (savedMark(mark)) s.old = true;
+    }
     const sxy = s.station >= 0 ? reachAt.get(s.station) : undefined;
     if (sxy) s.at = packLngLat(sxy[0], sxy[1]);
     stops.push(s);
