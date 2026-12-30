@@ -2,6 +2,14 @@
 
 By the track lead, 12-29, on master c7e4d5d49. Checked (`T-8183-check3.md`, pass with fixes, worked in). [R] = read, [I] = inferred, nothing run. Sim paths under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. Rows: 0 added, 0 removed, 0 changed (R37 and E-rows already say it). Goals Lines 2 and Track 8 stay true. No new refusal.
 
+## After the check (this wins over the steps)
+**Settled by the track lead, 12-30: the plan is final. `lines_over` stays as it is, and point 1 uses it.**
+- The builder was right to stop: "no scan of all lines" was wrong. `lines_over` finds forward ways by piece, but `back_over` looks through every line's return.
+- It is small. Counted: 2,711 return entries on the typical save, 9,319 on the big one (336 lines). The same walk in node took 0.06 and 0.3 ms. It comes once per edit, and only while a move waits, which none of 37 players' saves had.
+- The return isn't put into the per-piece index. The index is built anew from all lines whenever a way changes, so keeping returns there costs about what one walk costs. And returns are also written outside `set_line`
+  (`derive.rs`, `perdir.rs`, `migrate_runs.rs`, `world/load.rs`): each would have to mark the index, and one forgotten leaves out a line without a word. Not worth it for 0.3 ms.
+- Stop only for a walk over all lines that does more than this: a line's service, its rows or a search for each line.
+
 ## Rule
 **What waits for Construct is drawn once, in Construct's layout, moves included; what is built, and a line on built track alone, stays where trains run.** T-8179 did this for waiting pushes. For a pending move (`MovePlan`) only track does it.
 
@@ -52,7 +60,7 @@ None. Left as it is: a waiting line's length and trip time in its panel are toda
 - Game, one run, the scene above by real clicks: one picture before Construct and one after. If the scene isn't there in 2 tries, stop and say which step fails.
 
 ## Edit time and derived state
-With no pending move: nothing changes (`has_move_plan`). With one: per edit, one service build for each waiting line on the moved track, inside the view that is made today anyway. No scan of all lines: `lines_over` goes by piece. A hover pays for a planned view only on a waiting line on moved track.
+With no pending move: nothing changes (`has_move_plan`). With one: per edit, one service build for each waiting line on the moved track, inside the view that is made today anyway. `lines_over` walks all returns once, 0.3 ms on the big save ("After the check"). A hover pays for a planned view only on a waiting line on moved track.
 Derived state: the lines and stations in `planned`, made again with the plan's rows at every edit, from one read. Budget row "Edit speed": `edit-work.mjs` typical, then big.
 
 ## Readers
