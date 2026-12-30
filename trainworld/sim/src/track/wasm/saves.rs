@@ -109,17 +109,6 @@ fn reroute_against_ways(w: &mut TrackWorld, changed: &mut Vec<u32>) {
     }
 }
 
-fn piece_dir_seq(path: &[crate::track::net::PathEntry]) -> Vec<(u32, u32)> {
-    let mut out = Vec::new();
-    for &p in path {
-        let pd = (crate::track::net::path_edge(p), crate::track::net::path_dir(p));
-        if out.last() != Some(&pd) {
-            out.push(pd);
-        }
-    }
-    out
-}
-
 fn enters_passing_side(net: &Network, l: u32, path: &[crate::track::net::PathEntry]) -> bool {
     for w in path.windows(2) {
         let (e0, e1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_edge(w[1]));
@@ -145,24 +134,13 @@ fn enters_passing_side(net: &Network, l: u32, path: &[crate::track::net::PathEnt
     false
 }
 
-/// Whether `new` runs on other tracks than `old` but over the same pieces, in the same order and directions.
-fn only_tracks_differ(old: &LineData, new: &LineData) -> bool {
-    fn paths(d: &LineData) -> [&[crate::track::net::PathEntry]; 2] {
-        [&d.path, d.back.as_ref().map_or(&[], |b| &b.path)]
-    }
-    let (old, new) = (paths(old), paths(new));
-    old != new && old.map(piece_dir_seq) == new.map(piece_dir_seq)
-}
-
-/// T-7403: the stops `outer_plat_ops` moves at every station with built passing tracks, for saves whose passing tracks
-/// were built after their lines. Returns the lines moved.
 fn move_off_through_tracks(w: &mut TrackWorld) -> Vec<u32> {
     w.derive_pending();
-    let stations: Vec<u32> = (0..w.net.node_count() as u32).filter(|&n| w.net.station_passing_state(n) == 2).collect();
+    let stations: Vec<u32> = (0..w.net.node_count() as u32).filter(|&n| w.net.station_built(n) && w.net.station_passing_state(n) == 2).collect();
     let mut moved = vec![];
     for op in w.outer_plat_ops(&stations) {
         let Op::Line { id, data: Some(d) } = op else { continue };
-        if w.net.line_data(id).is_some_and(|old| only_tracks_differ(&old, &d)) && w.net.set_line(id, Some(d)).is_ok() {
+        if w.net.set_line(id, Some(d)).is_ok() {
             moved.push(id);
         }
     }
@@ -189,7 +167,7 @@ fn reroute_off_passing_sides(w: &mut TrackWorld) -> Vec<u32> {
         if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(w.was_built(l))) {
             continue;
         }
-        if only_tracks_differ(&old, &d) && w.net.set_line(l, Some(d)).is_ok() {
+        if crate::track::passing::only_tracks_differ(&old, &d) && w.net.set_line(l, Some(d)).is_ok() {
             changed.push(l);
         }
     }
@@ -403,16 +381,16 @@ impl TrackApi {
                 if level < save::THROUGH_TRACK_LEVEL {
                     self.move_lines_once(reroute_off_passing_sides);
                 }
-                // (after the step above, so the lines passing through are on the through track already)
-                if level < save::LOCALS_OUT_LEVEL {
-                    self.move_lines_once(move_off_through_tracks);
-                }
                 self.relay_detours(level > save::LEGACY_04_LEVEL && level < save::DETOURS_LEVEL);
                 if level <= save::LEGACY_04_LEVEL {
                     self.build_old_returns();
                 }
                 if level < save::LIT_LEVEL {
                     self.w.net.light_old_ends();
+                }
+                // Terminal platform pairs must be known before automatic stops can move.
+                if level < save::LOCALS_OUT_LEVEL {
+                    self.move_lines_once(move_off_through_tracks);
                 }
                 if level < save::END_STATIONS_LEVEL {
                     crate::track::bus::store_end_stations(&mut self.w.net);

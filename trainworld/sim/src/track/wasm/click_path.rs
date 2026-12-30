@@ -1,6 +1,5 @@
 //! What a click on the map would do to a rail line, for the hover to draw: the click's own edit as a dry run (R36).
 
-use super::lines::drawn_edges;
 use super::route_search::turn_nodes;
 use super::*;
 use crate::track::hover::Pointed;
@@ -22,17 +21,16 @@ pub(super) struct DryClick {
     pub taken: (f64, f64),
     /// The click leaves the line without a route, and no track joins what it adds to the stop before or after it.
     pub unjoined: bool,
-    pub edges: Vec<u32>,
     pub rows: Vec<f64>,
 }
 
 #[wasm_bindgen]
 impl TrackApi {
     /// T-5875 (R36): dry-run preview of a plain click (`toggle_stop`) on `station`: `[tier, a, b]` on refusal or no
-    /// line, else `[tier, a, unjoined, n, edges(n), rows...]`. `tier` is 1, 2 or 4 (`insert_tier`; `a` is the reversal
+    /// line, else `[tier, a, unjoined, rows...]`. `tier` is 1, 2 or 4 (`insert_tier`; `a` is the reversal
     /// node) when the dry click added a stop or a waypoint, or a refusal tier (`refusal_tier`), else `-1` so the bulk tier
-    /// stands. `unjoined` is 1 or -1 (`DryClick`). `edges` are the existing edges the click leaves drawn; `rows` are
-    /// `line_polylines` of the line in the dry state. Every `*_path` here answers in this form.
+    /// stands. `unjoined` is 1 or -1 (`DryClick`). `rows` are `line_polylines` of the line in the dry state.
+    /// Every `*_path` here answers in this form.
     pub fn click_path(&mut self, line: u32, station: u32) -> Vec<f64> {
         self.path_after(Pointed::Station { line, station }, line, Adds::Stop(station), |a| a.toggle_stop(line, station))
     }
@@ -69,18 +67,16 @@ impl TrackApi {
             let code = edit(a);
             let taken = a.last_click_tier;
             let Some(ld) = (code == 0).then(|| a.w.net.line_data(line)).flatten() else {
-                return (code, (-1.0, -1.0), false, vec![], vec![]);
+                return (code, (-1.0, -1.0), false, vec![]);
             };
             if !with_rows || (taken == (-1.0, -1.0) && !a.dry.as_ref().is_some_and(|d| d.tried)) {
-                return (0, taken, false, vec![], vec![]);
+                return (0, taken, false, vec![]);
             }
-            let edges = drawn_edges(&a.w.net, line, &ld);
             let rows = super::polylines::rows_after(a, line);
-            (0, taken, unjoined(&a.w.net, line, &ld, adds), edges, rows)
+            (0, taken, unjoined(&a.w.net, line, &ld, adds), rows)
         });
-        let (code, taken, unjoined, edges, rows) = out.value;
-        let edges = edges.into_iter().filter(|&e| self.w.net.edge_ok(e)).collect();
-        DryClick { code, offer: out.offer, issues: out.issues, taken, unjoined, edges, rows }
+        let (code, taken, unjoined, rows) = out.value;
+        DryClick { code, offer: out.offer, issues: out.issues, taken, unjoined, rows }
     }
 
     pub(super) fn click_snapshot(&self, id: u32) -> Option<(LineData, Vec<u32>, Vec<u32>)> {
@@ -127,12 +123,6 @@ fn refusal_tier(issues: &[Issue]) -> (f64, f64, f64) {
 }
 
 pub(super) fn put_tail(out: &mut Vec<f64>, click: &DryClick) {
-    if click.code != 0 || click.rows.is_empty() {
-        return;
-    }
-    out.reserve(1 + click.edges.len() + click.rows.len());
-    out.push(click.edges.len() as f64);
-    out.extend(click.edges.iter().map(|&e| e as f64));
     out.extend_from_slice(&click.rows);
 }
 

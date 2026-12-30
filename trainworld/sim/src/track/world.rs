@@ -116,10 +116,6 @@ pub enum Op {
     /// batch is applied: a forward edit stores them meeting the rails across their nodes (`TrackWorld::end_ops`).
     /// Applying it changes nothing.
     Laid(super::ends::LaidEnds),
-    /// T-5871: the stations whose passing tracks enter service in the edit: a forward edit moves their `Auto` stops onto
-    /// the outer platforms once its pass has settled them, by `TrackWorld::outer_plat_ops`'s rule. Applying it changes
-    /// nothing.
-    Outer { stations: Vec<u32> },
     Batch(Vec<Op>),
 }
 

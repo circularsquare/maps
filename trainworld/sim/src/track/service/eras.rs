@@ -257,6 +257,9 @@ impl Service {
     }
 
     /// Push an era for line `l` when its pattern, trip lengths, or moves changed; returns whether it changed.
+    /// T-8373: none for one that had trains and stopped only to wait for its own unbuilt crossovers (`waited`): with no
+    /// era its pattern runs the whole day, as in an opened save, so its trains are out at once, partway along it too.
+    /// One opened a moment before gets that opening's era back, so only the trains that left since are out.
     #[allow(clippy::too_many_arguments)]
     fn note_line_era(
         &mut self,
@@ -269,10 +272,23 @@ impl Service {
         flight: &[InFlight],
     ) -> bool {
         let Some(after) = self.lattice(net, l) else {
-            self.eras[l].clear();
+            let eras = std::mem::take(&mut self.eras[l]);
             self.shifts[l].clear();
+            if let Some(was) = was_lat {
+                let opened = eras.iter().rfind(|e| e.drawn.is_empty() || !e.lat.has_trains()).map_or(f64::NEG_INFINITY, |e| e.until);
+                self.waited[l] = was.has_trains().then_some(opened);
+            }
+            let from = net.edit_from(l as u32);
+            if !from.running || from.own.is_empty() {
+                self.waited[l] = None;
+            }
             return false;
         };
+        if let Some(until) = self.waited[l].take().filter(|_| was_lat.is_none()) {
+            self.eras[l] = if until.is_finite() { vec![Era { until, lat: Lattice::NONE, moves: Moves::default(), drawn: vec![], vars: vec![] }] } else { vec![] };
+            self.shifts[l].clear();
+            return true;
+        }
         let was = was_lat.cloned().unwrap_or(Lattice::NONE);
         let lens = self.trip_lens(net, l);
         let reshaped = was_lens.is_some_and(|b| b.iter().zip(&lens).any(|(x, y)| (x - y).abs() > 1e-6));
@@ -297,7 +313,7 @@ impl Service {
 
     /// After an edit at game time `now` (T-206): a running line whose pattern changed keeps its
     /// old one for departures before `now`, so its trains in service run on; a line not running
-    /// before had no departures. A line that stops running forgets its eras. A train running
+    /// before had no departures, but for one that waited for its own crossovers (`note_line_era`). A line that stops running forgets its eras. A train running
     /// when its profile changed is drawn from where it was (`shifts`): at the same place, or
     /// standing at the same stop for the time it had left there.
     pub fn note_changes(&mut self, net: &Network, before: &Before, now: f64) {
@@ -308,6 +324,7 @@ impl Service {
         let mut moved = before.noted.map(|n| self.touched_since(n));
         self.eras.resize(self.lines.len(), vec![]);
         self.shifts.resize(self.lines.len(), vec![]);
+        self.waited.resize(self.lines.len(), None);
         for (l, lat, moves, lens) in &before.lines {
             if *l < self.lines.len() {
                 let c = self.note_line_era(net, now, *l, lat.as_ref(), Some(moves), Some(lens), &before.flight);

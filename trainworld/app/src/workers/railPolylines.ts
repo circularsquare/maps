@@ -60,12 +60,8 @@ export function packed(buf: Float64Array, stride: number, pointStride = PT_STRID
   return { n, row: (k: number) => 1 + k * stride, pt: (i: number) => p0 + i * pointStride };
 }
 
-/** T-6966: `[n, edges(n), rows...]` tail appended by `dry_click` (`put_tail`) after `prefix` numbers, or null. */
-export function pathTail(data: Float64Array, prefix: number): { edges: Float64Array; rows: Float64Array } | null {
-  if (data.length <= prefix) return null;
-  const n = data[prefix], rowStart = prefix + 1 + n;
-  if (rowStart > data.length) return null;
-  return { edges: data.subarray(prefix + 1, rowStart), rows: data.subarray(rowStart) };
+export function pathTail(data: Float64Array, prefix: number): Float64Array | null {
+  return data.length > prefix ? data.subarray(prefix) : null;
 }
 
 /** The rows a line is drawn with: ungrouped routed rows (`drawnBy < 0`), then its E19 stroke rows. */

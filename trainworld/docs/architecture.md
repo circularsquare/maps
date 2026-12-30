@@ -144,10 +144,16 @@ Web first, so it can be shared as a link.
   On a first build that reaches `BUSY_MS` by the station step, the worker sends `trackAhead`.
   The first build reads run tables and station complexes after the station step, just before drawing lines.
   A page with no world or no stations draws it until the first full state replaces it.
-  Previews and eligible edits can go between tasks. Any other message, or a full state sent when fetched ground or streets reprice the
-  blueprint, runs what is left first (for that state, begun again on the new model; a held one stays held), so nothing
+  Previews and eligible edits can go between tasks. Any other message runs what is left first, so nothing
   else sees the model ahead of its state and an edit's answer comes with the first world holding it (the page splits a
   paid edit's charge by it).
+- **Ground that lands asks for a state, never builds one** (`sendStateOutside`, `landingState`): fetched ground, water or streets that
+  reprice the network begin a waiting network state again, which brings them; behind a light one (a train count) a full state is asked
+  for once it went; with nothing waiting they get a follow-up of their own. A follow-up begins again for two landings only.
+  At later ones its state goes as begun, and one more is owed, which the next edit's state brings if it comes first. Until then the
+  page keeps the old edge prices, since no patch goes once the state's read has begun (`patchOutside`). The rows built before the
+  landing are dropped, so none go ahead of an edit. Street speeds always begin it again, since a state half read would mix two timetables.
+  Only a landing while an edit or a save is handled runs what is left in one block. One during a load or a rebuild asks for nothing.
 - **Every message kind has its answer to a waiting follow-up**: [the message table](../app/src/workers/clockFollowUpOrder.ts)
   (`CLOCK_MSG_CLASS`) says which pass, wait or run it first, and when an edit is answered (`answerAt`). A panel reads its figures against the world it holds,
   so its questions wait in order (`keepUntilState`; a question from a game no longer in hand is answered empty,
@@ -334,14 +340,12 @@ After a network arrives, the page prepares the undo comparison in short idle sli
   change or a rebuild gives an edge the new type's flags (`kind`); one way gives it a way (`oneWay`) and the one-way
   chevrons are drawn again without those on the edges it names, with the new ones laid on the strokes of those it sets; a
   switched off station is drawn from its flags changed. A guess sent waits for its
-  answer however long its ground takes. Only an unsent guess expires after 15 s. Drawing a rail line's changed
-  path ahead of the calculated network (both at a stop click and from the worker's word) is off behind `LINE_PATH_AHEAD`
-  (`map/lineAhead.ts`), so stop clicks and stop removals wait for the calculated network; `editPath` (a dry run
-  of the very edit a click under the pointer would send, asked while the pointer is there, and for a station again
-  behind each click, since the worker answers in message order) feeds the hover tag's reversal, refusal and
-  warning and the ghost band over the path. The line panel's Delete
-  line still hides the line at the click (`edges: null`). For a stop click the network follows in pieces, ahead of train work that can
-  move running trains. A click arriving between pieces goes ahead and shares the final state and trips.
+  answer however long its ground takes. Only an unsent guess expires after 15 s. Stop clicks and stop removals
+  wait for the calculated network to change the line's path. While the pointer hovers, `editPath` runs the
+  click's edit as a dry run for the hover tag's reversal, refusal and warning and the ghost band over the path.
+  The line panel's Delete line hides the line at the click (`edges: null`). For a stop click the network follows
+  in pieces, ahead of train work that can move running trains. A click arriving between pieces goes ahead
+  and shares the final state and trips.
   While a stop click is unanswered, the client holds reads other than the line tool's
   (`STOP_READS`) and releases them as soon as it is answered. The clicked marker is drawn
   in its new tier at the click (`StopMarkers.guessClick`, settled when the edit is answered) and a rows world

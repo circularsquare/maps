@@ -56,6 +56,335 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     id
 }
 
+pub(super) fn construct_if_planned(a: &mut TrackApi, l: u32) {
+    if !a.w.net.line_constructed(l) {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+}
+
+#[test]
+fn t7193_slower_line_takes_the_passing_track() {
+    use crate::track::runs::Pin;
+    use crate::track::save::LOCALS_OUT_LEVEL;
+    use crate::track::wasm::test_util::{api_rich_side, scenes::straight_on};
+
+    for rh in [true, false] {
+        let scene = || {
+            let mut s = straight_on(api_rich_side(rh), 2, 8000.0,
+                &[(500.0, "A"), (2250.0, "X"), (4000.0, "B"), (5750.0, "Y"), (7500.0, "C")]);
+            assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+            assert_eq!(s.a.set_station_upgrade(&[s.stations[2]], upgrades::PASSING, true), 0, "{}", s.a.issues());
+            assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+            (s.a, s.stations)
+        };
+        let (mut a, all) = scene();
+        let b = all[2];
+        let quick = [all[0], b, all[4]];
+        let places = |a: &TrackApi, l: u32| [0, 1].map(|side| {
+            a.w.net.line_runs(l).iter().flatten().find(|s| s.node == b && s.side == side).unwrap().place.unwrap()
+        });
+        let slots = |a: &TrackApi, l: u32| places(a, l).map(|p| a.w.net.place_slot(b, p));
+        let outside = |a: &TrackApi, l: u32| assert!(slots(a, l).iter().all(|&x| x == 0 || x == 3), "rh={rh} line {l}: {:?}", slots(a, l));
+        let inside = |a: &TrackApi, l: u32| assert!(slots(a, l).iter().all(|&x| x == 1 || x == 2), "rh={rh} line {l}: {:?}", slots(a, l));
+
+        let express = line(&mut a, &quick);
+        construct_if_planned(&mut a, express);
+        let before = a.w.net.line_data(express).unwrap();
+        outside(&a, express);
+        let local = line(&mut a, &all);
+        assert!(a.w.net.line_constructed(local));
+        inside(&a, express);
+        outside(&a, local);
+        assert!(a.edit_impact().chunks_exact(3).any(|r| r == [express as f64, 3.0, b as f64]), "{:?}", a.edit_impact());
+        let after = [express, local].map(|l| a.w.net.line_data(l).unwrap());
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.w.net.line_data(express).unwrap(), before);
+        assert!(!a.w.net.line_ok(local));
+        assert_eq!(a.redo(), 0);
+        assert_eq!([express, local].map(|l| a.w.net.line_data(l).unwrap()), after);
+        let second = line(&mut a, &all);
+        outside(&a, second);
+        outside(&a, local);
+        inside(&a, express);
+
+        let (mut a, _) = scene();
+        let local = line(&mut a, &all);
+        construct_if_planned(&mut a, local);
+        let express = line(&mut a, &quick);
+        outside(&a, local);
+        inside(&a, express);
+
+        misplaced(&mut a, express, &[(b, true)]);
+        misplaced(&mut a, local, &[(b, false)]);
+        let raw = a.save();
+        let load = |level| {
+            let mut x = api_rich_side(rh);
+            x.set_load_level(level);
+            assert!(x.load(&raw));
+            x
+        };
+        let current = load(LOCALS_OUT_LEVEL);
+        outside(&current, express);
+        inside(&current, local);
+        let old = load(LOCALS_OUT_LEVEL - 1);
+        inside(&old, express);
+        outside(&old, local);
+
+        let (mut a, _) = scene();
+        let first = line(&mut a, &quick);
+        construct_if_planned(&mut a, first);
+        let equal = line(&mut a, &quick);
+        outside(&a, first);
+        inside(&a, equal);
+        assert_eq!(a.set_line_type(first, crate::track::params::TrainType::HighSpeed as u8), 0, "{}", a.issues());
+        inside(&a, first);
+        outside(&a, equal);
+        assert_eq!(a.undo(), 0);
+        outside(&a, first);
+        inside(&a, equal);
+        let mut d = a.w.net.line_data(first).unwrap();
+        d.circuit.each_stop(|s| if s.node == b { s.pin = Pin::Pinned });
+        assert_eq!(a.run(Op::Line { id: first, data: Some(d) }), 0);
+        assert_eq!(a.set_stops(equal, &all), 0);
+        outside(&a, first);
+        inside(&a, equal);
+
+        let (mut a, _) = scene();
+        let express = line(&mut a, &quick);
+        construct_if_planned(&mut a, express);
+        let edge = piece_at(&a, 1300.0);
+        assert_eq!(a.add_station(2, edge, 1300.0, 0.0, 120, "P".into()), 0, "{}", a.issues());
+        let mut blueprint = all.clone();
+        blueprint.insert(1, station_near(&a, 1300.0));
+        let local = line(&mut a, &blueprint);
+        assert!(!a.w.net.line_constructed(local));
+        outside(&a, express);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        inside(&a, express);
+        outside(&a, local);
+    }
+}
+
+#[test]
+fn t7193_which_stops_move_at_passing_stations() {
+    cosmetic_and_blueprint_edits_leave_a_lone_express_inside();
+    planned_crossover_cut_keeps_the_express_inside();
+    waypoint_blocks_only_its_own_platform();
+    fast_at_one_stop_slow_at_the_next();
+    fastest_group_stays_together_within_ten_percent();
+    no_overtaking_where_every_line_turns();
+    old_terminal_keeps_its_platform_pair();
+}
+
+fn passing_scene(count: usize, passing: &[usize]) -> (TrackApi, Vec<u32>) {
+    let names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"];
+    let stations: Vec<_> = (0..count).map(|i| (1000.0 + i as f64 * 2000.0, names[i])).collect();
+    let mut s = test_util::scenes::straight(2, count as f64 * 2000.0, &stations);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    for &i in passing {
+        assert_eq!(s.a.set_station_upgrade(&[s.stations[i]], upgrades::PASSING, true), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    (s.a, s.stations)
+}
+
+fn passing_slots(a: &TrackApi, l: u32, n: u32) -> [i32; 2] {
+    let net = &a.w.net;
+    [0, 1].map(|r| net.place_slot(n, net.line_runs(l)[r].iter().find(|s| s.node == n).unwrap().place.unwrap()))
+}
+
+fn cosmetic_and_blueprint_edits_leave_a_lone_express_inside() {
+    use crate::track::runs::Pin;
+    let (mut a, s) = passing_scene(5, &[2]);
+    let b = s[2];
+    let fast = line(&mut a, &[s[0], b, s[4]]);
+    construct_if_planned(&mut a, fast);
+    let local = line(&mut a, &s);
+    let inside = passing_slots(&a, fast, b);
+    assert!(inside.iter().all(|x| [1, 2].contains(x)));
+    assert_eq!(a.remove_line(local), 0);
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.set_line_look(fast, "Express".into(), 0x445566), 0);
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.set_station_name(b, "Middle".into()), 0);
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.set_station_upgrade(&[b], upgrades::PARK_RIDE, true), 0, "{}", a.issues());
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    let e = piece_at(&a, 2000.0);
+    let ends = test_util::ends([2.0, e as f64, 2000.0, 0.0, 0.0], test_util::free(3000.0, 800.0));
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    let e = piece_at(&a, 4000.0);
+    assert_eq!(a.add_station(2, e, 4000.0, 0.0, 120, "Planned".into()), 0, "{}", a.issues());
+    assert_eq!(passing_slots(&a, fast, b), inside);
+
+    let mut d = a.w.net.line_data(fast).unwrap();
+    d.circuit.each_stop(|stop| if stop.node == b { stop.pin = Pin::Pinned });
+    assert_eq!(a.run(Op::Line { id: fast, data: Some(d) }), 0);
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    let mut d = a.w.net.line_data(fast).unwrap();
+    d.circuit.each_stop(|stop| if stop.node == b { stop.pin = Pin::Auto });
+    let op = Op::Line { id: fast, data: Some(d) };
+    let (_, preview) = a.w.trial_light(op.clone(), |w| w.net.line_data(fast).unwrap()).unwrap();
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.run(op), 0);
+    // Only the committed edit recalculates trains per hour.
+    let edited = a.w.net.line_data(fast).unwrap();
+    assert_eq!(edited.stops, preview.stops);
+    assert_eq!(edited.circuit, preview.circuit);
+    assert_eq!(edited.path, preview.path);
+    assert_eq!(edited.back, preview.back);
+    assert!(passing_slots(&a, fast, b).iter().all(|x| [0, 3].contains(x)));
+}
+
+fn four_track_middle() -> (TrackApi, [u32; 3]) {
+    use test_util::scenes::{chain_with_tracks, TEMPLATE_ISLAND};
+    let mut a = test_util::api_rich();
+    a.set_quad_by_direction(true);
+    let chain = chain_with_tracks(a, [2, 4, 4, 2], None);
+    let mut a = chain.a;
+    let [west, east] = chain.stations;
+    assert_eq!(a.add_station_as(3, chain.xm, 3500.0, 0.0, 120, "Middle".into(),
+        TEMPLATE_ISLAND, 4, 3500.0, 0.0), 0, "{}", a.issues());
+    let b = station_near(&a, 3500.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, [west, b, east])
+}
+
+fn planned_crossover_cut_keeps_the_express_inside() {
+    let (mut a, [west, b, east]) = four_track_middle();
+    let first = line(&mut a, &[west, b, east]);
+    construct_if_planned(&mut a, first);
+    let fast = line(&mut a, &[west, b, east]);
+    construct_if_planned(&mut a, fast);
+    assert_eq!(a.remove_line(first), 0);
+    let inside = passing_slots(&a, fast, b);
+    assert!(inside.iter().all(|x| [1, 2].contains(x)));
+    let host = piece_at(&a, 2900.0);
+    assert_eq!(a.w.net.anchor_of(b).unwrap().0, host);
+    test_util::draw_xo(&mut a, 2350.0, 2.0, 2500.0, -2.0);
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.add_station(3, host, 2900.0, 0.0, 120, "Planned".into()), 0, "{}", a.issues());
+    assert_ne!(a.w.net.anchor_of(b).unwrap().0, host);
+    assert_eq!(a.w.net.station_passing_state(b), 2);
+    assert_eq!(passing_slots(&a, fast, b), inside);
+}
+
+// Set up old automatic assignments that the forward edit would now sort immediately.
+fn misplaced(a: &mut TrackApi, l: u32, targets: &[(u32, bool)]) {
+    use crate::track::net::{CycleInput, View};
+    use crate::track::runs::Pin;
+    let mut d = a.w.net.line_data(l).unwrap();
+    let net = &a.w.net;
+    d.circuit.each_stop(|s| {
+        if let Some(&(_, outside)) = targets.iter().find(|t| t.0 == s.node) {
+            s.place = Some(net.side_places(s.node, s.side).into_iter().find(|&p| {
+                [0, 3].contains(&net.place_slot(s.node, p)) == outside
+            }).unwrap());
+            s.pin = Pin::Pinned;
+        }
+    });
+    d.sync_stops(net);
+    assert!(CycleInput::on_track(net, l, &mut d, View::of_built(true)));
+    d.circuit.each_stop(|s| if targets.iter().any(|t| t.0 == s.node) { s.pin = Pin::Auto });
+    a.w.net.set_line(l, Some(d)).unwrap();
+}
+
+fn sort_old(a: &TrackApi) -> TrackApi {
+    let mut old = test_util::api_rich_side(true);
+    old.set_load_level(crate::track::save::LOCALS_OUT_LEVEL - 1);
+    assert!(old.load(&a.save()));
+    old
+}
+
+fn waypoint_blocks_only_its_own_platform() {
+    let (mut a, s) = passing_scene(6, &[2, 3]);
+    let local = line(&mut a, &s);
+    construct_if_planned(&mut a, local);
+    let (e, _) = a.w.net.anchor_of(s[2]).unwrap();
+    let inner = if passing_slots(&a, local, s[2])[0] == 0 { 1 } else { 2 };
+    assert_eq!(a.add_line_via(local, e, inner, 0.25), 0, "{}", a.issues());
+    assert_eq!(passing_slots(&a, local, s[2])[0], inner as i32);
+    let express = line(&mut a, &[s[0], s[2], s[3], s[5]]);
+    misplaced(&mut a, local, &[(s[2], false), (s[3], false)]);
+    let a = sort_old(&a);
+    assert_eq!(passing_slots(&a, local, s[2])[0], inner as i32);
+    assert!(passing_slots(&a, local, s[3]).iter().all(|x| [0, 3].contains(x)));
+    assert!(passing_slots(&a, express, s[3]).iter().all(|x| [1, 2].contains(x)));
+    assert!(a.w.outer_plat_ops(&[s[2], s[3]]).is_empty());
+}
+
+fn fast_at_one_stop_slow_at_the_next() {
+    let (mut a, s) = passing_scene(7, &[2, 4]);
+    let middle = line(&mut a, &[s[0], s[2], s[3], s[4], s[6]]);
+    let local = line(&mut a, &s[..=3]);
+    let express = line(&mut a, &[s[3], s[6]]);
+    construct_if_planned(&mut a, express);
+    misplaced(&mut a, middle, &[(s[2], true), (s[4], false)]);
+    let a = sort_old(&a);
+    assert!(passing_slots(&a, middle, s[2]).iter().all(|x| [1, 2].contains(x)));
+    assert!(passing_slots(&a, local, s[2]).iter().all(|x| [0, 3].contains(x)));
+    assert!(passing_slots(&a, middle, s[4]).iter().all(|x| [0, 3].contains(x)));
+}
+
+fn fastest_group_stays_together_within_ten_percent() {
+    let (mut a, s) = passing_scene(13, &[6]);
+    let mut stops = s.clone();
+    stops.remove(2);
+    stops.remove(1);
+    let fast = line(&mut a, &stops);
+    construct_if_planned(&mut a, fast);
+    stops.insert(1, s[1]);
+    let near = line(&mut a, &stops);
+    assert_ne!(passing_slots(&a, fast, s[6]), passing_slots(&a, near, s[6]));
+    let slow = line(&mut a, &s);
+    for l in [fast, near] {
+        assert!(passing_slots(&a, l, s[6]).iter().all(|x| [1, 2].contains(x)));
+    }
+    assert!(passing_slots(&a, slow, s[6]).iter().all(|x| [0, 3].contains(x)));
+}
+
+fn no_overtaking_where_every_line_turns() {
+    let (mut a, s) = passing_scene(6, &[4]);
+    let end = s[4];
+    let mut lines = vec![];
+    for i in 0..4 {
+        let mut stops = s[..=i].to_vec();
+        stops.push(end);
+        lines.push(line(&mut a, &stops));
+    }
+    for &l in &lines {
+        construct_if_planned(&mut a, l);
+    }
+    assert!(lines.iter().all(|&l| a.w.net.ends_at(l, end)));
+    assert!(a.w.outer_plat_ops(&[end]).is_empty());
+}
+
+fn old_terminal_keeps_its_platform_pair() {
+    let (mut a, [west, b, east]) = four_track_middle();
+    let end = line(&mut a, &[west, b]);
+    construct_if_planned(&mut a, end);
+    assert_eq!(a.set_station_upgrade(&[b], upgrades::TERMINAL, true), 0, "{}", a.issues());
+    test_util::light_all_ends(&mut a);
+    let through = line(&mut a, &[west, b, east]);
+    construct_if_planned(&mut a, through);
+    a.w.settle_owed();
+    assert_eq!(a.w.net.station_passing_state(b), 2);
+    let used = &a.w.svc.lines[end as usize].ends[0];
+    assert_eq!(used.places(), 2, "{:?}", used.why);
+    let stop = |a: &TrackApi| *a.w.net.line_runs(end)[0].last().unwrap();
+    let original = stop(&a);
+    assert_eq!(original.lit.count_ones(), 2, "{original:?}");
+    let mut d = a.w.net.line_data(end).unwrap();
+    d.circuit.each_stop(|s| s.lit = 0);
+    a.w.net.set_line(end, Some(d)).unwrap();
+    let mut old = test_util::api_rich_side(true);
+    old.set_load_level(130);
+    assert!(old.load(&a.save()));
+    assert_eq!(stop(&old), original);
+    assert_eq!(stop(&reload(&old)), original);
+}
+
 fn reload(a: &TrackApi) -> TrackApi {
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&a.save()));

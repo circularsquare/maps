@@ -156,13 +156,10 @@ fn stop_tiers_follow_the_line_tool() {
         assert_eq!(click[0], hover_t, "click_path tier for {}", a.w.net.station_name(n));
         assert_eq!(click[1], if n == facing_back { last as f64 } else { -1.0 }, "click_path reversal for {}", a.w.net.station_name(n));
         assert_eq!(click[2], if n == other { 1.0 } else { -1.0 }, "click_path says no track joins {} to the line (1) or not (-1)", a.w.net.station_name(n));
-        let guess: std::collections::BTreeSet<u32> = lines::tail_edges(&click, 3).iter().map(|&e| e as u32).collect();
-        let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
         assert_eq!(a.add_stop(id, n), 0, "{}", a.issues());
         a.settle_owed();
         let grown = a.line_path(id);
-        // T-4147: the path read at the hover is the one the click's edit takes (excluding any new turnback pieces laid by the edit)
-        assert_eq!(guess, grown.iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).filter(|e| live_before.contains(e)).collect(), "station {}", a.w.net.station_name(n));
+        assert_eq!(lines::tail_rows(&click, 3), a.line_polylines_of(&[id]).as_slice(), "station {}", a.w.net.station_name(n));
         if hover_t == 4.0 {
             assert_eq!(a.line_reversals(id), vec![1.0], "trains reverse at B, stop 1 of A, B, Z");
         } else {
@@ -175,11 +172,11 @@ fn stop_tiers_follow_the_line_tool() {
         assert_eq!(a.set_stops(id, &[first, via, last]), 0, "{}", a.issues());
         let click = a.click_path(id, via);
         assert_eq!((click[0], click[1], click[2]), (-1.0, -1.0, -1.0), "removal keeps bulk tier");
-        let guess: std::collections::BTreeSet<u32> = lines::tail_edges(&click, 3).iter().map(|&e| e as u32).collect();
         let was = a.line_path(id);
         assert_eq!(a.take_stop(id, via), 0, "{}", a.issues());
         assert_eq!(a.line_stops(id), vec![first, last]);
-        assert_eq!(guess, a.line_path(id).iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).collect(), "station {}", a.w.net.station_name(via));
+        a.settle_owed();
+        assert_eq!(lines::tail_rows(&click, 3), a.line_polylines_of(&[id]).as_slice(), "station {}", a.w.net.station_name(via));
         assert_eq!(was == a.line_path(id), via == between, "only the bypass moves the path");
         let after = a.click_path(id, via);
         assert_eq!(after[0], if via == between { 1.0 } else { 2.0 }, "an insert now");

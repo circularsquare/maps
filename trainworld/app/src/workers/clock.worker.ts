@@ -462,7 +462,8 @@ async function dispatch(msg: ToClock) {
   }
   if (msg.kind === "leave") {
     finalizeBeforeSave(msg.finalizeLine);
-    return await leave(msg);
+    cs.handling = true;
+    try { return await leave(msg); } finally { cs.handling = false; }
   }
   if (msg.kind === "stay") return await stay();
   if (panicState.modelDown) {
@@ -489,6 +490,7 @@ async function dispatch(msg: ToClock) {
   if (panicState.previewsOffAt === cs.trackVersion && jumpsAhead(msg)) return failAnswer(msg, []);
   const changes = !isPreview(msg) && msg.kind !== "query";
   if (changes) todayState.todayGen++;
+  cs.handling = changes;
   try {
     if (msg.kind === "edit") panicState.lastEdit = msg.op.op;
     if (msg.kind === "saveSlot") return await manageSlot(msg);
@@ -498,6 +500,7 @@ async function dispatch(msg: ToClock) {
     // (one still stepping goes on in its own tasks)
     if (followUp && !followUp.step && !followUp.job && jumpsAhead(msg)) startNow(followUp);
   } finally {
+    cs.handling = false;
     // T-3803: a follow-up an edit went ahead of and no edit's took in (the edit refused, or one with no state) goes
     // on its own
     if (followUp?.carry) {
@@ -781,7 +784,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   if (r === 0) successfulEdits++;
   placedNameless(a, msg.op, game);
-  // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
+  // T-4145: what the page can show of the edit before its rows and network
   // T-4170: and whether a network follows (`later`'s `net` below: none for a service edit or a rename sent as rows)
   const word = wordAfter(a, op, applied, posted, before, charge);
   // A copy still being drawn ahead needs its colour until the shared network arrives.

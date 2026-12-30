@@ -19,9 +19,9 @@ type QueryHandlers = {
 };
 
 function tailToWorld(data: Float64Array, prefix: number): Float64Array {
-  const tail = pathTail(data, prefix);
-  if (!tail || !tail.rows.length) return data;
-  const rows = tail.rows, p = packed(rows, LINE_STRIDE, LINE_PT_STRIDE);
+  const rows = pathTail(data, prefix);
+  if (!rows) return data;
+  const p = packed(rows, LINE_STRIDE, LINE_PT_STRIDE);
   for (let i = p.pt(0); i + 1 < rows.length; i += LINE_PT_STRIDE) {
     const [x, y] = worldXY(rows[i], rows[i + 1]);
     rows[i] = x;

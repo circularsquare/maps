@@ -2,7 +2,6 @@
 // draw and show of the edit until the first network (or rows) after it (game/pending.ts, notes/T-4145.md). Each kind
 // of edit has its part in a file of its own; this file runs them and merges their parts.
 
-import { LINE_PATH_AHEAD } from "../map/lineAhead";
 import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
 import type { posted } from "./clockPost";
@@ -18,14 +17,10 @@ const kind = (m: Record<string, unknown>, name: string): Kind => ({ word: m[name
 /** built on first use: clockWordLines imports this file, so in a built bundle `lines` is not ready while this file loads */
 let kinds: Kind[] | undefined;
 const KINDS = (): Kind[] => (kinds ??= [
-  { word: pathWord, before: pathBefore },
   kind(stations, "stationWord"),
   kind(lines, "lineWord"),
   kind(pieces, "pieceWord"),
 ]);
-
-/** T-4114: the ops that can change which edges a line's strokes draw */
-const LINE_PATH_OPS = new Set<EditOp["op"]>(["toggleStop", "toggleStops", "oneWayStop", "linePlace", "platformStop", "setStops", "dropStop", "endLineAt", "stopPassed", "turnEnd", "openLoop", "dropCrossover", "removeLine"]);
 
 /** the edges a rail line's strokes draw: its plan's path and its return run's */
 export function lineEdges(api: TrackApi, line: number): Uint32Array {
@@ -33,18 +28,6 @@ export function lineEdges(api: TrackApi, line: number): Uint32Array {
   for (const p of api.line_path(line)) out.add(p >> 1);
   for (const p of api.line_back_path(line)) out.add(p >> 1);
   return Uint32Array.from(out);
-}
-
-/** T-4114: the rail line a path op names (a bus or ferry line has no strokes); read before the apply, a deleted line's too */
-function pathBefore(api: TrackApi, op: EditOp): number | undefined {
-  const line = LINE_PATH_OPS.has(op.op) ? (op as { line?: number }).line : undefined;
-  return line !== undefined && !api.is_bus(line) && !api.is_ferry(line) ? line : undefined;
-}
-function pathWord(api: TrackApi, op: EditOp, _answer: Applied, _posted: Posted, before?: unknown): Partial<EditWord> | undefined {
-  if (typeof before !== "number") return undefined;
-  if (op.op === "removeLine") return { lines: [{ line: before, edges: null }] };
-  if (!LINE_PATH_AHEAD) return undefined;
-  return { lines: [{ line: before, edges: lineEdges(api, before) }] };
 }
 
 /** Each kind's read before the edit is applied, to hand to `wordAfter`. */

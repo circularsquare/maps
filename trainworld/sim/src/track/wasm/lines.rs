@@ -883,21 +883,18 @@ impl TrackApi {
 }
 
 #[cfg(test)]
-pub(super) fn tail_edges(v: &[f64], prefix: usize) -> &[f64] {
-    if v.len() <= prefix {
-        return &[];
-    }
-    let n = v[prefix] as usize;
-    &v[prefix + 1..prefix + 1 + n]
-}
-
-#[cfg(test)]
 pub(super) fn tail_rows(v: &[f64], prefix: usize) -> &[f64] {
     if v.len() <= prefix {
         return &[];
     }
-    let n = v[prefix] as usize;
-    &v[prefix + 1 + n..]
+    &v[prefix..]
+}
+
+#[cfg(test)]
+pub(super) fn hover_pieces(v: &[f64]) -> impl Iterator<Item = u32> + '_ {
+    let rows = tail_rows(v, 3);
+    let n = rows.first().copied().unwrap_or(0.0) as usize;
+    (0..n).map(move |k| rows[1 + k * super::polylines::LINE_STRIDE + 3] as u32)
 }
 
 impl TrackApi {
@@ -1265,16 +1262,6 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
         _ => station,
     };
     Some(crate::track::runs::RunStop { serves: if d.exact { node } else { station }, ..crate::track::runs::RunStop::auto(node) })
-}
-
-/// Edges drawn for a routed `LineData`: its forward path followed by its stored return (when the line runs both ways).
-pub(super) fn drawn_edges(net: &Network, line: u32, ld: &LineData) -> Vec<u32> {
-    let back = if net.line_runs_once(line) {
-        &[][..]
-    } else {
-        ld.back.as_ref().map_or(&[][..], |b| b.path.as_slice())
-    };
-    crate::track::net::app_path(&ld.path).into_iter().chain(crate::track::net::app_path(back)).map(|p| p >> 1).collect()
 }
 
 /// T-4097: `stops` with every station `keep` refuses out; a loop that loses its first stop closes again on its new

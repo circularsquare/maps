@@ -255,11 +255,19 @@ mod circle_tests {
         let (node, new_edge) = (w.net.alloc_node(), w.net.alloc_edge());
         let split = Op::Split { edge, s, node, new_edge };
         let mut cut = weekend_express().0;
+        let two_way = cut.net.alloc_line();
+        let mut data = cut.net.line_data(express).unwrap();
+        let path = cut.net.return_path(&data.stops, &data.path, data.back.as_ref().map(|b| b.path.as_slice()));
+        data.back = Some(crate::track::net::RoutedBack { path });
+        cut.apply(Op::Line { id: two_way, data: Some(data) }).unwrap();
         // (applied raw to read what it marks, so left underived; the split below is checked as an edit)
         cut.allow_invariant_breaks();
         cut.net.touch.route_lines.clear();
+        cut.net.touch.backs.clear();
         cut.apply_raw(split.clone()).unwrap();
         assert_eq!(cut.net.touch.route_lines, [0; 0]);
+        assert!(cut.net.back_path(two_way).unwrap().iter().any(|&p| crate::track::net::path_edge(p) == new_edge));
+        assert!(cut.net.touch.backs.is_empty());
         w.apply(split).unwrap();
         assert!(w.net.line_path(express).iter().any(|&p| crate::track::net::path_edge(p) == new_edge));
         let (mut ops, _) = w.unjoin_near(edge, s - 1.0, 2.0).expect("the halves join");

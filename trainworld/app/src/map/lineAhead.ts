@@ -18,11 +18,6 @@ import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_B
 import type { EdgeLook, StationBox } from "../workers/protocol";
 import type { TrainType } from "../game/trainTypes";
 
-/** T-6075: draw a rail line's changed path ahead of the calculated network (`aheadStrokes`, T-4114); off because
- * bands, track choices and turnbacks make the uncalculated stand-in look wrong until the network replaces it. Line
- * deletion (`edges: null`) still hides the line at the click. */
-export const LINE_PATH_AHEAD = false;
-
 /** what a line's strokes show of it: whether its trains run, and their type */
 export interface AheadLook { running: boolean; type: TrainType | undefined }
 /** `edges`: the edges its strokes draw now, null when the line is gone; `armed`: the worker sent them, so the next
@@ -123,22 +118,6 @@ export function edgesWithoutEnd(n: NetworkBuffers, line: number, stop: number, s
   }
   if (!end.size) return null;
   return keep;
-}
-
-/** T-4147: the edges a line's strokes draw once its stops before `lo` or from `hi` on are cut away (`endLineAt`: the
- * stretches lo..hi-1 stay), from network `n`; null where the network cannot tell (nothing cut, or nothing left). */
-export function edgesInStretches(n: NetworkBuffers, line: number, lo: number, hi: number): Set<number> | null {
-  const L = n.lines;
-  if (!L.stretch) return null;
-  const keep = new Set<number>();
-  let cut = false;
-  for (let i = 0; i < L.count; i++) {
-    if (L.colour[i] !== line) continue;
-    const s = L.stretch[i];
-    if (s >= lo && s < hi) keep.add(L.edge[i]);
-    else cut = true;
-  }
-  return cut && keep.size ? keep : null;
 }
 
 /** T-4145: stroke `i` of `s` with an edge's look: flags, level (`k` of `m` segments along the edge) and track count */

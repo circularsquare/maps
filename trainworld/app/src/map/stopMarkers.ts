@@ -1429,7 +1429,6 @@ export class StopMarkers {
     const { id, side, place } = mark;
     this.endRest();
     this.pointer = { px, py };
-    // The read behind this click describes the next click, not the one the player is waiting for.
     this.clicked = keyOf(mark);
     const refusedAt = stopClick();
     // T-3118: the touch Loop button was on
@@ -1467,8 +1466,6 @@ export class StopMarkers {
     // a shift-click on a stop keeps it a stop; a hovered refusal (3) waits for the worker's words without flashing
     if (hoverWhy !== 3 && !(shift && bulk === "on")) this.guessClick(id);
     this.toggle(Number(id), shift);
-    // T-4097: what a second click here would draw, read behind this one
-    if (plain && !shift) askPath(plain);
   }
 
   /** T-7575: the loop offers for the network and line as they are, when they are in. */
