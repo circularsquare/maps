@@ -3003,6 +3003,7 @@
   "trackHover.atCapacity": "Hover tag row, in red, over a line on track that is full. demand: the demand level in force, \"high\".",
   "trackHover.peakLoad": "Hover tag row, over crowded track: its busiest hour. load: a coloured chip with the load, \"130%\"; time: \"8:15 am\".",
   "trackHover.noVehicles": "Hover tag row over a stretch of track, cable, bus or ferry route that nothing runs on. vehicle: train, tram, bus, boat or cabin.",
+  "trackHover.against": "Direction view hover on a one-way track where trains or trams also travel against its direction when turning back.",
   "trackHover.wayAuto": "Hover tag row in the Direction view when the hovered track's running direction was chosen automatically by the game.",
   "trackHover.waySet": "Hover tag row in the Direction view when the hovered track's running direction was set manually by the player.",
   "trackHover.changing": "Hover tag over a bubble of riders changing trains. n: \"1.2k\"; line: the line they change to, \"Line 4\".",

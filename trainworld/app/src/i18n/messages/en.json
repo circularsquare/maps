@@ -3032,6 +3032,7 @@
   "trackHover.atCapacityIn": "{period, select, morning {Track at capacity in the morning peak} midday {Track at capacity at midday} afternoon {Track at capacity in the evening peak} evening {Track at capacity in the evening} other {Track at capacity at night}}",
   "trackHover.peakLoad": "Peak load {load} at {time}",
   "trackHover.noVehicles": "{vehicle, select, boat {No boats run here} bus {No buses run here} tram {No trams run here} cabin {No cabins run here} other {No trains run here}}",
+  "trackHover.against": "{vehicle, select, tram {Trams turning back also run the other way here} other {Trains turning back also run the other way here}}",
   "trackHover.wayAuto": "Automatic direction",
   "trackHover.waySet": "Direction set manually",
   "trackHover.changing": "{n} riders changing to {line}",

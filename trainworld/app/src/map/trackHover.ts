@@ -36,7 +36,7 @@ import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
 import { hoverOnly, hoverPick, lineSlop2, SLOP_PX, topSeg } from "./pick";
-import { stretchOnEdge } from "./runRows";
+import { againstIndex, againstTracks, stretchOnEdge, type Against } from "./runRows";
 import { tracksAt, trackUnder } from "./trackPick";
 import { nearestPoint } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
@@ -62,6 +62,8 @@ import { directionRgb } from "./directionColour";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById, hallWaiting } from "../game/buildingView";
 import type { BuildingInput } from "../game/types";
+
+const againstByWorld = new WeakMap<WorldView, Against>();
 
 interface PiecePoint { edge: number; fraction: number; stroke?: number }
 type RiderPoint = number | PiecePoint;
@@ -376,24 +378,31 @@ function trackFacts(ov: Overlay, edge: number, px: number, py: number, slop: num
   const [i] = topSeg(ov, T.seg, T.count, px, py, slop, undefined, 0, (j) => T.edge[j] === edge);
   if (i < 0) return { rows: [], speed: null };
   const lv = levelAtStart(T.level[i]);
-  const lead = trackLead(count, wayAt(ov, edge, px, py));
-  const rows: TipLine[] = [T.speed?.[i] !== undefined ? factRow(...lead, elevationFact(lv), speedFact(T.speed[i])) : factRow(...lead, elevationFact(lv))];
+  const rows: TipLine[] = [], hints: TipLine[] = [];
+  let against = false;
   if (display.peek().trackColour === "direction") {
     const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, at = ov.screenToLocal(px, py);
-    if (e && at && e.kind !== 4) {
+    if (w && e && at && e.kind !== 4) {
       const one = e.tracks === 1 ? null : ov.renderer.laneOffPx > 0 ? trackUnder(edge, at) : null;
       if (e.tracks === 1 || one) {
         const slot = one?.slot ?? 0;
-        rows.unshift(t(trackIsSet(e, slot) ? "trackHover.waySet" : "trackHover.wayAuto"));
+        rows.push(t(trackIsSet(e, slot) ? "trackHover.waySet" : "trackHover.wayAuto"));
+        let tracks = againstByWorld.get(w);
+        if (!tracks) againstByWorld.set(w, tracks = againstTracks(Object.values(w.lineStats)));
+        const spans = tracks.get(edge)?.get(slot);
+        against = !!spans && againstIndex(spans, piecePoint(ov.renderer.net!, edge, at).fraction) >= 0;
+        if (against) rows.push(t("trackHover.against", { vehicle: edgeVehicles(w, e, []) }));
         const curTool = tool.peek();
         if (curTool === "select" || curTool === "blueprint") {
           const target: DirectionTarget = e.tracks === 1 ? { single: [e] } : { multi: [one!] };
           const oneWay = trackDir(e, slot) !== null;
-          rows.push(...directionActs(oneWay, canMakeAuto(target)).map((act) => directionHint(act, oneWay)));
+          hints.push(...directionActs(oneWay, canMakeAuto(target)).map((act) => directionHint(act, oneWay)));
         }
       }
     }
   }
+  const lead = trackLead(count, wayAt(ov, edge, px, py, against));
+  rows.push(T.speed?.[i] !== undefined ? factRow(...lead, elevationFact(lv), speedFact(T.speed[i])) : factRow(...lead, elevationFact(lv)), ...hints);
   return { rows, speed: T.trainSpeed?.[i] ?? null };
 }
 
@@ -409,7 +418,7 @@ function trackLead(count: SVGSVGElement | null, way: SVGSVGElement | null): (HTM
 /** T-4792: the way the one track of piece `edge` under the pointer (CSS px in the map) runs, as an arrow along it as it
  * lies on screen, two-headed where its trains run both ways (her 11-29: "of the particular single track we're hovering
  * over"). */
-function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement | null {
+function wayAt(ov: Overlay, edge: number, px: number, py: number, against: boolean): SVGSVGElement | null {
   const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
   if (!w || !e || !pts || pts.length < 6 || !at) return null;
   const one = trackUnder(edge, at);
@@ -421,15 +430,15 @@ function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement
   const bound = dir === null ? "both" : boundOf(w, e, dir);
   const idx = e.tracks >= 2 && one ? placeTracks(w, [edge]).findIndex((tr) => tr.edge === edge && tr.slot === one.slot) : -1;
   const label = idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
-  return headingArrow(ov, pts[k], pts[k + 1], pts[k + 3], pts[k + 4], dir === null ? 3 : dir === 0 ? 1 : 2, trackIsSet(e, one?.slot ?? 0), label);
+  return headingArrow(ov, pts[k], pts[k + 1], pts[k + 3], pts[k + 4], dir === null ? 3 : dir === 0 ? 1 : 2, trackIsSet(e, one?.slot ?? 0), label, against);
 }
 
-function headingArrow(ov: Overlay, x: number, y: number, u: number, v: number, way: 1 | 2 | 3, set: boolean, label: string) {
+function headingArrow(ov: Overlay, x: number, y: number, u: number, v: number, way: 1 | 2 | 3, set: boolean, label: string, against = false) {
   const [x0, y0] = ov.toScreen(x, y), [x1, y1] = ov.toScreen(u, v);
   if (!(Math.hypot(x1 - x0, y1 - y0) > 0)) return null;
   // in 5 degree steps, so moving along a curve rebuilds the tag only now and then
   const deg = Math.round(((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI + (way === 2 ? 180 : 0)) / 5) * 5;
-  const arrow = wayArrow(deg, way === 3, label);
+  const arrow = wayArrow(deg, way === 3 || against, label);
   if (display.peek().trackColour === "direction") {
     // T-6135, T-6152: the arrow takes the colour the map draws this track in, pale too while its way is automatic
     const c = directionRgb(shadeColours(), u - x, v - y, way, set);

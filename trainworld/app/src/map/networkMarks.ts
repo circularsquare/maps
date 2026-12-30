@@ -13,7 +13,7 @@ import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
 import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, chevronGroup, CHEVRON_PEER, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
 import { trackIsSet, trackWay } from "../game/trackShare";
-import { backPathOf } from "./runRows";
+import { againstTracks, backPathOf, type Against } from "./runRows";
 import { HALF_GAP_M } from "./trackStrokes";
 import { TRAM_WIDTH } from "./strokeWidth";
 
@@ -30,6 +30,7 @@ export interface OneWayCache {
   rightHand: boolean;
   k0: number;
   clearFlat: number[];
+  against: Against;
   byEdge: Map<number, OneWayEdgeCache>;
   singleGrid: PeerGrid;
   bundleGrid: PeerGrid;
@@ -161,13 +162,14 @@ function buildOneWayTrack(
   const { edgeEnds } = side;
   const { edgesSeen } = eb;
   const rightHand = s.rightHand !== false;
+  const against = againstTracks(s.lines);
   // Peer grids need one scale shared by all tracks, stable across camera moves.
   const k0 = kAtY(edgesSeen.get(s.edges[0]?.id)?.lpts[1] ?? 0, WORLD_ANCHOR);
   const tracksForEdge = (e: ClockState["edges"][number], c: EdgeEntry, out: OneWayTrack[]): void => {
     if (e.kind === 4) return;
     if (e.tracks === 1) {
       const bpCode = e.built ? 0 : e.off ? 2 : 1;
-      out.push({ pts: c.lpts, way: trackWay(e, 0, rightHand), set: trackIsSet(e, 0), sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
+      out.push({ pts: c.lpts, way: trackWay(e, 0, rightHand), set: trackIsSet(e, 0), sepM: 1e9, against: against.get(e.id)?.get(0), bpCode, edgeId: e.id, speed: e.vminKmh });
     } else if (e.tracks >= 2) {
       const order = c.order;
       for (let slot = 0; slot < e.tracks; slot++) {
@@ -181,7 +183,7 @@ function buildOneWayTrack(
         if (!(sepM > 0) || !Number.isFinite(sepM)) sepM = 2 * HALF_GAP_M;
         const planned = !e.built || (e.planned?.includes(t) ?? false);
         const bpCode = !planned ? 0 : !e.built && e.off ? 2 : 1;
-        out.push({ pts, way, set, sepM, bpCode, edgeId: e.id, speed: e.vminKmh });
+        out.push({ pts, way, set, sepM, against: against.get(e.id)?.get(slot), bpCode, edgeId: e.id, speed: e.vminKmh });
       }
     }
   };
@@ -202,16 +204,31 @@ function buildOneWayTrack(
   // Incremental path when the previous cache matches the scale and handedness and `buildEdges` produced a diff.
   if (prev && eb.dirty !== null && prev.rightHand === rightHand && prev.k0 === k0) {
     const movedClear = diffClear(prev.clearFlat, clearFlat);
-    if (movedClear.length + eb.rowsNew.size + eb.fresh.size + eb.gone.size === 0) {
+    const dirtyIds = new Set<number>();
+    for (const id of new Set([...prev.against.keys(), ...against.keys()])) {
+      if (eb.gone.has(id)) continue;
+      const old = prev.against.get(id), next = against.get(id);
+      if (!old || !next || old.size !== next.size) {
+        dirtyIds.add(id);
+        continue;
+      }
+      for (const [slot, spans] of next) {
+        const before = old.get(slot);
+        if (before?.length !== spans.length || spans.some((v, i) => v !== before[i])) {
+          dirtyIds.add(id);
+          break;
+        }
+      }
+    }
+    if (dirtyIds.size + movedClear.length + eb.rowsNew.size + eb.fresh.size + eb.gone.size === 0) {
       return { oneWayTrack: prev.out, oneWaySeen: prev };
     }
-    const dirtyIds = new Set<number>();
     for (const id of eb.rowsNew) dirtyIds.add(id);
     for (const id of eb.fresh) dirtyIds.add(id);
     const maxDirty = Math.max(8, prev.byEdge.size >> 2);
     if (movedClear.length) addClearDirty(movedClear, prev.byEdge, eb.gone, dirtyIds, maxDirty);
     if (dirtyIds.size + eb.gone.size === 0) {
-      return { oneWayTrack: prev.out, oneWaySeen: { ...prev, clearFlat } };
+      return { oneWayTrack: prev.out, oneWaySeen: { ...prev, clearFlat, against } };
     }
     // Check that unchanged edges stayed in the same relative order and the diff is small enough to patch.
     let canPatch = dirtyIds.size + eb.gone.size <= maxDirty;
@@ -285,7 +302,7 @@ function buildOneWayTrack(
       }
 
       if (removed.every((a) => !a.length) && added.every((a) => !a.length)) {
-        return { oneWayTrack: prev.out, oneWaySeen: { ...prev, clearFlat } };
+        return { oneWayTrack: prev.out, oneWaySeen: { ...prev, clearFlat, against } };
       }
 
       const edgeStart = new Map<number, number>();
@@ -357,7 +374,7 @@ function buildOneWayTrack(
         at += len;
       }
       flush();
-      return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid, spans, out } };
+      return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, against, byEdge, singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid, spans, out } };
     }
   }
 
@@ -398,7 +415,7 @@ function buildOneWayTrack(
     }
   }
   const out = new Float64Array(all);
-  return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid, spans, out } };
+  return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, against, byEdge, singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid, spans, out } };
 }
 
 /** Build one-way chevrons, junction/crossing/repeat marks, and train-guard path tables (`networkSteps` marks stage). */

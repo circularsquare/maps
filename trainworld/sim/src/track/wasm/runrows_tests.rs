@@ -38,6 +38,7 @@ pub(in crate::track::wasm) struct Sent {
     pub ways: Vec<SentWay>,
     pub walks: Vec<SentWalk>,
     pub drawing: Vec<Vec<[usize; 4]>>,
+    pub against: Vec<[f64; 4]>,
 }
 pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
     let v = a.line_run_rows(l);
@@ -89,13 +90,17 @@ pub(in crate::track::wasm) fn sent(a: &TrackApi, l: u32) -> Sent {
         at += 4 * n;
         ranges
     }).collect();
+    let n = v[at] as usize;
+    at += 1;
+    let against = v[at..at + 4 * n].chunks_exact(4).map(|q| q.try_into().unwrap()).collect();
+    at += 4 * n;
     assert_eq!(at, v.len());
     if !a.w.owes() {
         let mut pieces: Vec<u32> = back.iter().map(|r| (r[0] as u32) << 1 | r[4] as u32).collect();
         pieces.dedup();
         assert_eq!(a.line_back_path(l), pieces, "an edit's map patch sends the way back the settled rows have");
     }
-    Sent { flags: v[0] as u32, own, back, throat, places, ways, walks, drawing }
+    Sent { flags: v[0] as u32, own, back, throat, places, ways, walks, drawing, against }
 }
 
 fn t7749_first_stop_removed() {
@@ -323,6 +328,11 @@ fn t4814_by_track_return_sends_back_rows() {
     t6477_curved_mid_piece_and_joint_own_walks();
     t6477_mirrored_line_run1_walk_on_run1_track();
     t6477_scissors_terminal_other_walk();
+    let past = crate::track::wasm::crossovers::turns::turns_tests::turn_past_an_end(false, false);
+    let east = super::test_util::scenes::piece_near(&past, 3200.0, 0.0);
+    let (at_e, _) = past.w.net.project(east, 3200.0, 0.0);
+    let pos = at_e / past.w.net.edge_len[east as usize];
+    assert!(sent(&past, 0).against.iter().all(|&[e, _, lo, hi]| e != east as f64 || pos < lo || pos > hi));
     t6477_runs_on_sends_no_walk();
     t7749_first_stop_removed();
 }
@@ -468,6 +478,12 @@ fn t6477_scissors_terminal_other_walk() {
     let s = sent(&st.a, l);
     let half_e = st.a.w.net.platform_len(es) as f64 / 2.0;
     let (own_k, alt_k) = (s.places[0][0], s.places[0][1]);
+    let last = s.own.last().unwrap();
+    let e = last[0] as usize;
+    for key in [own_k, alt_k] {
+        let slot = st.a.w.net.edge_recs[e].slot_of(key).unwrap();
+        assert!(s.against.contains(&[last[0], slot as f64, last[2], last[3]]), "platform {key} to crossover: {last:?} {:?}", s.against);
+    }
     let w_in = s.ways.iter().find(|w| w.run == 0 && w.end == 1 && w.place == alt_k).expect("way_in");
     let w_out = s.ways.iter().find(|w| w.run == 1 && w.end == 0 && w.place == alt_k).expect("way_out");
     let wk_in = s.walks.iter().find(|w| w.run == 0 && w.end == 1 && w.place == alt_k).expect("other walk end 1");
