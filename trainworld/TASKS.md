@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} Stored route price differs from its search
+- T-8021 [P3] {L:edit-speed} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
   - Context: Step 3 of the plan stopped it, 12-29: the difference (4.5 s, Warsaw line 5) comes from the switch a shunt is measured from. The search counts piece 658 inside the 220 m shunt, the stored route counts it separately. The wrong-way charge is not the cause. Evidence notes/T-8021.md; being planned anew.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -349,7 +349,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge
+- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge (taking, 2026-12-29, agent t8272)
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
   - Other: Plan: notes/T-8272-plan.md
@@ -429,7 +429,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen
   - Context: T-8267, 12-29: a recording lacks the coloring, globe or flat, focus and visibility, and a slow map frame isn't split into its parts, so shares had to be inferred.
   - Goal: A recording names coloring, projection, focus and the slow frame's parts
-- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains (taking, 2026-12-29, agent t8341)
+- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
   - Context: Anita 12-29: 'some people have been noting occasionally that their revenues are weirdly high on saturdays... i feel like saturdays should usually be lower.' Long trips run at 1.69 of a weekday on Saturday, from a US survey of mostly car trips.
   - Goal: Trips between cities at 1.40 of a weekday on Saturday and 1.30 on Sunday (Anita 12-29: 'sat 140 sun 130'), the average day unchanged
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
@@ -447,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation (taking, 2026-12-29, agent t8350)
+- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
@@ -587,7 +587,7 @@ T-1345's LODES lumps (T-043).
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
-- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
+- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even (taking, 2026-12-29, agent t791k)
   - Context: The big data run solves the places with it (notes/big-data-run.md); its changelog item comes with the first batch.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
