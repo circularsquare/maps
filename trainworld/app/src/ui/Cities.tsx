@@ -6,7 +6,7 @@
 
 import { cityById, viewedZone, type City, type CityId } from "../game/cities";
 import { cityDemandViews, ridesOf, type DemandView } from "../game/demand";
-import { count, exact, money, moneyNegative } from "../game/format";
+import { count, exact, money, moneyNegative, moneyShows } from "../game/format";
 import { AVERAGE_DAY } from "../game/days";
 import { moneyState } from "../game/money";
 import { POINTS_PER_KM, POINTS_PER_TRIP, pointsPending, pointsShown, pointsText, STAR_SHARE } from "../game/points";
@@ -66,7 +66,7 @@ export function moneyTip(name: string, f: { d: DayLedger; yesterday: boolean }):
     ...profitPercentRow(d.fares, d.running + (d.upkeep ?? 0)),
   ];
   if (d.trains) rows.push(t("cities.newTrains", { money: money(-d.trains * 1e6) }));
-  if (d.build) rows.push(t("cities.construction", { money: money(-d.build * 1e6) }));
+  if (moneyShows(d.build * 1e6)) rows.push(t("cities.construction", { money: money(-d.build * 1e6) }));
   return rows.join("\n");
 }
 

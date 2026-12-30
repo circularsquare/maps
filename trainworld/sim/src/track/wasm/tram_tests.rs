@@ -704,10 +704,18 @@ fn t7319_blueprint_station_waited_crossover_lifecycle() {
     assert!(!extra.is_empty(), "plan2 lays its own blueprint crossover distinct from waited");
     a.w.apply(Op::Line { id: plan2, data: None }).unwrap();
     assert!(extra.iter().any(|xo| live(&a).contains(xo)), "raw delete leaves plan2's crossover unwanted");
+    assert_eq!(a.set_train_counts(l, 3, 2, 2), 0, "{}", a.issues());
+    assert!(a.step_is_service(false));
     let fin = a.finalize_line_crossovers(l);
     assert!(fin[5] >= 1.0, "finalize_line_crossovers must clean up unwanted crossover (cleaned={})", fin[5]);
     assert_eq!(bp_xos(&a, mid_xo), vec![waited], "only the waited crossover remains");
     assert!(a.unneeded_turnbacks(&bp_xos(&a, mid_xo)).is_empty());
+    // T-8352: undoing the train count brings the cleaned crossover back and its redo takes it off, so the map needs a new network for both
+    assert!(!a.step_is_service(false));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(bp_xos(&a, mid_xo).len() > 1 && !a.step_is_service(true));
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(bp_xos(&a, mid_xo), vec![waited]);
     t7319_lengthen_over_waited_crossover();
     t7319_ordinary_delete_skips_route_search_with_waited_crossover();
     t7319_moving_blueprint_station_lays_and_undoes_crossover();

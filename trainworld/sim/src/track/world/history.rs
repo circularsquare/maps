@@ -114,6 +114,7 @@ impl TrackWorld {
         self.redo.clear();
     }
     /// T-1073: whether the edit an undo (or redo) would apply changes only train counts or headways.
+    /// Not where the step also takes back or makes again a track edit off the history (a crossover cleaned up, T-8352).
     pub fn step_is_service(&self, redo: bool) -> bool {
         fn only_counts(op: &Op) -> bool {
             match op {
@@ -122,11 +123,13 @@ impl TrackWorld {
                 _ => false,
             }
         }
+        let track = |a: &Again| matches!(a, Again::Edit(op) if !only_counts(op));
         if redo {
-            self.redo.last().is_some_and(|s| only_counts(&s.0 .0))
+            self.redo.last().is_some_and(|(step, base, after)| only_counts(&step.0) && !after.iter().chain(self.undo[*base..].iter().filter_map(|b| b.again.as_ref())).any(track))
         } else {
             // past the steps an undo drops (`drop_done_steps`)
-            self.undo.iter().rev().filter(|b| b.again.is_none()).find(|b| !pairs_as_set(&self.net, &b.step.0)).is_some_and(|b| only_counts(&b.step.0))
+            let step = self.undo.iter().rposition(|b| b.again.is_none() && !pairs_as_set(&self.net, &b.step.0));
+            step.is_some_and(|i| only_counts(&self.undo[i].step.0) && !self.undo[i..].iter().filter_map(|b| b.again.as_ref()).any(track))
         }
     }
 
@@ -278,7 +281,7 @@ impl TrackWorld {
                 merge_results(&mut all, r);
                 if redo {
                     self.undo.push(Back { step: inv, again: None });
-                    let built = again.into_iter().filter(Again::is_build);
+                    let built = again.into_iter().filter(|a| matches!(a, Again::Build(..)));
                     paid += self.make_again(&mut all, after.into_iter().chain(built).collect());
                 } else {
                     if step.1.unknown && step.1.run != 0 {

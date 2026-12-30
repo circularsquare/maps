@@ -21,9 +21,6 @@ impl Again {
     pub(super) fn paid(&self) -> f64 {
         if let Again::Build(_, paid) = self { *paid } else { 0.0 }
     }
-    pub(super) fn is_build(&self) -> bool {
-        matches!(self, Again::Build(..))
-    }
 }
 
 fn crossover(net: &Network, id: u32) -> Option<Crossover> {
