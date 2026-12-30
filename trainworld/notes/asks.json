@@ -1,31 +1,8 @@
 [
   {
-    "id": "a-2026-12-30-20",
-    "title": "Red mark at stations: the approved sentence, 29 words instead of 35",
-    "text": "T-8401, R58: the approved text has 35 words, the limit is 30. Shorter, same meaning: 'A red warning shows where a track joins others but no train can go between them, at a station only if none can turn there; unjoined ends show none.'",
-    "since": "2026-12-30",
-    "by": "orch11",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-30-22",
     "title": "Test terminals again on 8800 (T-8370 is in)",
     "text": "At Sunnyside Gardens 2 in your New York test game: click each platform's turn back sign for Line 2 alone, then several; delete the extra crossovers and do it again; then a new Terminal on a double track that widens. Trains should turn at the platform you light, with at most one new crossover before the track widens. Not in yet: both signs together (T-8371), two double tracks meeting (T-8419), click order (T-8420).",
-    "since": "2026-12-30",
-    "by": "track lead"
-  },
-  {
-    "id": "a-2026-12-30-23",
-    "title": "Track rule R7 reworded: cutting track keeps its move",
-    "text": "T-8417, needed before it lands. Old: Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset and height profiles, while joins put profiles end to end. New: Cutting a track or joining two never changes where it lies or its height, and moved track keeps its move until you construct or discard it.",
-    "since": "2026-12-30",
-    "by": "orch11",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-30-24",
-    "title": "Rule wording: turn back sign at a Terminal (R93)",
-    "text": "R93 old: 'At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' New: 'At a Terminal, clicking a platform's turn back sign adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' For a player: a platform now has the turn back sign and the arrows side by side, and this is about the sign (T-8371).",
     "since": "2026-12-30",
     "by": "track lead"
   },
@@ -38,9 +15,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-30-26",
-    "title": "One hour limit as a track rule, loops exempt",
-    "text": "T-8418, R123. Her yes (a-2026-12-30-12) was about making track one way; it would also hold when drawing or extending a line and when an old save is repaired on opening. Wording: Unless a loop or waypoint sends it, no train reaches its next stop over an hour later than by the quickest track, either direction; lines with no other way stop.",
+    "id": "a-2026-12-30-27",
+    "title": "Track rule R7: splitting instead of cutting",
+    "text": "T-8417, needed before it lands. New: Splitting a track or joining two never changes where it lies or its height, and moved track keeps its move until you construct or discard it. Old: Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset and height profiles, while joins put profiles end to end.",
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
