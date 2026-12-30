@@ -3037,7 +3037,6 @@
   "trackHover.faresCover": "تغطي الأجور {share} من التكاليف",
   "trackHover.hall": "{n} راكب ينتظرون في القاعة",
   "trackHover.line": "خط {num}",
-  "trackHover.lineRuns": "يعمل خط هنا",
   "trackHover.noStation": "لا توجد محطة بالداخل",
   "trackHover.noVehicles": "{vehicle, select, boat {لا تعمل قوارب هنا} bus {لا تعمل حافلات هنا} tram {لا يعمل ترام هنا} cabin {لا تعمل مقصورات هنا} other {لا تعمل قطارات هنا}}",
   "trackHover.notRunning": "متوقف",

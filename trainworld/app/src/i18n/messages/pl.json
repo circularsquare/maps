@@ -2911,7 +2911,6 @@
   "trackHover.faresCover": "Bilety pokrywają {share} kosztów",
   "trackHover.hall": "{n} pasażerów czeka w hali",
   "trackHover.line": "Linia {num}",
-  "trackHover.lineRuns": "Kursuje tędy linia",
   "trackHover.noStation": "Brak stacji w środku",
   "trackHover.noVehicles": "{vehicle, select, boat {Nie kursują tu łodzie} bus {Nie kursują tu autobusy} tram {Nie kursują tu tramwaje} cabin {Nie kursują tu kabiny} other {Nie kursują tu pociągi}}",
   "trackHover.notRunning": "Nie kursuje",

@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "요금으로 비용의 {share} 충당",
   "trackHover.hall": "역사 내 대기 승객 {n}명",
   "trackHover.line": "{num}호선",
-  "trackHover.lineRuns": "노선 운행 구간",
   "trackHover.noStation": "내부에 역 없음",
   "trackHover.noVehicles": "{vehicle, select, boat {다니는 배 없음} bus {다니는 버스 없음} tram {다니는 트램 없음} cabin {다니는 캐빈 없음} other {다니는 열차 없음}}",
   "trackHover.notRunning": "운행 중단",

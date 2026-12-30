@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "票箱收入涵蓋成本的{share}",
   "trackHover.hall": "大廳有{n}位乘客候車",
   "trackHover.line": "{num}號線",
-  "trackHover.lineRuns": "這裡有路線行駛",
   "trackHover.noStation": "裡面沒有車站",
   "trackHover.noVehicles": "{vehicle, select, boat {這裡沒有船行駛} bus {這裡沒有公車行駛} tram {這裡沒有路面電車行駛} cabin {這裡沒有吊廂運行} other {這裡沒有列車行駛}}",
   "trackHover.notRunning": "停駛",

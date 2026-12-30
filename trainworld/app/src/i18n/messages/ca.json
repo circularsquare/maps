@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "Costos coberts per les tarifes: {share}",
   "trackHover.hall": "{n} passatgers esperant al vestíbul",
   "trackHover.line": "Línia {num}",
-  "trackHover.lineRuns": "Aquí circula una línia",
   "trackHover.noStation": "Cap estació a dins",
   "trackHover.noVehicles": "{vehicle, select, boat {Aquí no circula cap vaixell} bus {Aquí no circula cap autobús} tram {Aquí no circula cap tramvia} cabin {Aquí no circula cap cabina} other {Aquí no circula cap tren}}",
   "trackHover.notRunning": "Sense servei",

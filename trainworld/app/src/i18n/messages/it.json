@@ -2909,7 +2909,6 @@
   "trackHover.faresCover": "Le tariffe coprono {share} dei costi",
   "trackHover.hall": "{n} passeggeri in attesa nell'atrio",
   "trackHover.line": "Linea {num}",
-  "trackHover.lineRuns": "Una linea passa qui",
   "trackHover.noStation": "Nessuna stazione all'interno",
   "trackHover.noVehicles": "{vehicle, select, boat {Nessun battello passa qui} bus {Nessun autobus passa qui} tram {Nessun tram passa qui} cabin {Nessuna cabina passa qui} other {Nessun treno passa qui}}",
   "trackHover.notRunning": "Non in servizio",

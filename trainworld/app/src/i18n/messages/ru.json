@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "Тарифы покрывают {share} расходов",
   "trackHover.hall": "Пассажиры ждут в зале: {n}",
   "trackHover.line": "Линия {num}",
-  "trackHover.lineRuns": "Здесь ходит линия",
   "trackHover.noStation": "Станции внутри нет",
   "trackHover.noVehicles": "{vehicle, select, boat {Суда здесь не ходят} bus {Автобусы здесь не ходят} tram {Трамваи здесь не ходят} cabin {Кабины здесь не ходят} other {Поезда здесь не ходят}}",
   "trackHover.notRunning": "Не работает",

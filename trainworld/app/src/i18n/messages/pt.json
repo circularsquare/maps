@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "As tarifas cobrem {share} dos custos",
   "trackHover.hall": "{n} passageiros esperando no saguão",
   "trackHover.line": "Linha {num}",
-  "trackHover.lineRuns": "Uma linha passa aqui",
   "trackHover.noStation": "Nenhuma estação dentro",
   "trackHover.noVehicles": "{vehicle, select, boat {Nenhuma balsa circula aqui} bus {Nenhum ônibus circula aqui} tram {Nenhum bonde circula aqui} cabin {Nenhuma cabine circula aqui} other {Nenhum trem circula aqui}}",
   "trackHover.notRunning": "Fora de operação",

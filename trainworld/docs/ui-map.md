@@ -1161,6 +1161,8 @@ On the map and diagram, daily riders and money stay visible under one “calcula
   for the day shown (including zero, counts to the nearest 100 above 1,000), with a third row
   naming any purpose filter. Outside Traffic no riders row until demand answers. Over track with
   lines on it (as in Level and Speed) the tag gives their riders on those stretches together.
+  Only running lines with vehicles count, including weekend-only service. Withhold a shared total while a line's service or rail path is unknown.
+  Skip return stretches outside shared stops. Count both ways for one stretch at the pointer, or just the directions passing there when different stretches of the same line overlap, even if they map to the same outward stretch. If no stretch covers the point on a picked line, use the stretch drawn there.
   Traffic adds average load, the stretch's riders (every purpose) over what the
   day's trips hold at the rated load (160 a car), the line panel's Average load for one stretch, the trips counted
   from the boarding account for the day shown (the average day 5 weekdays, a Saturday and a Sunday
@@ -1174,11 +1176,12 @@ On the map and diagram, daily riders and money stay visible under one “calcula
   screen and pointing the way its trains run, a filled head at each end where they run both ways,
   and the speed limit beside it (two right chevrons, then "120 km/h" on its Speed colour) [T-2007], each colour at
   half strength behind dark text, 2 px short at the bottom so rows' colours leave a gap
-  (`map/trackTagRows.ts`, `.tag-chip`). In Speed the first row gives the fastest vehicle's speed on
-  its colour or says no vehicles run where the limit is shown. In Profit the leading rows give fares
+  (`map/trackTagRows.ts`, `.tag-chip`). Speed adds the fastest vehicle's speed on its colour when
+  the segment has a sample. Speed and Profit say no vehicles run only when the rider lookup
+  finds no service there. Missing speeds and upkeep alone leave riders visible. In Profit the leading rows give fares
   as a share of positive costs on its colour, profit for the day shown and per distance unit, fares,
-  running cost and upkeep, negative money red. On bare track the first row says no vehicles run
-  there and the second shows daily upkeep. Missing figures get a calculation notice.
+  running cost and upkeep, negative money red. Where only daily upkeep is available it follows
+  the riders or no-service row. Missing figures get a calculation notice.
   Over track the last row lists the lines using it as wrapping bullets in the
   chosen line order (`lineBullets`), omitted if none. Over a line the tag is that line's alone.
   A planned, inactive or broken line gives its status, including the deactivated city for an

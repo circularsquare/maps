@@ -10,7 +10,7 @@
 
 import { clock } from "../game/clock";
 import { display } from "../game/ui";
-import { world } from "../game/world";
+import { linesByNum, stationsById, world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import type { Selection } from "../game/types";
 import { backBaseOf, profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
@@ -36,25 +36,6 @@ import { markAt } from "./gradeMarks";
 import { live } from "./live";
 
 export const SLOP_PX = 7;
-
-export function stretchLookup() {
-  let lastPiece: { lines: NetworkBuffers["lines"]; edge: number; next: number; stretches: Map<number, number> } | undefined;
-
-  // Before the world arrives the tag only needs the first line. Resume there if it later needs all riders.
-  return function(lines: NetworkBuffers["lines"], edge: number, needed: number): ReadonlyMap<number, number> {
-    if (lastPiece?.lines !== lines || lastPiece.edge !== edge) {
-      lastPiece = { lines, edge, next: 0, stretches: new Map() };
-    }
-    const { stretches } = lastPiece;
-    while (lastPiece.next < lines.count && stretches.size < needed) {
-      const i = lastPiece.next++;
-      if (lines.edge[i] !== edge) continue;
-      const num = lines.colour[i];
-      if (!stretches.has(num)) stretches.set(num, lines.stretch?.[i] ?? -1);
-    }
-    return stretches;
-  };
-}
 
 // topSeg already shifts the line to each rail, so only the rail's own half-width adds to the slop.
 export function lineSlop2(ov: Overlay) {
@@ -653,9 +634,9 @@ export function badgeAt(ov: Overlay, px: number, py: number): Selection {
 export function busStopHit(ov: Overlay, px: number, py: number): Selection {
   const hit = ov.renderer.buses.stopAt(ov, px, py), w = world.peek();
   if (!hit || hit.id === undefined || hit.id < 0 || !w) return null;
-  const l = w.save.lines.find((x) => x.num === hit.line);
+  const l = linesByNum(w).get(hit.line);
   const s = l && w.lineStats[l.id]?.bus?.stops.find((x) => x.id === hit.id);
   if (!s) return null;
-  if (s.station >= 0) return w.save.stations.some((x) => x.id === String(s.station)) ? { kind: "station", station: String(s.station) } : null;
+  if (s.station >= 0) return stationsById(w).has(String(s.station)) ? { kind: "station", station: String(s.station) } : null;
   return { kind: "busStop", stop: String(s.id), at: [s.lng, s.lat] };
 }

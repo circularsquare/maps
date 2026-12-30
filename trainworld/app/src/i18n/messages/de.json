@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "Fahrpreise decken {share} der Kosten",
   "trackHover.hall": "{n} Fahrgäste warten in der Halle",
   "trackHover.line": "Linie {num}",
-  "trackHover.lineRuns": "Hier verkehrt eine Linie",
   "trackHover.noStation": "Keine Station darin",
   "trackHover.noVehicles": "{vehicle, select, boat {Hier fahren keine Boote} bus {Hier fahren keine Busse} tram {Hier fahren keine Trams} cabin {Hier fahren keine Gondeln} other {Hier fahren keine Züge}}",
   "trackHover.notRunning": "Fährt nicht",

@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "Biletler giderleri karşılıyor: {share}",
   "trackHover.hall": "Holde bekleyen {n} yolcu",
   "trackHover.line": "Hat {num}",
-  "trackHover.lineRuns": "Burada bir hat işliyor",
   "trackHover.noStation": "İçinde istasyon yok",
   "trackHover.noVehicles": "{vehicle, select, boat {Burada vapur çalışmıyor} bus {Burada otobüs çalışmıyor} tram {Burada tramvay çalışmıyor} cabin {Burada kabin çalışmıyor} other {Burada tren çalışmıyor}}",
   "trackHover.notRunning": "Çalışmıyor",

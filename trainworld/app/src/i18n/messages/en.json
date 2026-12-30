@@ -3032,7 +3032,6 @@
   "trackHover.wayAuto": "Automatic direction",
   "trackHover.waySet": "Direction set manually",
   "trackHover.changing": "{n} riders changing to {line}",
-  "trackHover.lineRuns": "A line runs here",
   "trackHover.upkeepDay": "Upkeep {amount} per day",
   "trackHover.profit": "Profit {amount} {when}",
   "trackHover.perKm": "{amount} per {unit}",

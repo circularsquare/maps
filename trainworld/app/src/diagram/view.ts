@@ -44,20 +44,17 @@ import { live } from "../map/live";
 import { screenRatio } from "../map/graphicsInfo";
 import { toLocal } from "../map/geo";
 import { afterPaint, hideBusy, showBusy } from "../game/busy";
-import { say, world } from "../game/world";
+import { linesByNum, say, world } from "../game/world";
 import { complexes } from "../game/complexView";
 import { complexTitle } from "../game/complexLead";
-import { display, purposeFilter, selection, shade, shownDayPhrase, theme as colourTheme, tool } from "../game/ui";
-import type { LineInput, Save, Selection } from "../game/types";
+import { display, selection, shade, theme as colourTheme, tool } from "../game/ui";
+import type { LineInput, Save, Selection, WorldView } from "../game/types";
 import { lineGroups } from "../game/lineGroups";
-import { demandView, purposeOnLine } from "../game/demand";
-import { purposeBeforeTrips } from "../game/tripText";
-import { forecast } from "../game/format";
 import { activeCity } from "../game/cities";
 import { zoneAt } from "../game/zones";
 import { complexTip, withPending, type TipLine } from "../map/networkTips";
 import { linesCalculating } from "../game/lineFigures";
-import { dailyRiders } from "../map/trackHover";
+import { riderRows } from "../map/trackHover";
 import { lineNameRow } from "../map/trackTagRows";
 import { sortLines } from "../game/placeLineOrder";
 import { TAG_OFFSET_PX, tagLines } from "../map/labelLayout";
@@ -632,28 +629,19 @@ function selectedNodes(s: Shown, on: { lines: number[]; node: number }): number[
 
 /** A line's tag on the diagram: the map's for a line (map/trackHover.ts `lineTip`), on the stretch
  * between the stops either side of the pointer. */
-function lineTag(l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
+function lineTag(w: WorldView, l: LineInput, s: Shown, drawn: number, at: number): TipLine[] {
   const name = lineNameRow(l);
-  const status = world.peek()?.lineStats[l.id]?.status;
+  const status = w.lineStats[l.id]?.status;
   if (status === "planned") return [name, t("trackHover.notRunningYet")];
-  if (status === "inactive") return [name, inactiveText(world.peek()!, l)];
+  if (status === "inactive") return [name, inactiveText(w, l)];
   if (status === "broken") return [name, t("trackHover.notRunning")];
-  const dv = demandView.peek();
-  const out = [name, ...withPending([], [l])];
-  if (!dv) return out;
   // the stretch: the stops the line has made up to the last node passed, less one
   const gl = s.graph.lines[s.d.lineOf[drawn]], c = s.d.chainAt[drawn][at] ?? 0;
   // T-3409: a run of a line cut to the chosen cities counts from its first stop's place in the line
   let k = -1 + (gl.from ?? 0);
   for (let j = 0; j <= c && j < gl.stop.length; j++) k += gl.stop[j];
   k = Math.max(0, Math.min(l.stops.length - 2, k));
-  const purpose = purposeFilter.peek();
-  const day = dailyRiders(dv, l.id, l.stops, k, purpose);
-  if (day === null) return out;
-  const count = t("trackHover.riders", { n: day < 0.5 ? "0" : forecast(day), when: shownDayPhrase.peek() });
-  out.push(count);
-  if (purpose !== "all") out.push(t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(purposeOnLine(dv, l.id, purpose)) }));
-  return out;
+  return [name, ...withPending(riderRows(w, [l], k).rows, [l])];
 }
 
 export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void {
@@ -1341,11 +1329,11 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
       const ids = (c === undefined ? undefined : complexes.peek().members.get(c)) ?? [id];
       lines = ov ? complexTip(ov, w, ids, s.names.text[hit.station]) : [s.names.text[hit.station]];
     } else if (s && w && hit && "line" in hit) {
-      const num = s.graph.lines[s.d.lineOf[hit.line]].id, l = w.save.lines.find((x) => x.num === num);
-      if (l) lines = lineTag(l, s, hit.line, hit.at);
+      const num = s.graph.lines[s.d.lineOf[hit.line]].id, l = linesByNum(w).get(num);
+      if (l) lines = lineTag(w, l, s, hit.line, hit.at);
     } else if (s && w && hit && "thin" in hit) {
       // a bus or ferry line: the map's bullet and name
-      const num = s.d.thin![hit.thin].id, l = w.save.lines.find((x) => x.num === num);
+      const num = s.d.thin![hit.thin].id, l = linesByNum(w).get(num);
       if (l) lines = [lineNameRow(l)];
     }
     if (!lines) {

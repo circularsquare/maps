@@ -333,11 +333,12 @@ function useCrowded(num: number, stretches: number, on: boolean): (CrowdedStretc
  * line (the plain bar then). */
 export function stretchLooks(l: LineInput, names: string[], crowded: (CrowdedStretch | null)[]): StretchLook[] | null {
   const n = l.stops.length, purpose = purposeFilter.value, dv = demandView.value;
-  if (n < 2) return null;
+  const w = world.value;
+  if (!w || n < 2) return null;
   const day: number[] = [];
   for (let k = 0; k < n - 1; k++) {
-    const v = dailyRiders(dv, l.id, l.stops, k, purpose);
-    if (v === null) return null;
+    const v = dailyRiders(w, dv, l, k, purpose);
+    if (v == null) return null;
     day.push(v);
   }
   const most = Math.max(...day);

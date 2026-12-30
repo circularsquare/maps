@@ -2911,7 +2911,6 @@
   "trackHover.faresCover": "Fares cover {share} of costs",
   "trackHover.hall": "{n} riders waiting in the hall",
   "trackHover.line": "Line {num}",
-  "trackHover.lineRuns": "A line runs here",
   "trackHover.noStation": "No station inside",
   "trackHover.noVehicles": "{vehicle, select, boat {No boats run here} bus {No buses run here} tram {No trams run here} cabin {No cabins run here} other {No trains run here}}",
   "trackHover.notRunning": "Not running",

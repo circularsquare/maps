@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "運賃で費用の{share}をまかなう",
   "trackHover.hall": "駅舎内で待っている乗客{n}人",
   "trackHover.line": "路線{num}",
-  "trackHover.lineRuns": "ここを路線が走っています",
   "trackHover.noStation": "中に駅がありません",
   "trackHover.noVehicles": "{vehicle, select, boat {ここを運航する船はありません} bus {ここを走るバスはありません} tram {ここを走るトラムはありません} cabin {ここを動くゴンドラはありません} other {ここを走る列車はありません}}",
   "trackHover.notRunning": "運休中",

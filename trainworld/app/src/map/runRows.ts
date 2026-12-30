@@ -1,3 +1,5 @@
+import { run0Stretch, stretchIndex } from "../game/lineRuns";
+
 /**
  * T-4811 (stage 1 of T-4809): where each run of a line's trains runs, as the sim sends it (`TrackApi.line_run_rows`).
  * A row is one track's stretch of one piece between two stops: `[piece, slot, w0, w1, dir, stretch, pair]`, `ROW` numbers.
@@ -171,14 +173,46 @@ export function runTracks(rr: RunRows | undefined): Map<number, PieceTracks> | u
   return out;
 }
 
+function covers(rows: number[], i: number, fraction: number): boolean {
+  const lo = rows[i + 2], hi = rows[i + 3];
+  return lo < hi && lo <= fraction && (fraction < hi || hi === 1);
+}
+
 /** The pieces whose middle the line's trains reach, going either way: a line may turn on a piece short of it. A mirrored
  * run's rows back have the same windows. */
 export function piecesReached(rr: RunRows | undefined): Set<number> {
   const out = new Set<number>();
   for (const rows of rr ? [rr.own, rr.back] : []) {
-    for (let i = 0; i < rows.length; i += ROW) if (rows[i + 2] <= 0.5 && rows[i + 3] > 0.5) out.add(rows[i]);
+    for (let i = 0; i < rows.length; i += ROW) if (covers(rows, i, 0.5)) out.add(rows[i]);
   }
   return out;
+}
+
+/** A single stretch uses the usual both-ways figure. Where different stretches
+ * overlap, only the directions actually passing here belong in the total.
+ * -1 means no covered stretch. */
+export function stretchOnEdge(stops: readonly string[], rr: RunRows | undefined, backRun: readonly string[] | undefined, edge: number, fraction = 0.5): number | Set<number> {
+  if (!rr || stops.length < 2) return -1;
+  let stretch: number | Set<number> | undefined;
+  const passes = new Set<number>();
+  for (let run = 0; run < 2; run++) {
+    const rows = run ? rr.back : rr.own;
+    const last = (run && backRun ? backRun : stops).length - 2;
+    const before = passes.size;
+    for (let i = 0; i < rows.length; i += ROW) {
+      if (rows[i] !== edge || !covers(rows, i, fraction)) continue;
+      // Turnbacks beyond a terminus still belong to the last stretch.
+      const j = Math.min(rows[i + 5], last);
+      const k = run0Stretch(stops, backRun, run, j);
+      if (k < 0) continue;
+      passes.add(stretchIndex(stops.length, run, j));
+      // Two different return intervals can project onto the same outward one.
+      stretch ??= k;
+      if (stretch !== k || (run === 1 && passes.size - before > 1)) stretch = passes;
+      if (rr.mirror) passes.add(stretchIndex(stops.length, 1, stops.length - 2 - j));
+    }
+  }
+  return stretch ?? -1;
 }
 
 export function runsOnTrack(rr: RunRows, piece: number, slot: number): boolean {

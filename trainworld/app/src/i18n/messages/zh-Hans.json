@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "票款收入覆盖成本的{share}",
   "trackHover.hall": "站厅里有{n}名乘客在等车",
   "trackHover.line": "{num}号线",
-  "trackHover.lineRuns": "有线路经过这里",
   "trackHover.noStation": "里面没有车站",
   "trackHover.noVehicles": "{vehicle, select, boat {这里没有船运行} bus {这里没有公交车运行} tram {这里没有有轨电车运行} cabin {这里没有吊厢运行} other {这里没有列车运行}}",
   "trackHover.notRunning": "停运",

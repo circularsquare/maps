@@ -2755,7 +2755,6 @@
   "trackHover.faresCover": "Tarif menutup {share} biaya",
   "trackHover.hall": "{n} penumpang menunggu di aula",
   "trackHover.line": "Lini {num}",
-  "trackHover.lineRuns": "Ada lini yang lewat di sini",
   "trackHover.noStation": "Tidak ada stasiun di dalamnya",
   "trackHover.noVehicles": "{vehicle, select, boat {Tidak ada kapal lewat di sini} bus {Tidak ada bus lewat di sini} tram {Tidak ada trem lewat di sini} cabin {Tidak ada kabin lewat di sini} other {Tidak ada kereta lewat di sini}}",
   "trackHover.notRunning": "Tidak beroperasi",
