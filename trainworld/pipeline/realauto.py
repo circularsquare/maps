@@ -7,7 +7,7 @@
     python pipeline/realauto.py drop <id>                 # (a build step) the lines in auto_<id>_drop.json out of the network JSON
     python pipeline/realauto.py keep <id> <save> [label]  # the city's keep list from a save's lines (label: where the save is from)
 
-The cities are `realauto.json` (a city pack id each, how they were picked in its "what"); with no ids a
+The networks are in `realauto.json` (a city pack id or a country with a start pack); with no ids a
 command takes them all. Any registry city with a pack can be built: `build <id>` takes ids not in the
 list too, and `ship`
 ships only listed ones with "ship": true, so a city goes on the new game sheet by an entry there.
@@ -16,6 +16,7 @@ give no majority fails the build until its entry says `left` (which always wins;
 realnet.py makes each of these cities a `CITIES` entry with one `osm` source, so its own commands (net,
 geom, corridors, gamesave, ship) run on these as on the hand-made seven.
 
+For countries keep long-distance and high-speed routes and allow wider stop spacing. For cities:
 The extract (`noritetsu/data/proc/<cc>/`, read only): every route relation (train, subway, light
 rail, tram, monorail) with two or more stops in the pack's boundary (+1 km), less:
   - `service` high_speed, long_distance, night or tourism, `highspeed=yes`, a `state` of proposed,
@@ -76,6 +77,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from itertools import accumulate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,7 +104,6 @@ OUT = os.path.abspath(os.environ.get("REALNET_OUT", os.path.join(ROOT, "data", "
 APP_LIST = os.path.join(ROOT, "app", "src", "game", "realNetworks.json")
 
 KINDS = ("train", "subway", "light_rail", "tram", "monorail")
-SKIP_SERVICE = {"high_speed", "long_distance", "night", "tourism"}
 SKIP_STATE = {"proposed", "construction", "disused", "abandoned"}
 INSIDE_SHARE, INSIDE_ENOUGH = 0.5, 8
 MAX_SPACING_M = 15000.0
@@ -131,13 +132,23 @@ HEAVY_STOPS = 5
 HANZI_REGIONS = {"cn", "hk", "tw"}
 
 
+@cache
+def configuration():
+    with open(LIST, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def listed():
-    return json.load(open(LIST, encoding="utf-8"))["cities"]
+    return configuration()["cities"]
+
+
+def entry(city):
+    return next((c for c in listed() if c["id"] == city), {})
 
 
 def stated(pack):
-    """The city's routes whose trains an hour are given by hand, {ref: [peak, midday, first hour]}."""
-    return json.load(open(LIST, encoding="utf-8"))["tph"].get(pack, {})
+    """Rates by route ref or name for the network."""
+    return configuration()["tph"].get(pack, {})
 
 
 def relations_re(ids):
@@ -165,8 +176,11 @@ def registry():
 
 def region_of(pack, reg=None):
     """noritetsu's region code for a pack: its country, lower case (HK and TW are regions of their own)."""
-    c = (reg or registry())[pack]
-    cc = c["country"].lower()
+    return (entry(pack).get("country") or (reg or registry())[pack]["country"]).lower()
+
+
+def extract_region(pack, reg):
+    cc = region_of(pack, reg)
     if not os.path.isdir(os.path.join(NORI_PROC, cc)):
         raise SystemExit(f"{pack}: no noritetsu extract for {cc}")
     return cc
@@ -504,7 +518,7 @@ def route_drop(tags, paths, tracks, ways, xy_of, inside, airports):
 def route_name(tags, raw, row):
     names = [x["tags"]["name"] for x in row if x["tags"]["name"]]
     ends = f"{names[0]} - {names[-1]}" if names else ""
-    if raw[0]["route"] == "train" and re.search(r"\d{4}", tags["ref"]) and ends:
+    if raw[0]["route"] == "train" and tags.get("service") != "high_speed" and re.search(r"\d{4}", tags["ref"]) and ends:
         tags.update(ref="", name=ends)
     if not tags["ref"] and not tags["name"]:
         english = next((t["name:en"] for t in [tags, *raw] if t.get("name:en")), "")
@@ -553,7 +567,8 @@ def finish_routes(el, shapes, rels, ways, xy_of, inside, airports, drop, master,
         name = route_name(tags, raw, max(rows, key=len))
         labels[i] = tags
         path = max(paths, key=len)
-        bucket = candidates[kind, min(name, " - ".join(reversed(name.split(" - "))))]
+        # High-speed patterns already match exactly. A near match could erase a distinct service.
+        bucket = [] if tags.get("service") == "high_speed" else candidates[kind, min(name, " - ".join(reversed(name.split(" - "))))]
         first = next((j for j, p in bucket if len(path) >= 2 and same(p, path)), i)
         if first == i and name and len(path) >= 2:
             bucket.append((i, path))
@@ -585,6 +600,77 @@ def finish_routes(el, shapes, rels, ways, xy_of, inside, airports, drop, master,
     return keys
 
 
+def heritage(t):
+    return t.get("railway") == "preserved" or t.get("usage") == "tourism"
+
+
+def high_speed_service(tags):
+    return tags.get("service") == "high_speed" or tags.get("highspeed") == "yes"
+
+
+def refused_service(tags, country):
+    service = tags.get("service")
+    if service in ("night", "tourism") or heritage(tags):
+        return True
+    return not country and (service == "long_distance" or high_speed_service(tags))
+
+
+def fast_patterns(groups, rels, master):
+    """Keep the best mapped track per stopping pattern, independent of train number and direction."""
+    fast = {}
+    for ids in groups.values():
+        rid = max(ids, key=lambda r: len(rels[r][1]))
+        numbers = [int(ref) for r in ids if (ref := rels[r][0].get("ref", "")).isdecimal()]
+        t, ms = rels[rid]
+        tags = {**t, "ref": str(min(numbers)) if numbers else "", "service": "high_speed"}
+        for r in ids:
+            master.pop(r, None)
+            if "interval" in rels[r][0]:
+                tags.setdefault("interval", rels[r][0]["interval"])
+            if r != rid:
+                del rels[r]
+        rels[rid] = tags, ms
+        fast[rid] = len(numbers) / (2 * 17) if numbers else 0.5
+    return fast
+
+
+def country_rates(routes, keys, fast, local, stated_tph):
+    import realnet
+    rates = {}
+    groups = defaultdict(list)
+    labels = {}
+    for r in routes:
+        if r["tags"]["type"] == "route_master":
+            labels[f"m{r['id']}"] = r["tags"]
+        else:
+            groups[keys[r["id"]]].append(r)
+    unused = set(stated_tph)
+    for key, group in groups.items():
+        rid = group[0]["id"]
+        t = group[0]["tags"]
+        label = labels.get(key, t)
+        ref = label["ref"] or label["name"]
+        rate = {"hsr": True, "cars": 12} if rid in fast else {}
+        if ref in stated_tph:
+            if ref not in unused:
+                raise SystemExit(f"{LIST}: ambiguous country rate {ref!r}")
+            unused.remove(ref)
+            rate["tph"] = stated_tph[ref]
+        elif not any(realnet.osm_minutes(r["tags"].get("interval", "")) for r in group):
+            if t.get("realtracks") == "register":
+                n = 1 if t["route"] == "train" else 2
+            elif t["route"] == "train":
+                n = fast.get(rid, 1 if any(r["id"] in local for r in group) else 0.5)
+            else:
+                continue
+            rate["tph"] = [n, n, n / 12]
+        if rate:
+            rates[key] = rate
+    if unused:
+        raise SystemExit(f"{LIST}: unmatched country rates {sorted(unused)}")
+    return rates
+
+
 def cut(pack, rels, stops, ways, xy_of):
     """The pack's route relations as Overpass JSON (what realnet's `osm` adapter reads), and why the
     rest were dropped."""
@@ -593,6 +679,9 @@ def cut(pack, rels, stops, ways, xy_of):
     from shapely import prepared
     from shapely.geometry import Point
     cc = region_of(pack)
+    cfg = entry(pack)
+    country = cfg.get("country")
+    patterns = defaultdict(list)
     boundary = realnet.boundary(pack)
     bnd = prepared.prep(boundary)
     w, s, e, n = boundary.bounds
@@ -635,36 +724,44 @@ def cut(pack, rels, stops, ways, xy_of):
         inside = [q for q in st if in_pack(q[2])]
         if len(inside) < 2:
             continue
-        if t.get("service") in SKIP_SERVICE or t.get("highspeed") == "yes":
+        if refused_service(t, country):
             drop("service tag", t)
             continue
+        fast = high_speed_service(t)
         if t.get("state") in SKIP_STATE or any(t.get(f"{x}:route") for x in ("disused", "proposed")):
             drop("not running", t)
             continue
         wt = [ways[r][0] for r in track_ways(ms, ways) if r in ways]
         if wt and sum(x.get("highspeed") == "yes" for x in wt) > MOSTLY * len(wt):
-            drop("high-speed track", t)
-            continue
-        if wt and sum(x.get("railway") == "preserved" or x.get("usage") == "tourism" for x in wt) > MOSTLY * len(wt):
+            if not country:
+                drop("high-speed track", t)
+                continue
+            fast = True
+        if wt and sum(map(heritage, wt)) > MOSTLY * len(wt):
             drop("heritage track", t)
             continue
         if len(inside) < INSIDE_SHARE * len(st) and len(inside) < INSIDE_ENOUGH:
             drop("mostly outside", t)
             continue
         gap = [math.hypot((a[2][0] - b[2][0]) * k, a[2][1] - b[2][1]) * 111195 for a, b in zip(inside, inside[1:])]
-        if sum(gap) / len(gap) > MAX_SPACING_M:
+        if not country and sum(gap) / len(gap) > MAX_SPACING_M:
             if inside != listed_stops or not any(metres(a, end[2]) <= AIRPORT_M for a in airports for end in (st[0], st[-1])):
                 drop("stops far apart", t)
                 continue
         if t.get("route") == "light_rail" and wt and len(inside) >= HEAVY_STOPS and sum(gap) / len(gap) >= HEAVY_SPACING_M and \
                 sum(x.get("railway") == "rail" or (x.get("usage") in HEAVY_USAGE and x.get("electrified") != "no") for x in wt) > MOSTLY * len(wt):
             heavy.append(rid)
+        if fast:
+            seq = tuple(stops.get(r, ({},))[0].get("name") or str(r) for r, _, _ in st)
+            patterns[min(seq, seq[::-1])].append(rid)
         keep.append(rid)
         if masters.get(rid):
             master[rid] = max(masters[rid])
         routes[route_key(rid)].update(r for r, _, _ in inside)
         for r, _, ll in st:
             nodes[r] = ll
+    high_speed = fast_patterns(patterns, rels, master)
+    keep = [rid for rid in keep if rid in rels]
     as_mapped = stops
     renamed = place_names(stops, routes, k)
     stops = {**stops, **renamed}
@@ -738,7 +835,7 @@ def cut(pack, rels, stops, ways, xy_of):
         # a suburban train with no line of its own (no route master, no ref) is one of many
         # destinations out of a terminal (Russia's elektrichki): every half hour, not the
         # commuter default, which would fill the terminal's tracks many times over
-        if t.get("route") == "train" and not masters.get(rid) and not t.get("ref") and not realnet.osm_minutes(t.get("interval", "")):
+        if not country and t.get("route") == "train" and not masters.get(rid) and not t.get("ref") and not realnet.osm_minutes(t.get("interval", "")):
             tags["interval"] = SUBURBAN_INTERVAL
         mem = [{"type": "node", "ref": r, "role": role} for ty, r, role in ms if ty == "n" and r in nodes and role.startswith(("stop", "platform"))]
         if rid in reordered:
@@ -749,16 +846,27 @@ def cut(pack, rels, stops, ways, xy_of):
         el.append({"type": "node", "id": r, "lon": lon, "lat": lat, "tags": {"name": pick_name(tg, cc)}})
     # T-3935: lines OSM maps only as track, added where the city's entry says `tracks` (realtracks.py)
     import realtracks
-    found, refused = realtracks.lines(cc, rels, stops, ways, xy_of, (w, s, e, n), in_pack, set(nodes))
-    if any(c["id"] == pack and c.get("tracks") for c in listed()):
+    def add_lines(found):
         t_el, t_shapes, t_nodes = realtracks.elements(found, cc)
-        el += t_el
+        el.extend(t_el)
         shapes.update(t_shapes)
         for r, ((lon, lat), nm) in t_nodes.items():
             if r not in nodes:
                 el.append({"type": "node", "id": r, "lon": lon, "lat": lat, "tags": {"name": nm}})
-    track_lines = [{x: L[x] for x in ("line", "name", "route", "from", "to", "stops", "km", "covered", "source", "id")} | {"names": L["names"]} for L in found]
+
+    # City track lines go through route matching. Country gaps depend on the surviving routes.
+    if not country:
+        found, refused = realtracks.lines(cc, rels, stops, ways, xy_of, (w, s, e, n), in_pack, set(nodes))
+        if cfg.get("tracks"):
+            add_lines(found)
     keys = finish_routes(el, shapes, rels, ways, xy_of, in_pack, airports, drop, master, cc)
+    if country:
+        mapped = [r for r in el if r["type"] == "relation" and r["id"] in keys and r["id"] not in high_speed]
+        found, local = realtracks.register_locals(cc, mapped, nodes, ways, stops)
+        refused = []
+        add_lines(found)
+        keys.update({line["id"]: f"r{line['id']}" for line in found})
+    track_lines = [{x: L[x] for x in ("line", "name", "route", "from", "to", "stops", "km", "covered", "source", "id", "names")} for L in found]
     keep = [r for r in keep if r in keys]
     heavy = [r for r in heavy if r in keys]
     kinds = Counter(rels[r][0].get("route") for r in keep)
@@ -771,13 +879,18 @@ def cut(pack, rels, stops, ways, xy_of):
     platform_names = {"worded": endings["worded"], "bare": endings["bare"],
                       "left": sorted({n for n in written.values() if re.search(r"[0-9０-９]\s*[)）]?$", n)})}
     # realnet's osm adapter takes these as its `lines` (a regex on "name | name:en | ref | r<id>")
-    lines = stated_rows(stated(pack), {rid: pick_ref(rels[rid][0]) for rid in keep}, keys.get, heavy)
+    extra = {}
+    if country:
+        extra["rates"] = country_rates([r for r in el if r["type"] == "relation"], keys, high_speed, local, stated(pack))
+        lines = []
+    else:
+        lines = stated_rows(stated(pack), {rid: pick_ref(rels[rid][0]) for rid in keep}, keys.get, heavy)
     if heavy:
         lines.append([relations_re(heavy), {"train_m": realnet.OSM_TRAIN_M["commuter"], "kmh": realnet.OSM_KMH["commuter"]}])
-    return {"elements": el, "shapes": shapes, "lines": lines,
+    return {**extra, "elements": el, "shapes": shapes, "lines": lines,
             "realauto": {"kept": len(keep), "kinds": dict(kinds), "platform_names": platform_names, "heavy_light_rail": len(heavy), "reordered": len(reordered), "stops_added": sum(added.values()), "dropped": dict(why),
                          "dropped_routes": {k: sorted(v) for k, v in gone.items()}, "unnamed_gone": sorted(unnamed_gone),
-                         "track_lines": track_lines, "track_added": len(track_lines) if any(c["id"] == pack and c.get("tracks") for c in listed()) else 0,
+                         "track_lines": track_lines, "track_added": len(track_lines) if country or cfg.get("tracks") else 0,
                          "track_refused": Counter(x["why"] for x in refused), "track_refused_lines": refused,
                          "track_partly_covered": [x for x in refused if x["why"] == "routes run on it" and x["covered"] < 0.9]}}
 
@@ -920,7 +1033,7 @@ def running_side(osm):
 def side(city, osm):
     """The side the city is built on: `left` in its realauto.json entry, else the measured one (None: unknown)."""
     measured, votes = running_side(osm)
-    stated = next((c.get("left") for c in listed() if c["id"] == city), None)
+    stated = entry(city).get("left")
     return {"left": measured if stated is None else stated, "measured": measured, "votes": votes}
 
 
@@ -1362,7 +1475,7 @@ def cmd_extract(ids):
     reg = registry()
     by_cc = defaultdict(list)
     for i in ids:
-        by_cc[region_of(i, reg)].append(i)
+        by_cc[extract_region(i, reg)].append(i)
     os.makedirs(OUT, exist_ok=True)
     for cc, ps in by_cc.items():
         rels, stops, ways = load_region(cc)
@@ -1390,7 +1503,7 @@ def cmd_tracklines(ids):
     by_cc = defaultdict(list)
     for i in ids:
         try:
-            by_cc[region_of(i, reg)].append(i)
+            by_cc[extract_region(i, reg)].append(i)
         except SystemExit as e:
             print(e)
     os.makedirs(OUT, exist_ok=True)

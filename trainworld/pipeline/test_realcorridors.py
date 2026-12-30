@@ -28,6 +28,19 @@ def metro_runs(graph, hops):
     return line_items(hops, cmap, graph)
 
 
+class HighSpeedTests(unittest.TestCase):
+    def test_parallel_main_line_has_its_own_corridor(self):
+        """docs/architecture.md "Real networks"."""
+        from realcorridors import line_class
+        graph = _fake_graph([([(0, 0), (500, y), (1000, 0)], 0, 1, 1, 0) for y in (0, 5)])
+        lines = [{"kind": "commuter", "hsr": fast} for fast in (False, True)]
+        self.assertNotEqual(*map(line_class, lines))
+        hops = [[{"legs": [(i, 0, graph.len[i])]}] for i in range(2)]
+        cmap, _ = map_chains(graph, {"lines": lines}, hops)
+        for i in range(2):
+            self.assertEqual(set(cmap[i][1]), {i})
+
+
 class ClosedCorridorTests(unittest.TestCase):
     def check_lap(self, direction):
         graph = ring(640)

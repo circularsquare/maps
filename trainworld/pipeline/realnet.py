@@ -307,11 +307,15 @@ def secs(t):
 
 
 def boundary(pack="nyc"):
+    import realauto
+    from geom import unite
     from shapely.geometry import shape
+    country = realauto.entry(pack).get("country")
+    if country:
+        return unite([boundary(z) for z, c in realauto.registry().items() if c.get("country") == country])
     g = json.load(open(os.path.join(PACKS, pack + ".boundary.geojson")))
     geoms = [shape(f["geometry"]) for f in g["features"]] if "features" in g else [shape(g)]
     geoms = [x if x.is_valid else x.buffer(0) for x in geoms]  # London's has a self-touching ring
-    from geom import unite
     return unite(geoms).buffer(0.01)  # ~1 km in degrees
 
 
@@ -488,7 +492,11 @@ def load_osm(src, inside):
         if "center" in e:
             return e["center"]["lon"], e["center"]["lat"]
         return None
-    skip = set(src.get("skip_service", ["high_speed", "long_distance", "night", "tourism"]))
+    country = "rates" in d
+    if country:
+        src["rates"] = d["rates"]
+    import realauto
+    skip = set(src.get("skip_service", ()))
     import re
 
     def label(r):
@@ -506,7 +514,7 @@ def load_osm(src, inside):
     for r in rels:
         t = r["tags"]
         kind = OSM_KIND.get(t.get("route"))
-        if not kind or t.get("service") in skip or t.get("highspeed") == "yes":
+        if not kind or realauto.refused_service(t, country) or t.get("service") in skip:
             continue
         # relations not tagged as high speed or long distance that are (`skip_name`, a regex)
         if src.get("skip_name") and re.search(src["skip_name"], label(r)):
@@ -857,7 +865,7 @@ def cmd_net(city=None):
     if isinstance(bb, list):
         bnd = prepared.prep(unite([boundary(p).buffer(cfg.get("boundary_km", 0) / 111.0) for p in bb]))
     else:
-        bnd = prepared.prep(boundary(cfg["pack"])) if bb else None
+        bnd = prepared.prep(boundary(cfg.get("area", cfg["pack"]))) if bb else None
 
     def inside(lon, lat):
         return bnd is None or bnd.contains(Point(lon, lat))
@@ -877,7 +885,13 @@ def cmd_net(city=None):
                 no_merge.add(k)
         xy = {k: (v["x"], v["y"]) for k, v in stations.items()}
         ls = build_lines(src, trips, xy, cxy)
+        patterns = Counter(l["route"] for l in ls)
         for l in ls:
+            rate = src.get("rates", {}).get(l["route"])
+            if rate:
+                l.update(rate)
+                if "tph" in rate:
+                    l["tph"] = [v / patterns[l["route"]] for v in rate["tph"]]
             l["name"] = rn.get(l["route"], l["route"])
             # T-1625: the n02 adapter's own services, in whole trains per level
             p = src.get("plan", {}).get(l["route"])
@@ -1537,12 +1551,13 @@ def cmd_gamesave():
 SHIPPED = ["nyc", "lon", "par", "tyo", "seo", "tor", "sdj"]
 
 
-def auto_city(pack, region):
+def auto_city(city, region):
     """T-3225: a city built with no hand work (pipeline/realauto.py): one `osm` source, the extract
     `realauto.py extract` cut to the pack; every file in OUT."""
-    return {"pack": pack, "region": region, "out": os.path.join(OUT, f"{pack}_real.json"),
-            "what": f"{pack}'s rail network from noritetsu's OSM extract, default frequencies (T-3225, automatic)",
-            "sources": [{"name": "osm", "adapter": "osm", "file": os.path.join(OUT, f"osm_{pack}.json"), "min_share": 0.05, "min_trips": 4,
+    import realauto
+    return {"pack": realauto.entry(city).get("start", city), "area": city, "region": region, "out": os.path.join(OUT, f"{city}_real.json"),
+            "what": f"{city}'s rail network from noritetsu's OSM extract, default frequencies (T-3225, automatic)",
+            "sources": [{"name": "osm", "adapter": "osm", "file": os.path.join(OUT, f"osm_{city}.json"), "min_share": 0.05, "min_trips": 4,
                          "split_tph": True, "near_m": NEAR_M}]}
 
 
@@ -1555,7 +1570,7 @@ def _register_auto():
     for c in ids:
         if c in CITIES:
             continue
-        cc = reg[c]["country"].lower()
+        cc = realauto.region_of(c, reg)
         CITIES[c] = auto_city(c, cc)
         REGION[c] = cc
     SHIPPED.extend(c["id"] for c in realauto.listed() if c.get("ship") and c["id"] not in SHIPPED)
@@ -1647,7 +1662,8 @@ def cmd_fetch_osm():
     with their stops, platforms (as centres), route masters and stop areas -> data/raw/t509/osm_<pack>.json."""
     import overpass
     city = sys.argv[2]
-    pack = CITIES[city]["pack"] if city in CITIES else city
+    cfg = CITIES.get(city, {})
+    pack = cfg.get("area", cfg.get("pack", city))
     w, s, e, n = boundary(pack).bounds
     q = f"""[out:json][timeout:300];
 rel["type"="route"]["route"~"^(train|subway|light_rail|tram|monorail)$"]({s},{w},{n},{e})->.r;

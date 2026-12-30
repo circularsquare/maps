@@ -1134,6 +1134,26 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   trips. Count matches in both directions and use the smaller count, subtracting it once from the
   combined length. Routes of one kind and name (even reversed) with matching ends join when each
   covers at least 80% of the other's stops on their longest patterns.
+  A country entry in `realauto.json` uses its own id for every file, its `start` zone for
+  coordinates and the union of all its country's zones for the boundary. Taiwan (`tw`, Taipei frame)
+  is a build target only. Country builds keep long-distance and high-speed services, high-speed track
+  and wide stop spacing. Night, tourist and preserved services stay out.
+  High-speed trains have separate corridors, 12 cars and one line per stopping pattern either way,
+  named for the lowest number. Count numbered relations divided by two directions and 17 hours,
+  or half a train an hour without numbers.
+  For local coverage take noritetsu's register lines (neither service nor OSM entries), excluding
+  lines with over half their mapped track high-speed, preserved or tourist. Match stops to the nearest
+  station of the same mode on each line within 500 m. Ignore unmatched calls between matched ones
+  only where a path on that register line connects them. Count all stations on the path, including
+  those the train skips. A route calling at 80% or more of the stations
+  along its stretch serves all those hops, including on other lines with the same stations. An express
+  below that share covers none of them. Each continuous gap gets an all-stops line named for the
+  register line, sharing the stations where local service takes over.
+  Stated rates (ref or name) and mapped intervals take precedence. Otherwise mapped main-line
+  locals get one train an hour, other ordinary trains half, and other modes keep city defaults.
+  Added locals get one on rail and narrow gauge, two on subway, light rail, monorail and tram.
+  These country rates apply at high and medium demand, a twelfth at low, shared across patterns.
+  Hsinchu - Keelung has stated rates of 5, 4 and 0.5. [T-8215]
   Leave out unopened services, museum, zoo and national park operators, and routes missing all their
   listed track. A train with at most three stops inside on each run is left out above 150 km of
   mapped track on any run or with under half its listed ways present, counting each way once.
