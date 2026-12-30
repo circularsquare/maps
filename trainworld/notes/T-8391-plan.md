@@ -14,7 +14,7 @@ Three more reads look at the same moment and expect **nothing** drawn, so they p
 ## Change (checks/t4170-one-path.mjs)
 - One helper beside `T.ahead`: `T.undoAtClick()` sends the undo, awaits 50 resolved promises (`for (…) await null`: no message or frame can come between), then returns the entries' count, the parts drawn, the hidden parts, `undoMiss` and the undo's promise.
 - Use it at all five places (lines 203, 300, 351, 366, 437). The parts are added up in one place instead of five.
-- The two "nothing drawn" cases also ask that the undo was handled by then: `undoMiss` is "the draw anchor moved" at line 300, and not "" at line 437. Expected results otherwise stay as they are.
+- All five also ask that the undo was handled by then: the entries' count is above 0 (from the plan's check: `undoMiss` alone can be left over from the round before at line 300). Line 300 also asks for "the draw anchor moved", line 437 for a reason other than "". The sum of parts includes `edges.size`, which only line 437 counts today. Expected results otherwise stay as they are.
 - No animation frame, no timeout: the worker's answer could come first and take the drawing away.
 
 Not chosen: sending the undo at once in the game when nothing waits. It would add a second path through `edit()` for the check alone.
@@ -26,6 +26,11 @@ Beside it, for docs: docs/architecture.md says an undo is not drawn ahead after 
 
 ## Done when
 The check passes on master with this change.
+
+## After the check (this wins over the steps)
+From `T-8391-check.md` (pass with fixes):
+- `undoMiss` can be left over from the loop's first turn (line 300): also assert that the entries' count `T.undoAtClick()` returns is above 0, at both places.
+- `T.undoAtClick()`'s `drawn` sum includes `m.edges.size`, as the lines it replaces do.
 
 ## Production files
 - `trainworld/checks/t4170-one-path.mjs`
