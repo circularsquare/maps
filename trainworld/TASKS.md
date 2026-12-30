@@ -446,6 +446,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8412 [P4] {L:cleanup} {waits:cleared, in the next app round} Fare rows, tool notes and the schematic's rivers without copies
   - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 6 to 8): three copies of one fare row, two copies of a check and five of a heading in the tool notes, and two sums in the schematic that it already has.
   - Goal: About 75 lines fewer, and the Money tab, the tool notes and the schematic look the same
+- T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open
+  - Context: Seen 12-30 by the landing agent and the track lead: trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save (161 lines) needs 393 s in the script, the same without T-7911's landing 6, while other big saves need far less. First step: one run with the time of each step on opening, and whether a second opening after saving is quick.
+  - Goal: The save opens in a time like other saves of its size, or we know which step costs it and why
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -455,7 +458,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
+- T-2375 [P4] {L:cleanup} {waits:stack104 on master (main.ts, style-main.css), planned} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
