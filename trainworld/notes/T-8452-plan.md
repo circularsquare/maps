@@ -51,7 +51,7 @@ expected results change with the rule (approved). In Rust none: step 2 is its ow
 - `trainworld/sim/src/track/wasm/plats_tests.rs`
 - `trainworld/sim/src/track/wasm/oneway_tests.rs`
 - `trainworld/sim/src/track/wasm/scope_tests.rs`
-- `trainworld/sim/src/track/wasm/save_size_tests.rs`
+- `trainworld/sim/src/track/wasm/tests/save_size_tests.rs`
 - `trainworld/docs/track-rules.md`
 - `trainworld/docs/test-scenes.md`
 - `trainworld/tools/master_tests.py`
