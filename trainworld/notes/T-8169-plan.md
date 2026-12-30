@@ -10,6 +10,8 @@
 
 Read on master (15dda7a96, landings 3 to 5 of T-7911 in) on 12-29; nothing was run. **Worth doing.** Two landings.
 
+**Checked twice, 12-29 (`T-8169-check.md`, `T-8169-check-2.md`): pass with fixes, all read in the code by the track lead and worked in below.** Not checked again after that.
+
 **Design and landing 4 disagree on one thing: stops partway along a normal line.** Anita's yes (a-2026-12-28-40, point 1) was to platforms at every station the line stops at. On 12-29 the track
 lead wrote into the design that a normal line has circles only where it turns back, and landing 4 built that; no ask on it is in the log. The reason: one click on a lit circle would leave a stop served one way.
 The count behind it (1 line in 690) is of picks made while the button was hidden, so it doesn't show that players don't want it. **This plan follows her yes and removes the reason (step 3).** If the lead keeps his call, steps 3
@@ -27,19 +29,21 @@ Done by landings 4 and 5: the button, its setting and A are gone; platforms wher
 - **Exact stops** stays, with its circles everywhere; only its turn back signs change (list below).
 - **Waypoints:** no change. A waypoint sits on a track and has no platform to pick. While one or a row's stop is being added, a normal line shows markers, as now.
 ## Landing 1, the map: about 75 min, Astra
-1. `line_platform_users`: drop `!d.exact`. For a normal line, look only at the stations it stops at (`line_plats`) and the lines over their pieces: `rail_lines_at_both_ways` takes a list of stations (its one caller,
+1. `line_platform_users`: drop `!d.exact`. For a normal line, look only at the stations it stops at (from its runs, `runs_places(net.line_runs(line))`, turning ends included; not `line_plats`, which leaves out every side with one platform and so each end of a plain double track) and the lines over their pieces: `rail_lines_at_both_ways` takes a list of stations (its one caller,
    `place_users`, passes one). Check the station before working out a platform. Exact lines still ask for every station. Also count each other line's `lit` list at its ends, as `place_users` does: today only the platform its route takes counts.
 2. `stopMarkers.ts`: `askPlats` always asks for users. One helper gives a circle's users to the drawing and to `circleWords` (now worked out twice). At a turn back sign it joins both directions, as trains there use the platform
    both ways: no arrow after the symbols, no graying, no "Used in the opposite direction". Other circles follow Exact stops' rules.
-3. `buttonsFor`, normal line, no sign at the station: if the line stops there and a side with a lit platform has another one, return the circles of the sides it stops on; else null. `hit` returns such a lit circle as its station
-   (`side: null`), except one standing in for another station. Hover, ghost, click and tap then all take the marker's path, with no new edit. All the station's circles light up on hover.
+3. `buttonsFor`, normal line, no sign at the station: if the line stops there and a side with a lit platform has another one, return the circles of the sides it stops on; else null. "Stops there" goes by the marker's `tier`, so the circles go at once when a click takes the stop off (`guessClick`).
+   These circles show only from `PLAT_BUTTON_ZOOM`: `platsFit` lets two or fewer show at any zoom, which would give a stop served one way its circles when zoomed out. Turn back signs keep today's limit. `hit` returns such a lit circle as its station
+   (`side: null`), except one standing in for another station. Hover, ghost, click and tap then all take the marker's path, with no new edit. All the station's circles light up on hover: `nextSt` is taken from `nextPlat` today, which is null where `side` is, so it must also hold for `this.platStations.has(h.id)`.
+   The symbols' `hintKey` gets whether the arrow shows, or a circle that becomes a turn back sign keeps the old drawing.
 4. The hint (strings below).
 **Work per edit:** the edits don't change. With Edit stops open, one read after each edit walks the routes of lines sharing a station with this one, once each; an exact line's read walks every line today. `line_platforms`, asked at the
 same moment, already goes over every station. Panning, zooming and hovering ask nothing new.
 ## Landing 2, the station panel: about 60 min, Astra
 Today a station joined to others shows the picture only if all of them share one (`twins`); else a click on its row opens it alone, with the picture. So this gains less: do it second.
-- `ComplexStations`: under each name its `PlatformPicture`, once for stations sharing one (`pic.stations`). The `twins` heading and picture above the list go.
-- `stationPicture.ts` holds one open picture. It becomes a map by station. An edit's own answer still brings one, for the picture the pointer was last in; the others are read again after the edit, so no edit gets slower. The picture lists running lines only, the map symbols also lines not running yet: leave it.
+- `ComplexStations`: under each name its `PlatformPicture`, once for stations sharing one (`pic.stations`). The `twins` heading and picture above the list go. The picture stops its clicks from reaching the row, which opens the station (as the Terminal button there does). Ports and busways get no picture.
+- `stationPicture.ts` holds one open picture. It becomes a map by station. `clockClient.ts` asks `pictureRequest()` without a station and drops an answer for any other: a query asks `pictureRequest(q.node)`; `edit` keeps the call without one. An edit's own answer still brings one, for the picture the pointer was last in; the others are read again after the edit, so no edit gets slower. The picture lists running lines only, the map symbols also lines not running yet: leave it.
 ## Strings
 | Key | Old | New |
 |---|---|---|
@@ -50,8 +54,8 @@ Both new texts were in ask a-40. All others stay, "Platforms" and `stopMarkers.*
 **Seen by a player, not in the design (for the lead):** (a) a lit circle partway takes the whole stop off; a-40 said one direction, two clicks. Its hover says "Click to remove the stop" and drops the track name. (b) Stops with nothing to
 choose keep the marker. (c) Exact stops' turn back signs lose the arrow, graying and opposite note. (d) Partway circles on normal lines get that graying and note.
 ## Proof, docs, order
-- Must stay the same: an exact line's answer, apart from added `lit` platforms (`exact_tests.rs` `assert_a_circle_lists_only_where_its_trains_stop`; extend it to ask before `set_line_exact(other)` too, no new test); `plats_tests.rs`; zoom limits (`stopCircleLayout.test.ts`).
-- Landing 1: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test exact_tests` and `... test plats_tests` (no route changes, so no full run), `npm run check --prefix trainworld/app`, `node trainworld/checks/i18n.mjs`, one game run (`checks/play.mjs`): move a stop partway, then click it off. Landing 2: the check and one screenshot.
+- Must stay the same: an exact line's answer, apart from added `lit` platforms (`exact_tests.rs` `assert_a_circle_lists_only_where_its_trains_stop`; extend it to ask before `set_line_exact(other)` too, no new test. There `other` stops only at `st_b` and `st_c`, so ask about those: at `st_a` a normal line rightly gets nothing); `plats_tests.rs`; zoom limits (`stopCircleLayout.test.ts`).
+- Landing 1: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test exact_tests` and `... test plats_tests` (no route changes, so no full run), `npm run check --prefix trainworld/app`, `node trainworld/checks/i18n.mjs`, then `agent_cargo.py wasm` and one game run (`checks/play.mjs`) on `four_track()` from `docs/test-scenes.md`: move a stop partway, click it off, and look at a plain double track's end for the other line's symbols. If the scene doesn't show it in 2 runs, stop and say which shape is needed. Landing 2: the check and one screenshot.
 - Docs: `ui-building.md` (Platforms at a line's end; the Exact stops symbols), `track-and-service.md` (T-5140), `ui-inspectors.md` (the picture), the partway line in the design. No track rule changes. Lines: about +40 and +35; `stopMarkers.ts` is at 1,666 of 2,000.
 - Changelog, area track: "while editing stops, platforms show which other lines use them", "zoom in while editing stops to pick a stop's platform"; landing 2: "joined stations show each station's platforms".
 - Landing 1 waits for T-7911 landing 6 (it changes `platforms.rs` too, and makes trains use every lit platform). Landing 2 waits for nothing.
@@ -62,7 +66,9 @@ choose keep the marker. (c) Exact stops' turn back signs lose the arrow, graying
 - `trainworld/sim/src/track/passing.rs#rail_lines_at_both_ways`
 - `trainworld/sim/src/track/platgoal.rs#place_users`
 - `trainworld/app/src/map/stopMarkers.ts#StopMarkers`
+- `trainworld/app/src/map/stopCircleLayout.ts#platsFit`
 - `trainworld/app/src/i18n/messages/en.json#toolNotes.lineHint`
 - `trainworld/app/src/ui/inspector/StationInspector.tsx#ComplexStations`
 - `trainworld/app/src/ui/inspector/PlatformPicture.tsx#usePicture`
 - `trainworld/app/src/game/stationPicture.ts#useStationPicture`
+- `trainworld/app/src/workers/clockClient.ts` (`pictureRequest` in the query)
