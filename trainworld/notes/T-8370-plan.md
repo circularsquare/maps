@@ -1,5 +1,14 @@
 # T-8370: a train backing out of a platform runs straight over crossovers (track lead, 2026-12-29)
 
+## Track lead's calls, 2026-12-29, on f1114a917
+
+1. **A southern platform alone may get one nearer crossover** in the test scene: one is enough, and all seven together lay only -5 > -79. On Anita's own save each southern platform alone gets -5 > -79, and the other two then add nothing, also with Stop editing after each click.
+   What the scene doesn't ask: southern platforms added one at a time with Stop editing after each. A nearer crossover for the first could mean one more for each of the others. That goes into T-8379's count, no reason to hold this.
+2. **Crossovers past 450 m: the limit stays, no task.** 14 of 2,436 is fewer than before, and past 450 m a turn is far outside the station.
+3. **Before it lands: her save, not only the scene.** On the branch's first version (852382f64, the build in t8370c) a northern platform clicked alone on her cleaned station plans crossovers it doesn't need: platform 0 five, platforms 1 to 3 one each (`-79 > -5`), none on the line's way. Landing 6 plans none there.
+   That is what she complained about. The scene's test passes on f1114a917, so it may be mended since, but no build of that version is here. Run `WASM=<tree>/trainworld/app/src/wasm/track node artifacts/trainworld/scratch/track-lead/term1229/c3.mjs`.
+   It must say `planned -` for "alone 0" to "alone 3", and only `-5>-79` for the rest.
+
 Cause 2 of `T-7911-terminal-diagnosis.md`, read that first. Builder: Opus (cloud builder A), Opus review. Checked 2026-12-29 (`T-8370-check.md`, pass with fixes, all worked in). Base: master after T-7911 landing 6.
 
 **The rule that should hold: laying or building a crossover never takes a way away from a train that turns back within 450 m.** Today a turning train may run against
