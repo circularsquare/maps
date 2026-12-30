@@ -2,25 +2,17 @@ use super::net::Network;
 
 /// A hand link bounds the walk even when it cannot start a turn. Storing an Auto pair
 /// must only block the walk where it could chain two wrong-way stubs.
-pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, target: (u32, usize, usize)) -> bool {
-    turn_step_clear_with(net, e, w, slot, target, false)
+pub(super) fn turn_step_clear(net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize)) -> bool {
+    single_links(net, net.end_node(e, w), [(e << 1 | w, slot), (o << 1 | which as u32, s)]).next().is_none()
 }
 
-/// `skip_planned`: single track not built yet stops no turn on a built piece.
-pub(super) fn turn_step_clear_with(
-    net: &Network, e: u32, w: u32, slot: usize, (o, which, s): (u32, usize, usize), skip_planned: bool,
-) -> bool {
-    let skip = |single: u32| skip_planned && single != o && !net.edge_built[single as usize] && net.edge_built[e as usize];
-    single_links(net, net.end_node(e, w), [(e << 1 | w, slot), (o << 1 | which as u32, s)], skip).is_none()
-}
-
-/// The first single track ending at node `n`, bar what `skip` names, that links to either of `ours`: the ends there, as
-/// (`edge << 1 | end`, slot), of the track a walk comes in on and of the one it goes on along.
-pub(super) fn single_links(net: &Network, n: u32, ours: [(u32, usize); 2], skip: impl Fn(u32) -> bool) -> Option<u32> {
+/// The single tracks ending at node `n` that link to either of `ours`: the ends there, as (`edge << 1 | end`, slot), of
+/// the track a walk comes in on and of the one it goes on along.
+pub(super) fn single_links(net: &Network, n: u32, ours: [(u32, usize); 2]) -> impl Iterator<Item = u32> + '_ {
     let [e, o] = ours.map(|(c, _)| c >> 1);
-    net.node_ports[n as usize].ends().iter().map(|&c| (c, c >> 1)).find(|&(c, single)| {
+    net.node_ports[n as usize].ends().iter().map(|&c| (c, c >> 1)).filter(move |&(c, single)| {
         let mut slots = net.line_slots(single, false);
-        single != e && !skip(single) && slots.len() == 1 && slots.any(|i| {
+        single != e && slots.len() == 1 && slots.any(|i| {
             let w = c & 1;
             let links = if net.edge_recs[single as usize].recs()[i].join[w as usize].is_link() {
                 net.linked_ends(c, i)

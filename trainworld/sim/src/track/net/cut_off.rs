@@ -1,8 +1,33 @@
-//! Whether a train that stops at a station can come round to it again by way of a line's stops, asked before any route is
-//! priced.
+//! Whether trains can come round at all: a line's whole trip, and from one station back to it by way of the line's stops.
+//! Asked without pricing a route.
 
 use super::*;
 use crate::track::runs::{stand_at, RunStop, Stand};
+
+/// A train arriving on `p`: whether a shunt was just run to it, whether it stands at the stop there, and how its run stands.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(super) struct At {
+    pub p: PathEntry,
+    pub from_shunt: bool,
+    pub stands: bool,
+    pub way: Way,
+}
+
+impl At {
+    pub fn on(p: PathEntry, way: Way) -> At {
+        At { p, from_shunt: false, stands: false, way }
+    }
+
+    /// Standing at a stop, arrived on `p`: its run starts anew.
+    pub fn stops(p: PathEntry) -> At {
+        At { stands: true, ..At::on(p, Way::Own) }
+    }
+
+    /// Setting out on `p` after a turn.
+    pub fn turned(net: &Network, p: PathEntry) -> At {
+        At::on(p, net.way_turned(p))
+    }
+}
 
 /// How much further from its goal a train counts in `comes_round` when it is time to work out new crossovers there, m.
 /// They take far longer than steps on existing track, and most stops need none; any distance gives the same answer.
@@ -35,6 +60,96 @@ struct Asked<'b> {
 }
 
 impl<'a> Pass<'a> {
+    /// The steps of a train on its way to the stop of layer `k`, with every turn a run's end could lend.
+    pub(super) fn hop_steps(&self, parts: &mut Successors, at: At, k: usize, with: Option<(bool, &Candidates)>) -> Vec<At> {
+        let locked = self.circle && (k <= self.first_stop || k >= self.last_stretch);
+        let At { p, stands, .. } = at;
+        let turns = stands || (!locked && (self.net.turn_end(self.net.path_nodes(p).1) || (self.lends[k] != 0 && self.net.turn_point(p))));
+        let shunt = (!stands && !locked).then_some((self.run(k), 0.0));
+        self.next(parts, at, turns.then_some(0.0), with, shunt).iter().map(Onward::at).collect()
+    }
+
+    /// Proof that no round trip closes: the first layer trains can't be brought to in a way they can go on from, or None
+    /// where there may be a way. Works back from the end of the trip, asking which arrivals at each stop can reach an
+    /// arrival at the next that can itself go on. Costs, waypoints and the track the trip began on are left out, and every
+    /// turn a run's end could lend is allowed, so it can only err towards "may be".
+    pub(super) fn broken_hop(&self, with: Option<&Candidates>) -> Option<usize> {
+        let net = self.net;
+        let stops = self.stop_layers();
+        let last = stops.len() - 1;
+        let mut good: Option<HashSet<PathEntry>> = None;
+        // (the trip closes on its first stop, so the hop into its last layer is looked at again knowing what leads on)
+        for i in (0..=last).rev().chain([last]) {
+            let (k, j) = (stops[i], stops[(i + last) % (last + 1)]);
+            let (layer, from_layer) = (self.layers[k], self.layers[j]);
+            let (Layer::Stop { stand: to, .. }, Layer::Stop { stand, .. }) = (layer, from_layer) else { unreachable!() };
+            let ends = end_turns((i > 0).then_some(j), self.k0, self.circle, self.lends[k]);
+            let far = |p: PathEntry| distance_to(net, net.path_nodes(p).1, [to.node, to.serves]).to_bits();
+            let mut nodes = vec![stand.node, stand.serves];
+            nodes.dedup();
+            let (stopping, passing): (Vec<_>, Vec<_>) =
+                nodes.into_iter().flat_map(|n| self.into_node(n)).partition(|&a| self.stops(a, from_layer).is_some());
+            // What was found to lead on, and what not, holds for every arrival at this stop.
+            let (mut leads, mut dead): (HashSet<At>, HashSet<At>) = Default::default();
+            let mut on = HashSet::new();
+            for &a in &stopping {
+                let mut from: HashMap<At, Option<At>> = HashMap::from([(At::stops(a), None)]);
+                let mut open = BinaryHeap::from([std::cmp::Reverse((far(a), At::stops(a)))]);
+                let mut hit = None;
+                while let Some(std::cmp::Reverse((_, at))) = open.pop() {
+                    let At { p, stands, .. } = at;
+                    if leads.contains(&at) {
+                        hit = Some(at);
+                        break;
+                    }
+                    if dead.contains(&at) {
+                        continue;
+                    }
+                    if !stands && at.way != Way::Owes && self.stops(p, layer).is_some() && good.as_ref().is_none_or(|g| g.contains(&p)) {
+                        hit = Some(at);
+                        break;
+                    }
+                    let turn_with = with.filter(|o| stands || ends || !o.not_partway).map(|o| (true, o));
+                    let mut successors = self.successors.borrow_mut();
+                    let parts = successors.entry(p).or_default();
+                    let mut next = self.hop_steps(parts, at, k, turn_with);
+                    if let Some(off) = with {
+                        next.extend(self.over_cands(parts, at, off));
+                        if !stands && !self.circle && at.way.single().is_some() && !self.into_cands(parts, p, k, off).is_empty() {
+                            hit = Some(at);
+                            break;
+                        }
+                    }
+                    drop(successors);
+                    for to in next {
+                        if let std::collections::hash_map::Entry::Vacant(e) = from.entry(to) {
+                            e.insert(Some(at));
+                            open.push(std::cmp::Reverse((far(to.p), to)));
+                        }
+                    }
+                }
+                if hit.is_some() {
+                    on.insert(a);
+                    leads.extend(std::iter::successors(hit, |at| from[at]));
+                } else {
+                    dead.extend(from.into_keys());
+                }
+            }
+            if on.is_empty() {
+                // (a train that crossed in behind the platform leaves without having arrived on a track that stops)
+                let crosses_in = with.filter(|_| !self.circle).is_some_and(|off| passing.iter().any(|&a| {
+                    let mut successors = self.successors.borrow_mut();
+                    !self.into_cands(successors.entry(a).or_default(), a, j, off).is_empty()
+                }));
+                if !crosses_in {
+                    return Some(if stopping.is_empty() { j } else { k });
+                }
+            }
+            good = (!on.is_empty()).then_some(on);
+        }
+        None
+    }
+
     /// The steps trains may take under `c`, with no trip to search. Its shunts reverse `shunt_m` in.
     pub(super) fn bare(net: &'a Network, c: &'a CycleRuns<'a>, shunt_m: f64) -> Pass<'a> {
         Pass {
@@ -70,13 +185,14 @@ impl<'a> Pass<'a> {
     }
 
     /// The entries a train on `p` carries on along over a crossover of `off`, on its piece or ending at the node ahead.
-    pub(super) fn over_cands(&self, parts: &mut Successors, p: PathEntry, off: &Candidates) -> Vec<PathEntry> {
+    pub(super) fn over_cands(&self, parts: &mut Successors, At { p, way, .. }: At, off: &Candidates) -> Vec<At> {
         if !off.mid.allows(path_edge(p)) || self.net.track_of(p).is_none() {
             return vec![];
         }
-        let mut out: Vec<PathEntry> = self.cands(parts, p, false, off).map(|x| x.q).collect();
+        let over = |q| Some(At::on(q, self.way_over(way, p, Leaves::Short, q)?));
+        let mut out: Vec<At> = self.cands(parts, p, false, off).filter_map(|x| over(x.q)).collect();
         if matches!(off.mid, MidPieces::Anywhere) {
-            out.extend(self.join_cands(parts, p, off).map(|x| x.0));
+            out.extend(self.join_cands(parts, p, off).filter_map(|x| over(x.0)));
         }
         out
     }
@@ -106,9 +222,9 @@ impl<'a> Pass<'a> {
             }
             false
         };
-        let nearest = |stops: &mut Vec<Round>| stops.sort_by_key(|&((p, ..), been)| (self.away(trip, p, been).to_bits(), p));
+        let nearest = |stops: &mut Vec<Round>| stops.sort_by_key(|&(At { p, .. }, been)| (self.away(trip, p, been).to_bits(), p));
         let into: Vec<PathEntry> = trip.here.iter().flat_map(|s| self.into_node(s.node)).collect();
-        let mut standing: Vec<Round> = into.iter().filter(|&&p| self.stands_at(trip.here, p)).map(|&p| ((p, false, true), self.stands_at(trip.there, p))).collect();
+        let mut standing: Vec<Round> = into.iter().filter(|&&p| self.stands_at(trip.here, p)).map(|&p| (At::stops(p), self.stands_at(trip.there, p))).collect();
         nearest(&mut standing);
         if standing.into_iter().any(&mut round_from) {
             return true;
@@ -126,13 +242,13 @@ impl<'a> Pass<'a> {
 
     /// The stops here a train on `p` makes by crossing in behind their platform, each as the entry it leaves on, which it
     /// hasn't arrived on; and the entries it leaves on from such stops of `there`.
-    fn crossed_in(&self, parts: &mut Successors, trip: &Asked, p: PathEntry, off: &Candidates) -> (Vec<Round>, Vec<PathEntry>) {
+    fn crossed_in(&self, parts: &mut Successors, trip: &Asked, p: PathEntry, off: &Candidates) -> (Vec<Round>, Vec<At>) {
         let n = self.net.path_nodes(p).1;
-        let mut leaves = |stops: &[Stand]| -> Vec<PathEntry> {
-            stops.iter().filter(|s| s.node == n).flat_map(|s| self.crossing_in(parts, p, s, off)).map(|x| x.0).collect()
+        let mut leaves = |stops: &[Stand]| -> Vec<At> {
+            stops.iter().filter(|s| s.node == n).flat_map(|s| self.crossing_in(parts, p, s, off)).map(|x| At::turned(self.net, x.0)).collect()
         };
         let (here, there) = (leaves(trip.here), leaves(trip.there));
-        (here.into_iter().map(|q| ((q, false, false), there.contains(&q))).collect(), there)
+        (here.into_iter().map(|at| (at, there.contains(&at))).collect(), there)
     }
 
     /// Metres in a straight line from where `p` arrives to the nearest stop the train is after.
@@ -145,7 +261,7 @@ impl<'a> Pass<'a> {
     fn walk_from(&self, trip: &Asked, start: Round, dead: &HashSet<Round>) -> Walk {
         let mut walk = Walk { start, open: BinaryHeap::new(), seen: HashSet::new(), ends: vec![] };
         let (at, been) = start;
-        if at.2 {
+        if at.stands {
             self.look_at(trip, &mut walk, dead, start);
         } else {
             self.arrive(trip, &mut walk, dead, at, been);
@@ -156,31 +272,37 @@ impl<'a> Pass<'a> {
     fn look_at(&self, trip: &Asked, walk: &mut Walk, dead: &HashSet<Round>, round: Round) {
         if !holds(&walk.seen, round) && !holds(dead, round) {
             walk.seen.insert(round);
-            walk.open.push(std::cmp::Reverse((self.away(trip, round.0 .0, round.1).to_bits(), false, round)));
+            walk.open.push(std::cmp::Reverse((self.away(trip, round.0.p, round.1).to_bits(), false, round)));
         }
     }
 
-    /// The train may stop where it arrives, here or there, or run on past.
-    fn arrive(&self, trip: &Asked, walk: &mut Walk, dead: &HashSet<Round>, (p, from_shunt, _): At, been: bool) {
-        let stand = (p, from_shunt, true);
-        let there = self.stands_at(trip.there, p);
+    /// The train may stop where it arrives, here or there, unless it owes a crossover, or run on past.
+    fn arrive(&self, trip: &Asked, walk: &mut Walk, dead: &HashSet<Round>, at: At, been: bool) {
+        let (p, stand) = (at.p, At { stands: true, way: Way::Own, ..at });
+        let may = at.way != Way::Owes;
+        let there = may && self.stands_at(trip.there, p);
         if there {
             self.look_at(trip, walk, dead, (stand, true));
         }
-        if self.stands_at(trip.here, p) {
+        if may && self.stands_at(trip.here, p) {
             if been || there {
                 walk.ends.push((stand, there));
             } else {
                 self.look_at(trip, walk, dead, (stand, false));
             }
         }
-        self.look_at(trip, walk, dead, ((p, from_shunt, false), been));
+        self.look_at(trip, walk, dead, (At { stands: false, ..at }, been));
+        // (the run starts anew at any stop of the line, on a track with no platform too)
+        if may && [trip.here, trip.there].iter().any(|x| x.iter().any(|s| s.node == self.net.path_nodes(p).1)) {
+            self.look_at(trip, walk, dead, (At { stands: false, way: Way::Own, ..at }, been));
+        }
     }
 
     /// Takes the nearest train of `walk` one step on; false where none is left.
     fn look_on(&self, trip: &Asked, walk: &mut Walk, dead: &HashSet<Round>) -> bool {
         let Some(std::cmp::Reverse((away, over, round))) = walk.open.pop() else { return false };
-        let ((p, from_shunt, stands), been) = round;
+        let (at, been) = round;
+        let At { p, stands, .. } = at;
         if holds(dead, round) || (!been && walk.seen.contains(&(round.0, true))) {
             return true;
         }
@@ -191,17 +313,16 @@ impl<'a> Pass<'a> {
         let turns = stands || self.net.turn_end(self.net.path_nodes(p).1) || (trip.lends && self.net.turn_point(p));
         let mut successors = self.successors.borrow_mut();
         let parts = successors.entry(p).or_default();
-        for x in self.next(parts, p, turns.then_some(0.0), with.map(|off| (true, off)), (!stands).then_some((0, 0.0)), from_shunt) {
-            let shunt = matches!(x.leaves, Leaves::Beyond(..)) && x.cand.is_none();
-            self.arrive(trip, walk, dead, (x.q, shunt, false), been);
+        for x in self.next(parts, at, turns.then_some(0.0), with.map(|off| (true, off)), (!stands).then_some((0, 0.0))) {
+            self.arrive(trip, walk, dead, x.at(), been);
         }
         if let Some(off) = with.filter(|_| !stands) {
-            for q in self.over_cands(parts, p, off) {
-                self.arrive(trip, walk, dead, (q, false, false), been);
+            for to in self.over_cands(parts, at, off) {
+                self.arrive(trip, walk, dead, to, been);
             }
-            let (here, there) = self.crossed_in(parts, trip, p, off);
-            for q in there {
-                self.arrive(trip, walk, dead, (q, false, false), true);
+            let (here, there) = if at.way.single().is_some() { self.crossed_in(parts, trip, p, off) } else { Default::default() };
+            for to in there {
+                self.arrive(trip, walk, dead, to, true);
             }
             for stop in here {
                 if been || stop.1 {

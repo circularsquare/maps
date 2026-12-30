@@ -738,11 +738,11 @@ impl Network {
     }
 
     /// Whether a train runs `path` on the track as it is: each entry a live non-busway track of its piece running its
-    /// way (and the part it names there), each step on one it may take (`steps_on_at`).
-    pub fn path_runs(&self, path: &[PathEntry]) -> bool {
+    /// way (and the part it names there), each step on one it may take (`steps_on_at`). `stops`: the ones its line makes.
+    pub fn path_runs(&self, path: &[PathEntry], stops: &[Vec<u32>; 2]) -> bool {
         path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some() && !self.edge_busway(path_edge(p)))
             && (1..path.len()).all(|k| self.steps_on_at(path, k))
-            && self.stubs_use_single(path.iter().rev().copied())
+            && self.ways_hold(path, stops.each_ref().map(|run| &run[..]))
     }
 
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
@@ -764,21 +764,15 @@ impl Network {
         if stops.len() < 2 {
             return Err(Issue::LineStops { line: l });
         }
-        if !self.path_runs(path) {
+        let own = stands.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<u32>>());
+        if !self.path_runs(path, &own) {
             return Err(Issue::LinePath { line: l });
-        }
-        if stops_closed(stops) {
-            let ok = path.iter().position(|&p| self.track_of(p).is_some())
-                .is_some_and(|i| self.stubs_use_single(path[i..].iter().chain(&path[..=i]).rev().copied()));
-            if !ok {
-                return Err(Issue::LinePath { line: l });
-            }
         }
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }
-        let own: Vec<u32> = stands[usize::from(rules.run)].iter().map(|s| s.node).collect();
-        if self.shunt_short(shunt_m, &own, path).is_some() {
+        let own = &own[usize::from(rules.run)];
+        if self.shunt_short(shunt_m, own, path).is_some() {
             return Err(Issue::LinePath { line: l });
         }
         let mut nodes = Vec::with_capacity(path.len() + 1);
@@ -787,7 +781,7 @@ impl Network {
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
-        let turns = self.stop_reversals(&own, path);
+        let turns = self.stop_reversals(own, path);
         let Some(at) = self.match_rows(&nodes, stops, stands, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
@@ -814,7 +808,8 @@ impl Network {
         let e = self.shunt_m(&own);
         let (nodes, at) = self.check_run(l, &fwd.nodes, &stands, path, rules, tram, e)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
-        if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
+        let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
+        if circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
         }
         // the return run goes round one-way track when the path back is against it (T-3094), and each

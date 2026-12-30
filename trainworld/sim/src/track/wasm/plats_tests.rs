@@ -1676,3 +1676,237 @@ fn a_new_end_leaves_the_other_ends_list() {
     assert!(a.sketch_line(l, d, &mut laid) && a.move_end(l, 0, beside, f64::INFINITY, &mut laid), "premise: a way there");
     a.unsketch_laid(&mut laid);
 }
+
+/// T-8370, Anita's station: a double that widens to 7 tracks, with one crossover before the widening. A click on any platform
+/// lays at most the other leg of that crossover, in any order, and trains turn back at the station on all of them. Crossovers
+/// built one at a time between the platform tracks cost no platform its way, and with those there nothing is laid.
+pub(super) fn a_seven_track_throat_keeps_every_way() {
+    use super::crossover_tests::{node_near, on, singles};
+    use crate::track::wasm::test_util::{at_node, draw_xo, scenes};
+    // (`near`: a plain station right behind the crossover, where trains could turn too)
+    // (`built`, or only drawn)
+    let scene_as = |near: bool, built: bool| {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(-1250.0, 0.0), free(0.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let joint = node_near(&a, 0.0);
+        assert_eq!(a.add_route(&[at_node(&a, joint), free(605.0, 0.0)].concat(), &[], 7, false), 0, "{}", a.issues());
+        let (double, fan) = (scenes::piece_near(&a, -900.0, 0.0), scenes::piece_near(&a, 400.0, 0.0));
+        assert_eq!(a.add_station(3, double, -1000.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        if near {
+            assert_eq!(a.add_station(3, double, -141.0, 0.0, 100, "Near".into()), 0, "{}", a.issues());
+        }
+        let e = anchor_on_every_track(&mut a, fan, 347.0);
+        let mut d = a.w.net.station_data(e).unwrap();
+        d.platform = 120;
+        assert_eq!(a.run(Op::Station { node: e, data: Some(d) }), 0, "{}", a.issues());
+        draw_xo(&mut a, -774.0, 2.0, -688.0, -2.0);
+        draw_xo(&mut a, -79.0, -2.0, -5.0, 2.0);
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        a.w.settle_owed();
+        (a, e)
+    };
+    let scene = |near: bool| scene_as(near, true);
+    let cross = |a: &mut TrackApi, x: [f64; 2], slots: [f64; 2]| {
+        let net = &a.w.net;
+        let holds = |e: u32| net.edge_ok(e) && net.edge_tracks[e as usize] == 7 && x.iter().all(|&x| net.project(e, x, 0.0).1 < 1.0);
+        let fan = (0..net.edge_count() as u32).find(|&e| holds(e)).unwrap();
+        let s = x.map(|x| net.project(fan, x, 0.0).0);
+        a.set_route_pick(&[fan as f64, slots[0], s[0], fan as f64, slots[1], s[1]]);
+        assert_eq!(a.add_route(&x.map(|x| on(fan, x, 0.0)).concat(), &[], 1, false), 0, "{x:?} {slots:?}: {}", a.issues());
+        a.set_route_pick(&[]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+    };
+    let ladder = [([5.0, 98.0], [3.0, 4.0]), ([104.0, 204.0], [2.0, 3.0]), ([104.0, 204.0], [4.0, 5.0]), ([224.0, 282.0], [1.0, 2.0]), ([224.0, 282.0], [5.0, 6.0])];
+    let line = |a: &mut TrackApi, e: u32| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[node_near(a, -1000.0), e], 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        l
+    };
+    let end = |a: &TrackApi, l: u32| *a.w.net.line_runs(l)[0].last().unwrap();
+    let click = |a: &mut TrackApi, l: u32, e: u32, key: u32, on: bool| {
+        if (end(a, l).keys() >> key & 1 == 1) != on {
+            assert_eq!(a.platform_stop(l, e, end(a, l).side as u32, key), 0, "{key} {on}: {}", a.issues());
+        }
+    };
+    // what the line laid by the time the player leaves Edit stops, when it runs, on every platform and turning back there
+    let left = |a: &mut TrackApi, l: u32, was: &[u32], keys: u16| {
+        a.finalize_line_crossovers(l);
+        a.w.settle_owed();
+        assert_eq!((end(a, l).keys(), a.line_issue(l).as_str()), (keys, ""));
+        assert_eq!(a.w.svc.lines[l as usize].ends[0].places() as u32, keys.count_ones());
+        let net = &a.w.net;
+        let ways = a.end_ways(l)[0].unwrap();
+        assert_eq!((ways.keys, ways.work), (keys, keys));
+        assert!(net.line_path(l).iter().chain(net.back_path(l).unwrap().iter()).all(|&p| net.node_x[net.path_nodes(p).1 as usize] < 500.0), "past the station");
+        let at = |n: u32| net.node_x[n as usize].round();
+        singles(a).into_iter().filter(|e| !was.contains(e)).map(|e| [at(net.edge_a[e as usize]), at(net.edge_b[e as usize])]).collect::<Vec<_>>()
+    };
+    // every platform by itself has a way in and out that turns back before the station
+    let all_alone = |a: &TrackApi, l: u32, what: &str| {
+        let net = &a.w.net;
+        for key in 0..7 {
+            let ways = a.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
+            let ways = ways.unwrap_or_else(|| panic!("{what}: platform {key} lost its way"));
+            assert!(ways.iter().flatten().all(|&p| net.node_x[net.path_nodes(p).1 as usize] < 500.0), "{what}: platform {key} past the station");
+        }
+    };
+    let leg = [[-5.0, -79.0]];
+    for (near, crossed) in [(false, false), (true, false), (true, true)] {
+        for key in 0..7 {
+            let (mut a, e) = scene(near);
+            if crossed {
+                ladder.iter().for_each(|&(x, slots)| cross(&mut a, x, slots));
+            }
+            let (was, l) = (singles(&a), line(&mut a, e));
+            click(&mut a, l, e, key, true);
+            (0..7).filter(|&k| k != key).for_each(|k| click(&mut a, l, e, k, false));
+            // (the south tracks lead away from the track trains leave by; the one next to it has a built crossover to it)
+            let laid = left(&mut a, l, &was, 1 << key);
+            assert_eq!(laid.len(), usize::from(key > 3 + u32::from(crossed)), "near {near} crossed {crossed} platform {key} alone: {laid:?}");
+            assert!(!crossed || laid.iter().all(|x| *x == leg[0]), "{laid:?}");
+        }
+    }
+    for (near, crossed) in [(false, false), (true, false), (false, true), (true, true)] {
+        for order in [[0, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0], [6, 0, 3, 1, 5, 2, 4]] {
+            let (mut a, e) = scene(near);
+            if crossed {
+                ladder.iter().for_each(|&(x, slots)| cross(&mut a, x, slots));
+            }
+            let (was, l) = (singles(&a), line(&mut a, e));
+            order.iter().for_each(|&key| click(&mut a, l, e, key, true));
+            let laid = left(&mut a, l, &was, 0b1111111);
+            assert_eq!(laid, leg[usize::from(crossed)..], "near {near} crossed {crossed} {order:?}");
+            if crossed {
+                continue;
+            }
+            all_alone(&a, l, "lit");
+            for (x, slots) in ladder {
+                cross(&mut a, x, slots);
+                all_alone(&a, l, &format!("near {near} {x:?} {slots:?}"));
+                left(&mut a, l, &was, 0b1111111);
+            }
+        }
+    }
+    // The same drawn and not built, and built with the platform tracks running both ways.
+    for order in [[0, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0], [6, 0, 3, 1, 5, 2, 4]] {
+        for both_ways in [false, true] {
+            let (mut a, e) = scene_as(true, both_ways);
+            if both_ways {
+                let fan: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 7).collect();
+                let (edges, slots): (Vec<u32>, Vec<u8>) = fan.iter().flat_map(|&e| (0..7).map(move |s| (e, s))).unzip();
+                assert_eq!(a.set_tracks_way(&edges, &slots, &vec![3; edges.len()]), 0, "{}", a.issues());
+                assert!(!fan.is_empty() && fan.iter().all(|&e| a.w.net.slot_ways(e) == [3; 7]), "premise");
+            }
+            let (was, l) = (singles(&a), line(&mut a, e));
+            order.iter().for_each(|&key| click(&mut a, l, e, key, true));
+            assert_eq!(left(&mut a, l, &was, 0b1111111), leg, "both ways {both_ways} {order:?}");
+        }
+    }
+    // A line that turns at the plain station keeps its turn there over the nearest crossover, whichever of the two is a
+    // Terminal, which changes no turn.
+    let (mut a, e) = scene(true);
+    ladder.iter().for_each(|&(x, slots)| cross(&mut a, x, slots));
+    let (was, near, l) = (singles(&a), node_near(&a, -141.0), a.new_line_id());
+    assert_eq!(a.set_line_with_trains(l, &[near, e], 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    let turns_near = |a: &TrackApi| {
+        let net = &a.w.net;
+        let all: Vec<_> = net.line_path(l).iter().chain(net.back_path(l).unwrap().iter()).copied().collect();
+        let nearest = |e: u32| net.crossover(e).is_some() && net.node_x[net.edge_a[e as usize] as usize].min(net.node_x[net.edge_b[e as usize] as usize]).round() == -79.0;
+        all.iter().any(|&p| nearest(path_edge(p))) && all.iter().all(|&p| net.node_x[net.path_nodes(p).1 as usize] > -300.0)
+    };
+    assert!(turns_near(&a) && singles(&a) == was);
+    let table = a.w.net.stubs.clone();
+    for on in [true, false] {
+        assert_eq!(a.set_station_upgrade(&[near], crate::track::upgrades::TERMINAL, on), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert!(a.w.net.stubs == table, "Terminal {on}");
+        assert!(turns_near(&a) && a.line_issue(l).is_empty(), "Terminal {on}");
+    }
+    // A station drawn on the double behind the crossovers takes no way before Construct.
+    let (mut a, e) = scene(false);
+    let l = line(&mut a, e);
+    (0..7).for_each(|key| click(&mut a, l, e, key, true));
+    a.finalize_line_crossovers(l);
+    ladder.iter().for_each(|&(x, slots)| cross(&mut a, x, slots));
+    a_drawn_station_keeps_the_ways(&mut a, l, 7, |a| draw_at(a, -200.0, 120));
+    // So one between two crossovers: the further one still serves the platform that needs it. So one on the very end of built
+    // track that branches off behind the further one, as old saves have them.
+    for on_an_end in [false, true] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let trunk = scenes::piece_near(&a, 1500.0, 0.0);
+        assert_eq!(a.add_station(3, trunk, 300.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        let trunk = scenes::piece_near(&a, 1500.0, 0.0);
+        assert_eq!(a.add_station(3, trunk, 2880.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+        draw_xo(&mut a, 2420.0, 2.0, 2494.0, -2.0);
+        draw_xo(&mut a, 2700.0, -2.0, 2774.0, 2.0);
+        let ends = [node_near(&a, 300.0), node_near(&a, 2880.0)];
+        assert_eq!(a.set_station_upgrade(&[ends[1]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &ends, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        (0..2).for_each(|key| click(&mut a, l, ends[1], key, true));
+        a.w.settle_owed();
+        a.finalize_line_crossovers(l);
+        if !on_an_end {
+            a_drawn_station_keeps_the_ways(&mut a, l, 2, |a| draw_at(a, 2597.0, 60));
+            continue;
+        }
+        let fork = on(scenes::piece_near(&a, 2300.0, 0.0), 2300.0, 0.0);
+        assert_eq!(a.add_route(&[fork, free(2100.0, -100.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let end_node = a.route_end();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+        a_drawn_station_keeps_the_ways(&mut a, l, 2, |a| {
+            let data = Some(crate::track::net::StationData { built: false, ..crate::track::tests::station_data(end_node, 120) });
+            assert_eq!(a.run(Op::Station { node: end_node, data }), 0, "{}", a.issues());
+            end_node
+        });
+    }
+}
+
+/// A station of `platform` metres drawn at `x`.
+fn draw_at(a: &mut TrackApi, x: f64, platform: u16) -> u32 {
+    let e = scenes::piece_near(a, x, 0.0);
+    assert_eq!(a.add_station(3, e, x, 0.0, platform, "New".into()), 0, "{}", a.issues());
+    *a.last_stations().last().unwrap()
+}
+
+/// Running line `l` turns back at its last stop on each of `tracks` platforms alone, and on them all, over built track. That
+/// stays as it is while the station that `draw` adds is only drawn, a plain one or a Terminal.
+fn a_drawn_station_keeps_the_ways(a: &mut TrackApi, l: u32, tracks: u32, draw: impl Fn(&mut TrackApi) -> u32) {
+    use crate::track::net::{path_dir, path_edge, path_key};
+    // the pieces and tracks each way runs on
+    let ways = |a: &TrackApi| -> Vec<_> {
+        let net = &a.w.net;
+        let on = |path: &[PathEntry]| path.iter().map(|&p| (path_edge(p), path_dir(p), path_key(p))).collect::<Vec<_>>();
+        let mut all = vec![on(net.line_path(l)), on(&net.back_path(l).unwrap())];
+        for key in 0..tracks {
+            let alone = a.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
+            all.extend(alone.unwrap_or_else(|| panic!("platform {key} has no way")).iter().map(|p| on(p)));
+        }
+        all.iter_mut().for_each(|w| w.dedup());
+        all
+    };
+    assert!(a.w.net.line_constructed(l) && a.line_issue(l).is_empty(), "premise: it runs, {} {}", a.w.net.line_constructed(l), a.line_issue(l));
+    let was = (ways(a), a.end_ways(l)[0].unwrap().work);
+    assert_eq!(was.1.count_ones(), tracks, "premise: every platform works");
+    let drawn = draw(a);
+    a.w.settle_owed();
+    for terminal in [false, true] {
+        if terminal {
+            assert_eq!(a.set_station_upgrade(&[drawn], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+            a.w.settle_owed();
+        }
+        assert!(!a.w.net.station_built(drawn));
+        assert_eq!((ways(a), a.end_ways(l)[0].unwrap().work), was, "station {drawn} drawn, a Terminal {terminal}");
+        assert_eq!(a.line_issue(l), "");
+    }
+}
