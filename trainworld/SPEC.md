@@ -230,10 +230,13 @@ goals reached once reached [T-1437, T-1438, T-1551, T-2145]. In the seven cities
 the train share that real network gets in this game [T-2145].
 **Achievements** are goals for the whole game, each kept once earned: four tiered ones (Cities served
 2/10/25/100, Trips a day 1M to 1B, Busiest station 500k to 5M boardings a day, Busiest line 500k to 10M
-riders a day, the last three on the average day) and eighteen firsts (a line in two countries, on two
+riders a day, the last three on the average day) and thirty-one firsts (a line in two countries, on two
 continents, crossing 10 km of open water, 5,000 km long, 3,000 km long and in profit, with $200M profit in a day, a ferry line with $5M, a train at 300 km/h, a circle of 10 stops, one
 change per trip, a city at 20% and at 50% of its own trips and at 20% of its trips to other places by train, a rider 12
-hours on one train, a city where buses carry 10% of its trips, trams 10% or ferries 2%, 100 hours played), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
+hours on one train, a city where buses carry 10% of its trips, trams 10%, ferries 2% or cable cars 6%,
+a $50M daily loss, a scenic route, 100 attractions, crossing the equator, a small transit town, under 0.2 transfers
+per trip at 10M trips a day, five modes together, eight tracks in use side by side, five platform levels, 3M trips
+a day on a single line, 1,000 stations in one region, ten lines at one complex, 100 hours played), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
 Istanbul, New York to San Francisco, western Europe to eastern Russia, Santiago to Buenos Aires, Cape Town to
 Cairo, Adelaide to Darwin, Istanbul to Xi'an), a share of a region's rides by train in Europe and in 21
 countries [T-3037], and 26 named straits and Alpine passes crossed by a running rail line [T-2200]. The achievements view's hovers give the share of players who have each [T-3038]. A small toast at the map's bottom left says each one earned; the medal at the

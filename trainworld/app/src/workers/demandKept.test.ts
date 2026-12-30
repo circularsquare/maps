@@ -864,8 +864,24 @@ const clockAt = await import("../game/clock");
     rounds(0, ROUNDS);
     await settled(h);
     assert(h.pub.days[0].view!.final && h.pub.settled, "the game's figures are finished");
-    return { ...p, submit, number, rounds, shown: demandByDay.peek() };
+    return { ...p, client, submit, number, rounds, shown: demandByDay.peek() };
   };
+  {
+    const { bordersPending } = await import("../game/borderTable");
+    const { world } = await import("../game/world");
+    const { client, rounds, h } = await opened();
+    const before = world.peek(), held = snap(2);
+    world.value = { version: 5, save: { stations: [], lines: [] }, nodes: new Map(), edges: [], lineStats: {} } as unknown as import("../game/types").WorldView;
+    bordersPending.value = true;
+    client.submitNetwork(held);
+    world.value = { ...world.peek()!, version: 6 };
+    bordersPending.value = false;
+    client.submitNetwork(held);
+    rounds(0, ROUNDS);
+    await settled(h);
+    world.value = before;
+    assert(finalWorld.peek() === 5, "a network held for borders belongs to the world it arrived with");
+  }
   {
     const { asked, submit, number, shown } = await opened();
     number();

@@ -312,7 +312,7 @@ export class DemandClient {
       borders = now;
       const s = this.lastSnap, held = this.borderHeld;
       this.borderHeld = false;
-      if (s) queueMicrotask(() => { if (held || !gameLoadArmed()) this.submitNetwork(s); });
+      if (s) queueMicrotask(() => { if (this.lastSnap === s && (held || !gameLoadArmed())) this.submitNetwork(s); });
     });
     // T-6525: when zone boundaries arrive or recover, re-submit the last network so station zones settle
     onZonesIn(() => {
@@ -346,7 +346,7 @@ export class DemandClient {
   settleIdle() {
     demandUpdating.value = false; // a waiting network stays: it is solved when the view or a station needs a pack
     marketComing.value = false;
-    finalWorld.value = networkWorld.peek(); // (T-2658: nothing in it to solve)
+    finalWorld.value = this.pub.netWorld.get(this.latest()!) ?? -1;
     this.pub.uncovered = [];
     demandBehindFrom.value = null;
     this.bars.endJob();
@@ -590,6 +590,8 @@ export class DemandClient {
   private borderHeld = false;
   /** A network from the clock worker (T-025). */
   submitNetwork(snap: NetworkSnapshot) {
+    // A retry after borders or zones arrive can see a newer world than the one that sent this snapshot.
+    if (snap !== this.lastSnap) networkWorld.value = world.peek()?.version ?? -1;
     this.lastSnap = snap;
     if (bordersPending.peek()) { this.borderHeld = true; return; }
     this.borderHeld = false;
@@ -625,9 +627,7 @@ export class DemandClient {
       this.setAlone(early.svc, svc.alone);
       svc = early.svc;
     } else if (early?.shown) this.cache.dropEarly(early.svc);
-    // T-2658: the world as it is now is in this network (a world's state comes before the snapshot made after it)
-    const wv = world.peek()?.version ?? -1;
-    networkWorld.value = wv;
+    const wv = networkWorld.peek();
     const shownAhead = early?.key === key && !!early.shown;
     // (never emptied for the network they are of: it starts no solve, so nothing would replace them)
     this.pub.judgeAway(key === this.lastKey);
@@ -710,7 +710,7 @@ export class DemandClient {
       this.pausedSnap = null;
       demandHeld.value = false;
       // (outside the effect, so the solve's own signal reads are not tracked here)
-      if (s) queueMicrotask(() => { if (!gameLoadArmed()) this.submitNetwork(s); });
+      if (s) queueMicrotask(() => { if (this.lastSnap === s && !gameLoadArmed()) this.submitNetwork(s); });
     });
     return true;
   }

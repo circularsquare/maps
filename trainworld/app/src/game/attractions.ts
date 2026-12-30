@@ -4,6 +4,7 @@
 // The demand workers hand each pack's to its everyday layer (`EverydayApi.beside_with`); the map marks them
 // (map/attractionMarks.ts). Plain data: the demand workers import it too.
 
+import { signal } from "@preact/signals";
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY, type DemandDay } from "./days";
 import { PURPOSE_DAYS } from "./purposeTable";
 import { patientFetch } from "../workers/patientFetch";
@@ -97,7 +98,7 @@ function packAttractions(rows: Row[]): Attractions {
 }
 
 let data: Promise<Attractions> | null = null;
-let loaded: AttractionPoints = EMPTY_ATTRACTIONS;
+export const attractionPoints = signal<AttractionPoints>(EMPTY_ATTRACTIONS);
 
 /** Every attraction in the world, rows with a figure first, each part largest first; empty if the file does not load. */
 export function loadAttractions(): Promise<Attractions> {
@@ -105,7 +106,7 @@ export function loadAttractions(): Promise<Attractions> {
     .then((r) => (r.ok ? (r.json() as Promise<{ rows: Row[] }>) : Promise.reject(new Error(`attractions: ${r.status}`))))
     .then((m) => {
       const packed = packAttractions(m.rows);
-      loaded = packed;
+      setAttractions(packed);
       return packed;
     })
     .catch(() => { data = null; return EMPTY_ATTRACTIONS; }));
@@ -113,12 +114,12 @@ export function loadAttractions(): Promise<Attractions> {
 
 /** The attractions a demand worker was handed by the page (T-4696), which fetched the file once for all of them. */
 export function setAttractions(rows: AttractionPoints): void {
-  loaded = rows;
+  attractionPoints.value = rows;
 }
 
 /** The attractions once `loadAttractions` or `setAttractions` has them, else empty (T-1374: the demand workers load
  * them before they compose the market). */
-export const attractionsLoaded = (): AttractionPoints => loaded;
+export const attractionsLoaded = (): AttractionPoints => attractionPoints.peek();
 
 /** Attractions' Saturday and Sunday per weekday (social's), and a superholiday's away day per Sunday (T-264). */
 const { dayRate: WEEKEND, away: AWAY } = PURPOSE_DAYS.attractions;
