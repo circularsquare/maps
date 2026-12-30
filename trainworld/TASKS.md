@@ -372,18 +372,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8433 [P2] {L:schematic} Buses still vanish beside a tram in the schematic
-  - Context: 8800 on 12-30 (1ff998fca, has T-8421): hongkong-tram-bus-day3, Bus 1 shows from Jackson Rd east and is hidden under Line 1 from there to Bonham Strand; a stub starts from nowhere. With Redraw with buses it shows all the way. Pictures: scratch/looks130/4b-schematic-zoom.png, 4c-redraw-with-buses.png.
-  - Goal: In the schematic no bus is hidden under a rail line it runs beside, on any held save with both
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8443 [P3] {L:track-rework} Direction view shows where trains run back along a track
   - Context: Hers 12-30, after R121: make the track trains leave on really two way, or mark it differently in the Direction view. The track lead picked marking: two thirds of lines do this, and two way would change directions, platforms and other lines. notes/T-8443-plan.md.
   - Goal: In the Direction view every stretch where trains run against its direction has arrows both ways, in that track's own color
-- T-8439 [P1] {L:loading} The first loading screen is just the big logo
-  - Context: Anita 12-30, of the card on opening the page: 'i dont like it. … could we switch to just showing this big trainsworld logo? also it should look white so that the big logo doesn't stand out weirdly against the light background.' Only the screen before the main menu; the map's own loading card stays.
-  - Goal: Opening the page shows only the big trains world! logo on a white page until the main menu
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -393,13 +387,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8314 on master (same chart file)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors
-  - Context: Anita 12-30, with a picture of the mode buttons: cable car sound 'like 35% as loud', bus 'like 60%'; monorail 'a little lighter', it 'feels quite similar to rubber tyred', and 'shifted down like a px'; 'maglev can be a tad redder'. Her full words in the plan.
-  - Goal: Bus arrivals play at 60% and cable cars at 35% of today; monorail reads apart from rubber-tired and sits 1 px lower; maglev is a little redder
-- T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
+- T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game (taking, 2026-12-30, agent t8449)
   - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
   - Goal: Back or Close during the download leaves the player where they were, and no game starts
-- T-8450 [P3] {L:schematic} {waits:T-8433 on master (thin.ts); plan and check are ready} A bus leaves a rail line from beside it
+- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it (taking, 2026-12-30, agent t8450)
   - Context: After T-8433 a bus beside a tram dips under it for a few pixels where it turns away, since the join goes to the rail's corner instead of where the shifted and the next run meet. Hong Kong Bus 1 near Jackson Rd, scratch/looks133/b-hk-after.png.
   - Goal: A bus in the schematic turns away from the side it runs on, without crossing under the rail line
 - T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
