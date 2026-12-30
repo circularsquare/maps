@@ -61,7 +61,7 @@ Counted on Taiwan (53 lines, 507 stations, 10 regions with rail):
 Not possible today. The nearest thing is "copy selection into another save" (`wasm/copy.rs`). It gives fresh ids, but everything arrives as
 blueprint, flat crossings replace the real bridges, and it retries up to 32 times. Its core (`place_ids`) is a start.
 - **Ids:** solved by the copy code. **Names:** two lines called "1" are fine to keep; the copy code's "1b" must be off.
-- **Running side is one setting per game.** Paris keeps left, Madrid right. One network would have to be mirrored, turnbacks included.
+- **Running side is one setting per game.** 22 of the 61 keep left. One network would have to be mirrored, turnbacks included.
   This is the hardest part. A first version can allow only networks on the same side.
 - **Same track or lines in both:** small. City networks stop at their region's edge (+1 km), so neighbours share a few stations,
   and a line across the border is two pieces that don't connect.
