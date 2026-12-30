@@ -207,6 +207,13 @@ v7 was sent 2234 and final 2380. The only difference in `coarse` is "cai": coars
 cai in a cluster of 96 zones: 145606 ms", no restart line. So the changed city is Cairo, edited, and neither in view nor
 selected: go on. The hover said 5 s left when v6 was final and 315 s four seconds later, with about 150 s really left.
 
+## After the check (this wins over the steps)
+
+- **`over` in `lodApply()`** must not count an edited city that waits as fine: it counts `openLevel(id) === LOD_FINE`, or a waiting city could push others to coarse with an ordinary solve.
+- **The set `leave()` remembers** is cleared on `lodReset()` and when `refreshFor` ends or `refreshNow()` dispatches, never on a second `leave()` while the same refresh is still opening packs (pause and play in the middle of it).
+- A test for each: a waiting edited city beside a full budget; pause and play during the quiet refresh.
+- The trip figures end where they do today: `t4055-stale-final.mjs` stays the judge, and Opus reviews this one.
+
 ## Production files
 
 - `trainworld/app/src/workers/demandLodState.ts`
