@@ -447,11 +447,9 @@ export const coarseDemand = () => display.peek().coarseDemand;
 effect(() => setBubbleColours(display.value.bubbleColours, display.value.rampFrom, display.value.rampTo));
 export const dockLayout = signal<DockLayout>({ dockW: saved.dock?.dockW ?? null, paneH: saved.dock?.paneH ?? null, paneW: saved.dock?.paneW ?? null, phoneH: saved.dock?.phoneH ?? null, splitW: saved.dock?.splitW ?? null });
 export const THEMES: Theme[] = ["pink", "blue", "green"];
-// Keep theme choices saved before the colour names changed.
-const oldThemes: Record<string, Theme> = { cream: "pink", sky: "blue", matcha: "green" };
-const savedTheme = saved.theme || "";
-export const theme = signal<Theme>(THEMES.find((t) => t === (oldThemes[savedTheme] || savedTheme)) || "pink");
-export const shade = signal<Shade>(saved.shade === "dark" ? "dark" : "light");
+const opening = document.documentElement.dataset;
+export const theme = signal<Theme>(THEMES.find((t) => t === opening.theme) || "pink");
+export const shade = signal<Shade>(SHADE_NAMES.find((s) => s === opening.shade) || "light");
 /** T-3249, T-3267: the shade the map's own ink is drawn in: the dark theme's over satellite imagery shown at half strength or more, the panels' own below it (a faded image reads as the theme's background) */
 export const SAT_INK_FLIP = 0.5;
 export const mapShade = computed<Shade>(() => (display.value.satellite && (shade.value === "dark" || display.value.basemapContrast >= SAT_INK_FLIP) ? "dark" : shade.value));
@@ -899,8 +897,11 @@ export function setDisplay<K extends keyof DisplaySettings>(k: K, v: DisplaySett
 }
 
 effect(() => {
-  document.documentElement.dataset.theme = theme.value;
-  document.documentElement.dataset.shade = shade.value;
+  const root = document.documentElement;
+  root.dataset.theme = theme.value;
+  root.dataset.shade = shade.value;
+  const bar = document.querySelector?.<HTMLMetaElement>('meta[name="theme-color"]');
+  if (bar) bar.content = getComputedStyle(root).getPropertyValue("--bg").trim();
 });
 /** T-247: the UI scale as a CSS variable; style.css zooms the panels and sizes the map's tags by it */
 export const uiScale = computed(() => {
