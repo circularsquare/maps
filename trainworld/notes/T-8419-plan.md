@@ -50,14 +50,9 @@ Stop and report if scenes 1 to 20 change at all, or if the step has to run befor
 
 None. The step adds a place to today's list and replaces nothing.
 
-## After the check (this wins over the steps)
-- **The place, step 1:** the last joint within 450 m of the station, both ways of measuring from the station, never 450 m from the place itself (`turn_ways` looks no further). If clear double lies between two joints and past the last one there is none, take the clear stretch nearest the station that has room. `start_beside` wants both runs on one piece and searches the whole other run: bound it to the 450 m, and where the runs come in on two single pieces side by side, say in the report that it finds nothing there.
-- **Laying two, step 2:** the first crossover cuts the piece, so look the place up again before the second one.
-- **Taking one off, step 3:** compare with the ways after both were laid, not with those before, or a way the pair opened is lost. `unlay_to` takes off in reverse order only: to drop the first, take off both and lay the second again.
-- `on_dropped` is asked for each of the two on its own.
-- **"No room" has one answer:** `end_turn` decides `EndWhy::NoRoom` from `turn_tries` alone, so the inspector would still say no room with automatic crossovers off. Both ask the same function for the new place.
-- **When it runs:** also on ordinary edits of lines whose Terminal has an unreached platform (`lay_line`, `relay_broken`, `lay_way_out`), not only at a refused click. That is wanted; count it with `edit-work` at the landing.
-- **Test:** D1 and R80 have their five tests each. Extend one of theirs with scene 21, no new `#[test]`.
+## Two traps from the check, for the steps above
+- The first crossover cuts the piece, so look the place up again before laying the second one.
+- `start_beside` searches the whole other run: bound it to the 450 m, measured from the station.
 
 ## Production files
 

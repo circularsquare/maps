@@ -404,7 +404,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8417 [P2] {L:track-rework} A stop click keeps the track you moved
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
-- T-8419 [P2] {L:track-rework} {after:T-8370} A Terminal where two double tracks meet reaches every platform
+- T-8419 [P2] {L:track-rework} {after:T-8370} {waits:cloud builder A builds it on the branch of T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
 - T-8420 [P3] {L:track-rework} {after:T-8419} Crossovers an earlier click left over come off again
