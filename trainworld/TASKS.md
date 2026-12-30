@@ -363,10 +363,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
-- T-7791 [P1] {L:timetables} Timetables let trains pass each other on single track
-  - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
-  - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
-  - Other: Plan: notes/T-7791-plan.md. DECISIONS.md, T-3526
 - T-8275 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: Was T-6352, closed 12-28 as one sighting with a deep fix. Anita saw it. Flicker fixed, the train stands and hover counts the wait; the timetable still says it left.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
@@ -505,6 +501,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P3] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
+- T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats
+  - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
+  - Goal: No corner or tuft shows at four times the size, on any of the eight hats
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
