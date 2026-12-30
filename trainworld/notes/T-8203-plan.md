@@ -100,7 +100,7 @@ Landing 1:
 - `trainworld/sim/src/track/wasm/lines.rs#*`
 - `trainworld/sim/src/track/wasm/money.rs#line_type_op`
 - `trainworld/sim/src/track/wasm/order_table.rs#*`
-- `trainworld/sim/src/track/wasm/platforms.rs#dry_platform_stop`
+- `trainworld/sim/src/track/wasm/platforms.rs#plan_click`
 - `trainworld/sim/src/track/wasm/rebuild.rs#family_ops`
 - `trainworld/sim/src/track/wasm/stop_places.rs#refuse_no_insert`
 - `trainworld/sim/src/track/wasm/vias.rs#*`
