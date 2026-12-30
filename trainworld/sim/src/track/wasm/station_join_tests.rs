@@ -479,3 +479,44 @@ fn t6318_click_stays_in_its_kind() {
     assert_eq!(a.w.net.anchor_of(ms[0]).unwrap().0, train);
     assert_eq!(slots(&a, ms[0]), vec![0, 1]);
 }
+
+/// T-8479: a click short of a loose end slides onto the station there and joins it on the same piece;
+/// a shorter platform whose slid middle is past 12%, and a separate double ending level beside it, stay their own stations.
+#[test]
+fn t8479_a_click_short_of_the_end_joins_the_station_there() {
+    // a. quad, 300 m station on one pair against the end, click for the other pair 30 m from the end
+    let mut a = api();
+    let e = route(&mut a, 4, 0.0);
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(a.add_station_as(3, e, 30.0, 0.0, 300, "A".into(), TEMPLATE_SIDE, 2, 30.0, 4.0 * k), 0, "{}", a.issues());
+    let s0 = anchors(&a)[0];
+    assert_eq!(slots(&a, s0), vec![0, 1]);
+    let pick = pick_rows(&mut a, e, 30.0, 0.0, 300, TEMPLATE_SIDE, 2, 30.0, -10.0 * k);
+    assert_eq!(pick[0], s0 as f64, "hover joins the station at the end: {pick:?}");
+    assert_eq!(a.add_station_as(3, e, 30.0, 0.0, 300, "B".into(), TEMPLATE_SIDE, 2, 30.0, -10.0 * k), 0, "{}", a.issues());
+    let ms = anchors(&a);
+    assert_eq!(ms.len(), 1, "one anchor: {ms:?}");
+    assert_eq!(ms[0], s0);
+    assert_eq!(slots(&a, s0), vec![0, 1, 2, 3]);
+
+    // b. 200 m platform beside a 300 m one at the end: 50 m between middles (> 12%), still two stations
+    let mut b = api();
+    let eb = route(&mut b, 4, 0.0);
+    let kb = b.w.net.k_at(0.0);
+    assert_eq!(b.add_station_as(3, eb, 30.0, 0.0, 300, "A".into(), TEMPLATE_SIDE, 2, 30.0, 4.0 * kb), 0, "{}", b.issues());
+    assert_eq!(side(&mut b, eb, 30.0, -10.0, "B"), 0, "{}", b.issues());
+    let mb = anchors(&b);
+    assert_eq!(mb.len(), 2, "200 m beside 300 m stays two stations");
+    assert_ne!(b.w.net.station_of(mb[0]), b.w.net.station_of(mb[1]));
+
+    // c. a double beside it, ending level: two anchors, as today
+    let mut c = api();
+    let d1 = route(&mut c, 2, 0.0);
+    let d2 = route(&mut c, 2, -14.0);
+    let kc = c.w.net.k_at(0.0);
+    assert_eq!(side(&mut c, d1, 30.0, 0.0, "A"), 0, "{}", c.issues());
+    assert_eq!(c.add_station_as(3, d2, 30.0, -14.0 * kc, 200, "B".into(), TEMPLATE_SIDE, 2, 30.0, -14.0 * kc), 0, "{}", c.issues());
+    let mc = anchors(&c);
+    assert_eq!(mc.len(), 2, "double beside ending level keeps two anchors");
+    assert_ne!(c.w.net.station_of(mc[0]), c.w.net.station_of(mc[1]));
+}

@@ -975,7 +975,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   its platform waits for Construct, is never laid onto a blueprint track by an edit, and is charged then). The pointer
   is read where it is, against the tracks as drawn there (base + end easing + smooth station spread, T-5034 / T-5168).
   Platforms are stored flat per track (T-5041) and keep their tracks through Construct, a longer platform and saves.
-  A placement aligned within 12% of platform length (`STATION_MERGE_ALIGN`, T-5067) with a station on its piece, on any
+  A placement aligned within 12% of platform length (`STATION_MERGE_ALIGN`, T-5067), measured where the platform ends up
+  (including after sliding against a loose track end, T-8479), with a station on its piece, on any
   track count (T-5034), snaps and appends platforms to it on the tracks it lacks (`join_op`), at its middle (a
   one-track station so becomes a two-way one), refused where it has them all (`PlatformsThere`); further offset stays a
   separate station (disjoint tracks of the same piece may overlap lengthwise, `check_anchor`). On a constructed station

@@ -501,14 +501,20 @@ impl TrackApi {
         self.place_planned(&plan, &st, dry, None, pick)
     }
 
+    fn joined_place(&self, piece: u32, s: f64, platform: u16) -> Option<across::Place> {
+        let net = &self.w.net;
+        let m = self.anchor_joined(piece, s, platform)?;
+        let (_, mid) = net.anchor_of(m)?;
+        Some(across::Place::Join { node: m, mid, platform: net.platform_len(m) })
+    }
+
     /// Resolve where one planned part stands along its piece: join an aligned station, else slide against a loose end
-    /// (carrying platforms across joints if needed), else stand level with a station beside, else stay at `sp`.
+    /// (carrying platforms across joints if needed, and joining an aligned station there), else stand level with a
+    /// station beside, else stay at `sp`.
     pub(super) fn resolve_place(&self, p: u32, sp: f64, plats: Vec<PlatformAt>, platform: u16, allow_end: bool) -> Result<across::PlannedPiece, Issue> {
         let net = &self.w.net;
-        if let Some(m) = self.anchor_joined(p, sp, platform) {
-            if let Some((_, mid)) = net.anchor_of(m) {
-                return Ok(across::PlannedPiece { piece: p, from: p, place: across::Place::Join { node: m, mid, platform: net.platform_len(m) }, joins: None, plats });
-            }
+        if let Some(place) = self.joined_place(p, sp, platform) {
+            return Ok(across::PlannedPiece { piece: p, from: p, place, joins: None, plats });
         }
         if allow_end {
             if let Some((at_b, end_node, dist)) = self.bare_end_at(p, sp, platform) {
@@ -524,13 +530,13 @@ impl TrackApi {
                 if let Some((hp, hk, hf)) = &slid.hop {
                     carry_platforms(&keys, *hp, hk, *hf, &mut carried);
                 }
-                return Ok(across::PlannedPiece {
-                    piece: slid.home,
-                    from: p,
-                    place: across::Place::End { end_node, dist, mid: slid.s, away_stop: slid.away_stop },
-                    joins: None,
-                    plats: carried,
+                let place = self.joined_place(slid.home, slid.s, platform).unwrap_or(across::Place::End {
+                    end_node,
+                    dist,
+                    mid: slid.s,
+                    away_stop: slid.away_stop,
                 });
+                return Ok(across::PlannedPiece { piece: slid.home, from: p, place, joins: None, plats: carried });
             }
         }
         if let Some((m, level)) = self.beside_level(p, sp, platform) {
