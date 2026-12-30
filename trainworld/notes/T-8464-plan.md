@@ -1,5 +1,7 @@
 # T-8464 plan: stop time boxes on a loop name their direction
 
+**Call made mid-build, 12-30 15:04 (orchestrator, answering t8464's question 1):** Option 1: build the plan as written, the closing row only. The boxes at the other stations of a loop are T-8471's, which is filed. The plan needs no check file: it was launched as a small task on my word. I am rewriting T-8464's Goal on master to match, so the close check reads the right one. Question: "T-8464-plan.md is a draft without a check file, and it explicitly differs from the task Goal (Each stop time box carries the same direction name as its tab, loops too). The plan fixes loopViaStop at the closing row (wrapping to stops[1] when closed) so the loops first station matches its tab and departures heading, while intermediate loop stations keep next-stop naming matching the departures column right under them; TASKS.md already has T-8471 filed for one name per direction across the whole schedule window on plain loops. Options: (1) build T-8464-plan.md as written (one expression in loopV"
+
 Written 2026-12-30 by reading master 6a1cddf4c and `git -C .tw-trees/t8461 diff master`. Nothing was built or run. Paths are from `trainworld/`.
 
 **Worth its code: yes.** It is one expression in one function. On every plain loop line in Exact, the station the window opens on has
