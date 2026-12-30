@@ -99,7 +99,7 @@ No derived state. `side_of` is a few compares on a piece already at hand. `side_
 - `trainworld/app/src/map/networkStations.ts`, `trainworld/app/src/map/networkTypes.ts`, `trainworld/app/src/workers/clockPost.ts`, `trainworld/app/src/game/trackShare.test.ts`
 - `trainworld/app/src/map/network.ts`, `trainworld/app/src/map/platformCrowds.ts`, `trainworld/app/src/map/stationLife.ts`, `trainworld/app/src/map/stopMarkers.ts`
 - `trainworld/app/src/ui/inspector/LineInspector.tsx`, `trainworld/app/src/ui/inspector/RelatedStops.tsx`
-- `trainworld/docs/world.md` "Running side" (it still says the sim reads the side only in `compile.rs` and `ways.rs`), `trainworld/docs/track-and-service.md` "One track of a double"
+- `trainworld/docs/world.md` "Running side" (it still says the sim reads the side only in the compile and ways modules), `trainworld/docs/track-and-service.md` "One track of a double"
 
 ## Deletes
 - `Network`-wide `NetworkBuffers.keep`, replaced by the value per station.
