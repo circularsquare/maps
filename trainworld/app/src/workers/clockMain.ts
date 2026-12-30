@@ -891,6 +891,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   send({ kind: "lineShapes", shapes: Object.fromEntries(cs.lineShapes) });
   send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
   send({ kind: "drawings", lines: cs.drawings });
+  send({ kind: "currency", code: cs.currency });
   send({ kind: "diagramCities", cities: cs.diagramCities });
   // A Community view lists its changes too: Save writes the copy converted, so a later open has none to list.
   const changes = ran ? [...cs.api!.load_changes(Uint32Array.from(ran))] : [];

@@ -180,6 +180,8 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   hidden?: string[];
   /** T-3409: the zones the schematic is of; absent for the whole network (older saves too); `[NO_CITIES]` for none (T-3886) */
   schematic?: string[];
+  /** Display only. Keep codes from newer builds even when this one cannot show them. */
+  currency?: string;
   drawings?: number[][];
   /** T-728: absent in older saves, read as "normal" */
   mode?: GameMode;
@@ -403,7 +405,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   drawings: true,
-  game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, running: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
+  game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, running: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, currency: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, bought: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true, typesAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */

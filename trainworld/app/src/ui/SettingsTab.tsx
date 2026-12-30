@@ -6,17 +6,17 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { LINE_SCALE_MAX, LINE_SCALE_MIN } from "../map/strokeWidth";
 import { budgetGB, budgetKind, gbText, liveGB } from "../game/memoryEstimate";
-import { CURRENCIES, CURRENCY, isCurrency } from "../game/currency";
+import { CURRENCIES, CURRENCY } from "../game/currency";
 import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
 import { lighter } from "../game/lighter";
 import { ownSettings } from "../game/oomRetry";
-import { ask, display, displayInput, marketChanged, previewDisplay, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, STATION_NAME_SOURCES, type StationNameSource, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
+import { ask, display, displayInput, shownCurrency, marketChanged, previewDisplay, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, STATION_NAME_SOURCES, type StationNameSource, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
 import { TILE_CACHE_MAX, TILE_CACHE_MIN, TILE_CACHE_STEP, tileCacheSize } from "../map/tileCache";
-import { canReloadIntoGame, makeSandbox, reloadIntoGame, saveGuide, saveSlotsState } from "../workers/clockClient";
+import { canReloadIntoGame, makeSandbox, reloadIntoGame, setGameCurrency, saveGuide, saveSlotsState } from "../workers/clockClient";
 import { saveAndReturn } from "./saveRun";
 import { BETA_BUILD } from "../game/trackBuild";
 import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPicked } from "../workers/demandClient";
@@ -355,10 +355,10 @@ function SelectRow<T extends string>({ label, tip, value, options, set }: { labe
 
 /** T-2798: the currency money is shown in; the game counts US$ whatever it says. */
 function CurrencyRow() {
-  const cur = isCurrency(display.value.currency) ? display.value.currency : "USD";
+  const cur = shownCurrency.value;
   const spec = CURRENCY[cur];
   return (
-    <SelectRow label={t("settingsTab.currency")} value={cur} options={CURRENCIES.map((c) => [c, CURRENCY[c].label])} set={(v) => setDisplay("currency", v)}
+    <SelectRow label={t("settingsTab.currency")} value={cur} options={CURRENCIES.map((c) => [c, CURRENCY[c].label])} set={setGameCurrency}
       tip={cur === "USD" ? undefined : t("settingsTab.currencyTip", { rate: spec.rate >= 100 ? exact(spec.rate) : String(spec.rate), code: spec.label.split(" ")[0] })} />
   );
 }

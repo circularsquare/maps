@@ -18,6 +18,7 @@ import { setNewHeadwaySink, takeNewHeadway } from "../game/newHeadway";
 import { bindNewStations } from "../game/stationBinding";
 import { setHiddenLinesSink, takeHiddenLines } from "../game/lineVisibility";
 import { takeDrawings } from "../game/drawings";
+import { isCurrency, type Currency } from "../game/currency";
 import { takeDiagramCities } from "../game/diagramCities";
 import { setInactive } from "../game/inactiveCities";
 import { hiddenZones, setGameStart } from "../game/realms";
@@ -27,7 +28,7 @@ import { forgetMoneyWorld, lastSaved, liveMoney, setMoneyState } from "../game/m
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
-import { autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
+import { display, gameCurrency, setDisplay, autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -269,6 +270,12 @@ export function saveDrawings(lines: number[][]) {
   current?.post({ kind: "drawings", lines });
 }
 
+export function setGameCurrency(code: Currency) {
+  gameCurrency.value = code;
+  setDisplay("currency", code);
+  current?.post({ kind: "currency", code });
+}
+
 export function saveGuide(guide: GuideSave) {
   current?.post({ kind: "guide", guide });
 }
@@ -507,7 +514,7 @@ export class ClockClient {
     const files = new MessageChannel();
     serveDataFiles(files.port1);
     // (first, before any message posted ahead of the start)
-    this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, channel, ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
+    this.waiting.unshift([{ kind: "init", browserCurrency: display.peek().currency, pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, channel, ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
     // T-2802, T-984: send loaded realm outlines to the clock worker as they arrive (and null if unavailable)
     let sentOutlines: PackedOutlines | null | undefined;
     const sendOutlines = () => {
@@ -1216,6 +1223,9 @@ export class ClockClient {
         break;
       case "drawings":
         takeDrawings(msg.lines);
+        break;
+      case "currency":
+        gameCurrency.value = isCurrency(msg.code) ? msg.code : null;
         break;
       case "diagramCities":
         takeDiagramCities(msg.cities);

@@ -1,3 +1,4 @@
+import { isCurrency } from "../game/currency";
 import { changePurchase } from "../game/shop";
 import { checkPlaceLayout } from "../map/linePlace";
 // The clock worker (SPEC 6.5, 7; T-025): owns the network (the track model's `TrackApi`, T-040),
@@ -310,6 +311,7 @@ async function dispatch(msg: ToClock) {
       // The last game, unless the page asked for a new one (T-029).
       saves.testPage = !!(msg.fresh || msg.testPage);
       cs.guideWanted = msg.guide === true;
+      cs.browserCurrency = msg.browserCurrency;
       if (msg.backupMs && msg.backupMs > 0) saves.backupSteps = BACKUP_STEPS.map((s) => s / BACKUP_STEPS[0] * msg.backupMs!);
       if (msg.readFails) failReads(msg.readFails);
       if (msg.maskWaitMs !== undefined) groundState.loadMaskWaitMs = msg.maskWaitMs;
@@ -1204,6 +1206,13 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     postCfg.diagramOn = msg.on;
     postCfg.diagramWhole = !!msg.whole;
     if (postCfg.diagramOn && cs.api) postDiagram();
+  },
+  currency: ({ code }) => {
+    if (!isCurrency(code)) return;
+    if (code !== cs.savedCurrency) markEdited();
+    cs.currency = cs.browserCurrency = code;
+    // A load ahead of this pick may have sent the page a different currency.
+    send({ kind: "currency", code: cs.currency });
   },
   diagramCut: (msg) => {
     const cities = msg.cities.filter((c) => c === NO_CITIES || isCity(c));

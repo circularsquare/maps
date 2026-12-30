@@ -1,12 +1,12 @@
 // Number and time formatting for the UI. "−" (U+2212) for negatives, as in the mock.
 
-import { CURRENCY, isCurrency, roundTo, type CurrencySpec } from "./currency";
+import { CURRENCY, roundTo, type CurrencySpec } from "./currency";
 import { fleetStock, trainFleet } from "./fleets";
 import { flatRate, TRACK_SPECS } from "./trackKinds";
 import { TRAIN_TYPES } from "./trackSpecs";
 import type { TrainType } from "./trainTypes";
 import { fifths, type Level } from "./types";
-import { display } from "./ui";
+import { display, shownCurrency } from "./ui";
 import { upkeepScale } from "./income";
 import { language, t, tCompact, tCountry, tDuration, tDurationMin, tList, tMyriad, tNumber } from "../i18n";
 import type { MoneyState } from "../workers/protocol";
@@ -68,10 +68,10 @@ export function shorten(n: number, fig: (v: number, scale: number) => string): s
 export const count = (n: number): string => shorten(n, (v) => figure(v, sigOf(n)));
 
 // Money (T-2798). Every amount the game holds is US$; these turn one into the player's currency
-// (`display.currency`, game/currency.ts) at a fixed rate, and the two `typed` helpers turn what the
+// (game/currency.ts) at a fixed rate, and the two `typed` helpers turn what the
 // player types or steps back. The thresholds below are in the shown currency, so "$0" under $500 is
 // "¥0" under ¥500, and the red for a loss (`moneyNegative`) follows the same line as the text.
-const cu = (): CurrencySpec => CURRENCY[isCurrency(display.value.currency) ? display.value.currency : "USD"];
+const cu = (): CurrencySpec => CURRENCY[shownCurrency.value];
 /** The shown currency's rate, symbol and steps (game/currency.ts). */
 export const currencySpec = cu;
 /** US$ in the shown currency. */

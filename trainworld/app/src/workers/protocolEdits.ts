@@ -1,5 +1,6 @@
 // Messages from the main thread to the clock worker: edits, previews, queries, and settings (T-025).
 
+import type { Currency } from "../game/currency";
 import type { Channel } from "../game/trackBuild";
 import type { TrainType } from "../game/trainTypes";
 import type { EdgeId, Level, NodeId } from "../game/types";
@@ -426,6 +427,7 @@ export type ToClock =
   | { kind: "init"; pack: string; terrain: string; data: string;
       /** the worker's end of the page's data files (game/dataFiles.ts): a file both threads read is downloaded once */
       files: MessagePort;
+      browserCurrency: Currency;
       fresh?: boolean; testPage?: boolean; slot?: string; newSlot?: string; backupMs?: number; game?: NewGameSpec;
       /** T-1196, T-6180: the id of the pending load (`?p=`) the page opens */
       pending?: string; patch?: string;
@@ -466,6 +468,7 @@ export type ToClock =
   | { kind: "diagram"; on: boolean; whole?: boolean }
   /** T-3409: the schematic's chosen cities (zone ids, none for the whole network, kept in the save) and the station nodes
    * and bus and ferry stops in them; `whole` on "diagram": while cities are chosen, the whole network's graphs too (a share) */
+  | { kind: "currency"; code: Currency }
   | { kind: "diagramCut"; cities: string[]; stations: number[]; stops: number[] }
   /** T-1196: the page reloads into another game: save the one in hand, keep `pending` (the game the
    * reloaded page opens, when not a slot) and let go of the slot; answered with "left". T-7505: `inactive`: the save
