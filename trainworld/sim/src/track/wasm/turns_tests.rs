@@ -1111,7 +1111,8 @@ fn t6889_turnback_laid_across_split_singles() {
         assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
     }
     let (left, right) = (node_near(&a, 200.0), node_near(&a, 1200.0));
-    scenes::one_way_legs(&mut a, left, right, 700.0, 12.0);
+    // (each leg on its own side of the track, so a piece's side tells its leg)
+    scenes::legs(&mut a, left, right, 700.0, 12.0, [2, 1]);
     let (w, es) = (station(&mut a, 120.0, "W"), station(&mut a, 2600.0, "E"));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let before_counts = leg_counts(&a);

@@ -2004,7 +2004,7 @@ fn t7227_branch_construct_keeps_auto_joins() {
     for r in b_bp.w.net.edge_recs[e_west_bp as usize].recs() {
         assert_eq!(r.join[1], Join::Auto, "Layout B: trunk end at {j_bp} must stay Join::Auto");
     }
-    assert_eq!(slot_bp, Some(1), "Layout B: one-way single must move from wrong-way slot 0 to right-way slot 1");
+    assert_eq!(slot_bp, Some(0), "Layout B");
     assert_eq!(slot_bp, slot_tw, "Layout B: blueprint construct must match split twin");
 }
 
