@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} {waits:a free builder place; resume t8021 with scratch/orchestrator/t8021_note2.txt} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
+- T-8021 [P3] {L:edit-speed} {waits:a free builder place; resume t8021 with scratch/orchestrator/t8021_note2.txt} Stored route price differs from its search
   - Context: Step 3 of the plan stopped it, 12-29: the difference (4.5 s, Warsaw line 5) comes from the switch a shunt is measured from. The search counts piece 658 inside the 220 m shunt, the stored route counts it separately. The wrong-way charge is not the cause. Evidence notes/T-8021.md; being planned anew.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -429,9 +429,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
-  - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
-  - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
   - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
   - Goal: While dragging, the hint says when the new time needs another train
