@@ -536,7 +536,10 @@ fn t8203_a_tram_stop_turns_a_line_only_with_a_route() {
     join_the_tram_track(&mut a);
     let apart = station_at(&a, 1500.0, 2000.0);
     assert_eq!(a.add_stop(l, apart), 0, "{}", a.issues());
-    assert_eq!(a.add_stop(l, st[2]), 0, "{}", a.issues());
+    // (the hover knows that tram track leads there, and the gap shown is the one to the station apart)
+    assert_eq!(a.click_path(l, st[2])[2], -1.0, "joined");
+    assert_eq!(a.set_stops(l, &[st[0], st[1], st[2], apart]), 0, "{}", a.issues());
+    assert_eq!(a.route_faults(&[l], &[u32::MAX])[1..4], [1.0, st[2] as f64, apart as f64]);
     assert_eq!(mode(&a, l), (Metro, 6, false));
     assert_eq!(a.take_stop(l, apart), 0, "{}", a.issues());
     assert_eq!(mode(&a, l), (Tram, 2, true));
