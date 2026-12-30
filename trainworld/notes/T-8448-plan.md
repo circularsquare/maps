@@ -1,5 +1,7 @@
 # T-8448 plan: work trees get a real review twice a day
 
+**Call made mid-build, 12-30 10:31 (orchestrator, to t8448):** Good and well under the old size. (1) test_jobs_pass_tasks_add: see whether it fails the same way on master's recurring.json; if the fixture only lacks the region-redraws line, add it to the fixture: that is a setup, not an expectation. (2) The one failing Node test: run that file alone with its output to a file in your scratch, read it and fix the cause; if it fails on master too, say so and leave it. An Opus review runs now, looking for ways remove could lose work: change nothing in tree-save.mjs or agent-tree.mjs before its points reach you. Then report.
+
 **Why 92 piled up.** Four rules each left the trees to another: the hourly `park`, the landing agent (its own stacks), the watch's 12-hour `trees:` line, the handoff's keep list. A landing is squashed, so a landed tree still "differs from master", and `park` and `remove` refused nearly all of them.
 
 **Rule.** A tree stays only while one line says what the folder itself is needed for, and until which task. Any other goes, its work saved first.
