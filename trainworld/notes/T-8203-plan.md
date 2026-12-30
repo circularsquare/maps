@@ -110,8 +110,17 @@ Brought up to date when 1b is on master.
 - `LineSvc`'s `ferry`, `brt` and `train` become `mode: Option<Mode>`, `bus` is renamed `plan`. `is_bus()` then means a bus line; `off_track()` means "has a plan, bus or ferry". Each reader moves to the one it means.
 - `pick` is renamed `train`, and `addLine` in `clockEdits.ts` stops asking `stops_tram`: `set_line_with_trains` gives a brand-new line its type's `new_cars` in the same priced edit.
 
+## After the check (this wins over the steps), for landing 1a
+notes/T-8203-check.md has file and line for each point.
+1. **Only 1a is being built.** 1b waits for its own full check and one answer from Anita.
+2. `world/impact.rs` (399) also calls `resplit` with a bare `View`: it passes the line's pick. `crossovers.rs` 255 already has a `LineView`: only the pick is filled there, if anything.
+3. `resplit` takes `impl Into<LineView<'_>>`, no extra argument. `run_type` becomes `pub(in crate::track)`.
+4. Where today several lists are asked one by one (`any` / `||`), keep it so: one `run_type` per list, joined by `||`. Joining the lists first would change the answer for a line that mixes a tram stop with monorail or busway stops.
+5. `edit_from`'s early return (`net/paths.rs`, broken or empty line) sets the pick as well; `..EditFrom::default()` would lose it. `EditFrom::see` uses `d.pick`.
+6. `HopTable::prepare_with`: a line that isn't live has no `line_pick`; take the view's pick then. The two `LineView`s that only serve `waits_on` pass Train.
+7. Proof: build the tree's WASM first (`agent_cargo.py wasm`), then `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `--saves big`. Pass: the same work and no changed line in every step, as the tool judges it. Instruction counts may differ by the size of the extra field. `test --full` is the landing's.
+
 ## Production files
-1a:
 - `trainworld/sim/src/track/net/aims.rs#order_floor`
 - `trainworld/sim/src/track/net/cycle.rs#*`
 - `trainworld/sim/src/track/net/edit.rs#*`
@@ -129,8 +138,9 @@ Brought up to date when 1b is on master.
 - `trainworld/sim/src/track/wasm/turns.rs#*`
 - `trainworld/sim/src/track/wasm/vias.rs#*`
 - `trainworld/sim/src/track/world/load.rs#*`
+- `trainworld/sim/src/track/world/impact.rs#*`
 
-1b:
+## Files of 1b
 - `trainworld/sim/src/track/net.rs#LineData`
 - `trainworld/sim/src/track/params.rs#TrainType`
 - `trainworld/sim/src/track/save.rs#LINE_MODES_LEVEL`
@@ -151,7 +161,8 @@ Brought up to date when 1b is on master.
 - `trainworld/sim/src/track/wasm/vias.rs#*`
 - `trainworld/sim/save-levels/T-8203.level` (new)
 
-2: about 25 files (`service.rs`, `bus.rs`, `boarding`, `save/blocks/mid.rs`, `world/history.rs`, 13 in `wasm/`, three bins, `clockEdits.ts`), listed when it is brought up to date.
+## Files of 2
+About 25 files (`service.rs`, `bus.rs`, `boarding`, `save/blocks/mid.rs`, `world/history.rs`, 13 in `wasm/`, three bins, `clockEdits.ts`), listed when it is brought up to date.
 
 If a landing doesn't work in 2 runs, stop and report the shape you need.
 
