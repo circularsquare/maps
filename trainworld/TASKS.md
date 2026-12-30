@@ -221,7 +221,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian (taking, 2026-12-30, agent t4248c)
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
   - Context: Landing 1, the flat map, is in. Plan: notes/T-4248-L2-plan.md. Left is landing 2: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -387,10 +387,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
+- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
 - T-8479 [P3] {L:track-rework} A click at the track's end joins the station there
@@ -437,13 +437,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8465 [P3] {L:small-fixes} The line list on phones shows whole names (taking, 2026-12-30, agent t8465)
+- T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484)
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484r)
   - Context: Anita 12-30, keeping first come, first served: a cut line says 'Was 6 min' with a button to set it back, red when it is at the most its track fits, the same for headway and number of trains. Players 12-30: headways change by themselves, also on weekends only, perhaps while trips calculate. Comparison: notes/train-assignment-2026-12-30.md.
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
