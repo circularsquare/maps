@@ -7,6 +7,7 @@
 **From the check (Neon, T-8395-check.md), 12-30; these win over the text below:**
 - **This run builds landing 1 only.** Landing 2 is a second run after landing 1 is on master.
 - Landing 1: `realauto.json`'s note cites `realside.running_side` instead of `realauto.running_side`. `realtracks.py`'s readers are at 631, 637 and 656. `sim/src/bin/realsave.rs:5` names `side` too: like realStations.ts, only listed in the report.
+- Landing 1, mid-build: `cmd_extract` replaces its file with `shared_lock.replace_atomic` (the gate refuses `os.replace` in a new file), same bytes. So the move check may print `CHANGED cmd_extract` too, and the same for any other moved `os.replace` the report lists.
 - Landing 2, `own_lines`: a line counts as "other" only if it shares a stop with the route being split, so another city's line 3 or 4 never splits Delhi's Blue Line in a whole-country network. A test case covers it.
 - Landing 2, `cut`: call `own_lines` before `masters` and `routes` are filled, so no later step still sees the old master.
 
