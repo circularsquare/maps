@@ -504,10 +504,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8392 [P2] {L:map-look} {waits:T-8357 on master, same files} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
-- T-8393 [P2] {L:small-fixes} Station names cut to one letter in joined stations (taking, 2026-12-29, agent t8393)
+- T-8393 [P2] {L:small-fixes} Station names cut to one letter in joined stations
   - Context: Look agent 12-29, player-big, RS Cairo North (6 stations): each row's name shows one letter, also where few lines stop, so rows can't be told apart. Master too. Now that each row has a picture that names the lines, the row may not need them. Picture artifacts/trainworld/scratch/looks1/big_cx.png.
   - Goal: Every row of a joined station shows a readable name, however many lines stop there
-- T-8394 [P3] {L:cleanup} Unused track and demand methods go
+- T-8394 [P3] {L:cleanup} Unused track and demand methods go (taking, 2026-12-29, agent t8394)
   - Context: Scan of 12-29 (notes/cleanup-scan-2026-12-29.md, rows 2 to 5 and 6 to 12): about 25 methods the app can call but never does, some only in Rust tests, and two helper scripts nobody runs. video-record.mjs stays, Anita's launch video uses it. About 220 lines.
   - Goal: The methods, their structs and the two scripts are gone, tests use the methods the game uses
 
