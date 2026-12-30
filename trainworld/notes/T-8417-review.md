@@ -1,0 +1,13 @@
+**Faults** (by reading only, nothing run; paths under `.tw-trees/t8417/trainworld/sim/src/track/`)
+
+1. **Money: a slid station makes Construct charge for the whole piece again.** Slide a built mid-piece station along its track, so the plan holds only its anchor (`wasm/move_plan_tests.rs:377`). Then click a stop that lays a crossover on that piece.
+   `moving` counts the piece as moved (`net/move_plan.rs:459-461`), and `cut_moving` writes a planned shape for every part (`:537-539`). Construct charges full price for every built piece in `plan.edges` (`world/history.rs:1379-1383`, `:1433`), though the track hasn't moved. Before this diff only the anchor followed the cut. Fix: write shapes only if the piece had one or an end of it moves.
+2. **Rejoining a cut still drops the move.** Drag a curve and click a stop, so a crossover cuts it. Then take the stop off, or click one that makes that crossover unneeded.
+   `drop_turnback_ops` rejoins the parts (`wasm/turns.rs:1814`, `:1828`). The remap reads only `Split` (`world/reroute.rs:323-326`), and the joined piece's ends differ, so `:357-365` drops its shape. The curve goes back to its old corners while any moved ends stay moved: the original kink. The plan accepted this for merges, but the new R7 (`docs/track-rules.md:47`) promises the opposite.
+3. **`RemovedWhole` leaves a kinked stub at a moved station.** Drag a built end-of-piece station sideways, then delete the whole piece beside it. The platform stub stays (`wasm/links.rs:1626-1633`), and the marker (`:1354`) drops its shape. The station's entry in `plan.nodes` survives, because `prune` drops only dead nodes (`net/move_plan.rs:209`). The stub then runs from the moved station to an unmoved cut, a sideways jog Construct can refuse.
+   Simpler, but on the edge: drop the marker and let stubs keep their share like any cut. That reverses the 12:24 call that deleting moved track leaves no move.
+4. **A crossover laid beside a hand-drawn one keeps its old corners.** Draw a crossover on a dragged curve (its ends are planned joints), then click a stop that lays the other leg of the X. `lay_alongside` cuts nothing (`wasm/turns.rs:820-841`), so those joints are not in `plan.nodes` and `net/move_plan.rs:553` skips the new leg. Its ends follow the move but its corners stay at the old place. The host lookup at `:556` can't find a joint's host either.
+
+**No fault found:** successive cuts from either end, both crossover cuts sliding together, undo and redo, refused edits, saves (no new field), and cost per edit (only planned and cut pieces are visited). The remap sits in one place.
+
+VERDICT: FIX 4

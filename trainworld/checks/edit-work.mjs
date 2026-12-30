@@ -1,4 +1,4 @@
-// Count each edit's WASM instructions and bytes copied on the typical and the big player's save in master and a tree, compare
+// Count each edit's WASM instructions and bytes copied on the typical and the big player's save in a tree and its merge base, compare
 // them, and count the lines whose times the first edit after loading changes though it is far from all of them (0 is right).
 // Run: node trainworld/checks/edit-work.mjs <tree|master> [--saves typical,big]
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { maps } from './twpaths.mjs';
 import { corePlan, pythonExe } from './cores.mjs';
@@ -83,12 +83,12 @@ function baselineKey(wasmBytes, glue, savePath, output) {
   return hash.digest('hex');
 }
 
-async function runChildMode(buildDir, outFile, save, baseline) {
+async function runChildMode(wasmDir, outFile, save, baseline) {
   const realNow = performance.now.bind(performance);
   const t0 = realNow();
-  const appDir = path.join(buildDir, 'trainworld', 'app');
-  const wasmBytes = fs.readFileSync(path.join(buildDir, WASM_REL));
-  const glue = path.join(buildDir, SIM_JS_REL);
+  const appDir = path.resolve('trainworld', 'app');
+  const wasmBytes = fs.readFileSync(path.join(wasmDir, WASM_REL));
+  const glue = path.join(wasmDir, SIM_JS_REL);
   const { mod, output } = await bundleWorker(appDir);
   const savePath = playerSave(save);
   const cache = path.join(maps(), 'artifacts', 'trainworld', 'edit-work', 'cache', save + '.json');
@@ -96,7 +96,7 @@ async function runChildMode(buildDir, outFile, save, baseline) {
   if (baseline && fs.existsSync(cache)) {
     const saved = JSON.parse(fs.readFileSync(cache, 'utf8'));
     if (saved.key === key) {
-      console.log(`${MARK}reusing master's counts`);
+      console.log(`${MARK}reusing base counts`);
       fs.writeFileSync(outFile, JSON.stringify({ ...saved, elapsedMs: Math.round(realNow() - t0) }));
       return;
     }
@@ -160,7 +160,7 @@ async function runChildMode(buildDir, outFile, save, baseline) {
 
 function compareRuns(base, head) {
   if (base.steps.length !== head.steps.length) {
-    throw new Error(`Step count mismatch: master ${base.steps.length} vs tree ${head.steps.length}`);
+    throw new Error(`Step count mismatch: base ${base.steps.length} vs tree ${head.steps.length}`);
   }
   const baseNames = new Set(base.slotNames);
   const headNames = new Set(head.slotNames);
@@ -229,12 +229,12 @@ function compareRuns(base, head) {
   return { stepDiffs, changedSteps, lessFns, moreFns, lessI, moreI, lessB, moreB, mostLess, mostMore, mostLessB, mostMoreB };
 }
 
-function printReport({ save, first, nextClick, masterCommit, treeLabel, treeCommit, totalSec, nSteps, cmp, outPath }) {
+function printReport({ save, first, nextClick, baseCommit, treeLabel, treeCommit, totalSec, nSteps, cmp, outPath }) {
   const lines = [];
-  lines.push(`Edit work on the ${save} save: master ${masterCommit} -> ${treeLabel} ${treeCommit}   (${nSteps} steps, ${totalSec} s)`);
-  lines.push(`First edit after loading, far from every line: times changed on ${first.master.retimed} of ${first.master.lines} lines in master, ${first.tree.retimed} of ${first.tree.lines} in ${treeLabel} (0 is right)`);
+  lines.push(`Edit work on the ${save} save: base ${baseCommit} -> ${treeLabel} ${treeCommit}   (${nSteps} steps, ${totalSec} s)`);
+  lines.push(`First edit after loading, far from every line: times changed on ${first.base.retimed} of ${first.base.lines} lines in base, ${first.tree.retimed} of ${first.tree.lines} in ${treeLabel} (0 is right)`);
   const rowsRead = ({ noted, read, left }) => `${read} lines read and ${left} left of ${noted} noted`;
-  lines.push(`A stop click right after another: ${rowsRead(nextClick.master)} in master, ${rowsRead(nextClick.tree)} in ${treeLabel}`);
+  lines.push(`A stop click right after another: ${rowsRead(nextClick.base)} in base, ${rowsRead(nextClick.tree)} in ${treeLabel}`);
 
   if (cmp.changedSteps.length) {
     lines.push('Steps that changed          instructions              bytes copied');
@@ -285,9 +285,9 @@ function printReport({ save, first, nextClick, masterCommit, treeLabel, treeComm
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args[0] === '--child' || args[0] === '--master-child') {
-    if (args.length !== 4) fail('Usage: edit-work.mjs --child <buildDir> <outJson> <save>');
-    return runChildMode(args[1], args[2], args[3], args[0] === '--master-child');
+  if (args[0] === '--child' || args[0] === '--base-child') {
+    if (args.length !== 4) fail('Usage: edit-work.mjs --child <wasmDir> <outJson> <save>');
+    return runChildMode(args[1], args[2], args[3], args[0] === '--base-child');
   }
   const saves = args[1] === '--saves' && args.length === 3 ? args[2].split(',') : args.length === 1 ? Object.keys(PLAYER_SAVES) : [];
   if (!saves.length || args[0].startsWith('-') || saves.some((s) => !(s in PLAYER_SAVES))) {
@@ -310,8 +310,8 @@ async function main() {
   if (wasmMarkers().length) {
     fail("Main tree's WASM rebuild is in progress; wait for it to finish.");
   }
-  const masterSim = git(mapsRoot, 'rev-parse', 'master:trainworld/sim');
-  const masterCommit = git(mapsRoot, 'rev-parse', '--short', 'master');
+  const master = git(mapsRoot, 'rev-parse', 'master');
+  const masterSim = git(mapsRoot, 'rev-parse', master + ':trainworld/sim');
   const stamp = readStamp();
   if (!stamp || stamp.sim !== masterSim) {
     fail("Main tree's WASM is missing or stale. Rebuild it with:\n  node trainworld/checks/agent-tree.mjs wasm");
@@ -326,7 +326,9 @@ async function main() {
   }
 
   // 2. Validate tree's WASM build (when not comparing master to itself).
-  let treeCommit = masterCommit;
+  const mergeBase = isSelf ? master : git(treeDir, 'merge-base', 'HEAD', master);
+  const baseCommit = git(treeDir, 'rev-parse', '--short', mergeBase);
+  let treeCommit = baseCommit;
   if (!isSelf) {
     treeCommit = git(treeDir, 'rev-parse', '--short', 'HEAD');
     const treeWasmPath = path.join(treeDir, WASM_REL);
@@ -343,18 +345,15 @@ async function main() {
     if (!hasFunctionNames(treeWasmBytes)) {
       fail(`Tree ${treeLabel}'s track WASM has no function names (shipped build). Rebuild the light build with:\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
     }
-    const mergeBase = git(treeDir, 'merge-base', 'HEAD', 'master');
-    // (data syncs change the game's json on master all day)
-    const appCode = ['--', 'trainworld/app', ':(exclude)trainworld/app/src/game/*.json'];
-    for (const [part, paths] of [['sim', ['--', 'trainworld/sim']], ['app', appCode]]) {
-      if (git(treeDir, 'diff', '--name-only', mergeBase, 'master', ...paths)) {
-        fail(`Tree ${treeLabel} branched from an older ${part}/ than master. Rebase and rebuild first:\n  node trainworld/checks/agent-tree.mjs rebase ${treeLabel}\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
-      }
+    // Only the app can come from the archive. The base borrows master's compiled sim and glue.
+    const simChange = git(treeDir, 'diff', '--name-only', mergeBase, master, '--', 'trainworld/sim');
+    if (simChange) {
+      fail(`Tree ${treeLabel} branched from an older sim/ than master (${simChange.split('\n')[0]}). Rebase and rebuild first:\n  node trainworld/checks/agent-tree.mjs rebase ${treeLabel}\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
     }
     // (each child bundles its own tree's app/, so the same WASM alone can still do other work)
-    const appChanged = git(treeDir, 'diff', '--name-only', 'master', ...appCode)
-      || git(treeDir, 'ls-files', '--others', '--exclude-standard', ...appCode);
-    if (!appChanged && Buffer.compare(masterWasmBytes, treeWasmBytes) === 0) {
+    if (masterWasmBytes.equals(treeWasmBytes)
+        && !git(treeDir, 'diff', '--name-only', mergeBase, '--', 'trainworld/app')
+        && !git(treeDir, 'ls-files', '--others', '--exclude-standard', '--', 'trainworld/app')) {
       console.log('same build: nothing to compare');
       return;
     }
@@ -362,46 +361,54 @@ async function main() {
 
   // 3. Claim cores (asks for 3, takes 2) and run both children side by side.
   corePlan();
-  for (const save of saves) await compareOn(save, { mapsRoot, treeDir, treeLabel, masterCommit, treeCommit });
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-editwork-'));
+  const baseDir = mergeBase === master ? mapsRoot : tmpDir;
+  const modules = path.join(tmpDir, 'trainworld/app/node_modules');
+  try {
+    if (baseDir === tmpDir) {
+      git(mapsRoot, 'archive', '--output=' + path.join(tmpDir, 'app.tar'), mergeBase, 'trainworld/app');
+      execFileSync('tar', ['-xf', 'app.tar'], { cwd: tmpDir, windowsHide: true });
+      fs.symlinkSync(path.join(mapsRoot, 'trainworld/app/node_modules'), modules, 'junction');
+    }
+    for (const save of saves) await compareOn(save, { tmpDir, mapsRoot, baseDir, treeDir, treeLabel, baseCommit, treeCommit });
+  } finally {
+    if (fs.lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(modules);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
-async function compareOn(save, { mapsRoot, treeDir, treeLabel, masterCommit, treeCommit }) {
+async function compareOn(save, { tmpDir, mapsRoot, baseDir, treeDir, treeLabel, baseCommit, treeCommit }) {
   playerSave(save);   // (fetched here, so the two children don't both write it)
   const t0 = performance.now();
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-editwork-'));
-  const baseOut = path.join(tmpDir, 'master.json');
+  const baseOut = path.join(tmpDir, 'base.json');
   const treeOut = path.join(tmpDir, 'tree.json');
-  try {
-    const [rBase, rTree] = await Promise.all([
-      runChild(`master, ${save}`, process.execPath, [selfFile, '--master-child', mapsRoot, baseOut, save], { cwd: mapsRoot }),
-      runChild(`${treeLabel}, ${save}`, process.execPath, [selfFile, '--child', treeDir, treeOut, save], { cwd: treeDir }),
-    ]);
-    if (rBase.code !== 0) fail(`master child failed (exit ${rBase.code}):\n${rBase.out.trim()}`);
-    if (rTree.code !== 0) fail(`${treeLabel} child failed (exit ${rTree.code}):\n${rTree.out.trim()}`);
+  const [rBase, rTree] = await Promise.all([
+    runChild(`base ${baseCommit}, ${save}`, process.execPath, [selfFile, '--base-child', mapsRoot, baseOut, save], { cwd: baseDir }),
+    runChild(`${treeLabel}, ${save}`, process.execPath, [selfFile, '--child', treeDir, treeOut, save], { cwd: treeDir }),
+  ]);
+  if (rBase.code !== 0) throw new Error(`base child failed (exit ${rBase.code}):\n${rBase.out.trim()}`);
+  if (rTree.code !== 0) throw new Error(`${treeLabel} child failed (exit ${rTree.code}):\n${rTree.out.trim()}`);
 
-    const baseData = JSON.parse(fs.readFileSync(baseOut, 'utf8'));
-    const treeData = JSON.parse(fs.readFileSync(treeOut, 'utf8'));
-    const totalSec = Math.round((performance.now() - t0) / 1000);
-    const cmp = compareRuns(baseData, treeData);
-    const first = { master: baseData.first, tree: treeData.first }, nextClick = { master: baseData.nextClick, tree: treeData.nextClick };
+  const baseData = JSON.parse(fs.readFileSync(baseOut, 'utf8'));
+  const treeData = JSON.parse(fs.readFileSync(treeOut, 'utf8'));
+  const totalSec = Math.round((performance.now() - t0) / 1000);
+  const cmp = compareRuns(baseData, treeData);
+  const first = { base: baseData.first, tree: treeData.first }, nextClick = { base: baseData.nextClick, tree: treeData.nextClick };
 
-    const outDir = path.join(mapsRoot, 'artifacts', 'trainworld', 'edit-work');
-    fs.mkdirSync(outDir, { recursive: true });
-    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const outPath = path.join(outDir, `${treeLabel}-${save}-${ts}.json`);
-    fs.writeFileSync(outPath, JSON.stringify({
-      save, first, nextClick, masterCommit, treeLabel, treeCommit, totalSec,
-      masterElapsedMs: baseData.elapsedMs,
-      treeElapsedMs: treeData.elapsedMs,
-      steps: cmp.stepDiffs,
-      lessFns: cmp.lessFns,
-      moreFns: cmp.moreFns,
-    }, null, 2));
+  const outDir = path.join(mapsRoot, 'artifacts', 'trainworld', 'edit-work');
+  fs.mkdirSync(outDir, { recursive: true });
+  const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const outPath = path.join(outDir, `${treeLabel}-${save}-${ts}.json`);
+  fs.writeFileSync(outPath, JSON.stringify({
+    save, first, nextClick, baseCommit, treeLabel, treeCommit, totalSec,
+    baseElapsedMs: baseData.elapsedMs,
+    treeElapsedMs: treeData.elapsedMs,
+    steps: cmp.stepDiffs,
+    lessFns: cmp.lessFns,
+    moreFns: cmp.moreFns,
+  }, null, 2));
 
-    printReport({ save, first, nextClick, masterCommit, treeLabel, treeCommit, totalSec, nSteps: cmp.stepDiffs.length, cmp, outPath });
-  } finally {
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
-  }
+  printReport({ save, first, nextClick, baseCommit, treeLabel, treeCommit, totalSec, nSteps: cmp.stepDiffs.length, cmp, outPath });
 }
 
 await main();

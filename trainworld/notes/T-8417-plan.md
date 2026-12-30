@@ -1,5 +1,9 @@
 # T-8417 plan: a cut of moved track keeps the move
 
+**Call made mid-build, 12-30 11:57 (orchestrator, to t8417):** Good stop; this one is mine to settle, not Anita's. Yes: the planned cuts use the existing exact planned-junction mode, so the crossover keeps its length, with the plan's clearance and ramp checks. If an exact cut would leave a part shorter than that mode allows for planned junctions today, both cuts slide together to the nearest spot where it doesn't, between the marks either side; never each by itself. The laid cut keeps snapping as now. If the planned shape and the laid shape then have a different number of corners on a part, that's fine as long as the ends and joints match. Note the choice in one line of notes/T-8417.md, build the rest as planned, then 'Code written'.
+
+**Call made mid-build, 12-30 12:24 (orchestrator, to t8417):** The test is right: after Discard, or after deleting the moved track, no move may be left (a.has_move_plan() false). So it is your code: find why an entry survives. Likely the remap now runs before pruning and carries an entry over to pieces that are gone or are back at their built place; the general rule is 'an entry lives only as long as its piece exists and still differs from what is built', kept in one place, not a special case for discard. Fix that, then finish the plan's checks: your move_plan tests, the crossover tests by filter, gates, WASM and the plan's game run. No full suite (its guard stays). In the report say in plain words what was left behind and why, and what a player would have seen. Known on master, not yours: t7118_her_warsaw_joints_heal_on_load fails (T-8370).
+
 **Fault.** A stop click can lay a crossover on built track that waits to move. Its two cuts end that stretch's move: the
 stretch goes back to its old place with a kink, its neighbours' blueprints stay, and Construct is refused ("Track alignment
 error"). Why a cut ended a move: T-4864 (bb14271ec) dropped a cut piece's plan so a reused id couldn't inherit a stale move,
@@ -48,3 +52,49 @@ Price: per piece, so two parts cost what the whole did. Done is unchanged. Waypo
 **Docs.** `track-and-service.md` l.143: drop "or cutting", add "Split, each part keeps its share of the move." R7, for Anita (26 words), in
 player words: "Splitting a track or joining two never changes where it lies or its height, and moved track keeps its move until you
 construct or discard it."
+
+## After the review
+Read in tree t8417, nothing run. All four faults hold. Fault 1 is wider than reported: `target` spreads a cut between the marks, so
+beside a slid station a crossover can be planned tens of metres from where it is laid, on track that doesn't move.
+
+**Rule.** After any edit, a piece has a planned shape exactly when its rails or an end of it will lie elsewhere than they are laid.
+Where it will lie comes from the old pieces it covers: their planned lines, cut and put end to end as the edit cut and joined the
+laid ones. A new crossover is planned from where its two ends will lie. What is removed takes its move with it.
+**Where.** `cut_moving` becomes one pass, `carry_moves`, called once in `apply_rerouted_inner`. `moving` notes the edit's `Op::Split`
+and `Op::JoinSpread` in order; the splits of `apply_host_edit` (`t.cuts`) follow. Each piece left is a list of stretches of old pieces
+(piece, from, to, turned round or not): a split divides the list, a join puts lists together, and two stretches that meet again become
+one. Then each piece's planned line is built from its list, once. `edge_ends` and `anchor_pieces` stay for pieces neither cut nor joined.
+
+1. **Slid station** (about 15 lines). On a piece whose own line and ends stay, a cut goes at its laid place and slides only where a
+   moved platform will stand. A cut that stays gets no entry in `plan.nodes`; a part whose ends and corners are within 5 cm and whose
+   ramps are the same gets none in `plan.edges`. They are never written, so nothing has to clean them up.
+2. **Rejoin: in this task** (about 45 lines). The rule covers it; without it R7 would need "until a crossover on it goes", which makes no
+   sense to a player. `Beside::new` and `Beside::joined` (`world/join.rs`) already put lines end to end: give them the planned lines, and
+   the laid one for a part that stays. `JoinPart` gets the sideways step `aside`, which it lacks. Marks go through `JoinPart::at`.
+3. **The marker goes** (`Op::RemovedWhole`, `Moving.removed`: about 10 lines out, 15 in). A stub under a platform takes its share like
+   any part, so it still meets the track on the station's other side. Then: a part with a cut end that joins nothing, all of it within
+   `station_box_reach` of its stations, is only the platform's own track. It keeps its share only if its station has an entry in
+   `plan.nodes`, or other track there has one in `plan.edges`. Else its entries go, with those of its cut ends and anchors.
+   - The 12:24 test: each stub holds a station partway along the deleted piece and nothing else there moves, so no move is left.
+   - Fault 3: a station at a piece's end has its own move, so its stub keeps its share, straight, from the moved platform.
+   - A slid station partway along goes back when its whole track is deleted: its move was a place on that track. Say so in the report.
+4. **Crossover beside another: in this task** (about 12 lines). Ask `planned_at` for both ends, which knows joints; today's test reads only
+   `plan.nodes`. With both ends joints on one piece, its line is that piece's planned line between their planned places, turned if need be.
+
+**What Construct charges.** `world/history.rs` stays: it charges the built pieces in `plan.edges`, now only those that move. A slid station
+charges no track, cut or not. Left: a slid platform that lands on a crossover pushes it along, so the pieces either side get a new end
+and are charged whole though their rails stay. Rare, and the price shows it.
+
+**Tests**, in `wasm/move_plan_tests.rs`, no new test function; each must fail before its fix.
+- 1, `waiting_line_to_sliding_station`: East slid, the piece cut between the stations. `plan.edges` and `plan.nodes` stay empty,
+  `move_plan_cost` and East's planned place are as before the cut.
+- 2, `t8417_stop_crossovers_follow_a_move`: the stop clicked off again. The crossover is gone, every piece lies 140 m over, Construct works.
+- 3, beside `t7546_track_drawn_on_from_an_end_station_of_a_move`: that station moved sideways, its piece deleted. The move stays, the
+  stub is straight and meets the platform, Construct works. The 12:24 assertion is untouched.
+- 4, `t7546_a_crossover_lies_along_its_track_in_both_places`: the other leg laid by `lay_alongside`; `lies` is true twice for it.
+- Then crossover, reroute and join tests by filter, and the NYC run once more with the stop clicked off at the end.
+
+**Words:** R7 and `track-and-service.md` stay, both become true. **Size:** about 90 lines in, 40 out, 60 of tests. **Files** added:
+`world/join.rs`, `world/remap.rs`. `world.rs`, `world/ops.rs` and `wasm/links.rs` go back to master.
+**Opus should build it.** The calls are made, but the first build failed by adding a case per kind of edit, and a wrong stretch here
+shows up as a wrong price or a kink, never as an error.

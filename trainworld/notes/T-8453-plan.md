@@ -1,0 +1,4 @@
+# T-8453 plan
+
+**Call made mid-build, 12-30 12:02 (orchestrator, answering t8453's question 1):** Do what you recommend: the short list guarded by the source scan, scope of restarts only. Docs-only scheduling stays as it is; the next sim landing's full run catches such a page, and T-8452 is in those files now. Say so in one line of your report. Question: "T-8453 reproduced 17/18. restarts controls reuse when master moves, while landingChecks and RUST_AFTER schedule full tests only for sim changes. A docs-only landing itself will not run Rust. I recommend keeping the stated restarts scope, grouping demand-rules.md and readsave.py with checkTools as checkInputs guarded by the existing independent source scan, since dynamic Rust scanning in production is much longer. Should I do that or also change docs-only scheduling which interacts with T-8452 stamps?"
+

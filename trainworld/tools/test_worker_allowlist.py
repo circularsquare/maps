@@ -360,7 +360,7 @@ class SharedRules(Rooted):
                           (f"{at} continue other --take-deleted trainworld/sim/a.rs", "mine"),
                           (f"{at} rebase mine --take-deleted trainworld/sim/a.rs", "mine")):
             self.assertFalse(wl.verdict(bad, tree)["gemini"], bad)
-        for sub in ("finish", "remove", "new", "park", "land"):
+        for sub in ("finish", "remove", "new", "land"):
             self.assertFalse(wl.verdict(f"{at} {sub} mine", "mine")["gemini"], sub)
         self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), {"gemini": True, "claude": True})
 

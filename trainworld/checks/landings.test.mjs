@@ -264,7 +264,7 @@ test('workers run only own-tree commands with the required arguments', () => {
     assert.ok(workerRefusal(env, sub, 'other', ['trainworld/x']));
   }
   for (const [cmd, name, rest] of [['finish', 'mine', []], ['remove', 'other', []], ['new', 'x', []], ['rebase', 'other', []],
-    ['rebase', 'mine', ['--force']], ['park', undefined, []]]) assert.ok(workerRefusal(env, cmd, name, rest), cmd);
+    ['rebase', 'mine', ['--force']], ['remove', 'mine', ['--temp']]]) assert.ok(workerRefusal(env, cmd, name, rest), cmd);
   assert.ok(workerRefusal({ TW_WORKER_RUN: 'run-a' }, 'rebase', '', []));
   assert.equal(workerRefusal({}, 'finish', 'mine', []), null);
   const script = fileURLToPath(new URL('./agent-tree.mjs', import.meta.url));

@@ -198,7 +198,7 @@ function build(src, label) {
   } else {
     temp = 'bench-' + label.replace(/[^\w-]/g, '-');
     tree = join(MAPS, '.tw-trees', temp);
-    if (existsSync(tree)) agentTree('remove', temp, '--force');
+    if (existsSync(tree)) agentTree('remove', temp, '--temp');
     agentTree('new', temp, src);
     commit = git(tree, 'rev-parse', 'HEAD');
     // agent-tree.mjs can carry local changes outside the freeze's game files.
@@ -227,7 +227,7 @@ function build(src, label) {
     sh('npx', ['vite', 'build', '--outDir', out, '--emptyOutDir', '--sourcemap', 'hidden'], { cwd: app, env });
   } finally {
     release(name);
-    if (temp) agentTree('remove', temp, '--force');
+    if (temp) agentTree('remove', temp, '--temp');
   }
   writeFileSync(join(out, 'perf-build.json'), JSON.stringify({ label, commit, src, wasm, builtAt: new Date().toISOString(), buildS: Math.round((Date.now() - t) / 1000) }) + '\n');
   shareFiles(out);

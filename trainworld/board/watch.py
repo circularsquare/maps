@@ -15,7 +15,7 @@ look is next due, told sets, busy/disk memory, last idle and Up next ids, and wh
 each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
 - task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
 - machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
-- trainworld's own (idle, upnext, park, prune, trees): trainworld only, without backlog.
+- trainworld's own (idle, upnext, prune): trainworld only, without backlog.
 
 Looks and cadences:
 - disk: free space under 30 GB / 10 GB / back to fine (every 5 minutes; tools/ops/disk.py), chiming for Anita as it falls;
@@ -28,8 +28,6 @@ Looks and cadences:
 - idle: every task that can start, and tasks to plan, while fewer than tasks.TARGET_AGENTS agents work (every 5 minutes
   for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
-- park: `checks/agent-tree.mjs park` hourly, messaging on parking, removal or repeated failure.
-- trees: unowned `.tw-trees/` folders untouched over 12 hours (tools/ops/worktrees.py, skipping `Keep trees:` / `Trees kept:` in notes/handoff.md), checked hourly, alerting at most every 12 hours; never removes a tree.
 - standing: hourly look for the nightly master checks, which send their own filing summary.
 - prune: the daily cleanup (tools/ops/disk.py; what goes: docs/orchestrator/traps.md), messaging only after removals.
 """
@@ -60,7 +58,6 @@ import shared_lock  # noqa: E402
 import startlist  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
-import worktrees  # noqa: E402
 
 
 def tw():
@@ -83,10 +80,6 @@ IDLE_EVERY = 3600
 UPNEXT_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
-PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
-TREES_EVERY = 3600
-TREES_HOURS = 12
-TREES_REPEAT = TREES_HOURS * 3600
 STANDING_EVERY = 3600
 PRUNE_EVERY = 86400
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
@@ -317,39 +310,6 @@ def standing_check():
         print(f"standing: {exc}", file=sys.stderr)
 
 
-def park_check(state):
-    """Report removals and parked targets, or one warning per streak of failed passes."""
-    try:
-        out = subprocess.run(["node", str(HOME / "checks" / "agent-tree.mjs"), "park"], cwd=twpaths.maps(), capture_output=True,
-                             check=True, text=True, encoding="utf-8", errors="replace", timeout=900,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-    except (OSError, subprocess.SubprocessError) as exc:
-        state["park_failures"] = count = state.get("park_failures", 0) + 1
-        if count == 3:
-            detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else None
-            reason = ((detail or "").strip() or str(exc)).splitlines()[-1]
-            return f"Parking failed {count} times in a row. {reason}"
-        return None
-    state.pop("park_failures", None)
-    lines = [line for line in out.splitlines() if line.startswith(("parked ", "removed ", "could not park", "could not remove"))]
-    if any(line.startswith(("parked ", "removed ")) and not line.startswith("parked 0 ") for line in lines):
-        return os.linesep.join(lines)
-
-
-def trees_check(state, now=None):
-    """The trees line for unowned .tw-trees folders untouched over TREES_HOURS, at most once per TREES_REPEAT."""
-    now = time.time() if now is None else float(now)
-    if now - state.get("told", -TREES_REPEAT) < TREES_REPEAT:
-        return None
-    stale = worktrees.scan(str(tw().parent), now=now, stale_hours=TREES_HOURS)["stale"]
-    if not stale:
-        return None
-    names = [s["name"] for s in stale]
-    state["told"] = now
-    return (f"trees: {len(names)} old work trees nobody works in: {', '.join(names)}; "
-            "start an agent to sweep them (docs/orchestrator/handover.md, Worker trees are cleaned up)")
-
-
 SHARED_EVERY = 900
 SHARED_MIN = 200 * 10**6
 # Deleted on purpose: rebuildq's rollback backups in data/work (prune_backup), place_index's .part and .old folders,
@@ -491,7 +451,6 @@ def tick(now=None):
     due = state.setdefault("due", {})
     told = state.setdefault("told", {})
     busy = state.setdefault("busy", {})
-    trees = state.setdefault("trees", {})
 
     def send(line, roles, backlog=True):
         return inbox.send(f"[watch, automatic] {line}", tw=root, roles=roles, backlog=backlog)
@@ -532,13 +491,6 @@ def tick(now=None):
             if l:
                 send(l, ("main", "world"))
 
-    if now >= due.setdefault("park", now + PARK_EVERY):
-        due["park"] = now + PARK_EVERY
-        with look("park"):
-            l = park_check(state)
-            if l and not send(l, ("main",), backlog=False) and state.get("park_failures"):
-                state["park_failures"] -= 1
-
     for key, every, check in (("prune", PRUNE_EVERY, prune_check), ("standing", STANDING_EVERY, standing_check)):
         if now >= due.setdefault(key, now + every):
             due[key] = now + every
@@ -546,15 +498,6 @@ def tick(now=None):
                 l = check()
                 if l:
                     send(l, ("main",), backlog=False)
-
-    if now >= due.setdefault("trees", now + TREES_EVERY):
-        due["trees"] = now + TREES_EVERY
-        with look("trees"):
-            prev = dict(trees)
-            l = trees_check(trees, now)
-            if l and not send(l, ("main",), backlog=False):
-                trees.clear()
-                trees.update(prev)
 
     if now >= due.get("quiet", 0.0):
         due["quiet"] = now + QUIET_EVERY

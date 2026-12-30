@@ -102,6 +102,7 @@ export function landingChecks({ dir, files, compile = false, deferRust = false, 
   const tests = ['-m', 'unittest', 'discover', '-s', 'trainworld/pipeline', '-p', 'test_*.py'];
   const saves = ['trainworld/checks/held-saves.mjs', '--landing'];
   const appDir = path.join(dir, 'trainworld/app');
+  const vite = 'trainworld/checks/vite-config.mjs';
   const row = (label, when, why, worker, cmd, args, cwd = dir) =>
     ({ label, when, why: why || '', worker, cmd, args, cwd });
   const gate = row('gates', 'preparing to report', present && 'every landing',
@@ -113,6 +114,7 @@ export function landingChecks({ dir, files, compile = false, deferRust = false, 
     gate,
     deferRust ? compiles
       : row('rust tests', 'sim/ changed', sim, [`${py} ${rust.join(' ')}`], pythonExe(), [script, ...rust.slice(1), '--force']),
+    row('Vite config', 'app/ changed', app, [`node ${vite}`], process.execPath, [vite]),
     row('typecheck', 'app/ changed (build WASM first if sim/ also changed)', app,
       [...(sim ? [wasm] : []), 'npm run check --prefix trainworld/app'],
       process.execPath, [path.join(appDir, 'node_modules/typescript/bin/tsc'), '--noEmit'], appDir),

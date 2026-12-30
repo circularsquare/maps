@@ -483,7 +483,8 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `memory-breakdown.mjs`: memory by process, context and worker role on a save, a focus city alone against a big save (`compare`); what it measures and what it found: `docs/memory-breakdown.md`
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
 - `lib/progress.mjs`: progress lines (elapsed, item counts) for long runs, and `runChild`, which forwards a child's progress to the parent's log; `tools/progress.py` is the Python twin (`Progress`, `run_child`)
-- `edit-work.mjs` compares WASM instructions and `memory.copy`/`memory.fill` bytes per function between master and a tree on the two players' saves.
+- `edit-work.mjs` compares WASM instructions and `memory.copy`/`memory.fill` bytes per function between a tree and its merge base with master on the two players' saves.
+  The base uses its own app and master's WASM. Rebase and rebuild if master's `sim/` differs from the base. App changes on master alone need no rebase.
   `lib/edit-steps.mjs` owns the edits and terrain arrival. `lib/wasm-count.mjs` instruments light WASM in memory. Results go under `artifacts/trainworld/edit-work/`.
 - `agent-tree.mjs` manages worktrees. See `dev-nowatch.mjs` and `static-serve.mjs` for servers. `serveRelease` serves a build with noritetsu's files beside it for smoke.
 - `landing-checks.mjs` selects the checks for a tree and supplies the commands for landing, briefs and resumes.

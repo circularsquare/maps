@@ -38,7 +38,7 @@ Each path removed is in `artifacts/trainworld/disk-prune.log`.
 - Persistent processes, never kill: `serve.py` (8800, restart only with `tools/ops/restart_serve.py`) and `rebuildq.py run`.
 - Never clear the pre-T5548 world copy: Anita wants it kept indefinitely, on Drive only:
   `gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz` (3.6 GB). It is the only copy. The queue's disk limit is 40 GB.
-- A leftover worktree with a data junction inside (a scratch figdiff folder): never delete recursively; a ghost entry for a gone folder is cleared by `git worktree prune`.
+- A leftover worktree with a data junction inside (a scratch figdiff folder): never delete recursively; for a missing worker folder use `agent-tree.mjs remove <name>` during the [review](../../notes/tree-review.md). Git can still hold work for that checkout.
 - A review diff misses untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.
 
 ## Builds and shells
