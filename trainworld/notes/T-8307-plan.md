@@ -43,7 +43,7 @@ notes/T-8307-check.md.
 3. `game/points.test.ts` names docs/ui-windows.md "Account and leaderboards" at its top.
 
 ## Production files
-trainworld/app/src/workers/clockDemand.ts
+trainworld/app/src/workers/clockDemand.ts#armSnapshot
 trainworld/app/src/game/points.ts
 trainworld/app/src/game/demand.ts
 trainworld/app/src/game/fareEstimate.ts
