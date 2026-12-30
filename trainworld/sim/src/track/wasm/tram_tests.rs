@@ -86,6 +86,22 @@ fn t8203_edit_view_keeps_the_pick_before_a_line_has_a_path() {
 /// stop sends a pick back to Train.
 #[test]
 fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
+    for (kind, level, limit, reason) in [(TrackKind::StreetTram, 0.0, 60.0, 6.0), (TrackKind::StreetTram, 1.0, 75.0, 0.0), (TrackKind::Tram, 0.0, 75.0, 0.0)] {
+        let mut a = api();
+        a.set_cash(1e6);
+        a.set_route_kind(kind as u8);
+        let ends = [0.0, 0.0, 0.0, 0.0, level, 0.0, 0.0, 3000.0, 0.0, level];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        for (x, name) in [(500.0, "West"), (2500.0, "East")] {
+            assert_eq!(a.add_station(2, edge_at(&a, x, 0.0), x, 0.0, 40, name.into()), 0, "{}", a.issues());
+        }
+        let stops = [station_at(&a, 500.0, 0.0), station_at(&a, 2500.0, 0.0)];
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &stops, 6, 3, 1, 2, 0xff0000, "Tram".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let speeds = a.line_stretch_speeds(id);
+        assert!((speeds[1] - limit).abs() < 1e-6 && speeds[2] == reason, "{kind:?} at {level}: {speeds:?}");
+    }
     let (mut a, st) = tram_between_rail();
     let tram = a.new_line_id();
     assert_eq!(a.set_line_with_trains(tram, &st[1..], 6, 3, 1, 2, 0xff0000, "Tram-train".into()), 0, "{}", a.issues());

@@ -14,7 +14,7 @@ import { linesByNum, stationsById, world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import type { Selection } from "../game/types";
 import { backBaseOf, profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
-import { LANE_ONE, lookWidth, trainsDrawn, vehicleLengthM, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
+import { LANE_ONE, lookWidth, trainsDrawn, vehicleMetres, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
@@ -317,7 +317,7 @@ function tripMayBeNear(n: NetworkBuffers, lb: LineBlocks, profile: number, dep: 
   const count = n.lineTable[geo * 4 + 1], len = n.lineTable[geo * 4 + 2], step = n.lineTable[geo * 4 + 3];
   const f = lb.first[geo], nb = lb.first[geo + 1] - f;
   if (!(step > 0) || count < 2) return lb.mark[f] === 1;
-  const margin = vehicleLengthM(n.lineCars?.[line] ?? 8) + 30;
+  const margin = vehicleMetres(n, line) + 30;
   const blockAt = (dd: number) => Math.min(nb - 1, Math.floor(Math.min(Math.floor(Math.max(0, Math.min(len, dd)) / step), count - 2) / LINE_BLOCK));
   for (let b = blockAt(d - margin), hi = blockAt(d + margin); b <= hi; b++) if (lb.mark[f + b]) return true;
   return false;

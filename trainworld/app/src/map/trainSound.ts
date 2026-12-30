@@ -8,7 +8,7 @@ import { audioOut, soundOn } from "./audioOut";
 import { anchor, localToMercMatrix, mul4 } from "./geo";
 import { clipToCss, type Camera } from "./gl";
 import { arriveS, backBaseOf, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
-import type { NetworkBuffers } from "./networkTypes";
+import { isRailVehicle, type NetworkBuffers } from "./networkTypes";
 import { metaAt, metaLines, phaseCount, phaseFirst, profileLine, tripDrawn, tripSeconds } from "./profiles";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
@@ -388,7 +388,7 @@ export function updateTrainSounds(rnd: NetworkRenderer, cam: Camera, time: numbe
   const pad = 60;
   for (let l = 0; l < lines; l++) {
     visLines[l] = 0;
-    if ((n.lineCars?.[l] ?? 8) < 1 || hidden.lines.has(l)) continue;
+    if (!isRailVehicle(n, l) || hidden.lines.has(l)) continue;
     const x0 = boxes[l * 4];
     if (!(x0 === x0)) continue; // NaN: no samples
     const y0 = boxes[l * 4 + 1], x1 = boxes[l * 4 + 2], y1 = boxes[l * 4 + 3];

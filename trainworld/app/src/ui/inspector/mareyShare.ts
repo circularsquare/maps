@@ -3,7 +3,8 @@
 // train guard's); and where trains of other routes cross the chart line's path at grade, from the
 // train guard's conflicts (`TrackApi.guard_conflicts`: flat crossings, and junction moves that cross).
 
-import type { NetworkBuffers } from "../../map/networkTypes";
+import { backBaseOf, lineOfRow } from "../../map/trainEval";
+import { isRailVehicle, type NetworkBuffers } from "../../map/networkTypes";
 
 /** as the train guard's: a move's key from its arriving and leaving path entries */
 const MOVE_KEY = 2 ** 26;
@@ -34,10 +35,10 @@ function indexOf(n: NetworkBuffers): Index | null {
     if (a) a.push(...v);
     else m.set(key, v);
   };
+  const lineOf = lineOfRow(backBaseOf(n.lineTable));
   for (let l = 0; 2 * l + 1 < T.length; l++) {
     const f = T[2 * l], c = T[2 * l + 1];
-    // a bus runs on roads
-    if (!c || (n.lineCars?.[l] ?? 8) < 1) continue;
+    if (!c || !isRailVehicle(n, lineOf(l))) continue;
     for (let k = f; k < f + c; k++) {
       push(byEdge, E[k] >> 1, l, k);
       if (k + 1 < f + c) {
