@@ -1457,12 +1457,18 @@ A station with track but no platform buttons keeps the plain marker. The right c
   a very large network the search may stop early and name none (`OPPOSED_JOINT_MAX` 100,000). With
   no such joint, a joined pair that only reaches against a track's way puts the badge at the middle of
   the first such track on the way with the fewest of them. A refused stop click gets either badge, the
-  joint's only for a hop to or from that stop. When every pair reaches on a broken line with a stored path
-  and `line_gap` finds a broken step (other than a loop's return lap, reason 3), a U-turn badge sits at
-  that entry's end node (turn impossible). Otherwise, when the line's cycle search
-  finishes under its cap without closing (`CycleInput::reach`), the last stop it reaches gives
-  reason 3 at an open line's turn-back end, or reason 6 (a cut track halfway between that stop and the next
-  indicating no route). A capped search gives no mark.
+  joint's only for a hop to or from that stop. When every pair reaches on a broken line, a U-turn badge
+  (reason 3) sits where `line_gap` finds a broken step on the stored path (except a loop's return lap).
+  Otherwise the cycle search (`CycleInput::reach`) distinguishes a failed turn from a failed hop.
+  A failed turn gets the badge at the turn-back stop. If only the outward path is stored and the search
+  closes or gives no answer, the badge stays at the end of that path. Only searches with this fallback
+  share `CYCLE_SETTLE_MAX` (3,600,000 labels) per `route_faults` request, selected line first.
+  A search that hits the limit or starts after it gives no answer. Each line without a stored
+  location gets its own full allowance.
+  A failed hop with no more specific track fault gets a cut track halfway between its stops (reason 6, no route).
+  If a detour adds over an hour (R123, reason 7), the same mark sits between the first affected pair.
+  Show frames both stations. The alert and line panel name them in travel order. The hover says “here”
+  instead, and none offers a fix because the cause can lie beyond either station.
 - **Long detours**. With Track issues on, the open line's shorter ways are dotted on the map.
   A gray cut track marks a single junction where trains can't switch tracks. Hovering explains it. Clicking the
   badge dismisses nothing. The line's locate button frames the shorter way.

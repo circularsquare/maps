@@ -162,11 +162,16 @@ impl Network {
 
     /// Requires a nonempty outward path. A missing return strands an open line even if that path closes on itself.
     pub fn line_gap(&self, runs: &Runs, path: &[PathEntry], back: &[PathEntry]) -> Option<(usize, usize)> {
+        self.line_gap_with_source(runs, path, back).map(|(step, _)| step)
+    }
+
+    /// The last outward entry only stands in for the gap when the return is missing.
+    pub(super) fn line_gap_with_source(&self, runs: &Runs, path: &[PathEntry], back: &[PathEntry]) -> Option<((usize, usize), bool)> {
         let closed = exact_closed(&runs[0]);
         if !closed && back.is_empty() {
-            return Some((0, path.len() - 1));
+            return Some(((0, path.len() - 1), true));
         }
-        self.runs_gap(closed, [path, back])
+        self.runs_gap(closed, [path, back]).map(|step| (step, false))
     }
 
     /// Shared by line_gap and cycle settling. Each lap closes onto itself for a loop (is_loop), else run 0 then

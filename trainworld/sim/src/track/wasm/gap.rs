@@ -1,6 +1,6 @@
 //! Where a line's route fails or turns aside (`route_faults`, T-6515, T-6517, T-6516, T-7199):
 //! missing track (1), one-way track (2), can't turn back (3), a gap bypassed by an automatic crossover (4) or
-//! reversal (5), or no route (6).
+//! reversal (5), no route (6), or a detour over an hour (7).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f64::consts::PI;
@@ -11,7 +11,7 @@ use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::cross;
 use crate::track::net::{path_dir, path_edge, path_key, Circuit, CycleInput, Reach, View};
-use crate::track::params::LEVEL_H;
+use crate::track::params::{CYCLE_SETTLE_MAX, LEVEL_H};
 use crate::track::runs::{autofill_in, exact_closed, PathHint, Runs};
 
 const REASON_GAP: f64 = 1.0;
@@ -20,6 +20,14 @@ const REASON_NO_TURN: f64 = 3.0;
 const REASON_BY_CROSSOVER: f64 = 4.0;
 const REASON_BY_REVERSAL: f64 = 5.0;
 const REASON_NO_ROUTE: f64 = 6.0;
+const REASON_TOO_LONG: f64 = 7.0;
+
+struct TurnPlace {
+    stop: u32,
+    pt: [f64; 2],
+    missing_return: bool,
+}
+
 const TIE_M: f64 = 1.0;
 /// Lateral margin (m) subtracted from a piece's centre-line distance floor so offset rails are never skipped.
 const LATERAL_PAD_M: f64 = 50.0;
@@ -537,7 +545,7 @@ impl TrackApi {
         PairGap::Gap(metres, b.pt_a, b.pt_b)
     }
 
-    fn turn_place(&self, line: u32, runs: &Runs) -> Option<(u32, [f64; 2])> {
+    fn turn_place(&self, line: u32, runs: &Runs) -> Option<TurnPlace> {
         let net = &self.w.net;
         if !net.line_broken.get(line as usize).copied().unwrap_or(false) {
             return None;
@@ -552,7 +560,7 @@ impl TrackApi {
         {
             return None;
         }
-        let (r, k) = net.line_gap(runs, path, &back)?;
+        let ((r, k), missing_return) = net.line_gap_with_source(runs, path, &back)?;
         if exact_closed(&runs[0]) && r == 1 {
             return None;
         }
@@ -572,7 +580,7 @@ impl TrackApi {
                 da.total_cmp(&db).then_with(|| a.serves.cmp(&b.serves))
             })?
             .serves;
-        Some((stop, pt))
+        Some(TurnPlace { stop, pt, missing_return })
     }
 
     fn line_runs_for(&self, line: u32, station: u32, cx: &ComplexesOnce) -> Option<(Circuit, bool)> {
@@ -938,17 +946,26 @@ impl TrackApi {
     /// `[line, reason, from, to, metres, lon a, lat a, lon b, lat b]`.
     /// - `stations[k]` is the refused station node id for `lines[k]`, or `u32::MAX` for the line as it stands.
     /// - `reason`: `1` = missing track (gap), `2` = one-way track running the wrong way, `3` = can't turn back,
-    ///   `4` = gap bypassed by an automatic crossover, `5` = gap bypassed by a reversal, `6` = no route.
+    ///   `4` = gap bypassed by an automatic crossover, `5` = gap bypassed by a reversal, `6` = no route,
+    ///   `7` = first hop over an hour slower than the quickest track (R123).
     /// - Reason 2 marks the joint where opposite directions meet when that alone stops the line (`CycleInput::opposed_joint`),
     ///   with the hop it stops; else the middle of the first track of a hop that runs the wrong way. A train passes through
     ///   a middle stop, so a hop that is only reached by turning there counts as one.
     /// - `from`, `to`: station node ids (`RunStop::serves`) in travel order (swapped on the return run; equal for reason 3).
-    /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2, 3 and 6.
-    /// - `lon a, lat a` is on `from`'s side (or the loose end for reasons 4-5, or `from` for reason 6);
-    ///   `lon b, lat b` is on `to`'s side (or the point it lines up with, or `to` for reason 6; equal for reasons 2 and 3).
+    /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2, 3, 6 and 7.
+    /// - `lon a, lat a` is on `from`'s side (or the loose end for reasons 4-5, or `from` for reasons 6-7);
+    ///   `lon b, lat b` is on `to`'s side (or the point it lines up with, or `to` for reasons 6-7; equal for reasons 2 and 3).
     /// - At most one row per line; no row means no named fault was found, or `line` is a bus, ferry, or dead line.
     ///   Match rows by `line`, not by index in the input slice.
     pub fn route_faults(&self, lines: &[u32], stations: &[u32]) -> Vec<f64> {
+        // An open Issues list asks again on each edit. Only an inferred turn has a fallback.
+        let mut left = CYCLE_SETTLE_MAX;
+        self.route_faults_with_budget(lines, stations, &mut left)
+    }
+}
+
+impl TrackApi {
+    pub(super) fn route_faults_with_budget(&self, lines: &[u32], stations: &[u32], left: &mut usize) -> Vec<f64> {
         let net = &self.w.net;
         let mut joins: Option<NodeJoins> = None;
         let mut rail_parts: Option<Parts> = None;
@@ -1005,21 +1022,30 @@ impl TrackApi {
             if let Some((from, to, pt)) = self.opposed_place(line, station, runs) {
                 push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
             } else if station == u32::MAX {
-                if let Some((stop, pt)) = self.turn_place(line, runs) {
-                    push(line, REASON_NO_TURN, stop, stop, 0.0, pt, pt);
-                } else if let Some(Reach::Fails { run, stop, next, turn }) = CycleInput::reach(net, line, View::of_built(net.line_constructed(line))) {
+                // A missing stored return can also mean the search refused a hop after the turn.
+                let place = self.turn_place(line, runs);
+                let mut own = CYCLE_SETTLE_MAX;
+                let budget = match place {
+                    Some(TurnPlace { missing_return: false, .. }) => None,
+                    Some(_) => Some(&mut *left),
+                    None => Some(&mut own),
+                };
+                let reach = budget.and_then(|n| CycleInput::reach(net, line, View::of_built(net.line_constructed(line)), n));
+                if let Some(Reach::Fails { run, stop, next, turn, late }) = reach {
                     let a = runs[run][stop];
                     let b = runs[run][next];
-                    let against = (!turn && stop > 0).then(|| self.hop_way_through(a.node, b.node, tram));
+                    let against = (!late && !turn && stop > 0).then(|| self.hop_way_through(a.node, b.node, tram));
                     if let Some(HopWay::Against(tk)) = against {
                         let pt = track_middle(net, tk);
                         push(line, REASON_ONE_WAY, a.serves, b.serves, 0.0, pt, pt);
                     } else if net.node_ok(a.node) && net.node_ok(b.node) {
                         let pt_a = [net.node_x[a.node as usize], net.node_y[a.node as usize]];
                         let pt_b = [net.node_x[b.node as usize], net.node_y[b.node as usize]];
-                        let reason = if turn { REASON_NO_TURN } else { REASON_NO_ROUTE };
+                        let reason = if late { REASON_TOO_LONG } else if turn { REASON_NO_TURN } else { REASON_NO_ROUTE };
                         push(line, reason, a.serves, b.serves, 0.0, pt_a, pt_b);
                     }
+                } else if let Some(TurnPlace { stop, pt, .. }) = place {
+                    push(line, REASON_NO_TURN, stop, stop, 0.0, pt, pt);
                 }
             }
         }

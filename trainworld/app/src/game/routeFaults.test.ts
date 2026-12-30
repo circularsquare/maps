@@ -33,4 +33,11 @@ const { lines } = readFaults(new Float64Array(), [1, 2], { 1: { status: "broken"
 if (lines.get(1) !== null || lines.has(2)) throw new Error("Only broken lines get a fallback");
 if (brokenLineText(w, issue, lines.get(2)) !== undefined) throw new Error("No reason before the answer");
 check(brokenLineText(w, issue, lines.get(1)) ?? [], "Trains can't turn back at the end of this line", crossover);
+const stops = { save: { stations: [{ id: "1", name: "Park" }, { id: "2", name: "Hill" }] }, lineStats: {} } as import("./types").WorldView;
+const late = readFaults(new Float64Array([1, 7, 2, 1, 0, 1, 0, 0, 0]), [1], { 1: { status: "broken" } }, null).lines.get(1);
+if (!late) throw new Error("Missing late hop");
+check(brokenLineText(stops, issue, late) ?? [], "Trains would go over an hour out of their way from Hill to Park");
+check(brokenLineText(stops, { ...issue, tram: true }, late) ?? [], "Trams would go over an hour out of their way from Hill to Park");
+check(faultText(late, "train"), "Trains would go over an hour out of their way here");
+check(faultText(late, "tram"), "Trams would go over an hour out of their way here");
 export {};

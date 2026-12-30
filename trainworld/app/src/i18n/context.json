@@ -1539,6 +1539,8 @@
   "routeFault.wrongWayNear": "Broken line alert and Issues list hover when one-way track blocks the line. {station} is the name of the stop nearest the one-way track.",
   "routeFault.noTurnNear": "Broken line alert and Issues list hover when trains or trams can't turn back at a place on the line. vehicle: tram or train; {station} is the name of the stop nearest where the turn fails.",
   "routeFault.noTurn": "Hover on a red ring where trains or trams on a broken line can't turn back. vehicle: tram or train.",
+  "routeFault.tooLongBetween": "Broken line alert and line panel. The detour adds over an hour compared with the quickest track. {from} and {to} are consecutive station names in travel order. vehicle: tram or train.",
+  "routeFault.tooLong": "Map hover between the two stations where a detour adds over an hour and stops the line. vehicle: tram or train.",
   "routeFault.disconnected": "Hover on a red ring where two nearby tracks fail to join.",
   "routeFault.missing": "Hover on a red ring. {distance} is the length of missing track including its unit.",
   "routeFault.byCrossover": "Second line of hover on a red ring where a working line uses an automatic crossover to get around a gap. vehicle: tram or train.",

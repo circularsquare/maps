@@ -45,16 +45,20 @@ export function dismissFault(f: RouteFault) {
 export function showFault(f: RouteFault) {
   const next = new Set(dismissed.peek());
   if (next.delete(key(f))) dismissed.value = next;
-  locatePoints(f.ends, 15, STATIONS_ZOOM);
+  locatePoints(f.ends, 15, f.reason === REASON.noRoute || f.reason === REASON.tooLong ? undefined : STATIONS_ZOOM);
 }
 
-export const REASON = { gap: 1, oneWay: 2, noTurn: 3, byCrossover: 4, byReversal: 5, noRoute: 6 } as const;
+export const REASON = { gap: 1, oneWay: 2, noTurn: 3, byCrossover: 4, byReversal: 5, noRoute: 6, tooLong: 7 } as const;
 
 export function missingTrack(f: Pick<RouteFault, "reason" | "metres">) {
   return (f.reason === REASON.gap || f.reason === REASON.byCrossover || f.reason === REASON.byReversal) && f.metres > 50;
 }
 
-export function faultText(f: Pick<RouteFault, "reason" | "metres"> | undefined, vehicle: Vehicle, station?: string, issue?: string): [string] | [string, string] {
+export function faultText(f: Pick<RouteFault, "reason" | "metres"> | undefined, vehicle: Vehicle, place?: string | { from: string; to: string }, issue?: string): [string] | [string, string] {
+  if (f?.reason === REASON.tooLong) {
+    return [typeof place === "object" ? t("routeFault.tooLongBetween", { vehicle, ...place }) : t("routeFault.tooLong", { vehicle })];
+  }
+  const station = typeof place === "string" ? place : undefined;
   if (!f && issue === "NoLapBack") return [t("lineInspector.brokenNoLap")];
   if (f?.reason === REASON.oneWay) {
     return [station === undefined ? t("stopMarkers.wrongWay") : t("routeFault.wrongWayNear", { station }), t("routeFault.tryDirection")];
@@ -96,6 +100,9 @@ export function detourText(w: WorldView, d: Detour, vehicle: Vehicle) {
 
 export function brokenLineText(w: WorldView, st: Partial<Pick<LineStats, "bus" | "tram" | "type" | "issue">>, f: RouteFault | null | undefined) {
   if (f === undefined) return;
+  if (f?.reason === REASON.tooLong) {
+    return faultText(f, vehicleOf(st), { from: stopLabel(w, String(f.from)), to: stopLabel(w, String(f.to)) });
+  }
   return faultText(f ?? undefined, vehicleOf(st), f ? nearestStop(w, f.from, f.to, f.ends[0], f.ends[1]) : undefined, st.issue);
 }
 
@@ -182,11 +189,11 @@ export function startRouteFaults() {
     const open = troubleOpen.value, refused = refusedStop.value;
     const line = refused?.line ?? markedLine.value;
     const w = (open || line !== null) && version.value !== undefined ? world.peek() : null;
-    const lines: number[] = [];
+    // Give the selected line first use of the shared search budget.
+    const lines: number[] = w && line !== null ? [line] : [];
     if (w && open) {
-      for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "broken") lines.push(l.num);
+      for (const l of w.save.lines) if (l.num !== line && w.lineStats[l.id]?.status === "broken") lines.push(l.num);
     }
-    if (w && line !== null && !lines.includes(line)) lines.push(line);
     if (!w || !lines.length) {
       answer.value = empty;
       return;

@@ -649,6 +649,94 @@ fn reversal_past_branch_marks_ahead_gap_only() {
 }
 
 #[test]
+fn t8418_late_hop_names_its_stations() {
+    use crate::track::tests::{node, single, station};
+
+    let mut a = api();
+    let [west, mid, east] = [0.0, 1000.0, 2000.0].map(|x| node(&mut a.w, x, 0.0, 0));
+    let short = single(&mut a.w, west, mid, &[], 0).unwrap();
+    single(&mut a.w, mid, east, &[], 0).unwrap();
+    let bends = [(6000.0, 0.0), (6000.0, 240000.0), (-4000.0, 240000.0), (-4000.0, 0.0)];
+    single(&mut a.w, east, west, &bends, 0).unwrap();
+    station(&mut a.w, west, 200);
+    station(&mut a.w, east, 200);
+    let id = line(&mut a, &[west, east]);
+    let lines = [id, line(&mut a, &[west, east]), line(&mut a, &[west, east])];
+    let out = a.w.net.line_path(id).to_vec();
+    assert!(!out.is_empty());
+    assert_eq!(a.set_edges_oneway(&[short], &[1]), 0, "{}", a.issues());
+    assert!(a.line_broken(id));
+    let check = |a: &TrackApi| {
+        let rows = faults(a, &[id], &[u32::MAX]);
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        let f = &rows[0];
+        assert_eq!((f.reason, f.from, f.to, f.metres), (7, east, west, 0.0));
+        assert!(near(f.a, [2000.0, 0.0], 0.1) && near(f.b, [0.0, 0.0], 0.1), "{f:?}");
+    };
+    check(&a);
+
+    // Losing the stored path leaves no inferred turn. Even the last line must get its own search.
+    let mut left = 1;
+    let rows = a.route_faults_with_budget(&lines, &[u32::MAX; 3], &mut left);
+    assert_eq!(left, 1);
+    assert_eq!(rows.len(), 9 * lines.len());
+    for (row, line) in rows.chunks_exact(9).zip(lines) {
+        assert_eq!(&row[..4], &[line as f64, 7.0, east as f64, west as f64]);
+    }
+
+    // With just the outward path stored, line_gap points to a turn at East.
+    a.allow_invariant_breaks();
+    let net = &mut a.w.net;
+    net.line_path[id as usize] = net.paths.replace(net.line_path[id as usize], &out);
+    net.line_back[id as usize] = None;
+    check(&a);
+
+    use crate::track::net::Network;
+    use crate::track::wasm::{mend::mend_tests::old_line, test_util::{draw_xo, scenes}};
+
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (2000.0, "M"), (3200.0, "E")]);
+    a.set_auto_crossovers(false);
+    draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+    old_line(&mut a, 0, &stations);
+    let (west, east) = (stations[0], stations[2]);
+    assert!(!a.w.net.line_path(0).is_empty() && a.w.net.back_path(0).is_none());
+    for ask in [usize::MAX, 1] {
+        let was = Network::set_proof_at(ask);
+        let rows = faults(&a, &[0], &[u32::MAX]);
+        Network::set_proof_at(was);
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!((rows[0].reason, rows[0].from, rows[0].to), (3, west, west), "ask {ask}");
+    }
+
+    // The first search hits the limit. The next has no budget to start. Both keep the stored end.
+    let mut left = 1;
+    let rows = a.route_faults_with_budget(&[0, 0], &[u32::MAX; 2], &mut left);
+    assert_eq!(left, 0);
+    assert_eq!(rows.len(), 18);
+    for row in rows.chunks_exact(9) {
+        assert_eq!(&row[1..4], &[3.0, east as f64, east as f64]);
+    }
+}
+
+#[test]
+#[ignore]
+fn t8418_polska_line_29_labels() {
+    use crate::track::params::CYCLE_SETTLE_MAX;
+    use crate::track::wasm::mend::mend_tests::load_real;
+
+    let path = std::env::var("T6179_SAVE").expect("pass Polska day 15922 with --save");
+    std::thread::Builder::new().stack_size(256 << 20).spawn(move || {
+        let mut a = load_real(&path).unwrap();
+        while a.settle_owed_step() {}
+        a.settle_owed();
+        let mut left = CYCLE_SETTLE_MAX;
+        let row = a.route_faults_with_budget(&[29], &[u32::MAX], &mut left);
+        eprintln!("line 29: {} reach labels, row {row:?}", CYCLE_SETTLE_MAX - left);
+        assert_eq!(row[1], 7.0);
+    }).unwrap().join().unwrap();
+}
+
+#[test]
 fn t7199_deleted_end_crossover_names_turn_back() {
     use crate::track::wasm::test_util::{draw_xo, scenes};
 

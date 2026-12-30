@@ -4,6 +4,42 @@
 use super::*;
 use crate::track::runs::{stand_at, RunStop, Stand};
 
+impl Network {
+    /// How far `c`'s cycle search reaches on existing track (T-7199). Loops search lap 0 only in each mode
+    /// `c.lap` allows, keeping the deeper failure; either closing gives `Reach::Closes`.
+    pub fn route_reach(&self, c: &CycleRuns, left: &mut usize) -> Option<Reach> {
+        let free = c.unlisted();
+        let c = &CycleRuns { exact: free.as_ref().map_or(c.exact, |[a, b]| [a, b]), ..*c };
+        let e = self.shunt_m(&c.runs);
+        let starts = self.cycle_starts(*c.runs[0].first()?);
+        let (trips, kinds) = trips(c);
+        HopBounds::with(self, |bounds| {
+            let mut deepest: Option<(usize, Reach)> = None;
+            for &circle in kinds {
+                if *left == 0 {
+                    return None;
+                }
+                let mut pass = Pass::new(self, &trips[0], *left, e, true, false, circle, &[], &[], bounds)?;
+                let closes = pass.search(&starts, None, &[], f64::INFINITY).is_some();
+                *left = left.saturating_sub(pass.labelled);
+                if pass.stopped() {
+                    return None;
+                }
+                if closes {
+                    return Some(Reach::Closes);
+                }
+                let k = pass.reached.layer;
+                if deepest.is_none_or(|(reached, _)| k > reached) {
+                    let (run, stop, next, turn) = pass.last_stop(k);
+                    let (next, turn) = if pass.reached.late { (stop + 1, false) } else { (next, turn) };
+                    deepest = Some((k, Reach::Fails { run, stop, next, turn, late: pass.reached.late }));
+                }
+            }
+            deepest.map(|(_, fail)| fail)
+        })
+    }
+}
+
 /// A train arriving on `p`: whether a shunt was just run to it, whether it stands at the stop there, and how its run stands.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(super) struct At {
@@ -62,14 +98,93 @@ struct Asked<'b> {
 impl<'a> Pass<'a> {
     /// The steps of a train on its way to the stop of layer `k`, with every turn a run's end could lend.
     pub(super) fn hop_steps(&self, parts: &mut Successors, at: At, k: usize, with: Option<(bool, &Candidates)>) -> Vec<At> {
+        self.hop_onward(parts, at, k, with).iter().map(Onward::at).collect()
+    }
+
+    fn hop_onward(&self, parts: &mut Successors, at: At, k: usize, with: Option<(bool, &Candidates)>) -> Vec<Onward> {
         let locked = self.circle && (k <= self.first_stop || k >= self.last_stretch);
         let At { p, stands, .. } = at;
         let turns = stands || (!locked && (self.net.turn_end(self.net.path_nodes(p).1) || (self.lends[k] != 0 && self.net.turn_point(p))));
         let shunt = (!stands && !locked).then_some((self.run(k), 0.0));
-        self.next(parts, at, turns.then_some(0.0), with, shunt).iter().map(Onward::at).collect()
+        self.next(parts, at, turns.then_some(0.0), with, shunt)
     }
 
-    /// Proof that no round trip closes: the first layer trains can't be brought to in a way they can go on from, or None
+    /// Even the fastest arrival from any platform must be late. Ignoring stands, turns and dependencies
+    /// between hops can only make this proof miss a late hop, which the chosen lap still checks.
+    pub(super) fn late_hop(&self, with: Option<&Candidates>) -> Option<usize> {
+        if self.c.is_loop() {
+            return None;
+        }
+        let stops = self.stop_layers();
+        let mut j = *stops.last()?;
+        for k in stops {
+            if self.hop_start[k] == k {
+                let seconds = self.fastest_hop(j, k, with);
+                // Built track gives the most generous limit, even for a lap that ends up waiting on blueprint.
+                if self.too_late(k, seconds, false) {
+                    return Some(k);
+                }
+            }
+            j = k;
+        }
+        None
+    }
+
+    fn fastest_hop(&self, j: usize, k: usize, with: Option<&Candidates>) -> f64 {
+        use std::cmp::Reverse;
+        let net = self.net;
+        let Layer::Stop { stand, .. } = self.layers[j] else { unreachable!() };
+        let Layer::Stop { stand: to, .. } = self.layers[k] else { unreachable!() };
+        let v_top = self.aims[k].0.borrow().v_top;
+        let priority = |at: At, time: f64| {
+            let left = distance_to(net, net.path_nodes(at.p).1, [to.node, to.serves]) / v_top;
+            Reverse(((time + left).to_bits(), time.to_bits(), at))
+        };
+        let mut open = BinaryHeap::new();
+        let mut best = HashMap::new();
+        let mut successors = self.successors.borrow_mut();
+        let mut nodes = vec![stand.node, stand.serves];
+        nodes.dedup();
+        for a in nodes.into_iter().flat_map(|n| self.into_node(n)) {
+            let stops = self.stops(a, self.layers[j]).is_some();
+            if stops || with.is_some() {
+                open.push(priority(At::stops(a), 0.0));
+            }
+            // A facing crossover behind the platform may fit even when the turn ahead does not.
+            if let Some(off) = with.filter(|_| !stops) {
+                for (q, ..) in self.into_cands(successors.entry(a).or_default(), a, j, off) {
+                    open.push(priority(At::turned(net, q), net.entry_time(q)));
+                }
+            }
+        }
+        while let Some(Reverse((_, bits, at))) = open.pop() {
+            // A free crossover may shorten the remaining distance. Allow a cheaper arrival to reopen the state.
+            if best.get(&at).is_some_and(|&old| old <= bits) {
+                continue;
+            }
+            best.insert(at, bits);
+            let time = f64::from_bits(bits);
+            let parts = successors.entry(at.p).or_default();
+            if !at.stands && at.way != Way::Owes && self.stops(at.p, self.layers[k]).is_some() {
+                return time;
+            }
+            if let Some(off) = with {
+                if !at.stands && at.way.single().is_some() && !self.into_cands(parts, at.p, k, off).is_empty() {
+                    return time;
+                }
+                for to in self.over_cands(parts, at, off) {
+                    open.push(priority(to, time));
+                }
+            }
+            for x in self.hop_onward(parts, at, k, with.map(|off| (true, off))) {
+                let step = if at.stands { x.run_s.min(net.entry_time(x.q)) } else { x.run_s };
+                open.push(priority(x.at(), time + step));
+            }
+        }
+        f64::INFINITY
+    }
+
+    /// Proof that no round trip closes: the number of layers served before failure, or None
     /// where there may be a way. Works back from the end of the trip, asking which arrivals at each stop can reach an
     /// arrival at the next that can itself go on. Costs, waypoints and the track the trip began on are left out, and every
     /// turn a run's end could lend is allowed, so it can only err towards "may be".
@@ -142,6 +257,15 @@ impl<'a> Pass<'a> {
                     !self.into_cands(successors.entry(a).or_default(), a, j, off).is_empty()
                 }));
                 if !crosses_in {
+                    // A failed departure from the first stop belongs to the turn closing the return run.
+                    if !self.c.one_way {
+                        if i == last && good.is_some() {
+                            return Some(k + 1);
+                        }
+                        if (j == self.k0 && !stopping.is_empty()) || j + 1 == self.layers.len() {
+                            return Some(j + 1);
+                        }
+                    }
                     return Some(if stopping.is_empty() { j } else { k });
                 }
             }
@@ -177,7 +301,7 @@ impl<'a> Pass<'a> {
             cap: 0,
             labelled: 0,
             settled: 0,
-            reached: 0,
+            reached: SearchEnd::default(),
             cut: false,
             met_blueprint: false,
             any_room: false,
