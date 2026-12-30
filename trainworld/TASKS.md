@@ -452,6 +452,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8437 [P4] {L:cleanup} Remove app exports that nothing reads
   - Context: 18 exports in 16 files, about 85 lines, found by reading 12-30. pieceWordBefore looks unused but is live (clockWord.ts builds its name): it stays.
   - Goal: The listed exports are gone and the typecheck and app tests pass
+- T-8445 [P2] {L:workflow} An unused test game closes sooner when others wait
+  - Context: Seen 12-30: t8433's game (checks/play.mjs) held 3 cores for 30 minutes while it wrote code; three builders and a look waited up to 23 minutes. play.mjs closes a game after 30 unused minutes whatever the queue. cores.py knows who waits.
+  - Goal: With somebody waiting for cores, a game unused for 4 minutes closes and says so at the next call
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
