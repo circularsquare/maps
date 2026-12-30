@@ -390,13 +390,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
   - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
   - Goal: Back or Close during the download leaves the player where they were, and no game starts
-- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it (taking, 2026-12-30, agent t8450)
+- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it
   - Context: After T-8433 a bus beside a tram dips under it for a few pixels where it turns away, since the join goes to the rail's corner instead of where the shifted and the next run meet. Hong Kong Bus 1 near Jackson Rd, scratch/looks133/b-hk-after.png.
   - Goal: A bus in the schematic turns away from the side it runs on, without crossing under the rail line
 - T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
   - Context: Seen 12-30 in the start menu on a phone: the line with lines and stations goes under the download button when a save's name or place takes more rows. Picture scratch/looks133/t-phone-list-bottom.png. Not checked whether 0.5 does it too.
   - Goal: On a phone every line of a save's card can be read beside its buttons
-- T-8454 [P1] {L:timetables} Exact schedule changes work or say why
+- T-8454 [P1] {L:timetables} Exact schedule changes work or say why (taking, 2026-12-30, agent t8454)
   - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
   - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
 - T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme (taking, 2026-12-30, agent t8457)
@@ -405,6 +405,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
+- T-8459 [P2] {L:small-fixes} The region goals map is missing most of Africa (taking, 2026-12-30, agent t8459)
+  - Context: Found 12-30 on 8800 (9b4020b6b) in the Helsinki save: after 30 s the map still has no Africa but the north and south, little of Australia, no Greenland, gaps in Canada and Siberia. The freeze's outlines.json has those zones (los, cai, per). T-5764's builder saw 4,950 outlines load from another save.
+  - Goal: Every region is drawn on the region goals map in any game, however it was opened
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -449,7 +452,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8455 [P2] {L:workflow} edit-work runs in a tree behind master's app
   - Context: 12-30: edit-work.mjs refused t8314, t8418 and t7193m because master's app/ had moved since their rebase; each needs a new rebase and WASM build (10 to 20 minutes, 2 cores), and by then master has moved again. t7193m's builder counted with the tree's own app/ for both builds by a script of its own: scratch/t7193-krakow/ew.mjs.
   - Goal: A builder gets edit-work's verdict in its tree without a rebase when only app files moved, and the comparison stays honest
-- T-8456 [P3] {L:workflow} The 8800 build checks the app before the WASM (taking, 2026-12-30, agent t8456)
+- T-8456 [P3] {L:workflow} The 8800 build checks the app before the WASM
   - Context: 12-30: a build ran 21 minutes of WASM and then failed because vite.config.ts could not load (T-8439 with T-8204). Loading the config and the typecheck take seconds and could run first, or beside the WASM. Same in deploy.py's build.
   - Goal: A build that can't work because of the app says so in its first minute
 
