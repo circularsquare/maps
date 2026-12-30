@@ -470,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
   - Goal: A planned station no line uses costs the page no more than a piece of track
 - T-8392 [P2] {L:map-look} Smaller station size hides station dots sooner when zooming out
-  - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes.
+  - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 - T-8393 [P2] {L:small-fixes} {waits:reviewed, goes in with the next app round} Station names cut to one letter in joined stations
   - Context: Look agent 12-29, player-big, RS Cairo North (6 stations): each row's name shows one letter, also where few lines stop, so rows can't be told apart. Master too. Now that each row has a picture that names the lines, the row may not need them. Picture artifacts/trainworld/scratch/looks1/big_cx.png.
