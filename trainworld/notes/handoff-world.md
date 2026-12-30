@@ -31,6 +31,12 @@ At the next builds: Fukuoka's route master 12103631 names the Kagoshima line "Na
 
 **The one city rebuild, order agreed with the main orchestrator 12-30:** T-8486 (both platforms), T-8473 landing 1, T-8405's sim part, T-8470, T-8474; also T-8472's regions, T-8395 and T-8405's pipeline part. Then rebuild **all 63** real networks on one commit, Melbourne and Taiwan included, so all are at one save level (a mix of levels costs an extra load per network; `realnet.py resave` brings a lone file up). No save level change lands during it. Taiwan gets its sides by kind there, not one `left` for all: its metros must run on the right, since T-8473's landing 4 then drops the Taipei and Kaohsiung entries and takes them from Taiwan. Later networks (Japan, Britain): resave the rest to their level when they ship.
 
+**T-8395**: plan checked; landing 1 (the split, tree t8395) built, reviewed (PASS) and proven byte for byte; the main orchestrator lands it with `--left` once the run below has ended. Then landing 2 (leave-out list, always extract again, Fukuoka's names): `brief.py T-8395`, with both proofs mine (all 63 extracts, about an hour).
+
+**T-8347, Britain**: its plan is out of date (notes/T-8347-check.md); refresh it after the rebuild of the 63, mine to run. Needs T-8486, T-8470, T-8395 landing 1.
+
+**Batch 2b (MN, TW), 12-30**: run by `launch/batch.py 2b 4` since 17:59, log batch2b.log; Kinmen, Mongolia and Taiwan all passed 18:2x. The driving times cache is full (scratch/bigrun/drives may go after the run). At its end: tell the main orchestrator, after.py TW MN, Macau's yes, the freeze.
+
 The gate's 18 joint_borders FAILs for US zones (sts-us-west-north-central, 12-29) are a false alarm: joint_borders() doesn't expect the Canadian border pairs in a US-only group's report.
 Undo copies that may go once she has played on the new 8800: data/work/pre-T8248, pre-T8240, pre-T8193, pre-T8128, pre-T8110; also data/undo/T-315.
 
