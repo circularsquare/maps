@@ -319,7 +319,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:one failing test of part 2, being diagnosed} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:one failing test of part 2, with its builder} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -428,7 +428,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} {waits:three points of its second review, one cause; then the comparison again} Hovering a new piece no longer walks the whole network (taking, 2026-12-30, agent t8398)
+- T-8398 [P3] {L:edit-speed} {waits:three points of its second review, one cause; then the comparison again} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
@@ -581,7 +581,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.
   - Goal: The preview an undo shows at once matches the network that follows
   - Other: notes/T-7874.md
-- T-8307 [P4] {L:small-fixes} Points hold while an only line's end is moved
+- T-8307 [P4] {L:small-fixes} Points hold while an only line's end is moved (taking, 2026-12-30, agent t8307)
   - Context: Was T-8066, closed 12-28 as half a second, unreported. Moving the only running line's end can send the leaderboard a 0 until the next send. Avoid the wait that hid points (T-7865).
   - Goal: Points and the fare estimate never use a figure from before the edit
   - Other: artifacts/trainworld/review/fix-study-2026-12-27/finished-figures-plan.md
@@ -738,7 +738,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-5764 [P3] {L:achievements} {waits:T-8346 on master first} A map of all regions by highest goal reached
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
-- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
+- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it (taking, 2026-12-30, agent t5987)
   - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
 - T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days
