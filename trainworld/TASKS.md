@@ -215,7 +215,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:T-8314 on master, both change ToClock in protocolEdits.ts; the tree t4248b is on 9289c1282} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first (38 files), then ferries. Plan: notes/T-4248-plan-4.md. Tree t4248 stays until both are on master.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
