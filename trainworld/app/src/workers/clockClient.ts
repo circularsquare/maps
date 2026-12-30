@@ -27,7 +27,7 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { reshapeSettings, display, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
+import { autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -37,7 +37,7 @@ import { checkPatches, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
-import type { ClockLine, ClockState, CornerInput, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PreviewBox, RoadStationAt, RouteAsk, StationAt, ToClock, VehiclePurchase } from "./protocol";
+import type { BuildSettings, ClockLine, ClockState, CornerInput, CrossoverFinalize, CrossoverOffer, EditOp, ClockDelivery, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PreviewBox, RoadStationAt, RouteAsk, StationAt, ToClock, VehiclePurchase } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { applyLedgerChanges, withLedgers } from "./ledgerStore";
 import { ChargeShareTracker } from "./clockShares";
@@ -351,6 +351,10 @@ const BOOT_LIMIT_MS = 60_000, READY_LIMIT_MS = 180_000, START_WATCH_MS = 5_000;
 const SAVE_WAIT_MS = 10_000;
 type Leaving = LeaveRequest & { save: "preparing" | "posted" | "saved"; timer?: number };
 
+const buildSettings = (): BuildSettings => ({
+  bindNew: bindNewStations.value, levelReach: levelReach.value, autoCrossovers: autoCrossovers.value, quadByDirection: quadByDirection.value,
+});
+
 export class ClockClient {
   private worker: Worker | null = null;
   private waiting: [ToClock, Transferable[]][] = [];
@@ -633,12 +637,8 @@ export class ClockClient {
     setLineShapeSink((line, shape) => this.post({ kind: "lineShape", line, shape }));
     setHiddenLinesSink((lines) => this.post({ kind: "hideLines", lines }));
     setNewHeadwaySink((seconds) => this.post({ kind: "newHeadway", seconds }));
-    // T-3759: the player's setting for new stations, again on each change (a worker with no game yet drops it,
-    // so each load sends it too)
-    effect(() => this.post({ kind: "bindNew", on: bindNewStations.value }));
-    effect(() => this.post({ kind: "levelReach", all: levelReach.value }));
-    effect(() => this.post({ kind: "autoCrossovers", on: display.value.autoCrossovers }));
-    effect(() => this.post({ kind: "quadByDirection", on: display.value.quadByDirection }));
+    // T-8359: again on each change (a worker with no game yet drops it, so each load sends it too)
+    effect(() => this.post({ kind: "buildSettings", ...buildSettings() }));
     current = this;
     setClockHost(this);
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
@@ -1258,10 +1258,7 @@ export class ClockClient {
         break;
       case "loaded":
         if (msg.reason !== "rebuilt") clearInvariants();
-        this.post({ kind: "bindNew", on: bindNewStations.peek() });
-        this.post({ kind: "levelReach", all: levelReach.peek() });
-        this.post({ kind: "autoCrossovers", on: display.peek().autoCrossovers });
-        this.post({ kind: "quadByDirection", on: display.peek().quadByDirection });
+        this.post({ kind: "buildSettings", ...buildSettings() });
         this.lastLoad = { from: msg.from, converted: !!msg.converted };
         noteLoad(msg.error ? "clock worker: game did not open" : `game open in clock worker (${msg.from})`); // i18n-ignore: diagnostics, not shown to players
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;

@@ -982,20 +982,15 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     cs.newLineHeadway = msg.seconds;
     markEdited();
   },
-  bindNew: (msg) => {
-    cs.api!.set_bind_new(msg.on);
-  },
-  autoCrossovers: (msg) => {
-    cs.api!.set_auto_crossovers(msg.on);
-  },
-  quadByDirection: (msg) => {
-    cs.api!.set_quad_by_direction(msg.on);
+  buildSettings: (msg) => {
+    const a = cs.api!;
+    a.set_bind_new(msg.bindNew);
+    a.set_level_reach(msg.levelReach);
+    a.set_auto_crossovers(msg.autoCrossovers);
+    a.set_quad_by_direction(msg.quadByDirection);
   },
   clearCrossoverOffer: () => {
     cs.api!.clear_crossover_offer();
-  },
-  levelReach: (msg) => {
-    cs.api!.set_level_reach(msg.all);
   },
   hideLines: (msg) => {
     cs.hiddenLines = new Set(msg.lines);

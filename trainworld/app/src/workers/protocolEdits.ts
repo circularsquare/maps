@@ -401,6 +401,18 @@ export interface TrafficWidths {
   faded: number;
 }
 
+/** T-8359: the player's settings that building in the simulation reads, in every game. */
+export interface BuildSettings {
+  /** new stations start bound to their complex's name (T-3759) */
+  bindNew: boolean;
+  /** how far up or down levels go, the game's own tools too: 3, 5 or 30 (T-3691, T-4711) */
+  levelReach: number;
+  /** leaving Edit stops builds the crossovers a line needs (T-5054) */
+  autoCrossovers: boolean;
+  /** four tracks run two and two by direction */
+  quadByDirection: boolean;
+}
+
 export type ToClock =
   | { kind: "freezeTrace"; port: MessagePort }
   /** `pack`: the city pack's URL without extension (".../packs/nyc"), absolute. `fresh`: start a
@@ -572,16 +584,10 @@ export type ToClock =
   | { kind: "lineShape"; line: string; shape: LineShape | null }
   /** T-3543: the headways (seconds at high, medium, low) new lines start with, null for the game's counts; outside the undo history */
   | { kind: "newHeadway"; seconds: NewHeadways }
-  /** T-3759: new stations start bound to their complex's name (the player's setting, `DisplaySettings.bindNew`) */
-  | { kind: "bindNew"; on: boolean }
-  /** T-5054: auto-build crossovers setting (`DisplaySettings.autoCrossovers` -> `TrackApi::set_auto_crossovers`) */
-  | { kind: "autoCrossovers"; on: boolean }
-  | { kind: "quadByDirection"; on: boolean }
+  /** T-8359: the player's settings for building, all of them on each change of one and after each load */
+  | ({ kind: "buildSettings" } & BuildSettings)
   /** T-5054: discard any pending manual crossover offer (`TrackApi::clear_crossover_offer`) */
   | { kind: "clearCrossoverOffer" }
-  /** T-3691, T-4711: `all`, how far up or down Settings' Track levels go (`levelReach`: 3, 5 or 30): the game's own
-   * tools may go there too */
-  | { kind: "levelReach"; all: number }
   /** T-3420: the line ids the player hid on the map; outside the undo history */
   | { kind: "hideLines"; lines: string[] }
   | { kind: "saveSlot"; action: "refresh" | "save" | "create" | "open" | "rename" | "delete"; key?: string; name?: string }
