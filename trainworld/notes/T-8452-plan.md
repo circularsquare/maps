@@ -24,13 +24,14 @@ save tests passed here on the same sim/. A failure in either makes it red. A rel
    pass. One function reads an entry, old shapes included (`[]` and a bare list count as `full`), and gives green, red or untested
    by the rule above; `record` and every other place that compares with `[]` today goes through it. GitHub's reader writes `elsewhere`.
    `master_tests.py cloud <commit> --passed <n> --without-demand <n>` writes it for a cloud run. It refuses in a worker run
-   (`twpaths.worker_run()`), when the commit isn't on a `claude/` branch of origin after a fetch, when the workflow or sim/ toolchain file
-   isn't master's, and below 1,750 passed with demand or 1,400 without (today 1,827 and 1,448).
+   (`twpaths.worker_run()`), when the commit isn't on a `claude/` branch of origin after a fetch, when the workflow file
+   isn't master's (it pins the Rust version), and below 1,750 passed with demand or 1,400 without (today 1,827 and 1,448).
 4. **One command, `agent_cargo.py test --full`.** Where it ends early today because the sim/ passed, it now asks what is missing: nothing, it ends;
    only `saves`, it runs the filter `kept_save` with `--features demand` and `TW_NEED_SAVES=1` and records that (its own branch, since `run_covers`
-   refuses a filtered run); otherwise the full run as today, `--force` too. With `TW_NEED_SAVES` a missing folder fails, and
+   refuses a filtered run); otherwise the full run as today. That also holds right after GitHub's pass was read: go on to the save tests, don't end. `--force` keeps
+   its meaning (it skips the rerun gate), only `--here` asks for a full run here. `record` merges per field. With `TW_NEED_SAVES` a missing folder fails, and
    a run of fewer than ten tests fails. So `finish` (`checks/lib/master-tests.mjs` `testMaster`) needs no new step: check that its
-   path with `--force` after GitHub's pass runs the save tests and finds green, not "not recorded".
+   path with `--force` after GitHub's pass runs the save tests and finds green, not "not recorded". `status` names what is missing, and `testMaster` pushes nothing to GitHub when that is only `saves` (20 runs a day).
 5. **Release.** `deploy.py` asks for `full`. Its refusal names the command that clears it, `agent_cargo.py test --full --here`: `--here` counts only
    a full run on this computer, so a pass elsewhere doesn't end it early.
 6. Docs: one line each in `docs/orchestrator/landing.md`, `docs/orchestrator/publish.md`, `notes/cloud-builders.md`; the entry in `docs/code-map.md`.
