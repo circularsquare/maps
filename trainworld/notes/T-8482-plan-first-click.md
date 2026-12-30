@@ -41,25 +41,29 @@ No track rule rows added or removed. No goal is made less true. Nothing saved.
 - In a wide view, the pin's city and the cities the helper has are colored first. Others join when the solving worker answers, and the legend says "Updating travel times" until they do.
 
 ## Steps
-1. **Say which network was sent** (`demand.ts`, `demandClientSolve.ts#dispatch`). New signal `sentNetwork`: the solve's version and the world it was made from (`netWorld`). `dispatch` writes it where it sets `cur`, for a quiet refresh too. Not written by rough solves or `endWork`, which cover some cities only. `submitNetwork` moves its world on when a new network is one the solve in hand already has (it does the same for `netWorld`), or an edit that changes nothing for trips would read as updating for good. Cleared in both places that set `versionBeforeGame` (`submitNetwork`, `forgetFigures`), so an old game's network never answers for a new one.
-2. **Ask by it** (`travelState.ts`). `travelVersion` is the sent version, or -1 for a settled network without stations as now, or undefined before the first. New `travelBehind`: an edit in hand, a paused hold, or a sent world older than `networkWorld`. `travelNote` reads `travelBehind` for "Updating travel times" once there is a version. A refresh of the same world keeps the picture: only the version of the next question moves.
+1. **Say which network was sent** (`demand.ts`, `demandClientSolve.ts#dispatch`). New signal `sentNetwork`: the solve's version and the world it was made from (`netWorld`). `dispatch` writes it where it sets `cur`, for a quiet refresh too. Not written by rough solves or `endWork`, which cover some cities only. `submitNetwork` moves its world on when a new network is one the solve in hand already has (it does the same for `netWorld`), or an edit that changes nothing for trips would read as updating for good. Cleared in both places that set `versionBeforeGame` (`submitNetwork`, `forgetFigures`), so an old game's network never answers for a new one, and in `settleIdle` when the newest network isn't the one sent (the last station deleted over empty space), or the tool would read as updating for good.
+2. **Ask by it** (`travelState.ts`). `travelVersion` is the sent version, or -1 for a settled network without stations as now, or undefined before the first. New `travelBehind`: an edit in hand, a paused hold, or a sent world older than `networkWorld`. `travelNote` reads `travelBehind` for "Updating travel times" once there is a version. `sentNetwork` also says whether the network itself is new. `startTravelTime` resets the picture only then. A refresh of the same network just moves `current.version` in place.
 3. **The helper answers** (`demandQueries.ts#travel`).
-   - The pin question, and the area question for the pin's own city, always go to the helper: the cell number in the pin belongs to that copy. Wait for the copy with `whenAuxOpen`.
+   - The pin question, and the area question for the pin's own city, always go to the helper: the cell number in the pin belongs to that copy. Wait for the copy with `whenAuxOpen`. If it says no, answer null (updating, asked again) unless the city is in `packs.broken`: "noCell" would drop the pin over a failed download. `auxOpened` wakes the tool (`demandAskTurn`) for the pin's city too.
    - Another city goes to the helper when it has the city open, else to its solving holder as now.
    - A city the sent solve covers needs the full copy, never the bare one, or a newly reached city would show walks only. Take the covered cities from that solve in `h.log`.
    - On a phone the one worker is both, so its questions go where they do now.
-4. **Copies the helper keeps** (`demandClientPacks.ts#auxWanted`). Add the pin's city (`travelCity`). Leave `nearbyZones` alone: with bubbles switched off it is empty and other cities come second, but it also steers levels of detail and marks.
+4. **Copies the helper keeps** (`demandClientPacks.ts#auxWanted`, `travelCity`). Add the pin's city. When the target leaves for another city or goes away, the old city's helper copy closes at once if nothing else in `auxWanted` needs it, as `releasePin` does for bare copies. Without that, the sweep keeps two spares for a minute. Leave `nearbyZones` alone: with bubbles switched off it is empty and other cities come second, but it also steers levels of detail and marks.
 5. **The network the question names** (`demandWorkerQuery.ts`, `demandWorkerPlan.ts#setupAuxCity`).
-   - A travel question for a version that is pending or still being set up joins `waiting`, in the helper too, and is answered when its set-up ends.
-   - In the helper, a city not set on the version asked about is set up with `setupAuxCity`, as `cellModes` does. It now returns the cluster it builds, and `destination` and `travelArea` take that. Keep the cluster until the city's network changes, so a hover doesn't rebuild it.
-6. **Draw in two goes** (`travelTime.ts#startTravelTime`). Draw when the helper's cities have answered, then again with the rest. Today one slow city holds up the whole picture.
+   - In the helper only: a travel question waits in `waiting` while its version is pending or the helper is busy setting up, and is answered when that ends. Today's test for waiting doesn't fit: it needs a round and leaves the helper out. A solving worker never queues one. It answers null, and the city is asked again when the solve ends.
+   - The helper doesn't trust `sameNet`, since `cellModes` may have set the city back to an older network. It uses the asked version's cluster only if the city holds that network now: `held` has the cluster's signature, or `setOn` has its view. Else it calls `setupAuxCity`, which now returns the cluster it builds, for `destination` and `travelArea`. Keep that cluster by city copy (a WeakMap), good only while `setOn` still has its view, so a hover doesn't rebuild it and nothing needs clearing.
+6. **Never wait for a slow city** (`travelTime.ts#startTravelTime`).
+   - `ask` waits only for the helper's cities, draws them and returns, so the next hover or click goes to the helper at once.
+   - The other cities are asked outside `run`. An answer is added only if the picture on screen is still for the same spot, view and network. `epoch` alone can't tell: landing 1 doesn't move it when the mouse moves.
+   - One question at a time per slow city. When it comes back for an older spot, ask once for the spot on screen. So hovering never piles up questions on a busy solving worker.
+   - The size of the areas is chosen from the helper's cities. If a late city goes over the limit, all are drawn one level coarser.
 
 ## Cost
 - **Loading, trips, edits**: the solving worker gets fewer questions than today. No new solve, download or set-up of a network. The helper is shared with the bubbles, which this tool hides.
-- **Memory**: one more city copy in the helper at most, and only when the pin's city is off screen. Six cities took 12 MB more in T-5382. The working memory of a question moves from the solving worker to the helper, and a worker's memory never shrinks. Its size on 3,620 stations is not measured, so the builder reports the helper's MB before and after the first pin.
+- **Memory**: one more city copy in the helper at most, only while the spot's city is one it would not hold anyway: off screen, or not the viewed city with bubbles off (step 4). Six cities took 12 MB more in T-5382. A close asked for during a set-up waits for its end. The working memory of a question moves from the solving worker to the helper, and a worker's memory never shrinks. Its size on 3,620 stations is not measured, so the builder reports the helper's MB before and after the first pin.
 
 ## Derived state
-`sentNetwork` is written by `dispatch`, moved on by `submitNetwork` and cleared for another game. The kept cluster in step 5 belongs to the helper's copy of a city and goes when the copy closes or gets another network.
+`sentNetwork` is written by `dispatch`, moved on by `submitNetwork` and cleared as in step 1. The kept cluster in step 5 goes with the helper's copy of the city.
 
 ## Readers (grep before editing)
 - `travelVersion`: travelTime.ts, travelState.ts (`travelNote`), travelState.test.ts.
@@ -78,22 +82,30 @@ The wait for the final in `travelVersion`. In `travel()`, the `refused` refresh 
 
 ## Tests and done
 - `travelState.test.ts`: expected results that change, approved here: with trips calculating, or an edit or pause in hand, `travelVersion` is the last sent version (was undefined), and `travelBehind` is true for the edit and the pause. Undefined before the first network stays.
-- `travelQueries.test.ts`: add that a question asked while the helper sets the network up is answered after it, and that a pin never goes to a busy solving worker when there is a helper. The refused refresh and relevel cases there test the old route: move them to the city asked of a solving worker.
+- `travelQueries.test.ts`: add that a question asked while the helper sets the network up is answered after it, that a pin never goes to a busy solving worker when there is a helper, that a city set back to an older network is set up again, and that a copy closes when the target leaves for another city. The refused refresh and relevel cases there test the old route: move them to the city asked of a solving worker.
 - `npm run check --prefix trainworld/app`, then `npm run test:ts --prefix trainworld/app src/map/travelState.test.ts` and the same for `src/workers/travelQueries.test.ts`.
-- One game run on her save: `node trainworld/tools/diag_report.mjs "C:/Users/anita/Downloads/trainsworld-diagnostics (75).json" --extract-save <scratch>/asia.save`, then `play.mjs start` on it and `do --file <probe.js>`. Pin in a city as soon as the workers have the network, while trips calculate. Then one headway edit and a second pin. Report both times and the helper's MB.
-- Done when both pins are answered while the game still says trips are calculating.
+- One game run on her save, already extracted: `node trainworld/checks/play.mjs start C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8482b/asia.save --port <your Vite>`, then `do --file <probe.js>`. Pin in a city as soon as the workers have the network, while trips calculate. In a wide view with other cities still missing, hover two more spots. Then one headway edit and a second pin. Report the times and the helper's MB.
+- Done when both pins and both hovers are answered while the game still says trips are calculating.
 - Docs: `docs/ui-demand-views.md` "Travel time to here" (who answers and when), `docs/demand-runtime.md` where it lists what the helper does.
 
 Budget row: App logic (typecheck + 1 game run showing the change; no benchmarks)
 
-Estimate: 100 min, Astra. The game run is about 5 of them.
+Estimate: 120 min, Astra. The game run is about 5 of them.
+
+## Settled after the check
+From `T-8482-check-first-click.md`, each point confirmed in the code:
+- Slow cities can't hold up a hover or click (step 6). The check's `turn === wanted` is master's code; landing 1 has `epoch`, which needs the spot compared too.
+- The helper checks the network a city holds now, not `sameNet`, and only the helper queues travel questions (step 5).
+- `settleIdle` clears the sent network (step 1). A missing helper copy never drops the pin (step 3). A quiet refresh keeps the picture (step 2).
+- A city that failed to download still rejects the pin whether or not it will be retried, as today; the check would do so only when it won't be.
+- Memory: the old copy closes at once (step 4), where the check counted up to three. The save is extracted already.
 
 ## Production files
 - `trainworld/app/src/game/demand.ts#sentNetwork`
 - `trainworld/app/src/workers/demandClientSolve.ts#dispatch`
-- `trainworld/app/src/workers/demandClient.ts#submitNetwork`
+- `trainworld/app/src/workers/demandClient.ts#submitNetwork#settleIdle`
 - `trainworld/app/src/workers/demandClientPublish.ts#forgetFigures`
-- `trainworld/app/src/workers/demandClientPacks.ts#auxWanted`
+- `trainworld/app/src/workers/demandClientPacks.ts#auxWanted#travelCity#auxOpened`
 - `trainworld/app/src/workers/demandQueries.ts#travel`
 - `trainworld/app/src/workers/demandWorkerQuery.ts#query`
 - `trainworld/app/src/workers/demandWorkerPlan.ts#setupAuxCity`
