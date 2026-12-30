@@ -290,7 +290,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8169 [P2] {L:track-simplify} {waits:T-7911 part 6 on master; the station panel part is free now} Show and pick each line's platforms without a switch
+- T-8169 [P2] {L:track-simplify} {waits:the track lead's findings on Terminals for the map part; the station panel part is in review} Show and pick each line's platforms without a switch
   - Context: Anita asked for it 12-28 with the Terminals change. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
   - Goal: In Edit stops each stop shows its platforms and the lines on them, and a click picks one
 - T-8209 [P2] {L:track-simplify} {after:T-8169} {waits:T-8169 and T-8232 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
@@ -353,9 +353,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
-- T-8277 [P3] {L:track-rework} Older games' trains stop running past a last station needlessly
-  - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
-  - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
+- T-8277 [P4] {L:track-rework} Older games' lines that turn past their last station
+  - Context: 27 of 869 lines counted 12-28, in 7 games, half of them in one; usually 65-105 s, 3-4% of a round trip. Any stop edit cures a line. New games don't get it. notes/T-8277-plan.md has a small version: the line panel says so, with a button that looks for a crossover. After T-7911.
+  - Goal: A player whose trains turn past the last station is told, and can look for a crossover there
   - Other: notes/T-7751-count-l3-result.md
 - T-8275 [P3] {L:timetables} Next stops count the wait of a held train
   - Context: Was T-6352; Anita saw it. A train held 6 minutes behind another shows every time in its panel's list 6 minutes short, and later under a minute while it stands. Plan notes/T-8275-plan.md. The timetable stays the day's plan: holds exist only in the drawing, near the view. Close with that reason.
@@ -402,9 +402,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8329 [P3] {L:track-drawing} {waits:the track lead's word on one expected result} A one-way single starts from the rail its ring marks
+- T-8329 [P3] {L:track-drawing} {waits:cloud builder A builds it} A one-way single starts from the rail its ring marks
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
+- T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart
+  - Context: Anita, 12-29: they should go at the zoom where drawn lines stop being bundled (lanes.t in rendererDraw.ts, now pairXoFade), and have the normal blueprint color and style (BP_MID_RGB, BP_RAIL_RGB), not the darker markBlueprint
+  - Goal: Markers show only zoomed out, in blueprint color
 - T-8331 [P3] {L:map-look} The loading bar never goes back while converting old saves
   - Context: T-8323's game look, 12-29, typical save (v0.4): the card reached 24%, the conversion showed its own count for 8 s, then the percent began again at 0%. Older than T-8323; saves of the current version don't convert.
   - Goal: Opening an old save shows one bar that only goes forward, conversion included
@@ -435,9 +438,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8346 [P3] {L:achievements} {waits:T-3377, T-8345 and T-8361 on master first} Pale medals for achievements from your other games
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
-- T-8348 [P2] {L:edit-speed} Kept train paths are right after a stop edit
-  - Context: Found 12-29 by ?patch=check on player-big.save: Cairo Line 5, Edit stops, remove the last stop with its x: 'T-4149 check: the kept run samples of lines 4 differ from the model's' (clockMain.ts). Whether a player sees trains drawn off is not known yet.
-  - Goal: No edit leaves a line's kept train paths different from ones worked out from nothing
+- T-8348 [P2] {L:edit-speed} Trains stay on the map while a stop edit calculates
+  - Context: Built, tree t8348. The new timetable's arrival can still empty a line whose new last stop needs a turnback: T-8373, on master too. Left: run 2 in notes/T-8348-plan.md, a middle stop removed from a line that keeps running.
+  - Goal: A line that keeps running keeps its trains from the click until its new timetable is in, and after
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
@@ -459,9 +462,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8355 [P3] {L:cleanup} {waits:T-8362 on master first} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
-- T-8356 [P2] {L:cleanup} The shader file gets room for the next change
-  - Context: On master. Left: one picture with track, a station and a train, taken with the looks in tree looks1; then close.
-  - Goal: The line shaders have their own file, nothing looks different
 - T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
   - Context: Code health 12-29, drawing 2, 4 and 6. Plan notes/T-8357-plan.md. Also deletes a station flag that every edit fills and nothing reads. After T-8356.
   - Goal: One copy of each, about 75 lines fewer
@@ -480,18 +480,30 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points
   - Context: From T-8333. Each frame of a box drag works out every track point again, 24 ms in replays of the big save.
   - Goal: A point's place is worked out once per network; box and picks stay the same
-- T-8365 [P3] {L:track-rework} Opening check accepts old platforms that fill their piece
+- T-8365 [P3] {L:track-rework} {waits:cloud builder A builds it} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
+- T-8370 [P1] {L:track-rework} {after:T-7911} Trains backing out of a platform run over crossovers
+  - Context: A train turning back may run against its track only to the nearest crossover, so each new one takes a turn away from other platforms. Anita's Terminal lost its route on Stop editing. notes/T-8370-plan.md, notes/T-7911-terminal-diagnosis.md
+  - Goal: No crossover ever costs a line its way back
+- T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
+  - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
+  - Goal: A click on the turn back sign always turns trains there
 - T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats
   - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
   - Goal: No corner or tuft shows at four times the size, on any of the eight hats
 - T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere (taking, 2026-12-29, agent t8368)
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
+- T-8369 [P3] {L:cleanup} The hourly cleanup also removes finished joint trees
+  - Context: Anita 12-29 asked how often worktrees are cleaned up. agent-tree.mjs park runs hourly but passes over the stack and looks trees, so 14 had piled up (about 0.25 GB each). The landing agent removes them by hand until then.
+  - Goal: A joint tree whose every change is on master, or kept in its own tree or branch, is removed within the hour; any other is listed with its reason
+- T-8373 [P2] {L:track-rework} {waits:run 1 of its plan, then Anita's word on trains appearing mid-line} Trains stay when an edit moves the last stop
+  - Context: T-8348's look, 12-29 on player-big: a stop edit that lays a new turnback empties the line, also on master since T-5049; after Stop editing its trains come back one by one over 20 game minutes. Second step in notes/T-8348-plan.md, run 1 first. Trains would appear mid-line, against Anita's T-206 rule: ask her.
+  - Goal: After Stop editing, the line has the trains its new timetable has under way at that minute, also while paused
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
