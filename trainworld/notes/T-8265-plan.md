@@ -1,5 +1,8 @@
 # T-8265: a network can go all the way round the Earth
 
+**Not to be built as written (Anita, 12-29 evening): the gap stays at 180.** See the top of `T-4248-plan-2.md`. Gone with it: the 60 m strip, looking for a gap, the new refusal, its words and its goal line. Left of this task: riders walk between two stations on either side of 180, in the helper T-8368 adds. My calls below are void except that T-8368 comes first.
+
+
 **Track lead, 12-29. The simpler rule is right, build it.** It replaces my two rules at the end of `T-4248-walk-gap.md`: any empty strip can take the cut, and whether riders walk over it is the ordinary 300 m rule.
 - **60 m stays.** Platforms within 50 m of each other are one station (`complexes.rs` `PLATFORM_GAP_M`), so below that what counts as one station would depend on where the cut is. A smaller number would win about 10 m.
 - **A passage over the last gap is refused: fine.** Up to 300 m riders walk by themselves, and a passage is allowed over every other gap.
