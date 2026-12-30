@@ -6,7 +6,8 @@
 
 - **The fault: a fast line goes in to a track that isn't free.** At Krakow Glowny (Poland, day 15922) lines 1 and 2 stood on the outer tracks, apart from the lines that end there. They moved in, onto the platforms where eight lines turn round. Those eight can't
   leave: their platforms are a Terminal's list, and `move_stops` moves only Auto stops without one. So lines 1 and 2 lost 3.5% and 3.3% of their trains. My count (`e279.py`) skips lines at their last station, so it said nothing. With them in
-  (`e304.py`): 29 pairs at 10 stations, on 4 of 37 saves, that stood apart before; T1A (line 42) is in it twice.
+  (`e304.py`): 29 pairs at 10 stations, on 4 of 37 saves, that stood apart before. At 7 of the 10 a line went in like this: Krakow Glowny, Warszawa Glowna, Riyadh, Medina,
+  Southeast Las Tablas, South Los Molinos, San Fermin (26 pairs). At the other 3 a slower line went out to the passing track, where a line ends: T1A (42) at stations 1253 and 1290, line 17 at Gifu. That is right: both belong there.
 - **The rule:** a line goes in to the inner track only when every slower line there can leave it. Lines that end there count as slower, as they already do in `rank`.
 - **The change, in `outer_plat_ops`:** before a line gets its inward aim at a way, look at the users that aren't `fastest` and stop there. If one stands on `inner`, or has `inner` in its platform list, and can't be moved, nobody gets an inward aim at that way. `slower`
   then finds the outer track taken and gets none either, which `outside` gives already. "Can be moved" is what `move_stops` asks today (Auto, no list, no waypoint on that track): one function for both, no second copy.
@@ -17,9 +18,9 @@
 **The other mark was wrong: 187 shared ways aren't 187 faults.** `e281` doesn't see lines that run through without stopping. With them counted on both runs (`e300.mjs`, 261 shared ways on the saves it reached): 239 are right, since a third line runs through and every
 stopping line belongs on the passing track; 21 would send a line another way (over 100 m longer or shorter); 1 is Palos. na-883's rise from 20 to 28 is the same: Mexico (156) runs through Zona CAPU and its neighbours, so Guadalajara joins America on the passing track.
 
-**Marks for the next round:** `e304.py <new tag> <old tag>`: "other ends here" 0. `e279.py`: joined at most the 2 at Palos. Krakow's lines 1 and 2 back at 4.02 and 3.20 trains an hour. `e281` is dropped.
+**Marks for the next round:** `e304.py <new tag> <old tag>`: "other ends here" only the 3 that went out, T1A twice and line 17 at Gifu. `e279.py`: joined at most the 2 at Palos. Krakow's lines 1 and 2 back at 4.02 and 3.20 trains an hour. `e281` is dropped.
 
-**Lines over 1% fewer trains:** 62 (-1.1%), 63 (-3.4%) and sandbox 18 (-2.2%) are accepted: over the 37 saves the trains an hour come out the same (10,162.8 to 10,162.2). 1, 2 and 42 I look at again after the mend.
+**Lines over 1% fewer trains:** 42 (-2.5%), 62 (-1.1%), 63 (-3.4%) and sandbox 18 (-2.2%) are accepted: over the 37 saves the trains an hour come out the same (10,162.8 to 10,162.2). 1 and 2 are the fault above. Any other line over 1% after the mend comes to me.
 
 **Call made mid-build, 12-29 20:31 (orchestrator, answering t7193's question 1):** Go on as you recommend: the focused tests, compile check and gates now, no rebase. Leave both edit-work counts and the full Rust run for the landing and list them under Left. In place of the counts, say by reading what an edit now does more or less than before on a big network. Question: "T-7193 WASM built but edit-work typical exited before counting because master app advanced. The suggested agent-tree rebase commits dirty work, forbidden here. Should I continue with the focused test and check now, leaving both counts for after orchestrator rebase, or stop for rebase now? I recommend continuing to the code-written checkpoint to get a reviewable test."
 
