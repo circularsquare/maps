@@ -28,18 +28,6 @@
       "note": "from T-8379's count"
     },
     {
-      "id": "c229",
-      "text": "fixed trains losing their way out of a platform when another crossover was built between it and the one they use",
-      "edited": null,
-      "hidden": false,
-      "task": "T-8370",
-      "by": "cloud",
-      "at": "2026-12-30T04:17:55Z",
-      "rev": 1,
-      "area": "track",
-      "fix": true
-    },
-    {
       "id": "c227",
       "text": "joined stations show each station's platforms",
       "edited": null,

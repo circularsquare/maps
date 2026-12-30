@@ -19,6 +19,7 @@ import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass }
 import { keepPlaces, lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { parseHeldRails } from "./heldRails";
 import { publishSlots, saves } from "./slots";
+import { backBaseOf, newLineTable } from "../map/trainEval";
 import { asProfileMeta, metaAt, metaLines, pathLength, profileOf, type ProfileMeta } from "../map/profiles";
 import { startBusNames } from "./clockNames";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -602,7 +603,7 @@ let runTables: { runs: Float64Array[]; runBends: RunBends[]; tables: ReturnType<
 function tablesForRuns(a: TrackApi, lines: ClockState["lines"], meta: ProfileMeta) {
   const nLines = metaLines(meta);
   const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
-  const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
+  const lineTable = newLineTable(nLines);
   const runs: Float64Array[] = [], runBends: RunBends[] = [];
   let nSamples = 0;
   for (const l of lines) {
@@ -890,6 +891,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   send({ kind: "lineShapes", shapes: Object.fromEntries(cs.lineShapes) });
   send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
   send({ kind: "drawings", lines: cs.drawings });
+  send({ kind: "currency", code: cs.currency });
   send({ kind: "diagramCities", cities: cs.diagramCities });
   // A Community view lists its changes too: Save writes the copy converted, so a later open has none to list.
   const changes = ran ? [...cs.api!.load_changes(Uint32Array.from(ran))] : [];
@@ -1019,7 +1021,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   // the per-edge arrays stay here (T-1029): the network carries what the main thread needs of them.
   // `r.phases` is the rows' own array (T-1540), never transferred: a copy goes where it is wanted.
   s.render = { phases: NO_PHASES, meta: NO_META, samples: NO_SAMPLES, lineTable: NO_PHASES };
-  if (s.trainsKept && (running !== runningLines || s.lines.some(l => l.ok && l.id >= metaLines(r.meta)))) {
+  if (s.trainsKept && (running !== runningLines || s.lines.some(l => l.ok && l.id >= backBaseOf(r.lineTable)))) {
     postRows({ ...s, platforms: undefined }, t0);
     return;
   }

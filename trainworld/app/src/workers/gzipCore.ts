@@ -35,12 +35,11 @@ export function compressGzip(raw: Uint8Array): Uint8Array<ArrayBuffer> {
 export const GZ_PART = 64 << 10;
 
 /** T-3869: what `pieces()` gives, one stream gzipped in parts of at most GZ_PART bytes, the bytes `gzip` makes of
- * them joined. Read back against `pieces()` called again, which must give the same bytes; `room(n)` is asked before
- * each part is kept (checks make it refuse). */
-export function compressGzipParts(pieces: () => Iterable<Uint8Array>, room: (n: number) => void = () => {}): Uint8Array<ArrayBuffer>[] {
+ * them joined. Read back against `pieces()` called again, which must give the same bytes. */
+export function compressGzipParts(pieces: () => Iterable<Uint8Array>): Uint8Array<ArrayBuffer>[] {
   const out: Uint8Array<ArrayBuffer>[] = [];
   const d = new Deflate({ gzip: true, chunkSize: GZ_PART });
-  d.onData = (part) => { room(part.length); out.push(part); };
+  d.onData = (part) => out.push(part);
   for (const p of pieces()) if (!d.push(p, false)) break;
   if (!d.push(new Uint8Array(0), true) || d.err) throw new Error(`Gzip failed: ${d.msg}`); // i18n-ignore: internal codec error
   readBack(out, pieces);

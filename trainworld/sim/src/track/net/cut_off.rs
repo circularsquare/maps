@@ -358,7 +358,7 @@ impl Network {
     }
 
     /// Whether a search among `stands` for a line running `path` takes tram track. Any tram stop does it: a
-    /// platform of a higher family among them would outrank it in `stops_tram`.
+    /// platform of a higher family among them would outrank it in `run_type`.
     pub(in crate::track) fn stands_tram(&self, stands: &[u32], path: &[PathEntry]) -> bool {
         stands.iter().any(|&n| self.tram_stop(n)) || self.path_tram(path)
     }

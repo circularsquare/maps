@@ -252,9 +252,7 @@ pub struct DemandApi {
     pub(crate) per: Vec<Option<Period>>,
     pub(crate) fares: FareInputs,
     open_ms: f64,
-    /// T-3892: which lines are ferries (`set_ferry`), by `set_network`'s line; empty with none.
-    pub(crate) ferry: Vec<bool>,
-    /// T-124: the periods (bit q) whose inputs the last `set_network` and `set_fares` left as they
+    /// T-124: the periods (bit q) whose inputs the last `set_network` and `set_fare_inputs` left as they
     /// were, so their results were kept; and whether the layout was, so access was kept.
     pub(crate) same: u32,
     pub(crate) layout_same: bool,
@@ -377,7 +375,9 @@ mod readers;
 mod service;
 mod setup;
 mod solve;
+pub(crate) use solve::period_readers;
 mod views;
+pub use fares::FareIn;
 pub(crate) use fares::*;
 pub use service::NetIn;
 pub(crate) use service::*;

@@ -4,8 +4,8 @@
 //
 // What a save holds that others then see: the network (stations and their names, lines and their names, groups), the
 // money and its history (each region's only its last DAYS_KEPT days: `forShare` leaves the older ones behind, T-3642), the zones opened, the achievements, the line sound notes. What it never held: the game's
-// name (the slot's, outside the bytes), account or device ids, playtime, settings (localStorage). The Getting
-// started card's progress and map drawings stay private.
+// name (the slot's, outside the bytes), account or device ids, playtime, other settings (localStorage). The Getting
+// started card's progress, currency and map drawings stay private.
 //
 // Against a hostile file: sizes are capped before and while unpacking (a gzip bomb stops at the cap); the header is
 // parsed by JSON.parse alone, walked with depth, size and key limits (no `__proto__`, `constructor` or `prototype`
@@ -54,6 +54,7 @@ const opt = (f: (v: unknown) => boolean) => (v: unknown) => v === undefined || f
 
 /** Each header field's shape; every field of `SaveHeader` must be here (the type says so). */
 const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
+  currency: opt(str),
   drawings: opt(arr(arr(num))),
   rules: opt((v) => v === "next"),
   game: (v) => v === "anitabuilder", format: (v) => num(v) && Number.isInteger(v), city: str, region: opt(str), cities: opt(arr(str)),
@@ -122,7 +123,8 @@ async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveH
   if (!/^TWT[4-7]$/.test(magic)) throw new CopyRefused("bad");
   const h = header as unknown as SaveHeader;
   if (!isThisWorld(h)) throw new CopyRefused("version");
-  return { header: h, track };
+  const { currency: _c, drawings: _d, guide: _g, ...shared } = h;
+  return { header: shared, track };
 }
 
 /** The playing game's save as it goes up with a share, its private parts and its regions' old days out; "big" when it
@@ -130,7 +132,7 @@ async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveH
 export async function forShare(bytes: Uint8Array): Promise<Uint8Array | "big" | null> {
   try {
     const { header, track } = await readChecked(bytes, true);
-    const { drawings: _d, guide: _g, copy: legacyCopy, lineage, ...rest } = header;
+    const { copy: legacyCopy, lineage, ...rest } = header;
     const kept = lineage ? stripLineageSnapshots(cleanLineage(lineage, legacyCopy)) : legacyCopy ? cleanLineage(undefined, legacyCopy) : undefined;
     const out = await encodeSave(recentRegions({ ...rest, ...(kept ? { lineage: kept } : {}) }), track);
     await readChecked(out); // every check `copyFromShare` makes, so what goes up opens
@@ -156,7 +158,7 @@ function recentRegions(h: SaveHeader): SaveHeader {
 export async function copyFromShare(gz: Uint8Array, hop: LineageHop): Promise<Uint8Array> {
   if (!isLineageShare(hop?.share)) throw new CopyRefused("bad");
   const { header, track } = await readChecked(gz);
-  const { drawings: _d, guide: _g, legacyAsked: _l, copy: legacyCopy, lineage, ...rest } = header;
+  const { legacyAsked: _l, copy: legacyCopy, lineage, ...rest } = header;
   const base = lineage ? stripLineageSnapshots(cleanLineage(lineage, legacyCopy)) : legacyCopy ? cleanLineage(undefined, legacyCopy) : undefined;
   const next = appendLineageHop(base, hop);
   const parent = next.hops?.at(-1)?.share;

@@ -13,8 +13,6 @@ export const CLOCK_QUIET_MS = 180_000;
 /** A network waiting to be solved with no download or worker step for this long, ms. The longest seen in
  * normal play was 8 s; every pack's bytes count as a step, so a slow download does not reach it. */
 export const DEMAND_QUIET_MS = 180_000;
-/** (`?figuresMs=N` sets both, for checks) */
-const OVERRIDE = Number(typeof location === "undefined" ? 0 : new URLSearchParams(location.search).get("figuresMs")) || 0;
 const TICK_MS = 2_000;
 
 /** T-7172: English failure line while figures are stopped ("" when updating); `figuresStopped` derives from it. */
@@ -43,8 +41,8 @@ export function watchFigures(
     figuresPeaks.demand = Math.max(figuresPeaks.demand, d);
     // before the game is up the loading card has its own watchdog; the other notices say their own thing
     const ready = startup.peek() === "ready" && !demandStopped.peek() && !graphicsLost.peek() && !staleBuild.peek();
-    const clockOver = ready && c >= (OVERRIDE || CLOCK_QUIET_MS);
-    const demandOver = ready && d >= (OVERRIDE || DEMAND_QUIET_MS);
+    const clockOver = ready && c >= CLOCK_QUIET_MS;
+    const demandOver = ready && d >= DEMAND_QUIET_MS;
     let why = "";
     if (clockOver || demandOver) {
       const parts: string[] = [];

@@ -1382,12 +1382,12 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   run it again) and a notice with a red border sits at the top centre of the map: "Demand stopped, so the game is paused. Reload
   the page to start it again." ("Demand ran out of memory" for memory), with a Reload page button that writes the autosave and
   waits for it (at most 10 s) before reloading. An error's text is the small line under it (its hover the whole text). The
-  status tag's demand news goes, the figures shown stay. `failDemand()` on `window.tw` (`?debug=1`) forces it.
+  status tag's demand news goes, the figures shown stay.
 - If the figures stop updating without a failure (a download the network dropped, a worker that never answers), the same kind of
   notice sits there once the game is up: "The game's figures stopped updating. Reload the page to start them again. Your last
   autosave from 24s ago is kept." (the age counts up while it shows; with nothing saved yet the last sentence is dropped) with a
   Save and reload button (it asks for the autosave, at most 10 s, then reloads). It shows when an edit or read has waited for
   the clock worker with none answered and no edit's work moving, or a network for the demand pool with no download or worker
   step, for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes when the wait
-  ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the 3 minutes for checks;
+  ends. Not shown while the demand-stopped or new-version notice is.
   `window.tw.figures` (`?debug=1`) has the longest quiets seen.

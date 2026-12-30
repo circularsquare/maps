@@ -27,7 +27,7 @@ import type { Overlay } from "./overlay";
 import { circleColour, circleColours, circleList, stationCircles, type Circle } from "./stationCircles";
 import { factRow, lineBullet, lineBullets } from "./trackTagRows";
 import { shapeOf } from "../game/lineShapeState";
-import { linesAtMap, world } from "../game/world";
+import { linesAtMap, linesById, world } from "../game/world";
 import { linesCalculating, pendingLabel } from "../game/lineFigures";
 import { headingOnScreen } from "./stopHeading";
 import { profileRun } from "./profiles";
@@ -79,7 +79,7 @@ function circleOf(ov: Overlay, w: WorldView, id: string): Circle | null {
 
 /** The tag for a train (`pick`'s train hit). */
 export function trainTip(ov: Overlay, w: WorldView, line: string, profile: number, dep: number): string[] | null {
-  const l = w.save.lines.find((x) => x.id === line);
+  const l = linesById(w).get(line);
   const net = ov.renderer.net;
   if (!l || !net) return null;
   const st = w.lineStats[l.id];
@@ -144,7 +144,7 @@ function crowdLines(ov: Overlay, w: WorldView, id: string, i: number): TipLine[]
     if (b.queues[base] !== node) continue;
     const { waiting } = crowdAt(b, q, now);
     if (waiting < 1) continue;
-    const l = w.save.lines.find((x) => x.id === String(b.queues[base + 1]));
+    const l = linesById(w).get(String(b.queues[base + 1]));
     if (!l) continue;
     const stops = runStops(l.stops, w.lineStats[l.id]?.backRun, b.queues[base + 2]);
     const to = names.get(stops[stops.length - 1]) ?? "";

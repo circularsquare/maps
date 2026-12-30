@@ -152,8 +152,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
   } else if (msg.kind === "debugPanic") {
     if (!import.meta.env.DEV) return;
     state.oomPanic = !!msg.oom;
-    if (msg.when === "stall") state.stallInSolve = true;
-    else if (msg.when === "solve") state.panicInSolve = true;
+    if (msg.when === "solve") state.panicInSolve = true;
     else if (state.oomPanic) oomNow();
     else try { panicNow(); } catch (err) { failed(err); }
   } else {

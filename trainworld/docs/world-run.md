@@ -438,6 +438,12 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   json as scratch for the next run. A merge window or skipped freeze records a report note. Landings (`agent-tree.mjs`)
   refuse direct edits to `freeze.GAME` files, naming the pipeline / rebuild-queue route; any stray hand commit is
   overwritten by the next sync. A `--root` scratch run never commits. A failed rebuild-queue job commits nothing.
+- **Test pages in agent trees** use the newest complete freeze whose `game/registry.json` and
+  `game/market-rows.json` both match the tree's files byte for byte. Without one, the main working
+  copy's `data/packs` qualifies only if both files match and no world run or packs or registry writer
+  is active at startup. Otherwise startup stops. Rebase the tree or point `TW_PACKS` at a chosen
+  freeze's `packs` folder. The gate's `TW_APP_DIR` copy keeps its own data. Restart Vite after
+  changing either file.
 - **Freeze** (T-928, T-5897): a solve with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
   included, T-2054) and copies every `freeze.GAME` file into

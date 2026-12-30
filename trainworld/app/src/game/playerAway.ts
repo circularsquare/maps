@@ -1,11 +1,6 @@
 // T-2757: whether the player is away, for work that stalls the game while it runs and is better done unseen (a
 // demand worker restarted for memory solves the whole network again, and every question waits for that).
-/** the tab is hidden, or the player has not clicked, pressed a key or panned for this long, ms (`?awayMs=N` sets it,
- * for checks; 0 counts the player as always away) */
-export const AWAY_MS = (() => {
-  const q = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("awayMs");
-  return q === null || q === "" || !Number.isFinite(Number(q)) ? 180_000 : Number(q);
-})();
+export const AWAY_MS = 180_000;
 
 /** a restart put off for the player may wait this long, ms, then goes anyway */
 export const AWAY_MAX_WAIT_MS = 600_000;

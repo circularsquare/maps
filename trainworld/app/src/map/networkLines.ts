@@ -768,15 +768,14 @@ export function buildLines(
     lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.type === "cabin" ? CABIN_CAR : l.tram ? railCars + TRAM_MARK : railCars;
     lineCapacity[l.id] = accountCars({ bus: l.bus, cars: railCars, type: l.type });
   }
-  const tailRows = r.lineTable.length / 4;
-  const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;
+  const wayLines = backBaseOf(r.lineTable);
   let wayEntries = 0, wayPts = 0;
-  if (tailRows > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows) {
+  if (wayLines > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows) {
     wayEntries += l.runRows.alt.length + l.runRows.walks.length;
     for (const w of l.runRows.alt) wayPts += w.pts.length / 2;
     for (const w of l.runRows.walks) wayPts += w.pts.length / 2;
   }
-  const lineTail = new Float32Array((tailRows > 0 ? wayLines * WAY_HDR + wayEntries * WAY_ENTRY + wayPts : 0) * 2);
+  const lineTail = new Float32Array((wayLines * WAY_HDR + wayEntries * WAY_ENTRY + wayPts) * 2);
   let wayCursor = wayLines * WAY_HDR;
   const lineParts: LineEntry[] = [];
   let lineCount = 0;
@@ -1054,11 +1053,11 @@ export function buildLines(
     };
     const ts0 = performance.now();
     runSamples(l.id, l.id * 2, c.runPath, c.strokeOf, false, c.windows);
-    const slot = backSlotOf(r.lineTable, r.meta, l.id);
+    const slot = backSlotOf(r.lineTable, l.id);
     if (slot >= 0 && c.backPath.length) {
       runSamples(slot, l.id * 2 + 1, c.backPath, c.backStroke, true, c.backWins);
     }
-    if (!l.bus && tailRows > 0 && l.id < wayLines) {
+    if (!l.bus && l.id < wayLines) {
       wayCursor = rowWays(lineTail, l.id, slot, r.lineTable, r.samples, l.runRows?.throat, l.runRows?.alt, l.runRows?.walks, s.wayWorld?.get(l.id), wayCursor);
     }
     netLaps["lines.samples"] = (netLaps["lines.samples"] ?? 0) + performance.now() - ts0;

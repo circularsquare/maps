@@ -245,7 +245,7 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   const [pa, pb] = bay ? [bay[bayAt + 1], bay[bayAt + 3]] : [-1, -1];
   // the nearest its middle may come to either end of run 0 (T-3053; a cabin's gets there), as the train shader clamps it
   const [lo, hi] = trainBounds(rowLen, gr, pa, pb, isCabin(raw) ? 0 : trainM);
-  const other = otherRow(n.lineTable, backBaseOf(n.lineTable, n.meta), line, geo, gr, bay, bayAt);
+  const other = otherRow(n.lineTable, backBaseOf(n.lineTable), line, geo, gr, bay, bayAt);
   const round = roundAt(n, profile, tau);
   const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, place, round);
   return { ...point(d), s, gone: round ? goneS(n, profile, tau) : s, run, line, geo, gr, ex: 0, lo, hi, point, trainM, count };

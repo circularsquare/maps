@@ -27,11 +27,8 @@ export const roomFor = (n: number) => n + Math.max(Math.floor(n * slotShare.room
 /** The room's shares: `room` of the set's segments, `tail` of it after the last (the rest spread after every
  * `block` segments); a stretch laid out again keeps `fit` of its segments free, and reaches at most `reach` times
  * the segments to put (or blocks) before the set is laid out afresh instead (notes/T-4262.md: a mixed session of
- * edits wrote about 6 slots per segment it made). `?slotRoom=tiny` (checks): a few slots, so a small game's edits run
- * every path a big set needs. */
+ * edits wrote about 6 slots per segment it made). */
 export const slotShare = { room: 1 / 4, min: 256, tail: 0.5, fit: 1 / 32, reach: 64, block: 128 };
-export function tinySlots() { Object.assign(slotShare, { room: 0, min: 4, block: 8, reach: 4 }); }
-if (typeof location !== "undefined" && new URLSearchParams(location.search).get("slotRoom") === "tiny") tinySlots();
 
 const blockCount = (L: SlotLayout, k: number) => (k + 1 < L.src.length ? L.src[k + 1] : L.count) - L.src[k];
 

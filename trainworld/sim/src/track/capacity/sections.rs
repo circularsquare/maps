@@ -51,6 +51,28 @@ fn live_ports(net: &Network, lines: &LineSvcs, node: u32) -> usize {
     }).count()
 }
 
+/// The most entries a run's way past the passing tracks of one station has.
+pub(super) const PASSING_STEPS: usize = 6;
+
+/// Where the run `segs` parts onto passing tracks right after entry `i`, the entry of the track right after them. `wrap`: it
+/// goes round (a circle).
+pub(super) fn past_passing(net: &Network, segs: &[DEntry], i: usize, wrap: bool) -> Option<usize> {
+    let at = |j: usize| segs[j % segs.len()];
+    let ends = |j: usize| !wrap && j >= segs.len();
+    if ends(i + 1) || !net.passes_beside(at(i + 1)) {
+        return None;
+    }
+    for j in i + 2..i + 2 + PASSING_STEPS {
+        if ends(j) || net.d_turns_back(at(j - 1), at(j)) {
+            return None;
+        }
+        if !net.passes_beside(at(j)) {
+            return Some(j % segs.len());
+        }
+    }
+    None
+}
+
 /// Track sections over the keys `in_k` accepts, from the runs of `cand` (which must hold every
 /// running line on those keys). Sections join across two-ended nodes where the line directions
 /// using the track, and how often each passes, do not change; a key outside `in_k` is never joined to (the
@@ -132,27 +154,12 @@ pub(super) fn build_sections(net: &Network, lines: &LineSvcs, cand: &[u32], in_k
                 let join = b.filter(|&b| if te && tf { sig[a as usize] == sig[b as usize] } else { !parts && !te && !tf && (net.platform_len(node as u32) == 0 || net.no_passing(node as u32)) });
                 if let Some(b) = join {
                     uf.union(a, b);
-                } else if te && tf && net.passes_beside(q) {
+                } else if te && tf {
                     // T-3972: where trains part onto passing tracks at a station and rejoin with the same set of users
                     // right after, the shared track before and after is one section (not a new queue after every passing station)
-                    let mut j = i + 1;
-                    let mut steps = 0;
-                    while steps < 6 && (wrap || j + 1 < ns) {
-                        let cur = run.segs[j % ns];
-                        let nxt = run.segs[(j + 1) % ns];
-                        if net.d_turns_back(cur, nxt) || !net.passes_beside(cur) {
-                            break;
-                        }
-                        j += 1;
-                        steps += 1;
-                        if !net.passes_beside(nxt) {
-                            if let Some(b2) = kidx(key_of(nxt)) {
-                                if is_directed(key_of(nxt)) && sig[a as usize] == sig[b2 as usize] {
-                                    uf.union(a, b2);
-                                }
-                            }
-                            break;
-                        }
+                    let Some(after) = past_passing(net, &run.segs, i, wrap).map(|j| key_of(run.segs[j])) else { continue };
+                    if let Some(b2) = kidx(after).filter(|&b2| is_directed(after) && sig[a as usize] == sig[b2 as usize]) {
+                        uf.union(a, b2);
                     }
                 }
             }

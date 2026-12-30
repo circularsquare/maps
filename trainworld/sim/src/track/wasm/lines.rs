@@ -50,7 +50,7 @@ pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<Li
     let mut d = net.line_data(id)?;
     let was_open = !closed(&d.stops);
     let from = net.edit_from(id);
-    let view = from.see_stops(net, &Runs::default(), stops, &d.circuit);
+    let view = from.see_stops(net, &Runs::default(), stops, &d.circuit, d.pick);
     let order = edited_stops(net, stops, Some(id), None, view).unwrap_or_else(|| distinct_stops(stops));
     let closing = was_open && closed(&order);
     if closing {
@@ -91,10 +91,11 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, cars: u8, colour: u32, name: String) -> u32 {
         let from = self.w.net.edit_from(id);
-        let view = from.see_stops(&self.w.net, &Runs::default(), stops, &Default::default());
+        let pick = TrainType::Train;
+        let view = from.see_stops(&self.w.net, &Runs::default(), stops, &Default::default(), pick);
         let order = edited_stops(&self.w.net, stops, None, None, view).unwrap_or_else(|| distinct_stops(stops));
         let runs = crate::track::runs::autofill(&self.w.net, &[vec![], vec![]], &order, false, PathHint::Search(view));
-        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Circuit::new(runs), xo_drops: vec![], back: None };
+        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], cars, pick, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Circuit::new(runs), xo_drops: vec![], back: None };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
         if closed(&d.stops) { close_way(&self.w.net, id, &mut d); }
@@ -119,7 +120,7 @@ impl TrackApi {
     /// T-3889: whether a line with these stops runs trams (a tram stop among them), so a new line
     /// starts with the tram's defaults.
     pub fn stops_tram(&self, stops: &[u32]) -> bool {
-        self.w.net.stops_tram(stops)
+        self.w.net.run_type([stops, &[]], TrainType::Train) == TrainType::Tram
     }
     /// T-3980: whether the line is on exact stops (`LineData::exact`).
     pub fn line_exact(&self, id: u32) -> bool {
@@ -232,7 +233,7 @@ impl TrackApi {
             d.put_in(&self.w.net, (r, pos), RunStop::auto(station));
         } else {
             let from = self.w.net.edit_from(id);
-            let view = from.see_stops(&self.w.net, &Runs::default(), &stops, &d.circuit);
+            let view = from.see_stops(&self.w.net, &Runs::default(), &stops, &d.circuit, d.pick);
             d.circuit.set_runs(&self.w.net, crate::track::runs::autofill(&self.w.net, d.circuit.runs(), &stops, d.one_way, PathHint::Search(view)));
         }
         self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
@@ -749,7 +750,7 @@ impl TrackApi {
         let open = d.stops[..=open_prefix(&d.stops)].to_vec();
         let old = crate::track::runs::opened(d.circuit.runs(), p, d.loop_kind);
         let from = self.w.net.edit_from(id);
-        let view = from.see_stops(&self.w.net, &old, &open, &d.circuit);
+        let view = from.see_stops(&self.w.net, &old, &open, &d.circuit, d.pick);
         let runs = crate::track::runs::autofill(&self.w.net, &old, &open, false, PathHint::Search(view));
         self.commit_runs(id, runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
@@ -1120,7 +1121,7 @@ impl TrackApi {
                     }
                     Err(cands) => {
                         let Some(first) = self.pick_best_runs(id, &d, cands.clone(), &[]) else {
-                            let fallback = (!self.train_kept_off(&d.stops, station)).then(|| self.nearest_runs(id, &cands, false)).flatten();
+                            let fallback = (!self.train_kept_off(&d.stops, station, d.pick)).then(|| self.nearest_runs(id, &cands, false)).flatten();
                             return self.refuse_no_insert(id, &d, station, fallback);
                         };
                         self.put_stop(id, first, false, true, |a, left_out| a.pick_best_runs(id, &d, cands.clone(), left_out))
@@ -1133,7 +1134,7 @@ impl TrackApi {
     pub(super) fn added_hop_refusal(&self, id: u32, d: &LineData) -> Option<Issue> {
         let net = &self.w.net;
         let old = net.line_ok(id).then(|| net.line_runs(id));
-        let tram = d.circuit.runs().iter().flatten().any(|s| net.tram_stop(s.node));
+        let tram = d.circuit.runs().iter().flatten().any(|s| net.run_type([&[s.node], &[]], d.pick) == TrainType::Tram);
         let pair = |w: &[RunStop]| (w[0].node, w[1].node);
         for (r, run) in d.circuit.runs().iter().enumerate() {
             let mut added: std::collections::HashSet<_> = run.windows(2).map(pair).collect();
@@ -1171,8 +1172,8 @@ impl TrackApi {
             .then_some(Issue::OneWayReach { line })
     }
 
-    pub(super) fn no_route(&mut self, line: u32, a: u32, b: u32) -> u32 {
-        let tram = self.w.net.stops_tram(&[a, b]);
+    pub(super) fn no_route(&mut self, line: u32, a: u32, b: u32, pick: TrainType) -> u32 {
+        let tram = self.w.net.run_type([&[a, b], &[]], pick) == TrainType::Tram;
         let issue = self.hop_refusal(line, a, b, tram).unwrap_or_else(|| {
             if matches!(self.hop_way(b, a, tram, self.turnbacks_enabled()), HopWay::Against(_)) {
                 Issue::NoWayBack { line }
@@ -1189,9 +1190,11 @@ impl TrackApi {
     }
 
     /// T-3889: `station` would join a train line with `stops` (neither has a tram stop) only over tram track.
-    pub(super) fn train_kept_off(&self, stops: &[u32], station: u32) -> bool {
+    pub(super) fn train_kept_off(&self, stops: &[u32], station: u32, pick: TrainType) -> bool {
         let net = &self.w.net;
-        !net.stops_tram(stops) && !net.tram_stop(station) && stops.first().is_some_and(|&a| self.tram_only(a, station))
+        net.run_type([stops, &[]], pick) != TrainType::Tram
+            && net.run_type([&[station], &[]], pick) != TrainType::Tram
+            && stops.first().is_some_and(|&a| self.tram_only(a, station))
     }
 }
 
@@ -1341,7 +1344,7 @@ fn keep_cut_run(
 /// the runs it had with those stops, where they are a loop's and close without them too.
 fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], laps: Option<&Runs>, cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
-    let view = from.see_stops(net, &Runs::default(), order, &d.circuit);
+    let view = from.see_stops(net, &Runs::default(), order, &d.circuit, d.pick);
     let asked = |d: &LineData, order: &[u32]| edited_stops_in(net, order, Some(l), Some(d), None, view, cx).unwrap_or(order.to_vec());
     let edited = asked(d, order);
     let runs = d.circuit.runs();

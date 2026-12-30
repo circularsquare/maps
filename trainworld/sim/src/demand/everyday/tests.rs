@@ -1,3 +1,4 @@
+use crate::demand::network::LineKind;
 use super::*;
 use crate::demand::lod::{self, Lod, Sampling};
 fn fixture(distance: f32) -> (String, Vec<u8>) {
@@ -61,6 +62,9 @@ fn decay_table_with_blocks() {
     }
 }
 fn network(a: &mut EverydayApi, distance: f32, tph: [f32; 3]) {
+    network_kind(a, distance, tph, &[]).unwrap();
+}
+fn network_kind(a: &mut EverydayApi, distance: f32, tph: [f32; 3], kind: &[u8]) -> Result<(), String> {
     let times = [
         30.0, 0.0, 30.0, 0.0, 30.0, 0.0, 0.0, 30.0, 0.0, 30.0, 0.0, 30.0,
     ];
@@ -70,11 +74,9 @@ fn network(a: &mut EverydayApi, distance: f32, tph: [f32; 3]) {
         &[0, 1],
         &times,
         &tph,
-        &[4.0], NetIn::default(),
-    )
-    .unwrap();
-    a.set_fares(0.0, 0.0, &[distance / 1000.0, 0.0, 0.0, distance / 1000.0])
-        .unwrap();
+        &[4.0], NetIn { kind: kind.to_vec(), ..Default::default() },
+    )?;
+    a.set_fare_inputs(FareIn::linear(0., 0., &[distance / 1000.0, 0.0, 0.0, distance / 1000.0]))
 }
 #[test]
 fn cutoff_removes_all_modes_without_replacement_and_keeps_boundary() {
@@ -1161,6 +1163,14 @@ fn bits(v: &[f32]) -> Vec<u32> {
     v.iter().map(|x| x.to_bits()).collect()
 }
 
+fn fan_fixture(h: &str, b: &[u8]) -> EverydayApi {
+    let mut a = EverydayApi::new(h, b).unwrap();
+    // The train control must cost the same to board and leave as the ferry.
+    a.params_mut().train_in_min = 0.0;
+    a.params_mut().train_out_min = 0.0;
+    a
+}
+
 /// T-2196, T-3892: on a line that is a ferry its fans ride it more, in every purpose (errands and
 /// visits up); a network with no ferry (no flags, or all 0) as before to the bit, free flow and crowded.
 #[test]
@@ -1172,9 +1182,8 @@ fn ferry_fans_ride_every_purpose() {
     CHECK_LANES.with(|c| c.set(true));
     let (h, b) = fixture_of(4000.0, 1000.0);
     let solve = |ferry: &[u8], crowd: bool| {
-        let mut a = EverydayApi::new(&h, &b).unwrap();
-        network(&mut a, 4000.0, [12.0; 3]);
-        a.set_ferry(ferry).unwrap();
+        let mut a = fan_fixture(&h, &b);
+        network_kind(&mut a, 4000., [12.; 3], ferry).unwrap();
         for q in 0..5 {
             assert!(a.solve(q));
             if crowd {
@@ -1184,9 +1193,9 @@ fn ferry_fans_ride_every_purpose() {
         }
         a
     };
-    assert!(EverydayApi::new(&h, &b).map(|mut a| { network(&mut a, 4000.0, [12.0; 3]); a.set_ferry(&[1, 0]).is_err() }).unwrap());
+    assert!(network_kind(&mut EverydayApi::new(&h, &b).unwrap(), 4000., [12.; 3], &[LineKind::Ferry as u8, 0]).is_err());
     for crowd in [false, true] {
-        let (plain, zero, fans) = (solve(&[], crowd), solve(&[0], crowd), solve(&[1], crowd));
+        let (plain, zero, fans) = (solve(&[], crowd), solve(&[0], crowd), solve(&[LineKind::Ferry as u8], crowd));
         let nr = plain.seg(0).len();
         for q in 0..5 {
             assert_eq!(bits(&plain.part_loads(q)), bits(&zero.part_loads(q)));
@@ -1212,19 +1221,20 @@ fn ferry_fans_change_to_and_from_the_ferry() {
     CHECK_LANES.with(|c| c.set(true));
     let (h, b) = fixture_of(8000.0, 1000.0);
     let solve = |ferry: &[u8]| {
-        let mut a = EverydayApi::new(&h, &b).unwrap();
+        let mut a = fan_fixture(&h, &b);
         // a train to a port 1.5 km out, a ferry 5 km on (20 minutes), a train on from its other port
         let line = |t: f32| [t, 0.0, t, 0.0, t, 0.0, 0.0, t, 0.0, t, 0.0, t];
         let times: Vec<f32> = [line(120.0), line(1200.0), line(120.0)].concat();
-        a.set_network(&[0.0, 0.0, 1500.0, 0.0, 6500.0, 0.0, 8000.0, 0.0], &[2, 2, 2], &[0, 1, 1, 2, 2, 3], &times, &[12.0; 9], &[4.0, 2.0, 4.0], NetIn { kind: vec![0, crate::demand::network::LineKind::Ferry as u8, 0], ..Default::default() }).unwrap();
+        a.set_network(&[0.0, 0.0, 1500.0, 0.0, 6500.0, 0.0, 8000.0, 0.0], &[2, 2, 2], &[0, 1, 1, 2, 2, 3], &times, &[12.0; 9], &[4.0, 2.0, 4.0], NetIn { kind: ferry.to_vec(), ..Default::default() }).unwrap();
         a.set_fares(1.0, 0.1, &[1.5, 0.0, 0.0, 1.5, 5.0, 0.0, 0.0, 5.0, 1.5, 0.0, 0.0, 1.5]).unwrap();
-        a.set_ferry(ferry).unwrap();
         for q in 0..5 {
             assert!(a.solve(q));
+            // The middle line's track classification must not change departure spacing.
+            assert!(a.per[q].as_ref().unwrap().g.rn_even.is_empty());
         }
         a
     };
-    let (plain, fans) = (solve(&[]), solve(&[0, 1, 0]));
+    let (plain, fans) = (solve(&[]), solve(&[0, LineKind::Ferry as u8, 0]));
     let nr = plain.seg(0).len();
     let (mut rode, mut legs) = (false, false);
     for q in 0..5 {
@@ -1232,7 +1242,7 @@ fn ferry_fans_change_to_and_from_the_ferry() {
         // the ferry's route nodes are 4..8; errands have fans too (T-3892)
         assert!(f[4] + f[6] >= a[4] + a[6], "period {q}: errands on the ferry");
         let ferry = |v: &[f32]| v[3 * nr + 4] + v[3 * nr + 6];
-        // (4.6% here: the walk tier, a tenth, rides on ordinary costs, T-3888)
+        // The walk tier rides on ordinary costs (T-3888).
         rode |= ferry(&f) > ferry(&a) * 1.04;
         legs |= f[3 * nr] > a[3 * nr] && f[3 * nr + 8] > a[3 * nr + 8];
         for a in [&plain, &fans] {
@@ -1301,7 +1311,7 @@ fn trip_lengths_add_up_to_the_summary() {
     }
 }
 
-/// T-3512: the fare weight set again unchanged, as the worker does before each network, keeps
+/// T-3512: the fare weight set again unchanged after each network keeps
 /// every period, also when the last network kept none (a load's first, a stop edit); a train
 /// change at one level then drops only that level's periods
 #[test]
@@ -1314,14 +1324,14 @@ fn same_fare_weight_keeps_periods() {
     }
     assert_eq!(a.solved_mask(), 0b11111);
     let w = a.engine.base.fare_w;
-    a.set_fare_weight(w).unwrap();
+    network(&mut a, 4000.0, [12.0; 3]);
     assert_eq!(a.solved_mask(), 0b11111);
     network(&mut a, 4000.0, [12.0, 12.0, 6.0]);
     use crate::shared::PERIOD_ROW;
     let low: u32 = (0..PERIODS).filter(|&q| PERIOD_ROW[q] == 2).fold(0, |m, q| m | 1 << q);
     assert!(low != 0);
     assert_eq!(a.solved_mask(), 0b11111 & !low);
-    a.set_fare_weight(w * 2.0).unwrap();
+    a.set_fare_inputs(FareIn { weight: w * 2.0, ..FareIn::linear(0., 0., &[4., 0., 0., 4.]) }).unwrap();
     assert_eq!(a.solved_mask(), 0);
 }
 

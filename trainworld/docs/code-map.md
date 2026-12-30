@@ -74,6 +74,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `ways.rs`: inferred single-track ways and side flips
 - `world.rs`: `TrackWorld`, edit ops, undo/redo, dirty tracking
 - `world/ops.rs`, `world/history.rs`: applying edit ops, committing them with their charge and undo history
+- `world/again.rs`: what an undo or redo makes again after its step, and the crossovers built and paid back with an edit
 - `world/settle.rs`, `world/reroute.rs`, `world/impact.rs`: settling lines after an edit, rerouting them, and which lines it affects
 - `world/join.rs`, `world/put_back.rs`: joining pieces across plain joints, and taking back a click by its inverse
 - `world/remap.rs`: `TrackRemap` and `JoinPart` carrying paths, platforms, waypoints and run stops across splits, joins and anchor cuts
@@ -437,13 +438,13 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `app/src/ui/StartMenu.tsx` reads the opening choice in `choiceFromUrl`. `?new=1&city=<id>&mode=sandbox` starts a test game without a slot.
   `city` and `mode` alone leave the menu up. `?continue=1` resumes, `?paused=1` resumes paused and `?slot=<k>` selects a slot.
 - The saves panel passes `?load=file|restore|new&p=<pending id>`. Add `&trips=off` for file or restore. The new-game branch returns before that switch.
-- `?opened=all`, `?logo=0`, `?rawdem=1` for realm, logo and terrain checks.
+- `?opened=all` for realm checks.
 - `?demandWorkers=N` overrides Settings for integers from 1 through the number of periods. Other values including `auto` leave the normal choice in force.
-  See `app/src/workers/demandClientCores.ts`. Also `?focusWorkers=N`, `?memFree=MB` and `?lod=fine|coarse`.
+  See `app/src/workers/demandClientCores.ts`. Also `?lod=fine|coarse`.
 - `?patch=check` compares patched and whole results. See also `?perfOff=...`.
 - `?acct=local|live|off` sets or clears the saved local account server choice. On anita.garden the server is always live.
   `?share=<id>` opens a share. `?lang=<code>|pseudo` overrides language. `?notrack` saves the opt-out from play pings. `?track` clears it.
-- Timing overrides for checks are `?backupMs=N`, `?quietMs=N`, `?keepMs=N` and `?awayMs=N`.
+- Timing overrides for checks are `?backupMs=N`, `?quietMs=N` and `?keepMs=N`.
 
 ### Build
 
@@ -534,9 +535,8 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
 - `ops/nightly_backup.py`, `ops/pack_integrity.py`: nightly world data backup, and whether a registry and market rows fit a packs folder
-- `ops/save_health.py`, `ops/restore_game.py`, `ops/archive_bad_saves.py`, `ops/tree_guard.py`: save health/restore, worktree guard
+- `ops/save_health.py`, `ops/restore_game.py`, `ops/tree_guard.py`: save health/restore, worktree guard
 - `aws/bench.py`, `aws/guard.py`: AWS timing runs (Anita's account), hook guard
-- `aws/awslib.py` refuses the retired spot-build flow.
 - `country/` holds backup and restore tools, run helpers and per-country census and airport builders.
 
 ## pipeline/: city packs

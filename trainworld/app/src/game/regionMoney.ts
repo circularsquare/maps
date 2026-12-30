@@ -14,7 +14,7 @@ import { zoneCountry } from "./cities";
 import { lineRunFactorOf } from "./income";
 import { packToLngLat } from "./coords";
 import { world } from "./world";
-import type { WorldView } from "./types";
+import type { TrackEdge, WorldView } from "./types";
 import { ascendingBy, checkPatches, sameBuilt, worldDiff } from "./worldDiff";
 import { add, busKmByRegion, edgeUpkeepAt, lineSharesFor, norm, upkeepFactorOver, upkeepSharesFor, type LineShares, type Shares } from "./regionRules";
 import type { PaidFor } from "../workers/protocol";
@@ -68,21 +68,36 @@ export function chargeShares(before: WorldView | null, after: WorldView, line?: 
   if (checkPatches() && before && !sameBuilt(out, chargeSharesOf(before, after, line, paid, true))) console.error("T-4284 check: an edit's charge shares from what it changed differ from a whole pass");
   return out;
 }
+type EdgeChange = readonly [TrackEdge | undefined, TrackEdge | undefined];
+/** The track a change of pieces (each before and after) built, with how much of it is new. T-8415: a crossover laid on built
+ * track cuts it, and a cut lays nothing: the metres built pieces lost come off those that appeared, by kind of track. */
+function laidTrack(changes: EdgeChange[]): [TrackEdge, number][] {
+  const lost = new Map<string, number>(), more = new Map<string, number>(), laid: TrackEdge[] = [];
+  const kindOf = (e: TrackEdge) => (e.crossover ? "" : `${e.tracks} ${e.kind ?? 0} ${!!e.hsr}`);
+  for (const [x, e] of changes) {
+    if (x?.built) add(lost, kindOf(x), x.lengthM - (e?.built ? e.lengthM : 0));
+    else if (e?.built) laid.push(e), add(more, kindOf(e), e.lengthM);
+  }
+  return laid.flatMap((e) => {
+    const k = kindOf(e), m = more.get(k)!, left = k ? m - Math.max(0, lost.get(k) ?? 0) : m;
+    return left > 1 ? [[e, left / m]] : []; // (under a metre: rounding)
+  });
+}
+
 /** `chargeShares`; T-4284: the edges and stations built anew read off the worlds' diff (in id order, as a pass meets
- * them), the pass over every one only when `whole` or their lists are not in id order */
+ * them), the pass over every one only when `whole`, or for stations when their list is not in id order */
 function chargeSharesOf(before: WorldView | null, after: WorldView, line: number | undefined, paid: PaidFor | undefined, whole: boolean): { build: Shares; trains: Shares } {
   line ??= paid?.line;
   const d = !whole && before ? worldDiff(before, after) : null;
   const cost = new Map<string, number>();
-  const builtEdge = (e: WorldView["edges"][number]) => {
+  const changes = new Map<number, EdgeChange>(d?.edges);
+  if (!d) {
+    for (const x of before?.edges ?? []) changes.set(x.id, [x, undefined]);
+    for (const e of after.edges) changes.set(e.id, [changes.get(e.id)?.[0], e]);
+  }
+  for (const [e, part] of laidTrack([...changes].sort((p, q) => p[0] - q[0]).map((p) => p[1]))) {
     const a = after.nodes.get(e.a), b = after.nodes.get(e.b);
-    if (a && b) add(cost, placeAt((a.lng + b.lng) / 2, (a.lat + b.lat) / 2) ?? "", e.cost);
-  };
-  if (d && ascendingBy(after.edges, (e) => e.id)) {
-    for (const id of [...d.edges.keys()].sort((a, b) => a - b)) { const [x, e] = d.edges.get(id)!; if (e?.built && !x?.built) builtEdge(e); }
-  } else {
-    const was = new Map(before?.edges.map((e) => [e.id, e.built]) ?? []);
-    for (const e of after.edges) if (e.built && !was.get(e.id)) builtEdge(e);
+    if (a && b) add(cost, placeAt((a.lng + b.lng) / 2, (a.lat + b.lat) / 2) ?? "", e.cost * part);
   }
   const ms = moneyState.peek(), perKm = (ms?.busRouteKm ?? 0) * 1e6, brtKm = (ms?.brtRouteKm ?? 0) * 1e6;
   for (const l of after.save.lines) {

@@ -745,12 +745,12 @@ impl DemandApi {
         // strategies towards the destination's egress stations only (each search is independent,
         // so they are the model's, T-119), and for the ferry fans towards the ports
         let (ferry, searched) = match m {
-            Model::Commute => (&self.ferry[..], &self.want),
-            Model::Everyday(ev) => (ev.ferry, &ev.searched),
+            Model::Commute => (self.ferry_lines(), &self.want),
+            Model::Everyday(ev) => (ev.engine.ferry_lines(), &ev.searched),
         };
         let mut want = vec![false; g.n_st];
         for (&l, &st) in g.rn_line.iter().zip(&g.rn_station) {
-            if ferry.get(l as usize).copied().unwrap_or(false) {
+            if ferry.get(l as usize) == Some(&super::network::LineKind::Ferry) {
                 want[st as usize] = true;
             }
         }

@@ -589,9 +589,9 @@ impl TrackApi {
         let orders = slot_orders(net.line_stops(line), station, net.line_balloon(line));
         let first = orders.first()?;
         let from = net.edit_from(line);
-        let view = from.see_stops(net, &Runs::default(), first, net.circuit(line));
+        let view = from.see_stops(net, &Runs::default(), first, net.circuit(line), net.line_pick[line as usize]);
         let runs = autofill_in(net, net.line_runs(line), first, self.line_one_way(line), PathHint::Search(view), cx);
-        Some((Circuit::new(runs), net.stops_tram(first)))
+        Some((Circuit::new(runs), net.run_type([first, &[]], view.pick) == TrainType::Tram))
     }
 
     /// The stops of the hop an opposed joint alone keeps `line` from running over `runs` (`line_runs_for`), and where the
@@ -599,7 +599,8 @@ impl TrackApi {
     fn opposed_place(&self, line: u32, station: u32, runs: &Runs) -> Option<(u32, u32, [f64; 2])> {
         let net = &self.w.net;
         let from = net.edit_from(line);
-        let view = if station == u32::MAX { View::of_built(net.line_constructed(line)).into() } else { from.see_stops(net, runs, &[], net.circuit(line)) };
+        let pick = net.line_pick[line as usize];
+        let view = if station == u32::MAX { View::of_built(net.line_constructed(line)).with_pick(pick) } else { from.see_stops(net, runs, &[], net.circuit(line), pick) };
         let joint = CycleInput::opposed_joint(net, line, runs, view)?;
         let (a, b) = (runs[joint.run][joint.stop].serves, runs[joint.run][joint.stop + 1].serves);
         if station != u32::MAX && a != station && b != station {

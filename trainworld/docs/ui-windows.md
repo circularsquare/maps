@@ -401,8 +401,7 @@ then removed from the address bar; other URL parameters are untouched.
   are then tied to no account). Saving or removing the recovery email and deleting ask for the current password, and a
   Google account deletes through Google's button instead.
 - **Signing out** signs out at once; the account's games stay in the browser,
-  tied to it, and sync again at the next sign-in. The "Remove games" choice (`signOutRemoving` in
-  `game/accountGames.ts`) is no longer offered (Anita, 2026-10-30).
+  tied to it, and sync again at the next sign-in.
 - **The sign-in question**: signing in, or a load already signed in, with slots tied to no
   account (made signed out, never answered) opens the account panel on a question whether to add them, with Add (lit) and Don't add;
   Don't add asks once more, saying games kept only in this browser are lost if its storage is
@@ -766,9 +765,7 @@ notes/T-3817.md]
   cross, as a complex's do), and one train a line, a white pill, running with stops (the two dots and
   the t's bar are bare lines, no stations or train), drawn by the game's own
   network renderer at zoom 15 in a canvas of its own straight over the map, scaled to the screen; the
-  menu's dialog is named "trainsworld". The trains are the only motion. `?logo=0` leaves the logo out, as does a browser that refused the
-  graphics before ([ui-panels.md](ui-panels.md#loading) "Loading"): the card is
-  then headed with a welcome and only city, town and village names are hidden.
+  menu's dialog is named "trainsworld". The trains are the only motion.
 - **Foot**: one line at the bottom left, on the menu and
   the new game sheet alike, muted: the build, About this game, Submit feedback (opens the feedback form, as
   in Settings), the language picker (the Settings row's globe and select; here only, so a new player who lands on

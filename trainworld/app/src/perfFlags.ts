@@ -6,9 +6,6 @@
 //
 // (dev server: `window.twPerfOff`, the set of names, switches them in a running game, for paired runs in one game)
 //
-// Loading and memory:
-//   `?focusWorkers=n` sets the focus pool's solving workers (default FOCUS_WORKERS).
-//
 // Drawing:
 //   fareHold a line's figures from a result that did not solve the regional market replace its shown ones whatever the fares (T-3303)
 

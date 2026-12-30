@@ -157,6 +157,14 @@ class FiledUnderTheId(unittest.TestCase):
             self.assertEqual("It loads by itself" in out, builder, model)
             self.assertEqual("Read trainworld/CLAUDE.md first" in out, not builder, model)
 
+    def test_draft_plan_proof_fits_the_budget(self):
+        self.write("notes/T-100-plan.md", "Proof: count nodes and run a Node test.\n")
+        out, _ = self.brief()
+        self.assertIn("allows every count, Node test and Rust test your plan names", out)
+        self.assertIn("uses the plan's number of game runs if specified", out)
+        self.assertIn("Work allowed by the budget rule above is no disagreement", out)
+        self.assertNotIn("Add no measuring beyond it", out)
+
     def test_plan_approved_only_with_a_passing_check(self):
         plan = self.write("notes/T-100-plan.md", "plan")
         with self.assertRaisesRegex(tasks.PlanError, "Production files"):
@@ -516,6 +524,24 @@ class CommittedPlan(unittest.TestCase):
             self.assertEqual(start[0], script)
             brief_text = (self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md").read_text(encoding="utf-8")
             self.assertIn({"sim": "Trip figures, sim", "logic": "App logic", "tooling": "Kind: Tooling"}[kind], brief_text)
+
+    def test_tooling_game_run_refused_before_writing(self):
+        proof = "Proof: one game run with play.mjs."
+        self.write("notes/T-100-plan.md", proof + "\n")
+        out, calls = self.invoke("--files", "none", code=2)
+        self.assertFalse(calls)
+        self.assertFalse((self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md").exists())
+        for hint in (proof, "--kind logic", "Budget: logic"):
+            self.assertIn(hint, out)
+
+    def test_plan_budget_overrides_files_and_yields_to_flag(self):
+        self.write("notes/T-100-plan.md", "Proof: one game run.\nBudget: logic\n")
+        with mock.patch.object(brief, "uncommitted_plan_error", return_value=None):
+            out, (_, start) = self.invoke("--files", "none")
+            self.assertIn("logic budget", out)
+            self.assertIn("start", start)
+            out, _ = self.invoke("--files", "none", "--kind", "edit")
+            self.assertIn("edit budget", out)
 
     def test_refused_files_never_write(self):
         for entry in ("compile.rs", "sim/src/track/", "net/missing.rs", "tools/brief.py"):

@@ -1322,7 +1322,7 @@ pub(crate) fn move_unserved_one_way(
 
 /// Re-split a simple rail line's runs via `autofill_in` using `paths` as hint; returns `Some(new_runs)`
 /// when any run's `(serves, node)` list changes (a station added/dropped or a stand-in moved).
-pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, paths: Option<[&[PathEntry]; 2]>, view: crate::track::net::View, cx: &ComplexesOnce) -> Option<Runs> {
+pub(crate) fn resplit<'v>(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, paths: Option<[&[PathEntry]; 2]>, view: impl Into<LineView<'v>>, cx: &ComplexesOnce) -> Option<Runs> {
     if exact || matches!(paths, Some([[], _])) || stops.len() < 2 || (stops_closed(stops) && (one_way || runs[1].is_empty())) {
         return None;
     }
@@ -1363,6 +1363,7 @@ pub(crate) fn resplit_routed<T>(
     cx: &ComplexesOnce,
     mut route: impl FnMut(&LineData) -> Option<([Vec<PathEntry>; 2], T)>,
 ) -> Option<(Runs, [Vec<PathEntry>; 2], T)> {
+    let view = view.with_pick(d.pick);
     let cand = resplit(net, d.circuit.runs(), d.exact, &d.stops, d.one_way, base, view, cx)?;
     let mut trial = d.clone();
     trial.circuit.set_runs(net, cand.clone());

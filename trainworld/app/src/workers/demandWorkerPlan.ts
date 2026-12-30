@@ -53,9 +53,9 @@ export function setupAuxCity(id: CityId, version: number): boolean {
 
 export async function prepareJob(rawJob: SolveJob) {
   let job = rawJob;
-  // T-3373 B: under the split no T-1543 parts or free-flow previews; a rough solve is whole (stage 4). Stage 6:
+  // T-3373 B: under the split no free-flow previews; a rough solve is whole (stage 4). Stage 6:
   // what is kept, and an edit's local solve, the holders decide together (`agree`)
-  if (job.split) job = { ...job, part: undefined, noPreview: true, ...(job.only ? { barrier: true, fresh: true } : {}) };
+  if (job.split) job = { ...job, noPreview: true, ...(job.only ? { barrier: true, fresh: true } : {}) };
   const sp = job.split ?? null;
   state.planKinds = new Map((sp?.cities ?? []).map((c) => [c.id, c.kinds]));
   const n = job.net;
@@ -595,6 +595,5 @@ export function setupWork(r: Plan) {
   sumsByRound.clear();
   state.stageRound = -1;
   answerWaiting(); // an older version's get nulls; this one's wait on
-  const share = job.part && job.part[1] > 1 && state.mine.length ? job.part : null;
-  return { ...r, periodsKept: 0, stale: false, estimated: false, endHere: false, localExp, roundExp, roundSize, inView, books, groupView, planWhole, tells, numberOf, pieceOf, piecesOf, keptSums, share };
+  return { ...r, periodsKept: 0, stale: false, estimated: false, endHere: false, localExp, roundExp, roundSize, inView, books, groupView, planWhole, tells, numberOf, pieceOf, piecesOf, keptSums };
 }

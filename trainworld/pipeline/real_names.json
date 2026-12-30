@@ -1,4 +1,19 @@
 {
+  "tw": {
+    "Chengzhui Line": {"zh-TW": "成追線"},
+    "North-link Line": {"zh-TW": "北迴線"},
+    "Pingtung Line": {"zh-TW": "屏東線"},
+    "Shalun Line": {"zh-TW": "沙崙線"},
+    "Shen'ao Line": {"zh-TW": "深澳線"},
+    "South-link Line": {"zh-TW": "南迴線"},
+    "Taichung Line": {"zh-TW": "臺中線"},
+    "Taitung Line": {"zh-TW": "臺東線"},
+    "West Coast Line": {"zh-TW": "海岸線"},
+    "Western Trunk Line (north)": {"zh-TW": "縱貫線（北段）"},
+    "Western Trunk Line (south)": {"zh-TW": "縱貫線（南段）"},
+    "Yilan Line": {"zh-TW": "宜蘭線"},
+    "Nei Wan Liu Jia Xian": {"en": "Neiwan and Liujia Line"}
+  },
   "jp": {
     "仲木戸": {"en": "Nakakido"},
     "花月園前": {"en": "Kagetsuen-mae"},

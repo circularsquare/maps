@@ -102,8 +102,6 @@ export function onTokenGone(f: () => void) { tokenGone = f; }
 
 /** A slot tied to this account and synced (not kept here only). */
 export const tiedTo = (rec: SyncRecord | null | undefined, ctx: CloudContext): rec is SyncRecord => !!rec && rec.acct === ctx.acct && !rec.local;
-/** Written here since its last sync (the clock's own saves too). */
-export const changedHere = (slot: { at: number }, rec: SyncRecord) => slot.at !== rec.syncedAt;
 /** T-2030: a player change made here since its last sync; the clock's own saves are not one. */
 export const editedHere = (slot: { at: number; edit?: number }, rec: SyncRecord) => editOf(slot) > syncedEditOf(rec);
 /** T-2030: the account's copy has a player change this slot neither had at its last sync nor sent itself (an upload whose

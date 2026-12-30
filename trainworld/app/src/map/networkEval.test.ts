@@ -6,7 +6,7 @@ import { kAtY } from "./geo";
 import { placeAt, placeScale } from "./linePlace";
 import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
-import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainCarAt, trainFrame, tripAt } from "./networkEval";
+import { arriveS, backBaseOf, lineAt, profileS, TRAIN_EVAL_GLSL, trainCarAt, trainFrame, tripAt } from "./networkEval";
 import type { LocalCamera } from "./gl";
 import { goneS, roundAt, roundEnd } from "./trainEval";
 import { CABLE_ROUND } from "../game/trackSpecs";
@@ -129,7 +129,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     6, -8, 0.4,
     3, -3, 0.1,
   ]);
-  const lineTable = new Float32Array([0, 4, 300, 100]);
+  const lineTable = new Float32Array([0, 4, 300, 100, 0, 0, 0, 0]);
   const net = { samples, sampleSide, sampleBend, bends, lineTable } as unknown as NetworkBuffers;
 
   const lineBody = glslBody(evalGlsl, "vec3 lineAt(")
@@ -166,7 +166,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
 {
   const p0 = profileOf(0, 0, 0), p1 = profileOf(0, 1, 0);
   const meta = packMeta(1, [[p0, 0, 4, 100, 1000], [p1, 0, 4, 100, 1000]]);
-  const sharedTable = new Float32Array([0, 5, 1000, 250]);
+  const sharedTable = new Float32Array([0, 5, 1000, 250, 0, 0, 0, 0]);
   const splitTable = new Float32Array([0, 5, 1000, 250, 5, 5, 1000, 250]);
 
   const distBody = glslBody(evalGlsl, "bool trainDist(")
@@ -207,7 +207,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
   const mTex = (i: number) => ({ x: texels[i * 4], y: texels[i * 4 + 1], z: texels[i * 4 + 2], w: texels[i * 4 + 3] });
   const pTex = (i: number) => ({ x: jumpPhases[i * 4], y: jumpPhases[i * 4 + 1], z: jumpPhases[i * 4 + 2], w: jumpPhases[i * 4 + 3] });
 
-  for (const [label, table, backBase] of [["shared", sharedTable, 0], ["own-back", splitTable, 1]] as const) {
+  for (const [label, table, backBase] of [["shared", sharedTable, 1], ["own-back", splitTable, 1]] as const) {
     const net = { phases: jumpPhases, meta, lineTable: table } as unknown as NetworkBuffers;
     const lTex = (i: number) => ({ x: table[i * 4], y: table[i * 4 + 1], z: table[i * 4 + 2], w: table[i * 4 + 3] });
     for (const prof of [p0, p1]) {
@@ -233,7 +233,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     const count = phases.length / 4, m = packMeta(1, [[p0, 0, count, 100, 200], [p1, 0, count, 100, 200]]), tex = new Float32Array(m.buffer);
     const net = { phases, meta: m, lineTable: sharedTable } as unknown as NetworkBuffers;
     const vec = (t: Float32Array) => (i: number) => ({ x: t[i * 4], y: t[i * 4 + 1], z: t[i * 4 + 2], w: t[i * 4 + 3] });
-    const g = gpuTrainDist({ x: p0, y: 0 }, -1e9, 0, tau, 0, vec(tex), vec(phases), vec(sharedTable), clamp), s = profileS(net, p0, tau);
+    const g = gpuTrainDist({ x: p0, y: 0 }, -1e9, 0, tau, backBaseOf(sharedTable), vec(tex), vec(phases), vec(sharedTable), clamp), s = profileS(net, p0, tau);
     const { ahead, side, angle } = roundAt(net, p0, tau) ?? roundEnd(0);
     assert(g.ok && near(g.d!, s) && near(g.round!.x, ahead) && near(g.round!.y, side) && near(g.round!.z, angle), `going round at ${tau} s: gpu=${JSON.stringify(g)} cpu=${s}, ${ahead}, ${side}, ${angle}`);
     // which stop it is at goes by how far it has got: on to the run's end, never back
@@ -263,7 +263,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     }
     const net = {
       samples: Float64Array.from(pts.flat()), sampleSide: new Float32Array(count).fill(-radiusM), phases: round, lineCars: [CABIN_CAR],
-      meta: packMeta(1, [[p0, 0, 3, 60 + way, 200], [p1, 0, 3, 60 + way, 200]]), lineTable: Float32Array.of(0, count, 200, STEP_M),
+      meta: packMeta(1, [[p0, 0, 3, 60 + way, 200], [p1, 0, 3, 60 + way, 200]]), lineTable: Float32Array.of(0, count, 200, STEP_M, 0, 0, 0, 0),
     } as unknown as NetworkBuffers;
     const ways = [profileOf(0, r, 0), profileOf(0, 1 - r, 0)], v = r ? -1 : 1;
     const [ex, ey] = pts[r ? 0 : count - 1], [bx, by] = pts[r ? 1 : count - 2], on = [(ex - bx) / STEP_M, (ey - by) / STEP_M];
@@ -307,7 +307,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
         leave, b + 50, 0, 1, leave + 10, b + 100, 10, 0, 0, 0, 1, 0,
       ]),
       meta: packMeta(2, [[p0, 0, 5, end, length], [p1, 0, 5, end, length], [other, 5, 1, 1000, 1000]]),
-      lineTable: new Float32Array([0, 5, length, length / 4, ...sharedTable]), lineCars: new Float32Array([2, 2]),
+      lineTable: new Float32Array([0, 5, length, length / 4, ...sharedTable, 0, 0, 0, 0]), lineCars: new Float32Array([2, 2]),
       pathTable: new Int32Array([0, 4, 4, 1]), pathEntry: new Int32Array([0, 2, 3, 4, 6]),
       pathFrom: new Float32Array([0, 300, b, b + stub, 0]), pathLen: new Float32Array([300, stub, stub, 300, 1000]),
       singles: new Float64Array([2, 1, 1, 1, 3]),
@@ -358,7 +358,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
       if (t === heldAt) assert(near(guard.lag[0], 1) && near(guard.lag[1], 1, 1e-3), `held 1 s, its next trip leaves ${guard.lag[1]} s late`);
       const drawn = [0, 1].filter((i) => {
         const cpu = tripAt(turns, trips[i * 2], trips[i * 2 + 1], t, ends[i], undefined, undefined, 0, guard.lag[i]);
-        const gpu = gpuTrainDist({ x: trips[i * 2], y: trips[i * 2 + 1] }, ends[i], guard.lag[i], t, 0, vec4(turnMeta), vec4(run), vec4(sharedTable), clamp);
+        const gpu = gpuTrainDist({ x: trips[i * 2], y: trips[i * 2 + 1] }, ends[i], guard.lag[i], t, backBaseOf(sharedTable), vec4(turnMeta), vec4(run), vec4(sharedTable), clamp);
         assert(gpu.ok === !!cpu, `trip ${i} at ${t} s: the shader ${gpu.ok ? "draws" : "leaves out"} it, tripAt doesn't agree`);
         return gpu.ok;
       });
@@ -440,7 +440,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
   {
     const tables: [string, Float32Array, number][] = [
       ["two-rows", new Float32Array([0, 2, 100, 100, 2, 2, 100, 100]), 1],
-      ["no-back", new Float32Array([0, 2, 100, 100]), 0],
+      ["no-back", new Float32Array([0, 2, 100, 100, 0, 0, 0, 0]), 1],
       ["short-main", new Float32Array([0, 1, 100, 100, 1, 2, 100, 100]), 1],
       ["short-back", new Float32Array([0, 2, 100, 100, 2, 1, 100, 100]), 1],
     ];
@@ -476,7 +476,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     300, 10, 200, 10,        // row 3: line 1 back slot
   ]);
   const sampleSide = new Float32Array([1.5, 1.5, 1.5, 1, 1, -1.5, -1.5, -1.5, -1, -1]);
-  const lineTable = new Float32Array([
+  const splitRows = new Float32Array([
     0, 3, 100, 50,
     3, 2, 100, 100,
     5, 3, 100, 50,
@@ -518,7 +518,9 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     new Float64Array([0, -4, -10, -5, -20, -6]),
   ];
   const tailShared = new Float32Array((2 * WAY_HDR + 12 * WAY_ENTRY + 36) * 2);
-  rowWays(tailShared, 0, -1, lineTable, samplesWorld, [40, 35], run0Ways, run0Walks, ptsShared, 2 * WAY_HDR);
+  const sharedRows = splitRows.slice();
+  sharedRows.fill(0, 8);
+  rowWays(tailShared, 0, -1, sharedRows, samplesWorld, [40, 35], run0Ways, run0Walks, ptsShared, 2 * WAY_HDR);
 
   // Split-row fixture (backSlot = 2): run 1 runs forward on row 2 (gr = 0)
   const ptsSplit = [
@@ -532,9 +534,8 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     new Float64Array([0, 14, -10, 15, -20, 16]),
   ];
   const tailSplit = new Float32Array((2 * WAY_HDR + 12 * WAY_ENTRY + 36) * 2);
-  rowWays(tailSplit, 0, 2, lineTable, samplesWorld, [40, 35], run0Ways, run0Walks, ptsSplit, 2 * WAY_HDR);
+  rowWays(tailSplit, 0, 2, splitRows, samplesWorld, [40, 35], run0Ways, run0Walks, ptsSplit, 2 * WAY_HDR);
 
-  const lTex = (i: number) => ({ x: lineTable[i * 4], y: lineTable[i * 4 + 1], z: lineTable[i * 4 + 2], w: lineTable[i * 4 + 3] });
   const rowByFirst = new Map<number, number>([[0, 0], [3, 1], [5, 2], [8, 3]]);
   const bayConfigs: [string, number[]][] = [
     ["own", [2 + BAY_SLOTS, -21, 2 + BAY_SLOTS, -21]],
@@ -545,18 +546,20 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
   ];
   const sampleDs = [-35, -15, -0.5, 0, 10, 20, 50, 80, 99.5, 100, 115, 135];
 
-  for (const [mode, tail, backBase, cases] of [
-    ["shared", tailShared, 0, [
+  for (const [mode, tail, lineTable, cases] of [
+    ["shared", tailShared, sharedRows, [
       { line: 0, run: 0, rowL: 0, gr: 0, gOwn: false },
       { line: 0, run: 1, rowL: 0, gr: 1, gOwn: false },
       { line: 1, run: 0, rowL: 1, gr: 0, gOwn: false },
       { line: 1, run: 1, rowL: 1, gr: 1, gOwn: false },
     ]],
-    ["split", tailSplit, 2, [
+    ["split", tailSplit, splitRows, [
       { line: 0, run: 0, rowL: 0, gr: 0, gOwn: false },
       { line: 0, run: 1, rowL: 2, gr: 0, gOwn: true },
     ]],
   ] as const) {
+    const backBase = backBaseOf(lineTable);
+    const lTex = (i: number) => ({ x: lineTable[i * 4], y: lineTable[i * 4 + 1], z: lineTable[i * 4 + 2], w: lineTable[i * 4 + 3] });
     const net = { samples: samplesLocal, sampleSide, lineTable, lineTail: tail } as unknown as NetworkBuffers;
     const evalRow = (r: number, x: number) => lineAt(net, r, x);
     const evalRowVec = (row: { x: number; y: number; z: number; w: number }, x: number) => evalRow(rowByFirst.get(row.x)!, x);
@@ -598,7 +601,7 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin
     const meta = packMeta(1, profiles.map((p) => [p, 0, 1, len, len] as const));
     const n = {
       samples, sampleSide: new Float32Array(count).fill(side), sampleBand, sampleCurve, lines, meta,
-      lineTable: Float32Array.of(0, count, len, STEP_M), phases: Float32Array.of(0, 0, 1, 0),
+      lineTable: Float32Array.of(0, count, len, STEP_M, 0, 0, 0, 0), phases: Float32Array.of(0, 0, 1, 0),
     } as unknown as NetworkBuffers;
     const look = { table: lines.places!, scale, closed: 1, width };
     /** the stroke's ends as drawn */

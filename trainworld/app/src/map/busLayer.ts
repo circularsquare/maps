@@ -41,7 +41,7 @@ import { SPEED_LEVEL, speedAt } from "./networkEval";
 import { topSeg } from "./pick";
 import { hidden } from "./visibility";
 import { headingAtPlane } from "./halfDot";
-import { namedBusStops, rightHand, stationsById } from "../game/world";
+import { linesByNum, namedBusStops, rightHand, stationsById } from "../game/world";
 import { busStopName } from "../game/stops";
 import { lineNameRow } from "./trackTagRows";
 import type { TipLine } from "./networkTips";
@@ -1414,7 +1414,7 @@ function stretchOf(stops: number[], s: number): number {
 
 /** A tag row of a line's badge and its name, as the resting hover's list has them. */
 function nameRow(w: WorldView, line: number, deg: number | null = null): HTMLElement | string {
-  const l = w.save.lines.find((x) => x.num === line);
+  const l = linesByNum(w).get(line);
   if (!l) return t("busLayer.line", { num: line });
   return lineNameRow(l, true, deg);
 }
@@ -1431,7 +1431,7 @@ function vehicleIcon(kind: "bus" | "ferry"): HTMLSpanElement {
 /** The tag for a bus line (hovering its route): as a rail line's, its name and its vehicle's icon, and
  * `rows` (its riders there) once it runs. */
 export function busLineTip(w: WorldView, line: number, rows: TipLine[] = [], arrow?: SVGSVGElement | null): TipLine[] {
-  const l = w.save.lines.find((x) => x.num === line);
+  const l = linesByNum(w).get(line);
   const st = l && w.lineStats[l.id], b = st?.bus, built = st && b ? busBuilt(st, b) : true;
   const name = nameRow(w, line);
   if (typeof name !== "string") name.append(vehicleIcon(b?.ferry ? "ferry" : "bus"));
@@ -1444,7 +1444,7 @@ export function busLineTip(w: WorldView, line: number, rows: TipLine[] = [], arr
 
 /** The tag for one of its stops: the line, then the other bus lines stopping at its place (T-3890). */
 export function busStopTip(w: WorldView, line: number, end: boolean, stop?: number, ov?: Overlay): TipLine[] {
-  const l = w.save.lines.find((x) => x.num === line);
+  const l = linesByNum(w).get(line);
   const way = l && stop !== undefined && stop >= 0 ? w.lineStats[l.id]?.oneWayAt[String(stop)] : undefined;
   const at = l && w.lineStats[l.id]?.bus?.stops.find((x) => x.id === stop);
   const others = stop !== undefined && stop >= 0 ? [...new Set(busPlaceOf(w, stop)?.stops.map((s) => s.line) ?? [])].filter((n) => n !== line) : [];

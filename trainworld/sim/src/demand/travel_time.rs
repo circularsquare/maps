@@ -1,64 +1,11 @@
 //! Travel time to here (docs/ui-demand-views.md). Snapshot indices cross the
 //! worker boundary because each population merges its own demand stations.
 
-use super::api::{DemandApi, FareInputs, NetIn, Service};
+use super::api::{DemandApi, FareIn, FareInputs, NetIn, Service};
 use super::intercity::MIDDAY;
 use super::kernel::*;
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
-
-/// popFares on the current whole cluster, in the pin city's prices.
-#[wasm_bindgen(getter_with_clone)]
-#[derive(Default)]
-pub struct TravelFares {
-    pub weight: f32,
-    pub base: f32,
-    pub per_km: f32,
-    pub transfer: f32,
-    pub per_stop: f32,
-    pub limit: Vec<f32>,
-    pub mul: Vec<f32>,
-    pub base_mul: Vec<f32>,
-    pub base_at: Vec<f32>,
-    pub stop_at: Vec<f32>,
-    pub curve: Vec<f32>,
-    pub st: Vec<u32>,
-    pub off: Vec<u32>,
-    pub usd: Vec<f32>,
-    pub dist: Vec<u8>,
-    pub pass_off: Vec<u32>,
-    pub pass: Vec<u32>,
-}
-
-#[wasm_bindgen]
-impl TravelFares {
-    #[wasm_bindgen(constructor)]
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
-
-impl TravelFares {
-    fn on(self, p: &mut Params, svc: &Service, km: &[f32]) -> Result<FareInputs, String> {
-        let mut f = FareInputs::default();
-        if self.limit.len() != 2 || (!self.st.is_empty() && self.st.len() != svc.st_map.len())
-            || (!self.pass_off.is_empty() && self.pass_off.len() != svc.real_rn() + 1) {
-            return Err("fare arrays disagree".into());
-        }
-        let svc = Some(svc);
-        FareInputs::set_weight(p, self.weight)?;
-        FareInputs::set_transfer(p, self.transfer)?;
-        f.set_limit(self.limit[0], self.limit[1]);
-        f.set_fares(p, svc, self.base, self.per_km, km)?;
-        f.set_mul(svc, &self.mul)?;
-        f.set_base_mul(svc, &self.base_mul)?;
-        f.set_base_at(svc, &self.base_at)?;
-        f.set_curve(&self.curve)?;
-        f.set_per_stop(svc, self.per_stop, &self.stop_at)?;
-        f.set_zones(svc, &self.st, &self.off, &self.usd, &self.dist, &self.pass_off, &self.pass)?;
-        Ok(f)
-    }
-}
 
 fn merged_times(svc: &Service, times: impl Iterator<Item = (usize, f32)>) -> Option<Vec<f32>> {
     let mut best = vec![f32::INFINITY; svc.st_x.len()];
@@ -97,7 +44,7 @@ impl DemandApi {
     /// market may still be on the previous edit, and the city omits distant lines.
     #[allow(clippy::too_many_arguments)]
     pub fn travel_stations(&self, entries: &[f64], st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32],
-        tph: &[f32], cars: &[f32], net: NetIn, km: &[f32], prices: TravelFares) -> Vec<f32> {
+        tph: &[f32], cars: &[f32], net: NetIn, prices: FareIn) -> Vec<f32> {
         if entries.len() % 2 != 0 || !entries.chunks_exact(2).any(|e| e[1].is_finite())
             || entries.chunks_exact(2).any(|e| e[0] < 0. || e[0].fract() != 0.)
             || st_xy.len() % 2 != 0 || stops.is_empty() || line_n.contains(&0)
@@ -108,7 +55,12 @@ impl DemandApi {
         let mut p = self.params(MIDDAY);
         let Ok(svc) = Service::from_snapshot(&p, st_xy, line_n, stops, times, tph, cars, &net) else { return vec![] };
         let Some(ends) = merged_times(&svc, entries.chunks_exact(2).map(|e| (e[0] as usize, e[1] as f32))) else { return vec![] };
-        let Ok(fares) = prices.on(&mut p, &svc, km) else { return vec![] };
+        if prices.limit.len() != 2 || (!prices.st.is_empty() && prices.st.len() != svc.st_map.len())
+            || (!prices.pass_off.is_empty() && prices.pass_off.len() != svc.real_rn() + 1) {
+            return vec![];
+        }
+        let mut fares = FareInputs::default();
+        if fares.apply(&mut p, Some(&svc), prices, &mut false).is_err() { return vec![] }
         let (_, g, _) = fares.free_flow(&svc, &p, &p);
         station_times(&svc, &p, &g, &ends)
     }

@@ -8,7 +8,7 @@
 
 import { signal } from "@preact/signals";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { clockTime, count, money } from "../game/format";
+import { clockTime, count, money, moneyShows } from "../game/format";
 import { dateName, dateRange, shortDate, weekdayOf, withYear, yearOf } from "../game/days";
 import { HISTORY_COLS as MAX_COLS, monthIndex, weeksSpanned } from "../workers/ledgerFold";
 import { clock } from "../game/clock";
@@ -217,9 +217,9 @@ export function MoneyHistory({ zone }: { zone: string | null }) {
     t("moneyHistory.runningTrains", { amount: usd(-e.running) + per }),
     t("moneyHistory.upkeep", { amount: usd(-(e.upkeep ?? 0)) + per }),
     ...((e.loan ?? 0) > 0 ? [t("moneyHistory.loan", { amount: usd(-(e.loan ?? 0)) + per })] : []),
-    ...(oneOff(e) > 0 ? [t("moneyHistory.oneOff", { amount: usd(-oneOff(e)) + per })] : []),
+    ...(moneyShows(oneOff(e) * 1e6) ? [t("moneyHistory.oneOff", { amount: usd(-oneOff(e)) + per })] : []),
     ...(e.trains > 0 ? [t("moneyHistory.newTrains", { amount: usd(-e.trains) + per })] : []),
-    ...(e.build > 0 ? [t("moneyHistory.construction", { amount: usd(-e.build) + per })] : []),
+    ...(moneyShows(e.build * 1e6) ? [t("moneyHistory.construction", { amount: usd(-e.build) + per })] : []),
   ].join("\n");
   // the one-off costs: new trains, construction
   const cols: BarCol[] = list.map((e, i) => ({ fares: e.fares, costs: run(e), oneOff: oneOff(e), tip: tip1(e, i) }));

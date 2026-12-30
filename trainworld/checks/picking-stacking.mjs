@@ -32,7 +32,7 @@ const n = {
   lines: strokes([0, 3], [1, 2]), track: strokes([0, 3], [10, 20]),
   junctionIds: [], junctions: F([]),
   meta: packMeta(2, [[0, 0, 1, 100, 100], [PROFILES_PER_LINE, 0, 1, 100, 100]]),
-  phases: F([0, 0, 0, 0]), lineTable: F([0, 2, 100, 100, 2, 2, 100, 100]),
+  phases: F([0, 0, 0, 0]), lineTable: F([0, 2, 100, 100, 2, 2, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0]),
   samples: F([0, 0, 100, 0, 3, 0, 103, 0]),
 };
 const ov = { camMatrix: [], toScreen: (x, y) => [x, y], toScreenInto: (x, y, out, at = 0) => { out[at] = x; out[at + 1] = y; }, renderer: Object.assign(new NetworkRenderer(), {

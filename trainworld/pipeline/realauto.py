@@ -603,81 +603,11 @@ def finish_routes(el, shapes, rels, ways, xy_of, inside, airports, drop, master,
     return keys
 
 
-def heritage(t):
-    return t.get("railway") == "preserved" or t.get("usage") == "tourism"
-
-
-def high_speed_service(tags):
-    return tags.get("service") == "high_speed" or tags.get("highspeed") == "yes"
-
-
-def refused_service(tags, country):
-    service = tags.get("service")
-    if service in ("night", "tourism") or heritage(tags):
-        return True
-    return not country and (service == "long_distance" or high_speed_service(tags))
-
-
-def fast_patterns(groups, rels, master):
-    """Keep the best mapped track per stopping pattern, independent of train number and direction."""
-    fast = {}
-    for ids in groups.values():
-        rid = max(ids, key=lambda r: len(rels[r][1]))
-        numbers = [int(ref) for r in ids if (ref := rels[r][0].get("ref", "")).isdecimal()]
-        t, ms = rels[rid]
-        tags = {**t, "ref": str(min(numbers)) if numbers else "", "service": "high_speed"}
-        for r in ids:
-            master.pop(r, None)
-            if "interval" in rels[r][0]:
-                tags.setdefault("interval", rels[r][0]["interval"])
-            if r != rid:
-                del rels[r]
-        rels[rid] = tags, ms
-        fast[rid] = len(numbers) / (2 * 17) if numbers else 0.5
-    return fast
-
-
-def country_rates(routes, keys, fast, local, stated_tph):
-    import realnet
-    rates = {}
-    groups = defaultdict(list)
-    labels = {}
-    for r in routes:
-        if r["tags"]["type"] == "route_master":
-            labels[f"m{r['id']}"] = r["tags"]
-        else:
-            groups[keys[r["id"]]].append(r)
-    unused = set(stated_tph)
-    for key, group in groups.items():
-        rid = group[0]["id"]
-        t = group[0]["tags"]
-        label = labels.get(key, t)
-        ref = label["ref"] or label["name"]
-        rate = {"hsr": True, "cars": 12} if rid in fast else {}
-        if ref in stated_tph:
-            if ref not in unused:
-                raise SystemExit(f"{LIST}: ambiguous country rate {ref!r}")
-            unused.remove(ref)
-            rate["tph"] = stated_tph[ref]
-        elif not any(realnet.osm_minutes(r["tags"].get("interval", "")) for r in group):
-            if t.get("realtracks") == "register":
-                n = 1 if t["route"] == "train" else 2
-            elif t["route"] == "train":
-                n = fast.get(rid, 1 if any(r["id"] in local for r in group) else 0.5)
-            else:
-                continue
-            rate["tph"] = [n, n, n / 12]
-        if rate:
-            rates[key] = rate
-    if unused:
-        raise SystemExit(f"{LIST}: unmatched country rates {sorted(unused)}")
-    return rates
-
-
 def cut(pack, rels, stops, ways, xy_of):
     """The pack's route relations as Overpass JSON (what realnet's `osm` adapter reads), and why the
     rest were dropped."""
     sys.path.insert(0, HERE)
+    import realcountry
     import realnet
     from shapely import prepared
     from shapely.geometry import Point
@@ -727,10 +657,10 @@ def cut(pack, rels, stops, ways, xy_of):
         inside = [q for q in st if in_pack(q[2])]
         if len(inside) < 2:
             continue
-        if refused_service(t, country):
+        if realcountry.refused_service(t, country):
             drop("service tag", t)
             continue
-        fast = high_speed_service(t)
+        fast = realcountry.high_speed_service(t)
         if t.get("state") in SKIP_STATE or any(t.get(f"{x}:route") for x in ("disused", "proposed")):
             drop("not running", t)
             continue
@@ -740,7 +670,7 @@ def cut(pack, rels, stops, ways, xy_of):
                 drop("high-speed track", t)
                 continue
             fast = True
-        if wt and sum(map(heritage, wt)) > MOSTLY * len(wt):
+        if wt and sum(map(realcountry.heritage, wt)) > MOSTLY * len(wt):
             drop("heritage track", t)
             continue
         if len(inside) < INSIDE_SHARE * len(st) and len(inside) < INSIDE_ENOUGH:
@@ -763,7 +693,7 @@ def cut(pack, rels, stops, ways, xy_of):
         routes[route_key(rid)].update(r for r, _, _ in inside)
         for r, _, ll in st:
             nodes[r] = ll
-    high_speed = fast_patterns(patterns, rels, master)
+    high_speed = realcountry.fast_patterns(patterns, rels, master)
     keep = [rid for rid in keep if rid in rels]
     as_mapped = stops
     renamed = place_names(stops, routes, k)
@@ -790,6 +720,9 @@ def cut(pack, rels, stops, ways, xy_of):
         track = track_ways(ms, ways)
         wl = [ways[r][1] for r in track if r in ways]
         listed_stops = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("stop")]
+        platforms = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("platform")]
+        if country and not listed_stops:
+            listed_stops = platforms
         q, order, ring, gaps = route_line(listed_stops, wl, len(wl) == len(track), xy_of, k, stop_tags)
         if len(q) >= 2:
             label = " ".join(str(x) for x in [t.get("name"), t.get("name:en"), t.get("ref"), t.get("service")] + [rels[m][0].get("name") for m in masters.get(rid, [])])
@@ -805,7 +738,6 @@ def cut(pack, rels, stops, ways, xy_of):
             if not fixed and order != listed_stops:
                 fixed = [r for r, _ in order]
             pending[rid] = (q, cands, order, fixed, n_add + n_ends)
-            platforms = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("platform")]
             shapes[route_key(rid)].append([[round(float(a), 6), round(float(b), 6)] for a, b in oriented(q, order or platforms, k)])
     # the other direction of a route master was given a stop the relation lacks: this one gets it too
     # (JR Tokaido Main Line's two relations each miss different stations), with no count limit
@@ -865,7 +797,9 @@ def cut(pack, rels, stops, ways, xy_of):
     keys = finish_routes(el, shapes, rels, ways, xy_of, in_pack, airports, drop, master, cc)
     if country:
         mapped = [r for r in el if r["type"] == "relation" and r["id"] in keys and r["id"] not in high_speed]
-        found, local = realtracks.register_locals(cc, mapped, nodes, ways, stops)
+        shapeless = {r["id"] for r in mapped if r["tags"]["route"] == "train" and not shapes.get(keys[r["id"]])}
+        found, local = realcountry.register_locals(cc, mapped, nodes, ways, stops, shapeless)
+        realcountry.drop_unordered(el, keys, shapeless, found, nodes, drop)
         refused = []
         add_lines(found)
         keys.update({line["id"]: f"r{line['id']}" for line in found})
@@ -884,7 +818,7 @@ def cut(pack, rels, stops, ways, xy_of):
     # realnet's osm adapter takes these as its `lines` (a regex on "name | name:en | ref | r<id>")
     extra = {}
     if country:
-        extra["rates"] = country_rates([r for r in el if r["type"] == "relation"], keys, high_speed, local, stated(pack))
+        extra["rates"] = realcountry.country_rates([r for r in el if r["type"] == "relation"], keys, high_speed, local, stated(pack))
         lines = []
     else:
         lines = stated_rows(stated(pack), {rid: pick_ref(rels[rid][0]) for rid in keep}, keys.get, heavy)
@@ -1704,6 +1638,8 @@ def build_one(city, exe):
              ("corridors", py(os.path.join(HERE, "realnet.py"), "corridors", city)),
              ("realsave", [str(exe), "--dir", OUT, "--city", city, "--out", OUT, "--shared", "--slow"] + (["--left"] if left else [])),
              ("gamesave", py(os.path.join(HERE, "realnet.py"), "gamesave", city))]
+    if entry(city).get("country"):
+        steps += [("fleet", None), *steps[-2:]]
     times = {}
     farther = {}
     ends_path = farther_path(OUT, city)
@@ -1714,6 +1650,11 @@ def build_one(city, exe):
     for attempt in range(BUILD_PASSES):
         with open(log, "a" if attempt else "w", encoding="utf-8") as f:
             for name, cmd in steps[min(attempt, 1):]:  # again from the network JSON already made
+                if name == "fleet":
+                    import realcountry
+                    if not realcountry.fit_fleet(city, OUT):
+                        break
+                    continue
                 t0 = time.time()
                 f.write(f"== {name}: {' '.join(cmd)}\n")
                 f.flush()
