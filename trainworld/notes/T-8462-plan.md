@@ -1,5 +1,7 @@
 # T-8462 plan: clash warnings ignore what two trees inherited together
 
+**Call made mid-build, 12-30 13:18 (orchestrator, to t8462):** The comparison itself is in trainworld/checks/overlap.mjs: that file is yours too, tools/tasks.py isn't needed. The launch check that refuses files another tree holds uses the same comparison, so it gets the same rule.
+
 **Now.** The watch's clash check compares each open tree with master. Trees that start from another tree's tip (t8305 and t8458 from t8454's,
 12-30) share that tree's changes, so each shared file is reported as a clash: about 55 messages, none true.
 
@@ -15,5 +17,5 @@ still gives one; a pair with five files gives one message. Cost: one `merge-base
 ## Production files
 - `trainworld/board/watch.py`
 - `trainworld/board/test_watch.py`
-- `trainworld/tools/tasks.py`
+- `trainworld/checks/overlap.mjs`
 - `trainworld/tools/test_overlap.py`
