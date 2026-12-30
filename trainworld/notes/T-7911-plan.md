@@ -1,5 +1,12 @@
 # T-7911 plan: click the platforms a line turns back on
 
+**Track lead, 12-29 night: `alone_crossovers` stays (second review of landing 6, last paragraph).** Automatic crossovers off. A crossover accepted for a platform stays the game's own: built on leaving Edit stops, gone when no line needs it.
+- The player saw a price and accepted it. Built on leaving, the platform works at once on built track. Waiting for Construct, the line would go on without the platform just picked.
+- One offer can hold a crossover the line's own round trip needs and one that only the new platform needs (`offer_way_to_platform`). They must be built together.
+- Taken off again before leaving, a platform would leave a planned crossover nobody asked for by itself.
+- No task. Reopen if this function has another fault after the three points of that review: then one rule for every accepted crossover, those in the middle of a run too, never for these alone.
+
+
 **Track lead, 12-29 evening: landing 6's red test (`t7227_one_drawn_leg_gets_its_x`).** Keep the test's track as it is and keep its expected 2 legs. Don't draw a crossover at West. The game should lay one there, by D1's last part ("or one saves over 20 s").
 - Run on master in the same scene, 4 km with one leg drawn near East (`artifacts/trainworld/scratch/track-lead/e239.mjs`, `e240.mjs`): over the drawn leg alone, both ways on one track, the round trip is 842 s and a train can come every 650 s. With a crossover at West it is 656 s. At plain stations master lays that crossover as the line is drawn. At Terminals, with the drawn leg, master's line starts at 842 to 849 s, its pairs are laid all the same, and it goes to 656 s and 135 s at Construct. Without the pairs, landing 6 would leave such a line on one track for good.
 - So: find why the 20 s half of D1 lays nothing at a Terminal here, and fix that. Not known to me: I read the code and didn't find it. With the crossover at West laid, the line has a track each way and East's second platform needs its second leg, so 2 legs come by themselves. The second platform's ways then have 1 crossover in place of 0: that changed result is approved.
