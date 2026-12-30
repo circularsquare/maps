@@ -444,7 +444,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
   - Context: Code health 12-29, drawing 2, 4 and 6. Plan notes/T-8357-plan.md. Also deletes a station flag that every edit fills and nothing reads. After T-8356.
   - Goal: One copy of each, about 75 lines fewer
-- T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again
+- T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again (taking, 2026-12-29, agent t8362)
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
 - T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps
