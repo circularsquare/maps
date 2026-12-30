@@ -1,6 +1,6 @@
-//! A segment drawn at ground level across water becomes a bridge by itself (T-656).
+//! A segment drawn at ground level across wide water becomes a bridge by itself (T-656).
 //!
-//! The drawing keeps its corners; `over` gives it ramps. Each stretch over water is raised to level 1, by ramps that end
+//! The drawing keeps its corners; `over` gives it ramps. Each stretch to clear is raised to level 1, by ramps that end
 //! on land before the water and start on land after it. The preview and the edit both go through `over`, so they cannot
 //! disagree.
 
@@ -25,41 +25,21 @@ fn ends_up(verts: &[Pi], [base, top]: [Lv; 2]) -> Option<[bool; 2]> {
     (a + b < verts.len() && verts[a..verts.len() - b].iter().all(|p| p.level == base)).then_some([a > 0, b > 0])
 }
 
-/// The water along an alignment, as spans. `fine`: read four times as finely, for a route that is cut into many pieces
-/// later, each checked with its own samples, which can catch a sliver of shore the whole route's samples stepped over
-/// (the Hudson line, T-1187).
-pub fn water(mask: &dyn WaterMask, f: &Fit, fine: bool) -> Vec<[f64; 2]> {
-    if mask.is_empty() {
-        return vec![];
-    }
-    if fine {
-        return fine_spans(f, mask);
-    }
+/// At a free end water may continue past the click. A bridge or tunnel may already be partway across.
+pub fn water(mask: &dyn WaterMask, f: &Fit, free: [bool; 2], levels: [Lv; 2]) -> Vec<[f64; 2]> {
     let mut wet = vec![];
     water_spans(f.len, |s| { let (x, y, _) = geom::pos_at(&f.pieces, s); (x, y) }, mask, &mut wet);
-    wet
-}
-
-fn fine_spans(f: &Fit, mask: &dyn WaterMask) -> Vec<[f64; 2]> {
-    let mut wet = vec![];
-    let step = WATER_STEP / 4.0;
-    let n = (f.len / step).ceil().max(1.0) as usize;
-    let mut open: Option<f64> = None;
-    for j in 0..=n {
-        let s = (j as f64 * f.len / n as f64).min(f.len);
-        let (x, y, _) = geom::pos_at(&f.pieces, s);
-        match (mask.is_water(x, y), open) {
-            (true, None) => open = Some((s - step).max(0.0)),
-            (false, Some(s0)) => {
-                wet.push([s0, s]);
-                open = None;
-            }
-            _ => {}
+    // A cut piece sampling at a different phase can miss one dry sample.
+    wet.dedup_by(|next, prev| {
+        if next[0] - prev[1] <= WATER_STEP + 1e-6 {
+            prev[1] = next[1];
+            true
+        } else {
+            false
         }
-    }
-    if let Some(s0) = open {
-        wet.push([s0, f.len]);
-    }
+    });
+    let [start, end] = [0, 1].map(|i| free[i] || !levels[i].is_ground());
+    wet.retain(|&[a, b]| b - a > SMALL_WATER_M || start && a == 0.0 || end && b == f.len);
     wet
 }
 

@@ -1368,7 +1368,7 @@
   "issues.stationCurveTight": "Refusal of placing a station where the existing track curves tighter than the minimum radius.",
   "issues.rampTooShort": "Refusal of a track edit. ramp: a length, \"120 m\" (\"80 m\" on tram track), the shortest a ramp may be.",
   "issues.levelRange": "Refusal of a track edit: the elevation levels allowed.",
-  "issues.groundOverWater": "Refusal of a track edit.",
+  "issues.groundOverWater": "Track edit refused because the unbroken stretch of water exceeds {distance}, a formatted length.",
   "issues.bridgeNoRoom": "Refusal of a track edit. No final period.",
   "issues.bridgeNoRoomStation": "Refusal of a track edit. No final period.",
   "issues.bridgeNoRoomJunction": "Refusal of a track edit. No final period.",

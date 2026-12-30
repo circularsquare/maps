@@ -362,7 +362,7 @@ fn t8221_flyovers_go_to_the_branchs_level() {
     // Ground level clears the raised double but would put the route in the river.
     for reverse in [false, true] {
         let mut a = world(true);
-        a.w.net.set_water_mask(Box::new(|x: f64, _: f64| (1450.0..1550.0).contains(&x)));
+        a.w.net.set_water_mask(Box::new(|x: f64, _: f64| (1450.0..1570.0).contains(&x)));
         a.w.reload();
         double(&mut a, to(600.0, -600.0, 1.0), to(600.0, 600.0, 1.0));
         let (high, low) = (to(0.0, 0.0, 1.0), free(4200.0, 0.0));
