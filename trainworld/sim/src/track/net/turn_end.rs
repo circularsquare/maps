@@ -63,6 +63,37 @@ pub(in crate::track) struct TurnTry {
     pub(in crate::track) need: TurnNeed,
     pub(in crate::track) start: TurnStart,
     pub(in crate::track) facing: bool,
+    /// Both crossovers there at once, one each way, at this place of `Network::past_joints`, that far out from the platform,
+    /// m: one alone may open no way.
+    pub(in crate::track) past: Option<(usize, f64)>,
+}
+
+/// Where `ways` (in, out) lacks just one: whether that is the way out, and the other.
+fn lacks_one(ways: &[Option<AltWay>; 2]) -> Option<(bool, &AltWay)> {
+    match ways {
+        [Some(way), None] => Some((true, way)),
+        [None, Some(way)] => Some((false, way)),
+        _ => None,
+    }
+}
+
+impl TurnTry {
+    /// The crossover between the two tracks of `start`, the first of them arriving.
+    pub(in crate::track) fn from_start(station: u32, start: TurnStart, facing: bool) -> TurnTry {
+        let (edge, _, fwd, [slot_in, slot_out]) = start;
+        TurnTry { need: TurnNeed { station, edge, dir_in: u32::from(fwd), slot_in, slot_out, is_terminal: true }, start, facing, past: None }
+    }
+
+    /// How far out from the platform `start` lies, m.
+    pub(in crate::track) fn from_m(&self) -> f64 {
+        self.past.map_or(0.0, |x| x.1)
+    }
+
+    /// The one crossover here (whether it is the facing one) that can help a platform with these `ways`. Past a joint one can't
+    /// where both are lacking.
+    fn helps(&self, ways: &[Option<AltWay>; 2]) -> Option<bool> {
+        if self.past.is_none() { Some(self.facing) } else { lacks_one(ways).map(|(leaves, _)| !leaves) }
+    }
 }
 
 /// A platform besides the route's own that a turning end uses.
@@ -219,22 +250,13 @@ impl Network {
     /// farthest place first, which serves the most of them. Then each platform, nearest first: from its own track straight to
     /// the line's (`straight_start`), the one trains run against its way first; or to the nearest platform that `works`.
     /// Then between the line's two tracks, for those a crossover reaches. Last, for a platform that lacks only one way,
-    /// from its track to one that works straight along the track the line's run crosses over from.
+    /// from its track to one that works straight along the track the line's run crosses over from. After all of these, both
+    /// crossovers at once past each joint further out (`past_joints`).
     pub(in crate::track) fn turn_tries(&self, at: &EndStand, lacking: &[(usize, &[Option<AltWay>; 2])], works: &[usize], line: [&[PathEntry]; 2]) -> Vec<TurnTry> {
-        let a_try = |(edge, s, fwd, slots): TurnStart, facing| TurnTry {
-            need: TurnNeed { station: at.station, edge, dir_in: u32::from(fwd), slot_in: slots[0], slot_out: slots[1], is_terminal: true },
-            start: (edge, s, fwd, slots),
-            facing,
-        };
-        // (whether it lacks the way out, and the one it has)
-        let half = |ways: &'_ [Option<AltWay>; 2]| match ways {
-            [Some(way), None] => Some((true, way.clone())),
-            [None, Some(way)] => Some((false, way.clone())),
-            _ => None,
-        };
+        let a_try = |start, facing| TurnTry::from_start(at.station, start, facing);
         let mut throat: [Vec<(f64, TurnTry)>; 2] = Default::default();
-        for (arrives, way) in lacking.iter().filter_map(|x| half(x.1)) {
-            let Some((out, start)) = self.throat_start(at, line, arrives, &way) else { continue };
+        for (arrives, way) in lacking.iter().filter_map(|x| lacks_one(x.1)) {
+            let Some((out, start)) = self.throat_start(at, line, arrives, way) else { continue };
             let crossed = way.entries.iter().any(|&p| self.crossover(path_edge(p)).is_some());
             let to = &mut throat[usize::from(crossed)];
             if !to.iter().any(|(d, x)| (*d, x.start.0, x.facing) == (out, start.0, !arrives)) {
@@ -250,24 +272,78 @@ impl Network {
         near.sort_unstable_by_key(|x| (x.0.abs_diff(at.slot), x.0));
         let mut others = vec![];
         for &&(slot, ways) in &near {
-            if let Some(leaves) = half(ways).map(|x| x.0).or_else(|| self.leaves_wrong_way(at, slot)) {
+            if let Some(leaves) = lacks_one(ways).map(|x| x.0).or_else(|| self.leaves_wrong_way(at, slot)) {
                 tries.extend(self.straight_start(at, line, leaves, slot).map(|start| a_try(start, !leaves)));
             }
             let mut works = works.to_vec();
             works.sort_unstable_by_key(|&w| (w.abs_diff(slot), w));
             let track = |p: &PathEntry| (path_edge(*p), path_key(*p));
-            let run = half(ways).map_or(vec![], |(leaves, _)| self.run_further_out(line, leaves));
+            let run = lacks_one(ways).map_or(vec![], |(leaves, _)| self.run_further_out(line, leaves));
             let on_run = |w: usize| w != at.slot && self.track_out(at, w).iter().any(|p| run.iter().any(|q| track(p) == track(q)));
             for (k, beside) in works.into_iter().enumerate().filter(|&(k, w)| k == 0 || on_run(w)) {
                 let need = TurnNeed { station: at.station, edge: at.edge, dir_in: at.dir_in, slot_in: beside, slot_out: slot, is_terminal: true };
                 if let Some(start) = self.arrival_start(&need) {
-                    if k == 0 { &mut tries } else { &mut others }.extend([false, true].map(|facing| TurnTry { need, start, facing }));
+                    if k == 0 { &mut tries } else { &mut others }.extend([false, true].map(|facing| TurnTry { need, start, facing, past: None }));
                 }
             }
         }
         tries.extend(last);
         tries.extend(others);
+        tries.extend(self.past_joints(at, line).into_iter().enumerate().map(|(k, (m, start))| TurnTry { past: Some((k, m)), ..a_try(start, false) }));
         tries
+    }
+
+    /// Where a crossover between the two tracks of `line` goes past each joint out from its end `at`, nearest first: the
+    /// first place further out than the joint where both runs lie on one piece. A joint is where a track the line doesn't
+    /// run on meets one of its two; crossovers make none. Both are looked for within `THROAT_MAX_M` of the platform.
+    pub(in crate::track) fn past_joints(&self, at: &EndStand, line: [&[PathEntry]; 2]) -> Vec<(f64, TurnStart)> {
+        let Some((start_s, _)) = self.arrival_side(at.station, at.edge, at.dir_in) else { return vec![] };
+        // (each piece of a run outward, with how far from the platform's end it begins, up to the next station)
+        let near = |run: &mut dyn Iterator<Item = PathEntry>, arrives: bool| {
+            let (mut m, mut out) = (f64::NAN, vec![]);
+            for p in run {
+                if m.is_nan() {
+                    let (lo, hi) = self.path_window(p).unwrap_or((0.0, self.edge_len[path_edge(p) as usize]));
+                    m = -(start_s - if (path_dir(p) == 0) != arrives { lo } else { hi }).abs();
+                }
+                if m > THROAT_MAX_M {
+                    break;
+                }
+                out.push((m, p));
+                m += self.entry_len(p);
+                if self.is_station(if arrives { self.path_nodes(p).0 } else { self.path_nodes(p).1 }) {
+                    break;
+                }
+            }
+            out
+        };
+        let runs = [near(&mut line[0].iter().rev().copied(), true), near(&mut line[1].iter().copied(), false)];
+        let own = |(c, slot): (u32, usize)| {
+            let key = self.edge_recs[(c >> 1) as usize].recs()[slot].key;
+            line.iter().any(|run| run.iter().any(|&p| (path_edge(p), path_key(p)) == (c >> 1, key)))
+        };
+        let mut out: Vec<(f64, TurnStart)> = vec![];
+        for (run, other, arrives) in [(&runs[0], &runs[1], true), (&runs[1], &runs[0], false)] {
+            let other: Vec<PathEntry> = other.iter().map(|x| x.1).collect();
+            // (whether `p`'s outer end, or else its inner one, meets a track besides the line's)
+            let met = |p: PathEntry, outer: bool| {
+                let from = arrives == outer;
+                let node = if from { self.path_nodes(p).0 } else { self.path_nodes(p).1 };
+                let Some(slot) = self.edge_recs[path_edge(p) as usize].slot_of(path_key(p)).filter(|_| self.crossover(path_edge(p)).is_none()) else { return false };
+                let end = u32::from(from != (path_dir(p) == 0));
+                let on: Vec<_> = self.linked_ends_at(node, path_edge(p) << 1 | end, slot as usize).into_iter().filter(|x| self.crossover(x.0 >> 1).is_none()).collect();
+                on.len() > 1 && !on.into_iter().all(own)
+            };
+            for k in 1..run.len() {
+                if !met(run[k - 1].1, true) && !met(run[k].1, false) {
+                    continue;
+                }
+                let start = run[k..].iter().find_map(|&(m, p)| Some((m, self.start_beside(p, (path_dir(p) == 0) != arrives, 0.0, arrives, &other)?)));
+                out.extend(start.filter(|x| out.iter().all(|y| y.1 != x.1)));
+            }
+        }
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out
     }
 
     /// `p` of a way or run as a train leaving the station runs it (`fwd`), from `off` m along it, beside a track of `other`:
@@ -534,7 +610,7 @@ impl Network {
                     let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot);
                     self.arrival_start(&need).is_none_or(|start| [false, true].into_iter().any(|facing| {
                         let (e, s, fwd, slots) = start;
-                        self.crossover_on_side_info(station, e, s, fwd, slots, Some(facing), Some(line), View::Planned).is_none() && !self.leg_has_room(station, start, facing)
+                        self.crossover_on_side_info(station, e, s, fwd, slots, Some(facing), 0.0, Some(line), View::Planned).is_none() && !self.leg_has_room(station, start, facing, 0.0)
                     }))
                 };
                 let set = || stop.is_some_and(|s| s.stand().fixed());
@@ -564,7 +640,7 @@ impl Network {
                 let planned = self.turn_ways(station, &tracks, line, View::Planned);
                 let (cut_off, open): (Vec<_>, Vec<_>) = listed.iter().map(|x| x.0).zip(&planned).partition(|(_, ways)| ways.iter().any(Option::is_none));
                 let works: Vec<usize> = std::iter::once(slot_used).chain(open.into_iter().map(|x| x.0)).collect();
-                let lacks_room = |x: &(usize, &[Option<AltWay>; 2])| self.turn_tries(&at, &[*x], &works, line).iter().all(|t| !self.leg_has_room(station, t.start, t.facing));
+                let lacks_room = |x: &(usize, &[Option<AltWay>; 2])| self.turn_tries(&at, &[*x], &works, line).iter().all(|t| !t.helps(x.1).is_some_and(|facing| self.leg_has_room(station, t.start, facing, t.from_m())));
                 if !cut_off.is_empty() {
                     why = Some(if cut_off.iter().all(lacks_room) { EndWhy::NoRoom } else { EndWhy::MissingCrossover });
                 }

@@ -516,13 +516,14 @@ impl Network {
         start_s: f64,
         fwd: bool,
         slots: [usize; 2],
+        from_m: f64,
         line: Option<[&[PathEntry]; 2]>,
         view: View,
         mut hit: impl FnMut(&[ThroatStep]) -> Option<T>,
     ) -> Option<T> {
         let mut branch = Vec::with_capacity(WALK_LEGS);
         let mut best: Option<(f64, T)> = None;
-        self.throat_walk_dfs(station, edge, None, start_s, fwd, slots, 0.0, line, view, &mut branch, &mut hit, &mut best);
+        self.throat_walk_dfs(station, edge, None, start_s, fwd, slots, from_m, line, view, &mut branch, &mut hit, &mut best);
         best.map(|(_, v)| v)
     }
 
@@ -629,10 +630,11 @@ impl Network {
         fwd: bool,
         slots: [usize; 2],
         facing: Option<bool>,
+        from_m: f64,
         line: Option<[&[PathEntry]; 2]>,
         view: View,
     ) -> Option<(u32, u32, u32, [usize; 2])> {
-        self.throat_walk(station, edge, start_s, fwd, slots, line, view, |branch| {
+        self.throat_walk(station, edge, start_s, fwd, slots, from_m, line, view, |branch| {
             let last = branch.last()?;
             let (single, mid_e, mid_other_w, mid_slots, _) =
                 self.crossover_at_node_info(last.far_node, path_edge(last.entry), u32::from(path_dir(last.entry) == 0), last.slots, facing, view)?;
@@ -1047,23 +1049,24 @@ impl Network {
     /// is asked for: it goes wherever a normal one does.
     pub(in crate::track) fn turn_has_spot(&self, need: &TurnNeed, facing: bool) -> bool {
         let (station, Some(start @ (edge, start_s, fwd, slots))) = (need.station, self.arrival_start(need)) else { return false };
-        self.spot_beside(station, start, facing)
+        self.spot_beside(station, start, facing, 0.0)
             || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, facing, &mut vec![edge])
             || (!facing && !need.is_terminal && self.spot_past_split(station, edge, start_s, fwd, slots, None, Fit::Tight).is_some())
     }
 
     /// Whether a crossover (the facing one where `facing`) has a spot out from `start` for trains turning at `station`:
     /// beside one of the other direction, or in the open within the throat.
-    pub(in crate::track) fn leg_has_room(&self, station: u32, start: TurnStart, facing: bool) -> bool {
+    /// `start` lies `from_m` out from the platform.
+    pub(in crate::track) fn leg_has_room(&self, station: u32, start: TurnStart, facing: bool, from_m: f64) -> bool {
         let (edge, start_s, fwd, slots) = start;
-        self.spot_beside(station, start, facing)
-            || self.spot_on_side(station, edge, start_s, fwd, slots, facing, None, None, Fit::Tight, Walk::Throat).is_some()
+        self.spot_beside(station, start, facing, from_m)
+            || self.spot_on_side(station, edge, start_s, fwd, slots, facing, None, None, Fit::Tight, Walk::ThroatFrom(from_m)).is_some()
     }
 
     /// Whether a crossover out from `start` has room for another beside it (the facing leg where `facing`).
-    fn spot_beside(&self, station: u32, (edge, start_s, fwd, slots): TurnStart, facing: bool) -> bool {
+    fn spot_beside(&self, station: u32, (edge, start_s, fwd, slots): TurnStart, facing: bool, from_m: f64) -> bool {
         // (asked inside the walk: a leg with no room across it must not hide one on another branch)
-        let found = self.throat_walk(station, edge, start_s, fwd, slots, None, View::Planned, |branch| {
+        let found = self.throat_walk(station, edge, start_s, fwd, slots, from_m, None, View::Planned, |branch| {
             let last = branch.last()?;
             let (x, mid_e, w, pair, _) =
                 self.crossover_at_node_info(last.far_node, path_edge(last.entry), u32::from(path_dir(last.entry) == 0), last.slots, Some(!facing), View::Planned)?;

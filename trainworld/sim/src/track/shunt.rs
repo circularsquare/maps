@@ -137,7 +137,7 @@ impl Network {
         walk: Walk<'_>,
         mut visit: impl FnMut(WalkStep) -> WalkAction<T>,
     ) -> Option<T> {
-        let mut dist = 0.0;
+        let mut dist = walk.from_m();
         let mut seen = vec![edge];
         for _ in 0..WALK_LEGS {
             let len = self.edge_len[edge as usize];
