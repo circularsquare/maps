@@ -1,5 +1,7 @@
 # T-8307 plan: points and the fare estimate never use a figure from before an edit
 
+**Call made mid-build, 12-30 02:07 (orchestrator, answering t8307's question 1):** Yes to both: demandUpdating goes on before demandCovered clears demandEdit, for a network that changed and is calculated (or both change in one signal batch, if that is shorter), and one repeat of the same NYC probe. Watch the paused and trips-off paths: demandUpdating must not stay on where no calculation follows, that would hide points for good (T-7865). Name each path in the note. demandClient.ts joins your files; say so in the report. Question: "T-8307 named checks passed and NYC run showed no idle and correct estimate. But scoreSettled briefly emitted solved with 840136 from old fare v3 before v4 784471, synchronously when submitNetwork clears demandEdit before setting demandUpdating for same-world fare edits. I recommend moving demandUpdating=true ahead of demandCovered for changed active networks in demandClient.ts, reusing the changed comparison, then repeating the same NYC probe once to verify. Approve that extra run or keep the one-run budget and verify with typecheck and unit tests only?"
+
 **Worth building, because it is small.** Points get one condition. The fare estimate loses its own bookkeeping. TypeScript only: no Rust, player text or save change.
 
 ## The question
