@@ -200,9 +200,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings
-  - Context: Arrival sounds are done (T-8330). Left, by Anita's rule of 12-29: click when the world changes, pop for trains and how things run, tick for settings, fares and selecting, and the track click 4 semitones lower for deleting. notes/T-8224-plan.md, where 'From the plan check' wins.
-  - Goal: Most controls answer with a sound, by one rule a player can hear
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -333,7 +330,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -424,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again (taking, 2026-12-29, agent t8362)
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
-- T-8365 [P3] {L:track-rework} {waits:in its review} Opening check accepts old platforms that fill their piece
+- T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
 - T-8366 [P4] {L:track-rework} {waits:T-8362 on master, same files} Waypoints stay put when their track is reshaped
@@ -461,7 +458,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Seen on looks2 12-29 (not checked on master): Edit stops with Use exact stops, all stops of a running line removed: '[invariant] line.empty-run: running with 1 stops and 0 path entries'. The sim still calls a one stop line running.
   - Goal: A line with fewer than two stops isn't running, in either stops mode, and no error shows
 - T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
-  - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
+  - Context: On master and checked in the game: seven planned stations leave the money as it was, construction counts it anew, profit colors are the same after loading. Nothing left, close it.
   - Goal: A planned station no line uses costs the page no more than a piece of track
 - T-8392 [P2] {L:map-look} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
