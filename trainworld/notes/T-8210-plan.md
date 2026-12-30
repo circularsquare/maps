@@ -33,6 +33,13 @@ With the adapted driver, `node artifacts/trainworld/scratch/t8210/count.mjs old 
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test overtake`, then `test --full` and `wasm` with the same runner. `node trainworld/checks/edit-work.mjs t8210 --saves typical,big`. `node trainworld/checks/gates.mjs --change fix`.
 Publish the before/after table, including the controls and unchanged answers. The count alone is a useful result if step 6 stops the work.
 
+## After the check (this wins over the steps)
+From T-8210-check.md (simplest, pass with fixes):
+- **Count first (steps 1 to 6), at most an hour, 2 cores.** Reset and read `counts()` round `settle()` too, so the click and what follows it are counted apart; line 63's print stays. Call count.mjs by its full path. Line numbers: the check gives today's.
+- **Build steps 7 and 8 only if** plans that differ in place alone, and whose rate was already in the old plan's memo, make up at least 5 G of a slow click (a tenth of click and settling together). Anything else, new rates, changed times, new stretches or whole rebuilds: stop, write the table into notes/T-8210.md, report what the costly misses are and what would help them.
+- Step 8 records an absorbed plan in `kept`, so stations sharing it don't scan again.
+- Without a change in production code: no edit-work, no full tests.
+
 ## Production files
 - `trainworld/sim/src/track/capacity.rs#update`
 - `trainworld/sim/src/track/overtake.rs#*`
