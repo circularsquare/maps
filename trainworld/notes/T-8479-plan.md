@@ -1,5 +1,7 @@
 # T-8479: a click that slides onto a station at the track's end joins it
 
+**Call made mid-build, 12-30 16:35 (orchestrator, to t8479):** Opus passed your diff with nothing to mend: C:\Users\anita\projects\maps\artifacts\trainworld\review\t8479-T-8479-code-written-20261230162108383979-opus.md. Finish what is left: the test t6315_bay_ghost_and_placement_choose_the_end_before_a_station_beside_it with your own test, the Rust compile check, gates, and your report. One line in notes/T-8479.md: a click whose slid middle falls within 12% of a station there now joins it, so it can pass where a new station was refused for too little room or a constructed crossover, the same as a click over that station's middle already did. The tree is rebased: don't rebase. No full Rust suite, the landing runs it. Claim cores with --min 2. Report ready to land, with Fate: done.
+
 Track lead, 2026-12-30. Found on Anita's Mumbai save (Khadak and Kalbadevi, two stations on one spot). Measured on master's WASM on fresh track:
 `artifacts/trainworld/scratch/track-lead/t8479/clicks.mjs`.
 
