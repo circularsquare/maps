@@ -1,5 +1,7 @@
 # T-8394: unused methods go
 
+**Call made mid-build, 12-29 22:56 (orchestrator, to t8394):** Good that you grepped first. The rule: nothing in the game calls these, so a check or the fuzzer that does moves to the method the game uses, when that is a change of a line or two with the same meaning: set_edge_oneway to set_edges_oneway (incremental-state-rows.mjs:270, t4153-net.mjs:541, 547), delete_tracks in edit_fuzz.rs:355 to the call the app makes, station_track_removal_lines in links.rs:765 inlined or gone with its caller if that one is dead too. append_water (incremental-state-rows.mjs:210): to add_pack_water if the check can feed it the same water simply. If not, append_water stays with both structs, and only set_water goes; say so in the report. Everything else as planned. Run incremental-state-rows.mjs once if cores come within ten minutes, t4153-net.mjs isn't needed beyond its syntax. Else Code written, with the commands under Left.
+
 Evidence: `notes/cleanup-scan-2026-12-29.md`, rows 2 to 12. Row 1 (`video-record.mjs`) stays: it is for Anita's launch video.
 
 ## Steps
