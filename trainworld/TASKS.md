@@ -423,7 +423,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8401 [P3] {L:track-rework} {after:T-8329} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
-- T-8392 [P2] {L:map-look} {waits:its review and the Vienna pictures; goes in after T-8250} Smaller station size hides station dots sooner when zooming out
+- T-8392 [P2] {L:map-look} {waits:its review and the Vienna pictures; goes in after T-8250} Smaller station size hides station dots sooner when zooming out (taking, 2026-12-30, agent t8392)
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 - T-8396 [P3] {L:cleanup} {waits:reviewed, its tests run with the sim round after stack99} The switched-off guess at a line's path goes
@@ -432,7 +432,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} {waits:three points from its comparison with master, with its builder} Hovering a new piece no longer walks the whole network (taking, 2026-12-30, agent t8398)
+- T-8398 [P3] {L:edit-speed} {waits:its second review and one repeat of the comparison} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
@@ -477,6 +477,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-8407 [P3] {L:checks} Repair standing check smoke.mjs
+  - Context: smoke.mjs failed on 72b8bf617ee277bad0216f675a1b87979cd645c4, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2026-12-30T06-19-32-743Z/smoke.mjs.retry.log chrome at close: 10 processes, affinity 0xFFFC PASS real nyc start SMOKE FAILED: 1 of 35 checks, 559 s
+  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
