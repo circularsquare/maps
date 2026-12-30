@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8381 [P2] {L:edit-speed} {waits:T-8359 on master, it changes clock.worker.ts too} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
-- T-8382 [P2] {L:map-look} Travel time map shows more detail near stations
+- T-8382 [P2] {L:map-look} {waits:T-3418's map on master, and its plan check} Travel time map shows more detail near stations
   - Context: Anita, 12-29, on T-3418's pictures: 'itd be nice if we had higher granularity at a local level. maybe even having lower granularity at a further level if thathelps, idk. especially far from stations.' After T-3418 is on master.
   - Goal: Zoomed in, the colors follow the walk from each station, without a slower map on a big save
 
