@@ -155,3 +155,9 @@ Rebuild about 30 min of agent time beside the machine time.
 - `trainworld/docs/architecture.md`
 
 VERDICT: simplest
+
+## Settled after the check (12-30, orchestrator)
+- Done command: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`. The orchestrator's side runs `realsave` on Mexico City, Taiwan and Tokyo before the landing.
+- A piece of track no line uses stays plain train track, as on master; it never stops a build.
+- `pick` is stored only for the plain train family (Train, Metro, Intercity, High speed). Tram, Monorail and Maglev get their type from their track.
+- Airport and regional metros stay Metro, the slower ones too.
