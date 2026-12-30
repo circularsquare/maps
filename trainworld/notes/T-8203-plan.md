@@ -1,5 +1,7 @@
 # T-8203: each line stores its own mode
 
+**Call made mid-build, 12-30 03:35 (orchestrator, to t8203):** Opus read landing 1a (main folder, trainworld/notes/T-8203-review-1a.md): no behaviour change found, FIX 1. (1) wasm/platforms.rs:1224 plan_lost_stop passes a bare View to plan_removal_ops, so the search takes Train and not the line's pick: give it view.with_pick(d.pick). (2) Remove the silent conversion From<View> that hid it, so the compiler finds every call without a pick, if that stays small (say in the report how many calls it named); a new line without a pick says Train in words. (3) EditFrom::pick goes, see_stops takes the pick as an argument, as the review's section 5 says; the picks at turns.rs:68 and 1435-1437 that nobody reads go too. (4) A test that deletes the first station of a one lap loop and checks that the search gets the line's pick. Still landing 1a only, no expected result changes. Then check, the tram, stops, autofill and removal filters, gates, WASM. The review of this is a short reading by the orchestrator; the full suite runs at the landing.
+
 Third version, 12-30, after `T-8203-check-2.md` (FAIL, redo simpler). Every point of that check was looked up in the code and holds. By reading only: no test, build or game run. Paths are under `trainworld/sim/src/track/`.
 
 **Hers, 12-28 19:36:** "if we remove all the stops it should be as if we just created a new line. and the mode should be decided based on whatever sort of stop you click." The train type picker stays as it is.
