@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 16:03)
+# Trees waiting to land (landing agent, 12-30 16:26)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,19 +16,19 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Running since 15:50: the full Rust run on tree stack117 (t8466 + t8461 + t8452 + t8417 on 7e4d02a28) and the held saves on t8466's WASM. If a test is red there, t8466 goes alone. Last in: t8478 (80f770f32, the Modes window; Anita: "new modes looks good!"); t8469 (ba03f0a5b, 15:18); before it t8464 (39af6f79f), t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed). **It crashes on opening the held Korea save**, see T-8466 below.
+Running: round A (t8461, t8452, t8417) landing together since 16:15; the full Rust run on master's sim/ after t8466. The joint sim/ of all four passed it already (stack117, 1,826 passed). Last in: t8466 (9dcc8a68b, 16:20, the Korea crash; held saves pass, that save too); t8478 (80f770f32, the Modes window; Anita: "new modes looks good!"); t8469 (ba03f0a5b, 15:18); before it t8464 (39af6f79f), t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed).
 World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothing touches `pipeline/*.py` outside `real*.py`, nor realauto.json, without its word.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
 - A `--left` text has at most 60 words. `--task` is refused while the task's newest report says "left", also when that is done since: use `--left T-n "Nothing left, close it."` and close it by hand.
 - `finish` runs no app tests on an app tree: run them in a tree that equals master afterwards, or in the joint tree before.
 - `finish` moves only new changelog items: a reword or hide of an item already on master is lost (c232 of t8469, done again by hand). Compare next.json after such a landing.
-- **T-8466 before everything:** its landing's runs may use `cores.py claim --first` (orchestrator's word); nothing else may.
+- A close check that ends in "no close check result" can be a brief git clash in the tree (t8466, `git add` exit 128): look at its log, then run `finish` for that tree again.
+- The main tree's `app/src/wasm/.sim-tree` isn't rewritten by a landing, so an old stamp there says nothing: compare the date of the .wasm files.
 - After a rebase, compare the tree's changelog with master's: t8461 brought back five items that had landed under c-numbers (taken out 12-30).
 
 ## Next, in this order
 
-1. **t8466** (T-8466, the Korea crash, r-a4f7e898 read, Fate done, no changelog item): Neon's point is mended and read, the Korea save opens with all 161 lines running. Lands after the runs above, t8461 and the others with it if the stack is green.
 2. **One round of sim/ trees after it**, each rebased on 6a1cddf4c, gates pass. t8461 is on ba03f0a5b, its conflict with t8469 settled, typecheck and its two app tests pass. After T-8466 rebase again and make the WASM then:
    - **t8461** (T-8461, r-9569f7a4): needs the full Rust run.
    - **t8452** (T-8452, r-3154a7b3): needs the full Rust run here. Looked at: track-rules.md changes only test names in the code column, so no `--rules-ok`. A test that loads a kept save must have `kept_save` in its name from then on.
@@ -42,6 +42,12 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 
 **App trees**
 - **t8472** (T-8472, Taiwan's regions, r-cee1fbe8, item t8472-1): Opus FIX 1, 2, 3 (artifacts/trainworld/review/t8472-T-8472-final-20261230154843910205-opus.md). Its Astra builder is resumed at the next free slot (my waiter runs) with those, Escape, the sandbox start, and Anita's "should be zoomable. also should show the base map water / land under the regions". It changes pipeline/realauto.json and realauto.py: **lands only after world data says China has ended.** en.json and the language files clash with t8482.
+- **t8482** (T-8482 landing 1, the travel time map, the base map's buildings hidden): with its builder. Lands with `--left`, more landings are planned.
+
+**The round after round B**
+- **t8470** (T-8470, real lines' kinds, sim, r-19a64520): Opus PASS (newest t8470 file in review/). The orchestrator builds Mexico City, Taiwan and Tokyo from its tree first.
+- **t8479** (T-8479, sim, small, wasm/stations.rs, r-c20046d0): Opus PASS. Its Neon builder is resumed at a free slot (waiter) for the bay ghost test, gates and its report. Can go with round B.
+- **t8481** (T-8481, station buildings to 200 points, sim and app, r-7bad2f4e, item t8481-1): Opus FIX 1 (cost of the selection glow in map/buildingFloors.ts). Its Helium builder is resumed at a free slot (waiter) with that, the save test, WASM, the work count, pictures and gates.
 
 **Later than round B**
 - **t4248c** (T-4248 landing 2, ferries over 180 degrees, sim and app, r-24fe1614): Opus FIX 1, 2 (artifacts/trainworld/review, newest t4248c file: port order in game/northUp.ts; a boat over 180 drawn across the map in map/trainEval.ts, its shader and trainCull.ts). Its Astra builder is resumed at the free slot after t8472's. Then full checks and one game run. Its level number is set at the landing, after 135 and 136. Lands with `--left`, landing 3 stays open.
