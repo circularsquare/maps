@@ -10996,7 +10996,7 @@
    "order": 105,
    "id": "suz",
    "name": "Suzhou",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -11047,9 +11047,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:49:40",
-    "shipped": "2026-12-16T21:58:36",
+    "shipped": "2026-12-30T16:30:48",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 125.7,
      "stations": 26.9,
@@ -11070,9 +11069,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "1f67e88c6d864f2edb08ad2887979f608c4c341803289338ccd758109bc428a4",
-     "bin_sha256": "44eac8e6ef0b53ef74d07e60ac31546f293ff3034a48a7d9121d4ea014553f7f"
-    }
+     "json_sha256": "7aa39633f8df1bbc767b8d54abdb6d5ab42338e21c36d1849d21978f7f56cdaf",
+     "bin_sha256": "e5d3421303d086165125d0f6b5067b6147fd2e2ef5dd884ce6ca5e9e14eb5823"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -12735,7 +12735,7 @@
    "order": 123,
    "id": "nan",
    "name": "Nanjing",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -12786,19 +12786,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:49:00",
-    "shipped": "2026-12-16T21:58:38",
+    "shipped": "2026-12-30T16:30:50",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "nan",
-      "to": "wue",
-      "at": [
-       118.34606399381856,
-       31.94822955
-      ]
-     }
-    ],
     "steps": {
      "build": 145.4,
      "stations": 10.2,
@@ -12819,9 +12808,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b361dd8d2a82a654e76fbd7bebea0ba3b7dbf2724e2e56c795422701143b31d6",
-     "bin_sha256": "5407d95bc7ab3ba9094fd15f17f98cf8c3cd892178b1be2445dfae09d1adf55a"
-    }
+     "json_sha256": "e001f7a8c56ce460e096706772095c456c3b94f4a431d683248a41cfeb7e313f",
+     "bin_sha256": "805a1d2756480f5e44158b9d0ba14b87d0eb2caabd193f2cb3bcd5a4868688ad"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -20655,7 +20645,7 @@
    "order": 215,
    "id": "shi",
    "name": "Shijiazhuang",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -20703,27 +20693,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:15:34",
-    "shipped": "2026-12-16T21:59:04",
+    "shipped": "2026-12-30T16:30:51",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "shi",
-      "to": "dih",
-      "at": [
-       114.5644720733392,
-       38.31963055
-      ]
-     },
-     {
-      "from": "shi",
-      "to": "dih",
-      "at": [
-       114.60524163184519,
-       38.2948129
-      ]
-     }
-    ],
     "steps": {
      "build": 14.8,
      "stations": 5.6,
@@ -20745,9 +20716,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "c5f4ea4841206c9b6e50ef059a5d8809892cdb5a4e24867da1f660ece7d325b0",
-     "bin_sha256": "ca177e80bad9b30ceca8f9866fbec1fd2d6ffa149f491d177e406dccc1057d03"
-    }
+     "json_sha256": "cb2701c5fbe26fdbc2bc3df7e4071bed8243137d73de2bb8247c76c51b595ef6",
+     "bin_sha256": "5a3c72d2ad4b9b93af9f091042f76663a66767db585ebda62f791bb8424bef78"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -24376,7 +24348,7 @@
    "order": 256,
    "id": "tag",
    "name": "Tangshan",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -24422,35 +24394,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:15:51",
-    "shipped": "2026-12-16T21:59:14",
+    "shipped": "2026-12-30T16:30:53",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "tag",
-      "to": "bin",
-      "at": [
-       117.8215603679709,
-       39.28226395
-      ]
-     },
-     {
-      "from": "tag",
-      "to": "jap",
-      "at": [
-       117.62919306063353,
-       39.83755765
-      ]
-     },
-     {
-      "from": "tag",
-      "to": "jap",
-      "at": [
-       117.6605990288659,
-       39.850415749999996
-      ]
-     }
-    ],
     "steps": {
      "build": 22.7,
      "stations": 5.6,
@@ -24471,9 +24416,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d1b601a6009fb2f8dc6f1a90c82127eed128bba49ee71343262b1888628aac23",
-     "bin_sha256": "3178d21c4673b6d6e8fd7a20ac3430b7f7a7f8707f5a0a6fe744df051330b540"
-    }
+     "json_sha256": "76cd921082133ef73e26b542733c6da8c7758c640e9006db0884dcb2f7f91353",
+     "bin_sha256": "9a7aab1994b58b613cfb2e37ae5e0a424340b91e9bb515d3bdd855bad44c3306"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -26214,7 +26160,7 @@
    "order": 278,
    "id": "bin",
    "name": "Binhai New Area",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -26259,19 +26205,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:32:24",
-    "shipped": "2026-12-16T21:59:15",
+    "shipped": "2026-12-30T16:30:54",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "tag",
-      "to": "bin",
-      "at": [
-       117.8215603679709,
-       39.28226395
-      ]
-     }
-    ],
     "steps": {
      "build": 22.7,
      "stations": 5.0,
@@ -26294,9 +26229,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b5ff5b5972424737fdadfb49aaa3f5be5bd7fd17dc30f0c02d020b11f9202ba4",
-     "bin_sha256": "413a343f2e435e2e97f1844b7b414d717bb7acbd5686e441c58a04bfbf8292e4"
-    }
+     "json_sha256": "3533e5bd00cd4783f19c5e90a87966f2f5759a309c26b282b01c29e85e95b6a1",
+     "bin_sha256": "6bfeccbcf8fff8678d3568a03ff7fe27e2202df335bb4d10e3f0043f9653db6d"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -26379,7 +26315,7 @@
    "order": 280,
    "id": "had",
    "name": "Handan",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -26426,19 +26362,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:16:12",
-    "shipped": "2026-12-16T21:59:18",
+    "shipped": "2026-12-30T16:30:56",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "had",
-      "to": "waa",
-      "at": [
-       114.12631706802983,
-       36.61857485
-      ]
-     }
-    ],
     "steps": {
      "build": 11.8,
      "stations": 4.0,
@@ -26460,9 +26385,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "83fdc8b2fdf499bd157c5e4494a8ee96ee613022cc6a249fb482de103399b47c",
-     "bin_sha256": "c6ccecbfa7e05bf60748b772ec70c7f4b4a127fe03c6e6a616fbf3ba94a460ff"
-    }
+     "json_sha256": "da444457224b51a4667d4b8e0a3129f4d16ef3ffc371e918801694db846e6793",
+     "bin_sha256": "e4e1ac613c6392ec141be64a813d2104b0fdf4aa4885d67ca9ad66595e831882"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -29379,7 +29305,7 @@
    "order": 311,
    "id": "hua",
    "name": "Huaiyin District",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -29423,19 +29349,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:49:47",
-    "shipped": "2026-12-16T21:59:24",
+    "shipped": "2026-12-30T16:30:57",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "hua",
-      "to": "lsu",
-      "at": [
-       119.1435730441732,
-       33.779374700000005
-      ]
-     }
-    ],
     "steps": {
      "build": 15.7,
      "stations": 7.8,
@@ -29457,9 +29372,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2503f1680ceebeafb12fc2758f3e912ef73b85c58e2d60776e73652e9f828fa4",
-     "bin_sha256": "c0882fcade57f2b810234c4a474e83c1e9b3912d510389b1504a3e9516fc9698"
-    }
+     "json_sha256": "2edd9a50fe563bc894bde65b76bb021e31171bb97f26bd87a3e197a3823c5baa",
+     "bin_sha256": "3c9b9775abb71f0a1aedc9287ed589390139dd10d2fe9cefe3271c3e7d9fb214"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -30710,7 +30626,7 @@
    "order": 328,
    "id": "xuz",
    "name": "Xuzhou",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -30756,19 +30672,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:50:35",
-    "shipped": "2026-12-16T21:59:29",
+    "shipped": "2026-12-30T16:30:58",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "xuz",
-      "to": "pxx",
-      "at": [
-       116.84518115840788,
-       34.8002163
-      ]
-     }
-    ],
     "steps": {
      "build": 18.0,
      "stations": 7.3,
@@ -30790,9 +30695,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6c26fee6711dce63f92d02a8d528dbbddfe8bcf2e8d58286ba90f6e4bbd2caab",
-     "bin_sha256": "322683f28a919b526b3fa14504b37614e4aaeb94d04599e94b0540addc348190"
-    }
+     "json_sha256": "610649b9e485ad3f70e901a69736fe26606f5e06be84c86174a077e963a6aba6",
+     "bin_sha256": "c1123931c579301e2b6862ea82e665c3db44bde4091fac3c3f27ce4b660c8383"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -30937,7 +30843,7 @@
    "order": 331,
    "id": "yac",
    "name": "Yancheng",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -30980,19 +30886,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:50:42",
-    "shipped": "2026-12-16T21:59:32",
+    "shipped": "2026-12-30T16:30:59",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "yac",
-      "to": "sya",
-      "at": [
-       120.4328153030892,
-       33.77877915003778
-      ]
-     }
-    ],
     "steps": {
      "build": 18.2,
      "stations": 8.2,
@@ -31014,9 +30909,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8223bc33688a8a6db1ee053f8f00b4de790f647d4189104211e33c1ed3bf6d5f",
-     "bin_sha256": "bebc035def3baaf042f1a91e02fa8035c18885fba792bdd7650ffaaeceabf7d3"
-    }
+     "json_sha256": "cfb8e49c58bc95ed75ca5fbc1649b86e4f995b405fa58c1383dd61966bc9d334",
+     "bin_sha256": "411b68391cfcb796d8471f368f0af8f74d945aaff78691644fc4d2fe0d14d24a"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -33798,7 +33694,7 @@
    "order": 369,
    "id": "nat",
    "name": "Nantong",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -33846,9 +33742,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:51:57",
-    "shipped": "2026-12-16T21:59:39",
+    "shipped": "2026-12-30T16:31:01",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 21.2,
      "stations": 8.3,
@@ -33871,9 +33766,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "df059073732d60cfb6aff8b4082964f375e57a73fc5234566be412c1c8aa2ee2",
-     "bin_sha256": "61f7e2d6b4c2d8199be8a20241160bde6872282c5397c6fb5009eb2a96cd79b4"
-    }
+     "json_sha256": "8e368dbd03debd68f710fd69eedb1b300143bfbc454f4e4fc2f25b5b0cb08fa2",
+     "bin_sha256": "a810819fa74f68b0946cc7a9f5057c5c5cb321f1e0c7a60518368a9188bf5793"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -57844,7 +57740,7 @@
    "id": "toc",
    "name": "Tongcheng",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -57888,19 +57784,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:53:23",
-    "shipped": "2026-12-16T22:02:06",
+    "shipped": "2026-12-30T16:31:14",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "toc",
-      "to": "zoy",
-      "at": [
-       117.2117974225645,
-       30.6895518
-      ]
-     }
-    ],
     "steps": {
      "build": 18.0,
      "stations": 11.3,
@@ -57921,9 +57806,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2ba081a876f96da834a0ee67166f0aaacc5066ada5dc4140eccec20912598e27",
-     "bin_sha256": "f16232bc1ad389863f74cb67aabcc27ddb8ae923e0f0d394de5efe26a76c1b7f"
-    }
+     "json_sha256": "e5487a466e7881a3a56a6db2d88095b01c98eec208845460dbc6a27e7130d086",
+     "bin_sha256": "86b34bfdbca23ad59d6ed60f8e1cc55293d75d202e4245b628f57c814821005b"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -58197,7 +58083,7 @@
    "id": "wue",
    "name": "Wuwei",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -58243,19 +58129,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:54:11",
-    "shipped": "2026-12-16T22:02:11",
+    "shipped": "2026-12-30T16:31:17",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "nan",
-      "to": "wue",
-      "at": [
-       118.34606399381856,
-       31.94822955
-      ]
-     }
-    ],
     "steps": {
      "build": 23.7,
      "stations": 8.0,
@@ -58274,9 +58149,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "73989adb9e083041eae686f0d60804bdf1336858bf1afac5822884d4d03c09fb",
-     "bin_sha256": "8a9bcd171e708553c0723931a1d73817e1400724489f9611b25e20514040c3b5"
-    }
+     "json_sha256": "a8beaa7fae7ce1f9bae6f8bb7c67186da345208d49cc344c20bbe4e7144f7b2c",
+     "bin_sha256": "1b8dcd13b1c965d95e07ce820ac808b1b53f5818c2ddf5c2b0db63f0635027fa"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -60125,7 +60001,7 @@
    "id": "sya",
    "name": "Sheyang",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -60169,19 +60045,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:53:05",
-    "shipped": "2026-12-16T22:02:34",
+    "shipped": "2026-12-30T16:31:19",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "yac",
-      "to": "sya",
-      "at": [
-       120.4328153030892,
-       33.77877915003778
-      ]
-     }
-    ],
     "steps": {
      "build": 20.8,
      "stations": 9.7,
@@ -60205,9 +60070,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "21ac8c78c0074b59ad4ad39af102ef020b964a6eab797a8a4f11097a6973ac81",
-     "bin_sha256": "48ed090bad2420798dc2aa7b3927f27941f6648c5b752e7d938324f317de111b"
-    }
+     "json_sha256": "d88026e5a6d6b9f491a047f4f7d2010f6fe03eaa290bb78b2e60c0ae71788913",
+     "bin_sha256": "d3273d8aab7fe38b698c555a37cad4d424f37c9758b01a1cca1e8caaac16c40c"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -60215,7 +60081,7 @@
    "id": "xuo",
    "name": "Xuanzhou",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -60265,9 +60131,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:54:52",
-    "shipped": "2026-12-16T22:02:35",
+    "shipped": "2026-12-30T16:31:20",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 20.5,
      "stations": 25.2,
@@ -60286,9 +60151,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "a9c7dc708b8ae5bca0b16b0f44c9099da17b15b2613bc3e9f0221e352538e4b0",
-     "bin_sha256": "86795cd6de5909b7fea637d7eadb9644c29914b54d8fd0120570a33002593290"
-    }
+     "json_sha256": "42ad87f81e34f3390ed42dfe1b5bd81c2b952a20c4146c6ad1dc466b871732bb",
+     "bin_sha256": "e66d07dd4f1dc328dfa13581bf950991e8025c17c214799f1f5bb20bd469a66f"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -60296,7 +60162,7 @@
    "id": "txi",
    "name": "Taixing",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -60338,9 +60204,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:53:48",
-    "shipped": "2026-12-16T22:02:36",
+    "shipped": "2026-12-30T16:31:21",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 19.5,
      "stations": 12.6,
@@ -60361,9 +60226,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "27a5f8f917f9f92d82502865d5cbac47cff6f4dd666a3abedbbc9814c1afed98",
-     "bin_sha256": "457792e20cc1b21eff3c8822e5930c33b7e1b6cf73847359b724e54e63b1ed8b"
-    }
+     "json_sha256": "161302dc27b0bdff7ea619ac9171a4d567f091ece117f7445271656c175043b0",
+     "bin_sha256": "47d54cc8159376e15aed820dc1a1ad74ce912e929bf39ceb34b7eb621731d137"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -61877,7 +61743,7 @@
    "id": "xgh",
    "name": "Xinghua",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -61919,9 +61785,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:54:25",
-    "shipped": "2026-12-16T22:02:55",
+    "shipped": "2026-12-30T16:31:23",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 25.7,
      "stations": 8.5,
@@ -61943,9 +61808,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e359edee6ecad4ac5c98c35c8602c37617c7efeb2a21fcde632c4295b575d769",
-     "bin_sha256": "1da04b58c3e64090a6d576034af60e0fcf63ce7699cf2e8ae771dee4a69192c4"
-    }
+     "json_sha256": "cb3d676a058ed9207e79f7fc1061d138f6025c416d834fc5052f07da1ab44f16",
+     "bin_sha256": "e6e2d8bb32e0f25311f59f5b091d331937d071a988bb8ace4d8a5e399edf5daf"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -64416,7 +64282,7 @@
    "id": "sso",
    "name": "Susong",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -64470,19 +64336,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:55:09",
-    "shipped": "2026-12-16T22:03:29",
+    "shipped": "2026-12-30T16:31:24",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "sso",
-      "to": "hgx",
-      "at": [
-       116.84071349550436,
-       30.4681354
-      ]
-     }
-    ],
     "steps": {
      "build": 19.4,
      "stations": 4.3,
@@ -64506,9 +64361,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9cc07ac9451f51aa714008a3d6ff378460667669536e66ed512f16002131d90b",
-     "bin_sha256": "f2498317f23376b084809b334e20680fa4abe023243c1da223f34e2a68a47fd5"
-    }
+     "json_sha256": "fa82b61c6f539d058082c5bbd589f512ae030c9f1b31ab54c9ad40dccb4a46cb",
+     "bin_sha256": "076399c2911e4dc32e9ca79de4641baf675173808b6d7539b6037e5eaab6fb62"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -65484,7 +65340,7 @@
    "id": "sxi",
    "name": "Suixi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -65530,19 +65386,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:55:41",
-    "shipped": "2026-12-16T22:03:42",
+    "shipped": "2026-12-30T16:31:26",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "sxi",
-      "to": "xox",
-      "at": [
-       117.00436902719218,
-       34.19570265
-      ]
-     }
-    ],
     "steps": {
      "build": 14.7,
      "stations": 3.0,
@@ -65563,9 +65408,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "61830387abb845354cd9761de0345492e77dd1f19b7c4d7ff124c654b45adf93",
-     "bin_sha256": "2bd52ede33b129e119926fb05554221d91c0f40998b6715a7a28cf87679a45e4"
-    }
+     "json_sha256": "d32ddd617999f4db066ddecae53f257ff368e93eab7840e5a10421319775d783",
+     "bin_sha256": "d08bd03b4474a220d9de27512fc1ccd4cba813f7075abbb1cd690a398e9778a9"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -69780,7 +69626,7 @@
    "id": "jap",
    "name": "Ji",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -69822,27 +69668,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:17:37",
-    "shipped": "2026-12-16T22:04:41",
+    "shipped": "2026-12-30T16:31:27",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "tag",
-      "to": "jap",
-      "at": [
-       117.62919306063353,
-       39.83755765
-      ]
-     },
-     {
-      "from": "tag",
-      "to": "jap",
-      "at": [
-       117.6605990288659,
-       39.850415749999996
-      ]
-     }
-    ],
     "steps": {
      "build": 18.7,
      "stations": 4.9,
@@ -69863,9 +69690,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ab0323066b56759d479827b690d47c71e2d117bc45be2f47318c4e7f6b943065",
-     "bin_sha256": "2b2176c9012c6e609c3d60de967c984497960e189be4c979f7c32f7573c03664"
-    }
+     "json_sha256": "0e6e2ac300bc114a49ce216aa2db3451d74bfbcd3765bec7a9370e469d1b726c",
+     "bin_sha256": "13b9d35da4b631c57768b55668afbc65442eda129164dfaba6bc31f79d2c7b74"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -70191,7 +70019,7 @@
    "id": "dih",
    "name": "Dingzhou",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -70235,27 +70063,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:18:44",
-    "shipped": "2026-12-16T22:04:47",
+    "shipped": "2026-12-30T16:31:28",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "shi",
-      "to": "dih",
-      "at": [
-       114.5644720733392,
-       38.31963055
-      ]
-     },
-     {
-      "from": "shi",
-      "to": "dih",
-      "at": [
-       114.60524163184519,
-       38.2948129
-      ]
-     }
-    ],
     "steps": {
      "build": 28.7,
      "stations": 7.6,
@@ -70276,9 +70085,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ccce0add4bbe12539f666e603a7eb069fec5b62a86b9ba1df1d52bc049aa1461",
-     "bin_sha256": "62b2db73845ea61aa6efa01576396074a35ad444cb588f343b1749f499a24aa6"
-    }
+     "json_sha256": "cbc1eeadb61c57610897952c24f236580420005fd25dbc339203a29a1743f21a",
+     "bin_sha256": "336fd9f31a10843db5dac66492c48b720c4d91ec2df4168774ec1fde97fbee7a"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -72798,7 +72608,7 @@
    "id": "bdi",
    "name": "Baodi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -72842,9 +72652,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:19:38",
-    "shipped": "2026-12-16T22:05:26",
+    "shipped": "2026-12-30T16:31:30",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 34.5,
      "stations": 8.0,
@@ -72865,9 +72674,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "34b1b7279b71b3258c5f7810a2c72f9e5786fa50a04940f47f3eace3f24a01a2",
-     "bin_sha256": "e33a6375da2b57eef2bb8aade15f1ebe0e0e72316230b03c49dcfab7440ffdb9"
-    }
+     "json_sha256": "8a211f533030a21c4e54546371c0202d1c05b302483dff69d8cc831aedbd1ccd",
+     "bin_sha256": "1881f13e0fe516cb9e10c863c925cb7dbb761744dfaa29ba92d1c4f05b7bc9c1"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -73039,7 +72849,7 @@
    "id": "jix",
    "name": "Jing",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -73085,19 +72895,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:17:15",
-    "shipped": "2026-12-16T22:00:20",
+    "shipped": "2026-12-30T16:31:02",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "tch",
-      "to": "jix",
-      "at": [
-       115.27933741371578,
-       37.400002481990555
-      ]
-     }
-    ],
     "steps": {
      "build": 17.0,
      "stations": 15.4,
@@ -73121,9 +72920,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "bac4dcbee13bb725f9368251398f95e1dd700a0264d0b9ca3b015cd74c1892da",
-     "bin_sha256": "70af6f099a34c865f8acc6d614cefe93d309e2a8dc0b6d68b98f7615d675ec6c"
-    }
+     "json_sha256": "b0b120388cf02900d00dbb2d62b5559db0a4edb587d65343bec76f369dde4ddc",
+     "bin_sha256": "573336f4ba5d626829947f85825e35dfd7707d33093ad4f7dd20bacd1d2278f3"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -73371,7 +73171,7 @@
    "id": "tch",
    "name": "Taocheng",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -73417,19 +73217,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:20:14",
-    "shipped": "2026-12-16T22:05:33",
+    "shipped": "2026-12-30T16:31:32",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "tch",
-      "to": "jix",
-      "at": [
-       115.27933741371578,
-       37.400002481990555
-      ]
-     }
-    ],
     "steps": {
      "build": 22.3,
      "stations": 16.7,
@@ -73452,9 +73241,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7db109c96e5268a80e8d12d4334a4577998d24224cd74ae6bdf7d1fbffe1c3a3",
-     "bin_sha256": "3d02b4ca8c324068bcabfa1eeae695a0076d42646e76c33aab31063b297d2eeb"
-    }
+     "json_sha256": "e9090484c66f8907e55886390fd1102d9e248994549c725f99c06f931e833722",
+     "bin_sha256": "f9f1716e44c610b49004dbcc59bc31f515c938d454b0ff3f0b561784d1e9f1b1"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -73462,7 +73252,7 @@
    "id": "lsu",
    "name": "Lianshui",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -73506,19 +73296,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:54:51",
-    "shipped": "2026-12-16T22:05:34",
+    "shipped": "2026-12-30T16:31:33",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "hua",
-      "to": "lsu",
-      "at": [
-       119.1435730441732,
-       33.779374700000005
-      ]
-     }
-    ],
     "steps": {
      "build": 16.5,
      "stations": 6.0,
@@ -73537,9 +73316,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "f520e945d643a7ff4faa0c4a30695b38582a5c615be6d58a5030e3cb87479ec9",
-     "bin_sha256": "f9bfd06a2d2cdfde1d8d7cb5b6040e2a894396db4b1a913ddfbc9749735e0abd"
-    }
+     "json_sha256": "f3a1ec408cfe94471b4dd55491cd2d79634133fb6f2715528b1fc8a3cc0fd60c",
+     "bin_sha256": "56df3ceaaa02c43c70c3383f0e91182002fec4b4e41ed3d355d25e6d2effb144"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -73702,7 +73482,7 @@
    "id": "zoy",
    "name": "Zongyang",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -73752,35 +73532,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:56:04",
-    "shipped": "2026-12-16T22:05:37",
+    "shipped": "2026-12-30T16:31:34",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "toc",
-      "to": "zoy",
-      "at": [
-       117.2117974225645,
-       30.6895518
-      ]
-     },
-     {
-      "from": "zoy",
-      "to": "gic",
-      "at": [
-       117.2788686554891,
-       30.45801255
-      ]
-     },
-     {
-      "from": "zoy",
-      "to": "hgx",
-      "at": [
-       116.94461606914875,
-       30.647272
-      ]
-     }
-    ],
     "steps": {
      "build": 21.1,
      "stations": 4.9,
@@ -73799,9 +73552,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "51ee707681cafd5ca6af8c02f2d1a3f368663479cdace6a90d9c7ab571e2dc81",
-     "bin_sha256": "2c8e3238b1ed110f785d7e54c8d8634ab9bf776e62e57ff87422dfbbcd3cdbd3"
-    }
+     "json_sha256": "2dc196a4d43f70d249b027487b19c62280f0896086019e50ff9eff26a9d2d250",
+     "bin_sha256": "9a2335e98f950b7c737881af23e39724c8464dbc0ee8867a4d37cf8b0e209314"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -75940,7 +75694,7 @@
    "id": "hgx",
    "name": "Huaining",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -75986,27 +75740,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:56:43",
-    "shipped": "2026-12-16T22:06:03",
+    "shipped": "2026-12-30T16:31:35",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "sso",
-      "to": "hgx",
-      "at": [
-       116.84071349550436,
-       30.4681354
-      ]
-     },
-     {
-      "from": "zoy",
-      "to": "hgx",
-      "at": [
-       116.94461606914875,
-       30.647272
-      ]
-     }
-    ],
     "steps": {
      "build": 16.6,
      "stations": 7.9,
@@ -76031,9 +75766,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "a43963c2e24814f8cf8e33c3c6e896b63c05393921798f376699f820b06d3ec7",
-     "bin_sha256": "6615a02e516e8b6dc13869670b2a6d597238d0b65e87ff40d9b6301a05d02dfc"
-    }
+     "json_sha256": "2112cebdb64904034184ffadb75272419bf0a7fec96ada2b555b74304ff9f932",
+     "bin_sha256": "2e784aeff916071e17b9023f039bb8619c9362c23c6ad641fc3b61cca552c506"
+    },
+    "claim": "20261230-070248"
    },
    "gate_relax": {
     "drive_factor_median": "2.08: Jinzhai, Yuexi and Huoshan are the Dabie Mountains, so routed drives wind along the valleys against the straight line; road snapping was normal and the browser check passed (as the Alpine valley rows, T-788, T-897) (carried by T-1185 from jiz, which shared 1 of this zone's counties)"
@@ -79933,7 +79669,7 @@
    "id": "pxx",
    "name": "Pei",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -79976,19 +79712,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:02:40",
-    "shipped": "2026-12-16T22:06:44",
+    "shipped": "2026-12-30T16:31:36",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "xuz",
-      "to": "pxx",
-      "at": [
-       116.84518115840788,
-       34.8002163
-      ]
-     }
-    ],
     "steps": {
      "build": 20.0,
      "stations": 4.1,
@@ -80007,9 +79732,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "feff6bc0281d054e192c08ffa0c6c1a49d5b6dfcbdcadc3d346916ef0bbdf2f0",
-     "bin_sha256": "5503fdd34512481af6172c36911ccd558c16862dac8540cf60778acfe260c85a"
-    }
+     "json_sha256": "1b5a563318ae8ae551519a4e214f0ef5210e729b89cb731e414393e70b340141",
+     "bin_sha256": "bcbbb99f0987a7c37b6a2e2a2a5521a22552b5659671458f5274cc7e36f2a050"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -80571,7 +80297,7 @@
    "id": "dgy",
    "name": "Dongying",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -80617,9 +80343,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:02:49",
-    "shipped": "2026-12-16T22:06:51",
+    "shipped": "2026-12-30T16:31:37",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 18.7,
      "stations": 7.0,
@@ -80640,9 +80365,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e16308da2854a237220578d2c0d47651af9d6069c2cb8b5319246916fe2b4f49",
-     "bin_sha256": "d2754ec7f637893a6b48f1d90206a310c5361ea77daae316e03819f55bbfabbd"
-    }
+     "json_sha256": "aa6cbabe3d2a678ad3569fe5754545a1eae3da97c7ec0cff009336b57bf80977",
+     "bin_sha256": "ece9b8f8aa226331cac69f404c23455fd01abdd6c4334f29738873e13b34725c"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -83820,7 +83546,7 @@
    "id": "pug",
    "name": "Puyang",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -83862,19 +83588,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:43:29",
-    "shipped": "2026-12-16T22:07:32",
+    "shipped": "2026-12-30T16:31:39",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "pug",
-      "to": "sbd",
-      "at": [
-       115.48663852150113,
-       35.9076664
-      ]
-     }
-    ],
     "steps": {
      "build": 17.5,
      "stations": 23.6,
@@ -83896,9 +83611,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e8e1d299a71a68444c830e3e6bc48b37e08b2b5aba7a95e30b1d5573b3f1b245",
-     "bin_sha256": "f2c62727fae7f46ff45296e2ad527fec1ed41fcd14deb23bc624bcef1e809da9"
-    }
+     "json_sha256": "4317f71348db345c9a5c78938e94ce3b43c0b16088811271b6f26c62900b6cfa",
+     "bin_sha256": "63a6e8788b8c58adaad5f309c052288d4b75ea67e55e61d3ac7f9225e0df1b86"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -84876,7 +84592,7 @@
    "id": "lzu",
    "name": "Laizhou",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -84918,9 +84634,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:04:17",
-    "shipped": "2026-12-16T22:07:46",
+    "shipped": "2026-12-30T16:31:40",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 24.5,
      "stations": 3.8,
@@ -84942,9 +84657,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "faffcaaa6a149cda1a9f90a72ef07a0c4fc378a5040286ea20298206bbcd1596",
-     "bin_sha256": "2dc15c2ae1f52d58712045a22f765a4dfe884ae41f7ee894ee65fd33decf8292"
-    }
+     "json_sha256": "85d3eccfc7ceea34298099f556af52891d8907f2307fb4cd17b4de2238cd42a8",
+     "bin_sha256": "0cf8ff5c7927938928774f946f486cd64e43c8e1959f9df3047bafd0213e8266"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -84952,7 +84668,7 @@
    "id": "run",
    "name": "Runan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -84994,9 +84710,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:42:28",
-    "shipped": "2026-12-16T22:00:44",
+    "shipped": "2026-12-30T16:31:04",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 14.2,
      "stations": 3.4,
@@ -85019,9 +84734,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2559d69dd39de43d74696a47d7a91e684b8d1e5e80e14493784afa437f0ac95a",
-     "bin_sha256": "6e2834fefd1eba484e22893205698702eaae7bb6019ea7c36ba1f5441ab6c697"
-    }
+     "json_sha256": "9e94a15780b5e17148a2e7d13f56429ab0847bfa7e5502ae7f2fbaa659bafa30",
+     "bin_sha256": "4b7817d9c7ebcf802b57f38e8ca9320971eb2df2032f40fc8627d39399ced408"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -86557,7 +86273,7 @@
    "id": "hng",
    "name": "Huangdao",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -86597,9 +86313,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:51:42",
-    "shipped": "2026-12-16T22:00:48",
+    "shipped": "2026-12-30T16:31:06",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 17.8,
      "stations": 3.0,
@@ -86620,9 +86335,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8fb7bf63231de1888d35a88ed47a25ac6e09246456527c651586c2ac30242cc7",
-     "bin_sha256": "27822f708755fd5edbf97f6f818ececa60a30e0848031103bc1fd57a5622e245"
-    }
+     "json_sha256": "76f64a8db183eed149acb0eff1e1e29479e93c6836f3ba6b6350ff607af987c0",
+     "bin_sha256": "c0a9dc8b03cbd96f2de747d873b8b2976fe39b82541f81660db8654f79ef16ba"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -89627,7 +89343,7 @@
    "id": "waa",
    "name": "Wu'an",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -89669,19 +89385,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:20:46",
-    "shipped": "2026-12-16T22:09:04",
+    "shipped": "2026-12-30T16:31:41",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "had",
-      "to": "waa",
-      "at": [
-       114.12631706802983,
-       36.61857485
-      ]
-     }
-    ],
     "steps": {
      "build": 20.0,
      "stations": 8.5,
@@ -89702,9 +89407,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "19114b3c63dd09ad95e292490929c1f12de1764cc7718ce59ace978b5230a38e",
-     "bin_sha256": "10c9c972527f35b05c7c6adc12a41e74b1f13ddf6a8463e1cc9c05eb7d2285f5"
-    }
+     "json_sha256": "0acd440eef75e0190a1dd742f22325dd64bd2c800bd01ddb2cef028b313377db",
+     "bin_sha256": "d526a97525b1a82240093c81dd37e7b972ae20a865c3f20b9b862e724f23ee07"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -90577,7 +90283,7 @@
    "id": "dot",
    "name": "Dongtai",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -90617,9 +90323,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T05:52:33",
-    "shipped": "2026-12-16T22:00:58",
+    "shipped": "2026-12-30T16:31:08",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 16.3,
      "stations": 4.3,
@@ -90642,9 +90347,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "42210624a9f970a2d8d60f5fb2ccbc2cceb55420657faa29cb67856b013d9696",
-     "bin_sha256": "db12a28e81fb4ebe96a6c697ade20d03248798309e7cbb973f6f11fdcb31ec9d"
-    }
+     "json_sha256": "63229d2c8f76bc2d19438c0ccbddcf9c4d5c7ac5eec0c6bfda6eda133c36b718",
+     "bin_sha256": "aad0eb81960fbbfb014a2c4c1691f8e4aef7bb532d658798e5bf80ba5998f064"
+    },
+    "claim": "20261230-070248"
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -94440,7 +94146,7 @@
    "id": "gic",
    "name": "Guichi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -94484,19 +94190,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:56:54",
-    "shipped": "2026-12-16T22:10:02",
+    "shipped": "2026-12-30T16:31:42",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "zoy",
-      "to": "gic",
-      "at": [
-       117.2788686554891,
-       30.45801255
-      ]
-     }
-    ],
     "steps": {
      "build": 17.3,
      "stations": 5.1,
@@ -94519,9 +94214,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "27a763afe3966b8d05dafc5f0b42de4365319251a09d188053c6e5f63f8a5ced",
-     "bin_sha256": "db37b0245826a63f3895450f2e8447dd6c950abca2a4fef0b1c8b93b07f96115"
-    }
+     "json_sha256": "8672b84ea40ee4473e3c0a1334f9d674cf74216379e343d5e3bf1561dddb6227",
+     "bin_sha256": "67c95866ce2c12003c72d4e52dc7343168d44a34ee49877cb449e895b6d0e8b4"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -95548,7 +95244,7 @@
    "id": "yaw",
    "name": "Yangxin, Wudi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -95592,9 +95288,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:03:47",
-    "shipped": "2026-12-16T22:10:15",
+    "shipped": "2026-12-30T16:31:43",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 19.0,
      "stations": 4.8,
@@ -95617,9 +95312,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "c87545499f90043f017189d9f295c13954487e32bccd3cc27eabb3bcef845e30",
-     "bin_sha256": "4ec9e1cb944ca7a3f4a35484fb9b1d5b62a03b1665fb25325e614ffb45e118d9"
-    }
+     "json_sha256": "32ef46b86aceb2eee3d0233468f809b354a768f9e874087634b8f01fe0004b54",
+     "bin_sha256": "4991d6fa9c28c49e797874bcb407b420a0cbb491c52a41239ee4ac72b7cc2895"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -95935,7 +95631,7 @@
    "id": "yas",
    "name": "Yanshi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -95975,9 +95671,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:42:17",
-    "shipped": "2026-12-16T22:01:13",
+    "shipped": "2026-12-30T16:31:11",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 11.0,
      "stations": 1.9,
@@ -95999,9 +95694,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4d9d32d9cd76c4c3788b42d8c6a31be14b65d223a3cda60ec7d68ceb16c18155",
-     "bin_sha256": "ad5a9452656523ecfce796154c2ff81c541d3e566ef855540f7fa38efb7c8741"
-    }
+     "json_sha256": "2cf693878a0fe93a33aedededfa043c86df0ac150be413cb31ec32396ebf422e",
+     "bin_sha256": "816e9cf5db5c0cdf0a90d7b33bd876e62e2ac9115e3c30a1714d7ca0f3201430"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -96718,7 +96414,7 @@
    "id": "lnk",
    "name": "Longkou",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -96768,9 +96464,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:04:58",
-    "shipped": "2026-12-16T22:10:27",
+    "shipped": "2026-12-30T16:31:44",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 24.0,
      "stations": 3.2,
@@ -96792,9 +96487,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e5b371d4f091d17570b1cc9c4b197e9759f32c122c58b46b88bd4fc5e2805a64",
-     "bin_sha256": "927e9b056b2a2f8c30c8722c5d0920f0b93fcd625cab2b98d6eaa48f690091cb"
-    }
+     "json_sha256": "51ab4c6cdf2ece1d3bafcbad4be56ed969541f7beb8e2db1089074a4c88005fc",
+     "bin_sha256": "48e0297ae8e7242b5b26a39ac1b18758663c493fa6265afbc2b167510d0ecfbf"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -98270,7 +97966,7 @@
    "id": "xox",
    "name": "Xiao",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -98310,19 +98006,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:52:57",
-    "shipped": "2026-12-16T22:01:22",
+    "shipped": "2026-12-30T16:31:13",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "sxi",
-      "to": "xox",
-      "at": [
-       117.00436902719218,
-       34.19570265
-      ]
-     }
-    ],
     "steps": {
      "build": 12.8,
      "stations": 2.1,
@@ -98344,9 +98029,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "1d7e17283de90b41a8035988b2c53de33b3d53f4463ee3e1675f14dbf87b3fb5",
-     "bin_sha256": "d317a40b08639b2cd8cdaa5cbe6d6d872314601a7528144ca9f35fd762e02254"
-    }
+     "json_sha256": "192a0d66e8dac2e59d8bf6a551ddcd4f6f5c64a83701421c36ecb9e3c54460f0",
+     "bin_sha256": "977cb49f2f0acf6e86fa5cb98c5444a3551aebf3c2f7813bc093cce413a999c4"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -100131,7 +99817,7 @@
    "id": "sbd",
    "name": "Shen",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -100171,19 +99857,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:04:57",
-    "shipped": "2026-12-16T22:11:02",
+    "shipped": "2026-12-30T16:31:45",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
-    "moves": [
-     {
-      "from": "pug",
-      "to": "sbd",
-      "at": [
-       115.48663852150113,
-       35.9076664
-      ]
-     }
-    ],
     "steps": {
      "build": 13.9,
      "stations": 5.2,
@@ -100206,9 +99881,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d856d10816d7af2a409950f72d779742465e2aa3edca04af0eb9a74f28e27e9b",
-     "bin_sha256": "4f65a9693b6681f8fa24488c1f9afa7477a7920d28cb991ed766ecf76c4d56cb"
-    }
+     "json_sha256": "9a7ba0ce23875754d94a07f57e3893bcd92f3922f1f1f15ef9d7e34242d01ec4",
+     "bin_sha256": "cbb695ad74a5eba6fc6f78528fc08fdb8c4064084351e75b28b5d05ac87ccfcb"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
@@ -102753,7 +102429,7 @@
    "id": "wis",
    "name": "Weishi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CHN"
@@ -102793,9 +102469,8 @@
    "run": {
     "run_batch": "20261230-044912",
     "built": "2026-12-30T06:43:12",
-    "shipped": "2026-12-16T22:11:40",
+    "shipped": "2026-12-30T16:31:47",
     "rebuilt_from": "shipped",
-    "claim": "20261230-044912",
     "steps": {
      "build": 12.7,
      "stations": 6.7,
@@ -102818,9 +102493,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4347b5b67737be7518551396957062702e27cdea197fa489281eada70fcbc6bd",
-     "bin_sha256": "c43fce5588141868a582b93da4a54339c6c55e2961461de1e40d6ca33a66e326"
-    }
+     "json_sha256": "ec912668b9a4ddc2ef8d18edf5c7e50628a390794b27d81eb3b73bc4d44dc431",
+     "bin_sha256": "46afac3756f9bf389148c35b9c3bb53a20244a2ef1279367081e8b10aaec7e60"
+    },
+    "claim": "20261230-070248"
    }
   },
   {
