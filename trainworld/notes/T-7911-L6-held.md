@@ -1,0 +1,38 @@
+# T-7911 landing 6 and the held saves (track lead, 2026-12-29)
+
+Read on stack94 (without landing 6) and stack95 (with it), opening each save on both. Scripts: `artifacts/trainworld/scratch/track-lead/term1229/h1.mjs` to `h12.mjs`.
+
+## No track is lost
+
+Without crossovers, all three saves have the same rail on both builds, to 0.1 m. The crossovers that differ are laid by the game on opening; none is in a file.
+
+| Save | Rail in the file | stack94 | stack95 |
+|---|---|---|---|
+| helsinki day 99 | 429500.0 | 429506.6 | 429500.0 |
+| helsinki day 121 | 546524.5 | 546556.9 | 546524.5 |
+| world sandbox day 73 (level 41) | 1093338.7 | 1095339.8 | 1095188.1 |
+
+(The file read with its repairs skipped, `set_load_level(129)`.) The sandbox's L16 keeps its stops; its way back is 46.9 km where it was 69.5, the round trip 6,070 s where it was 8,507. The old way was the detour.
+
+## What does break: old saves lose trains
+
+On the typical save five lines fall to one platform at both Terminals, and their trains an hour with them: line 48 24.6 to 15 (59 trains to 36), 46 24.5 to 15, 5 28.7 to 15, 44 and 45 about 21 to 15. For good: opening writes
+the lower number down, and lighting the second platform again, crossovers built, leaves it at 15. World sandbox's line 6 falls from 7.8 to 7.5. 392 lines in 15 saves compared; the rest of the held saves are to do.
+
+That is also the "79% less work" in `next-stop-rows`: the check takes the line with the most trains, and that is now a loop line, which has no stop orders to search. No function was lost.
+
+**Cause.** `turns.rs` `lit_turns` returns at once in a load repair (added after landing 6's review, because an old end names every platform until `light_old_ends`). The old rule laid the Terminal's pair there. Then `light_old_ends` finds
+no way to the second platform and drops it, and `rebuild_service` cuts the trains.
+
+## The change
+
+In a load repair, `lit_turns` runs, and an old end that names every platform asks only for its own platform and the paired one (`end_pair`), as `light_old_ends` will give it. As at an edit, a crossover is laid only where trains lack a way, one
+at a time, and stays only if it opens one. It is built and free, as all load repairs are. An end the player set a platform at asks for that one alone. The test `a_load_repair_lays_nothing_for_an_old_list` becomes: lays what the pair lacks, nothing for the others.
+
+## Done when
+
+- `h8.mjs` and `h9.mjs` over every held save and both player saves: no line has fewer trains an hour than on stack94, by more than 2%.
+- The rail the held check still calls lost is only crossovers that aren't in the file. Those and L16 are approved with this note as the reason.
+- `edit-work.mjs` names the same busiest line on both builds.
+
+The held check looks at ways and rail, so it could not see the trains. Worth a line in it: trains an hour per running line, against the reference.
