@@ -1,5 +1,7 @@
 # T-8411: the three trip calculators share fares, lines and readers
 
+**Call made mid-build, 12-30 03:05 (orchestrator, to t8411):** Opus review: trainworld/notes/T-8411-review.md in the main folder: the merge is right, FIX 1, tests only. (1) The three ferry fan tests (api/tests.rs:1515, everyday/tests.rs:1190 and :1227) compare a ferry with a plain run that now counts as a train, so 'more riders' can hold with the fan code broken: set train_in_min and train_out_min to 0 in both runs, as api/tram_tests.rs:79 does; for the third also show that the track mark of line 250 doesn't move its figures. Show that each fails with the fan code switched off. (2) The three small ones: stale names in demandProtocol.ts:376 and :648 and kernel.rs:461; FareIn says which lists go by route node and which by station and how a zone code is packed; the setters! arguments if it gets shorter. (3) Trim FareIn's comment to what the code doesn't show. Then all demand tests, check, WASM, typecheck, gates. Also list in the note the files it touches that the plan didn't name. Leave the built WASM: the landing compares trip figures.
+
 From the scan `code-health-2026-12-30-demand-ui.md`, points 1 to 4. Astra, about 2 hours, one tree, sim/src/demand and two worker files.
 **Nothing a player sees changes, and every trip figure stays the same to the last bit.** No changelog, no strings, no new stored value.
 
