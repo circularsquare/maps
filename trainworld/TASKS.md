@@ -439,7 +439,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8380 [P2] {L:edit-speed} Progress bars add up trips less often
   - Context: Package J of T-8333. While trips are calculated, the page adds up every worker's every piece ten times a second, 3 to 8 ms a time: about a tenth of its busy time while placing track. Plan notes/T-8380-plan.md.
   - Goal: While trips calculate on a big save, the page adds up the pieces at most twice a second and the bar still moves smoothly
-- T-8381 [P2] {L:edit-speed} {waits:a diagnosis: no gain on player-big, 5 whole rebuilds without it and 6 with it} No freeze when ground heights arrive after an edit
+- T-8381 [P2] {L:edit-speed} {waits:a new measurement: the first one tested a case the change leaves alone on purpose (notes/T-8381-diagnosis.md)} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
 - T-8382 [P2] {L:map-look} {waits:reviewed, goes in with the round after T-7193's} Travel time map shows more detail near stations
