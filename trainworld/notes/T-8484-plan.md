@@ -83,7 +83,8 @@ Shared with trees now open: `docs/track-and-service.md` (t6660, t8418, t8468, t8
 - **Red cell with no hover**: gone, since only the box goes red (orchestrator's call, step 6).
 - **Issues rows**: landing 4 stays, last. The badge is always orange, so there is no milder level to pick.
 - **Save checks and the 2-run stop**: named under "Tests and done".
-## Production files
+## Files of landings 2 to 4
+They become the Production files when landing 1 is in.
 - `trainworld/sim/src/track/net/service.rs#weekend_places_by#ask_of#put_ask`
 - `trainworld/sim/src/track/world/settle.rs#stale_weekend_lines#snap_once#settle_weekend_with`
 - `trainworld/sim/src/track/world/ops.rs#collect_set_rates`
@@ -110,3 +111,11 @@ Shared with trees now open: `docs/track-and-service.md` (t6660, t8418, t8468, t8
 - `trainworld/docs/ui-panels.md`
 - `trainworld/wiki/line-capacity.md`
 - `trainworld/wiki/read/line-capacity.md`
+
+## Production files
+Landing 1 only.
+- `trainworld/sim/src/track/net/service.rs#weekend_places_by`
+- `trainworld/sim/src/track/world/settle.rs#stale_weekend_lines`
+- `trainworld/sim/src/track/wasm/t1071_tests.rs`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/changelog/next.json`
