@@ -408,9 +408,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart (taking, 2026-12-29, agent t8372)
   - Context: Anita, 12-29: they should go at the zoom where drawn lines stop being bundled (lanes.t in rendererDraw.ts, now pairXoFade), and have the normal blueprint color and style (BP_MID_RGB, BP_RAIL_RGB), not the darker markBlueprint
   - Goal: Markers show only zoomed out, in blueprint color
-- T-8331 [P3] {L:map-look} {waits:Anita's yes to one bar} The loading bar never goes back while converting old saves
-  - Context: T-8323's game look, 12-29, typical save (v0.4): the card reached 24%, the conversion showed its own count for 8 s, then the percent began again at 0%. Older than T-8323; saves of the current version don't convert.
-  - Goal: Opening an old save shows one bar that only goes forward, conversion included
 - T-8333 [P2] {L:edit-speed} Small changes no longer go through the whole network
   - Context: Anita 12-29: 'could we maybe systematically find every check that like looks through all line piece or looks through all drawings in general or something?' Nine Neons read app and sim: about 200 rows in artifacts/trainworld/review/scans.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
@@ -513,6 +510,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8381 [P2] {L:edit-speed} {waits:its plan check} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
+- T-8382 [P2] {L:map-look} Travel time map shows more detail near stations
+  - Context: Anita, 12-29, on T-3418's pictures: 'itd be nice if we had higher granularity at a local level. maybe even having lower granularity at a further level if thathelps, idk. especially far from stations.' After T-3418 is on master.
+  - Goal: Zoomed in, the colors follow the walk from each station, without a slower map on a big save
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -698,10 +698,6 @@ Short fields; the full context is in each task's notes file.
 - T-8290 [P4] {L:passing-tracks} Departure spacing ignores flat crossings
   - Context: Was T-1937, closed 12-24 as unreported. Lines that meet only at a flat crossing aren't spread apart, so two trains now and then reach it together.
   - Goal: Lines meeting at a flat crossing get their departures spaced for it
-- T-8293 [P4] {L:passing-tracks} Loading a 0.4 save picks its passing platforms twice
-  - Context: Was T-7417, closed 12-27 as right result, once per save. A later load step undoes the first platform picks and they are made again, about 28 of 594 s on the Korea save. Goes with the slow-conversion task.
-  - Goal: The picks stay put during a load, and old saves open a little faster
-  - Other: notes/T-7403.md
 - T-8298 [P4] {L:passing-tracks} Passing tracks button also joins loose outer tracks
   - Context: Was T-7659, closed 12-24 as only 2 of 26 such stations have room to join. The button refuses, though no train can pass. Changing rule R82 needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing
@@ -718,10 +714,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-6615, closed 12-26 as hardly reachable in play. Three refusals all say 'That cannot be placed here.', so a player can't tell what to change. Wording goes to Anita first.
   - Goal: Each of the three refusals gives its own reason in plain words
   - Other: notes/refusals-2026-12-14.md
-- T-8286 [P4] {L:loading} The slowest 0.4 saves convert in under two minutes
-  - Context: Was T-7512, closed 12-27 as minutes only once. C08 took about 187 s on 12-26. T-8196 (12-29): laying passing tracks is half of the Korea save's opening.
-  - Goal: Every surveyed save converts in under two minutes
-  - Other: notes/T-7504.md, T-8196.md
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
   - Context: Was T-7925, closed 12-26 as once per save. Cause known: longer route searches during conversion leave memory held (game-day-324: 249 to about 660 MB). A 20-line fix is written up.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped

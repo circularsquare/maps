@@ -1,6 +1,14 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8286 [P4] {L:loading} The slowest 0.4 saves convert in under two minutes (2026-12-29): closed without code: Anita 12-29: 'not that many people are converting from 0.4 so we no longer need to do anything that just helps people converting from 0.4.'.
+- T-8293 [P4] {L:passing-tracks} Loading a 0.4 save picks its passing platforms twice (2026-12-29): closed without code: Anita 12-29: 'not that many people are converting from 0.4 so we no longer need to do anything that just helps people converting from 0.4.'.
+- T-8331 [P3] {L:map-look} The loading bar never goes back while converting old saves (2026-12-29): closed without code: Anita 12-29: 'not that many people are converting from 0.4 so we no longer need to do anything that just helps people converting from 0.4.'.
+- T-8356 [P2] {L:cleanup} The shader file gets room for the next change (2026-12-29): strokeShaders.ts holds the shaders for lines and track; the picture shows track, a station and a train as before. notes/T-8356-plan.md.
+- T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen (2026-12-29): Recordings say what was on the screen and where a slow map frame's time went. Close check (Neon): done.
+- T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out (2026-12-29): Ports, boats, ferry routes and bus stations are in the cost breakdown, and a new kind of price is one row. Close check (Neon): done.
+- T-8315 [P2] {L:map-look} A small portrait of the train panel's random rider (2026-12-29): A selected train's random rider has a small portrait with hair and hat, a new one with each rider. Close check (Neon): done.
+- T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements (2026-12-29): The achievements window counts points as stars, opens the shop with a button and draws each hat on a smiling rider. Close check (Neon): done.
 - T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text (2026-12-29): One bar and one text for trips being calculated; more changes while it runs no longer leave it nearly full with minutes to go. Close check (Neon): done.
 - T-7791 [P1] {L:timetables} Timetables let trains pass each other on single track (2026-12-29): In Exact, a train dragged on the timetable chart can meet another train at a station on single track, and the chart marks each meeting. Close check (Neon): done.
 - T-8218 [P3] {L:track-rework} Overlay shows the built neighbour's new curve (2026-12-29): closed without code: T-8179 (c7e4d5d49) already does it: the built neighbor's curve is solved again with Construct's own code and drawn; t6443 compares every rail before and after Construct to 1 mm. Anita tried planned track beside built track on 8800, 12-29: looks nice.
