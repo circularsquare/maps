@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -434,12 +434,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8464 [P3] {L:timetables} Stop time boxes on a loop name their direction
-  - Context: Seen 12-30 on 8800: on a loop line in Exact, both stop time boxes read "via Station", so the directions can't be told apart. The tabs above say "via Financial District" and "via Theater District". From T-8314; T-8461 names its two boxes too, so use one helper. Picture: review/8800-stop-time.png.
-  - Goal: At a loop's first station each stop time box carries the same direction name as its tab. Its other stations are T-8471
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
+- T-8478 [P2] {L:small-fixes} The Modes window fits and has fewer headers
+  - Context: Anita 12-30, on 8800: the scroll bar cuts off the rightmost column; 'abbreviate trains per hour to tph'; no headers Speed and capacity, Cost, Track; no 'Against the other modes' key; Track per km and Station on the line of Running cost; 'how does this look for color blind people? maybe slightly different colormap'. ModesSheet.tsx, modeFigures.ts.
+  - Goal: Every column of the Modes window shows on her window, its headers take two lines, and best and worst differ for color blind players
 - T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens (taking, 2026-12-30, agent t8466)
   - Context: Since T-8314 (218241a4a), on master and 8800, not live. build_run in service/build.rs reads the stop time from cycle.exact[r][i], likely empty for one direction of some lines. The held Korea save (gloomilktea, day 1737) crashed twice out of two; the morning WASM of 12-30 opens it.
   - Goal: Every held save opens, and a line without a stop list for a direction can't crash the game
@@ -518,6 +518,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-8246 [P3] {L:world-rebuild} Drives with no road path come out 7% too long
   - Context: Opus, reading T-6852's docs: pipeline/routes.py:799,848-849,917 stores 1.3 for a pair with no road path, and drive_factor (sim/src/demand/kernel.rs:628) multiplies by 1.3 / 1.210 again, so about 1.40 of the straight line. Islands and far pairs without a road. Storing 1.210 for these pairs mends it with the next route build.
   - Goal: A pair without a road path is driven at 1.3 times the straight line.
+- T-8477 [P1] {L:world-rebuild} Zones just outside their simplified outline keep their jobs
+  - Context: The denser centers run drops a pack cell that lies a few metres outside the shipped, simplified outline, so its jobs become 0 and the whole country group is refused. Taiwan was (Tainan); about 21 more zones would stop Pakistan, Myanmar, Turkey, Spain and others. Must land before the next part of the run.
+  - Goal: Every cell a pack already has counts as inside when jobs are redrawn, so no group is refused for an empty cell.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
