@@ -189,18 +189,19 @@ impl Network {
 
     /// The tracks besides its own that a Terminal end with the stop `stop` turns trains back on, nearest first: those in
     /// its list. Platforms that name no track can't be in a list, so there trains use the pair (`other_platform_slot`)
-    /// unless the player set the end.
+    /// unless the player set the end. So they do on a save from before the lists, whose ends get the pair for their list.
     pub(in crate::track) fn end_tracks(&self, at: &EndStand, stop: Option<&RunStop>, built_only: bool) -> Vec<(usize, TrackId)> {
         if !at.terminal {
             return vec![];
         }
         let recs = &self.edge_recs[at.edge as usize];
-        let pair = if self.by_track(at.station) || stop.is_some_and(|s| s.stand().fixed()) { None } else { other_platform_slot(self, at.station, at.edge, at.slot) };
+        let by_list = self.by_track(at.station) && !self.ends_old;
+        let pair = if by_list || stop.is_some_and(|s| s.stand().fixed()) { None } else { other_platform_slot(self, at.station, at.edge, at.slot) };
         let lists = |t: TrackId| stop.is_some_and(|s| self.arrive_place(at.station, at.side, t).is_some_and(|p| s.lights(p)));
         let mut tracks: Vec<(usize, TrackId)> = self
             .piece_tracks(at.edge)
             .filter_map(|t| Some((recs.slot_of(self.track(t).key)? as usize, t)))
-            .filter(|&(slot, t)| slot != at.slot && (pair == Some(slot) || self.by_track(at.station) && lists(t)))
+            .filter(|&(slot, t)| slot != at.slot && (pair == Some(slot) || by_list && lists(t)))
             .filter(|&(slot, _)| !(built_only && recs.recs()[slot].planned) && self.slot_has_platform(at.station, at.edge, slot, built_only))
             .collect();
         tracks.sort_unstable_by_key(|x| (x.0.abs_diff(at.slot), x.0));

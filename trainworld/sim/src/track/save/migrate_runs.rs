@@ -23,6 +23,7 @@ impl Network {
     /// and on a normal line each at a Terminal the player set no platform at, used its own and the one paired with it where
     /// trains had a way there. A line without a route has all of the station's until it runs again.
     pub(crate) fn light_old_ends(&mut self) {
+        self.ends_old = false;
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_kind[i] == LoopKind::Circle { continue; }
