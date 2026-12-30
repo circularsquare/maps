@@ -286,8 +286,9 @@ pub(super) fn effect_rows(rows: &[crate::track::world::LineImpact]) -> Vec<f64> 
 }
 
 impl TrackApi {
-    /// A single laid with a picked direction joins the track carrying it.
-    pub(super) fn way_conns(&self, ops: &[Op]) -> Vec<Op> {
+    /// A single laid with a picked direction joins the track carrying it, except at the nodes `picked`, where the player
+    /// picked the track it joins.
+    pub(super) fn way_conns(&self, ops: &[Op], picked: &[u32]) -> Vec<Op> {
         let net = &self.w.net;
         let mut moved_singles: Vec<(u32, u32, usize, u32, bool, bool)> = vec![];
         for op in ops {
@@ -300,6 +301,9 @@ impl TrackApi {
                 for w in 0..2usize {
                     if rec.end[w] != 0 && rec.join[w] != Join::Loose && net.join_applies(*id << 1 | w as u32) {
                         let node = net.end_node(*id, w as u32);
+                        if picked.contains(&node) {
+                            continue;
+                        }
                         let away = (rec.way == 1) == (w == 0);
                         moved_singles.push((node, *id, w, rec.end[w], away, rec.join[w] == Join::Link));
                     }
