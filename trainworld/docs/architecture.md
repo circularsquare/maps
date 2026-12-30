@@ -414,7 +414,9 @@ Web first, so it can be shared as a link.
   them with the current links, shared stops and buildings. The page patches
   two `GroupIndex` maps from `worldDiff`, with `complexChanges` naming affected members for labels and achievements.
   The demand snapshot keeps consecutive numbers.
-- A line's drawn runs are sampled again only where the
+- While a stop or waypoint edit still owes train work, trains keep their last posted paths and times together.
+  If the running lines change or the old tables lack a line, only the rows go ahead of the new services.
+  A line's drawn runs are sampled again only where the
   model says they lie anywhere new on the track (`take_moved_lines`: their entries, offsets or length
   moved, or an edge under either run was touched); a settle's new timing, or a rebuild onto the same track, keeps
   them, ways back included. Where a run (its own way back too) moved only in a stretch (`take_moved_spans`: the entries from the first unlike one to the

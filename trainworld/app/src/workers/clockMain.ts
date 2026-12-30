@@ -742,8 +742,13 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   // The change lists taken by begin must reach the row log and its readers before an edit can interrupt.
   const tablesAt = yield* resume(ROWS_PIECES.tables, tq3c);
   // Only a build in pieces can be interrupted by edits. Otherwise stateSteps can wait until after the preview.
-  const meta = asProfileMeta(a.profile_meta());
-  const tables = !rowsOnly && pieces ? tablesForRuns(a, lines, meta) : { samples: NO_SAMPLES, lineTable: NO_PHASES };
+  // Until the new services are ready, the trips on screen need their own times and paths together.
+  const kept = !rowsOnly && posted.net && a.owes_trains() ? posted.net : null;
+  const meta = kept?.meta ?? asProfileMeta(a.profile_meta());
+  const tables = kept ? {
+    samples: kept.samples, sampleSide: kept.sampleSide, lineTable: kept.lineTable,
+    sampleBend: kept.sampleBend, bends: kept.bends,
+  } : !rowsOnly && pieces ? tablesForRuns(a, lines, meta) : { samples: NO_SAMPLES, lineTable: NO_PHASES };
   const tq3d = performance.now(); cs.timing.sSamples = tq3d - tablesAt;
   const marksAt = yield* resume(ROWS_PIECES.marks, tq3d);
   // T-3542: per period, read once per slot serving periods
@@ -780,9 +785,10 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   const tq5 = performance.now(); cs.timing.sSums = tq5 - tq4a; cs.timing.sCosts = tq5 - tq4;
   const phasesAt = yield* resume(ROWS_PIECES.rest, tq5);
   // (a rows state carries none: the tables changed stay pending for the next full one)
-  const phases = rowsOnly ? NO_PHASES : stateRows.phases(a, meta);
-  cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
-  if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
+  const readPhases = !rowsOnly && !kept;
+  const phases = readPhases ? stateRows.phases(a, meta) : kept?.phases ?? NO_PHASES;
+  cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = readPhases ? stateRows.phaseReads : 0;
+  if (postCfg.patchMode === "check" && readPhases && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
   const since = posted.read !== undefined ? stateRows.log.since(posted.read, true) : null;
   const heldRailsRows = !since
     ? a.held_rails_rows(new Uint32Array(0), new Uint32Array(0))
@@ -823,7 +829,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
       ...rails,
       ...lineRailsNow,
       phases,
-      ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
+      ...(readPhases ? { tables: new Map(stateRows.phaseTablesLaid) } : {}),
       meta,
       ...tables,
     },
@@ -832,6 +838,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     ...(heldRailsRows?.length ? { heldPatch: parseHeldRails(heldRailsRows, id => stateRows.nodeRow(id)!) } : {}),
     anchor: anchorSpec(),
     rowsRead: stateRows.lastRead,
+    trainsKept: !!kept,
     upTo,
   };
   return { state, rowsBetween };
@@ -1010,6 +1017,10 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   // the per-edge arrays stay here (T-1029): the network carries what the main thread needs of them.
   // `r.phases` is the rows' own array (T-1540), never transferred: a copy goes where it is wanted.
   s.render = { phases: NO_PHASES, meta: NO_META, samples: NO_SAMPLES, lineTable: NO_PHASES };
+  if (s.trainsKept && (running !== runningLines || s.lines.some(l => l.ok && l.id >= metaLines(r.meta)))) {
+    postRows({ ...s, platforms: undefined }, t0);
+    return;
+  }
   if (service && running === runningLines && posted.net) {
     // A light state can change which lines share a colour in the diagram.
     if (diagramIn) diagramIn.lines = s.lines;
