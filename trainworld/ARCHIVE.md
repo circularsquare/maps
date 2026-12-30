@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains (2026-12-29): Typical save: longer trips +6.1% on weekdays, -12.1% on Saturday, -6.8% on Sunday, the average day the same to 0.001%. One test now expects the weekday's share (750 to 795.8 trips, 1.06104). The big save's figures are still to come. Close check (Neon): done.
+- T-8354 [P3] {L:cleanup} One way to place a bus stop by hand (2026-12-29): Paths nothing ran any more are removed, cables are fitted once, and a bus stop's hover and click share one path. Close check (Neon): done.
+- T-8353 [P2] {L:cleanup} Remove what today's planned track change left unused (2026-12-29): Paths nothing ran any more are removed, cables are fitted once, and a bus stop's hover and click share one path. Close check (Neon): done.
+- T-8251 [P2] {L:track-rework} A planned station stays put when its track is reshaped (2026-12-29): Dragging a corner of planned track leaves its stations where they are; one at the track's end no longer refuses the drag. Close check (Neon): done.
 - T-8387 [P2] {L:track-rework} Held check compares each line's trains an hour (2026-12-29): closed without code: Duplicate of T-8386, which the track lead filed a minute earlier.
 - T-8385 [P3] {L:small-fixes} Loading card goes away before the trips are done (2026-12-29): closed without code: As designed (T-2879, T-8327): the card goes after two crowding rounds so play can start, the bar shows the last round with its time left on hover. The four tags were one tag counted four times by the script. notes/T-8385-diagnosis.md.
 - T-8369 [P3] {L:cleanup} The hourly cleanup also removes finished joint trees (2026-12-29): closed without code: A tool that guesses which joint tree is finished had five ways to lose work (T-8369-check.md) for 0.25 GB a tree; the landing agent, who knows what it landed, removes its joint tree at the end of each round instead (docs/orchestrator/landing.md)
