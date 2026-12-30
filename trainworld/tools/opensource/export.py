@@ -49,7 +49,6 @@ EXCLUDE = [
     "checks/t3302-player-saves.mjs",   # it opens saves a player sent us
     "checks/agent-tree.mjs", "checks/dev-nowatch.mjs", "checks/snapbuild*.cmd", "checks/smoke8800.cmd",
     "checks/keep_hunks.py", "checks/token_usage.py", "checks/runner_fixes.py",
-    "checks/video-record.mjs",
     # generated or heavy and rebuilt locally
     "*/__pycache__/*", "*.pyc", "app/node_modules/", "app/dist/", "app/src/wasm/", "sim/target/",
     "wiki/.gitignore",

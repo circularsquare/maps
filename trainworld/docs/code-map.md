@@ -535,9 +535,8 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
 - `ops/nightly_backup.py`, `ops/pack_integrity.py`: nightly world data backup, and whether a registry and market rows fit a packs folder
-- `ops/save_health.py`, `ops/restore_game.py`, `ops/archive_bad_saves.py`, `ops/tree_guard.py`: save health/restore, worktree guard
+- `ops/save_health.py`, `ops/restore_game.py`, `ops/tree_guard.py`: save health/restore, worktree guard
 - `aws/bench.py`, `aws/guard.py`: AWS timing runs (Anita's account), hook guard
-- `aws/awslib.py` refuses the retired spot-build flow.
 - `country/` holds backup and restore tools, run helpers and per-country census and airport builders.
 
 ## pipeline/: city packs
