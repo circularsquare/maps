@@ -413,7 +413,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8421 [P3] {L:map-look} {waits:cleared, in the next app round} A bus on a tram street shows in the schematic
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
-- T-8422 [P3] {L:track-rework} {waits:its plan is being written} A waypoint's place is priced by the stops' own search
+- T-8422 [P3] {L:track-rework} {waits:plan in its check} A waypoint's place is priced by the stops' own search
   - Context: Merge 2 in notes/T-6334-merges.md: price_vias and price_slots do one job twice; about 150 lines out, 40 in, and track rule R53 goes (goal Track 8). Players see nothing but how ties fall. Risk is speed: edit-work typical and big.
   - Goal: One search prices stops and waypoints, R53 is gone, and no edit does more work
 
@@ -439,6 +439,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-8423 [P4] {L:cleanup} Scripts nobody can run any more are deleted
+  - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
+  - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
+- T-8424 [P4] {L:cleanup} Two unused app features are deleted
+  - Context: Neon's search of 12-30: timetable layouts B and C (never switched on since layout A was picked, T-4276) and the old sign out and remove games flow (its button went with T-1851). About 150 lines, no callers.
+  - Goal: Both are gone and the timetable and signing out work as before
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -668,7 +674,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8291 [P4] {L:demand-ideas} {waits:built; memory and riders on the Japan save to be measured, and a review} Superholiday rush on networks past 8,000 stations
+- T-8291 [P4] {L:demand-ideas} {waits:measured and cleared; goes in with a sim round} Superholiday rush on networks past 8,000 stations
   - Context: Was T-1503, closed 12-24 as very large networks only and unreported. Past 8,192 stations, holiday rush days don't lean the longer trips. The old table is gone, so lifting the limit only costs time.
   - Goal: Holiday rush days behave the same however big the network is
   - Other: notes/T-264.md
