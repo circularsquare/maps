@@ -4,7 +4,8 @@
 // included); it returns 409 while a play.mjs game is open on this port unless the request carries
 // that game's x-play-token (sent by play.mjs reload after closing the page), so a live page cannot mix
 // old modules with newer lazy imports or workers. Changes read only at server startup (vite.config.ts,
-// e.g. adding a sim/save-levels/*.level file, or tsconfig.json) still need a restart.
+// e.g. adding a sim/save-levels/*.level file, tsconfig.json, registry.json or market-rows.json) still need a restart.
+// City packs come from a matching freeze or an idle matching main copy. TW_PACKS overrides that choice.
 // Browsers opened without play.mjs are not tracked in tw-play; do not call /__fresh while one is open.
 //   node trainworld/checks/dev-nowatch.mjs <port>      (pick a port 6100-6199 nobody else uses)
 // TW_APP_DIR serves a copy of app/ instead (the world run's gate freezes one, T-2298); the copy needs node_modules,
@@ -16,16 +17,18 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PLAY_DIR, playStates } from './lib/play-state.mjs';
+import { packsForTree } from './lib/packs-for-tree.mjs';
 
 const ME = fileURLToPath(import.meta.url);
 const TREE = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
-export async function restartHosted(server, port, token, states = playStates(PLAY_DIR)) {
+export async function restartHosted(server, port, token, states = playStates(PLAY_DIR), selectPacks) {
   const game = states.game(port);
   if (port === 8800 || !token || game?.token !== token || game.tree !== TREE) {
     throw new Error('only this tree’s hosted game can restart Vite');
   }
   const before = server.httpServer;
+  selectPacks?.();
   await server.restart();
   // Vite can log a configuration error and return with the old server still running.
   if (server.httpServer === before || !server.httpServer?.listening) throw new Error('Vite restart failed, see vite.log');
@@ -57,6 +60,10 @@ if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === ME.toLowerCase
   const root = (process.env.TW_APP_DIR ?? fileURLToPath(new URL('../app', import.meta.url))).replace(/\\/g, '/');
   const port = Number(process.argv[2] ?? process.env.PORT);
   if (!port) { console.error('usage: node checks/dev-nowatch.mjs <port>'); process.exit(2); }
+  // A hosted restart must not mistake the last automatic choice for a manual override.
+  const overrides = { TW_PACKS: process.env.TW_PACKS, TW_APP_DIR: process.env.TW_APP_DIR };
+  const selectPacks = () => { process.env.TW_PACKS = packsForTree(root, overrides); };
+  if (port !== 8800) selectPacks();
   const require = createRequire(root + '/package.json');
   const { createServer } = await import(pathToFileURL(require.resolve('vite')).href);
   // T-5133: app/node_modules is a junction shared across worktrees, so Vite's default node_modules/.vite cache
@@ -69,7 +76,7 @@ if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === ME.toLowerCase
       res.setHeader('content-type', 'application/json');
       try {
         if (req.method !== 'POST') throw new Error('expected POST');
-        await restartHosted(server, port, req.headers['x-play-token']);
+        await restartHosted(server, port, req.headers['x-play-token'], undefined, selectPacks);
         res.end(JSON.stringify({ ok: true }));
       } catch (e) {
         res.statusCode = 500;
