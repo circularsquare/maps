@@ -203,7 +203,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings (taking, 2026-12-29, agent t8224)
+- T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings
   - Context: Arrival sounds are done (T-8330). Left, by Anita's rule of 12-29: click when the world changes, pop for trains and how things run, tick for settings, fares and selecting, and the track click 4 semitones lower for deleting. notes/T-8224-plan.md, where 'From the plan check' wins.
   - Goal: Most controls answer with a sound, by one rule a player can hear
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -236,7 +236,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode
+- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418b)
   - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -373,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Real networks' line ends run on by all that's missing
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (taking, 2026-12-29, agent t8215b)
+- T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from
   - Context: Anita said yes to the whole country as one start (12-29). Landing A, the build, is on master. Left: landing B, Taiwan in the new game window (notes/T-8215-plan.md, 'Settled after the check' wins), then landing C, world data builds, judges and ships it. Japan later.
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
@@ -438,7 +438,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
-- T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train (taking, 2026-12-29, agent t8351)
+- T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
   - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
   - Goal: While dragging, the hint says when the new time needs another train
 - T-8352 [P3] {L:small-fixes} {waits:T-7911's last part on master: both change what Stop editing does. Anita said yes 12-29 (a-2026-12-29-62)} Undo survives a crossover built after stop editing
@@ -513,6 +513,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8389 [P3] {L:track-rework} Exact stops says at once why a line stops running
   - Context: On master, by reading (notes/T-8217-review-L.md section 6): in Exact, a stop on a single track branch trains reach from one side both ways is stored without a route, and a later waypoint click is refused with 'This line already stops at this platform.' Confirm with one run first.
   - Goal: The stop edit itself says the platform would be used twice; a waypoint click never gets that message
+- T-8390 [P2] {L:edit-speed} {waits:its plan check} Placing a planned station doesn't recount the network's money
+  - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
+  - Goal: A planned station no line uses costs the page no more than a piece of track
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
