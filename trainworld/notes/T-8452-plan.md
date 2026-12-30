@@ -1,5 +1,7 @@
 # T-8452 plan: a full Rust run elsewhere counts once the save tests have passed here
 
+**Call made mid-build, 12-30 13:17 (orchestrator, to t8452):** New plan: C:/Users/anita/projects/maps/trainworld/notes/T-8452-plan.md, checked twice (T-8452-check.md). Your finding made it: a full run elsewhere (GitHub or cloud) counts only once the ten save tests passed here on the same sim/. Do steps 0 to 6. Reuse what fits of your old code (your work is in the tree as a WIP commit on today's master, which now has the Warsaw test's fix); what doesn't fit goes. The computer is full: write everything first, one Rust compile at the end with --min 2. No full suite. Report how long the save tests take with a warm build folder.
+
 Replaces the first plan of 12-30 (git has it; its code in tree t8452 goes, except what the steps below reuse).
 
 **Now.** Ten Rust tests need a player's save from `artifacts/trainworld/saves`, which is not in git. Where the folder is missing,
