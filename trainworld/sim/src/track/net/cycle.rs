@@ -1148,16 +1148,6 @@ impl<'a> Pass<'a> {
             if best_at[&st] != i {
                 continue;
             }
-            // A run that stands `Over` may go on wherever a `Crossed` one may, and an `Own` one wherever an `Owes` one may; but a
-            // trip that set out as one of those two closes only as itself.
-            let freer = match st.way {
-                Way::Crossed => Some(Way::Over),
-                Way::Owes => Some(Way::Own),
-                _ => None,
-            };
-            if freer.filter(|_| starts[st.start].1 != st.way).and_then(|way| best_at.get(&State { way, ..st })).is_some_and(|&j| (labels[j].past, labels[j].cost, labels[j].lays) <= (labels[i].past, labels[i].cost, labels[i].lays)) {
-                continue;
-            }
             if best.as_ref().is_some_and(|&((bpast, price, ..), ..)| (hpast, f) > (bpast, price)) {
                 break;
             }
