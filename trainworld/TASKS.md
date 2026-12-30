@@ -516,6 +516,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
+- T-8398 [P3] {L:edit-speed} Hovering a new piece no longer walks the whole network
+  - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
+  - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
