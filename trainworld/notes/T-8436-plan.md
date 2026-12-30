@@ -1,5 +1,7 @@
 # T-8436 plan: one start and one finish for the three agent runners
 
+**Call made mid-build, 12-30 08:46 (orchestrator, to t8436):** Opus reviewed it (C:/Users/anita/projects/maps/trainworld/notes/T-8436-review.md): the code is right, one gap in the tests. In the three new tests assert exactly one release_cores call with the tree's name, that pid is os.getpid(), and the saved values of account and effort, not only their names. Also a resume of a run that ended with an unanswered question, if it is a few lines. And drop the leftover 'import win_pin as win_pin' in claude_agent.py by patching gemini_agent.win_pin. Then report done.
+
 `gemini_agent.py`, `claude_agent.py` and `codex_agent.py` (trainworld/tools) each carry their own copy of how a run opens and how it closes. Since 10-20, 15 commits touched the codex runner, and 11 of those touched all three files.
 
 **Rule.** A run is opened and closed by one pair of functions in gemini_agent.py, where the shared helpers already are. A runner file holds only what its own program needs.
