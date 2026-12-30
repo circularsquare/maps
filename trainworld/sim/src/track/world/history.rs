@@ -1039,7 +1039,7 @@ impl TrackWorld {
                 got_eras.resize(self.svc.lines.len(), vec![]);
                 got_shifts.resize(self.svc.lines.len(), vec![]);
                 let mut got_waited = std::mem::replace(&mut self.svc.waited, orig_waited.clone());
-                got_waited.resize(self.svc.lines.len(), false);
+                got_waited.resize(self.svc.lines.len(), None);
                 self.svc.eras = orig_eras.clone();
                 self.svc.shifts = orig_shifts.clone();
                 self.svc.note_changes(&self.net, full, t);

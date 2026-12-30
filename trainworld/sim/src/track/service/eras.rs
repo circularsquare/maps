@@ -259,6 +259,7 @@ impl Service {
     /// Push an era for line `l` when its pattern, trip lengths, or moves changed; returns whether it changed.
     /// T-8373: none for one that had trains and stopped only to wait for its own unbuilt crossovers (`waited`): with no
     /// era its pattern runs the whole day, as in an opened save, so its trains are out at once, partway along it too.
+    /// One opened a moment before gets that opening's era back, so only the trains that left since are out.
     #[allow(clippy::too_many_arguments)]
     fn note_line_era(
         &mut self,
@@ -271,16 +272,20 @@ impl Service {
         flight: &[InFlight],
     ) -> bool {
         let Some(after) = self.lattice(net, l) else {
-            self.eras[l].clear();
+            let eras = std::mem::take(&mut self.eras[l]);
             self.shifts[l].clear();
-            self.waited[l] = (self.waited[l] || was_lat.is_some_and(Lattice::has_trains)) && {
-                let now = net.edit_from(l as u32);
-                now.running && !now.own.is_empty()
-            };
+            if let Some(was) = was_lat {
+                let opened = eras.iter().rfind(|e| e.drawn.is_empty() || !e.lat.has_trains()).map_or(f64::NEG_INFINITY, |e| e.until);
+                self.waited[l] = was.has_trains().then_some(opened);
+            }
+            let from = net.edit_from(l as u32);
+            if !from.running || from.own.is_empty() {
+                self.waited[l] = None;
+            }
             return false;
         };
-        if std::mem::take(&mut self.waited[l]) && was_lat.is_none() {
-            self.eras[l].clear();
+        if let Some(until) = self.waited[l].take().filter(|_| was_lat.is_none()) {
+            self.eras[l] = if until.is_finite() { vec![Era { until, lat: Lattice::NONE, moves: Moves::default(), drawn: vec![], vars: vec![] }] } else { vec![] };
             self.shifts[l].clear();
             return true;
         }
@@ -319,7 +324,7 @@ impl Service {
         let mut moved = before.noted.map(|n| self.touched_since(n));
         self.eras.resize(self.lines.len(), vec![]);
         self.shifts.resize(self.lines.len(), vec![]);
-        self.waited.resize(self.lines.len(), false);
+        self.waited.resize(self.lines.len(), None);
         for (l, lat, moves, lens) in &before.lines {
             if *l < self.lines.len() {
                 let c = self.note_line_era(net, now, *l, lat.as_ref(), Some(moves), Some(lens), &before.flight);
