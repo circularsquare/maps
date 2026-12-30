@@ -1,0 +1,33 @@
+VERDICT: simplest
+
+1. **Simplicity & rule**
+   - `depDirection` ([StationTimetable.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/StationTimetable.tsx#L163-L170)) already owns direction naming; dropping `k` in `Board` and adding `passStop` / `callDirection` for repeated passes reuses `loopDirStop` and `loopViaStop` ([turnedLine.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/turnedLine.ts#L184-L213)) without keeping a second model.
+   - rule: In a line's schedule window, each direction keeps one name at every station ("to" the last stop on a plain line, "via" one fixed stop on a loop), and when one direction calls twice at a station, each stop time box adds where that pass goes next; exceptions:
+     - **second pass in one direction** (stem of an end loop): stop time boxes append ` · via <next>` when it differs from the direction name — **keep** (without it, two boxes for the same run at a stem station would carry identical labels).
+     - **station timetable window** ([StationTimetable.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/StationTimetable.tsx#L306-L307), [L368](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/StationTimetable.tsx#L368)): keeps per-departure next-stop naming (`k` passed) — **keep** (without it, a mixed-line station board with no line timetable beside it would misdirect riders).
+   - **Misreading risk where next stop differs (special focus)**:
+     - On a full loop `A B C D A`, run 0 (`A→B→C→D→A`) is `via B` and run 1 (`A→D→C→B→A`) is `via D`. At **`C`** (not in the plan's table), the `via B` column holds trains leaving C for **D** (away from B), while `via D` holds trains leaving C directly for **B**. Inside the schedule window the timetable right beside it lists `A→B→C→D→A` under the `via B` tab, and the current master behaviour is already contradictory (departures at C swap `via D` / `via B` against the tabs and train counts), so one name is better—but a player reading the departures board at C alone can still read `via B` as "next stop B".
+     - On an end loop's stem (`B`), `via D · via A` uses `via` twice even though `A` is the stem terminus; the plan puts that joined form on the string review list.
+
+2. edit time ok
+   - Pure UI rendering in `turnedLine.ts`, `StationTimetable.tsx`, `SchedulePanel.tsx`, and `BusInspector.tsx`; no edit path, sim loop, or whole-world scan is touched.
+
+3. derived state: none
+   - Direction strings are computed on render from existing `l.stops`, `st`, `run`, and `row` via `depDirection` / `callDirection`. `BusInspector.tsx` ([BusInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/BusInspector.tsx#L475-L477)) stops re-deriving loop `dirLabels` by hand and calls `depDirection`. (`LineInspector.tsx` [L725-L730](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/LineInspector.tsx#L725-L730) already uses `loopDirStop` directly and is left untouched for T-8473.)
+
+4. visible: as asked
+   - Matches [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L686-L688) (one name per direction across tabs, train counts, departures columns, wait line, and stop time boxes); the `BusInspector.tsx` loop `dirLabels` change fixes the same stem-end-loop bug on split-stop dot hovers, and the joined `via D · via A` form is flagged for string review.
+
+5. limits: ok
+   - No fixed speed/memory thresholds, no removed penalties, refusals, or test limits, and no track-rule changes.
+
+6. gaps: one edge-case fix needed in step 1
+   - **Every place in the schedule window that names a direction**: verified all components in `SchedulePanel` (`kind === "line"`): `TrainTable` tabs ([TrainTable.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/TrainTable.tsx#L805)), `ExactControls` counts ([SchedulePanel.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/SchedulePanel.tsx#L339)), `Board` column headings and wait line ([SchedulePanel.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/SchedulePanel.tsx#L133-L144)), and `StopTimes` ([SchedulePanel.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/SchedulePanel.tsx#L288-L290)). `TrainTable.tsx` [L862](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/TrainTable.tsx#L862) (`goesOn`) is false on loops ([L807](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/TrainTable.tsx#L807)); `MareyChart.tsx`, `TrainMove.tsx`, and `schedule.tsx` do not name directions. All callers of `depDirection`, `loopDirStop`, and `loopViaStop` are accounted for.
+   - **Fix — `passStop` empty-string guard**: on a non-closed line that visits a station twice (e.g. `A B C B`), `loopViaStop` ([turnedLine.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/turnedLine.ts#L191)) returns `""` at the last row (`k === stops.length - 1`), which `stopLabel(w, "")` ([stops.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/stops.ts#L149)) turns into `"Station"` (yielding `"to B · via Station"`). Make `passStop` return `loopViaStop(...) || null` (and/or guard `callDirection` on non-empty station id).
+   - **Master claims, commands, docs, tests, budget**: all cited files and lines match master ([context.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/context.json#L2327), [ui-windows.md](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-windows.md#L658), [ui-inspectors.md](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-inspectors.md#L523-L525)); both commands (`npm run test:ts --prefix trainworld/app src/game/turnedLine.test.ts` and `npm run check --prefix trainworld/app`) are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L210) and [L850](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L850); `turnedLine.test.ts` already cites `docs/ui-inspectors.md "Stops"` at [L1](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/turnedLine.test.ts#L1); `t7112-berlin-day-55.save` is in [test-scenes.md](file:///C:/Users/anita/projects/maps/trainworld/docs/test-scenes.md#L76) and fits the `ui` budget ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L118)). Note that in [SchedulePanel.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/SchedulePanel.tsx#L142-L143), dropping `k` also removes the `k !== undefined` guard in `waitRows`.
+
+## Goals
+- No goal id in T-8471's head tag.
+- goals: none further away
+
+CHECK: PASS WITH FIXES
