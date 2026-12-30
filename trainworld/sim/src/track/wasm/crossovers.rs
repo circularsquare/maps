@@ -5,6 +5,7 @@
 //! Where one fits is asked of the network (`net/xo_room.rs`), by the route search and the placer alike.
 //! Which crossovers a line needs is one rule, its cheapest cycle (`turns.rs`, T-5415).
 
+use super::edits::EditHistory;
 use super::*;
 use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, PathEntry, View, DAY_UNKNOWN};
@@ -1121,7 +1122,7 @@ impl TrackApi {
             for inv in sketched.into_iter().rev() {
                 self.w.unsketch(inv);
             }
-            if !clean_ops.is_empty() && self.commit(Op::Batch(clean_ops), EditMode::free(false)) == 0 {
+            if !clean_ops.is_empty() && self.commit(Op::Batch(clean_ops), EditMode { history: EditHistory::Off { with_edit: true }, ..EditMode::free(false) }) == 0 {
                 cleaned = stale.len();
             }
         }
@@ -1151,17 +1152,14 @@ impl TrackApi {
         let ops: Vec<Op> = to_build
             .iter()
             .filter_map(|&xo| {
-                let mut d = self.w.net.edge_data(xo)?;
-                d.built = true;
-                d.tracks = d.tracks.all_built();
-                Some(Op::Edge { id: xo, data: Some(d) })
+                Some(Op::Edge { id: xo, data: Some(self.w.net.edge_data(xo)?.all_built()) })
             })
             .collect();
         if ops.is_empty() {
             return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64, cleaned as f64];
         }
         let op = if ops.len() == 1 { ops[0].clone() } else { Op::Batch(ops) };
-        if self.commit(op, EditMode::charged()) != 0 {
+        if self.commit(op, EditMode { history: EditHistory::Built, ..EditMode::charged() }) != 0 {
             // a refused commit changes nothing, so the crossovers stay blueprint: unpaid only where money was the reason
             return match self.money_short {
                 Some((need, _)) => vec![0.0, 0.0, to_build.len() as f64, need, stay_bp as f64, cleaned as f64],

@@ -1701,6 +1701,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     t6973_scissors_past_a_fan_turn_on_both_platforms();
     seven_platforms_off_a_double_share_an_x();
     two_lines_share_a_crossover_on_a_double();
+    a_shared_crossover_goes_with_the_line_that_needed_it();
     a_free_pair_gets_its_way_out(true);
     a_free_pair_gets_its_way_out(false);
 }
@@ -1760,6 +1761,36 @@ fn two_lines_share_a_crossover_on_a_double() {
     assert_eq!(at_e(&a), [first[0]; 2], "across the first one");
     let turn = &a.w.svc.lines[blue as usize].ends[0];
     assert_eq!((turn.places(), turn.why, end(&a, red).keys()), (8, None, reds));
+}
+
+/// T-8352, docs/track-and-service.md "Blueprint, trains and running costs": a crossover two lines use belongs to the edit that laid
+/// it, though it was built as the second line's Edit stops closed: the undo of the second line leaves it built and paid, the undo of the first pays it back.
+fn a_shared_crossover_goes_with_the_line_that_needed_it() {
+    let (mut a, [es, w, _]) = double_into(8);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (start, cash) = (a.save(), a.cash());
+    let lines = ["Red", "Blue"].map(|name| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
+        l
+    });
+    let planned: Vec<u32> = singles(&a).into_iter().filter(|&x| a.is_blueprint_turnback(x)).collect();
+    assert!(planned.iter().any(|x| lines.iter().all(|&l| a.line_crossovers(l).contains(x))), "one is shared: {planned:?}");
+    let fin = a.finalize_line_crossovers(lines[1]);
+    assert!(fin[0] > 0.0 && fin[1] > 0.0, "{fin:?}");
+    let all = (a.save(), a.cash());
+    let built = |a: &TrackApi| singles(a).into_iter().filter(|&x| a.w.net.edge_built[x as usize]).collect::<Vec<_>>();
+    let stand = built(&a);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!((built(&a), a.line_broken(lines[0])), (stand, false));
+    assert!((a.cash() - all.1).abs() < 1e-6, "still paid");
+    // the trains stay bought
+    let states = [(start, all.1 + fin[1]), (a.save(), a.cash()), all];
+    assert!(states[0].1 <= cash);
+    for (step, i) in [(false, 0), (true, 1), (true, 2), (false, 1), (false, 0)] {
+        assert_eq!(if step { a.redo() } else { a.undo() }, 0, "{}", a.issues());
+        assert!((a.cash() - states[i].1).abs() < 1e-6 && a.save() == states[i].0, "state {i}");
+    }
 }
 
 /// T-7911: a fan whose only crossovers stand beside the first line's platforms, on the middle tracks. Trains get into the

@@ -25,7 +25,7 @@ impl Owed {
     }
 }
 
-fn construction_charge(rise: f64) -> f64 {
+pub(super) fn construction_charge(rise: f64) -> f64 {
     if rise > EditResult::CHARGE_EPSILON { rise } else { 0.0 }
 }
 
@@ -52,7 +52,7 @@ pub(crate) trait CostReader {
     fn rollback(&mut self, dirty: &Dirty);
 }
 
-enum Pricing<'a> {
+pub(super) enum Pricing<'a> {
     None,
     Whole(Option<&'a mut net::ConstructionBill>, Option<&'a mut dyn CostReader>),
     Reader(&'a mut dyn CostReader),
@@ -68,6 +68,8 @@ pub enum HistoryMode {
     /// Off-history follow-up: never clears redo, charges only the increase in `extra`,
     /// and with `with_edit` attaches to the preceding edit when history is non-empty.
     Off { with_edit: bool },
+    /// Crossovers built for the preceding edit, paid in full: taken back with it (`build_again`).
+    Built,
     /// `Recorded`, for the newest entry's own inverse (`click_undone`): the rates that entry moved come back too.
     PutBack,
 }
@@ -112,6 +114,7 @@ impl TrackWorld {
         self.redo.clear();
     }
     /// T-1073: whether the edit an undo (or redo) would apply changes only train counts or headways.
+    /// Not where the step also takes back or makes again a track edit off the history (a crossover cleaned up, T-8352).
     pub fn step_is_service(&self, redo: bool) -> bool {
         fn only_counts(op: &Op) -> bool {
             match op {
@@ -120,11 +123,13 @@ impl TrackWorld {
                 _ => false,
             }
         }
+        let track = |a: &Again| matches!(a, Again::Edit(op) if !only_counts(op));
         if redo {
-            self.redo.last().is_some_and(|s| only_counts(&s.0 .0))
+            self.redo.last().is_some_and(|(step, base, after)| only_counts(&step.0) && !after.iter().chain(self.undo[*base..].iter().filter_map(|b| b.again.as_ref())).any(track))
         } else {
             // past the steps an undo drops (`drop_done_steps`)
-            self.undo.iter().rev().filter(|b| b.again.is_none()).find(|b| !pairs_as_set(&self.net, &b.step.0)).is_some_and(|b| only_counts(&b.step.0))
+            let step = self.undo.iter().rposition(|b| b.again.is_none() && !pairs_as_set(&self.net, &b.step.0));
+            step.is_some_and(|i| only_counts(&self.undo[i].step.0) && !self.undo[i..].iter().filter_map(|b| b.again.as_ref()).any(track))
         }
     }
 
@@ -164,7 +169,7 @@ impl TrackWorld {
         let _ce = crate::track::scans::scope("commit_edit");
         #[cfg(test)]
         assert!(self.sketches.is_empty());
-        let again = matches!(mode, HistoryMode::Off { with_edit: true }).then(|| op.clone());
+        let again = self.again_of(&op, mode, 0.0);
         self.settle_owed_here();
         let phases = self.phases();
         self.counts_lowered = false;
@@ -203,8 +208,9 @@ impl TrackWorld {
                 self.undo.clear();
                 self.redo.clear();
             }
-            HistoryMode::Off { with_edit } => {
-                if with_edit && (!self.undo.is_empty() || !self.redo.is_empty()) {
+            HistoryMode::Off { .. } | HistoryMode::Built => {
+                let again = again.map(|a| if let Again::Build(xos, _) = a { Again::Build(xos, r.charge) } else { a });
+                if again.is_some() && (!self.undo.is_empty() || !self.redo.is_empty()) {
                     self.undo.push(Back { step: inv, again });
                 }
             }
@@ -218,18 +224,19 @@ impl TrackWorld {
         self.settle_owed_here();
         let phases = self.phases();
         Some(match self.step(redo)? {
-            Ok(mut r) => {
+            Ok(r) => {
                 // what an undo or redo restores was paid for or removed before: only the trains
-                // it needs are charged, never the track (a removed built stretch comes back free)
-                let need = extra(self);
+                // it needs are charged, never the track (a removed built stretch comes back free),
+                // but for the crossovers built with the edit, paid and paid back with it
+                let trains = extra(self);
+                let need = trains + r.charge;
                 if need > 1e-9 && need > cash + 1e-6 {
                     // the step the other way takes it back as exactly
                     let _ = self.step(!redo);
                     self.set_phases(phases);
                     Err(ChargeError::Money { need, have: cash })
                 } else {
-                    r.charge = 0.0;
-                    Ok((r, need))
+                    Ok((r, trains))
                 }
             }
             Err(e) => Err(ChargeError::Issues(e)),
@@ -250,13 +257,14 @@ impl TrackWorld {
         }
         let base = if redo { self.redo.last()?.1 } else { self.undo.iter().rposition(|b| b.again.is_none())? + 1 };
         let mut all: Option<EditResult> = None;
-        let mut again = vec![];
+        let (mut again, mut paid) = (vec![], 0.0);
         while self.undo.len() > base {
             let Some(b) = self.undo.pop() else { break };
             let Some(op) = b.again.clone() else { self.undo.push(b); break };
             match self.restore(b.step.clone()) {
                 Ok((r, _)) => {
                     merge_results(&mut all, r);
+                    paid -= op.paid();
                     again.push(op);
                 }
                 Err(e) => {
@@ -273,26 +281,31 @@ impl TrackWorld {
                 merge_results(&mut all, r);
                 if redo {
                     self.undo.push(Back { step: inv, again: None });
-                    self.make_again(&mut all, after);
+                    let built = again.into_iter().filter(|a| matches!(a, Again::Build(..)));
+                    paid += self.make_again(&mut all, after.into_iter().chain(built).collect());
                 } else {
                     if step.1.unknown && step.1.run != 0 {
                         self.note_run_undo(step.1.run, &inv.1.lines);
                     }
                     let set = op_lines(&step.0);
-                    let keep = again.iter().filter_map(|op| {
+                    let keep = again.iter().filter_map(|a| {
+                        let Again::Edit(op) = a else { return Some(a.clone()) };
                         let set = set.as_ref()?;
                         let untouched = |lines: &[u32]| lines.iter().all(|l| !set.contains(l));
                         // A load round can span unrelated lines. Keep non-service edits indivisible.
                         let lines = op_lines(op)?;
-                        if untouched(&lines) { return Some(op.clone()); }
+                        if untouched(&lines) { return Some(a.clone()); }
                         let Op::Batch(batch) = op else { return None };
                         let rest: Vec<_> = batch.iter().filter(|o| op_lines(o).is_some_and(|l| untouched(&l))).cloned().collect();
-                        (!rest.is_empty()).then_some(Op::Batch(rest))
+                        (!rest.is_empty()).then_some(Again::Edit(Op::Batch(rest)))
                     }).collect();
                     self.redo.push((inv, self.undo.len(), again));
-                    self.make_again(&mut all, keep);
+                    paid += self.make_again(&mut all, keep);
                 }
-                Some(Ok(all.expect("a step's result")))
+                let mut r = all.expect("a step's result");
+                // the same crossovers built again: the sums of one price can differ in the last digit
+                r.charge = if paid.abs() <= EditResult::CHARGE_EPSILON { 0.0 } else { paid };
+                Some(Ok(r))
             }
             Err(e) => {
                 if redo { self.redo.push((step, base, after)) } else { self.undo.push(Back { step, again: None }) }
@@ -316,21 +329,6 @@ impl TrackWorld {
                 if r.1 > i {
                     r.1 -= 1;
                 }
-            }
-        }
-    }
-
-    /// Edits off the history made again in order, each kept on the undo stack.
-    fn make_again(&mut self, all: &mut Option<EditResult>, again: Vec<Op>) {
-        for mut op in again {
-            // T-3655: a count edit's rates as they stand here, not as on the state it was first made
-            // on, or a line would start from the other state's rate
-            let net = &self.net;
-            let fresh = |o: &mut Op| if let Op::TrainCounts { id, tph, .. } = o { if net.line_ok(*id) { *tph = net.rows_of(net.line_tph[*id as usize]); } };
-            match &mut op { Op::Batch(v) => v.iter_mut().for_each(fresh), o => fresh(o) }
-            if let Ok((r, inv)) = self.commit_recorded(op.clone(), None, Apply::Edit, Pricing::None) {
-                merge_results(all, r);
-                self.undo.push(Back { step: inv, again: Some(op) });
             }
         }
     }
@@ -747,7 +745,7 @@ impl TrackWorld {
 
     /// `commit_with` with services, and what it moved (`Rates`) for its inverse to put back;
     /// `back`: what this commit itself puts back (an undo, redo, rollback or `PutBack`).
-    fn commit_recorded(&mut self, op: Op, back: Option<&Rates>, how: Apply, pricing: Pricing<'_>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
+    pub(super) fn commit_recorded(&mut self, op: Op, back: Option<&Rates>, how: Apply, pricing: Pricing<'_>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
         self.settle_owed_here();
         let before = self.line_rates_all();
         let solved = self.net.rest_solved;

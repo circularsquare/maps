@@ -74,6 +74,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `ways.rs`: inferred single-track ways and side flips
 - `world.rs`: `TrackWorld`, edit ops, undo/redo, dirty tracking
 - `world/ops.rs`, `world/history.rs`: applying edit ops, committing them with their charge and undo history
+- `world/again.rs`: what an undo or redo makes again after its step, and the crossovers built and paid back with an edit
 - `world/settle.rs`, `world/reroute.rs`, `world/impact.rs`: settling lines after an edit, rerouting them, and which lines it affects
 - `world/join.rs`, `world/put_back.rs`: joining pieces across plain joints, and taking back a click by its inverse
 - `world/remap.rs`: `TrackRemap` and `JoinPart` carrying paths, platforms, waypoints and run stops across splits, joins and anchor cuts

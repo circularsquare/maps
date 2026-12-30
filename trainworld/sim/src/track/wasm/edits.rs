@@ -18,6 +18,8 @@ pub(crate) enum EditHistory {
     Final,
     /// Off-history follow-up: ignores `self.join` and restores `self.fleet` when no trains were bought.
     Off { with_edit: bool },
+    /// Crossovers built for the edit before, paid in full; an undo of it takes them back with their price.
+    Built,
     /// The newest edit's own inverse, undoable as an edit of its own (`TrackApi::row_back`).
     PutBack,
 }
@@ -128,6 +130,7 @@ impl TrackApi {
             EditHistory::Recorded => HistoryMode::Recorded,
             EditHistory::Final => HistoryMode::Final,
             EditHistory::Off { with_edit } => HistoryMode::Off { with_edit },
+            EditHistory::Built => HistoryMode::Built,
             EditHistory::PutBack => HistoryMode::PutBack,
         };
         let mut reader = kept::PriceReader::new(&mut self.kept, &mut self.touched);

@@ -2847,7 +2847,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   schedules and removing constructed track or stations (T-1649: the undo puts back what was
   removed, free, charging only trains it needs). Any edit that charges for something built is final
   (`EditMode::charged`), as is removing a constructed bus route (no track to put back): they clear the undo
-  history, so undo never builds anything for free.
+  history, so undo never builds anything for free. The exception is a crossover the game built for an edit, as Edit stops
+  closed (T-8352, `EditHistory::Built`, `world/again.rs`): undoing the edit that needed it takes it back and gives its price
+  back, and redo builds and pays for it again, refused if the cash is short. One an earlier edit needs stays built. Trains stay bought.
 - **Trains** (T-028): a 20 m car costs US$2.5M, a high-speed car US$3.75M (T-817), a tram car US$2M, a monorail
   car US$3M, a rubber-tired metro car US$2.5M, a maglev car US$10M. The network owns cars of
   each kind apart, and spares of one kind never serve another: a line switched to high-speed
