@@ -407,10 +407,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8420 [P3] {L:track-rework} {after:T-8419} Crossovers an earlier click left over come off again
   - Context: From T-8379's count, scenes 16, 17 and 19: with six platforms clicked one at a time, the first unbuilt crossover stays though the later two serve all six. lay_used looks only at the crossovers of the same click. Track lead plans it from T-8419's count
   - Goal: Platforms clicked one at a time get no more unbuilt crossovers than they need
-- T-8418 [P2] {L:edit-speed} Making long lines' track one way doesn't freeze the hover
-  - Context: On player-big, pointing at the middle piece of the longest or busiest line with the one way tool runs a search of 1.1 million states, 27 G of work, about 5 to 6 s. Seen while counting T-8413 (notes/T-8413.md).
-  - Goal: That hover costs no more than others on the same line
-- T-8421 [P3] {L:map-look} {waits:t8421 traces why the trams have no legs} A bus on a tram street shows in the schematic (taking, 2026-12-30, agent t8421)
+- T-8418 [P2] {L:edit-speed} {waits:Anita's yes to the one hour limit (morning 12-30), then T-8370 first} Making a long line's track one way takes seconds
+  - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
+  - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
+- T-8421 [P3] {L:map-look} {waits:built, in review} A bus on a tram street shows in the schematic
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
 
