@@ -14,7 +14,7 @@ import { HSR_WHITE_SHARE, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "../map/stroke
 /** a stroke is this share of a pitch wide; the rest is the gap between neighbours */
 export const STROKE_SHARE = 5 / 6.4;
 /** a corner's radius is this many stroke widths, plus the bundle's half width and the offset */
-const RADIUS_W = 6;
+export const RADIUS_W = 6;
 /** at a station, so a line turning there passes near its place and under its pill (T-2244) */
 const RADIUS_STATION_W = 3;
 /** a pill's half width and its outline, in stroke widths */
@@ -594,6 +594,13 @@ function crossesAny(ribs: { r: Ribbon }[], x0: number, y0: number, x1: number, y
 interface Ribbon { pts: number[]; vi: number[] }
 const CURVE_SAMPLES = 8;
 
+export function sampleBend(x0: number, y0: number, cx: number, cy: number, x2: number, y2: number, at: (x: number, y: number) => void) {
+  for (let k = 0; k <= CURVE_SAMPLES; k++) {
+    const u = k / CURVE_SAMPLES, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+    at(a * x0 + b * cx + c * x2, a * y0 + b * cy + c * y2);
+  }
+}
+
 /** Straight-through stations add ribbon samples without adding a path command. */
 export function* straightPieces(cmds: Float64Array, ribbon: Float64Array): Generator<[number, number]> {
   let at = 0;
@@ -646,10 +653,7 @@ function filleted(V: V[], R0: number, out: Ribbon, RS = R0): Float64Array | null
     const x0 = P[i][0] - ax * t, y0 = P[i][1] - ay * t, x2 = P[i][0] + bx * t, y2 = P[i][1] + by * t;
     path.lineTo(x0, y0);
     path.quadraticCurveTo(P[i][0], P[i][1], x2, y2);
-    for (let k = 0; k <= CURVE_SAMPLES; k++) {
-      const u = k / CURVE_SAMPLES, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
-      at(a * x0 + b * P[i][0] + c * x2, a * y0 + b * P[i][1] + c * y2, i);
-    }
+    sampleBend(x0, y0, P[i][0], P[i][1], x2, y2, (x, y) => at(x, y, i));
   }
   path.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
   at(P[P.length - 1][0], P[P.length - 1][1], P.length - 1);
