@@ -123,7 +123,9 @@ drawn is ringed in the bar.
   from the Build tab or U and O). Columns: Name, City (below), Riders (today), Money (the line's expected profit today,
   negatives red; its hover gives the fares, the running cost, the upkeep and, on a weekend or holiday, a line saying so),
   Fleet (the trains its level needs now), Type (each line's type icon; a group goes with the type most of its lines are)
-  and Near. Money hides when the columns shown leave no room for it, and City hides beside Near in a narrow dock.
+  and Near. Money hides when the columns shown leave no room for it, and City hides beside Near in a narrow dock; on a
+  phone held upright, columns drop from the bottom of the gear's list until the name keeps room for about 12 characters,
+  and when Riders, Money and Fleet are all hidden for width, a non-running line's or group's status word moves under its name inside the 24 px row.
 - **Sorting**: a click on a header sorts by that column (names A to Z, figures biggest first, Type and Near in their
   order), a second reverses it. Names sort naturally, ties by name. Lines default to by riders, most first. The sort is kept while the
   page is open and re-runs each game hour.

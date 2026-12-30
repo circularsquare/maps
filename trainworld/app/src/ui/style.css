@@ -502,13 +502,26 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-box .w-riders.pending { line-height: 12px; white-space: nowrap; }
 /* Leave room for descenders inside the clip without pushing the rider count down. */
 .lines-box .pending-label { display: block; font-size: 11px; line-height: 11px; padding-block: 2px; margin-block: -2px; overflow: hidden; text-overflow: ellipsis; }
-.lines-box:not([data-nomoney]) .pending:has(+ .w-linemoney:empty) .pending-label {
+.lines-box:not([data-hide-cols~="money"]) .pending:has(+ .w-linemoney:empty) .pending-label {
   width: calc(100% + var(--row-gap) + var(--line-money-width));
 }
 .h .pending-note { margin-left: auto; font-weight: 400; font-size: 12px; }
 @container lines (max-width: 360px) { .lines-box.with-city.near-on .w-city { display: none; } }
-/* T-3994: Money hides by what the shown columns need (LinesTab sets data-nomoney) */
-.lines-box[data-nomoney] .w-linemoney { display: none; }
+/* T-3994, T-8465: columns hidden when the list is too narrow (LinesTab sets data-hide-cols) */
+.lines-box[data-hide-cols~="city"] .w-city,
+.lines-box[data-hide-cols~="riders"] .w-riders,
+.lines-box[data-hide-cols~="money"] .w-linemoney,
+.lines-box[data-hide-cols~="trains"] .w-trains,
+.lines-box[data-hide-cols~="kind"] .w-kind { display: none; }
+/* When all three figure columns are hidden for width, move a non-running row's status word under its
+   name inside the 24 px row so the name keeps its full width and the state stays legible. */
+.lines-box[data-hide-cols~="riders"][data-hide-cols~="money"][data-hide-cols~="trains"] .w-status { display: none; }
+.lines-box[data-hide-cols~="riders"][data-hide-cols~="money"][data-hide-cols~="trains"] .line-name[data-status] { font-size: 12px; line-height: 12px; }
+.lines-box[data-hide-cols~="riders"][data-hide-cols~="money"][data-hide-cols~="trains"] .line-name[data-status]:has(> .ln-head) { flex-wrap: wrap; }
+.lines-box[data-hide-cols~="riders"][data-hide-cols~="money"][data-hide-cols~="trains"] .line-name[data-status]::after {
+  content: attr(data-status); display: block; flex: 0 0 100%; font-size: 11px; line-height: 11px;
+  padding-block: 1px; margin-block: -1px; color: var(--muted); overflow: hidden; text-overflow: ellipsis;
+}
 /* T-3020: the long words for million and billion make the figure columns wider (German, Russian and
    Turkish by about 18 px each, French, Spanish and Portuguese by 8), and the drops come at a wider list.
    T-5404: Arabic's ألف, مليون and مليار are as long as German's words, so it is in the long group */

@@ -47,12 +47,17 @@ import { lineTypeRank, typeOfLines } from "../game/placeLineOrder";
 import { LINE_TYPES } from "../game/modes";
 import type { LineType } from "../game/transitModes";
 import { stationCity } from "../game/money";
-import { linesView, type LineCol } from "../game/linesView";
+import { LINE_COLS, linesView, type LineCol } from "../game/linesView";
 import { LinesGear, TYPE_ICONS, typeName } from "./LinesGear";
 import { composing } from "../game/keys";
 
 /** the word for a line that is not running; nothing for a running one */
 const statusText = (s: LineStatus) => (s === "planned" ? t("linesTab.planned") : s === "inactive" ? t("linesTab.inactive") : s === "broken" ? t("linesTab.broken") : "");
+/** the group's status when none of its lines is running, else null */
+const groupStatus = (ls: readonly LineInput[], lineStats: WorldView["lineStats"]): LineStatus | null =>
+  ls.some((l) => lineStats[l.id]?.status === "running")
+    ? null
+    : (["planned", "inactive", "broken"] as const).find((s) => ls.some((l) => lineStats[l.id]?.status === s)) ?? "owed";
 /** T-3808: a row's type, its icon with its name in the hover */
 function TypeCell({ rank }: { rank: number }) {
   const I = TYPE_ICONS[rank];
@@ -63,6 +68,12 @@ const TOUCH_HOLD_MS = 350;
 const TOUCH_SLOP_PX = 10;
 /** how far a row is dragged before it counts as a drag, not a click (px) */
 const DRAG_PX = 6;
+/** Same media query as Dock.tsx and style-screens.css (phone held upright). */
+const PHONE = window.matchMedia("(max-width: 600px) and (min-height: 560px)");
+const COL_CLASS: Record<LineCol, string> = { city: "w-city", riders: "w-riders", money: "w-linemoney", trains: "w-trains", kind: "w-kind" };
+const DROP_ORDER: readonly LineCol[] = [...LINE_COLS].reverse();
+/** Phone minimum width for ~12 characters of the name plus bullet and gap (CSS px). */
+const PHONE_NAME_MIN = 120;
 
 /** T-2392: a line's riders while they are worked out again: the old figure, the label small above it
  * (alone where there is no figure yet). */
@@ -120,12 +131,9 @@ function TrainsNow({ d, n, period, at, vehicle, v, lev, stops, flip, ends }: { d
 }
 
 /** T-1791: a group's riders, money and trains, each line's added up; hovers list them by line. */
-function GroupFigures({ ls, w, figure, period, col }: { ls: LineInput[]; w: WorldView; figure: (l: LineInput) => Figures; period: string; col: (c: LineCol) => boolean }) {
+function GroupFigures({ ls, w, status, figure, period, col }: { ls: LineInput[]; w: WorldView; status: LineStatus | null; figure: (l: LineInput) => Figures; period: string; col: (c: LineCol) => boolean }) {
+  if (status) return <span class="val muted w-status">{statusText(status)}</span>;
   const run = ls.filter((l) => w.lineStats[l.id]?.status === "running");
-  if (!run.length) {
-    const st = (["planned", "inactive", "broken"] as const).find((s) => ls.some((l) => w.lineStats[l.id]?.status === s)) ?? "owed";
-    return <span class="val muted">{statusText(st)}</span>;
-  }
   const by = (f: (l: LineInput) => string) => run.map((l) => `${l.name}: ${f(l)}`).join("\n");
   // a line just started names the group's state over one only loading
   const pending = run.map((l) => figure(l).k).filter((k): k is PendingKind => !!k).sort()[0];
@@ -415,6 +423,7 @@ function listName(name: string) {
 const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, eyes, renaming, city, riders, money, showTrains,
   kind, near, distance, at, lev, v, flip, start, end, d, k, pending, trains, net, run, up }: LineProps) {
   if (import.meta.env.DEV) listStats.lineRows++;
+  const status = st.status !== "running" ? statusText(st.status) : "";
   return (
     <li class={cls} style={depth || markDepth !== undefined ? { "--depth": depth || undefined, "--mark-depth": markDepth } : undefined}
       data-drop={"l:" + l.id} onPointerDown={(e) => handlers.current.pointerDown(e, l.id)} onClick={() => handlers.current.pick(l.id)} onDblClick={() => locateLine(l.stops)}>
@@ -426,11 +435,11 @@ const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, 
           onBlur={(e) => { handlers.current.rename(null); renameLine(l.id, e.currentTarget.value); }} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") handlers.current.rename(null); }} />
       ) : (
         // T-2786: a triple click renames (a double click snaps the camera)
-        <span class="grow line-name" data-tip={l.name} onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); handlers.current.rename(l.id); } }}>{listName(nameBesideBullet(l))}</span>
+        <span class="grow line-name" data-tip={l.name} data-status={status || undefined} onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); handlers.current.rename(l.id); } }}>{listName(nameBesideBullet(l))}</span>
       )}
       {city !== undefined && <span class="val muted w-city" data-tip={city ? t("linesTab.cityTip", { city }) : undefined}>{city}</span>}
       {st.status !== "running" ? (
-        <span class="val muted">{statusText(st.status)}</span>
+        <span class="val muted w-status">{status}</span>
       ) : (
         <>
           {riders && <RidersToday line={l.id} d={d} k={k} pending={pending} />}
@@ -459,35 +468,55 @@ export function LinesTab() {
   // T-3799: a sort on a column the gear turned off goes to Name (the rows sort by name meanwhile, below)
   const sortOff = (linesView.value.cols as readonly string[]).includes(lineSort.value.key);
   useEffect(() => { if (sortOff) lineSort.value = { key: "name", dir: 1 }; }, [sortOff]);
-  // T-3994: Money goes when the columns actually shown leave no room for it. Measured from the header,
-  // so a column the gear turned off (or one a language makes wider) moves the point. 92 is the name's
-  // share plus the bullet and padding.
+  // T-3994: On desktop, Money goes when the columns actually shown leave no room for it (92 is the
+  // name's share plus bullet and padding). T-8465: On a phone, drop columns from the bottom of
+  // LINE_COLS until the name keeps room for about 12 characters.
   const boxRef = useRef<HTMLDivElement>(null);
   const headKey = useRef("");
-  const fitMoney = () => {
+  const fitCols = () => {
     const box = boxRef.current;
     if (!box) return;
-    delete box.dataset.nomoney;
-    const money = box.querySelector<HTMLElement>(".sort-head .w-linemoney");
-    if (!money) return;
-    let need = 92 + money.offsetWidth + 8;
-    for (const c of box.querySelectorAll<HTMLElement>(".sort-head > :is(.w-city, .w-riders, .w-trains, .w-kind, .w-near)")) need += c.offsetWidth ? c.offsetWidth + 8 : 0;
-    if (box.clientWidth < need) box.dataset.nomoney = "1";
+    delete box.dataset.hideCols;
+    const head = box.querySelector(".sort-head");
+    if (!head || !box.clientWidth) return;
+    const widthOf = (cls: string) => {
+      const el = head.querySelector<HTMLElement>(`:scope > .${cls}`);
+      return el?.offsetWidth ? el.offsetWidth + 8 : 0;
+    };
+    if (!PHONE.matches) {
+      const moneyW = widthOf("w-linemoney");
+      if (!moneyW) return;
+      let need = 92 + moneyW;
+      for (const c of head.querySelectorAll<HTMLElement>(":scope > :is(.w-city, .w-riders, .w-trains, .w-kind, .w-near)")) need += c.offsetWidth ? c.offsetWidth + 8 : 0;
+      if (box.clientWidth < need) box.dataset.hideCols = "money";
+      return;
+    }
+    const widths = DROP_ORDER.map((c) => [c, widthOf(COL_CLASS[c])] as const);
+    let need = PHONE_NAME_MIN + widthOf("w-near");
+    for (const [, cw] of widths) need += cw;
+    const hidden: LineCol[] = [];
+    for (const [c, cw] of widths) {
+      if (box.clientWidth >= need) break;
+      if (cw) { hidden.push(c); need -= cw; }
+    }
+    if (hidden.length) box.dataset.hideCols = hidden.join(" ");
   };
   useEffect(() => {
     const box = boxRef.current;
     if (!box || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(fitMoney);
+    const ro = new ResizeObserver(fitCols);
     ro.observe(box);
-    return () => ro.disconnect();
+    PHONE.addEventListener("change", fitCols);
+    return () => { ro.disconnect(); PHONE.removeEventListener("change", fitCols); };
   }, [!!w]);
   useEffect(() => {
     const box = boxRef.current;
     if (!box) return;
-    const k = box.className + "|" + (box.querySelector(".sort-head")?.children.length ?? 0);
+    const head = box.querySelector(".sort-head");
+    const k = box.className + "|" + (head ? [...head.children].map((c) => c.className.replace(/\bon\b/g, "")).join(",") : "");
     if (k === headKey.current) return;
     headKey.current = k;
-    fitMoney();
+    fitCols();
   });
   const sel = selection.value;
   // T-1813: while the player's hand order holds, no sort
@@ -781,6 +810,8 @@ export function LinesTab() {
   const groupRow = (it: Item, depth: number): JSX.Element => {
     const isOpen = !closed.has(it.g), drop = "g:" + it.g, dp = depthOf(depth, drop);
     const on = !isOpen && sel?.kind === "group" && sel.group === it.g;
+    const gst = groupStatus(it.ls, w.lineStats);
+    const status = gst ? statusText(gst) : "";
     return (
       <li key={drop} class={"group-row" + (on ? " on" : "") + dp.cls + (it.ls.every((l) => hid.has(l.id)) ? " hidden-line" : "") + (marks.get(drop) ?? "") + (drag?.on && drag.id === drop ? " dragged" : "")} style={dp.style} data-drop={drop} onPointerDown={(e) => pointerDown(e, drop)}
         onClick={() => { if (!dragged.current) selection.value = { kind: "group", group: it.g }; }} onDblClick={() => locateLine(it.ls.flatMap((l) => l.stops))}>
@@ -794,10 +825,10 @@ export function LinesTab() {
             onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
             onBlur={(e) => renameGroup(it, e.currentTarget.value)} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenaming(null); }} />
         ) : (
-          <span class="grow line-name" data-tip={it.name} onDblClick={(e) => { e.stopPropagation(); setRenaming(it.g); }}>{listName(it.name)}</span>
+          <span class="grow line-name" data-tip={it.name} data-status={status || undefined} onDblClick={(e) => { e.stopPropagation(); setRenaming(it.g); }}>{listName(it.name)}</span>
         )}
         {showCity && <span class="val muted w-city">{cityOf.get(it.ls[0].id)}</span>}
-        <GroupFigures ls={it.ls} w={w} figure={figure} period={periodOf(it.ls[0])} col={col} />
+        <GroupFigures ls={it.ls} w={w} status={gst} figure={figure} period={periodOf(it.ls[0])} col={col} />
         {col("kind") && <TypeCell rank={typeOf(it.ls)} />}
         {key === "near" && <Near m={near(it.ls)} />}
       </li>
