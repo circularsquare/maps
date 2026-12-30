@@ -1,5 +1,6 @@
 // Visibility filtering for hidden lines, levels, modes, blueprints, stations, lots and marks (T-5108, moved out of renderer.ts).
 
+import { ST_BLUEPRINT } from "./stationGeometry";
 import { levelOfCode } from "./levelCode";
 import { LOT_BLUEPRINT, LOT_STRIDE } from "./facilityPlace";
 import { sampleValue, stationIndexOf, strokeSpans } from "./networkEval";
@@ -19,7 +20,7 @@ const MARK_ON_TRACK = 1.5;
 export function hideStations(rnd: NetworkRenderer, n: NetworkBuffers) {
   rnd.stationHid = new Uint8Array(n.stationCount);
   if (vis.levels || vis.modes || vis.blueprints) {
-    for (let i = 0; i < n.stationCount; i++) if (stationOff(n.stationIds[i], (n.stations[i * 3 + 2] & 2) === 0)) rnd.stationHid[i] = 1;
+    for (let i = 0; i < n.stationCount; i++) if (stationOff(n.stationIds[i], (n.stations[i * 3 + 2] & ST_BLUEPRINT) === 0)) rnd.stationHid[i] = 1;
   }
   for (const id of rnd.ahead.hideStations) {
     const i = stationIndexOf(n, String(id));
@@ -53,7 +54,7 @@ export function shownColours(rnd: NetworkRenderer, n: NetworkBuffers): Uint8Arra
 export function stationHidden(rnd: NetworkRenderer, i: number): boolean {
   const n = rnd.net;
   if (n && (rnd.hiddenFor !== n || rnd.hiddenV !== vis.v)) {
-    return stationOff(n.stationIds[i], (n.stations[i * 3 + 2] & 2) === 0) || rnd.ahead.hideStations.has(Number(n.stationIds[i]));
+    return stationOff(n.stationIds[i], (n.stations[i * 3 + 2] & ST_BLUEPRINT) === 0) || rnd.ahead.hideStations.has(Number(n.stationIds[i]));
   }
   return rnd.stationHid[i] === 1;
 }

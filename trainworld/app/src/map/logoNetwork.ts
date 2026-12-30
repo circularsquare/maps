@@ -12,7 +12,7 @@
 import { LINE_PALETTE, rgb } from "../game/palette";
 import { makeAnchor, pxPerUnitAt, unitPerPxAt } from "./geo";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
-import { PLATFORM_HALF_M, platformPoints, platformShape } from "./stationGeometry";
+import { ST_SHARED, PLATFORM_HALF_M, platformPoints, platformShape } from "./stationGeometry";
 import { packMeta, profileOf } from "./profiles";
 
 /** The zoom the logo is drawn at: boxes as the game draws them close in. */
@@ -252,7 +252,7 @@ export function logoNetwork(): LogoNetwork {
     };
     const sh = platformShape((only ? [way(only)] : [way(1), way(-1)]).filter((p) => p.length >= 6), 0, PLATFORM_M / 2 - M * BOX_END_TRIM_PX);
     const at = path.at(d);
-    stations.push(at[0], at[1], 4);
+    stations.push(at[0], at[1], 0);
     axis.push(sh.ax, sh.ay);
     shape.push(sh.mx, sh.my, sh.phi, PLATFORM_HALF_M);
     stLine.push(...Array.from(platformPoints(sh)));
@@ -305,7 +305,7 @@ export function logoNetwork(): LogoNetwork {
   const S = stations;
   for (let i = 0; i < S.length / 3; i++)
     for (let j = 0; j < S.length / 3; j++)
-      if (i !== j && Math.hypot(S[i * 3] - S[j * 3], S[i * 3 + 1] - S[j * 3 + 1]) < PLATFORM_M) S[i * 3 + 2] = Math.round(S[i * 3 + 2]) | 1;
+      if (i !== j && Math.hypot(S[i * 3] - S[j * 3], S[i * 3 + 1] - S[j * 3 + 1]) < PLATFORM_M) S[i * 3 + 2] = Math.round(S[i * 3 + 2]) | ST_SHARED;
 
   const nSeg = colour.length;
   const empty: Strokes = { seg: new Float32Array(0), colour: new Uint32Array(0), edge: new Uint32Array(0), level: new Float32Array(0), flags: new Float32Array(0), dist: new Float32Array(0), count: 0 };

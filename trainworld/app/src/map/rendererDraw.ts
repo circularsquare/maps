@@ -3,7 +3,7 @@ import { placeScale } from "./linePlace";
 
 import { rgbf } from "../game/palette";
 import { trace, tracing } from "../game/freezeTrace";
-import { ANNEX_ROOM, ST_ROOM, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, ST_ROOM, ST_BLUEPRINT, ST_OFF, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { SHADES, shadeColours } from "../game/shades";
 import { world } from "../game/world";
 import { MOVING_PLACE_MS } from "./moving";
@@ -713,13 +713,28 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // T-2219: a station building's floor in the stencil, where its members' rims are not drawn
     const floored = boxes && rnd.hasStencil && rnd.floors.markStencil(lc);
     gl.useProgram(rnd.stationProg);
+    const rawStations = rnd.standCount || rnd.movePlanStCount || rnd.planCount ? [
+      [rnd.standCount, rnd.standVao, rnd.standLineTex],
+      [rnd.movePlanStCount, rnd.movePlanStVao, rnd.movePlanStLineTex],
+      [rnd.planCount, rnd.planVao, rnd.planLineTex],
+    ] as const : null;
+    const visibleWedges = (pass: number, draw: (k: number, blueprint: boolean, off: boolean) => void) => {
+      const wedges = n.stationWedges!;
+      for (let k = 0; k < wedges.length; k++) {
+        const w = wedges[k];
+        if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
+        const bp = (w.flags & ST_BLUEPRINT) !== 0;
+        if ((vis.blueprints && bp) || drawnSelected(rnd, w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
+        draw(k, bp, (w.flags & ST_OFF) !== 0);
+      }
+    };
     // the annexes joined to the boxes (T-1416), in the same layers so box and annex are one
     // shape; no track runs through them
     const layerDraw = (pass: number, layer: number, withBridges: boolean, annexes = true) => {
       const stVao = pass === 0 ? p0Vao : p1Vao;
       const stCount = pass === 0 ? p0Count : p1Count;
       const stAnnexes = pass === 0 ? p0Annexes : p1Annexes;
-      const hasExtra = (boxes && rnd.extraCount > 0) || (pass === 0 && (rnd.standCount > 0 || rnd.movePlanStCount > 0 || rnd.planCount > 0));
+      const hasExtra = (boxes && rnd.extraCount > 0) || (pass === 0 && rawStations !== null);
       if (stCount > 0 || hasExtra) {
         gl.useProgram(rnd.stationProg);
         gl.uniform1i(su.u_pass, pass);
@@ -755,37 +770,15 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
         if (stCount > 0) gl.bindVertexArray(stVao);
       }
-      // T-4145: station boxes drawn ahead of the network, their centre lines from their own texture, never hovered
-      if (rnd.standCount && rnd.standVao && pass === 0) {
+      if (pass === 0 && rawStations) {
         gl.uniform1i(su.u_hot_n, 0);
         gl.activeTexture(gl.TEXTURE0 + units.stationLine);
-        gl.bindTexture(gl.TEXTURE_2D, rnd.standLineTex);
-        gl.bindVertexArray(rnd.standVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.standCount);
-        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
-        if (stCount > 0) gl.bindVertexArray(stVao);
-      }
-      // T-4864: planned station boxes under MovePlan, drawn in blueprint blue alongside laid stations
-      if (rnd.movePlanStCount && rnd.movePlanStVao && pass === 0) {
-        gl.uniform1i(su.u_hot_n, 0);
-        gl.activeTexture(gl.TEXTURE0 + units.stationLine);
-        gl.bindTexture(gl.TEXTURE_2D, rnd.movePlanStLineTex);
-        gl.bindVertexArray(rnd.movePlanStVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.movePlanStCount);
-        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
-        if (stCount > 0) gl.bindVertexArray(stVao);
-      }
-      // T-5066: blueprint boxes for platforms added beside a constructed station
-      if (rnd.planCount && rnd.planVao && pass === 0) {
-        gl.uniform1i(su.u_hot_n, 0);
-        gl.activeTexture(gl.TEXTURE0 + units.stationLine);
-        gl.bindTexture(gl.TEXTURE_2D, rnd.planLineTex);
-        gl.bindVertexArray(rnd.planVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.planCount);
+        for (const [count, vao, tex] of rawStations) {
+          if (!count || !vao) continue;
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.bindVertexArray(vao);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+        }
         gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
@@ -812,35 +805,27 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       }
       // T-3979: tapering wedge polygons fused with their two anchors' boxes
       if (boxes && rnd.wedgeCount > 0 && n.stationWedges && (layer === 0 || layer === 1)) {
-        const wedges = n.stationWedges, vertsPer = (PLATFORM_POINTS - 1) * 6;
+        const vertsPer = (PLATFORM_POINTS - 1) * 6;
         if (layer === 0 && withBridges && rnd.wedgeRimVao) {
           gl.useProgram(rnd.wedgeRimProg);
           setCamera(gl, rnd.wedgeRimU, lc);
           gl.uniform2f(rnd.wedgeRimU.u_viewport, vp[0], vp[1]);
           gl.uniform1f(rnd.wedgeRimU.u_half, ring * dpr);
           gl.bindVertexArray(rnd.wedgeRimVao);
-          for (let k = 0; k < wedges.length; k++) {
-            const w = wedges[k], fl = w.flags;
-            if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
-            if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
-            const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
+          visibleWedges(pass, (k, bp, off) => {
             gl.uniform3fv(rnd.wedgeRimU.u_rgb, faded(pass, off ? [0.55, 0.55, 0.58] : bp ? BP_RAIL_RGB : rnd.ink));
             gl.uniform1f(rnd.wedgeRimU.u_alpha, off ? 0.55 : 1.0);
             gl.drawArrays(gl.TRIANGLES, k * 12, 12);
-          }
+          });
         } else if (layer === 1 && rnd.wedgeFillVao) {
           gl.useProgram(rnd.wedgeFillProg);
           setCamera(gl, rnd.wedgeFillU, lc);
           gl.bindVertexArray(rnd.wedgeFillVao);
-          for (let k = 0; k < wedges.length; k++) {
-            const w = wedges[k], fl = w.flags;
-            if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
-            if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
-            const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
+          visibleWedges(pass, (k, bp, off) => {
             gl.uniform3fv(rnd.wedgeFillU.u_rgb, faded(pass, bp && !off ? BP_MID_RGB : [1, 1, 1]));
             gl.uniform1f(rnd.wedgeFillU.u_alpha, off ? 0.65 : 1.0);
             gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
-          }
+          });
         }
       }
     };
@@ -923,12 +908,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.uniform3f(rnd.wedgeFillU.u_rgb, 0, 0, 0);
         gl.uniform1f(rnd.wedgeFillU.u_alpha, platAlpha);
         gl.bindVertexArray(rnd.wedgePlatVao);
-        for (let k = 0; k < n.stationWedges!.length; k++) {
-          const w = n.stationWedges![k], fl = w.flags;
-          if (stPass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
-          if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (stPass === 1) || rnd.stationHidden(w.a)) continue;
-          gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
-        }
+        visibleWedges(stPass, (k) => gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer));
       }
       // Soft edges must yield to every solid interior. Chevrons can cross any painted surface.
       gl.stencilMask(0);
@@ -1371,7 +1351,7 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
     for (let k = 0; k < idx.length / 2; k++) {
       const i = idx[k * 2], j = idx[k * 2 + 1];
       b[k * 2] = drawnSelected(rnd, i) && drawnSelected(rnd, j) ? 1 : 0;
-      b[k * 2 + 1] = (Math.round(n.stations[i * 3 + 2]) | Math.round(n.stations[j * 3 + 2])) & 2 ? 1 : 0;
+      b[k * 2 + 1] = (Math.round(n.stations[i * 3 + 2]) | Math.round(n.stations[j * 3 + 2])) & ST_BLUEPRINT ? 1 : 0;
     }
     return b;
   };

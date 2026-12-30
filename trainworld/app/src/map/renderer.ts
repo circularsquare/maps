@@ -889,18 +889,7 @@ export class NetworkRenderer {
     this.planCount = 0;
     if (n.plannedStations?.count) {
       const ps = n.plannedStations;
-      this.planVao = gl.createVertexArray()!;
-      const pv = this.planVao;
-      this.res.push({ del: () => gl.deleteVertexArray(pv) });
-      gl.bindVertexArray(pv);
-      attrib(this, this.stationProg, "a_st", buffer(this, ps.st), 3, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_axis", buffer(this, ps.axis), 2, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_shape", buffer(this, ps.shape), 4, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(ps.count)), 1, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(ps.count * 2)), 2, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(ps.count * 4)), 4, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(ps.count)), 1, gl.FLOAT, 1);
-      this.planLineTex = texture(this, ps.line.length >= P2 ? ps.line : new Float32Array(2), "rg32f", TEX_W);
+      [this.planVao, this.planLineTex] = this.uploadRawStations(ps, this.res);
       this.planCount = ps.count;
     }
     this.extraVao = null;
@@ -1352,7 +1341,7 @@ export class NetworkRenderer {
     this.setMovePlan(this.movePlanSrc, this.movePlanStSrc, this.movePlanStIds);
   }
 
-  /** Stations drawn apart from the network's (stand-ins and move plans): their VAO and platform line texture,
+  /** Stations drawn apart from the network's: their VAO and platform line texture,
    * freed with `res`. */
   private uploadRawStations(s: RawStations, res: { del: () => void }[]): [WebGLVertexArrayObject, WebGLTexture] {
     const gl = this.gl, prog = this.stationProg, m = Math.max(1, s.count);

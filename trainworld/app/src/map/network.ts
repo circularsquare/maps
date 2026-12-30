@@ -114,8 +114,6 @@ export interface NetCache {
    * indexed with) use it, plan, run, way back or a drawn row's piece */
   edgeLines: Map<number, Set<number>>;
   edgeRows: Map<number, IndexedLine>;
-  /** the nodes a line's edge ends at, and the edges and counts they are from */
-  lined: { side: EdgeSide; counts: Map<number, number>; lined: Set<number> } | null;
   nodes: { rows: readonly ClockState["nodes"][number][]; idx?: Int32Array; st?: ClockState["nodes"][number][]; jn?: ClockState["nodes"][number][]; stationIds?: string[] } | null;
   /** T-4153: the last build's pieces of track as a whole, and what they were made from */
   loop: LoopKept | null;
@@ -132,7 +130,7 @@ export const newNetCache = (): NetCache => ({
   edges: new Map(), speeds: new Map(), trains: new Map(),
   stations: new Map(), passages: new Map(), facilities: newFacilityCache(), bldBoxes: newEdgeBoxes(),
   outside: new Map(), stArr: null, oneWay: null, last: null,
-  side: null, counts: null, ways: null, lined: null, nodeSlots: new Map(), edgeLines: new Map(), edgeRows: new Map(),
+  side: null, counts: null, ways: null, nodeSlots: new Map(), edgeLines: new Map(), edgeRows: new Map(),
   nodes: null, loop: null, repeats: new Map(), serial: 0,
 });
 
@@ -265,7 +263,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.counts = { rows: lb.allLines, counts: lb.counted.counts, served: lb.counted.served };
   cache.stArr = sb.stArr;
   cache.ways = { side, counts: lb.counted.counts, ways: sb.waysAt };
-  cache.lined = { side, counts: lb.counted.counts, lined: sb.lined };
   cache.oneWay = mb.oneWaySeen;
   cache.repeats = mb.repeatsSeen;
   cache.outside = sb.outsideSeen;
