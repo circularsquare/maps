@@ -48,6 +48,13 @@ complex. One port or bus station in it refuses the whole edit, after a price tha
 - `npx tsc --noEmit`, `checks/i18n.mjs`. New wording to Anita first, translations after. One changelog item (Parking lot in a complex).
 
 **Size:** about 45 lines of code and 45 of tests. **Astra.** No sim change, no wasm build, no save change.
+## From the check (12-30)
+- `issueTexts.test.ts` cites a docs heading in its top comment (`docs/ui-windows.md`, the refusals' section) and imports `./testBrowser`, as `rowDot.test.ts` does. It also
+  checks the sub-kinds (`Geom:*`, `Cable:*`, `AddTrack:*`, `JoinsOwnOnly:*`, `KeepsKind:*`), so a new one can't come without a text.
+- In `ComplexUpgrade` return null for an empty list after `useClockQuery`, never before it.
+- The game look: a complex with a port or bus station in it, on the typical save or built by the player's path. If neither shows it in 2 runs, stop and report the shape you need.
+- Wording is listed for Anita; landing doesn't wait. Starts after T-8454 is on master (same `issues.ts` and `en.json`).
+
 ## Production files
 - `trainworld/app/src/ui/inspector/StationUpgrades.tsx`
 - `trainworld/app/src/game/upgradeRules.ts`
