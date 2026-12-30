@@ -88,6 +88,7 @@ import run_history  # noqa: E402
 import goals  # noqa: E402
 import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
+from task_plan import PlanError, budget_kind, plan_texts  # noqa: E402
 
 HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
@@ -437,10 +438,6 @@ PLAN_PATH = re.compile(
 )
 
 
-class PlanError(ValueError):
-    pass
-
-
 def plan_path(r, tid, block=None):
     """An explicit plan wins. Only a task with no candidates gets a new default on its first call."""
     root = Path(r.root)
@@ -636,6 +633,11 @@ def startability(r, ids, apart=False):
         elif ans["refused"]:
             found[t] = [("plan", refused_files_message(ans["refused"]))]
         else:
+            try:
+                budget_kind(ans["files"], plans[t], check_only=True)
+            except PlanError as exc:
+                found[t] = [("plan", str(exc))]
+                continue
             blocked = "; ".join(f"waits for {b['owner']}: {b['what']}" if b.get("owner") else b["line"] for b in ans["blocks"])
             found[t] = launch_refusal(r, [t], task_tree(t), ans["files"], trivial=trivial.get(t), overlap=lambda *_: blocked,
                                       ends=ends, uncommitted=lambda *_, t=t: dirty.get(t))
@@ -746,16 +748,6 @@ def world_task(rest):
     """Whether a head line's tasks belong to the world-data orchestrator: every {L:} tag names one of WORLD_LINES."""
     tags = LTAG.findall(rest)
     return bool(tags) and all(t.strip() in WORLD_LINES for t in tags)
-
-
-def plan_texts(files):
-    """The text of each readable plan file."""
-    for p in files:
-        try:
-            with open(p, encoding="utf-8", errors="replace") as f:
-                yield f.read()
-        except OSError:
-            continue
 
 
 def option_reason(a, option, who):

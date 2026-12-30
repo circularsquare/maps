@@ -26,11 +26,11 @@ import goals  # noqa: E402
 import twpaths  # noqa: E402
 import worker_models  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
+from task_plan import KINDS, budget_kind  # noqa: E402
 from tasks import (AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, PlanError, Root, plan_check, plan_files, plan_path,  # noqa: E402
                    files_for_plan, plan_entries, production_blocks, refused_files_message, task_block as read_task_block,
                    task_tree, uncommitted_plan_error)
 from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
-KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 TEST_LINE = ("For sim/, run python trainworld/tools/agent_cargo.py test while you work, with no agent_cargo.py check before it: the test build finds the same errors. "
              "Run check once, after your last edit, before reporting a sim/ change (the report is held until it passes). "
              "Run a tools/ test on its own root from testroot.make().")
@@ -555,8 +555,7 @@ def run(a):
     got = production_files(live, a.task, plans, a.files)
     files = got["files"]
     a.model = worker_models.worker_model(a.model or worker_models.CODE_MODEL)
-    areas = {p.split("/")[1] for p in files}
-    a.kind = a.kind or ("sim" if "sim" in areas else "logic" if "app" in areas else "tooling")
+    a.kind = budget_kind(files, plans, a.kind)
     brief = build(a, a.root)
     path = twpaths.scratch("orchestrator") / f"brief-{a.tree}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
