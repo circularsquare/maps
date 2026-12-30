@@ -1109,6 +1109,24 @@ fn every_platform_where_two_doubles_meet() {
     for key in [0, 1] {
         assert_eq!(a.platform_stop(l, e, end(&a, l).side as u32, key), 0, "{}", a.issues());
     }
+    // clicked, though, they get their ways: the crossovers of the clicks before go, and come back with undo
+    a.w.settle_owed();
+    let before = crate::track::save::encode(&a.w.net);
+    let click = |a: &mut TrackApi, key: u32| {
+        assert_eq!(a.platform_stop(l, e, end(a, l).side as u32, key), 0, "{}", a.issues());
+        a.w.settle_owed();
+        let line = &a.w.svc.lines[l as usize];
+        // (nor do the platforms spread a second time, which bent their tracks to 6 km/h)
+        assert!(line.runs.iter().flat_map(|r| &r.limits).all(|x| x[1] >= crate::track::params::WRONG_WAY_V));
+        (line.ends[0].places(), line.ends[0].why)
+    };
+    assert_eq!(click(&mut a, 4), (5, None));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(crate::track::save::encode(&a.w.net), before);
+    assert_eq!([4, 5].map(|key| click(&mut a, key)), [(5, None), (6, None)]);
+    for _ in 0..2 {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
     auto_off(&mut a);
     let mut all = a.w.net.line_data(l).unwrap();
     let last = all.circuit.runs()[0].len() - 1;

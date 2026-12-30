@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8420-1",
+      "text": "fixed platforms picked one by one at a Terminal being refused for lack of room when crossovers from earlier picks were in the way",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8420",
+      "by": "t8420",
+      "at": "2026-12-30T13:28:58Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "t8419-1",
       "text": "fixed a Terminal where two double tracks meet refusing a platform for lack of room, when a crossover fits on the double track the line uses",
       "edited": null,

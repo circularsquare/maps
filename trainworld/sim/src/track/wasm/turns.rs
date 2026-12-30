@@ -1235,14 +1235,28 @@ impl TrackApi {
     }
 
     /// `lay_line` for line `l` with its edit sketched. A new end whose turn passes an unbuilt station keeps that
-    /// turn while it runs, and gets the crossover it will need once the station is constructed.
-    pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
+    /// turn while it runs, and gets the crossover it will need once the station is constructed. `earlier`: `earlier_xos`.
+    pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>, earlier: &[Vec<u32>; 2]) -> Result<(), LayErr> {
         if !self.w.net.line_path(l).is_empty() {
             self.pick_free_platforms(l, self.turnbacks_enabled().then_some(false), laid);
         }
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
-        let (mut seed, mut res) = (seed, Ok(()));
+        let mark = laid.mark();
+        let mut res = self.lay_edit_used(l, refuse, view, laid, seed);
+        if earlier.iter().any(|x| !x.is_empty()) {
+            if let Some(fresh) = self.lay_afresh(l, refuse, view, mark, earlier, laid) {
+                res = fresh;
+            }
+        }
+        if view.built_only && self.rests_on_unbuilt(l) && !self.planned_cycle_ok(l) {
+            self.relay_broken([(l, Relay { built: false, running: true })], laid);
+        }
+        res
+    }
+
+    fn lay_edit_used(&mut self, l: u32, refuse: bool, view: View, laid: &mut Laid, mut seed: Option<CycleSeed>) -> Result<(), LayErr> {
+        let mut res = Ok(());
         self.lay_used(l, false, laid, |api, laid, again| {
             // (forced again: with its crossovers there already, a running line would keep its old way)
             let answer = api.lay_line(l, false, MidRun::Lay, refuse, again, view, laid, seed.take());
@@ -1251,10 +1265,95 @@ impl TrackApi {
             }
             true
         });
-        if view.built_only && self.rests_on_unbuilt(l) && !self.planned_cycle_ok(l) {
-            self.relay_broken([(l, Relay { built: false, running: true })], laid);
-        }
         res
+    }
+
+    /// The unbuilt automatic crossovers no other line needs at each Terminal end of line `l` where edit `d` changes which
+    /// platforms are picked. `own` is the line's crossovers. Asked before the edit is sketched: a line sent without a way has none.
+    pub(super) fn earlier_xos(&self, l: u32, d: &LineData, own: &[u32]) -> [Vec<u32>; 2] {
+        let net = &self.w.net;
+        let (now, was) = (d.circuit.runs(), net.line_runs(l));
+        [0, 1].map(|r| {
+            let (Some(now), Some(was)) = (now.get(r).and_then(|x| x.last()), was.get(r).and_then(|x| x.last())) else { return vec![] };
+            if now.node != was.node || now.keys() == was.keys() || net.station_upgrades(was.node) & crate::track::upgrades::TERMINAL == 0 {
+                return vec![];
+            }
+            let free = self.turnbacks_unwanted(own, Some(l));
+            if free.is_empty() { free } else { self.end_xos(l, r).into_iter().filter(|x| free.contains(x)).collect() }
+        })
+    }
+
+    /// The crossovers line `l` uses at its Terminal end `r`: those its runs cross there, and those on the ways to its platforms.
+    fn end_xos(&self, l: u32, r: usize) -> Vec<u32> {
+        let net = &self.w.net;
+        let Some((_, at)) = self.line_ends(l).into_iter().find(|x| x.0 == r && x.1.terminal) else { return vec![] };
+        let line = self.end_runs(l, at.station);
+        let near = |run: &mut dyn Iterator<Item = &PathEntry>| -> Vec<PathEntry> {
+            let mut m = 0.0;
+            run.take_while(|&&p| (m <= THROAT_MAX_M, m += net.entry_len(p)).0).copied().collect()
+        };
+        let lit = self.lit_ways(l, r, &at, View::Planned);
+        let ways = lit.iter().flat_map(|x| x.2.iter().flatten()).flat_map(|w| w.entries.iter().copied());
+        let runs = [near(&mut line[0].iter().rev()), near(&mut line[1].iter())].concat();
+        let mut out: Vec<u32> = runs.into_iter().chain(ways).map(path_edge).filter(|&e| self.edge_crossover(e)).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Line `l`'s ends, its round trip, how many unbuilt crossovers it has at the ends `ends`, and where its others are.
+    fn end_result(&self, l: u32, ends: &[usize], laid: &Laid) -> ([Option<EndWays>; 2], Option<f64>, usize, Vec<[u64; 2]>) {
+        let unbuilt = |x: &u32| laid.singles.contains(x) || self.is_blueprint_turnback(*x);
+        let mut here: Vec<u32> = ends.iter().flat_map(|&r| self.end_xos(l, r)).filter(unbuilt).collect();
+        here.sort_unstable();
+        here.dedup();
+        let mut others: Vec<_> = self.line_crossovers(l).into_iter().filter(|x| unbuilt(x) && !here.contains(x)).map(|x| self.drop_spot(x).map(f64::to_bits)).collect();
+        others.sort_unstable();
+        (self.end_ways(l), self.round_trip_s(l, laid), here.len(), others)
+    }
+
+    /// After `lay_edit` laid (since `mark`) on top of the crossovers `earlier` edits left at the line's ends, where a platform
+    /// picked there still lacks a way: lays all of it once more without those. Kept where more of the picked platforms get
+    /// their ways, or as many with fewer unbuilt crossovers, none loses its own, the trip is at most `XO_TIE_S` longer and no
+    /// crossover elsewhere differs. None where the first laying stays.
+    fn lay_afresh(&mut self, l: u32, refuse: bool, view: View, mark: [usize; 8], earlier: &[Vec<u32>; 2], laid: &mut Laid) -> Option<Result<(), LayErr>> {
+        let ends: Vec<usize> = (0..2).filter(|&r| !earlier[r].is_empty()).collect();
+        let ways = self.end_ways(l);
+        if self.w.net.hover.paused() || !ends.iter().any(|&r| ways[r].is_some_and(|x| x.work != x.keys)) {
+            return None;
+        }
+        let was = self.end_result(l, &ends, laid);
+        let line = self.w.net.line_data(l)?;
+        let first = self.unlay_to(laid, mark);
+        let own = laid.from.own.clone();
+        let gone = earlier.concat();
+        for &xo in &gone {
+            if self.w.net.edge_ok(xo) {
+                self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
+            }
+        }
+        // (the next piece laid takes a freed id, and is none of the line's own)
+        laid.from.own.retain(|x| !gone.contains(x));
+        // (read now: a waypoint on a piece one of them had cut is on the joined piece)
+        let sent = self.w.net.line_data(l).map(|d| super::super::platforms::unrouted(&self.w.net, &d));
+        if sent.is_some_and(|d| self.sketch_line(l, d, laid)) {
+            let res = self.lay_edit_used(l, refuse, view, laid, None);
+            let now = self.end_result(l, &ends, laid);
+            let work = |x: &[Option<EndWays>; 2]| x.iter().flatten().map(|e| e.work.count_ones()).sum::<u32>();
+            let keeps = now.0.iter().zip(&was.0).all(|(now, was)| match (now, was) {
+                (Some(now), Some(was)) => now.keys == was.keys && !now.loses(was),
+                _ => now.is_none() == was.is_none(),
+            });
+            let trip = now.1.is_some_and(|s| was.1.is_none_or(|was| s <= was + crate::track::params::XO_TIE_S));
+            let (more, same) = (work(&now.0) > work(&was.0), work(&now.0) == work(&was.0));
+            if keeps && trip && (more || same && now.2 < was.2) && now.3 == was.3 {
+                return Some(res);
+            }
+        }
+        self.unlay_to(laid, mark);
+        laid.from.own = own;
+        self.lay_back(laid, first, l, line);
+        None
     }
 
     pub(in crate::track::wasm) fn relay_broken(&mut self, lines: impl IntoIterator<Item = (u32, Relay)>, laid: &mut Laid) {

@@ -514,7 +514,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   is still missing is asked again after it. Where none of these opens a way, both crossovers go on the line's own two tracks past each
   joint with other track within 450 m (`past_joints`), and stay if the pair opens one; once all is laid, one that no way uses goes
   again (`lay_used`). Where the same edit laid a crossover beside the platform for the line's own turn, that
-  one comes off again if the line then takes at most 20 s longer and every platform keeps its way in and out (`lay_used`). A load repair
+  one comes off again if the line then takes at most 20 s longer and every platform keeps its way in and out (`lay_used`). Where a platform
+  picked at a Terminal still lacks a way after that, all is laid once more without the line's unbuilt crossovers from earlier edits at that
+  end, and that is kept if more platforms get their ways, or as many with fewer crossovers, and the line takes at most 20 s longer (`lay_afresh`). A load repair
   lays them too, once the save's joins are stored: until then no way to a platform can be read, so a line laid again before that is
   laid once more at the end where a platform lacks its way (`relay_old_ends`; with automatic crossovers off only a line the load had to mend). The ends of a save from before the lists (`Network::ends_old`)
   ask only for their own platform and the paired one, which `light_old_ends` then gives them. Where a Terminal end of a line laid

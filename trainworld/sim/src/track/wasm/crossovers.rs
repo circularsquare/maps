@@ -319,6 +319,10 @@ impl TrackApi {
         let old_xos = if is_rail && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let from = self.w.net.edit_from(id);
         let before = self.end_ways(id);
+        let earlier = match &base_ops.last() {
+            Some(Op::Line { data: Some(d), .. }) if enabled => self.earlier_xos(id, d, &old_xos),
+            _ => Default::default(),
+        };
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             let sent = base_ops.last().cloned();
@@ -336,7 +340,7 @@ impl TrackApi {
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id, crate::track::net::View::Planned).is_some();
         let mut laid = Laid { sketched: vec![base_inv], from, ..Laid::default() };
-        let no_room = self.lay_edit(id, refuse_room, &mut laid, seed).err();
+        let no_room = self.lay_edit(id, refuse_room, &mut laid, seed, &earlier).err();
         let still_empty = self.w.net.line_path(id).is_empty();
         let no_way = if removal { None } else { self.lit_without_way(id, &before) };
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
@@ -1064,7 +1068,7 @@ impl TrackApi {
         laid.sketched.push(inv);
         laid.ops.push(line_op);
         if self.turnbacks_enabled() {
-            let _ = self.lay_edit(id, false, &mut laid, None);
+            let _ = self.lay_edit(id, false, &mut laid, None, &Default::default());
         } else {
             self.pick_free_platforms(id, None, &mut laid);
         }
