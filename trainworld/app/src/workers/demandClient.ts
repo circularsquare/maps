@@ -326,7 +326,7 @@ export class DemandClient {
     effect(() => {
       const v = this.viewMsg();
       for (const w of this.workers) w.postMessage(v);
-      this.asides.fpool?.postAll(v);
+      this.asides.fpool?.send(v);
     });
   }
 

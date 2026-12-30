@@ -3,17 +3,16 @@
 
 import { activeCity, viewedZone, type CityId } from "../game/cities";
 import { type DayDemand, type DemandView, demandView, focusZones, roughZones } from "../game/demand";
-import { FOCUS_WORKERS, FocusPool } from "./demandFocus";
+import { FocusPool } from "./demandFocus";
 import { addressLimited, smallDevice } from "./deviceMemory";
 import { gameLoadArmed, markStep } from "../game/loading";
 import { isMemoryFailure } from "../game/loadText";
 import { zonesLoadForView } from "../game/zones";
 import { LOD_COARSE } from "./demandLod";
 import type { FromDemand } from "./demandProtocol";
-import { addParts } from "./demandSums";
 import { CACHE_VERSION } from "./demandCache";
 import { ROUNDS } from "./demandLoadModel";
-import { packService, periodsOfWorker } from "./demandPack";
+import { packService } from "./demandPack";
 import type { DemandClient, Result, Service, Solve } from "./demandClient";
 import { newGot, replaceSolve } from "./solveGot";
 
@@ -50,7 +49,7 @@ export class DemandAside {
   /** One pool for the zone in view and the city view's zone, shared with refinement. */
   fpool: FocusPool | null = null;
   private focusInHand: Solve | null = null;
-  /** its solve in hand, the only one of the focus pool's that holds what its workers sent (`replaceSolve`) */
+  /** its solve in hand, the only one of the focus pool's that holds what its worker sent (`replaceSolve`) */
   get fsolve(): Solve | null { return this.focusInHand; }
   set fsolve(s: Solve | null) { this.focusInHand = replaceSolve(this.focusInHand, s); }
   /** per zone, the focus solve its figures are shown from and those figures (its lines alone, for
@@ -126,13 +125,11 @@ export class DemandAside {
   }
 
   private startFocus() {
-    // (none on a small device: its workers would be a second copy of the zone in the tab's memory, T-2122)
+    // (none on a small device: its worker would be a second copy of the zone in the tab's memory, T-2122)
     // (nor once the page has run out of memory: a pool that did would start again at the next edit)
     if (this.fpool || smallDevice() || addressLimited() || this.h.memCtrl.ranOut || this.h.failed) return;
-    // (at most FOCUS_WORKERS solving workers: each worker is memory of its own, T-2045's follow-up)
-    const n = Math.max(1, Math.min(this.h.computeN, FOCUS_WORKERS));
-    this.fpool = new FocusPool(n, Array.from({ length: n }, (_, i) => periodsOfWorker(i, n)), {
-      message: (i, msg) => this.focusMessage(i, msg),
+    this.fpool = new FocusPool({
+      message: (msg) => this.focusMessage(msg),
       opened: (id) => { this.fopened.set(id, performance.now()); this.focusSoon(); },
       failed: (why) => { if (isMemoryFailure(why)) this.h.memCtrl.ranOut = true; console.warn(`demand: the focus pool stopped (${why})`); this.h.memCtrl.lastTrouble = `focus pool stopped: ${why}`; this.endFocus(); }, // i18n-ignore
     }, this.h.viewMsg());
@@ -194,7 +191,7 @@ export class DemandAside {
     return f && this.fpool?.alive && f.cities[0] === zone && this.cached(zone) && f.svc === this.h.log.find((s) => s.version === CACHE_VERSION)?.svc ? f : null;
   }
 
-  /** The pool's workers go (their WASM memory with them); questions still waiting on them get no answer. */
+  /** Pending questions cannot get an answer once the worker stops. */
   private stopFocusPool() {
     this.fpool?.end();
     this.fpool = this.fsolve = this.frefine = null;
@@ -284,13 +281,13 @@ export class DemandAside {
     this.fversions.add(version);
     this.h.pub.noteSolve(s);
     this.flog.push({ version, zone: id, sentAt: now, openAt: this.fopened.get(id), roundAt: [] });
-    p.solve({ kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], keep: true, ids });
+    p.send({ kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], keep: true, ids });
     this.wakeFocusAsks();
     this.h.pub.lengthsAhead(); // T-2476: the city view's graph of the zone, of round 0
   }
 
-  private focusMessage(i: number, msg: FromDemand) {
-    if (this.h.solver.reply(i, msg)) return;
+  private focusMessage(msg: FromDemand) {
+    if (this.h.solver.reply(0, msg)) return;
     markStep();
     if (msg.kind === "sums") {
       if (!this.fversions.has(msg.version)) return;
@@ -304,18 +301,6 @@ export class DemandAside {
     if (msg.kind !== "result" || !s || msg.version !== s.version) return;
     if (msg.onlyLines && !s.onlyLines) s.onlyLines = msg.onlyLines;
     const round = msg.summary[0], got = s.got;
-    if (msg.part) {
-      // T-1543's parts, added up as the main pool's are
-      const key = `:${round}:${msg.period}`;
-      const m = (got.partsIn ??= new Map());
-      const list = m.get(key) ?? [];
-      m.set(key, list);
-      list[msg.part[0]] = msg;
-      if (list.filter(Boolean).length < msg.part[1]) return;
-      m.delete(key);
-      if (!got.byRound[round]?.[msg.period]) this.focusMessage(i, addParts(list));
-      return;
-    }
     const results = got.byRound[round];
     if (!results || round <= s.published) return;
     results[msg.period] = msg;
@@ -424,7 +409,7 @@ export class DemandAside {
    * the focus solve is as far on (or settled); T-2605: and the zone refined aside over a solve of it coarse,
    * its final too. */
   withFocus(days: DayDemand[], s: Solve, round: number, final = false): DayDemand[] {
-    // (T-2495: also once the pool's workers have ended, `retireFocus`)
+    // (T-2495: also once the worker has ended, `retireFocus`)
     if (!this.fshown.size) return days;
     days = this.refineOver(days, s);
     if (final) return days;

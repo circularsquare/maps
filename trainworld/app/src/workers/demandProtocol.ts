@@ -307,8 +307,6 @@ export type ToDemand =
       /** T-2045: the focus pool's solve of `only`: kept once solved, though its free flow was
        * estimated (no whole solve ever reuses it there), so its zone answers after the next solve */
       keep?: boolean;
-      /** Only the focus pool divides morning origins among workers to estimate every period. */
-      part?: [number, number];
       /** T-1862: a cluster keeps its result only on exactly the network it solved */
       exactKeep?: boolean;
       /** T-2624: no free-flow preview after the edit: every line has the stops the shown

@@ -868,7 +868,7 @@ matching JavaScript. A changed asset hash is reported and ambiguous matches are 
   worker's first message is `booted` (its script and imports have loaded); until then `ClockClient`
   holds every message, init first, with its transfers unsent, so a worker whose script did not come is
   started again with all of them; a second failure is the failure screen's "The
-  train simulation could not start" [`startAgain`]. The focus pool's workers are not
+  train simulation could not start" [`startAgain`]. The focus pool's worker is not
   retried (a failed focus pool falls back to the main pool).
 
 #### WASM memory

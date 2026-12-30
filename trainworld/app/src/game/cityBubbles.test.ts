@@ -84,7 +84,7 @@ function client(city: CityId, s: State) {
     cur: s.solving ? newer : shownSolve, log: s.solving ? [shownSolve, newer] : [shownSolve], holding: {}, idle: () => false,
     solvingHolders: () => [0], placedHolders: () => [0],
     asides: {
-      fpool: s.focus ? { alive: true, n: 1, open: [city], workers: [silent("focus")] } : null, fversions: new Set(s.focus ? [900] : []), fshown: new Map(s.focus ? [[city, focusSolve]] : []),
+      fpool: s.focus ? { alive: true, open: [city], worker: silent("focus") } : null, fversions: new Set(s.focus ? [900] : []), fshown: new Map(s.focus ? [[city, focusSolve]] : []),
       fpushed: new Map(), fsent: [], focusSource, shownFocus: focusSource, focusAsked: () => null, focusComing: () => false, wakeFocusAsks() {}, focusSoon() {},
     },
     memCtrl: { allReady: () => !s.restarting, reopening: () => !!s.restarting, refreshing: !!s.restarting, respawnWaits: [] },

@@ -205,8 +205,7 @@ function xferDays(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Populatio
 }
 
 // period q's figures over the clusters `cs` (all of them for a result), as the state stands.
-// `part` (T-1543): this worker's part of the period's origins, its market left out of a period
-// it does not hold (`noMarket`)
+// Only the worker solving the market for this period includes it in its part.
 // (T-1735 `delta`: loads to add by purpose, `marketBlocks`' blocks: a window's pairs' new loads
 // less their old)
 function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobCluster[], part?: { at: [number, number]; noMarket: boolean }, delta?: Float32Array[]) {
