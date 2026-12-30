@@ -438,9 +438,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8346 [P3] {L:achievements} {waits:T-3377, T-8345 and T-8361 on master first} Pale medals for achievements from your other games
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
-- T-8348 [P2] {L:edit-speed} Kept train paths are right after a stop edit
-  - Context: Found 12-29 by ?patch=check on player-big.save: Cairo Line 5, Edit stops, remove the last stop with its x: 'T-4149 check: the kept run samples of lines 4 differ from the model's' (clockMain.ts). Whether a player sees trains drawn off is not known yet.
-  - Goal: No edit leaves a line's kept train paths different from ones worked out from nothing
+- T-8348 [P2] {L:edit-speed} Trains stay on the map while a stop edit calculates
+  - Context: Built, tree t8348. The new timetable's arrival can still empty a line whose new last stop needs a turnback: T-8373, on master too. Left: run 2 in notes/T-8348-plan.md, a middle stop removed from a line that keeps running.
+  - Goal: A line that keeps running keeps its trains from the click until its new timetable is in, and after
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
@@ -501,6 +501,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8369 [P3] {L:cleanup} The hourly cleanup also removes finished joint trees
   - Context: Anita 12-29 asked how often worktrees are cleaned up. agent-tree.mjs park runs hourly but passes over the stack and looks trees, so 14 had piled up (about 0.25 GB each). The landing agent removes them by hand until then.
   - Goal: A joint tree whose every change is on master, or kept in its own tree or branch, is removed within the hour; any other is listed with its reason
+- T-8373 [P2] {L:track-rework} {waits:run 1 of its plan, then Anita's word on trains appearing mid-line} Trains stay when an edit moves the last stop
+  - Context: T-8348's look, 12-29 on player-big: a stop edit that lays a new turnback empties the line, also on master since T-5049; after Stop editing its trains come back one by one over 20 game minutes. Second step in notes/T-8348-plan.md, run 1 first. Trains would appear mid-line, against Anita's T-206 rule: ask her.
+  - Goal: After Stop editing, the line has the trains its new timetable has under way at that minute, also while paused
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
