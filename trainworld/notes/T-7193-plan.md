@@ -46,6 +46,34 @@ Old: "When passing tracks are built, lines stopping there with no platform picke
 New: "At a station with passing tracks, lines stopping there with no platform picked use them, except the fastest of several, even if that moves a line drawn earlier."
 R32 (untouched lines keep their way) gives way only as the row says, and only by a change of track on the same pieces.
 
+## A move has to hold (track lead, 12-30, after the first landing round; this wins over step 4)
+
+**Found on the landing's build (stack100), opening players' saves on copies.** The ranking is right. The moves mostly don't happen, and some move a stop nobody aimed at. Both come from `move_stops`: it writes the platform into an Auto stop and
+searches, and in that search an Auto stop's platform is worth 0.05 s (`AUTO_MOVE_TIE_S`).
+- **Too weak to move:** any way that is 0.05 s quicker wins, and the passing track is a little slower to enter. On half of the 55 saves, a fast and a slower line still share a platform at 202 of 636 ways (255 before the change). Picked by
+  hand, 63 of 65 such ways on `na-883` and `asianita-678` separate over the same pieces, and three lines took all their 14, 13 and 15 picks at once. (Some ways counted there are right as they are: a third line runs through.)
+- **Too weak to stay (HSR5, player-big):** line 44 ends at Banha and line 99 at Shibin El-Kawm; both turn back over the inner track, and `plat_uses` counts that as running through, so the router leans 1.5 s off it. HSR5 stood on the inner
+  track there. Its aims at four other places make it search again, and 1.5 s beats 0.05 s. Picking Banha side 0 by hand does the same on today's master.
+- **HSR1 and HSR6 join HSR4 (Al Shahid Abd Al Moneim Riyad St):** they moved in as the fastest, and HSR4 should have moved out. By hand it can, over the same pieces. That its aim lost to a quicker way is my reading, not traced.
+
+**Rule: in this search, a stop stands where it is aimed, and every other stop stands where it stood.**
+
+1. In `move_stops`, hold every stop of the line for the search as a picked platform is held (`RunStop::hold`: the aimed ones at their target, the other Auto ones that have a platform where they are), then give each stop back its own `pin` and
+   `lit`. Nothing held may reach the stored line, the undo or `edit_impact`.
+2. Keep the result only if `only_tracks_differ` and every held stop is where it was held.
+3. If that fails, search once as now, with the aims unheld, and keep it only if at least one aim landed **and no stop without an aim moved**. So one bad aim doesn't cost a line its others. At most two searches per moving line and round.
+4. No new cost and no change to `AUTO_MOVE_TIE_S` or the router.
+
+**Tests** (in the ones this task adds):
+- Passing station B, and a third line that ends at the next passing station and turns back over its inner track. The express stands on the inner track at both. An edit that makes it move at B leaves its stop at the other.
+- The slower line is on the inner track and the passing track is slower to enter: it still moves out.
+- After a move every stop is Auto again, with its list as before; a later edit can move it.
+
+**On the landing's build** (scripts in `artifacts/trainworld/scratch/track-lead/`): `term1229/p4.mjs` on both builds, then `e279.py`: **pairs joined must be 0** (4 now: player-big 2, sandbox day 73 2). If a pair still joins, a slower line can't leave the
+inner track there: send me the place. `e281.mjs 0 2` (point `dir` at the build): shared and other together well under 202 of 636. More lines move than in the first round, so the list of lines over 1% fewer trains is made again.
+
+**Judged:** lines 42 (3.76 to 3.68 an hour) and 246 (8.48 to 8.43) on the outer track are the rule's price, and fine. With every shared way of `na-883` sorted by hand, two slower lines get 18% and 24% quicker round trips and a third gets 1.4% longer.
+
 ## Changes (under `trainworld/sim/src/track/`)
 
 1. **`world/reroute.rs#apply_rerouted_inner`**: after the line pass (`rederive_ops` applied), on forward edits, call `outer_plat_ops` with the stations from a new helper in `passing.rs`, `passing_stations_touched`. It takes the edit's touched pieces and the lines to look at: those in `affected`, and those of the pool that weren't built before and are now. It returns stations with `station_passing_state` 2 among the edit's touched stations (`Touch::stations`), those anchored on or at an end of a touched piece, and those on the built lines' way out and back. Read a piece's own anchors and end nodes, not `platforms_on`, which walks the neighbourhood of every piece. Walk each line's pieces once.
