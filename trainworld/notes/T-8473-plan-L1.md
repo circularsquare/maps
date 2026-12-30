@@ -111,7 +111,7 @@ plus a quad and a single between doubles laid the game's way): saved, the side b
 a. every line has the same path, round trip, trains and row pairs; b. Automatic changes nothing and breaks nothing; c. the single doubled, and a passing
 loop on it, run on the side of the doubles it joins; d. a flyover lays the same legs up; e. a double the player turned gets back,
 with Automatic, the side of the doubles it connects to, and the game's side where it stands alone. a's path and trains and the second half of e pass on master today; the rest should fail there.
-`trackShare.test.ts`: `sideOf` for a double, both quad orders, a set track, no ways. At landing, by name, the orchestrator's (a worker can't run scratch scripts): `fresh.mjs` on all 61 with `WASM=<tree>` (two halves side by side, about 6 minutes), `act.mjs bru`: 0 broken. Add the row pairs to `state` first.
+`trackShare.test.ts`: `sideOf` for a double, both quad orders, a set track, no ways. At landing, by name, the orchestrator's (a worker can't run scratch scripts): `fresh.mjs` on all 61 with `WASM=<tree>` (two halves side by side, about 6 minutes), `act.mjs bru`: 0 broken. `fresh.mjs` also compares the line rows now, so on master it reports `rows` on every network and after this landing nothing.
 One picture, the builder's: `artifacts/trainworld/scratch/track-lead/sides/sin-turned.save` (Singapore with its directions stored, right-hand game, ready made)
 opened with `play.mjs start` at zoom 15, beside `trainworld/data/packs/real/sin.save`: no difference to see. If it doesn't open or show in 2 runs, stop and report.
 **Stop and ask me** if a running line on the player saves changes path or trains, or if a pair on stored directions puts a train on the wrong rail.
