@@ -199,7 +199,16 @@ same(loopDirStop(closedShared, closedRun1, stClosed), "G", "closed at shared sto
 // Bare loop without stations and full ring keep next stop
 same(loopViaStop(bareLoop, bareLoop, { loop: "balloon", oneWay: false }, 0), "B", "bare loop keeps next stop");
 same(loopDirStop(bareLoop, bareLoop, { loop: "balloon", oneWay: false }), "B", "bare loop dir label keeps next stop");
-same(loopViaStop(["A", "B", "C", "D", "A"], ["A", "B", "C", "D", "A"], { loop: "circle", oneWay: false }, 0), "B", "full ring keeps next stop");
-same(loopDirStop(["A", "B", "C", "D", "A"], ["A", "B", "C", "D", "A"], { loop: "circle", oneWay: false }), "B", "full ring dir label keeps next stop");
+const ring = ["A", "B", "C", "D", "A"];
+const stRing = { loop: "circle" as const, oneWay: false };
+same(loopViaStop(ring, ring, stRing, 0), "B", "full ring keeps next stop");
+same(loopDirStop(ring, ring, stRing), "B", "full ring dir label keeps next stop");
+// Closing row wraps to the list's second stop (full ring and end loop starting on the loop)
+same(loopViaStop(ring, ring, stRing, 4), "B", "full ring closing row: run 0 -> B");
+same(loopViaStop(ring, runStops(ring, undefined, 1), stRing, 4), "D", "full ring closing row: run 1 -> D");
+const loopStart = ["D", "E", "F", "G", "C", "B", "A", "B", "C", "D"];
+const stLoopStart = { loop: "circle" as const, oneWay: false, reversals: [6] };
+same(loopViaStop(loopStart, loopStart, stLoopStart, 9), "E", "end loop starting on loop closing row: run 0 -> E");
+same(loopViaStop(loopStart, runStops(loopStart, undefined, 1), stLoopStart, 9), "C", "end loop starting on loop closing row: run 1 -> C");
 
 console.log("turnedLine.test: ok");

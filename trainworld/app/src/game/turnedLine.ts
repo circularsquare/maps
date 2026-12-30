@@ -178,7 +178,8 @@ function loopAhead(stops: readonly string[], loopStops: ReadonlySet<string>, k: 
 /**
  * Station id for a loop departure's "via" direction label: on a turned line's stem, a departure heading
  * toward a loop is named by the loop's first stop that way around so the two directions can be told apart;
- * a departure heading away from the loop, on the loop itself, or on any other loop keeps its next stop.
+ * a departure heading away from the loop, on the loop itself, or on any other loop keeps its next stop
+ * (a closing row wraps to the list's second stop).
  */
 export function loopViaStop(
   lStops: readonly string[],
@@ -186,7 +187,8 @@ export function loopViaStop(
   st: Pick<LineStats, "loop"> & Partial<Pick<LineStats, "oneWay" | "reversals">>,
   k: number,
 ): string {
-  const next = stops[k + 1] ?? "";
+  const closed = stops.length > 1 && stops[0] === stops[stops.length - 1];
+  const next = stops[k + 1] ?? (k === stops.length - 1 && closed ? stops[1] : "");
   const loopStops = loopStationsOf(lStops, stops, st);
   return (loopStops && loopAhead(stops, loopStops, k)) || next;
 }
