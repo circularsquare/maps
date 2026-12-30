@@ -1,11 +1,6 @@
 use super::*;
 use crate::demand::api::{chosen_cells, inside_legs};
 
-pub(super) struct SelectionPeriod<T> {
-    pub(super) probability: T,
-    pub(super) part: (u32, u32),
-}
-
 #[wasm_bindgen]
 impl EverydayApi {
     /// `cell_modes_of_day` with the none blocks after (as `cell_unreach_day`'s), the airport's terminals alone at
@@ -32,9 +27,7 @@ impl EverydayApi {
     pub fn keep_shown(&mut self, sig: String) {
         self.shown = Some(Shown {
             sig, mask: self.solved_mask(), edge_pair: self.edge_pair.clone(),
-            periods: std::array::from_fn(|q| self.per[q].as_ref().map(|p| SelectionPeriod {
-                probability: p.probability.clone(), part: p.part,
-            })),
+            periods: std::array::from_fn(|q| self.per[q].as_ref().map(|p| p.probability.clone())),
         });
     }
 
@@ -84,11 +77,11 @@ impl EverydayApi {
 }
 
 impl EverydayApi {
-    pub(super) fn selection_figures<'a>(&'a self, shown: Option<&'a Shown>) -> (&'a [u32], [Option<SelectionPeriod<&'a [[f32; 2]]>>; PERIODS]) {
+    pub(super) fn selection_figures<'a>(&'a self, shown: Option<&'a Shown>) -> (&'a [u32], [Option<&'a [[f32; 2]]>; PERIODS]) {
         let edge_pair = shown.map_or(&self.edge_pair, |h| &h.edge_pair);
         let periods = std::array::from_fn(|q| match shown {
-            Some(h) => h.periods[q].as_ref().map(|p| SelectionPeriod { probability: p.probability.as_slice(), part: p.part }),
-            None => self.per[q].as_ref().map(|p| SelectionPeriod { probability: p.probability.as_slice(), part: p.part }),
+            Some(h) => h.periods[q].as_ref().map(|p| p.as_slice()),
+            None => self.per[q].as_ref().map(|p| p.probability.as_slice()),
         });
         (edge_pair, periods)
     }
@@ -159,8 +152,7 @@ impl EverydayApi {
                     if mask >> q & 1 == 0 {
                         continue;
                     }
-                    if let Some(st) = &periods[q] {
-                        let prs = st.probability;
+                    if let Some(prs) = periods[q] {
                         for direction in 0..2 {
                             let share = if direction == 0 { share_out(day, everyday(kind), q) } else { share_ret(day, everyday(kind), q) };
                             let pr = if pi == NONE { 0.0 } else { prs[pi as usize][direction] };

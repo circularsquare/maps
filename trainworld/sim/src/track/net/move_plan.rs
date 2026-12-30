@@ -6,6 +6,8 @@
 //! pricing; Discard or Undo cancels cleanly.
 
 use super::*;
+use super::detour::join_box;
+use crate::track::frame::wrap_dx;
 use crate::track::lateral::q64;
 use crate::track::world::Op;
 use std::collections::{BTreeMap, BTreeSet};
@@ -243,6 +245,37 @@ impl MovePlan {
             }
         }
     }
+}
+
+/// How far from its rails a waiting move can change what a line draws, m: a platform gives way to the track beside it, and
+/// that to the next.
+const MOVE_REACH_M: f64 = 300.0;
+
+impl Network {
+    /// The groups of the waiting moves within reach of line `l`'s track, by the boxes round its parts and theirs, today and
+    /// moved.
+    pub(crate) fn moves_near(&self, l: u32) -> Vec<u32> {
+        let mine = |e: u32| self.edge_pieces(e).iter().flat_map(part_boxes).map(|b| {
+            let m = MOVE_REACH_M * self.k_at(0.5 * (b[1] + b[3]));
+            [b[0] - m, b[1] - m, b[2] + m, b[3] + m]
+        });
+        let path = self.line_path(l).iter().map(|&p| path_edge(p)).chain(self.back_only_edges(l));
+        let mine: Vec<[f64; 4]> = path.collect::<BTreeSet<u32>>().into_iter().filter(|&e| self.edge_ok(e)).flat_map(mine).collect();
+        let Some(all) = mine.iter().copied().reduce(join_box) else { return vec![] };
+        let meet = |a: &[f64; 4], b: &[f64; 4]| {
+            wrap_dx(0.5 * (b[0] + b[2] - a[0] - a[2])).abs() <= 0.5 * (b[2] - b[0] + a[2] - a[0]) && b[1] <= a[3] && a[1] <= b[3]
+        };
+        let hits = |pieces: &[geom::Piece]| pieces.iter().filter(|p| meet(&all, &p.bbox())).flat_map(part_boxes).any(|b| mine.iter().any(|a| meet(a, &b)));
+        let near = |e: u32| hits(self.edge_pieces(e)) || hits(&self.planned_fit(&self.move_plan, e).pieces);
+        let touched = |g: &MoveGroup| g.edges.iter().any(|&e| near(e)) || g.anchors.iter().filter_map(|&n| self.place_on_piece(n)).any(|(e, _)| near(e));
+        self.move_plan.groups(self).into_iter().filter(touched).map(|g| g.root).collect()
+    }
+}
+
+/// Boxes round the parts of `p`, each 1 km at most: one box round a long diagonal takes in half a city.
+fn part_boxes(p: &geom::Piece) -> impl Iterator<Item = [f64; 4]> + '_ {
+    let n = (p.plen / 1000.0).ceil().max(1.0);
+    (0..n as u32).map(move |i| p.bbox_part(p.plen * f64::from(i) / n, p.plen * f64::from(i + 1) / n))
 }
 
 /// The planned track waiting to move before an edit (`Network::moving`).

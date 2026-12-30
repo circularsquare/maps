@@ -1567,19 +1567,18 @@ fn commute_fans_are_the_mix_of_two_choices() {
         for at in (0..s * s).filter(|&at| cf.fc.via[at] != kernel::NO_FAN) {
             sk_f.r[at / s][sk.slot[at % s] as usize] = cf.fc.cost[at];
         }
-        let choice = |sk: &kernel::Skims, fans: Option<&kernel::CommuteFans>| kernel::mode_choice(&api.z, &api.gr, sz, sk, &all, &p, &api.nr, (0, 1), fans);
+        let choice = |sk: &kernel::Skims, fans: Option<&kernel::CommuteFans>| kernel::mode_choice(&api.z, &api.gr, sz, sk, &all, &p, &api.nr, fans);
         let (mo, m0, m1) = (choice(&sk, Some(&cf)), choice(&sk, None), choice(&sk_f, None));
         // T-3160: a few rows of the origins' stations held at a time, the same bits
-        for (fans, part) in [(Some(&cf), (0, 1)), (None, (0, 1)), (Some(&cf), (1, 2))] {
-            let full = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, &p, &api.nr, part, fans);
+        for (fans, full) in [(Some(&cf), &mo), (None, &m0)] {
             let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
             for cap in [3, 1] {
                 kernel::EXP_ROWS_CAP.with(|c| c.set(cap));
-                let rows = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, &p, &api.nr, part, fans);
+                let rows = choice(&sk, fans);
                 kernel::EXP_ROWS_CAP.with(|c| c.set(usize::MAX));
                 assert_eq!(full.rail.to_bits(), rows.rail.to_bits());
                 assert!(full.rail > 0.0);
-                assert_eq!(bits(&full.od), bits(&rows.od), "rule {rule}, part {part:?}");
+                assert_eq!(bits(&full.od), bits(&rows.od), "rule {rule}, fans {}", fans.is_some());
                 assert_eq!(bits(&full.od_fan), bits(&rows.od_fan));
                 assert_eq!(bits(&full.acc_home), bits(&rows.acc_home));
             }

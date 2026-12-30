@@ -43,7 +43,7 @@ import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_BOX_HEADER, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
+import { forget, game, mainState, planeToLocal, planStands, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
 import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, moneyState, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
@@ -737,6 +737,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   const applyN = noteApplied(), appliedAt = gameNow();
   cs.changes++;
+  if (service || named) planStands();
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   const purchase = bookTrains(a.take_trains_bought(), applied.r === 0 && TRAITS[msg.op.op].constructionNotice);
   const moved = a.take_service_moved();

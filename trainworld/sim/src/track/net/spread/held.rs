@@ -52,6 +52,7 @@ impl HeldGroup {
 }
 
 /// Curves Construct lays again after every group's turn.
+#[derive(Clone)]
 struct Again {
     stations: Vec<u32>,
     pushes: Option<Vec<Push>>,
@@ -89,6 +90,12 @@ pub struct HeldSpreads {
     layouts: RefCell<Option<Layouts>>,
 }
 
+impl Clone for HeldSpreads {
+    fn clone(&self) -> Self {
+        Self { groups: self.groups.clone(), again: self.again.clone(), moved: self.moved.clone(), layouts: RefCell::default() }
+    }
+}
+
 /// What a refresh moved in Construct's layout.
 #[derive(Default)]
 pub(crate) struct HeldMoved {
@@ -119,6 +126,16 @@ fn taken<K: Ord, V>(from: &mut BTreeMap<K, V>, pick: impl Fn(&V) -> bool) -> BTr
 }
 
 impl Network {
+    /// `read` in Construct's layout on a network an edit of `edges` and `nodes` is only tried on, with what that moved.
+    pub(crate) fn in_tried_layout<T>(&mut self, edges: &[u32], nodes: &[u32], read: impl FnOnce(&Network, HeldMoved) -> T) -> T {
+        let trial = self.held.clone();
+        let today = std::mem::replace(&mut self.held, trial);
+        let moved = self.refresh_held(edges, nodes);
+        let out = self.in_construct_layout(|net| read(net, moved));
+        self.held = today;
+        out
+    }
+
     /// Whether Construct's layout differs from today's.
     pub(crate) fn construct_moves(&self) -> bool {
         !self.held.moved.is_empty()
@@ -249,6 +266,14 @@ impl Network {
         Reads { pieces: near, stations: stations.into_iter().map(|n| self.spread_node(n)).collect() }
     }
 
+    fn stop_nodes_of(&self, n: u32) -> Vec<u32> {
+        self.station_of(n).map_or_else(|| vec![n], |s| self.station_nodes(s).to_vec())
+    }
+
+    pub(crate) fn stations_about(&self, pieces: &[u32]) -> BTreeSet<u32> {
+        self.about(pieces).stations.into_iter().flat_map(|n| self.stop_nodes_of(n)).collect()
+    }
+
     /// When Construct lays the group of `held`, solving it from that station.
     pub(super) fn first_of(&self, held: impl Iterator<Item = u32>) -> Option<When> {
         held.map(|m| Turns::order(self.station_built(m), m)).min()
@@ -302,7 +327,7 @@ impl Network {
             was.extend(grown);
             let laid = || active.iter().copied().filter(|&m| self.is_held(m));
             let when = self.first_of(laid()).unwrap();
-            let moves = laid().flat_map(|m| self.station_of(m).map_or_else(|| vec![m], |s| self.station_nodes(s).to_vec()))
+            let moves = laid().flat_map(|m| self.stop_nodes_of(m))
                 .flat_map(|m| self.covered_shift_ends(m, true).moves).collect();
             asked.insert(when, HeldGroup { active, off, covers: LaidEnds { moves, ..LaidEnds::default() }, ..HeldGroup::default() });
         }
@@ -408,7 +433,7 @@ impl Network {
         let mut stations: BTreeSet<u32> = self.about(&pieces).stations.into_iter()
             .filter(|&n| !self.is_laid(Shown::Station(n)) || self.station_faces_any(n, face_blueprint)).collect();
         stations.extend(diff.iter().flat_map(|m| m.stations.iter().copied()));
-        let nodes = stations.into_iter().flat_map(|n| self.station_of(n).map_or_else(|| vec![n], |s| self.station_nodes(s).to_vec())).collect();
+        let nodes = stations.into_iter().flat_map(|n| self.stop_nodes_of(n)).collect();
         HeldMoved { pieces, nodes }
     }
 

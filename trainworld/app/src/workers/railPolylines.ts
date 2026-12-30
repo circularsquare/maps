@@ -13,9 +13,7 @@ import { backStretches, run0Stretch } from "../game/lineRuns";
 import type { ClockLine, DrawnLineRow, LineRails } from "./protocol";
 import type { HeldBox, MovePlanAnchor, MovePlanNode } from "../game/types";
 
-export function stationRow(rows: Float64Array, k: number, anchor: true): { station: MovePlanAnchor; next: number };
-export function stationRow(rows: Float64Array, k: number, anchor: boolean): { station: MovePlanNode | MovePlanAnchor; next: number };
-export function stationRow(rows: Float64Array, k: number, anchor: boolean) {
+function stationRow(rows: Float64Array, k: number, anchor: boolean): { station: MovePlanNode | MovePlanAnchor; next: number } {
   const id = rows[k++], root = rows[k++], off = rows[k++] !== 0;
   const piece = rows[k], mid = rows[k + 1];
   if (anchor) k += 2;
@@ -131,6 +129,13 @@ export function sameRails(a: PlaneRails, b: PlaneRails): boolean {
     samePaths(a.tracks, b.tracks) && samePaths(a.leads, b.leads) && samePaths(a.rounds, b.rounds);
 }
 
+/** The two reads can order tracks by id differently. Slots count from the left in both. */
+export function withPlannedSlots(laid: PlaneRails, moved: PlaneRails, slots: readonly number[]): PlaneRails {
+  const tracks = laid.tracks.slice();
+  for (const slot of slots) tracks[laid.order[slot]] = moved.tracks[moved.order[slot]];
+  return { ...laid, tracks };
+}
+
 /** `rail_polylines` by piece. */
 export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
   const out = new Map<number, PlaneRails>(), p = packed(buf, RAIL_STRIDE);
@@ -210,7 +215,7 @@ export function lineEntryRows(buf: Float64Array): LineEntryRow[] {
 }
 
 /** `line_polylines` split into one packed `[n, rows, points]` buffer per line, each row's `first` rebased to its own points. */
-export function linesById(buf: Float64Array): Map<number, Float64Array> {
+export function linesById(buf: Float64Array, movedRails?: ReadonlyMap<number, PlaneRails>): Map<number, Float64Array> {
   const out = new Map<number, Float64Array>(), p = packed(buf, LINE_STRIDE, LINE_PT_STRIDE);
   const FIRST = LINE_STRIDE - 2, COUNT = LINE_STRIDE - 1;
   for (let k0 = 0; k0 < p.n; ) {
@@ -224,7 +229,12 @@ export function linesById(buf: Float64Array): Map<number, Float64Array> {
     const sub = new Float64Array(1 + n * LINE_STRIDE + ptCount * LINE_PT_STRIDE);
     sub[0] = n;
     sub.set(buf.subarray(p.row(k0), p.row(k1)), 1);
-    if (baseFirst !== 0) for (let i = 0; i < n; i++) sub[1 + i * LINE_STRIDE + FIRST] -= baseFirst;
+    if (baseFirst !== 0 || movedRails) for (let i = 0; i < n; i++) {
+      const r = 1 + i * LINE_STRIDE;
+      sub[r + FIRST] -= baseFirst;
+      // A built rail shown in its new place is drawn in the blueprint pass.
+      if (movedRails?.has(sub[r + 3])) sub[r + 8] |= LINE_BLUEPRINT;
+    }
     if (ptCount > 0) sub.set(buf.subarray(p.pt(baseFirst), p.pt(endPt)), 1 + n * LINE_STRIDE);
     out.set(line, sub);
     k0 = k1;

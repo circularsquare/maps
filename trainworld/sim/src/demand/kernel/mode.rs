@@ -32,7 +32,7 @@ pub fn fast_ln(x: f32) -> f32 {
 /// The rows of exp(-theta (station-to-station cost - offset)) per band of `Params::band` (`row(band,
 /// access station)`, both stations by place), with a zero diagonal: boarding and alighting at the same
 /// station is not a rail trip. The access logsum per origin subzone is built from them. A cache, each
-/// row worked out for the access stations the part's origins have, and kept until its slot is taken by a
+/// row worked out for the access stations the origins have, and kept until its slot is taken by a
 /// row the origins then at work need; an origin's own rows (`begin`, `ensure`) are never taken. A
 /// zone with few stations of its own reads a few rows of the table (T-3160).
 struct ExpRows<'a> {
@@ -242,9 +242,7 @@ pub fn walked(sz: &Subzones, p: &Params, u: usize, k: usize) -> f32 {
     if k < sz.acc_mid[u] as usize { sz.acc_d[k] } else { p.walk_eq_m(sz.acc_t[k]) }
 }
 
-/// The commutes' choice over part `k` of `n` of the origin zones, dealt round-robin (T-1543): every
-/// figure is a sum over origins, so the parts' figures add up to the whole's (`trips_total` is
-/// the whole's in every part). The stations are those of `pl`, every access entry's among them.
+/// The commutes' mode choice. The stations are those of `pl`, every access entry's among them.
 ///
 /// With the ferry fans (T-3892, `CommuteFans`, on the same `pl`): `share` of every pair's trips
 /// cost rail as the fans' station pairs have it, a ferry's minutes at `FAN_RIDE_W` (each pair's
@@ -255,23 +253,23 @@ pub fn walked(sz: &Subzones, p: &Params, u: usize, k: usize) -> f32 {
 /// the walking rule refuses the fans the station pairs it refuses everyone (their weights at the
 /// fans' exps); the fans' trips on a ferry go to `od_fan`.
 #[allow(clippy::too_many_arguments)]
-pub fn mode_choice(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, part: (u32, u32), fans: Option<&CommuteFans>) -> ModeOut {
+pub fn mode_choice(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, fans: Option<&CommuteFans>) -> ModeOut {
     match fans {
-        Some(_) => mode_choice_with::<true>(z, gr, sz, sk, pl, p, nr, part, fans),
-        None => mode_choice_with::<false>(z, gr, sz, sk, pl, p, nr, part, None),
+        Some(_) => mode_choice_with::<true>(z, gr, sz, sk, pl, p, nr, fans),
+        None => mode_choice_with::<false>(z, gr, sz, sk, pl, p, nr, None),
     }
 }
 
 /// `mode_choice` over every zone and station.
 #[cfg(test)]
 pub fn mode_choice_all(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, p: &Params, nr: &NoRail) -> ModeOut {
-    mode_choice(z, gr, sz, sk, &Places::all(sk.s), p, nr, (0, 1), None)
+    mode_choice(z, gr, sz, sk, &Places::all(sk.s), p, nr, None)
 }
 
 /// `mode_choice`, compiled apart with fans and without, so the pair loop without them is
 /// the one before them (T-3892).
 #[allow(clippy::too_many_arguments)]
-fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, (k, n): (u32, u32), fans: Option<&CommuteFans>) -> ModeOut {
+fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, fans: Option<&CommuteFans>) -> ModeOut {
     let fans = if FANS { fans } else { None };
     // a station is its place in `pl` from here on: each access entry's, and each one's slot in the skims
     let s = pl.len();
@@ -378,13 +376,9 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk
         len: super::super::lengths::LenOut::zero(),
     };
     let ozones: Vec<usize> = (0..z.n).filter(|&i| sz.zo_off[i + 1] > sz.zo_off[i]).collect();
-    // the stations any of this part's origins reaches
     let mut er = {
         let mut want = vec![false; s];
-        for (oi, &i) in ozones.iter().enumerate() {
-            if n > 1 && oi as u32 % n != k {
-                continue;
-            }
+        for &i in &ozones {
             for &u in &sz.zo[sz.zo_off[i] as usize..sz.zo_off[i + 1] as usize] {
                 for kk in sz.acc_off[u as usize] as usize..sz.acc_off[u as usize + 1] as usize {
                     want[acc[kk] as usize] = true;
@@ -535,9 +529,6 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk
     let mut len_touched: Vec<u32> = vec![];
     let lk = super::super::lengths::len_kernel(z.zone_m);
     for (oi, &i) in ozones.iter().enumerate() {
-        if n > 1 && oi as u32 % n != k {
-            continue;
-        }
         let base = gr.base(z, i);
         let us = &sz.zo[sz.zo_off[i] as usize..sz.zo_off[i + 1] as usize];
         let ou_zone: f32 = us.iter().map(|&u| ou[u as usize]).sum();

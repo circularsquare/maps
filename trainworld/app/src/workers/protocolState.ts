@@ -271,7 +271,7 @@ export interface ClockNode {
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];
-  plannedFrame?: { slotOffs: number[]; faces: number[]; line?: Float32Array; lineOffs?: Float32Array; beside?: [number | null, number | null] };
+  plannedFrame?: { at?: Pick<ClockNode, "x" | "y" | "lng" | "lat" | "heading">; slotOffs: number[]; faces: number[]; line?: Float32Array; lineOffs?: Float32Array; beside?: [number | null, number | null] };
   /** T-5092, T-4998: a home-piece station's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit
    * 0 left and bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for
    * each laid edge's use (0 both, 1 board, 2 alight), for drawing platform strips, one-platform boxes and edge marks */

@@ -1221,7 +1221,7 @@ scaling loads and places by trip shares for commutes and by purpose for everyday
 market directly. Rough solves crowd on from estimates and leave nothing for whole solves to reuse.
 
 An edit preview can estimate from the first period. Always replace edit estimates before refining so
-the rounds and final match to the bit (notes/T-1538.md, T-1543.md).
+the rounds and final match to the bit (notes/T-1538.md).
 
 While a solve steps through its rounds, the bubbles' sums for a day not sent with the round or for one purpose, which
 only the live state holds, are asked of the next round and answered on reaching it, and bubbles overtaken by a newer

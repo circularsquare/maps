@@ -651,19 +651,20 @@ export function buildStations(
     const e = n.anchor ?? n.slotsOn, pe0 = e !== undefined ? edgeEnds.get(e) : undefined;
     const ids = n.anchor === undefined ? waysAt.get(n.id) ?? [] : [];
     if (!n.plannedSlots?.length || !pe0 || (n.anchor === undefined && !ids.length)) continue;
-    const p = nodeWorld.get(n.id) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
+    const frame = n.plannedFrame!, at = frame.at ?? n;
+    const p = (frame.at ? undefined : nodeWorld.get(n.id)) ?? toLocal(at.lng, at.lat, WORLD_ANCHOR);
     const pts = edgePts.get(e!);
-    const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+    const perM = 1 / Math.cos(at.lat * Math.PI / 180);
     const halfM = n.platform / 2 * perM;
-    const { line, slotOffs, lineOffs, beside, faces } = n.plannedFrame!;
+    const { line, slotOffs, lineOffs, beside, faces } = frame;
     const sh0 = n.anchor !== undefined
       ? (line && line.length === 2 * PLATFORM_POINTS
-          ? shapeFromPoints(worldLineToLocal(line, n.x, n.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y), WORLD_ANCHOR)), halfM)
-          : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
+          ? shapeFromPoints(worldLineToLocal(line, at.x, at.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y), WORLD_ANCHOR)), halfM)
+          : { mx: 0, my: 0, ax: Math.cos(at.heading) * halfM, ay: -Math.sin(at.heading) * halfM, phi: 0 })
       : platformShape(ids.map((id) => way(n.id, id)), 0, halfM);
     const end = n.anchor === undefined && pts?.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
     const look = stationLook(n, n.brtStation), tram = look === ST_TRAM;
-    for (const span of stationSpans(slotOffs, n.plannedSlots, true, end, lineOffs, faces, { lat: n.lat, beside, tram })) {
+    for (const span of stationSpans(slotOffs, n.plannedSlots, true, end, lineOffs, faces, { lat: at.lat, beside, tram })) {
       const { sh, half } = spanBox(sh0, perM, span, look);
       planBoxes.push({ lx: p[0], ly: p[1], flag: ST_BLUEPRINT | spanFlags(span) | look, sh, half });
     }

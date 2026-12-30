@@ -196,7 +196,7 @@ fn pairs_reproduce_mode_choice(ferry: bool) {
             let cf = CommuteFans::new(g, p, &sk, api.ferry_lines(), &all, |x| api.want[x]);
             assert_eq!(cf.is_some(), ferry);
             let fans = cf.as_ref().map(|c| &c.fc);
-            let mo = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, p, &api.nr, (0, 1), cf.as_ref());
+            let mo = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, p, &api.nr, cf.as_ref());
             let od_want = |k: usize| mo.od[k] as f64 + mo.od_fan.get(k).copied().unwrap_or(0.0) as f64;
             let (z, gr) = (&api.z, &api.gr);
             let share = p.period_share as f64;

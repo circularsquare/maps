@@ -142,7 +142,7 @@ impl DemandApi {
             }
             let Some(st) = self.period(q) else { continue };
             let f = load_factor(day as usize, WORK, q) as f64;
-            let lead = if st.part.0 == 0 { st.p.period_share as f64 } else { 0.0 };
+            let lead = st.p.period_share as f64;
             for x in 0..2 {
                 for k in 0..N_LEN {
                     let i = x * N_LEN + k;

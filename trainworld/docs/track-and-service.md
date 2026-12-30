@@ -131,7 +131,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   drags into a move plan (T-4864); any unselected node leaves the drag to the map. notes/T-093.md.
   A branch planned off constructed track has two places while that track has a planned move (T-7546,
   `MovePlan::anchors`): trains keep to the old one, and the branch is drawn from its place on the planned
-  track, following each further move and turning with it. Dragged itself, its joint slides along the track.
+  track, following each further move and turning with it. Rail lines that wait for Construct, and their stops, are
+  drawn as Construct would leave them with every waiting move and what those lines need built
+  (`wasm/move_plan.rs` `in_move_layout`, `net/paths.rs` `rail_line_waits`). The preview of a stop or waypoint uses that
+  layout too. Dragged itself, the branch's joint slides along the track.
   Track drawn onto such track joins it at the planned place, where the track tool snaps, and is stored in both places.
   So does track drawn onto track a planned station pushes: the track tool picks and previews the rails where Construct
   lays them (`map/movePlan.ts` `plannedRails`, `held.rs` `in_layout_with_new`), while the line is fitted to today's. An

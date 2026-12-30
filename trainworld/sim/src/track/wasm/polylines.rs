@@ -9,7 +9,7 @@ use crate::track::derived::DEntry;
 use crate::track::drawn::{lead_len, spaced, Lead, Rail, SAME_S};
 use crate::track::geom::render_chainages;
 use crate::track::lateral::LineOff;
-use crate::track::net::{path_dir, path_key, with_part, LoopKind, PathEntry};
+use crate::track::net::{entry, path_dir, path_key, with_part, LoopKind, PathEntry};
 use crate::track::net::END_PAD;
 use crate::track::params::{CABIN_ROUND_M, PAIR_COVER_M, TRACK_PITCH_M};
 use crate::track::service::LineSvc;
@@ -1078,6 +1078,49 @@ pub(super) fn rows_after(api: &TrackApi, line: u32) -> Vec<f64> {
     let ls = crate::track::service::build_line(&api.w.net, line);
     let svc = ls.ok.then_some(&ls);
     api.w.net.as_drawn(Shown::Line(line), |net| line_polylines_by(net, &[line], |_| svc))
+}
+
+/// `rows_after` of a line still waiting for Construct, on a network where all it needs is built.
+pub(super) fn rows_waiting(net: &Network, line: u32) -> Vec<f64> {
+    let ls = LineSvc { running: false, ..crate::track::service::build_line(net, line) };
+    let svc = ls.ok.then_some(&ls);
+    line_polylines_by(net, &[line], |_| svc)
+}
+
+/// `rows_waiting`'s rows marked blueprint where `net`, today's network, has no track yet.
+pub(super) fn as_waiting(net: &Network, mut rows: Vec<f64>) -> Vec<f64> {
+    let n = rows[0] as usize;
+    for row in rows[1..].chunks_exact_mut(LINE_STRIDE).take(n) {
+        if !net.entry_built(entry(row[3] as u32, row[4] as u8, 0)) {
+            row[8] = (row[8] as u32 | LINE_BLUEPRINT) as f64;
+        }
+    }
+    rows
+}
+
+/// The rows of `rails` (`rail_polylines_in`) on pieces whose rails lie elsewhere in `today`'s.
+pub(super) fn rails_elsewhere(rails: &[f64], today: &[f64]) -> Vec<f64> {
+    fn by_piece(buf: &[f64]) -> std::collections::BTreeMap<u32, Vec<(&[f64], &[f64])>> {
+        let (rows, pts) = buf[1..].split_at(buf[0] as usize * RAIL_STRIDE);
+        let mut out = std::collections::BTreeMap::<u32, Vec<_>>::new();
+        for row in rows.chunks_exact(RAIL_STRIDE) {
+            let [first, count] = [row[RAIL_STRIDE - 2], row[RAIL_STRIDE - 1]].map(|x| x as usize * PT_STRIDE);
+            out.entry(row[0] as u32).or_default().push((row, &pts[first..first + count]));
+        }
+        out
+    }
+    let old = by_piece(today);
+    let (mut rows, mut pts) = (vec![], vec![]);
+    for (e, now) in by_piece(rails) {
+        if old.get(&e).is_some_and(|was| was.iter().map(|x| x.1).eq(now.iter().map(|x| x.1))) { continue; }
+        for (row, p) in now {
+            rows.extend_from_slice(row);
+            let at = rows.len() - 2;
+            rows[at] = (pts.len() / PT_STRIDE) as f64;
+            pts.extend_from_slice(p);
+        }
+    }
+    packed(rows, RAIL_STRIDE, pts)
 }
 
 pub(super) fn line_polylines_by<'a>(
