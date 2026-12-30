@@ -1,5 +1,5 @@
-"""T-5435: does a registry + market-rows pair fit a packs folder? The one check behind snap8800.py, check_resources.py
-and deploy.py's preflight (read only).
+"""T-5435: does a registry + market-rows pair fit a packs folder? The one check behind snap8800.py, check_resources.py,
+freeze.py and deploy.py's preflight (read only).
 
     venv\\Scripts\\python.exe trainworld/tools/ops/pack_integrity.py [--commit REV | --game DIR] [--packs DIR] [--drives FILE]
 
@@ -9,8 +9,10 @@ and market-rows.json (app/src/game, or a freeze's game/). Exit 1 when anything b
 
 The rule: every zone the registry lists ships whole and agrees with its market row. So each zone has its five files in
 packs/ (freeze.ZONE_FILES), its .json header's arrays lie inside its .bin, it has a market row, and its .market.json
-names it, the registry's market place and as many zones as its row; market-rows.json holds no zone the registry lacks;
-and market-drives.bin lists every row with a position, with the market-zones.bin it indexes beside it. A Barcelona whose .market.json was gone built with 0 intercity
+names it, the registry's market place and as many zones as its row. Commute and everyday home indices must fit the
+pack's own zones, and each destination must name a market row's place and a zone below that row's zone count.
+market-rows.json holds no zone the registry lacks. market-drives.bin lists every row with a position, with the
+market-zones.bin it indexes beside it. A Barcelona whose .market.json was gone built with 0 intercity
 trips and "No route." and nothing said so (T-5435).
 """
 import argparse
@@ -21,6 +23,7 @@ import re
 import struct
 import sys
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from pathlib import Path
 
 TW = Path(__file__).resolve().parents[2]
@@ -31,11 +34,12 @@ import freeze  # noqa: E402
 ZONE_FILES = freeze.ZONE_FILES
 DTYPE = {"u8": 1, "i8": 1, "u16": 2, "i16": 2, "u32": 4, "i32": 4, "f32": 4, "u64": 8, "i64": 8, "f64": 8}
 SHOWN = 20
-# a .market.json is up to tens of MB; its zone, place and zones list come first, so only a head is read
-HEAD_BYTES = 1 << 18
+TRIPS = ((b"commute_home", b"commute_place", b"commute_work"),
+         (b"everyday_home", b"everyday_place", b"everyday_zone"))
+TRIP_KEYS = {key for group in TRIPS for key in group}
 _ZONE = re.compile(rb'[{,]\s*"zone"\s*:\s*"([^"]*)"')
 _PLACE = re.compile(rb'[{,]\s*"place"\s*:\s*(-?\d+)')
-_ZONES = re.compile(rb'[{,]\s*"zones"\s*:\s*\[')
+_ZONES = re.compile(rb'[{,]\s*"zones"\s*:\s*\[\s*')
 
 
 @dataclass
@@ -62,24 +66,32 @@ class Report:
                 f"{len({i for v in self.missing.values() for i in v})} zones, {len(self.mismatch)} mismatches")
 
 
-def market_head(path):
-    """(zone, place, number of zones) from a .market.json, read only as far as its zones list."""
-    n, b = None, b""
-    with open(path, "rb") as f:
-        while more := f.read(HEAD_BYTES):
-            b += more
-            m = _ZONES.search(b)
-            if not m:
-                continue
-            if b[m.end():].lstrip().startswith(b"]"):
-                n = 0
-                break
-            end = b.find(b"]]", m.end())  # the list's end: its entries are flat [x, y] pairs
-            if end >= 0:
-                n = b.count(b"[", m.end(), end + 1)
-                break
+def market_head(b):
+    """(zone, place, number of zones) from a .market.json."""
+    n = None
+    if m := _ZONES.search(b):
+        if b.startswith(b"]", m.end()):
+            n = 0
+        elif (end := b.find(b"]]", m.end())) >= 0:
+            n = b.count(b"[", m.end(), end + 1)
     zone, place = _ZONE.search(b), _PLACE.search(b)
     return (zone.group(1).decode("utf-8") if zone else None, int(place.group(1)) if place else None, n)
+
+
+def trip_fault(data, place, n, destinations):
+    arrays = market_rows.trip_arrays(data, TRIP_KEYS)
+    for home, target, away in TRIPS:
+        trips = zip_longest(arrays.get(home, ()), arrays.get(target, ()), arrays.get(away, ()))
+        for i, (h, p, z) in enumerate(trips):
+            if h is not None and not 0 <= h < n:
+                return f"{home.decode()}[{i}] is {h} for home place {place} ({n} zones)"
+            if p is None:
+                continue
+            if p not in destinations:
+                return f"{target.decode()}[{i}] names place {p} with no market row"
+            cid, count = destinations[p]
+            if z is not None and not 0 <= z < count:
+                return f"{away.decode()}[{i}] is {z} for place {p} ({cid}, {count} zones)"
 
 
 def drives_table(b):
@@ -147,6 +159,7 @@ def check(reg, rows, packs, drives=None):
         for cid, row in rows.items():
             if row.get("country") in table and (fault := market_rows.abroad_fault(row)):
                 r.mismatch.append(f"{cid}: {fault}")
+    destinations = {row["place"]: (cid, row.get("zones", 0)) for cid, row in rows.items() if "place" in row}
     ids = set()
     for c in reg["cities"]:
         cid = c["id"]
@@ -171,7 +184,10 @@ def check(reg, rows, packs, drives=None):
         if ".market.json" in gone:
             continue
         try:
-            zone, place, n = market_head(packs / (cid + ".market.json"))
+            data = (packs / (cid + ".market.json")).read_bytes()
+            zone, place, n = market_head(data)
+            if n is not None and (fault := trip_fault(data, place, n, destinations)):
+                r.mismatch.append(f"{cid}.market.json {fault}")
         except (OSError, ValueError) as e:
             r.mismatch.append(f"{cid}.market.json unreadable ({e})")
             continue

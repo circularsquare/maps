@@ -36,7 +36,6 @@ import hashlib
 import json
 import math
 import os
-import re
 import subprocess
 import sys
 import time
@@ -989,18 +988,13 @@ def assign_places(reg):
     }
 
 
-_NAMED = re.compile(rb'"(commute_place|everyday_place|everyday_kind)"\s*:\s*\[([0-9,\s]*)\]')
-
-
 def named_places(cid):
     """{b"commute_place" | b"everyday_place" | b"everyday_kind": that array of cid's market pack as it stands}.
     A regex over the raw file: 7 s for 4,000 packs, against 46 s parsing them."""
     p = PACKS / f"{cid}.market.json"
-    out = {}
-    if p.exists():
-        for m in _NAMED.finditer(shared_lock.read_bytes(p)):
-            out[m.group(1)] = [int(q) for q in m.group(2).split(b",") if q.strip()]
-    return out
+    if not p.exists():
+        return {}
+    return market_rows.trip_arrays(shared_lock.read_bytes(p), (b"commute_place", b"everyday_place", b"everyday_kind"))
 
 
 def naming_gone(reg):

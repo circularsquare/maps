@@ -41,10 +41,10 @@ class PackIntegrity(unittest.TestCase):
             (self.packs / (cid + ".bin")).write_bytes(b"\0" * 8)
             n = self.rows[cid]["zones"]
             # zones past the head read, as in a real tens-of-MB pack
-            pad = " " * (pi.HEAD_BYTES if cid == "bar" else 0)
+            pad = " " * (1 << 18 if cid == "bar" else 0)
             zones = ",".join(f"[{i},-{i}]" for i in range(n))
             (self.packs / (cid + ".market.json")).write_text(
-                f'{{"format":3,"zone":"{cid}","place":{c["place"]},"frame":{{"kind":"equirect"}},{pad}"zones":[{zones}],"commute_place":[9]}}')
+                f'{{"format":3,"zone":"{cid}","place":{c["place"]},"frame":{{"kind":"equirect"}},{pad}"zones":[{zones}]}}')
         (self.packs / "market-drives.bin").write_bytes(drives(["bar", "mad"]))
         (self.packs / "market-zones.bin").write_bytes(b"")
 
@@ -62,6 +62,36 @@ class PackIntegrity(unittest.TestCase):
     def test_fitting_packs_pass(self):
         r = pi.check(self.reg, self.rows, self.packs)
         self.assertTrue(r.ok(), r.lines())
+
+    def trips(self, **changes):
+        self.rows["mad"]["zones"] = 1
+        (self.packs / "mad.market.json").write_text('{"zone":"mad","place":2,"zones":[[0,0]]}')
+        path = self.packs / "bar.market.json"
+        pack = json.loads(path.read_bytes())
+        pack.update(commute_home=[2, 1], commute_place=[2, 2], commute_work=[0, 0],
+                    everyday_home=[1, 2], everyday_place=[2, 2], everyday_zone=[0, 0])
+        pack.update(changes)
+        path.write_text(json.dumps(pack))
+        return pi.check(self.reg, self.rows, self.packs)
+
+    def test_trips_fit(self):
+        r = self.trips()
+        self.assertTrue(r.ok(), r.lines())
+
+    def test_unknown_place(self):
+        for key in ("commute_place", "everyday_place"):
+            r = self.trips(**{key: [2, 9]})
+            self.assertEqual(r.mismatch, [f"bar.market.json {key}[1] names place 9 with no market row"])
+
+    def test_past_destination(self):
+        for key in ("commute_work", "everyday_zone"):
+            r = self.trips(**{key: [0, 1]})
+            self.assertEqual(r.mismatch, [f"bar.market.json {key}[1] is 1 for place 2 (mad, 1 zones)"])
+
+    def test_past_home(self):
+        for key in ("commute_home", "everyday_home"):
+            r = self.trips(**{key: [2, 3]})
+            self.assertEqual(r.mismatch, [f"bar.market.json {key}[1] is 3 for home place 1 (3 zones)"])
 
     def test_lost_market_pack_is_named(self):
         (self.packs / "bar.market.json").unlink()

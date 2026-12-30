@@ -8,9 +8,18 @@ index entry, which the new game sheet and the joint solve read.
 """
 import json
 import math
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+_NAMED = re.compile(rb'"(commute_home|commute_place|commute_work|everyday_home|everyday_place|everyday_zone|everyday_kind)"\s*:\s*\[([-0-9,\s]*)\]')
+
+
+def trip_arrays(data, keys):
+    """Read selected integer arrays without decoding tens of MB of unrelated market pack data."""
+    return {m[1]: list(map(int, m[2].split(b","))) if m[2].strip() else []
+            for m in _NAMED.finditer(data) if m[1] in keys}
 
 
 def path(root=ROOT):
