@@ -6,3 +6,5 @@
 
 **Call made mid-build, 12-30 15:31 (orchestrator, answering t8477's question 2):** Take the alternative: leave *.test.ts and *.test.tsx out of the scan entirely, since the frozen copy only has to serve what the app itself reads. One rule, no extra branch. First confirm by reading that nothing run from the frozen copy runs the Node tests; if something does, say so in the report and keep test files in. No other widening of this test. Question: "T-8477 after fixing the ancestor comparison, the same freeze test now fails on app/src/game/issueTexts.test.ts reading sim/src/track which the gate copy lacks. This is a Node test only. I recommend excluding .test.ts and .test.tsx from app copy dependency checks inside trainworld while still failing references outside trainworld in all files. Alternative exclude test files from the scan entirely. Which do you approve?"
 
+**Call made mid-build, 12-30 15:40 (orchestrator, to t8477):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t8477-T-8477-code-written-20261230153749188596-neon.md. Check each finding against the code, fix the real ones and name the others.
+
