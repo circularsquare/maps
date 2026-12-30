@@ -1,5 +1,7 @@
 # T-8452 plan: a cloud builder's full test run counts at the landing
 
+**Call made mid-build, 12-30 12:01 (orchestrator, answering t8452's question 1):** Keep the settled model: --release leaves out cloud builders' runs only; a run here or on GitHub counts as today. My wording was too narrow. Question: "The decision says a release needs a run on this computer, but the approved plan and check explicitly accept local or GitHub passes, stored identically as []. Should I keep that settled model with --release excluding cloud only (recommended, preserves existing GitHub behavior), or require local only and change the stored model?"
+
 **Now.** `tools/master_tests.py` keeps one record, sim/ hash to what failed. Two sources write a pass: `agent_cargo.py test --full`
 here and GitHub's workflow. A cloud builder ran the full suite on the exact commit (12-30, 1,824 passed), and `finish` ran it here
 again: 20 minutes on 2 cores, at a time when 14 of 14 were taken.
