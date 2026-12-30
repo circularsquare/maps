@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart (2026-12-29): closed without code: On master 85e101dae. The look passed at zoom 14.5 to 18.3 in light and dark.
+- T-8348 [P2] {L:edit-speed} Trains stay on the map while a stop edit calculates (2026-12-29): closed without code: On master 4c763db53. The look counted the trains: never fewer than 6 of 8 while a middle stop edit calculates; moving the last stop is T-8373.
+- T-8345 [P2] {L:achievements} Thirteen new achievements (2026-12-29): Thirteen achievements can be earned, 104 steps worth 1,255 points in all; checked in the game. Close check (Neon): done.
+- T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats (2026-12-29): Hair no longer shows through or beside any of the eight hats. Close check (Neon): done.
+- T-8360 [P3] {L:cleanup} One function decides when an edit is answered (2026-12-29): Four building settings share one message, and handleEdit picks its answer in one tested function. The one-path check gives the same result as master, with three undo cases that fail there too (T-8391). Close check (Neon): done.
+- T-8359 [P3] {L:cleanup} A setting reaches the simulation through one message (2026-12-29): Four building settings share one message, and handleEdit picks its answer in one tested function. The one-path check gives the same result as master, with three undo cases that fail there too (T-8391). Close check (Neon): done.
 - T-8389 [P3] {L:track-rework} Exact stops says at once why a line stops running (2026-12-29): closed without code: Not a fault: run on 12 single track branches, a zoomed out click in Exact already adds the one stop that works and the line keeps running. notes/T-8389-plan.md.
 - T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains (2026-12-29): Typical save: longer trips +6.1% on weekdays, -12.1% on Saturday, -6.8% on Sunday, the average day the same to 0.001%. One test now expects the weekday's share (750 to 795.8 trips, 1.06104). The big save's figures are still to come. Close check (Neon): done.
 - T-8354 [P3] {L:cleanup} One way to place a bus stop by hand (2026-12-29): Paths nothing ran any more are removed, cables are fitted once, and a bus stop's hover and click share one path. Close check (Neon): done.

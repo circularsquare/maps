@@ -3,6 +3,67 @@
   "line": "",
   "items": [
     {
+      "id": "c227",
+      "text": "joined stations show each station's platforms",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8169",
+      "by": "cloud",
+      "at": "2026-12-30T03:28:11Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c226",
+      "text": "planned crossover markers fade out as you zoom in and the tracks separate",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8372",
+      "by": "t8372",
+      "at": "2026-12-30T03:27:09Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "refines unreleased T-8184, c125"
+    },
+    {
+      "id": "c225",
+      "text": "added 13 achievements, like Scenic route, Stairs world and Octuple tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8345",
+      "by": "t8345",
+      "at": "2026-12-30T03:25:43Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
+      "id": "c224",
+      "text": "fixed trains disappearing while a stop edit was being calculated",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8348",
+      "by": "t8348",
+      "at": "2026-12-30T03:19:38Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
+      "id": "c223",
+      "text": "load a settings file to start a game with different timetables and fares",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3377",
+      "by": "t3377",
+      "at": "2026-12-30T03:19:08Z",
+      "rev": 1,
+      "area": "community",
+      "fix": false
+    },
+    {
       "id": "c222",
       "text": "fewer long trips on weekends, slightly more on weekdays",
       "edited": null,
