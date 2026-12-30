@@ -727,9 +727,9 @@ pub(super) fn blamed_pieces(net: &Network, cand: &[u32], issues: &[Issue]) -> Ve
 
 /// What changes with a piece's family (T-3088): each station on track that changes family gets a
 /// platform its kind then allows (a tram stop's when all its track is tram, else a rail station's:
-/// cut to a tram stop's longest, or out to a rail station's shortest), and each line that becomes a
-/// tram line (by its stops, T-3889) loses its picked trains. Every line on track that changes
-/// family is in the ops, so the edit checks it (a train line never runs on tram track).
+/// cut to a tram stop's longest, or out to a rail station's shortest), and each line on
+/// track that changes family is in the ops, so storing it settles its type and the edit checks it (a train
+/// line never runs on tram track).
 fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
     let Some(to) = w.kind else { return vec![] };
     let moved = |e: u32| cand.binary_search(&e).is_ok() && net.edge_data(e).is_some_and(|d| kind_ok(&d, w)) && net.edge_kind[e as usize].spec().family != to.spec().family;
