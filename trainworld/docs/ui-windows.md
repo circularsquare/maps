@@ -440,7 +440,8 @@ then removed from the address bar; other URL parameters are untouched.
   characters, the map games' name filter on the server) with Join, or Leave the leaderboards (the
   name is kept); a line says why a sandbox game, a modded one or a refused version is not listed. Each person shows once per
   board. A game counts at the figures it last sent, not its best, sent only from a whole final solve of the
-  network as it is (no solve running or held, never the past 24 hours' stand-in; the score on screen takes the same finals,
+  network as it is (every accepted edit has reached the trip calculation, no solve running or held, never the past
+  24 hours' stand-in; the score on screen takes the same finals,
   `scoreSettled`); on each board the person's
   row is their best game there. Anita's feedback inbox has a Leaderboards tab that sets a cutoff date:
   games last sent before it count on no board until played again. Country (`country_<cc>`), region (`region_<realm>`, multi-country or

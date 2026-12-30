@@ -611,7 +611,10 @@ export class DemandClient {
     this.packs.releaseView();
     let svc = serviceFromSnapshot(snap);
     const key = keyOf(svc);
-    const paused = this.pauseHolds(snap, key);
+    const changed = key !== this.lastKey;
+    const paused = this.pauseHolds(snap, changed);
+    // A fare edit can keep the world version. Its old final must never look settled between signals.
+    if (changed && !paused && !this.failed) demandUpdating.value = true;
     if (snap.upTo !== undefined) demandCovered(snap.upTo);
     if (paused) return;
     // the first network after a whole-game load is the one the clock waits for (T-149)
@@ -635,11 +638,11 @@ export class DemandClient {
     const wv = networkWorld.peek();
     const shownAhead = early?.key === key && !!early.shown;
     // (never emptied for the network they are of: it starts no solve, so nothing would replace them)
-    this.pub.judgeAway(key === this.lastKey);
+    this.pub.judgeAway(!changed);
     // T-2849: demand that failed will solve nothing, so no edit waits on it
     if (this.failed) { finalWorld.value = wv; return; }
-    this.bars.network(gameLoad, key !== this.lastKey);
-    if (key === this.lastKey) {
+    this.bars.network(gameLoad, changed);
+    if (!changed) {
       const same = this.latest();
       if (same) this.pub.netWorld.set(same, wv);
       if (this.idle() || (same && !this.waiting && this.cur?.svc === same && demandView.peek()?.final && (this.cur.refused || demandView.peek()?.version === this.cur.version))) finalWorld.value = wv;
@@ -668,7 +671,6 @@ export class DemandClient {
       this.gameSolved = false;
       this.pub.pushed.clear();
     } else this.asides.endFocus();
-    demandUpdating.value = true;
     demandStep.value = { done: 0, of: 1 }; // T-1790: no count until the solve's own steps are known
     // T-1223: a game loaded with no stations ahead makes its fine set afresh; an edit marks its zones
     const prev = this.latest();
@@ -699,9 +701,9 @@ export class DemandClient {
 
   /** Whether `snap` waits for the game to run ("Recalculate trips while paused" off and the game paused).
    * A game's own load never waits, nor a network demand reads the same as the one in hand. */
-  private pauseHolds(snap: NetworkSnapshot, key: string): boolean {
+  private pauseHolds(snap: NetworkSnapshot, changed: boolean): boolean {
     const waits = !display.peek().recalcWhilePaused && !clock.running.peek();
-    if (!waits || gameLoadArmed() || this.failed || key === this.lastKey) {
+    if (!waits || gameLoadArmed() || this.failed || !changed) {
       this.pausedSnap = null;
       demandHeld.value = false;
       return false;
