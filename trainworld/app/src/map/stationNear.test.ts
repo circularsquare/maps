@@ -1,4 +1,4 @@
-// docs/ui-map.md "One-platform stations"
+// docs/ui-map.md "Stations" (One-platform stations)
 // T-8383: the station tool's ghost finds the track at a point without a pass over every piece, on each pointer move.
 // Run with: npm run test:ts --prefix trainworld/app src/map/stationNear.test.ts
 import "../game/testBrowser";
