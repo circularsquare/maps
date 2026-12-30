@@ -462,7 +462,8 @@ async function dispatch(msg: ToClock) {
   }
   if (msg.kind === "leave") {
     finalizeBeforeSave(msg.finalizeLine);
-    return await leave(msg);
+    cs.handling = true;
+    try { return await leave(msg); } finally { cs.handling = false; }
   }
   if (msg.kind === "stay") return await stay();
   if (panicState.modelDown) {
@@ -489,6 +490,7 @@ async function dispatch(msg: ToClock) {
   if (panicState.previewsOffAt === cs.trackVersion && jumpsAhead(msg)) return failAnswer(msg, []);
   const changes = !isPreview(msg) && msg.kind !== "query";
   if (changes) todayState.todayGen++;
+  cs.handling = changes;
   try {
     if (msg.kind === "edit") panicState.lastEdit = msg.op.op;
     if (msg.kind === "saveSlot") return await manageSlot(msg);
@@ -498,6 +500,7 @@ async function dispatch(msg: ToClock) {
     // (one still stepping goes on in its own tasks)
     if (followUp && !followUp.step && !followUp.job && jumpsAhead(msg)) startNow(followUp);
   } finally {
+    cs.handling = false;
     // T-3803: a follow-up an edit went ahead of and no edit's took in (the edit refused, or one with no state) goes
     // on its own
     if (followUp?.carry) {

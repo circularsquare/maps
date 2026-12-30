@@ -318,6 +318,8 @@ export const cs = {
   epoch: NaN,
   /** T-3686: true during `loadGame`..`restart` so no half-loaded state or snapshot goes out */
   midLoad: false,
+  /** an edit, a load or a save from the queue is being handled, also while it waits for a download (T-8381) */
+  handling: false,
   timing: {} as Record<string, number>,
   fares: startFares() as Fares,
   firstBuiltAt: null as [number, number] | null,
