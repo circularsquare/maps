@@ -1449,7 +1449,8 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   and go on, as where double track parts into a track each way and meets again: no queue starts
   there), per direction and per pass (a line that comes over the same track again the same way loads it
   each time, T-7557, and a section ends where the number of passes changes; one that carries on past a
-  passing station is one pass): `s = 70 s + v / 0.6 m/s²`
+  passing station is one pass, and an edit on either side of the station's passing tracks, or on them, builds both sides
+  again, as a load does, T-8289, `hot_passing_ends`): `s = 70 s + v / 0.6 m/s²`
   (v the top speed reached on it), so at most 41 trains/h at 40 km/h, 34 at 80, 29 at 120, 25 at
   160, 16 at 320 (T-517). Tram track (both kinds) holds 60 s + v / 0.6 (41 an hour at the street
   tram's 60 km/h), its platform dwell + 60 s (40 an hour at the 30 s dwell), its own crossings
