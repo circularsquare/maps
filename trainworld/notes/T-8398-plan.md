@@ -27,7 +27,7 @@ After T-8337 (line numbers from `.tw-trees/t8337`). Scope: riders on a hovered t
   - `python trainworld/tools/agent_cargo.py check`
 
 ## After the check (this wins over the steps)
-notes/T-8398-check-2.md has file and line for each point; T-8398-check.md is about the first version.
+notes/T-8398-check.md has file and line for each point; T-8398-check-1.md is about the first version.
 1. Step 2 and `hasLineOnEdge` with its test are out. The dead branch at `trackHover.ts:264` and the unused string `trackHover.lineRuns` go; `!w` leaves the plan.
 2. In `edgeRiders` a line counts only while `w.lineStats[l.id]?.status === "running"`, else -1. A planned line or one in a deactivated city does have run rows, so without this its old riders would show until the next trips.
 3. The game run on player-big passes if the number is the same at every spot where master shows one. A row that appears only afterwards is listed with its cause (a crossover folded into a pair, a faded first stroke). One spot has a planned line and one a line in a deactivated city, both hovered before new trips are in.
