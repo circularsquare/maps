@@ -36,8 +36,9 @@ pub(super) mod placement {
         (oe0 == oe1 && ow0 == ow1).then_some((oe0, ow0 as u32, [s0, s1]))
     }
 
+    /// `ThroatFrom`: `Throat` from a start that far out from the platform, m.
     #[derive(Clone, Copy)]
-    pub(in crate::track) enum Walk<'a> { Throat, PastMerge, PastJunction(Option<&'a [PathEntry]>) }
+    pub(in crate::track) enum Walk<'a> { Throat, ThroatFrom(f64), PastMerge, PastJunction(Option<&'a [PathEntry]>) }
 
     fn connected_pair(
         net: &Network, e: u32, w: u32, slots: [usize; 2], keep: impl Fn(u32, usize, &[(u32, usize, usize)]) -> bool,
@@ -137,9 +138,14 @@ pub(super) mod placement {
     }
 
     impl Walk<'_> {
+        /// How far out from the platform it starts, m.
+        pub(in crate::track) fn from_m(self) -> f64 {
+            if let Walk::ThroatFrom(from_m) = self { from_m } else { 0.0 }
+        }
+
         pub(in crate::track) fn step(self, net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
             let out = match self {
-                Walk::Throat => pair_on(net, e, w, slots),
+                Walk::Throat | Walk::ThroatFrom(_) => pair_on(net, e, w, slots),
                 Walk::PastMerge => pair_past_merge(net, e, w, slots),
                 Walk::PastJunction(line) => pair_past_junction(net, e, w, slots, line),
             };
