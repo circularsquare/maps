@@ -353,10 +353,11 @@ pub(super) fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
     only_rail(net, lines.collect())
 }
 
-/// `rail_lines_at` and the lines there only on their way back.
-pub(super) fn rail_lines_at_both_ways(net: &Network, n: u32) -> Vec<u32> {
-    let mut pieces = pieces_at(net, n);
+/// `rail_lines_at` for stations `at` together, and the lines there only on their way back.
+pub(super) fn rail_lines_at_both_ways(net: &Network, at: &[u32]) -> Vec<u32> {
+    let mut pieces: Vec<u32> = at.iter().flat_map(|&n| pieces_at(net, n)).collect();
     pieces.sort_unstable();
+    pieces.dedup();
     only_rail(net, net.lines_over(&pieces))
 }
 
