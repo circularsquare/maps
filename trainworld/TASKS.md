@@ -498,7 +498,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
   - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
   - Goal: A planned station no line uses costs the page no more than a piece of track
-- T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master
+- T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master (taking, 2026-12-29, agent t8391)
   - Context: Landing agent 12-29: checks/t4170-one-path fails three cases on plain master, 'nothing drawn at its click': undo of a delete, of a copy and of a new line. Find out whether the check or the game is wrong.
   - Goal: The one path check passes on master
 - T-8392 [P2] {L:map-look} {waits:T-8357 on master, same files} Smaller station size hides station dots sooner when zooming out
@@ -510,6 +510,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8394 [P3] {L:cleanup} Unused track and demand methods go (taking, 2026-12-29, agent t8394)
   - Context: Scan of 12-29 (notes/cleanup-scan-2026-12-29.md, rows 2 to 5 and 6 to 12): about 25 methods the app can call but never does, some only in Rust tests, and two helper scripts nobody runs. video-record.mjs stays, Anita's launch video uses it. About 220 lines.
   - Goal: The methods, their structs and the two scripts are gone, tests use the methods the game uses
+- T-8396 [P3] {L:cleanup} The switched-off guess at a line's path goes
+  - Context: Since T-6075 (12-10) a stop click shows only the calculated line; the guess drawn ahead of it is off behind LINE_PATH_AHEAD = false, with lineGuess, pathWord and their readers still there. Found by the cleanup scan of 12-29.
+  - Goal: The code behind LINE_PATH_AHEAD is gone, and what a player sees stays the same
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
