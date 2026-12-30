@@ -25,6 +25,8 @@ All of the old session's workers have ended; nothing of world data's is left in 
 **Real networks** (world data's since 12-28): T-8395 (split realauto.py, 1,997 of 2,000 lines) before any other change there; then T-8410 (Jakarta and Hamburg keep their bends; Sydney needs only a rebuild), T-8405's pipeline part (about 10 lines, notes/T-8405-plan.md; Anita yes 12-30: "yes, though ideally we support buses too"; waits for the buses part), T-8347 (Britain), T-8425 (Japan, counts to Anita first). Taiwan and the 20 cities shipped; hand drops for riy rom lis bru are in T-8073.md, the lasting list goes with T-8395.
 At the next builds: Fukuoka's route master 12103631 names the Kagoshima line "Nagasaki"; Tokyo holds 13 old station names (T-3836.md).
 
+**T-8470** (Anita 12-30, for 0.6): each line starts with the mode the map names (metro, monorail and so on; now plain Train). Plan being written (helper t8470-plan, notes/T-8470-plan.md); the main orchestrator builds realsave.rs, world data rebuilds the cities. **No further country networks (T-8425, T-8347) around today's dropdown**: a map picker for regions is being designed, with Taiwan cut to the chosen zones.
+
 The gate's 18 joint_borders FAILs for US zones (sts-us-west-north-central, 12-29) are a false alarm: joint_borders() doesn't expect the Canadian border pairs in a US-only group's report.
 Undo copies that may go once she has played on the new 8800: data/work/pre-T8248, pre-T8240, pre-T8193, pre-T8128, pre-T8110; also data/undo/T-315.
 
