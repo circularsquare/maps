@@ -34,10 +34,10 @@ function git(cwd, ...args) {
   return r.stdout.trim();
 }
 
-function currentSimTree(treeArg) {
-  const cargoPy = path.join(here, '..', 'tools', 'agent_cargo.py');
-  const args = treeArg ? [cargoPy, '--tree', treeArg, 'sim-tree'] : [cargoPy, 'sim-tree'];
-  const r = spawnSync(pythonExe(), args, { cwd: maps(), encoding: 'utf8', windowsHide: true });
+function currentSimTree(treeDir) {
+  const r = spawnSync(pythonExe(), ['trainworld/tools/agent_cargo.py', 'sim-tree'], {
+    cwd: treeDir, encoding: 'utf8', windowsHide: true,
+  });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error((r.stderr || r.stdout || 'agent_cargo.py sim-tree failed').trim());
   return r.stdout.trim();
@@ -335,7 +335,7 @@ async function main() {
     }
     const stampPath = path.join(treeDir, STAMP_REL);
     const recordedSim = fs.existsSync(stampPath) ? fs.readFileSync(stampPath, 'utf8').trim() : '';
-    const liveSim = currentSimTree(treeLabel);
+    const liveSim = currentSimTree(treeDir);
     if (!recordedSim || recordedSim !== liveSim) {
       fail(`Tree ${treeLabel}'s WASM stamp (.sim-tree) does not match its current sim/. Rebuild it with:\n  venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`);
     }
