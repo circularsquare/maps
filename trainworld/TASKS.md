@@ -292,7 +292,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact (taking, 2026-12-30, agent t8314)
+- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Same schedule window as T-7791. Plan: notes/T-8314-plan.md
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8314 on master (same chart file)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game (taking, 2026-12-30, agent t8449)
+- T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
   - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
   - Goal: Back or Close during the download leaves the player where they were, and no game starts
 - T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it
@@ -440,6 +440,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
   - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
   - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
+- T-8455 [P2] {L:workflow} edit-work runs in a tree behind master's app
+  - Context: 12-30: edit-work.mjs refused t8314, t8418 and t7193m because master's app/ had moved since their rebase; each needs a new rebase and WASM build (10 to 20 minutes, 2 cores), and by then master has moved again. t7193m's builder counted with the tree's own app/ for both builds by a script of its own: scratch/t7193-krakow/ew.mjs.
+  - Goal: A builder gets edit-work's verdict in its tree without a rebase when only app files moved, and the comparison stays honest
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
