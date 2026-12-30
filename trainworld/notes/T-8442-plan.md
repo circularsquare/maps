@@ -1,5 +1,7 @@
 # T-8442 plan: "Load a mod" is an icon button beside Settings
 
+**Call made mid-build, 12-30 08:57 (orchestrator, to t8442):** From the orchestrator, one small extra in map/icons.tsx, since you hold that file: Anita wants the monorail mode icon about 1 px lower ('maybe it sits a little high rn and can be shifted down like a px'). Shift the whole monorail drawing down by 1 unit of its 20 unit box; shorten the legs by what is needed so its foot stays inside the box. Add the row of mode buttons, enlarged, before and after, to your pictures. Its color is another task.
+
 Hers, 12-30, with a picture of the main menu's bottom row (language menu, gear): "oh also this new "load a mod" button is quite conspicuous. i think lets have it as an icon button next to settings. maybe a folder icon? idk what icon peple usually use to denote mods. hover should say load a mod".
 
 **Icon:** a puzzle piece, what browsers and most programs use for extensions and mods. Drawn like our other icons (docs/ui-panels.md "Look": same grid, same line width as the gear). Draw a folder too, for the picture only, so she can compare.
