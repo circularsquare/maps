@@ -1,5 +1,7 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Call made mid-build, 12-30 16:17 (orchestrator, to t8473):** Your plan is checked, not a draft: notes/T-8473-check-L1.md passes (the tool looked for another file name). Build landing 1 as the plan's settled text says.
+
 Track lead, 2026-12-30. Design: `real-network-join-design.md` "The running side", option A. **Measured** = run today on master's WASM and the
 shipped saves (scripts at the end), **read** = from the code, **guess** = neither.
 
