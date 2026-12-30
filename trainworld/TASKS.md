@@ -209,6 +209,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
+- T-8482 [P2] {L:map-look} Travel time to here follows the mouse
+  - Context: Anita 12-30: button right of the pencil; the legend 'is like completely a different style from every other panel', make it match, bottom left like the track one; 'it shouldnt require a click, it shoud just show stuff from where you hover, like the track isochrone tool'. Picture: scratch/orchestrator/isochrone-legend.png. Why it did nothing: notes/diag-asia-bubbles-2026-12-30.md.
+  - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -372,8 +375,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8472 [P2] {L:real-networks} Pick a real network on a map (taking, 2026-12-30, agent t8472)
   - Context: Anita 12-30: 'instead of a dropdown, be able to select regions on a map to include? ... a little zoomable map where we can click to include zones'. First of two steps (notes/real-network-map-design.md, version A): a Real world network button opens a small map, and a click picks the network of that region or all of Taiwan.
   - Goal: In a new sandbox you pick a real network by clicking its region on a small map you can zoom
-- T-8473 [P2] {L:real-networks} {after:T-8472} Any mix of real cities and regions in one game
-  - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Design in notes/real-network-map-design.md and real-network-join-design.md (being written). Hard part: one running side for a whole game.
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
+  - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
   - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
@@ -381,7 +384,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
+- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
 - T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
@@ -437,7 +440,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
-- T-8478 [P2] {L:small-fixes} The Modes window fits and has fewer headers
+- T-8478 [P2] {L:small-fixes} The Modes window fits and has fewer headers (taking, 2026-12-30, agent t8478)
   - Context: Anita 12-30, on 8800: the scroll bar cuts off the rightmost column; 'abbreviate trains per hour to tph'; no headers Speed and capacity, Cost, Track; no 'Against the other modes' key; Track per km and Station on the line of Running cost; 'how does this look for color blind people? maybe slightly different colormap'. ModesSheet.tsx, modeFigures.ts.
   - Goal: Every column of the Modes window shows on her window, its headers take two lines, and best and worst differ for color blind players
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
