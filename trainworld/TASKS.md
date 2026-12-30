@@ -501,16 +501,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8393 [P2] {L:small-fixes} {waits:reviewed, goes in with the next app round} Station names cut to one letter in joined stations
   - Context: Look agent 12-29, player-big, RS Cairo North (6 stations): each row's name shows one letter, also where few lines stop, so rows can't be told apart. Master too. Now that each row has a picture that names the lines, the row may not need them. Picture artifacts/trainworld/scratch/looks1/big_cx.png.
   - Goal: Every row of a joined station shows a readable name, however many lines stop there
-- T-8394 [P3] {L:cleanup} Unused track and demand methods go (taking, 2026-12-29, agent t8394)
+- T-8394 [P3] {L:cleanup} {waits:in its review, then the next sim round} Unused track and demand methods go
   - Context: Scan of 12-29 (notes/cleanup-scan-2026-12-29.md, rows 2 to 5 and 6 to 12): about 25 methods the app can call but never does, some only in Rust tests, and two helper scripts nobody runs. video-record.mjs stays, Anita's launch video uses it. About 220 lines.
   - Goal: The methods, their structs and the two scripts are gone, tests use the methods the game uses
-- T-8396 [P3] {L:cleanup} The switched-off guess at a line's path goes
+- T-8396 [P3] {L:cleanup} The switched-off guess at a line's path goes (taking, 2026-12-29, agent t8396)
   - Context: Since T-6075 (12-10) a stop click shows only the calculated line; the guess drawn ahead of it is off behind LINE_PATH_AHEAD = false, with lineGuess, pathWord and their readers still there. Found by the cleanup scan of 12-29.
   - Goal: The code behind LINE_PATH_AHEAD is gone, and what a player sees stays the same
-- T-8397 [P3] {L:passing-tracks} Two locals keep sharing a passing track without their express
+- T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} Hovering a new piece no longer walks the whole network
+- T-8398 [P3] {L:edit-speed} {waits:T-8337 on master, same code (plan done)} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 
@@ -596,7 +596,7 @@ T-1345's LODES lumps (T-043).
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
-- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even (taking, 2026-12-29, agent t791k)
+- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
   - Context: The big data run solves the places with it (notes/big-data-run.md); its changelog item comes with the first batch.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
