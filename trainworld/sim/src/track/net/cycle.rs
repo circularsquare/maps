@@ -1357,15 +1357,7 @@ impl<'a> Pass<'a> {
                     } else if best.as_ref().is_none_or(|b| rank < b.0) {
                         let reversed = std::iter::successors(Some(i), |&j| labels[j].prev).map(|j| labels[j].st.p);
                         // (a route that lays crossovers is checked once they are laid)
-                        #[cfg(test)]
-                        let holds = !crate::track::stubturn::COUNT_NEW.load(std::sync::atomic::Ordering::Relaxed) || {
-                            let mut path: Vec<PathEntry> = reversed.clone().collect();
-                            path.reverse();
-                            net.ways_hold(path.into_iter())
-                        };
-                        #[cfg(not(test))]
-                        let holds = true;
-                        if holds && net.stubs_use_single(reversed) && (lays || !self.fixed.is_empty() || self.passes_vias(&labels, i)) {
+                        if net.stubs_use_single(reversed) && (lays || !self.fixed.is_empty() || self.passes_vias(&labels, i)) {
                             best = Some((rank, i, cand));
                         } else {
                             dropped.push(i);

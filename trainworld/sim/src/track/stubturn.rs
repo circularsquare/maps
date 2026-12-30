@@ -8,9 +8,10 @@
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
 //! A single that joins the track on the way (a crossover or a branch) is passed straight ahead, and the walk past it
-//! ends `THROAT_MAX_M` from X too. So the steps of two turns can join into a run against the track's way from one crossover
-//! to another with no turn in it: the table holds steps, and which of them a train may run on from each other is the rule
-//! of `way_along`. What is unbuilt never ends a walk, which only marks it.
+//! ends `THROAT_MAX_M` from X too. Where a train could turn within `THROAT_MAX_M` in both directions past the two, the steps
+//! of the one turn and of the other would join into a run against the track's way from one crossover to the other with no
+//! turn in it. There only the walk that turns at a built Terminal goes past the other's crossover; where both or none do,
+//! each ends at the other's. A station not built yet, or not yet a built Terminal, never decides: the walk only marks it.
 //! A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
@@ -84,19 +85,7 @@ pub struct StubTurns {
     arrivals: Vec<(u32, u8, TrackId)>,
 }
 
-/// For `t8370_count` alone: a built single ends a walk, as in landing 6.
-#[cfg(test)]
-pub(crate) static COUNT_OLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// For `t8370_count` alone: a round trip found is asked `ways_hold` too.
-#[cfg(test)]
-pub(crate) static COUNT_NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 impl StubTurns {
-    #[cfg(test)]
-    pub(crate) fn rows(&self) -> usize {
-        self.moves.len()
-    }
-
     fn passed(&self, m: (PathEntry, PathEntry)) -> impl Iterator<Item = Passed> + '_ {
         self.past[self.past.partition_point(|x| x.0 < m)..].iter().take_while(move |x| x.0 == m).map(|x| x.1)
     }
@@ -278,7 +267,7 @@ impl Network {
     }
 
     #[cfg(test)]
-    pub(crate) fn compile_stub_turns(&self) -> StubTurns {
+    pub(super) fn compile_stub_turns(&self) -> StubTurns {
         let parts: Vec<_> = (0..self.edge_count() as u32).filter_map(|s| self.stub_part(s)).collect();
         Self::merge_stub_parts(&parts)
     }
@@ -595,10 +584,6 @@ impl Network {
             }
             for (q, links) in next {
                 let (waits, built): (Vec<u32>, Vec<u32>) = links.into_iter().partition(|&x| self.edge_built[e as usize] && !self.edge_built[x as usize]);
-                #[cfg(test)]
-                if !built.is_empty() && COUNT_OLD.load(std::sync::atomic::Ordering::Relaxed) {
-                    continue;
-                }
                 let singles = singles.iter().copied().chain(waits.into_iter().map(Passed::Single)).collect();
                 pending.push(StubLeg { p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), stations: stations.clone(), singles });
             }
