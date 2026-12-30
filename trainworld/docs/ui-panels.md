@@ -696,8 +696,9 @@ with every section showing while searching.
 
 ### Panels, text and language
 
-**Defaults** follows Performance. Under **New station names**, choose what to name train and metro stations
-and tram stops after, set the language (Auto, English or Local), and choose whether to name new stations after
+**Defaults** follows Performance. Under **New station names**, choose what to name train and metro stations,
+tram stops and bus stops after (Bus stops includes bus stations and ferry ports), set the language
+(Auto, English or Local), and choose whether to name new stations after
 their complex (off for new players). These settings are available before opening a game and remembered in the
 browser. See [track-and-service.md](track-and-service.md) "Placing stations" and [ui-inspectors.md](ui-inspectors.md) "Renaming".
 

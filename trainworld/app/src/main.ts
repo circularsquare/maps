@@ -93,6 +93,7 @@ import { TouchBar } from "./ui/TouchBar";
 import { StopMarkers } from "./map/stopMarkers";
 import { BusStopMarkers } from "./map/busStops";
 import { busPlaceOf } from "./game/busLinks";
+import { startBusNaming } from "./map/busNames";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { DragBox } from "./map/dragBox";
@@ -466,6 +467,7 @@ if (urlChoice) {
   client.start(urlChoice);
 }
 startSaveSafety();
+startBusNaming(map, msg => client.post(msg));
 startDiagramView(client, document.getElementById("map")!); // T-2160
 // Demand views (T-084): network layers, the commuter dot map, a station's riders.
 const views = startDemandViews(overlay, map, (msg) => client.post(msg));

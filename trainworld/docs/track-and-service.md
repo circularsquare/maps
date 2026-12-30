@@ -183,9 +183,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     else its English one, else Cyrillic transliterated (in Japanese, Chinese or Korean, its own name
     first: below). Skip a missing name or one already in use. A new station within 150 m of the real station
     can reuse its name if another station of that name lies within 500 m of the new one and has the same
-    nearest real station. A ferry port never takes a real station name automatically. The region's
-    stations are fetched when the station tool is picked; a click before they arrive names as if there
-    were none;
+    nearest real station. Ferry ports never take a real station name automatically. Bus stops and bus
+    stations wait for the region's stations even when the real station is a fallback. Train and tram
+    tools use the names already loaded at the click;
   - **the cross street**: the nearest named street on the basemap within 400 m ("W 42nd St"), when
     the map is at zoom 13 or closer (further out the tiles hold only the bigger roads), skipping
     any street whose direction where it comes nearest is within 30° of the track's there (the
@@ -219,12 +219,18 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (保土ヶ谷駅東口歩道橋) is suggested in no language; 駅前通り still is. Stations already named keep their names.
 
   In Settings > Defaults > **New station names**, choose **Real station**, **Cross street** or **Neighborhood**
-  separately for train and metro stations (starts on Real station) and tram stops (starts on Cross street).
+  separately for train and metro stations (starts on Real station), tram stops and **Bus stops** (both start on Cross street).
   The 300 m kinds above all follow the train setting. Try that source first, then the remaining sources in
-  the order listed. Bus stations and ports use the listed order. After the neighbourhood, try the nearest
+  the order listed. Bus stations and ferry ports follow Bus stops. On Cross street a bus station first
+  tries a real station within 150 m. Both then try a street on screen within 400 m, then a neighbourhood.
+  For a street bus stop, look up to 150 m along the route each way on the zoom 14 road tiles at any map zoom.
+  Skip the bus's own road (any name within 15 m running within 30 degrees of the route at the stop).
+  Try the nearest free name coming within 10 m of the route at more than 30 degrees. A real station must be
+  within 150 m. After the neighbourhood, try the nearest
   place of any kind on the place list (neighbourhoods within 2.5 km of their label point, towns 5 km),
   then the city or town, else a place
-  on the loaded tiles, else "Station N". A place name in use gives way to another place at most
+  on the loaded tiles, else "Station N". For a street bus stop, stop after the town and leave it unnamed
+  if nothing fits. A place name in use gives way to another place at most
   800 m further, else the way the station lies from it ("North Williamsburg"), else a number
   ("Williamsburg 2"). The player can rename it or cycle through the suggestions
   ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Before the click, the placement ghost
@@ -3538,6 +3544,15 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   stops at most 800 m apart leave no gap). The bus stands 20 s at each plain stop inside the hop's time
   (`bus::spaced_profile`). The Save keeps it (`LBP1`); a redraw keeps it. Free, on a constructed line
   too: a stop costs nothing by itself.
+- **Stop names** (T-8250). Each end, manually placed stop and Manual loop's automatic half-way stop gets
+  a name once (see "Placing stations"). Avoid names already on this line. Within 50 m, use another bus
+  stop's name even across lines unless it is in use farther along this line. A station shows its own name.
+  A name the player types takes precedence until cleared. Adding stops, changing the setting, undoing
+  and redoing an edit and reopening a save preserve the names. On redraw each end keeps the nearest old
+  end's name within 200 m, once each, or a dropped stop's there. Cutting back to a placed stop within
+  50 m takes its name. A loop's half-way name follows its point within 200 m or stays with the promoted stop.
+  Saves store automatic names by line and stop slot in `LNB1`. A saved stop without one gets a small
+  neighbourhood, nearest place or town in line order after loading, avoiding station names.
 - **Stops by hand** (T-2891; `BusRoute::hand`, each a point on the route and what it is at, `HandAt`; the spacing is then 0). The route's ends
   stay stops, at their stations as above; between them the bus stops only where the player placed a stop (at most 1,000), taken along
   the road. **A stop placed at a station stays at it** (`HandAt::Station`, T-6490) wherever the route can serve it (within
