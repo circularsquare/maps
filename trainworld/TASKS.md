@@ -399,6 +399,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from (taking, 2026-12-30, agent t8458)
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
+- T-8461 [P2] {L:timetables} Exact has a train count for each way
+  - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both. T-8454 lands first.
+  - Goal: In Exact each way has its own number with its own - and +, and both start equal when a line switches
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -587,7 +590,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7962, merged 12-27 into T-7751, which closed with it undone. Counted 12-28: three saved lines still get no crossover for want of a few metres on one piece, though hand drawing works.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7751-count-l3-result.md part 3, T-7960.md
-- T-8305 [P3] {L:track-simplify} Three station refusals say why
+- T-8305 [P3] {L:track-simplify} Three station refusals say why (taking, 2026-12-30, agent t8305)
   - Context: Was T-6615, closed 12-26 as hardly reachable in play. Three refusals all say 'That cannot be placed here.', so a player can't tell what to change. Wording goes to Anita first.
   - Goal: Each of the three refusals gives its own reason in plain words
   - Other: notes/refusals-2026-12-14.md
