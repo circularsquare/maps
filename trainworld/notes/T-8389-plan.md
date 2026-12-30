@@ -1,5 +1,20 @@
 # T-8389: Exact stops says at once why a stop can't go in
 
+## Track lead's call, 2026-12-29: don't build this, close the task
+
+**The game already does what was asked for.** Run on master plus four waiting trees (stack94), and the same on stack95: the plan's scene (single track, branch with track past North, Exact on) and 12 more single track branches, lines of 2, 3 and 5 stops.
+Each time the zoomed out click added **one** stop at North and the line kept running. The order and round trip are the same as from a click on the platform's quicker circle. A waypoint clicked after it in the plan's scene went in.
+
+**Why the reading was wrong:** `ring_places` (`stop_places.rs`) gives a stop each way only between two stops. It also offers one stop right beside each end of the line, and where the first is refused for using a platform twice, that one has a route.
+
+**The rule, for the record:** in Exact, a click on the whole station adds a stop each way where trains can do that, else the one stop that works. It is refused only when none does. No text changes, so nothing to ask Anita.
+
+**What does stop a line:** a branch with no way out at all, because the line's end station sits at the very end of its track and trains have nowhere to turn. The circles do the same there, and so does a line without Exact stops. That is the rule for a stop without a route, and no platform is used twice.
+
+**Not tried:** loops, lines with waypoints, planned track. The waypoint message (step 3) needs a line stored without a route although one exists. Only a test's `set_stops` is known to make that. If a player reports the message, step 3 alone is the fix.
+
+Script: `artifacts/trainworld/scratch/track-lead/term1229/x7.mjs` (x4 for the plan's scene, x6 for no way out). The plan below stays as written.
+
 Written by reading master at 6ee14cec5. No build, test or game run.
 **Hers:** "it goes where you click" (12-28, on waypoints). Same platform twice is refused in Exact, except with Add a stop after (DECISIONS, 12-02). Refusals are never overridden.
 
