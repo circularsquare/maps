@@ -98,10 +98,6 @@ pub(crate) struct Period {
     /// Transfers platform to platform (T-176): the slots of `g`, averaged like the loads.
     xi: XferIndex,
     xfer: Vec<f32>,
-    /// T-1543: the part of the origins solved (`DemandApi::part`). A part's figures add up with
-    /// the other parts' to the whole's: the trips and the walking with no rail are the first
-    /// part's alone, and each part's walking is less the walkers its own rail trips take.
-    part: (u32, u32),
 }
 
 /// A pass's rail trips by place (`kernel::ModeOut`), both directions of the period's commutes
@@ -260,8 +256,6 @@ pub struct DemandApi {
     reusable: bool,
     /// The level the zone was opened at (`at_level`), which its everyday layer samples by.
     pub(crate) lod: Lod,
-    /// T-1543 (`set_part`): the part of the origins `solve` covers, part k of n; (0, 1) all.
-    pub(crate) part: (u32, u32),
     /// T-2365: the day's commutes by length (`len_base`), worked out on first use.
     len_base: std::cell::OnceCell<LenBase>,
 }

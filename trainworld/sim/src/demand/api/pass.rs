@@ -92,7 +92,7 @@ impl DemandApi {
             let pl = self.places(g, ferry);
             // T-3892: the ferry fans' costs, only while any line is a ferry
             let fans = if ferry.is_empty() { None } else { CommuteFans::new(g, p, sk, ferry, &pl, |x| sk.slot[x] != u32::MAX) };
-            let mut mo = mode_choice(&self.z, &self.gr, sz, sk, &pl, p, &self.nr, self.part, fans.as_ref());
+            let mut mo = mode_choice(&self.z, &self.gr, sz, sk, &pl, p, &self.nr, fans.as_ref());
             // the trips home: the same station pairs reversed
             let s = pl.len();
             let (w, h) = (TO_WORK[q], TO_HOME[q]);

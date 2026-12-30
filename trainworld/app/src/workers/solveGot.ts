@@ -19,7 +19,7 @@ export interface SolveGot {
    * round and period as they come in, the last round in from every worker, and when its final
    * round was shown */
   clusterRes?: Map<string, { byRound: ByRound; published: number; at?: number; roundAt?: number[]; steps?: Step }>;
-  /** T-1543: the parts of a period's result in so far, by cluster key, round and period */
+  /** T-3373: the parts of a period's result in so far, by cluster key, round and period */
   partsIn?: Map<string, ResultPart[]>;
 }
 
