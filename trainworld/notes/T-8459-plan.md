@@ -1,0 +1,4 @@
+# T-8459 plan
+
+**Call made mid-build, 12-30 11:34 (orchestrator, answering t8459's question 1):** You're right, and I was wrong: the registry has 145 countries, and Kenya, Ghana, Congo, Libya, Greenland aren't among them. Change nothing, document nothing, no picture. Fate: dropped, 'the map draws every region the game has'. Thank you for checking the claim instead of building on it. Question: "T-8459 Helsinki day 121 reproduces the screenshot exactly. The redraw has all 4950 registry ids and 4950 fills including 2057 dots. The registry lacks KE, GH, CD, GL and most African countries, los is in Georgia USA, Lagos is lag. I would leave the loader and map unchanged, document the coverage counts and screenshot, and file any desired coverage expansion separately. Do you agree or want a different goal such as geographic background beyond playable regions? Which fate and screenshot destination (only scratch writable)?"
+
