@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 12:17 (orchestrator, to t8452):** Stop before going further, the plan's premise has a hole. Many Rust tests need a player's save and do 'let Some(..) = load_fixture_save(..) else { return }': without the file they count as passed. Cloud builders and GitHub don't have those saves. Today cloud A passed 1,444/1,823 on sim/ 10cb5226b, and the full run here fails on t7118_her_warsaw_joints_heal_on_load. So a cloud pass may only count together with a pass of the save tests here. Find out: how many tests skip that way, whether GitHub's runs have the same hole, and the smallest honest rule, for example one helper all of them load through that prints 'skipped, no save', a filter that runs just those here (how long does that take?), and a cloud run recorded as 'without saves' until that filter has passed on the same sim/. Report that as a question or 'Code written' with what you have; don't finish the old plan.
 
+**Call made mid-build, 12-30 12:22 (orchestrator, to t8452):** Confirmed for your question: GitHub has the same hole. T-8370's full run there passed this morning, and t7118_her_warsaw_joints_heal_on_load fails on it here, because that test needs a file in artifacts/trainworld/saves.
+
 **Now.** `tools/master_tests.py` keeps one record, sim/ hash to what failed. Two sources write a pass: `agent_cargo.py test --full`
 here and GitHub's workflow. A cloud builder ran the full suite on the exact commit (12-30, 1,824 passed), and `finish` ran it here
 again: 20 minutes on 2 cores, at a time when 14 of 14 were taken.
