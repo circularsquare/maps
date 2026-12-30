@@ -96,7 +96,6 @@ export const NIGHTLY = {
   'tree-links.test.mjs': '',
   'standing.test.mjs': '',
   'deletes.test.mjs': '',
-  'park.test.mjs': '',
   'play-invariants.test.mjs': '',
   'linecounts-board.test.mjs': '',
   'wasm-count.test.mjs': '',
@@ -150,7 +149,7 @@ function due() {
   const log = '"' + join(home, 'last.log') + '" 2>&1';
   const node = (...args) => [process.execPath, ...args].map(a => '"' + a + '"').join(' ');
   const agentTree = (...args) => node(join(HERE, 'agent-tree.mjs'), ...args);
-  const remove = agentTree('remove', 'standing', '--force');
+  const remove = agentTree('remove', 'standing', '--temp');
   const cmd = join(home, 'run.cmd');
   writeFileSync(cmd, ['@echo off', 'cd /d "' + maps() + '"',
     remove + ' > ' + log,

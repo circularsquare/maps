@@ -323,15 +323,12 @@ def section_build_times(main, out, now, slow_only=False):
 def section_trees(main, board, out, procs, *, now=None):
     wt = _worktrees_mod()
     entries = wt.parse_porcelain(git(main, "worktree", "list", "--porcelain") or "")
-    report = wt.scan(main, board=board, now=now, worktree_entries=entries)
     trees = [t for t in entries if "prunable" not in t and "/.tw-trees/" in t["worktree"].replace("\\", "/")]
-    unreg_stale = [s for s in report["stale"] if not s["registered"]]
-    prunable = report["prunable"]
-    if not trees and not unreg_stale and not prunable:
+    prunable = [os.path.basename(os.path.normpath(t["worktree"])) for t in entries if "prunable" in t]
+    if not trees and not prunable:
         out.append("no worktrees under .tw-trees")
         return
     agents_by_tree = wt.board_agents_by_tree(board)
-    stale_by_name = {s["name"].lower(): s for s in report["stale"]}
     now_t = time.time() if now is None else now
     for t in trees:
         path = t["worktree"]
@@ -346,21 +343,15 @@ def section_trees(main, board, out, procs, *, now=None):
                 newest = max(newest, os.path.getmtime(os.path.join(path, d[3:].split(" -> ")[-1].strip('"'))))
             except OSError:
                 pass
-        stale_info = stale_by_name.get(name.lower())
-        if stale_info and stale_info["last_touched"] > newest:
-            newest = stale_info["last_touched"]
         key = path.replace("\\", "/").lower()
         n = len(pids_running(procs, key))
         held = ", processes unknown" if procs is None else (f", {n} process(es)" if n else "")
         who = ",".join(agents_by_tree.get(name.lower(), [])) or "no agent on the board"
-        tag = " [STALE]" if stale_info else ""
         out.append(f"  {name} [{branch}] +{ahead}/-{behind} vs master, {len(dirty)} dirty, changed {ago(now_t - newest) if newest else '?'} ago"
-                   f"{held}; {who}{tag}")
-    for s in unreg_stale:
-        out.append(f"  {s['name']} (not a git worktree), changed {ago(s['age_s'])} ago; no agent on the board [STALE]")
+                   f"{held}; {who}")
     if prunable:
-        names = ", ".join(p["name"] for p in prunable)
-        out.append(f"  STALE prunable ghost git worktree entries ({len(prunable)}): {names} (`git worktree prune`)")
+        names = ", ".join(prunable)
+        out.append(f"  prunable ghost git worktree entries ({len(prunable)}): {names} (review each with notes/tree-review.md)")
 
 
 def section_agents(board, out):

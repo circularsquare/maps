@@ -7,7 +7,7 @@ Lists each job, when it was last filed and whether it is due; --file files the d
 watchdog, tools/ops/orch_watchdog.py, does that on every run). A job is due when the task it last filed is no longer
 open in TASKS.md and `every` days have passed since that filing (before its first filing: since `since`). Filing goes
 through tasks.py add under the tasks lock, with the next unused id and the job's priority (default P3), into the "Code
-health" section; notes/recurring.json keeps each job's last filing as {"id": ..., "filed": "YYYY-MM-DD"}.
+health" section. notes/recurring.json records the filing date, including local time for intervals under a day.
 """
 import argparse
 import glob
@@ -29,6 +29,10 @@ import twpaths  # noqa: E402
 SECTION = "Code health"
 TID = re.compile(r"\bT-(\d+)\b")
 JOBS = [
+    {"name": "tree-review", "every": 0.5, "since": "2026-12-30", "line": "workflow", "priority": "P1",
+     "title": "Review every worktree",
+     "context": "The orchestrator follows notes/tree-review.md twice a day, including joint trees and shared builds.",
+     "goal": "Give a reason and end point for every tree kept. Save unlanded work before removal and report both counts."},
     {"name": "zone-pieces", "every": 30, "since": "2026-12-29", "line": "region-redraws",
      "title": "Check small pieces on zone borders",
      "context": "Run checks/split_zones.py --waiting across shipped borders, one core.",
@@ -77,13 +81,20 @@ def open_id(last, lines):
         return last["id"]
 
 
+def filing_time(key, now):
+    if any(j["name"] == key and j["every"] < 1 for j in JOBS):
+        return now.isoformat()
+    return now.date().isoformat()
+
+
 def due(job, last, open_lines, now):
     """(due, why) for one job given its last filing ({"id", "filed"} or None), TASKS.md's lines and the local time."""
     if open_id(last, open_lines):
         return False, f"{last['id']} still open"
     start = datetime.fromisoformat(last["filed"] if last else job["since"])
     when = start + timedelta(days=job["every"])
-    return when <= now, f"{'filed' if last else 'since'} {start.date()}, due {when.date()}"
+    key = job["name"]
+    return when <= now, f"{'filed' if last else 'since'} {filing_time(key, start)}, due {filing_time(key, when)}"
 
 
 def file_one(r, key, line, title, context, goal, priority="P3", now=None):
@@ -97,7 +108,7 @@ def file_one(r, key, line, title, context, goal, priority="P3", now=None):
                             priority=priority, need=None, after=None, other=None, section=SECTION, dry_run=False)
         if tasks.cmd_add(r, a):
             return None
-        state[key] = {"id": tid, "filed": (now or datetime.now()).date().isoformat()}
+        state[key] = {"id": tid, "filed": filing_time(key, now or datetime.now())}
         save_state(r, state)
     tasks.refresh_board(r.root)
     return f"filed {tid}"

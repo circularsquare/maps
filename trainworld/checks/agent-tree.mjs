@@ -1,4 +1,5 @@
 // Agent worktrees (T-792): one git worktree per code agent, in maps/.tw-trees/<name> on branch tw/<name>. Run from anywhere.
+//   node trainworld/checks/agent-tree.mjs remove <name> [--temp]   save first unless discarding a temporary build
 //   node trainworld/checks/agent-tree.mjs commit [--wait-seconds <0-600>] [--staged] -m <message> [-m <trailer>] -- <paths>
 //   node trainworld/checks/agent-tree.mjs new <name> [commit]   from master's tip unless a commit is given
 //   node trainworld/checks/agent-tree.mjs list [--json]
@@ -26,9 +27,6 @@
 //   node trainworld/checks/agent-tree.mjs hold <name> "<why>" [--minutes 120]   merge window: other trees' landings wait until <name> lands
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
-//   node trainworld/checks/agent-tree.mjs park [--dry-run]   without a worker, removes clean closed trees and parks sim/target after 1 h idle
-//   node trainworld/checks/agent-tree.mjs remove <name> [--force]   refuses without --force while a worker runs in the tree
-//        (or the run folders can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
 //
 // finish = land + archive: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 tasks.py done or left per task,
 // 5 the full Rust tests of the sim/ now on master, keeping the last sim/ tree for repairs if they fail. While those
@@ -67,7 +65,8 @@ import { alignBranch, benchName, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
 import { commitPaths, restoreMerge, stagedFiles } from './lib/main-tree.mjs';
 import { RUST_AFTER, redRefusal, testMaster } from './lib/master-tests.mjs';
-import { closedTrees, markFinishing, parkTrees, parkVerdict, targetUse } from './park.mjs';
+import { markFinishing } from './lib/landing-mark.mjs';
+import { branchTip, pendingFile, pruneMissing, saveTree } from './lib/tree-save.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 import { checkoutFiles, deleteAdded, deletedReport, dropDeleted, git, gitRaw, isLink, parseTakeDeleted, rebasing, unmergedIn } from './lib/tree-files.mjs';
@@ -584,44 +583,55 @@ export function linkTree(dir, root = maps) {
 export function busyRefusal(name, live) {
   if (!live) return 'the run folders could not be read (live_trees.py failed), so a worker may still be running in it';
   const what = live.get(name.toLowerCase());
+  if (what === 'running process' || what === 'core claim') return `in use (${what})`;
   if (what) return `a worker runs in it (${what}): wait for its report or stop it`;
   return null;
 }
 
-// Why `remove` without --force keeps the tree (lost files), or null (T-5841). Nothing is lost by the game json copies still the main tree's.
+// finish keeps edits made after landing, except game JSON identical to the main checkout.
 export function removeRefusal(name, dir, root = maps) {
   if (!fs.existsSync(path.join(dir, '.git'))) return null;
   const same = new Set(copiedAsMain(dir, root));
   const lost = changedFiles(dir).filter((f) => !same.has(f));
-  return lost.length ? `${lost.length} changed files not on master; land them or pass --force:\n  ${lost.slice(0, 10).join('\n  ')}` : null;
+  return lost.length ? `${lost.length} changed files not on master; review them before removal:\n  ${lost.slice(0, 10).join('\n  ')}` : null;
 }
 
-function removeNamed(name, dry, force = false) {
-  const { dir, branch } = treeOf(name, message => { throw new Error(message); });
-  const why = force ? null : removeRefusal(name, dir);
-  if (!why && !dry) {
-    removeTree(dir, branch, { force });
-    releaseBoard(name);
-  }
-  return why;
+export function removalActivity(read, since, warnFallback = warn) {
+  const args = ['--processes', '--exclude-pid', String(process.pid), '--exclude-pid', String(process.ppid)];
+  const full = read(since, ...args) ?? read(since, ...args);
+  if (full) return full;
+  warnFallback('Could not check processes and core claims. Falling back to the worker check.');
+  return read(since);
 }
 
-function removeTree(dir, branch, { force = false } = {}) {
+function removeTree(dir, branch, mode = 'finish') {
   const cwd = cwdInside(dir);
   if (cwd) throw new Error(`${dir} was not removed: ${cwd}`);
-  if (!force) {
-    const busy = busyRefusal(path.basename(dir), liveTreeNames(STARTED));
+  const name = path.basename(dir);
+  const check = live => {
+    const busy = busyRefusal(name, live);
     if (busy) throw new Error(`${dir} was not removed: ${busy}`);
+  };
+  if (mode === 'remove') {
+    check(removalActivity(liveTreeNames, STARTED));
+    const saved = saveTree(maps, dir, branch);
+    if (saved.out) say('saved ' + name + ' in ' + saved.out);
+    check(removalActivity(liveTreeNames, STARTED));
+    saved.verify();
+  } else {
+    if (mode === 'temp') {
+      if (name !== 'standing' && !/^bench-.+/.test(name)) throw new Error('--temp is only for standing and bench-* builds');
+    } else check(liveTreeNames(STARTED));
+    stopTreeProcesses(dir);
   }
-  stopTreeProcesses(dir);
-  if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, '.git'))) {
-    // left by an earlier failed removal
-    try { fs.rmdirSync(dir); say(`cleaned up the leftover folder ${dir}`); } catch {
-      throw new Error(`${dir} is not a worktree and not empty (${fs.readdirSync(dir).slice(0, 5).join(', ')}); delete it by hand. Possibly held by:\n  ${holders(dir).join('\n  ')}`);
+  if (!fs.existsSync(path.join(dir, '.git'))) {
+    if (fs.existsSync(dir)) {
+      try { fs.rmdirSync(dir); say(`cleaned up the leftover folder ${dir}`); } catch {
+        throw new Error(`${dir} is not an empty worktree folder. Review what remains before removal.`);
+      }
     }
-    gitLoud(maps, 'worktree', 'prune');
-  }
-  if (fs.existsSync(dir)) {
+    pruneMissing(maps, dir, branch);
+  } else {
     unlinkJunctions(dir);
     try { gitLoud(maps, 'worktree', 'remove', '--force', dir); } catch (e) {
       // git can drop the checkout and leave the folder (empty, or holding what it could not delete)
@@ -631,10 +641,12 @@ function removeTree(dir, branch, { force = false } = {}) {
         const h = holders(dir);
         throw new Error(`${dir} was not removed (${e.message.split('\n')[0]}). Possibly held by:\n  ${h.join('\n  ')}\nClose or stop them yourself, then: node trainworld/checks/agent-tree.mjs remove ${path.basename(dir)}`);
       }
-      gitLoud(maps, 'worktree', 'prune');
+      pruneMissing(maps, dir, branch);
     }
   }
-  try { git(maps, 'branch', '-D', branch); } catch { /* already gone */ }
+  try { git(maps, 'branch', '-D', branch); } catch (e) {
+    if (branchTip(maps, branch)) throw new Error(`Branch ${branch} remains: ${e.stderr?.trim() || e.message}`);
+  }
 }
 
 function heldSaves(dir, base, row, { search, pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
@@ -1360,7 +1372,6 @@ function treeChangelog(dir) {
 // T-4760 (Gemini): a tree's new items reach the main tree's next.json only once master has its landing. Before the rebase the
 // tree's next.json goes back to its base (so it never conflicts or rides along) and the items wait in the tree's git dir; a landing
 // that fails leaves them there for the next finish, and the main tree untouched.
-const pendingFile = (dir) => path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-pending-changelog.json');
 const readPending = (dir) => { try { return JSON.parse(fs.readFileSync(pendingFile(dir), 'utf8')); } catch { return []; } };
 function parkChangelog(dir, cl) {
   const parked = readPending(dir);
@@ -1758,17 +1769,14 @@ async function finishRound(specs, listProcesses) {
   process.exit(1);
 }
 
-export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding, unlinkJunctions, targetUse, parkVerdict, wantsMainWasm };
+export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding, unlinkJunctions, wantsMainWasm };
 
 function liveTreeNames(since = null, ...options) {
   const args = [path.join(here, 'trainworld', 'tools', 'ops', 'live_trees.py'), ...options];
   if (since != null) args.push('--since', String(since));
   const r = spawnSync(pythonExe(), args,
     { cwd: maps, encoding: 'utf8', windowsHide: true, timeout: 30e3, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-  if (r.error || r.status !== 0) {
-    if (options.includes('--park')) fail(`park: ${r.error?.message || r.stderr?.trim().split('\n').at(-1) || 'live_trees.py failed'}`);
-    return null;
-  }
+  if (r.error || r.status !== 0) return null;
   try {
     const obj = JSON.parse(r.stdout);
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
@@ -1951,13 +1959,12 @@ if (cmd === 'commit') {
   // T-4881: after a failed rebuild, or one by hand (npm run wasm leaves built.json behind); queued like a landing's
   oweWasm();
   try { console.log(`the main tree's WASM: ${payWasm()}`); } catch (e) { fail(`the main tree's WASM rebuild failed: ${e.message.split('\n')[0]}`); }
-} else if (cmd === 'park') {
-  const closed = closedTrees(path.join(maps, 'trainworld/notes/launches.jsonl'), isArchived);
-  parkTrees({ trees, live: liveTreeNames(null, '--park'), lock: liveHolder, dry: [name, ...rest].includes('--dry-run'), fail, closed, remove: removeNamed });
 } else if (cmd === 'remove') {
   try {
-    const why = removeNamed(name, false, rest.includes('--force'));
-    if (why) fail(`${name} was not removed: ${why}`);
+    if (rest.length && (rest.length !== 1 || rest[0] !== '--temp')) fail('usage: remove <name> [--temp]');
+    const { dir, branch } = treeOf(name);
+    removeTree(dir, branch, rest.length ? 'temp' : 'remove');
+    releaseBoard(name);
   } catch (e) { fail(e.message); }
   console.log(`removed ${name}`);
 } else {

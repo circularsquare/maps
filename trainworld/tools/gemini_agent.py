@@ -472,7 +472,7 @@ def tree_unready(tree, *, refresh=False, new_tree=False):
     git_dir = handoff.git(tree, "rev-parse", "--absolute-git-dir")
     if not git_dir or not (Path(git_dir) / TREE_MARKER).is_file():
         return ("tree at %s is half-made (missing %s from agent-tree.mjs new; "
-                "remove with agent-tree.mjs remove --force %s and remake with agent-tree.mjs new)"
+                "remove with agent-tree.mjs remove %s and remake with agent-tree.mjs new)"
                 % (tree, TREE_MARKER, Path(tree).name))
     for marker, operation in (("tw-finish", "landing"), ("rebase-merge", "rebase"), ("rebase-apply", "rebase"),
                               ("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert")):

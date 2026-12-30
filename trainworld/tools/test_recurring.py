@@ -23,7 +23,7 @@ import orch_watchdog  # noqa: E402
 
 TASKS_MD = ("# Tasks\n\n## Interface\n\n- T-7 [P2] {L:checks} Some open task\n  - Context: x.\n\n"
             "## Code health\n\n- T-9 [P3] {L:code-health} Another open task\n  - Context: y.\n\n## Someday\n")
-LINES_MD = "# Lines\n\n- checks | Checks | c.\n- code-health | Code health | h. | done:2026-12-03\n"
+LINES_MD = "# Lines\n\n- region-redraws | Region redraws | r.\n- workflow | Workflow | w.\n- checks | Checks | c.\n- code-health | Code health | h. | done:2026-12-03\n"
 ARCHIVE_MD = "# Archive\n\n" + tasks.ARCHIVE_ANCHOR + "\n- T-40 [P3] {L:checks} Old (2026-11-01): done.\n"
 
 
@@ -101,6 +101,19 @@ class Recurring(unittest.TestCase):
         self.assertIn("code-health: not due (filed 2026-12-13, due 2026-12-27)", self.run_on("2026-12-26"))
         out = self.run_on("2026-12-27")
         self.assertTrue(any(ln.startswith("code-health: filed T-") for ln in out), out)
+
+    # docs/orchestrator/handover.md, Handing over
+    def test_second_tree_review_waits_twelve_hours_on_the_same_day(self):
+        self.run_on("2027-01-02T07:23")
+        first = self.state()["tree-review"]
+        self.assertEqual(first["filed"], "2027-01-02T07:23:00")
+        lines = self.tasks_text().splitlines()
+        i = tasks.find_head(lines, first["id"])[0]
+        del lines[i:tasks.block_end(lines, i)]
+        (self.tw / "TASKS.md").write_text("\n".join(lines), encoding="utf-8")
+        for clock, result in (("19:22", "not due"), ("19:23", "filed T-")):
+            out = self.run_on("2027-01-02T" + clock)
+            self.assertTrue(any(line.startswith("tree-review: " + result) for line in out), out)
 
     def test_dry_listing_files_nothing(self):
         out = self.run_on("2027-06-01", file=False)

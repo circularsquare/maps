@@ -1220,8 +1220,8 @@ def rerun_gate(key, force=False, path=None):
                f"pass or {RERUN_WINDOW_MIN} minutes), and say in your report what is left.")
 
 
-# The worker's record of test runs, across filters and relaunches, lives in the tree's git dir (outside target/, which
-# parking deletes, and not scoped to TW_WORKER_RUN); it goes when the tree does.
+# The worker's record of test runs, across filters and relaunches, lives in the tree's git dir (outside the disposable
+# target/ and independent of TW_WORKER_RUN); it goes when the tree does.
 SORT_FAILS = 10      # a run failing more tests than this: its "Before rerun" note sorts them in a table (note_refusal)
 _SORT_HEAD = ("cause", "count", "what to do")
 

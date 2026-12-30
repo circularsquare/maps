@@ -54,7 +54,7 @@ orchestrator doesn't. The orchestrator forwards it one line per report and resum
 - **Shared files** (`notes/handoff*.md`, `TASKS.md`, `ARCHIVE.md`, `LINES.md`, `DECISIONS.md`): small edits, never rewritten wholesale; stage only
   your own lines (`checks/keep_hunks.py`), then use `agent-tree.mjs commit --staged -m "..." -- <all staged paths>`. The other orchestrator may have uncommitted lines there.
 - **Uncommitted on purpose**: `TODO.md` (hers), `notes/asks-log.jsonl`, `board-live.json`, `orch-messages.jsonl`, `agent-rounds.json`, `changelog/roadmap.json`, `.claude/settings.json`, `app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json`, `pipeline/{world_plan,borders}.json`.
-- **A figure-diff script in a tree** ends with `git -C .tw-trees/<t> checkout -- trainworld/app/src/game/`, or the tree's removal is refused.
+- **A figure-diff script in a tree** ends with `git -C .tw-trees/<t> checkout -- trainworld/app/src/game/`, so finish can remove the tree.
 - **Taking back a rule or doc change**: retype the lines by hand; revert a file only when it is many lines.
 
 ## Land and archive a tree
@@ -73,7 +73,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   (`git push origin tw/<name>:refs/heads/tw/<name>-2`), never forced. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.
 - **A sim/ landing runs the full Rust tests after it is on master** (notes/T-7780.md), in its last tree, unless that exact sim/ already passed them, here or on
   GitHub: `finish` pushes master to `tw/master-tests` and waits for GitHub's run first. Tasks, reports and the board are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
-  Parking leaves it alone until that sim/ passes or master has a different sim/. A failure messages the main orchestrator, and while master
+  A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
   passed: `agent_cargo.py test --full` in the main tree.
 - **GitHub runs the full Rust tests at most 20 times a day** (New York time), counting every push of a `tw/` branch that touches sim/, refused and
@@ -101,7 +101,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - `--no-close-check "<why>"` only when both reviewers fail. `--goal-ok <ask id>` only for a `further away` verdict, with her answered ask.
 - `--rules-ok "<her words>"` or `--rules-ok <answered ask id>` when the tree adds, rewords or drops a `docs/track-rules.md` row: show her the rows first.
 - A `--task`'s notes with a `## Deletes` block are the `--deletes` file without the flag.
-- **Joint trees** (`stack<n>`, `looks<n>`): the hourly `park` passes over them. The landing agent removes its own with `remove` as the round's last step, once every change in it has landed or is still in a tree of its own; no `--force`, and when unsure it stays and is named in the report. It is rebased and its app tests run again when master moved in `app/` or `sim/` since they ran.
+- **Joint trees** (`stack<n>`, `looks<n>`) are rebased and their app tests run again when master moved in `app/` or `sim/` since they ran.
 - **Live worker guard**: `finish`, `land` and `remove` refuse while the tree's worker runs or has run since the finish began. Wait for its
   report, then finish again.
 - The watch's `land together:` line groups unread trees ready for finish into one `--and` round. Fill its placeholders.

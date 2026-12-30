@@ -451,15 +451,6 @@ class FreeRow(Row):
         return ("", "LOW", "URGENT")[self.level]
 
 
-class StaleRow(Row):
-    def __init__(self, *a, stale=False, **k):
-        super().__init__(*a, **k)
-        self.stale = stale
-
-    def flag(self):
-        return "STALE" if self.stale else ""
-
-
 class PackRow(Row):
     def __init__(self, *a, report=None, **k):
         super().__init__(*a, **k)
@@ -480,16 +471,6 @@ def packs_row(maps_root):
     r = pack_integrity.check(reg, rows, os.path.join(tw, "data", "packs"))
     return PackRow("home", "city packs (HEAD vs data/packs)", None, None, "", None,
                    "; ".join([r.short(), *r.lines()]), report=r)
-
-
-def worktrees_row(maps_root, **scan_kwargs):
-    ops_dir = os.path.dirname(os.path.abspath(__file__))
-    if ops_dir not in sys.path:
-        sys.path.insert(0, ops_dir)
-    import worktrees
-    report = worktrees.scan(maps_root, **scan_kwargs)
-    count = report["flagged_count"]
-    return StaleRow("home", "worktrees", count, None, "", None, worktrees.format_note(report), stale=count > 0)
 
 
 def fmt(v, unit):
@@ -760,11 +741,6 @@ def main():
     except Exception as e:
         errors.append(f"local disk: {e}")
 
-    # stale unowned .tw-trees/ folders (>24 h) and prunable ghost worktree entries (T-5283)
-    try:
-        rows.append(worktrees_row(maps))
-    except Exception as e:
-        errors.append(f"local worktrees: {e}")
     try:
         rows.append(packs_row(maps))
     except (Exception, SystemExit) as e:  # load_game's SystemExit: a check that cannot run is an error line, not the end
@@ -777,7 +753,7 @@ def main():
     except OSError:
         pass
     for r in rows:
-        if isinstance(r, (StaleRow, PackRow)):
+        if isinstance(r, PackRow):
             continue
         g = growth_from_history(r.key, r.used, now, history)
         if g is not None:
@@ -785,7 +761,7 @@ def main():
 
     # print
     w = max(len(f"{r.group} / {r.name}") for r in rows) if rows else 30
-    print(f"resources at {dt.datetime.utcnow():%Y-%m-%d %H:%M} UTC  (flags: OVER >=100%, HIGH >=50%, SOON = 80% within 30 days, MISSING; LOW/URGENT drive, STALE worktrees, MISSING/MISMATCH city packs)")
+    print(f"resources at {dt.datetime.utcnow():%Y-%m-%d %H:%M} UTC  (flags: OVER >=100%, HIGH >=50%, SOON = 80% within 30 days, MISSING; LOW/URGENT drive, MISSING/MISMATCH city packs)")
     for r in rows:
         p, d80 = r.pct(), r.days80()
         use = f"{fmt(r.used, r.unit)} / {fmt(r.limit, r.unit)}" if r.limit else (fmt(r.used, r.unit) if r.used is not None else "")

@@ -14,10 +14,10 @@ Both orchestrators keep going through compactions. For when to start a successor
 
 ## Handing over
 
-- **Worker trees are cleaned up every 12 hours** and at each handover: on the watch's `trees:` line, an agent goes through every tree with no
-  agent on the board. It lands what is finished, files what is unfinished as a task that names the tree, and removes the rest with
-  `agent-tree.mjs remove` after reading its diff. A tree it keeps is listed in the handoff with why.
-  The successor files or removes any it finds left at takeover.
+- **Worker trees are reviewed every 12 hours** and at handover. Follow [the review and its keep table](../../notes/tree-review.md).
+  Run `agent-tree.mjs remove <name>` from the main checkout. It checks for activity and unfinished operations, saves unlanded work
+  under `artifacts/trainworld/tree-patches/` and verifies any bundle before removal. Leave a refused tree in the table with the reason.
+
 - **Nothing of hers gets lost at a handover**: SendMessage the successor every decision, answer and request she gave this session, verbatim, or
   the path of the her-words file. Before you pass the path, compare this chat's answers with the file and add what is missing.
 - **Close what she answered in chat before handing over**: `asks.py answer` with her words, and the successor checks the open asks against

@@ -6,7 +6,6 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import sys
 import time
 import unittest
@@ -23,32 +22,6 @@ watch.tasks.TARGET_AGENTS = 7  # the tests' own, so the setting can change
 
 
 class SharedTest(unittest.TestCase):
-    def test_park_reports_removal_even_without_a_target(self):
-        with mock.patch.object(watch.subprocess, "run") as run:
-            run.return_value.stdout = "keep active: a worker runs in it\nparked 0 trees, 0.0 GB freed"
-            self.assertIsNone(watch.park_check({}))
-            removed = "removed t1: task closed, nothing unlanded"
-            run.return_value.stdout = removed + "\n" + run.return_value.stdout
-            message = watch.park_check({})
-            self.assertIn(removed, message)
-            self.assertNotIn("active", message)
-
-    def test_park_warns_once_after_repeated_failures_and_rearms_on_success(self):
-        testroot.make(self)
-        keys = ("quiet", "shared", "busy", "disk", "idle", "floor", "upnext", "upnext_poll", "trees", "prune", "standing")
-        watch._save_state(watch.state_path(), {"due": dict.fromkeys(keys, 1e9) | {"park": 0}})
-        failed = subprocess.CalledProcessError(1, "park", stderr="park: cannot read cores.json\n")
-        timeout = subprocess.TimeoutExpired("park", 900)
-        ok = subprocess.CompletedProcess("park", 0, stdout="parked 0 trees")
-        passes = [timeout, ok, failed, failed, failed, failed, ok, timeout, timeout, timeout]
-        with mock.patch.object(watch.subprocess, "run", side_effect=passes), mock.patch.object(watch.inbox, "send") as send:
-            for i in range(len(passes)):
-                watch.tick(now=i * watch.PARK_EVERY)
-                self.assertEqual(send.call_count, int(i >= 4) + int(i >= 9))
-            self.assertIn("cannot read cores.json", send.call_args_list[0].args[0])
-            self.assertIn("timed out", send.call_args.args[0])
-            self.assertEqual(send.call_args.kwargs, {"tw": watch.tw(), "roles": ("main",), "backlog": False})
-
     def test_a_wipe_is_reported_once_with_its_size_and_on_purpose_deletes_are_not(self):
         root = testroot.make(self)
         work = root / "data" / "work"
@@ -564,86 +537,9 @@ class StandingTest(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][-1], "due")
 
 
-class TreesTest(unittest.TestCase):
-    def _due_only_trees(self, now):
-        keys = ("quiet", "shared", "busy", "disk", "park", "prune", "standing", "idle", "floor", "upnext", "upnext_poll")
-        due = dict.fromkeys(keys, now + 1e9)
-        due["trees"] = now
-        watch._save_state(watch.state_path(), {"due": due})
-
-    def test_names_13h_unowned_skips_11h_owned_kept_and_repeats_after_12h(self):
-        root = testroot.make(self)
-        now = 1_800_000_000.0
-        trees_dir = root.parent / ".tw-trees"
-        for name, age_h in (("old-13h", 13), ("fresh-11h", 11), ("owned-13h", 13), ("kept-13h", 13)):
-            d = trees_dir / name
-            d.mkdir(parents=True)
-            ts = now - age_h * 3600
-            os.utime(d, (ts, ts))
-        (root / "notes" / "board-live.json").write_text(
-            json.dumps({"agents": [{"name": "w1", "tree": "owned-13h"}]}), encoding="utf-8")
-        (root / "notes" / "handoff.md").write_text(
-            "Keep trees: kept-13h (hotfix), other-tree (only 0.4.7.4 build)\n", encoding="utf-8")
-
-        expected = ("[watch, automatic] trees: 1 old work trees nobody works in: old-13h; "
-                    "start an agent to sweep them (docs/orchestrator/handover.md, Worker trees are cleaned up)")
-        self._due_only_trees(now)
-        sent = []
-
-        def fake_send(text, tw=None, roles=(), backlog=True):
-            sent.append((text, roles, backlog))
-            return roles[0]
-
-        with mock.patch.object(watch.inbox, "send", side_effect=fake_send):
-            watch.tick(now=now)
-            self.assertEqual(sent, [(expected, ("main",), False)])
-            self.assertTrue((trees_dir / "old-13h").is_dir())
-
-            # Second hourly look sends nothing even when the stale set changes.
-            new_stale = trees_dir / "new-13h"
-            new_stale.mkdir()
-            os.utime(new_stale, (now - 12 * 3600, now - 12 * 3600))
-            sent.clear()
-            watch.tick(now=now + watch.TREES_EVERY)
-            self.assertEqual(sent, [])
-
-            # After 12 hours, the next alert names every currently stale tree.
-            os.utime(trees_dir / "fresh-11h", (now + watch.TREES_REPEAT, now + watch.TREES_REPEAT))
-            expected_both = ("[watch, automatic] trees: 2 old work trees nobody works in: new-13h, old-13h; "
-                             "start an agent to sweep them (docs/orchestrator/handover.md, Worker trees are cleaned up)")
-            watch.tick(now=now + watch.TREES_REPEAT)
-            self.assertEqual(sent, [(expected_both, ("main",), False)])
-
-            # Clearing stale trees sends nothing and does not advance told.
-            for name in ("old-13h", "new-13h"):
-                os.utime(trees_dir / name, (now + 2 * watch.TREES_REPEAT, now + 2 * watch.TREES_REPEAT))
-            sent.clear()
-            watch.tick(now=now + 2 * watch.TREES_REPEAT)
-            self.assertEqual(sent, [])
-            saved = json.loads(watch.state_path().read_text(encoding="utf-8"))
-            self.assertEqual(saved["trees"], {"told": now + watch.TREES_REPEAT})
-
-    def test_dropped_trees_send_retries_next_hour(self):
-        root = testroot.make(self)
-        now = 1_800_000_000.0
-        d = root.parent / ".tw-trees" / "old-13h"
-        d.mkdir(parents=True)
-        os.utime(d, (now - 13 * 3600, now - 13 * 3600))
-        self._due_only_trees(now)
-        with mock.patch.object(watch.inbox, "send", return_value=None) as send:
-            watch.tick(now=now)
-            self.assertEqual(send.call_count, 1)
-            self.assertEqual(json.loads(watch.state_path().read_text(encoding="utf-8"))["trees"], {})
-            send.return_value = "main"
-            watch.tick(now=now + watch.TREES_EVERY)
-            self.assertEqual(send.call_count, 2)
-            self.assertEqual(json.loads(watch.state_path().read_text(encoding="utf-8"))["trees"],
-                             {"told": now + watch.TREES_EVERY})
-
-
 class ClashAndTickTest(unittest.TestCase):
     def setUp(self):
-        for name in ("park_check", "prune_check", "standing_check", "trees_check"):
+        for name in ("prune_check", "standing_check"):
             patch = mock.patch.object(watch, name, return_value=None)
             patch.start()
             self.addCleanup(patch.stop)
@@ -795,7 +691,7 @@ class ClashAndTickTest(unittest.TestCase):
 
     def test_idle_repeats_for_changed_work_or_hour_but_not_free_cores(self):
         testroot.make(self)
-        watch._save_state(watch.state_path(), {"due": {k: 10000 for k in ("quiet", "shared", "busy", "disk", "park")}})
+        watch._save_state(watch.state_path(), {"due": {k: 10000 for k in ("quiet", "shared", "busy", "disk")}})
         with mock.patch.object(watch.inbox, "send", return_value="main") as send, \
                 mock.patch.object(watch, "upnext_line", return_value=None), \
                 mock.patch.object(watch, "idle_line", return_value="idle: 2 cores free; start T-1") as idle:

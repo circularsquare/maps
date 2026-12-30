@@ -297,28 +297,29 @@ def _tree_key(r):
 COMMAND_TREE = re.compile(r"""(?:--tree(?:\s+|=)["']?(?=[\w.-]+(?:["'\s]|$))|\.tw-trees[/\\]+)([\w.-]+)""")
 
 
-def parking_holds(trees):
+def process_holds(trees, exclude):
     import agent_cargo
     import handoff
     cores = _cores()
-    # cores.load() treats unreadable data as an empty ledger. Parking must stop instead.
+    # cores.load() treats unreadable data as an empty ledger. Removal must stop instead.
     claims = json.loads(cores.ledger_path().read_text(encoding="utf-8"))["claims"]
     held, _ = cores.prune(claims)
     names = {c["name"].lower() for c in held}
     lines = handoff.process_lines()
     if not lines:
-        raise RuntimeError("cannot list processes for parking")
-    processes = {tree for line in lines for tree in COMMAND_TREE.findall(line)}
+        raise RuntimeError("cannot list processes for removal")
+    skip = {str(pid) for pid in exclude}
+    processes = {tree for line in lines if line.partition(" ")[0] not in skip for tree in COMMAND_TREE.findall(line)}
     return {tree: "running process" if tree in processes else "core claim" for tree in trees
             if tree in processes or tree in names or agent_cargo.rust_claim(tree) in names}
 
 
-def busy_trees(root, since=None, *, park=False, exclude_pid=None, runs=None):
+def busy_trees(root, since=None, *, processes=False, exclude_processes=(), exclude_pid=None, runs=None):
     """{lower-cased tree basename: "<run> (<kind>, pid N | session open | resumed <time>)"} for trees whose worker is
     alive now, or showed life at/after `since` (epoch seconds). Includes live full Rust tests."""
     import agent_cargo
     trees = list((Path(root).parent / ".tw-trees").glob("*"))
-    out = parking_holds(path.name.lower() for path in trees) if park else {}
+    out = process_holds((path.name.lower() for path in trees), exclude_processes) if processes else {}
     for path in trees:
         if run := agent_cargo.full_run(path):
             out[path.name.lower()] = run
