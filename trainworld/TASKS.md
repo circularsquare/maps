@@ -399,6 +399,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8454 [P1] {L:timetables} Exact schedule changes work or say why
   - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
   - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
+- T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme
+  - Context: Anita 12-30: 'yeah dark fine prob.' T-8439 made the first screen the big logo on white for everyone. The theme is known before the app loads only if index.html reads the stored setting (and the system's, for a new player) in its own small script. The logo's white train windows and outline have to work on dark.
+  - Goal: With the dark theme on, opening the game never flashes white, and the logo stays where it is
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server

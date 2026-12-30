@@ -1,8 +1,16 @@
 [
   {
-    "id": "a-2026-12-30-25",
-    "title": "First loading screen white in the dark theme too?",
-    "text": "T-8439. The first loading screen is the big logo on white. In the dark theme it is white too, then cuts to the dark menu. Alternative: a dark screen for people on the dark theme. Pictures in artifacts/trainworld/scratch/looks133 (1-first-light.png, 3-menu-dark.png).",
+    "id": "a-2026-12-30-28",
+    "title": "Exact: same number each way to start with",
+    "text": "On about a third of lines, switching to Exact gives numbers that differ by 1 to 3 between the two ways (14 of 41 tried). May Exact start with the same number each way, leaving out the 1 to 3 extra trams on the longer side? Recommended: yes.",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-29",
+    "title": "Exact: one number box, or one per direction",
+    "text": "Exact's Daily trains: while both ways are equal, one box that changes both, as now; once they differ (she added or removed a single train), two boxes, one per direction, each named after where it goes. Recommended.",
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
