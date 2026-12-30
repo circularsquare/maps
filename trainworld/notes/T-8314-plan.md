@@ -18,6 +18,8 @@
 
 **Call made mid-build, 12-30 09:42 (orchestrator, to t8314):** Well done on the shared rotation. All clear for WASM: the look agent works in another tree now and comes to yours after you. Do now, one at a time, each with its own claim: refreshed WASM, typecheck, held saves, typical edit-work, then the big one. Take no pictures. The blank chart is a separate task (T-8444). Then report Fate: done, with the edit-work verdicts.
 
+**Call made mid-build, 12-30 09:46 (orchestrator, to t8314):** Third review (C:/Users/anita/projects/maps/trainworld/notes/T-8314-review-3.md): everything passes but one new fault, mend it before your closing checks go on (they have to be made on the mended code). runs.rs:808 clears the departure copy's stop time only when the old line was open. A two-way line turned at its far end only, A-B-M-K-M-B-A, B 4 min outbound and 90 s on the return; take A off, add A again: outbound B now gets 90 s. General rule: a departure copy never carries a time to another visit, so on a closed lap too the copy's time is cleared when a later visit in the new order takes the closing stop. Not every j == 0: an opened loop's slice (:803) starts at a real arrival. Add the case to the existing turn test. Also name in your report that turning a loop's other end now keeps each lap's own picked platforms, where master copied lap 0's.
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
