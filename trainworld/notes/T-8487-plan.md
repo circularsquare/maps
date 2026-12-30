@@ -1,0 +1,108 @@
+# T-8487: a station on other tracks doesn't stop trains turning just past a switch
+
+Checked 12-30 (`T-8487-check.md`: pass, its three fixes are in).
+
+After T-8476, on its code (line numbers are from `.tw-trees/t8476`, 12-30 evening). One landing.
+
+## What happens today
+
+A train can turn back by running a train length plus 40 m past a switch and reversing there (R27; the code calls it a shunt). On a quad, that walk ends at any station on the piece, also
+one whose platforms are only on the other two tracks. So trains can't turn there, although nothing is in their way.
+
+Run on master, `artifacts/trainworld/scratch/track-lead/t8487/shunt.mjs`: a quad, East at 2000 m on the line's pair, a crossover on that pair at 1800 to 1690, automatic crossovers off.
+- No other station: trains turn just past the crossover.
+- West (80 m) on the **other** pair at 1600 or 1450: they don't. They go back the wrong way on their own track for about 17 km, to the crossover at the line's other end. No issue is
+  shown. West at 1000, out of reach of the turn, changes nothing.
+- West constructed there after the line runs does the same to the running line. While West is planned the line keeps its turn.
+- Same for a crossover laid either way round.
+
+With automatic crossovers on (`shunt_auto.mjs`) it doesn't show in these scenes: the game lays its own crossover before East and trains turn there. So it is for players who lay
+crossovers themselves. How many lines in saves have it is not counted.
+
+## The rule
+
+The one T-8476 made for the other way of turning: **a station without a platform on a track is no station for that track** (R14). Where the train's own track has a platform the shunt ends,
+as today; a platform there that is only planned is passed until it is constructed, as today for a whole planned station (R33). No rule row changes its words; R14's and R27's code columns
+get `shunt.rs` `shunt_next`.
+
+Nothing simpler: the walk has to ask per track somewhere, and T-8476 has the question already (`stub_platform`, `station_ends_walk`). No second copy of it.
+
+## The change
+
+1. `shunt.rs` `shunt_next`: at a cut (`at_cut(h)`), the walk goes on into the next part of the piece where
+   - `stub_platform(h)` is None: no platform on this track, in both views, on built and planned track; or
+   - the view is not `planned_stations` and `station_ends_walk(h, arrival)` is false: the platform there waits for Construct. This is what `past_cut` asks today for a whole unbuilt
+     station, now also for a planned platform on a built one.
+   All its readers follow: `shunt_walk`, `shunt_starts`, `far_turn_run`, and `push_shunt_legs` in `stubturn.rs`.
+2. One helper beside `stub_platform` for "passes a station that will end it once constructed": at a cut, a platform on this track, and `stop_needs_construction` for it. It gives the node.
+   - `net/steps.rs` 109: `past` is any leg but the last for which it gives one, in place of `at_cut`. A station passed on other tracks isn't `past`, so such a turn is no last choice.
+   - `net/cycle.rs` 1712: the closure `cut` becomes this helper. Then a line waits for the platforms that will really stop it, and T-8476's `turned_past` finds it at Construct.
+3. `shunt.rs` 420, `reversal`: `at_cut(p)` becomes "at a cut with a platform on this track". The router walks from the first switch across such a cut now, and the line check has to
+   measure from the same switch.
+4. `far_turn_run` (is there room to turn past a crossover the game wants to lay) has never crossed a cut, and two lines in it assume that:
+   - `seen` holds pieces, so the next part of the same piece ends the walk. It has to hold piece and part.
+   - `start` is the piece's end for every piece after the first. For a part it is the cut the train came over.
+   With only step 1 it would still answer None.
+
+`shunts_from` stays: a switch is never at a cut. Timing, booking and drawing stay: legs over a planned station's cut are run whole already.
+
+## Left alone
+
+- A shunt past a built platform on its own track: today's rule.
+- Old saves' stations that sit on a node: `shunt_onward` never looked at them.
+- Running lines keep their route until something edits them (R33). A line already sent the long way in a save turns sooner after its next edit.
+
+## Tests
+
+One new function in `wasm/turns_tests.rs`, `t8487_shunt_past_another_pair`, called from `t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips` (R27's row is at its five tests, so no
+`#[test]` of its own), with the scene of `shunt.mjs`. Crossovers off with `auto_off`. `place` as in `t8476_turn_beside_another_pair`: move it to `wasm/tests/util.rs` with the platform length
+as an argument (300 m there, 80 m for West here), don't copy it.
+- (a) For both ways round of the crossover: the line without West has one shunt (`shunt_spans`) in its way back. With West on the other pair at 1600, and at 1450, laid before the line: one
+  shunt too, the same pieces in the same order (West cuts its piece in two parts, so drop repeats), the round trip within 1 s, `check_line` ok, and the turn is not `past`. On master each of these has no shunt.
+- (b) The line first, then West at 1600 on the other pair, planned and then constructed: the shunt stays, `waited_ends` is empty.
+- (c) West built on the other pair at 1600, then platforms planned on the line's pair there. Planned: the shunt stays and the line waits for West. If placing them is refused for room, use
+  another spot within reach, and say which. What happens at Construct with crossovers off isn't asserted.
+- (d) West at 1600 on the line's own pair, constructed: no shunt past it, as today.
+- (e) `far_turn_run` asked directly, from the crossover's far end toward West, with `slots` of the line's pair: the same distance with West on the other pair as without it; None on master.
+
+`t7359_*`, `t8021_*` and `t7435_*` keep every expected result; `t8021_return_through_both_switches` ends with a planned station on the train's own track, which still counts.
+`t7359_shunt_before_an_unbuilt_station` has its U on the walked track since T-8476, planned only, which stays as it is. If one of them changes, stop and report.
+
+## What the player will see
+
+With their own crossovers, trains turn just past a crossover also where another station stands on the tracks beside theirs, and constructing such a station no longer sends a running line far
+along the wrong track. No text changes. Changelog: if T-8476's item isn't published yet, widen it to cover this; else one item.
+
+## Edit time and state
+
+No stored state. Each cut on a shunt's walk is asked one question more, and the walk goes on past stations on other tracks, at most a train length plus 40 m and 16 pieces.
+`edit-work.mjs --saves typical`: stop at over 1% more.
+
+## Done command
+
+In the tree: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, `agent_cargo.py wasm`, then `node trainworld/checks/edit-work.mjs <tree> --saves typical`, and
+`--saves big` before the report. At landing the orchestrator runs `node trainworld/checks/held-saves.mjs --new <tree's track WASM folder>` once by name, about 10 minutes, as for T-8476; only
+failures master doesn't have count.
+
+## Production files
+
+- `trainworld/sim/src/track/shunt.rs#shunt_next#reversal#far_turn_run`
+- `trainworld/sim/src/track/stubturn.rs#stub_platform#station_ends_walk` (made visible to `shunt.rs`, and the helper of step 2)
+- `trainworld/sim/src/track/net/steps.rs`, `trainworld/sim/src/track/net/cycle.rs#for_each_past_step`
+- `trainworld/sim/src/track/wasm/turns_tests.rs`, `trainworld/sim/src/track/wasm/stubturn_tests.rs` (its `place` moves), `trainworld/sim/src/track/wasm/tests/util.rs`
+- `trainworld/docs/track-rules.md`, the code columns of R14 and R27
+- `trainworld/docs/track-and-service.md`, the paragraph on shunts: "also walking past unbuilt stations' cuts" becomes "past stations with no platform on the train's track, and past planned
+  platforms on built track"
+
+## Deletes
+
+The `station_built` question in `shunt_next` and the `built` question in `for_each_past_step`'s `cut`, both replaced by T-8476's per track one.
+
+## Stop and report
+
+- A leg after the cut has no way back (`shunt_back` gives None) although the one before it has.
+- The router and `check_line` disagree on a shunt over a cut.
+
+About 60 minutes, one landing. Opus or Astra with an Opus review: a mistake here is quiet, trains only take a longer way.
+
+VERDICT: simplest
