@@ -845,6 +845,7 @@ function timed<T>(k: string, f: () => T): T {
 }
 
 export function sendOpened() {
+  send({ kind: "newHeadway", seconds: cs.newLineHeadway });
   send({ kind: "opened", zones: cs.opened ? [...cs.opened] : null, start: startZone });
 }
 export function sendHome() {
@@ -881,7 +882,6 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
   send({ kind: "drawings", lines: cs.drawings });
   send({ kind: "diagramCities", cities: cs.diagramCities });
-  send({ kind: "newHeadway", seconds: cs.newLineHeadway });
   // A Community view lists its changes too: Save writes the copy converted, so a later open has none to list.
   const changes = ran ? [...cs.api!.load_changes(Uint32Array.from(ran))] : [];
   // Someone only looking (a view loads into no slot) isn't asked to redraw stations.

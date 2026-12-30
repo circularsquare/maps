@@ -396,7 +396,9 @@ then removed from the address bar; other URL parameters are untouched.
 - **Modded games** (`game/modded.ts`): a game played in a page that is not the published game is marked
   modded in its save (`modded`: the reasons, never removed) and never ranks: the page sends the server's latch once
   (`{mode: "sandbox", modded: true}`, even with no figures sent before, so an older build can't list it either).
-  Marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
+  **Load a mod** in New game previews a local [settings file](modding.md). Starting marks just that game
+  and its copies. The active card in Saved games lists the reasons, including in a sandbox.
+  The page itself is marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
   game it plays after, the open one and any loaded or started), when the page is served from a site other than
   anita.garden or a local or home-network address, or when the build came from the public repo
   (`unofficial-build.txt`, which tools/opensource adds). A build stamp is never compared page side: 8800 and dev

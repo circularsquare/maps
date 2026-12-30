@@ -505,7 +505,7 @@ function figures(): { day: number; points: number; cities: Record<string, number
   return { day: Math.floor(hour / 24), points, cities, profit: clamp(profit), profitCities };
 }
 
-type ScoreGame = { mode: string; copy?: boolean; modded?: boolean };
+type ScoreGame = Pick<NonNullable<typeof moneyState.value>, "mode" | "copy" | "modded">;
 const scoreMode = (m: ScoreGame) => m.mode === "sandbox" || m.copy ? "sandbox" : m.modded ? "modded" : "normal";
 /** T-3707: the latch the server keeps for good; a modded game says so (older servers read it as a sandbox's). T-3721: a
  * copy played as a normal game says so too, which its share shows as Copy. */

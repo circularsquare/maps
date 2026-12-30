@@ -34,7 +34,7 @@ export interface MoneyState {
   /** T-5494: the worker's count of its own inputs to the money figures (`WorkedFigures.inputs`) */
   inputs?: number;
   /** T-3707: played in a page that is not the published game, or with a mod (`SaveHeader.modded`): never ranks */
-  modded?: boolean;
+  modded?: string[];
   /** T-4617: a sandbox's border multipliers (`SaveHeader.borders`), absent for none */
   borders?: Record<string, number>;
   /** T-3734: the game this money is (the worker's load count, `loaded`'s `game`). A load sends the new game's money
