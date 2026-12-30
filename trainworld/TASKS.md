@@ -374,9 +374,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
   - Context: Anita, 12-29: 'i often see one when i want to click the other. shouldnt both show?' The signs follow what the line does now. Second piece of notes/platforms-per-line-design.md; needs a plan by the track lead
   - Goal: A click on the turn back sign always turns trains there
-- T-8379 [P2] {L:track-rework} {after:T-8370} {waits:counted (notes/T-8379.md); the track lead decides on a solver} Compare laid terminal crossovers with the best possible set
-  - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
-  - Goal: Terminals get the fewest crossovers that serve the picked platforms
 - T-8401 [P3] {L:track-rework} {waits:counted, no false marks; Anita's yes to R58's new text} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
@@ -534,7 +531,7 @@ Short fields; the full context is in each task's notes file.
 - T-7248 [P4] {L:small-fixes} {waits:cleared, in the next app round} The real network ghost follows the pointer while it moves
   - Context: Street and real-route ghosts no longer wait on calculating (T-6772, 12-18). Left: with Snap to real world network on, the ghost stands still until the pointer has rested 0.12 s, then jumps.
   - Goal: The ghost shows the newest route found while the pointer moves
-- T-8077 [P4] {L:small-fixes} {waits:T-3572 on master, same files; plan checked} Unused testing options leave the page address
+- T-8077 [P4] {L:small-fixes} Unused testing options leave the page address (taking, 2026-12-30, agent t8077)
   - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.
   - Goal: Every option the page reads is used by something
 - T-8300 [P4] {L:small-fixes} Undo's instant preview shows the track as it was

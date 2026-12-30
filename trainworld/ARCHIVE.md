@@ -1,6 +1,13 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8379 [P2] {L:track-rework} Compare laid terminal crossovers with the best possible set (2026-12-30): closed without code: Counted: 20 of 30 terminal layouts have the fewest already. No solver; T-8419 and T-8420 do the rest (notes/T-8379.md).
+- T-3572 [P4] {L:accounts-server} Money and costs much higher on another device (2026-12-30): The currency picked in a game is in the save header, so it opens the same on another device. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8313 [P3] {L:edit-speed} One mouse move looks under the pointer once (2026-12-30): The readers of one mouse move share one pick; clicks and replays pick afresh. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8082 [P4] {L:small-fixes} Four more texts say train for buses and ferries (2026-12-30): Six hover texts read right for buses, trams and ferries too, in all languages. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8415 [P3] {L:small-fixes} A crossover's price goes to the city it is in (2026-12-30): A cut in built track books nothing, so only the crossover's own price is booked, in its own city. Close check (Neon): done.
+- T-8352 [P3] {L:small-fixes} Undo survives a crossover built after stop editing (2026-12-30): Undo removes the crossover and gives its price back, redo builds and pays it again, and the money history follows. Close check (Neon): done.
+- T-8169 [P2] {L:track-simplify} Show and pick each line's platforms without a switch (2026-12-30): Zoomed in, each platform of a built station has its own circle with the other lines' badges, and a click moves the line there. Close check (Neon): done.
 - T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open (2026-12-30): closed without code: It is a 0.4 save, converted once, then opens in 6 s. The one number that might have helped every game makes ordinary hovers dearer (notes/T-8413.md).
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts (2026-12-30): main.ts loads debugProbes.ts only with ?debug=1; no CSS key or class without a use is left. Close check (Neon): done.
 - T-8398 [P3] {L:edit-speed} Hovering a new piece no longer walks the whole network (2026-12-30): closed without code: on master as 67972277c.
