@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8389 [P3] {L:track-rework} Exact stops says at once why a line stops running (2026-12-29): closed without code: Not a fault: run on 12 single track branches, a zoomed out click in Exact already adds the one stop that works and the line keeps running. notes/T-8389-plan.md.
 - T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains (2026-12-29): Typical save: longer trips +6.1% on weekdays, -12.1% on Saturday, -6.8% on Sunday, the average day the same to 0.001%. One test now expects the weekday's share (750 to 795.8 trips, 1.06104). The big save's figures are still to come. Close check (Neon): done.
 - T-8354 [P3] {L:cleanup} One way to place a bus stop by hand (2026-12-29): Paths nothing ran any more are removed, cables are fitted once, and a bus stop's hover and click share one path. Close check (Neon): done.
 - T-8353 [P2] {L:cleanup} Remove what today's planned track change left unused (2026-12-29): Paths nothing ran any more are removed, cables are fitted once, and a bus stop's hover and click share one path. Close check (Neon): done.
