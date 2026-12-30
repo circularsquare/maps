@@ -33,6 +33,14 @@ Done when those pass and no pair is measured without the helper. Nothing is stor
 ## What shifts most, and what world data gets
 - **Most:** games with a first zone far from the network's latitude, where riders between zones change between stations 200 to 300 m apart east-west, in no complex. In the far north with New York open, that change becomes possible; near the equator one of 300 to 396 m is lost and other east-west changes cost up to a third more. By how much riders move isn't known. Near the first zone's latitude: about nothing. Trips inside a zone: unchanged.
 - **The builder gives** (one-off count on `figure-net.mjs`'s network, typical and big): the first zone's latitude; walks and merges gained and lost, by latitude band. **The landing gives** `agent_cargo.py figures --player` against master on both: riders between zones, the five lines and stations that move most. If neither save has much track over 50 degrees with a southern first zone, add one that does. Over 1% on most lines is world data's call.
+## After the check (this wins over the steps, notes/T-8368-check.md)
+
+- **Grids keep their cell size** (300, 100, 150 m) in both directions. Station `a` asks the cells `dx` in -rx..=rx with `rx = ceil(scale_x at a)` and `dy` in -1..=1, so one far northern station never widens the search in a dense city.
+- **`search.rs`, the reader of `rn_dx`/`rn_dy`:** never mix ground and plane meters. Measure from the plane points with `plane.step` and take off the ground offset, or keep all of it in the plane until the last step; a test at 60 N for it.
+- **`zone_near`** gets `(x, y)` in the out frame, which `Market` doesn't keep: store `out_frame` on `Market` and convert, plane distance when there is none (closed-world tests). `intercity.rs` and `intercity/build.rs` belong to the production files.
+- The function in `subzones.rs` is `LineSlots::new`. The new test in `intercity/tests.rs` cites demand-market.md "Distances and the regional API".
+- World data sees the builder's and the landing's figures before it lands.
+
 ## Production files
 - `trainworld/sim/src/demand/network.rs` (`Plane`, `Network`)
 - `trainworld/sim/src/demand/kernel/search.rs` (`build_graph`)
