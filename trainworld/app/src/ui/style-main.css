@@ -334,19 +334,17 @@ section + section > .changelog-head { margin-top: 16px; }
 .changelog-list li.fix { color: color-mix(in srgb, var(--text) 72%, var(--bg)); }
 .changelog-list .nerf { color: var(--bad); }
 .start-saves { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.start-save { display: flex; gap: 12px; width: 100%; padding: 8px; text-align: left; font: inherit; color: inherit;
+.start-save { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; padding: 8px; text-align: left; font: inherit; color: inherit;
   background: var(--bg); border: 1px solid var(--rule); cursor: pointer; }
 .start-save:enabled:hover, .start-save:focus-visible { border-color: var(--accent); background: var(--tint); }
 .start-save:disabled { cursor: default; }
-/* T-1612: the bin sits on the card's bottom right, where the saves panel's buttons are */
 .start-slot { position: relative; }
-.start-delete { position: absolute; right: 8px; bottom: 8px; }
-/* T-4126: Download beside the bin */
-.start-download { position: absolute; right: 42px; bottom: 8px; }
-/* T-3395: the damaged line is the card's last, beside the buttons */
-.start-save .save-damaged { padding-right: 70px; }
+.start-delete { position: absolute; inset-inline-end: 8px; bottom: 8px; }
+.start-download { position: absolute; inset-inline-end: 42px; bottom: 8px; }
+/* Leave a row below the facts only on cards with actions. */
+.start-save:has(+ .start-download) .save-info { padding-bottom: 34px; }
 .start-saves .pane-foot { justify-content: flex-start; margin-top: 6px; }
-.start-save .save-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.start-save .save-info { flex-basis: 10em; overflow-wrap: anywhere; }
 /* T-728: the new game sheet, in the start menu's box or the saves panel */
 .new-game-box { width: min(440px, 100%); }
 .new-game { display: flex; flex-direction: column; gap: 12px; }

@@ -234,6 +234,7 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
       draft.busy.value = true;
       try {
         [spec.real, spec.names] = await Promise.all([realNetwork(real.id), realNames(real.id, language.peek())]);
+        if (!root.current) return;
       } catch {
         draft.busy.value = false;
         draft.error.value = t("newGame.downloadFailed", { city: real.name });
