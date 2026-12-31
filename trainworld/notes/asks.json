@@ -94,5 +94,21 @@
     "since": "2026-12-31",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-47",
+    "title": "(already open as a-2026-12-31-42 and -43) landing B,",
+    "text": "Ask Anita: (already open as a-2026-12-31-42 and -43) landing B, the full-width bottom panel on a phone while nothing is selected, and Modes keeping its sideways scroll with four whole columns. (from r-9a610f18 T-8582, report)",
+    "since": "2026-12-31",
+    "by": "t8582",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-48",
+    "title": "is \"Only half scales with country's income\" right",
+    "text": "Ask Anita: is \"Only half scales with country's income\" right for the hover on maglev's Running cost? (from r-0284dac4 T-8586, report)",
+    "since": "2026-12-31",
+    "by": "t8586",
+    "role": "main"
   }
 ]

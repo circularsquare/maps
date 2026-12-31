@@ -56,7 +56,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu (taking, 2026-12-31, agent t8581b)
+- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu
   - Context: start the slow drawing programs together, after 0.6, with a look on a phone
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -86,18 +86,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review (taking, 2026-12-31, agent t8579a)
+- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
   - Context: notes/release-review-0.6.md 'Can wait': items 4, 5, 7 to 12, 14, 15 and 17, most old or rare. Item 12: the question before deleting a station never names a bus line that loses its stop.
   - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
-- T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6 (taking, 2026-12-31, agent t8582)
+- T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
   - Context: Second phone look of 12-31 (notes/T-8526.md, last section): the real networks map is a thin band, boxes overlap while drawing, a hover covers the line title, plus and minus are 13 px, the select bar runs off, Modes scrolls sideways.
   - Goal: Each is fixed or closed with a reason, seen at 390 px.
-- T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped
-  - Context: Anita 12-31: yes, also for 0.5 saves. A line that ran on the save's newest day or the day before and doesn't run now is named. notes/live-saves-0.6.md, Fix proposal. For 0.6.
-  - Goal: Opening a 0.5 save whose line stops names it; no other save names one.
-- T-8587 [P1] {L:small-fixes} Phone texts say hold and tap
-  - Context: Anita 12-31: yes to three wordings, on touch only: 'Hold, then drag to select track and stations.', 'Tap the red and green bar at the top of the screen to see how people travel', 'Tap the dot by High to see if there are enough trains'. For 0.6.
-  - Goal: No text on touch says Hover or a plain Drag for these three.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -238,9 +232,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions
-  - Context: Hers, 12-31: hovering a region in the achievements map says how many stars it has given in all ('like 8 star'). 'the number of points given by a region scale a bit... maybe for a region with >10m trips it can be double and with >30m trips it can be triple.'
-  - Goal: A region's hover shows the stars earned there, and regions over 10M and 30M trips a day give twice and three times as many
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -368,9 +359,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it (taking, 2026-12-31, agent t8583)
   - Context: The arrow is refused when a station stands farther along the track, 1.3 km of free track or not: a new crossover is only offered where trains arrive at a stop or a track end, never just past a stop they pass. Older than the arrow. notes/T-8371.md.
   - Goal: The arrow lays a crossover within 450 m past the station and trains turn there; no detour warning for a way the player chose.
-- T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off (taking, 2026-12-31, agent t8584)
+- T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off
   - Context: With exact stops on, the arrow at a terminal clicked on and off, then exact stops off: one sign lit, was two, and the line fits fewer trains. The platform list is lost at the arrow click and nothing gives it back. notes/T-8371.md, plan in its own notes.
   - Goal: Turning exact stops off lights a terminal's platforms again when none was chosen; a chosen single sign stays.
+- T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
+  - Context: From T-8584: Terminal end, exact stops on, one sign chosen, then the arrow: the sign stays a stop of its own, 1,381 s a round against 813 with both signs lit first. Exact stops off then lights a sign trains don't use.
+  - Goal: The arrow adds one stop past the end, whether one sign or two were lit.
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -399,6 +393,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
+- T-8588 [P3] {L:checks} play.mjs start refuses an unknown city id
+  - Context: From T-8586: start delhi answered ready: delhi but opened Toronto, so a probe can quietly judge the wrong country.
+  - Goal: An unknown city id fails and names the problem.
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
