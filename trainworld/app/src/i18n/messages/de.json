@@ -161,7 +161,6 @@
   "airportMarks.hover": "{trips} Reisen {when} von und zu diesem Flughafen",
   "allCitiesView.allCities": "alle Städte",
   "allCitiesView.goTo": "Zu allen Städten",
-  "allCitiesView.tripsTip": "{count} ÖPNV-Reisen pro Tag{where}",
   "attractionMarks.byTrain": "{share} % mit dem ÖPNV",
   "attractionMarks.openWikipedia": "Doppelklick öffnet Wikipedia",
   "attractionMarks.visits": "Etwa {visits} Besuche {when}",

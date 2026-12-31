@@ -161,7 +161,6 @@
   "airportMarks.hover": "{trips} desplaçaments {when} que surten d’aquest aeroport o hi arriben",
   "allCitiesView.allCities": "totes les ciutats",
   "allCitiesView.goTo": "Ves a totes les ciutats",
-  "allCitiesView.tripsTip": "{count} desplaçaments en transport públic per dia{where}",
   "attractionMarks.byTrain": "{share} % en transport públic",
   "attractionMarks.openWikipedia": "Doble clic per obrir la Viquipèdia",
   "attractionMarks.visits": "Unes {visits} visites {when}",

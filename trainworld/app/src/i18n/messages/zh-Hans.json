@@ -161,7 +161,6 @@
   "airportMarks.hover": "{when}往返这座机场的出行{trips}人次",
   "allCitiesView.allCities": "所有城市",
   "allCitiesView.goTo": "前往所有城市",
-  "allCitiesView.tripsTip": "{where}每天{count}人次公共交通出行",
   "attractionMarks.byTrain": "{share}%乘公共交通",
   "attractionMarks.openWikipedia": "双击打开维基百科",
   "attractionMarks.visits": "{when}约{visits}人次到访",

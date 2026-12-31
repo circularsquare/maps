@@ -161,7 +161,6 @@
   "airportMarks.hover": "이 공항을 오가는 {when} 이동 {trips}회",
   "allCitiesView.allCities": "모든 도시",
   "allCitiesView.goTo": "모든 도시 보기",
-  "allCitiesView.tripsTip": "{where} 하루 대중교통 이동 {count}회",
   "attractionMarks.byTrain": "대중교통 {share}%",
   "attractionMarks.openWikipedia": "더블클릭하면 위키백과 열기",
   "attractionMarks.visits": "{when} 방문 약 {visits}회",

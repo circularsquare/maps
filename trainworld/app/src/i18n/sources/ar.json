@@ -180,7 +180,6 @@
   "airportMarks.hover": "{trips} trips {when} to and from this airport",
   "allCitiesView.allCities": "all cities",
   "allCitiesView.goTo": "Go to all cities",
-  "allCitiesView.tripsTip": "{count} transit trips per day{where}",
   "attractionMarks.byTrain": "{share}% by transit",
   "attractionMarks.openWikipedia": "Double click to open Wikipedia",
   "attractionMarks.visits": "About {visits} visits {when}",

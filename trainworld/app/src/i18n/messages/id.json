@@ -161,7 +161,6 @@
   "airportMarks.hover": "{trips} perjalanan {when} ke dan dari bandara ini",
   "allCitiesView.allCities": "semua kota",
   "allCitiesView.goTo": "Ke semua kota",
-  "allCitiesView.tripsTip": "{count} perjalanan angkutan umum per hari{where}",
   "attractionMarks.byTrain": "{share}% dengan angkutan umum",
   "attractionMarks.openWikipedia": "Klik dua kali untuk membuka Wikipedia",
   "attractionMarks.visits": "Sekitar {visits} kunjungan {when}",

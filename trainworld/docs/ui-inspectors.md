@@ -25,8 +25,9 @@ under 10 trips a day (`MIN_PAIR_TRIPS`, `map/intercityView.ts`) has no bubble or
   where the camera starts whenever the game is opened ([ui-panels.md](ui-panels.md#start-menu)); it is filled while the
   zone is home, and a click on it then clears the home. One home per game, kept in the save (`home`).
 - **Rows**: **Transit share** (the zone's, as the top bar gives it, with the top bar's split hover,
-  [ui-panels.md](ui-panels.md#the-top-bar)), and for a zone with a built station **Stations** (built ones, the Cities
-  tab's count), **Lines** (lines with a stop in the zone), **Transit trips** (the Cities tab's Trips figure for the day
+  [ui-panels.md](ui-panels.md#the-top-bar)), and for a zone with a built stop **Stations** (built ones, the Cities
+  tab's count), **Lines** (lines with a built stop in the zone, a street bus stop and a stop on the way back included),
+  **Transit trips** (the Cities tab's Trips figure for the day
   shown), **Points** (the forecast weekday's, hover as the Cities tab's), **Profit** (per day, the Cities tab's figure and
   hover, losses red) and **Goals reached** (each goal reached, a small star before the star's, hover when it was reached;
   "None" before the first).
@@ -45,10 +46,10 @@ under 10 trips a day (`MIN_PAIR_TRIPS`, `map/intercityView.ts`) has no bubble or
   places among the Long trips; University with School); its hover lists each purpose that shows as 0.1% or more. The
   choice stays from one zone to the next until the game closes.
 - **Top destinations**: the top three.
-- **By purpose**, for a zone with a built station: the purpose bar of the inspectors over the boardings at the zone's
-  stations on every line. Then **Top lines**, the five lines with most boardings at the zone's stations today, and **Top
-  stations**, the five complexes (or lone stations) in the zone with most boardings today, by the complex's name. A click
-  on a line or station row opens its view.
+- **By purpose**, for a zone with a built stop: the purpose bar of the inspectors over the boardings at the zone's
+  stops on every line. Then **Top lines**, the five of the zone's Lines with most boardings at its stops today, and **Top
+  stations**, the five complexes (or lone stations) in the zone with most boardings today, by the complex's name, left
+  out where the zone has no built station. A click on a line or station row opens its view.
 - **While it loads**: while the zone still loads (its bar on the map), or the figures shown have no market yet while a
   market pack is on its way (a city selection opens its zone's; any market's rows hold every place's trips, so its own
   pack is not waited for), To other places and the destinations wait, "Calculating trips" in their place. Its Trips
@@ -59,7 +60,7 @@ under 10 trips a day (`MIN_PAIR_TRIPS`, `map/intercityView.ts`) has no bubble or
 
 [`ui/inspector/AllCitiesView.tsx`] Opened by a click on the Cities tab's first row, All cities: that row's sums
 (`allCitiesTotals` in `ui/Cities.tsx`) laid out as the city view's rows, totals only: **Transit share**, **Cities**,
-**Stations**, **Lines** (lines with a stop at a built station in one of the cities), **Transit trips**, **Points** and
+**Stations**, **Lines** (counted as the city view's, over all the cities), **Transit trips**, **Points** and
 **Profit**. The go-to icon brings every built station into view (all stations if none is built), as a home of all cities
 opens. Home here means the game opens zoomed out on all cities.
 

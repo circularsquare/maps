@@ -180,7 +180,6 @@
   "airportMarks.hover": "{trips} تنقل {when} من وإلى هذا المطار",
   "allCitiesView.allCities": "جميع المدن",
   "allCitiesView.goTo": "الانتقال إلى جميع المدن",
-  "allCitiesView.tripsTip": "{count} تنقل بالنقل العام يومياً{where}",
   "attractionMarks.byTrain": "{share}% عبر النقل العام",
   "attractionMarks.openWikipedia": "انقر مرتين لفتح ويكيبيديا",
   "attractionMarks.visits": "نحو {visits} زيارة {when}",

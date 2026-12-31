@@ -161,7 +161,6 @@
   "airportMarks.hover": "Поездки {when} в этот аэропорт и из него: {trips}",
   "allCitiesView.allCities": "все города",
   "allCitiesView.goTo": "Перейти ко всем городам",
-  "allCitiesView.tripsTip": "{count} поездок на общественном транспорте в день{where}",
   "attractionMarks.byTrain": "{share}% на общественном транспорте",
   "attractionMarks.openWikipedia": "Двойной щелчок открывает Википедию",
   "attractionMarks.visits": "Посещения {when}: около {visits}",

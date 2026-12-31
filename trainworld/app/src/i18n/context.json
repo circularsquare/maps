@@ -312,7 +312,6 @@
   "airportMarks.hover": "Hover tag over an airport bubble on the map, above a mode bar. trips: a rounded count, \"1.2M\"; when: a day phrase, \"on a weekday\" or \"per day\".",
   "allCitiesView.allCities": "Lower-case phrase passed to the money hover of the Profit row in the all cities view, naming what the money covers.",
   "allCitiesView.goTo": "Hover and screen-reader label of the locate button in the all cities view title.",
-  "allCitiesView.tripsTip": "Hover on the Transit trips row of the all cities view. count: trips per day, \"12,430\"; where: a trailing phrase starting with a space or empty, such as \" in the cities you serve\".",
   "attractionMarks.visits": "Hover tag over an attraction on the map, second row under its name. visits: a rounded count, \"12k\"; when: a day phrase, \"on a weekday\" or \"per day\".",
   "attractionMarks.byTrain": "Hover tag over an attraction, third row above a mode bar: the share of visits made by transit. share: a whole number, \"23\".",
   "attractionMarks.openWikipedia": "Last line of the map hover for an attraction whose Wikipedia article can be opened with a mouse double click.",

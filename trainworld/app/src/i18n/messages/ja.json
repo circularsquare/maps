@@ -161,7 +161,6 @@
   "airportMarks.hover": "この空港を発着する移動：{when}{trips}回",
   "allCitiesView.allCities": "全都市",
   "allCitiesView.goTo": "全都市を表示",
-  "allCitiesView.tripsTip": "公共交通での移動：1日{count}回（{where}）",
   "attractionMarks.byTrain": "公共交通で{share}%",
   "attractionMarks.openWikipedia": "ダブルクリックでWikipediaを開く",
   "attractionMarks.visits": "訪問：{when}約{visits}回",

@@ -175,7 +175,6 @@
   "airportMarks.hover": "{trips} spostamenti {when} da e per questo aeroporto",
   "allCitiesView.allCities": "tutte le città",
   "allCitiesView.goTo": "Vai a tutte le città",
-  "allCitiesView.tripsTip": "{count} spostamenti al giorno con il trasporto pubblico{where}",
   "attractionMarks.byTrain": "{share}% con il trasporto pubblico",
   "attractionMarks.openWikipedia": "Doppio clic per aprire Wikipedia",
   "attractionMarks.visits": "Circa {visits} visite {when}",

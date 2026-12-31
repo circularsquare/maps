@@ -161,7 +161,6 @@
   "airportMarks.hover": "Bu havalimanına ve havalimanından {when} {trips} yolculuk",
   "allCitiesView.allCities": "tüm şehirler",
   "allCitiesView.goTo": "Tüm şehirlere git",
-  "allCitiesView.tripsTip": "Günde {count} toplu taşıma yolculuğu{where}",
   "attractionMarks.byTrain": "%{share} toplu taşımayla",
   "attractionMarks.openWikipedia": "Vikipedi'yi açmak için çift tıkla",
   "attractionMarks.visits": "Yaklaşık {when} {visits} ziyaret",
