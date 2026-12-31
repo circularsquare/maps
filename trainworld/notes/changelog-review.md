@@ -272,3 +272,8 @@ cl-ops1.json and cl-ops2.json what was applied, preview2.md the result). Compare
 - Result: 97 lines (40 of them in 5 closed groups), 7 highlights. The start-menu line is not set: it is Anita's. Later items have no reviewedRev.
 
 12-27, 0.5.2.1 (13 lines, notes/plan-0.5.2.1.md): the blind reader found five unclear; reworded r0521-4, -9, -12, -13. Kept "bubble colors": the game uses the word. None hidden.
+
+12-31, 0.6 first pass (326 visible lines to 117, groups included; ops and reasons in artifacts/trainworld/scratch/changelog06): 218 hidden now, each with its reason in
+  its note: 104 folded, 54 small, 40 live but rare, 10 only in unreleased work, 7 wording or marks, 3 replaced. 8 highlights. Neon checked the visible lines against
+  master and 0.5.2.1 (6 wrong, fixed); two blind reads, neither repeated after the last rewording. To check before the publish: c118, c029, c253 (speed, after the timing);
+  c120 (friends, only with the server switch on); c161 (circle lines). Second pass: whatever lands after c340.
