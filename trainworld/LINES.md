@@ -93,4 +93,4 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-12-30
 - world-tooling | World build tooling | The world run and join: speed, failures, preflight checks.
 - wiki | Wiki | The player wiki that agents read instead of the docs. | done:2026-11-30
-- releases | Releases | How versions reach players: publishing, a beta, keeping an older version playable. | done:2026-12-28
+- releases | Releases | How versions reach players: publishing, a beta, keeping an older version playable.

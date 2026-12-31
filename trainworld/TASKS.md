@@ -53,6 +53,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8517 [P3] {L:code-health} List the places that decide where trains stop
   - Context: notes/code-health-2026-12-30-structure.md: 14 of the last 429 tasks were bugs of this kind, each fixed in its own place. A note only, reading; code changes only where two should agree.
   - Goal: One table of the places, their rules, and which two disagree
+- T-8526 [P1] {L:releases} Check the phone version and show Anita screenshots before 0.6
+  - Context: Hers, 12-30: check that the controls on a phone are reasonable, closer to the 0.6 release, and she wants to see screenshots of what the phone version is like. She asked to be reminded.
+  - Goal: Every main panel and building act checked at phone size, the screenshots seen by her, faults fixed before 0.6 is published
 
 ## Demand
 
@@ -89,7 +92,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8510 [P2] {L:small-fixes} Stop time steppers, timetable clicks, isochrone map and stacked buttons
   - Context: Hers, 12-30 23:20, with pictures: stop time boxes look like no other input, their heading is unclear, Click chart to place ignores the timetable, crowding opens on the current hours, Travel time to here becomes isochrone map, pencil and clock stack under search.
   - Goal: Each of her six points is as she asked on 8800
-- T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo
+- T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo (taking, 2026-12-30, agent t8523)
   - Context: Hers, 12-30, two pictures: while the game loads, only the trains world! logo shows. Below it goes is loading... as plain text, the size of the loading card's heading, no card.
   - Goal: The first screen reads trains world! is loading... in every language, day and night
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -214,6 +217,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
+- T-8524 [P2] {L:community} Shared games update themselves once a day
+  - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
+  - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
+- T-8525 [P2] {L:community} Community cards show the version and sharing survives closing
+  - Context: Hers, 12-30, pictures. The version (v0.4) shows only on the opened save, never on the card. The Share window says Drawing diagram, but shareGame already carries on when it closes; its result or error is then lost.
+  - Goal: Cards show the version in plain gray; the wait reads Drawing diagram... (you can leave this panel) and its outcome still reaches the player
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -224,9 +233,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8507 [P2] {L:map-look} Travel time map darkens with time
-  - Context: Anita 12-30, New York on 8800: 'the dark yellow orange/yellow color is quie ugly. maybe we make it lighter and mroe gradually darken. gray should be much darker, and the water should maybe be darkened too so that we keep dark = inaccessible.'
-  - Goal: Colors darken evenly with time, and water and places without an answer are darkest
 - T-8520 [P2] {L:map-look} Single high speed track turns solid half a zoom earlier (taking, 2026-12-30, agent t8520)
   - Context: Hers, 12-30, two pictures: where a high speed double splits into two singles, each single still has a white middle, so it looks like two doubles. Far out she likes the white.
   - Goal: Zooming in, a single high speed track turns solid half a zoom level further out than today
@@ -380,7 +386,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service (taking, 2026-12-30, agent t8508)
+- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
   - Goal: Lines in real networks run the service the data gives, or the note says what stops them
 - T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
