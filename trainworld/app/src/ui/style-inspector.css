@@ -13,8 +13,9 @@
 /* T-7141: a long line bullet wraps inside its cap so the name beside it keeps a readable width */
 .title > .badge-edit:has(.chip.wrap) { flex: 0 1 auto; min-width: 0; max-width: 42%; }
 .title > .chip.wrap { flex: 0 1 auto; min-width: 0; max-width: min(var(--chip-max), 42%); }
-.name-edit { flex: 1; min-width: 0; font: inherit; font-size: 18px; font-weight: 700; color: var(--text);
-             background: var(--bg); border: 1px solid var(--accent); border-radius: 0; padding: 0 4px; height: 30px; }
+.name-edit { flex: 1; min-width: 0; font: inherit; color: var(--text);
+             background: var(--bg); border: 1px solid var(--accent); border-radius: 0; padding: 0 4px; }
+.title .name-edit { font-size: 18px; font-weight: 700; height: 30px; }
 .sub { margin: 2px 0 0 40px; }
 .title:has(.name:first-child) + .sub { margin-left: 0; }
 /* T-5697: the row keeps the Construct button's height without it */

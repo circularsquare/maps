@@ -4,6 +4,7 @@ import type { DemandView } from "./demand";
 
 // the game's modules read the page's address when they load
 (globalThis as { location?: unknown }).location ??= { search: "", hash: "" };
+(globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
 const { CITIES } = await import("./cities");
 const { baselineLegs, countryCities, countryModes, setLocalSplits, sumModes, unbuiltBaselines } = await import("./bareSplits");
 
@@ -56,5 +57,17 @@ const rest = countryCities(cc).filter((id) => id !== built && id !== loaded).map
 const restAll = rest.reduce((a, x) => a + x.all, 0), restWalk = rest.reduce((a, x) => a + x.walk, 0), restNone = rest.reduce((a, x) => a + x.none, 0);
 assert(near(cm.rides.all, 1400 + restAll), `bare city once: ${cm.rides.all} against ${1400 + restAll}`);
 assert(near(cm.rides.walk, 300 + 200 + restWalk) && near(cm.rides.none ?? 0, 50 + 40 + restNone) && cm.rides.train === 100, "bare city's mode split");
+
+// T-8539: the list the top bar sums leaves an inactive city out
+const { worldTotals } = await import("./worldTotals");
+const { world } = await import("./world");
+const { setInactive } = await import("./inactiveCities");
+const { stationZone } = await import("./listScope");
+const stations = [CITIES[0], CITIES[CITIES.length - 1]].map((c) => ({ id: c.id, built: true, lng: c.center[0], lat: c.center[1] }));
+const [kept, off] = stations.map((st) => stationZone(st)!);
+assert(kept && off && kept !== off, "two stations in two cities");
+world.value = { save: { stations, lines: [], busStops: [] }, lineStats: {} } as unknown as NonNullable<typeof world.value>;
+setInactive([off]);
+assert(worldTotals().ids.join() === kept, `only the active city: ${worldTotals().ids}`);
 
 console.log("worldTotals.test.ts: ok");

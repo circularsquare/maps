@@ -1,6 +1,5 @@
 // The world as one place (T-1110): the sum of every city the player has a station in that has a
-// demand view. The Cities tab's first row and the top bar's name when the map is zoomed far out
-// both read it, so they cannot disagree.
+// demand view, read by the top bar when the map is zoomed far out.
 
 import { signal } from "@preact/signals";
 import { cityDemandViews } from "./demand";
@@ -82,11 +81,13 @@ export function builtCountries(): Map<string, CityId[]> {
 }
 
 /** The world's figures for the top bar: the sums over `activeBuiltOf` with the day's demand views
- * (`citySplit` their own split), the world's split from them, and the counts the name's hover gives. */
+ * (`citySplit` their own split), the world's split from them, those cities (`ids`, for anything else the bar sums)
+ * and the counts the name's hover gives. */
 export function worldTotals() {
   const built = activeBuiltOf(world.value), views = cityDemandViews.value;
   let stations = 0;
   for (const n of built.values()) stations += n;
-  const sum = sumModes([...built.keys()].map((id) => views.get(id)));
-  return { cities: built.size, stations, split: sum ? worldSplit(sum.rides) : null, citySplit: sum?.split ?? null, rides: sum?.rides ?? null };
+  const ids = [...built.keys()];
+  const sum = sumModes(ids.map((id) => views.get(id)));
+  return { ids, cities: ids.length, stations, split: sum ? worldSplit(sum.rides) : null, citySplit: sum?.split ?? null, rides: sum?.rides ?? null };
 }

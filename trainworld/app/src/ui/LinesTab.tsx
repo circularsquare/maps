@@ -38,7 +38,7 @@ import { useFirstAsk } from "./useClockQuery";
 import { Chip, Icon, SortHead } from "./widgets";
 import { lineMoneyTip, Money } from "./MoneyText";
 import { locateLine } from "./locate";
-import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, MoreRows, nameHas, natural, Near, ScopeToggle, useRowLimit } from "./listParts";
+import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, ListNameEdit, MoreRows, nameHas, natural, Near, ScopeToggle, useRowLimit } from "./listParts";
 import { normalise } from "../game/nameMatch";
 import { linesCalculating, linesPending, pendingLabel, type PendingKind } from "../game/lineFigures";
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
@@ -49,7 +49,6 @@ import type { LineType } from "../game/transitModes";
 import { stationCity } from "../game/money";
 import { LINE_COLS, linesView, type LineCol } from "../game/linesView";
 import { LinesGear, TYPE_ICONS, typeName } from "./LinesGear";
-import { composing } from "../game/keys";
 
 /** the word for a line that is not running; nothing for a running one */
 const statusText = (s: LineStatus) => (s === "planned" ? t("linesTab.planned") : s === "inactive" ? t("linesTab.inactive") : s === "broken" ? t("linesTab.broken") : "");
@@ -430,9 +429,7 @@ const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, 
       {eyes && <VisToggle ids={[l.id]} />}
       <Chip line={l} />
       {renaming ? (
-        <input class="name-edit grow" value={l.name} aria-label={t("linesTab.lineName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
-          onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
-          onBlur={(e) => { handlers.current.rename(null); renameLine(l.id, e.currentTarget.value); }} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") handlers.current.rename(null); }} />
+        <ListNameEdit name={l.name} label={t("linesTab.lineName")} onRename={(n) => renameLine(l.id, n)} onClose={() => handlers.current.rename(null)} />
       ) : (
         // T-2786: a triple click renames (a double click snaps the camera)
         <span class="grow line-name" data-tip={l.name} data-status={status || undefined} onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); handlers.current.rename(l.id); } }}>{listName(nameBesideBullet(l))}</span>
@@ -821,9 +818,7 @@ export function LinesTab() {
           onDblClick={(e) => { e.stopPropagation(); setAllGroups(closedGroups.peek().has(it.g) ? tree.keys() : null); }}><Icon.chevron /></button>
         <GroupPill ls={it.ls} g={it.g} tip={it.ls.map((l) => l.name).join("\n")} />
         {renaming === it.g ? (
-          <input class="name-edit grow" value={it.name} aria-label={t("linesTab.groupName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
-            onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
-            onBlur={(e) => renameGroup(it, e.currentTarget.value)} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenaming(null); }} />
+          <ListNameEdit name={it.name} label={t("linesTab.groupName")} onRename={(n) => void edit({ op: "groupName", group: it.g, name: n })} onClose={() => setRenaming(null)} />
         ) : (
           <span class="grow line-name" data-tip={it.name} data-status={status || undefined} onDblClick={(e) => { e.stopPropagation(); setRenaming(it.g); }}>{listName(it.name)}</span>
         )}
@@ -833,11 +828,6 @@ export function LinesTab() {
         {key === "near" && <Near m={near(it.ls)} />}
       </li>
     );
-  };
-  const renameGroup = (it: Item, typed: string) => {
-    setRenaming(null);
-    const n = typed.trim();
-    if (n && n !== it.name) void edit({ op: "groupName", group: it.g, name: n });
   };
   const ghost = drag?.on ? w.save.lines.find((l) => l.id === drag.id) : undefined;
   const ghostGroup = drag?.on && drag.id.startsWith("g:") ? (findGroup(Number(drag.id.slice(2))) ?? findGroup(Number(drag.id.slice(2)), allItems)) : undefined;

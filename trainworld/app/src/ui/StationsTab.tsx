@@ -20,11 +20,10 @@ import { stationsToday, today, todayLoaded, useToday } from "../game/today";
 import { Icon, SortHead } from "./widgets";
 import { StationChips, type StationBullet } from "./StationChips";
 import { locateStation } from "./locate";
-import { byNear, ListFind, ListFindButton, MoreRows, nameHas, natural, Near, ScopeToggle, stationsFind, stationsFindOpen, useRowLimit } from "./listParts";
+import { byNear, ListFind, ListFindButton, ListNameEdit, MoreRows, nameHas, natural, Near, ScopeToggle, stationsFind, stationsFindOpen, useRowLimit } from "./listParts";
 import { stationLineOrder, type StationLineOrder } from "./stationLines";
 import { byHand, handOrder, setHandOrder } from "../game/handOrder";
 import { t } from "../i18n";
-import { composing } from "../game/keys";
 import { normalise } from "../game/nameMatch";
 
 /** how far a row is dragged before it counts as a drag, not a click (px) */
@@ -146,10 +145,7 @@ const StationItem = memo(function StationItem({ r, cls, near, renaming, setRenam
     <li class={cls} data-drop={r.members[0]} onPointerDown={(e) => down.current(e, r.members[0])}
       onClick={() => { if (!dragged.current) selection.value = { kind: "station", station: r.lead.id }; }} onDblClick={() => locateStation(r.lead.lng, r.lead.lat)}>
       {renaming ? (
-        <input class="name-edit grow" value={r.name} aria-label={t("stationsTab.stationName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
-          onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
-          onBlur={(e) => { const n = e.currentTarget.value.trim(); setRenamingStation(null); if (n && n !== r.name) void edit(rowName(r, n)); }}
-          onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenamingStation(null); }} />
+        <ListNameEdit name={r.name} label={t("stationsTab.stationName")} onRename={(n) => void edit(rowName(r, n))} onClose={() => setRenamingStation(null)} />
       ) : (
         // T-2786: a triple click renames (a double click snaps the camera)
         <span class={"grow" + (r.built ? "" : " muted")}><span onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); setRenamingStation(r.lead.id); } }}>{r.name}</span></span>

@@ -6,7 +6,7 @@ import type { ComponentChildren } from "preact";
 import { clock, DEMAND_CAP, REAL4_SPEED, REAL_SPEED, SLIDER_STOPS, SPEEDS } from "../game/clock";
 import { activeCity, cityById, viewedZone } from "../game/cities";
 import { cityDemandViews, demandAskTurn, demandView, modeRides, modeSplit, viewRecomputing, viewUpdating } from "../game/demand";
-import { builtCities, RIDES_PER_PERSON, smallPct, WORLD_PEOPLE, WORLD_RIDES, worldTotals, worldView } from "../game/worldTotals";
+import { RIDES_PER_PERSON, smallPct, WORLD_PEOPLE, WORLD_RIDES, worldTotals, worldView } from "../game/worldTotals";
 import { citiesTransit, zoneTransit, type TransitShares } from "../game/transitModes";
 import { clockTime, dayOf, exact, money, moneyCash, usingUsd, withFullSymbol } from "../game/format";
 import { AVERAGE_DAY, awayNear, dateName, dateOf, dateRange, MONTH_LONG, rushRun, weekdayOf, whenAway, yearOf } from "../game/days";
@@ -376,7 +376,7 @@ export function TopBar() {
   const worldTip = total ? t("topBar.worldTip", { cities: total.cities, stations: total.stations }) : undefined;
   // T-3695: the transit share by kind of line, with the setting on
   const views = cityDemandViews.value;
-  const shares = !known ? null : total ? citiesTransit(builtCities().keys(), views) : city ? zoneTransit(views.get(city.id), city.id) : null;
+  const shares = !known ? null : total ? citiesTransit(total.ids, views) : city ? zoneTransit(views.get(city.id), city.id) : null;
   return (
     // T-3635: a page translator leaves the bar alone (numbers, a clock and a place name, all shown in the
     // game's language already); text it replaces would stop updating

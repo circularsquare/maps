@@ -102,7 +102,6 @@ interface CityRow {
 }
 
 /** The name of the sums over every region with a built station (T-2389: Anita, they are only the player's cities). */
-export const ALL_CITIES = "All cities"; // i18n-ignore: the English fallback; read the name through allCitiesName()
 export const allCitiesName = () => t("cities.all");
 
 /** The phrase after "Trips per day" in a split hover (`splitTip`'s `where`). */

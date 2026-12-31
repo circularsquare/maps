@@ -92,6 +92,43 @@ export function ListFind({ text, open }: { text: Signal<string>; open: Signal<bo
   );
 }
 
+/** The name box in a list row (a title's is inspector/NameEdit.tsx): Enter or leaving it keeps a new name, Escape
+ * drops it. */
+export function ListNameEdit({ name, label, onRename, onClose }: {
+  name: string;
+  label: string;
+  /** called with the trimmed new name when it is not empty and differs */
+  onRename: (name: string) => void;
+  onClose: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  // Escape takes the focused box off the page, which blurs it: that blur must not keep the name
+  const dropped = useRef(false);
+  useLayoutEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+  const stop = (e: Event) => e.stopPropagation();
+  return (
+    // `defaultValue`: the row is drawn again while the game runs, which must not undo what is typed
+    <input class="name-edit grow" ref={input} defaultValue={name} aria-label={label} onClick={stop} onDblClick={stop} onPointerDown={stop}
+      onBlur={(e) => {
+        if (dropped.current) return;
+        const n = e.currentTarget.value.trim();
+        onClose();
+        if (n && n !== name) onRename(n);
+      }}
+      onKeyDown={(e) => {
+        if (composing(e)) return;
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          dropped.current = true;
+          onClose();
+        }
+      }} />
+  );
+}
+
 /** T-332: a row's distance from the center of the screen. */
 export function Near({ m }: { m: number | undefined }) {
   return <span class="val muted w-near" data-tip={m !== undefined ? t("listParts.near", { distance: shortDistance(m) }) : undefined}>{m !== undefined ? shortDistance(m) : ""}</span>;

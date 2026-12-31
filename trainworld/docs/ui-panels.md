@@ -185,7 +185,7 @@ date moves nothing.
   table, measured on each save in a new game with every zone open (notes/T-2145.md).
 - **Zoomed out below zoom 7** (a country or a few regions on screen) the bar names "World" instead:
   the transit rides summed over every city with a built stop (a station or a bus, tram or ferry stop) and a demand view, as the
-  Cities tab's All cities row sums them (`game/worldTotals.ts`; the name's hover: the city and station counts),
+  Cities tab's All cities row does, though that row's counts include inactive cities (`game/worldTotals.ts`; the name's hover: the city and station counts),
   whatever lies under the view's centre. The figure is those trips a day; the bar is their share of a fixed 25 billion trips a day in
   the world (8.2 billion people at about 3 trips each, `WORLD_RIDES`), so it is usually well under
   1%, the walking and driving taking the rest in the cities' own proportions. No goal ticks.
@@ -1124,7 +1124,7 @@ that button; nothing else in the game changes.
 
 [T-550, T-749, `ui/Cities.tsx`] Whatever the Lines toggle says: a list of every region (the toggle's regions) with a built stop of any kind, one row each, under a first
 row "All cities" that sums them [T-2389], a faint divider after it [T-857, T-1110, T-1865] (its split bar weighs every region's trips, its rides, profit and points are the sums; hovers as a
-row's, "in all cities"; the top bar names the same sum "World" when the map is zoomed far out, `game/worldTotals.ts`; it is not sorted; a click opens the
+row's, "in all cities"; the top bar's World (zoomed far out, `game/worldTotals.ts`) counts active cities only, this row every city listed; it is not sorted; a click opens the
 all cities view ([ui-inspectors.md](ui-inspectors.md#the-all-cities-view)) and tints the row, a double click also zooms out to every built station as that view's go-to does [T-2395]). Each row: its name
 (hover: its station count), its mode split bar as the top bar draws it (the same colours and the
 same hover), its train trips per day and its profit a day (the column is headed Profit), fares less running trains and upkeep (yesterday's, today so far

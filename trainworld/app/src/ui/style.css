@@ -472,9 +472,10 @@ body.resizing, body.resizing * { user-select: none; }
 
 /* T-1237: no rules between rows within a section (trainworld/CLAUDE.md); the row height spaces them */
 .rows { list-style: none; margin: 0; padding: 0; }
-/* T-1802: a row of plain text is 24 px, one holding a stepper, button or box keeps 28 */
+/* T-1802: a row of plain text is 24 px, one holding a stepper, button or box keeps 28; a name box is as tall as the
+   text it stands in for */
 .rows > li { --row-gap: 8px; display: flex; align-items: center; gap: var(--row-gap); min-height: 24px; }
-.rows > li:has(:where(.stepper, .btn:not(.mini), input, select, textarea)) { min-height: 28px; }
+.rows > li:has(:where(.stepper, .btn:not(.mini), input:not(.name-edit), select, textarea)) { min-height: 28px; }
 .rows .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .val { font-variant-numeric: tabular-nums; text-align: end; }
 /* T-751: the sentence under a refused train length, its button on the line below at the right */
