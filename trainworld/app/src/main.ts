@@ -38,7 +38,7 @@ import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
 import { linesById, stationsById, world } from "./game/world";
 import "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
-import { pendingTaken } from "./game/pending";
+import { pendingDrawn, pendingTaken } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
 import type { NetworkBuffers } from "./map/networkTypes";
 import { buildMovePlanDraw } from "./map/movePlan";
@@ -483,6 +483,7 @@ client.onState = (s) => {
       // T-4145: what is drawn ahead of the edits this network holds goes with it (built once, by setNetwork)
       const held = pendingTaken(s.upTo, { net: s.net });
       renderer.setNetwork(s.net, s.touched); // built in the worker (T-063)
+      pendingDrawn(s.net);
       if (import.meta.env.DEV) timed("dev.checkHeld", () => checkHeld(s.net!, held));
       timed("net.grids", () => { carryGrids(was, s.net!, renderer.checkPatch); carryEdgeGrid(was, s.net!, renderer.checkPatch); }); // T-1030
       // T-1047; T-1021: a task of its own right after, so a big network's first state is two tasks

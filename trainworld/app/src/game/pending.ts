@@ -14,7 +14,7 @@ import type { EdgeLook, EditOp, EditWord, MapPatch, StationBox } from "../worker
 import { TRAITS } from "../workers/editTraits";
 import { clearPicture, takePicture } from "./stationPicture";
 import type { DrawnEdge, NetworkBuffers, Strokes } from "../map/networkTypes";
-import { movedBox, movedRawStations, type RawStations } from "../map/lineAhead";
+import { keepBrought, keepReplaced, movedBox, movedRawStations, noneReplaced, type RawStations, type Replaced } from "../map/lineAhead";
 import { anchor, anchorShift, type Anchor } from "../map/geo";
 import { movedStrokes } from "../map/trackStrokes";
 import type { BusAhead } from "../map/busAhead";
@@ -44,6 +44,8 @@ export interface Show {
   lineStrokes?: Strokes[];
   hideLines?: Iterable<number>;
   rawStations?: RawStations[];
+  /** an undo's: its hidden ids and strokes are the map before the edit, so they stand in place of its patch's points */
+  before?: true;
   /** bus and ferry lines drawn on a new route in the bus layer (map/busAhead.ts), until the rows that hold them: a part
    * of the panel's kind */
   buses?: Map<number, BusAhead>;
@@ -217,7 +219,7 @@ function compose(drawn: NetworkBuffers | null): Composed {
     for (const [l, edges] of s.lines ?? []) c.lines.set(l, edges ? new Set(edges) : null);
     // (an edge hidden by a later edit is not drawn by an earlier one's look or line)
     for (const id of s.hideEdges ?? []) hideEdge(c, id);
-    if (e.patch && canLayPatch(e.patch, drawn)) {
+    if (e.patch && !s.before && canLayPatch(e.patch, drawn)) {
       for (const { id } of e.patch.edges) c.hideEdges.delete(id);
     }
     for (const [x, look] of s.edges ?? []) c.edges.set(x, mergeLook(c.edges.get(x), look));
@@ -325,6 +327,7 @@ export function setOpGuess(f: (op: EditOp) => Show | null) { opGuess = f; }
 export function pendingSent(seq: number, op: EditOp, quiet: boolean, stop = false) {
   const now = performance.now();
   let guess: Show | null = null;
+  const ended = endBefore();
   if (op.op === "undo" || op.op === "redo") guess = undoGuess(op, quiet);
   else {
     noteEdit(seq, op, quiet);
@@ -339,7 +342,7 @@ export function pendingSent(seq: number, op: EditOp, quiet: boolean, stop = fals
   const affordable = priced(e.show, quiet, e);
   const redraw = affordable ? !!guess && hasMap(guess) : hasMap(e.show);
   if (!affordable) e.show = {};
-  changed(redraw);
+  changed(redraw || ended);
   if (entries.filter((x) => x.seq === seq).length > 1) { doubled++; console.error("T-4170: two entries for one edit", seq, op.op); }
   // (after the guess, which reads whether any edit went since its read)
   sentCount++;
@@ -375,36 +378,25 @@ function arm(e: Entry, upTo: number, noNet = false): boolean {
 // ---------------------------------------------------------------- undo (stage 0b)
 
 /** The newest edit on the undo history while nothing else was waiting, with the network drawn before it: an undo of it
- * right after is drawn at its click from that network (`undoAhead`). `word`: its word's number, -1 before;
- * `netIn`: a network holding it is drawn. */
-let last: { seq: number; was: NetworkBuffers; ok: boolean; word: number; netIn: boolean } | null = null;
+ * right after is drawn at its click (`undoAhead`). `replaced`: what every network since then replaced, null once one of
+ * them could not be copied (`keepReplaced`); `word`: its word's number, -1 before; `netIn`: a network holding it is drawn. */
+let last: { seq: number; was: NetworkBuffers; replaced: Replaced | null; ok: boolean; word: number; netIn: boolean } | null = null;
 let netNow: () => NetworkBuffers | null = () => null;
-let undoShow: ((was: NetworkBuffers, now: NetworkBuffers) => Show) | null = null;
-type Warm = (n: NetworkBuffers, until: number) => boolean;
-let undoWarm: Warm | null = null;
-/** map/aheadShow.ts: the network drawn now, the undo's show from the network before an edit and the one now, and that
- * comparison's work on one network done ahead */
-export function setUndoSource(net: () => NetworkBuffers | null, show: (was: NetworkBuffers, now: NetworkBuffers) => Show, warm: Warm) { netNow = net; undoShow = show; undoWarm = warm; }
-/** both networks an undo would compare, worked out in idle moments (on a big save a few hundred ms at the click otherwise) */
-function warmLater(l: NonNullable<typeof last>, n: NetworkBuffers) {
-  const warm = undoWarm;
-  if (!warm) return;
-  // The current drawing may soon be the next undo's only intact source.
-  let target = n;
-  function step(idle?: IdleDeadline) {
-    if (last !== l || netNow() !== n) return;
-    const until = performance.now() + Math.max(4, Math.min(8, idle?.timeRemaining() ?? 0));
-    if (timed("undo.warm", () => warm!(target, until))) {
-      if (target === l.was) return;
-      target = l.was;
-    }
-    schedule();
+type UndoShow = (was: NetworkBuffers, now: NetworkBuffers, replaced: Replaced) => Show;
+let undoShow: UndoShow | null = null;
+/** map/aheadShow.ts: the network drawn now, and the undo's show from the network before an edit, the one now and what was
+ * replaced between them */
+export function setUndoSource(net: () => NetworkBuffers | null, show: UndoShow) { netNow = net; undoShow = show; }
+/** A newer change of the map ends an undo's drawing of it as it was: what that change does to the same track or lines would
+ * be hidden under it. The undo is then drawn from its patch. */
+function endBefore(): boolean {
+  let any = false;
+  for (const e of entries) if (e.map && e.show.before) {
+    const { before, track, lineStrokes, hideEdges, hideLines, hideStations, rawStations, ...rest } = e.show;
+    e.show = rest;
+    any = true;
   }
-  function schedule() {
-    if ("requestIdleCallback" in window) requestIdleCallback(step, { timeout: 200 });
-    else setTimeout(step, 0);
-  }
-  schedule();
+  return any;
 }
 /** edits outside the track model's undo history: the page keeps the fares' own (game/fareUndo.ts), loans have none */
 const offHistory = (op: EditOp) => TRAITS[op.op].history === "off";
@@ -415,8 +407,8 @@ const drawnOffHistory = (op: EditOp) => TRAITS[op.op].history === "drawn";
 function undoGuess(op: EditOp, quiet: boolean): Show | null {
   const l = last, now = netNow();
   last = null;
-  undoMiss = op.op !== "undo" ? "redo" : !l ? "no edit kept" : !l.ok ? "not answered" : !l.netIn ? "its network not in" : !quiet ? "another edit out" : !now || now === l.was || !undoShow ? "no network" : now.anchor?.version !== l.was.anchor?.version ? "the draw anchor moved" : entries.some((e) => e.armed >= 0 && e.map) ? "another edit drawn ahead" : ""; // i18n-ignore: diagnostics, not shown to players
-  return undoMiss ? null : undoShow!(l!.was, now!);
+  undoMiss = op.op !== "undo" ? "redo" : !l ? "no edit kept" : !l.ok ? "not answered" : !l.netIn ? "its network not in" : !quiet ? "another edit out" : !now || now === l.was || !undoShow ? "no network" : now.anchor?.version !== l.was.anchor?.version ? "the draw anchor moved" : !l.replaced ? "too much replaced, or no patch" : entries.some((e) => e.armed >= 0 && e.map) ? "another edit drawn ahead" : ""; // i18n-ignore: diagnostics, not shown to players
+  return undoMiss ? null : undoShow!(l!.was, now!, l!.replaced!);
 }
 /** why the last undo was not drawn at its click, "" when it was (for checks) */
 let undoMiss = "";
@@ -425,7 +417,7 @@ let undoMiss = "";
 function noteEdit(seq: number, op: EditOp, quiet: boolean) {
   if (offHistory(op)) return;
   const was = netNow();
-  last = !drawnOffHistory(op) && quiet && was && !entries.some((e) => e.armed >= 0 && e.map) ? { seq, was, ok: false, word: -1, netIn: false } : null;
+  last = !drawnOffHistory(op) && quiet && was && !entries.some((e) => e.armed >= 0 && e.map) ? { seq, was, replaced: noneReplaced(), ok: false, word: -1, netIn: false } : null;
 }
 
 export function pendingOutside(patch: MapPatch, upTo: number) {
@@ -433,6 +425,7 @@ export function pendingOutside(patch: MapPatch, upTo: number) {
   const t = performance.now(), map = changesPoints(patch);
   entries.push({ seq: -1, show: {}, anchor: anchor(), armed: upTo, patch, map, panel: true, money: false, t, at: t, tries: false });
   rows = null;
+  if (map) endBefore();
   changed(map);
 }
 
@@ -456,7 +449,7 @@ export function pendingWord(seq: number, word: EditWord, upTo: number, noNet = f
     e.patch = records;
     e.armed = upTo;
     rows = null;
-    if (changesPoints(records)) fromWord.track = [];
+    if (changesPoints(records) && !e.show.before) fromWord.track = [];
     // placedBox reads the patched points as well as the rows.
     if (e.atWord) lay(inOrder(), netNow());
   }
@@ -507,12 +500,17 @@ export function pendingAnswer(seq: number, ok: boolean, upTo: number) {
 }
 
 /** Release the parts covered through this change number.
- * `net`: a network is about to be set (it builds what is drawn ahead, so this only updates the model). */
+ * `net`: a network is about to be set (it builds what is drawn ahead, so this only updates the model); `pendingDrawn`
+ * follows once it is. */
 export function pendingTaken(upTo: number, what: { net?: NetworkBuffers; rows?: boolean; money?: boolean }): Map<number, Set<number> | null> {
   let map = false, any = false;
   /** the lines the cleared entries drew, the newest's edges each, for the dev check that the network holds them */
   const held = new Map<number, Set<number> | null>();
-  if (what.net && last && !last.netIn && last.word >= 0 && last.word <= upTo) { last.netIn = true; warmLater(last, what.net); }
+  if (what.net && last) {
+    if (last.word >= 0 && last.word <= upTo) last.netIn = true;
+    const { replaced } = last, now = netNow(), net = what.net;
+    if (replaced && !(now && timed("undo.keep", () => keepReplaced(replaced, now, net)))) last.replaced = null;
+  }
   for (const e of inOrder()) {
     if (what.net && e.map && (e.patch || e.anchor !== anchor())) map = any = true;
     if (e.armed < 0 || e.armed > upTo) continue;
@@ -535,6 +533,11 @@ export function pendingTaken(upTo: number, what: { net?: NetworkBuffers; rows?: 
   entries = entries.filter((e) => e.map || e.panel || e.money);
   changed(map || redraw, what.net);
   return held;
+}
+
+/** The network `pendingTaken` was told of is drawn. */
+export function pendingDrawn(net: NetworkBuffers) {
+  if (last?.replaced) keepBrought(last.replaced, net);
 }
 
 /** No pending edit can carry over to a new game or survive the loss of the model. */

@@ -6,8 +6,6 @@
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
 import { BAND_STRIDE, copyBands } from "./bandConstants";
-import { strokeWrites } from "./strokePost";
-import { checkPatches } from "../game/worldDiff";
 import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
 import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, LINE_LOOKS, type NetworkBuffers, type Strokes } from "./networkTypes";
@@ -342,76 +340,62 @@ export function joinStations(parts: RawStations[]): RawStations {
   return out;
 }
 
-/** A number per key from what each stroke of `s` draws (position, flags, level, lanes), for telling two networks apart. */
-type Pass = { out: Map<number, number>; at: number; writes: number };
-const sigCache = new WeakMap<Strokes, Pass>();
-function advance(s: Strokes, keys: ArrayLike<number>, out: Map<number, number>, at: number, until?: number) {
-  const seg = s.seg, fl = s.flags, lv = s.level, ed = s.edge, ln = s.lane;
-  // (a key's strokes mostly come together: its hash is carried along and put in the map when the key changes)
-  let k = -1, h = 0;
-  let i = at;
-  for (; i < s.count; i++) {
-    if (until !== undefined && i !== at && (i & 4095) === 0 && performance.now() >= until) break;
-    const ki = keys[i];
-    if (ki !== k) {
-      if (k >= 0) out.set(k, h);
-      k = ki;
-      h = out.get(k) ?? 17;
-    }
-    const o = 4 * i;
-    h = (Math.imul(h, 31) + ((seg[o] * 16) | 0)) | 0;
-    h = (Math.imul(h, 31) + ((seg[o + 1] * 16) | 0)) | 0;
-    h = (Math.imul(h, 31) + ((seg[o + 2] * 16) | 0)) | 0;
-    h = (Math.imul(h, 31) + ((seg[o + 3] * 16) | 0)) | 0;
-    h = (Math.imul(h, 31) + fl[i] * 7 + lv[i] + ed[i] * 3 + (ln ? ln[2 * i] + ln[2 * i + 1] * 256 : 0)) | 0;
-  }
-  if (k >= 0) out.set(k, h);
-  return i;
-}
-function signatures(s: Strokes, keys: ArrayLike<number>): Map<number, number>;
-function signatures(s: Strokes, keys: ArrayLike<number>, until: number): Map<number, number> | null;
-function signatures(s: Strokes, keys: ArrayLike<number>, until?: number) {
-  let pass = sigCache.get(s);
-  // Finished hashes still describe the old drawing even after its buffers are reused.
-  if (pass?.at === s.count) return pass.out;
-  if (!pass || pass.writes !== strokeWrites) {
-    pass = { out: new Map(), at: 0, writes: strokeWrites };
-    sigCache.set(s, pass);
-  }
-  pass.at = advance(s, keys, pass.out, pass.at, until);
-  if (pass.at < s.count) return null;
-  if (checkPatches()) {
-    const fresh = new Map<number, number>();
-    advance(s, keys, fresh, 0);
-    const mismatch = changedKeys(fresh, pass.out).values().next();
-    if (!mismatch.done) console.error("Undo stroke signature differs for key", mismatch.value);
-  }
-  return pass.out;
-}
-/** T-4145: the undo's comparisons of network `n` worked out ahead (an idle moment after it is drawn) */
-export function warmUndo(n: NetworkBuffers, until: number) {
-  if (sigCache.get(n.track)?.at !== n.track.count) {
-    if (!signatures(n.track, n.track.edge, until)) return false;
-    if (n.lines.count && performance.now() >= until) return false;
-  }
-  return !!signatures(n.lines, n.lines.colour, until);
-}
-const changedKeys = (a: Map<number, number>, b: Map<number, number>) => {
-  const out = new Set<number>();
-  for (const [k, h] of a) if (b.get(k) !== h) out.add(k);
-  for (const k of b.keys()) if (!a.has(k)) out.add(k);
-  return out;
-};
+/** What the networks since an edit replaced, by edge (track) and line: the ids an undo of it hides, and the strokes it
+ * draws for them, those of the network before the edit. */
+export interface Replaced { edges: Set<number>; lines: Set<number>; track: Strokes[]; lineStrokes: Strokes[] }
+export const noneReplaced = (): Replaced => ({ edges: new Set(), lines: new Set(), track: [], lineStrokes: [] });
 
-/** T-4145: an undo of the newest edit, drawn at its click from the network before that edit (`was`) over the one drawn
- * now (`n`): what differs is hidden in `n` and drawn from `was` (track, line strokes, stations, line colours). */
-export function undoAhead(was: NetworkBuffers, n: NetworkBuffers): { hideEdges: number[]; hideLines: number[]; hideStations: number[]; track: Strokes[]; lineStrokes: Strokes[]; stations: RawStations | null; colours: Map<number, [number, number, number]> } {
-  const edges = changedKeys(signatures(was.track, was.track.edge), signatures(n.track, n.track.edge));
-  const lines = changedKeys(signatures(was.lines, was.lines.colour), signatures(n.lines, n.lines.colour));
-  const trackIdx: number[] = [], lineIdx: number[] = [];
-  for (let i = 0; i < was.track.count; i++) if (edges.has(was.track.edge[i])) trackIdx.push(i);
-  for (let i = 0; i < was.lines.count; i++) if (lines.has(was.lines.colour[i]) || edges.has(was.lines.edge[i])) lineIdx.push(i);
-  // lines kept whole on an edge hidden for its new track: drawn from `was` too (lineIdx has them), so hidden in `n` only there
+/** The most segments one network may replace for an undo to be drawn at its click: the copy is made as the network is
+ * taken, so this bounds what an edit waits for it. */
+const KEEP_MAX = 40_000;
+
+/** `runs` (`NetPatch`) read from the old side: start, end pairs of the `count` old segments in no kept run. */
+function replacedRuns(runs: Int32Array, count: number): [number, number][] {
+  const kept: [number, number][] = [], out: [number, number][] = [];
+  for (let k = 0; k < runs.length; k += 3) if (runs[k + 2] >= 0) kept.push([runs[k + 2], runs[k + 2] + runs[k + 1]]);
+  kept.sort((a, b) => a[0] - b[0]);
+  let at = 0;
+  for (const [from, to] of [...kept, [count, count]]) {
+    if (from > at) out.push([at, from]);
+    at = to;
+  }
+  return out;
+}
+
+/** Copies into `r` what `next` replaces of the network drawn now. Called before `next` is drawn (`netIn`), which writes
+ * over the arrays the two share. An id copied for an earlier network keeps that copy, the one from before the edit. False
+ * when `next` is not a patch on `drawn` or replaces more than `KEEP_MAX`: `r` can then not be drawn. */
+export function keepReplaced(r: Replaced, drawn: NetworkBuffers, next: NetworkBuffers): boolean {
+  const p = next.patch;
+  if (!p || p.base !== drawn.serial) return false;
+  const track = replacedRuns(p.track, p.oldTrack), lines = replacedRuns(p.lines, p.oldLines);
+  if ([...track, ...lines].reduce((n, [from, to]) => n + to - from, 0) > KEEP_MAX) return false;
+  for (const [s, ids, runs, held, out] of [[drawn.track, drawn.track.edge, track, r.edges, r.track], [drawn.lines, drawn.lines.colour, lines, r.lines, r.lineStrokes]] as const) {
+    const idx: number[] = [];
+    for (const [from, to] of runs) for (let i = from; i < to; i++) if (!held.has(ids[i])) idx.push(i);
+    if (idx.length) out.push(pick(s, idx));
+    for (const i of idx) held.add(ids[i]);
+  }
+  return true;
+}
+
+/** Adds to `r` the ids `next` brings. Called once `next` is drawn: until then its arrays hold the last network's ids. */
+export function keepBrought(r: Replaced, next: NetworkBuffers) {
+  for (const [ids, runs, held] of [[next.track.edge, next.patch!.track, r.edges], [next.lines.colour, next.patch!.lines, r.lines]] as const)
+    for (let k = 0; k < runs.length; k += 3) if (runs[k + 2] < 0) for (let i = runs[k]; i < runs[k] + runs[k + 1]; i++) held.add(ids[i]);
+}
+
+/** T-4145: an undo of the newest edit, drawn at its click over the network drawn now (`n`): what the edit's networks
+ * replaced (`r`) is hidden in `n` and drawn as it was, and so are the stations and line colours that differ from those of
+ * the network before the edit (`was`, whose strokes may be written over by now). */
+export function undoAhead(was: NetworkBuffers, n: NetworkBuffers, r: Replaced): { hideEdges: Set<number>; hideLines: Set<number>; hideStations: number[]; track: Strokes[]; lineStrokes: Strokes[]; stations: RawStations | null; colours: Map<number, [number, number, number]> } {
+  // an edge is hidden with every line on it, so the lines the edit left alone are drawn there from `n`
+  const lineIdx: number[] = [];
+  if (r.edges.size) for (let i = 0; i < n.lines.count; i++) if (r.edges.has(n.lines.edge[i]) && !r.lines.has(n.lines.colour[i])) lineIdx.push(i);
+  // rows are only ever added to a places table, so the newest view of one holds the older ones' rows (`joinStrokes`)
+  const places = n.lines.places;
+  const lineStrokes = r.lineStrokes.map((s) => (places && s.places?.buffer === places.buffer ? { ...s, places } : s));
+  if (lineIdx.length) lineStrokes.push(pick(n.lines, lineIdx));
   const stSig = (m: NetworkBuffers, i: number) => [m.stations[i * 3], m.stations[i * 3 + 1], m.stations[i * 3 + 2], m.stationShape?.[i * 4 + 3] ?? 0, m.stationAxis?.[i * 2] ?? 0, m.stationAxis?.[i * 2 + 1] ?? 0].join(",");
   const wasSt = new Map(was.stationIds.map((id, i) => [id, i])), nowSt = new Map(n.stationIds.map((id, i) => [id, i]));
   const hideStations: number[] = [], drawSt: number[] = [];
@@ -424,11 +408,11 @@ export function undoAhead(was: NetworkBuffers, n: NetworkBuffers): { hideEdges: 
     if (i === undefined || stSig(was, j) !== stSig(n, i)) drawSt.push(j);
   }
   const colours = new Map<number, [number, number, number]>();
-  for (let l = 0; l * 4 + 3 < was.lineColours.length && l * 4 + 3 < n.lineColours.length; l++)
-    if ([0, 1, 2].some((k) => was.lineColours[l * 4 + k] !== n.lineColours[l * 4 + k])) colours.set(l, [was.lineColours[l * 4], was.lineColours[l * 4 + 1], was.lineColours[l * 4 + 2]]);
+  // (alpha 0: no such line; without the newest line the table is shorter)
+  for (let l = 0; l * 4 + 3 < was.lineColours.length; l++)
+    if (was.lineColours[l * 4 + 3] && [0, 1, 2, 3].some((k) => was.lineColours[l * 4 + k] !== n.lineColours[l * 4 + k])) colours.set(l, [was.lineColours[l * 4], was.lineColours[l * 4 + 1], was.lineColours[l * 4 + 2]]);
   return {
-    hideEdges: [...edges], hideLines: [...lines], hideStations,
-    track: trackIdx.length ? [pick(was.track, trackIdx)] : [], lineStrokes: lineIdx.length ? [pick(was.lines, lineIdx)] : [],
+    hideEdges: r.edges, hideLines: r.lines, hideStations, track: r.track, lineStrokes,
     stations: drawSt.length ? stationsOf(was, drawSt) : null, colours,
   };
 }

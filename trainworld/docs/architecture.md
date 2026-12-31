@@ -193,19 +193,22 @@ Web first, so it can be shared as a link.
 
 #### Drawing ahead
 
-After a network arrives, the page prepares the undo comparison in short idle slices, finishing any remaining work at the click.
+While the newest edit can still be undone at the click, the page keeps a copy of the strokes each network since that edit
+replaced, made before the network is written over them, and an undo draws exactly those. No copy is made of a network that
+isn't a patch on the one drawn, or that replaces more than 40,000 segments: that undo is drawn from its word.
 
 - **Every edit's word goes first of all**: right after an edit is applied, before anything else it
   sends, the worker posts `applied` (workers/clockWord.ts, one file per kind of edit: a line's new edges, edges and
   stations hidden or with a new look, station boxes, colours, the charge). The page shows edits ahead of the network
   from one list (game/pending.ts). **One path**: an edit's entry is made in one place, as it is sent
   (`pendingSent`, which every edit passes once), so no edit has two. Its guess is read from the op there
-  (game/editGuess.ts, one part per kind of edit as the word has; an undo's from the network before the edit it takes
-  back), joined with what the caller drew at the click with `ahead()` (only what the op cannot say: the station tool's
+  (game/editGuess.ts, one part per kind of edit as the word has; an undo's from the strokes kept from before the edit it
+  takes back), joined with what the caller drew at the click with `ahead()` (only what the op cannot say: the station tool's
   ghost, a drag's preview, a price the panel quoted). The worker's word arms the entry and replaces the parts it
   supplies. When the word says no network follows, as for a service edit, the map part is done. A refusal drops
   the entry in the same frame. Each entry keeps the draw anchor of its positions and shifts them to the current
   anchor before drawing or merging new parts.
+  An undo's word leaves the kept strokes in place. The next edit ends them, and the undo is drawn from its patch.
   An undo is not drawn ahead across a move of the draw anchor, nor after an edit an undo would not take back
   whole, such as Construct (the word says `noUndo`).
 - **Money at the click**: a price is shown only when it is the charge exactly (a worker quote for

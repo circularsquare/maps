@@ -3,8 +3,9 @@
 import { LANE_ONE } from "./networkTypes";
 import { mergeLook } from "../game/pending";
 import { newBand } from "./bandConstants";
-import { aheadParts, noAhead, undoAhead, warmUndo } from "./lineAhead";
-import { mergeStrokes } from "./strokePost";
+import { aheadParts, keepBrought, keepReplaced, noAhead, noneReplaced, undoAhead } from "./lineAhead";
+import { strokeRuns } from "./networkEval";
+import { planStrokes, StrokeSender, type StrokeKind, type StrokePiece } from "./strokePost";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -46,36 +47,75 @@ const xs = (s: Strokes | null) => (s ? Array.from({ length: s.count }, (_, k) =>
   assert(JSON.stringify(mergeLook(undefined, { spans: [a] })) === JSON.stringify({ spans: [a] }), "first look");
 }
 
-// docs/architecture.md "Drawing ahead": a repeated key can straddle the end of an idle slice.
+// docs/architecture.md "Drawing ahead": an undo draws the strokes the edit's networks replaced, copied before the write
 {
-  function drawing(count = 20000) {
-    const track = strokes(0, count), lines = strokes(7, count);
-    track.speed = new Float32Array(count);
-    track.trainSpeed = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      track.edge[i] += Math.floor(i / 3) % 127;
-      lines.colour[i] += Math.floor(i / 5) % 127;
-    }
-    return { ...net, track, lines, stationIds: ["9"], stations: new Float32Array(3), lineColours: new Uint8Array(0) };
+  type Pieces = Record<StrokeKind, StrokePiece[]>;
+  /** `m` segments from x `at`, on edges `edge`, `edge + 1`, ... in line (or for track, no line) `colour` */
+  const piece = (at: number, m: number, edge: number, colour = 0, edges = 1): StrokePiece => {
+    const s = strokes(colour, m);
+    for (let k = 0; k < m; k++) { s.seg.set([at + k, 0, at + k + 1, 0], 4 * k); s.edge[k] = edge + (k % edges); }
+    return { strokes: { ...s, stretch: new Float32Array(m), places: new Int16Array(0) }, speed: new Float32Array(m), train: new Float32Array(m) };
+  };
+  const count = (p: StrokePiece) => p.strokes.count, total = (ps: StrokePiece[]) => ps.reduce((n, p) => n + count(p), 0);
+  /** a page and its worker: `next` posts pieces as the worker does, and takes them as main.ts does */
+  function page(first: Pieces) {
+    const sender = new StrokeSender();
+    let held = first, serial = 1;
+    const whole = (k: StrokeKind) => sender.post(k, first[k], total(first[k]), null, 0).strokes;
+    const rest = { stationIds: [], stations: new Float32Array(0), lineColours: new Uint8Array(0) };
+    let drawn = { ...rest, serial, track: whole("track"), lines: whole("lines") } as unknown as NetworkBuffers;
+    return {
+      get drawn() { return drawn; },
+      next(r: ReturnType<typeof noneReplaced>, now: Pieces) {
+        const of = (k: StrokeKind) => {
+          const runs = strokeRuns(now[k], count, held[k]), post = sender.post(k, now[k], total(now[k]), runs, total(held[k]));
+          assert(post.mode !== "whole", `${k} posted whole: nothing is written over`);
+          return { runs, plan: planStrokes(k, drawn[k], post.strokes, post.mode, post.ranges, post.moves, post.bendRange)! };
+        };
+        const track = of("track"), lines = of("lines");
+        const patch = { base: serial, track: track.runs, lines: lines.runs, oldTrack: total(held.track), oldLines: total(held.lines) };
+        const n = { ...rest, serial: ++serial, track: track.plan.strokes, lines: lines.plan.strokes, patch } as unknown as NetworkBuffers;
+        assert(keepReplaced(r, drawn, n), "kept");
+        track.plan.write();
+        lines.plan.write();
+        keepBrought(r, n);
+        drawn = n;
+        held = now;
+      },
+    };
   }
-  const was = drawing(), now = drawing();
-  for (let i = 1; i <= 10; i++) assert(warmUndo(was, -1) === (i === 10), `slice ${i}`);
-  const equal = undoAhead(was, drawing());
-  assert(!equal.hideEdges.length && !equal.hideLines.length, "sliced and whole hashes agree");
-  now.track.seg[0]++;
-  now.lines.seg[0]++;
-  now.stations[0]++;
-  assert(!warmUndo(now, -1), "undo interrupts a pass");
-  const early = undoAhead(was, now);
-  assert(String(early.hideEdges) === "1" && String(early.hideLines) === "7" && String(early.hideStations) === "9", "undo finds all changes");
-  assert(JSON.stringify(early) === JSON.stringify(undoAhead(drawing(), structuredClone(now))), "same drawing at an early click");
+  const starts = (parts: Strokes[]) => parts.flatMap(xs).sort((a, b) => a - b).join();
+  const undo = (was: NetworkBuffers, n: NetworkBuffers, r: ReturnType<typeof noneReplaced>) => {
+    const u = undoAhead(was, n, r);
+    return { edges: [...u.hideEdges].sort().join(), lines: [...u.hideLines].sort().join(), track: starts(u.track), strokes: starts(u.lineStrokes) };
+  };
+  const same = (got: object, want: object, what: string) => assert(JSON.stringify(got) === JSON.stringify(want), `${what}: ${JSON.stringify(got)}`);
+  const t1 = piece(0, 3, 1), t2 = piece(10, 2, 2), t3 = piece(20, 4, 3), l7 = piece(0, 3, 1, 7), l8 = piece(20, 4, 3, 8);
 
-  const partial = drawing(), patch = drawing(1).track;
-  assert(!warmUndo(partial, -1), "patch interrupts a pass");
-  patch.seg[0]++;
-  patch.count = partial.track.count;
-  assert(mergeStrokes("track", partial.track, patch, "patch", new Int32Array([0, 1])), "patch written");
-  assert(!undoAhead(partial, structuredClone(partial)).hideEdges.length, "restart after shared arrays change");
+  {
+    const g = page({ track: [t1, t2, t3], lines: [l7, l8] }), was = g.drawn, r = noneReplaced();
+    g.next(r, { track: [t1, t3], lines: [l7, l8] });
+    assert(xs(was.track).slice(3, 5).join() === "20,21", "the write went over the removed piece");
+    same(undo(was, g.drawn, r), { edges: "2", lines: "", track: "10,11", strokes: "" }, "a piece removed from the middle");
+  }
+  {
+    const g = page({ track: [t1, t2, t3], lines: [l7, l8] }), was = g.drawn, r = noneReplaced();
+    const grown = piece(0, 5, 1, 7, 2);
+    g.next(r, { track: [t1, t2, t3], lines: [grown, l8] });
+    same(undo(was, g.drawn, r), { edges: "", lines: "7", track: "", strokes: "0,1,2" }, "a line that grew before another");
+    // the same edit's next network lays the line again and brings another line
+    g.next(r, { track: [t1, t2, t3], lines: [piece(50, 4, 1, 7), l8, piece(60, 1, 2, 9)] });
+    same(undo(was, g.drawn, r), { edges: "", lines: "7,9", track: "", strokes: "0,1,2" }, "two networks for one edit");
+  }
+  {
+    const g = page({ track: [t1, t2, t3], lines: [l7, l8] }), was = g.drawn, r = noneReplaced();
+    g.next(r, { track: [t1, t2, piece(30, 2, 3)], lines: [l7, l8] });
+    same(undo(was, g.drawn, r), { edges: "3", lines: "", track: "20,21,22,23", strokes: "20,21,22,23" }, "an unchanged line on a changed piece");
+    assert(!keepReplaced(r, g.drawn, g.drawn), "only a patch on the network drawn is kept");
+    // the newest line deleted leaves a shorter color table
+    const u = undoAhead({ ...was, lineColours: Uint8Array.of(9, 9, 9, 255, 0, 0, 0, 255) }, { ...g.drawn, lineColours: Uint8Array.of(9, 9, 9, 255) }, r);
+    same([...u.colours], [[1, [0, 0, 0]]], "a deleted line's color");
+  }
 }
 
 console.log("lineAhead.test.ts: all assertions passed");

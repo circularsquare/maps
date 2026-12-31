@@ -7,7 +7,7 @@ import { strokesFromRows } from "./trackStrokes";
 import { hideEdge, patchEdges, setAheadSink, setCashSource, setOpGuess, setUndoSource, type Composed } from "../game/pending";
 import { liveMoney, moneyState } from "../game/money";
 import { editGuess } from "../game/editGuess";
-import { undoAhead, warmUndo, type AheadLook, type AheadModel } from "./lineAhead";
+import { undoAhead, type AheadLook, type AheadModel } from "./lineAhead";
 import { live } from "./live";
 
 function lookOf(line: number): AheadLook {
@@ -45,8 +45,8 @@ setAheadSink(draw);
 setOpGuess(editGuess);
 // T-4181: an edit the cash cannot pay is refused, so it shows nothing at its click
 setCashSource(() => { const m = moneyState.peek(); return m ? { cash: liveMoney.peek().cash, sandbox: m.mode === "sandbox" } : null; });
-// T-4145: an undo of the newest edit drawn at its click from the network before it
-setUndoSource(() => live.overlay?.renderer.net ?? null, (was, now) => {
-  const u = undoAhead(was, now);
-  return { hideEdges: u.hideEdges, hideLines: u.hideLines, hideStations: u.hideStations, track: u.track, lineStrokes: u.lineStrokes, rawStations: u.stations ? [u.stations] : [], colours: u.colours };
-}, warmUndo);
+// T-4145: an undo of the newest edit drawn at its click as the map was before it
+setUndoSource(() => live.overlay?.renderer.net ?? null, (was, now, replaced) => {
+  const u = undoAhead(was, now, replaced);
+  return { before: true, hideEdges: u.hideEdges, hideLines: u.hideLines, hideStations: u.hideStations, track: u.track, lineStrokes: u.lineStrokes, rawStations: u.stations ? [u.stations] : [], colours: u.colours };
+});
