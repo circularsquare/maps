@@ -34,6 +34,41 @@ def eight_o_clock(interval, rows=()):
 
 
 class Rates(unittest.TestCase):
+    def test_routes_left_out_by_hand(self):
+        stops = {i: ({"name": f"S{i}"}, i / 100, 0) for i in SHORT}
+        rels = {r: ({"type": "route", "route": "train", "ref": str(r)},
+                    [("n", i, "stop") for i in SHORT]) for r in (11, 12, 13, 14)}
+        rels[20] = ({"type": "route_master"}, [("r", r, "") for r in (12, 13)])
+        leave = {"11": "duplicate", "20": "shuttle"}
+        with mock.patch.object(realextract, "entry", return_value={"leave_out": leave}), \
+                mock.patch.object(realnet, "boundary", return_value=box(-1, -1, 1, 1)), \
+                mock.patch.object(realextract, "airports_near", return_value=[]), \
+                mock.patch("realtracks.lines", return_value=([], [])):
+            result = realextract.cut("tai", rels, stops, {}, None)
+            self.assertEqual([e["id"] for e in result["elements"] if e["type"] == "relation"], [14])
+            self.assertEqual(result["realauto"]["dropped_routes"],
+                             {"left out by hand": ["train 11", "train 12", "train 13"]})
+            leave["99"] = "missing"
+            with self.assertRaisesRegex(SystemExit, "99"):
+                realextract.cut("tai", rels, stops, {}, None)
+
+    def test_a_master_over_other_lines_is_split(self):
+        for ref, shared, label, split in [("JB", {2}, "", True), ("JB", {8, 9}, "", False),
+                                          ("JA", {2}, "", False), ("1234", {2}, "", False),
+                                          ("JB", {2}, "X", False)]:
+            with self.subTest(ref=ref, shared=shared, label=label):
+                rels = {r: ({"type": "route", "route": "train", "ref": name}, [])
+                        for r, name in enumerate(("JA", "JA", ref, "JA", ref), 1)}
+                rels[10] = ({"type": "route_master", "ref": label}, [])
+                master = dict.fromkeys((1, 2, 3), 10)
+                keep = {1: {6, 7}, 2: {1, 2}, 3: {2, 3}, 4: {1, 4}, 5: shared}
+                realextract.own_lines(rels, keep, master)
+                if split:
+                    self.assertEqual(master, {1: -1, 2: -1, 3: -3})
+                    self.assertEqual([rels[master[r]][0]["ref"] for r in (1, 3)], ["JA", "JB"])
+                else:
+                    self.assertEqual(master, {1: 10, 2: 10, 3: 10})
+
     def test_long_coastal_shape_survives_geometry_extraction(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(realnet, "OUT", folder), \
                 mock.patch.object(realnet, "origin", return_value=(0, 0)), mock.patch.object(sys, "argv", ["", "geom", "xx"]):

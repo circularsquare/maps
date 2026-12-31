@@ -64,7 +64,7 @@
     {"id": "nin", "name": "Ningbo", "ship": true},
     {"id": "kua", "name": "Kuala Lumpur", "ship": true},
     {"id": "dua", "name": "Dubai", "ship": true},
-    {"id": "riy", "name": "Riyadh", "ship": true},
+    {"id": "riy", "name": "Riyadh", "ship": true, "leave_out": {"8857390": "University shuttle"}},
     {"id": "tas", "name": "Tashkent", "ship": true},
     {"id": "bar", "name": "Barcelona", "ship": true},
     {"id": "wdc", "name": "Washington, DC", "ship": true},
@@ -73,10 +73,11 @@
     {"id": "bus", "name": "Busan", "ship": true},
     {"id": "mum", "name": "Mumbai", "ship": true},
     {"id": "ben", "name": "Bengaluru", "ship": true},
-    {"id": "rom", "name": "Rome", "ship": true},
-    {"id": "lis", "name": "Lisbon", "ship": true},
+    {"id": "rom", "name": "Rome", "ship": true,
+     "leave_out": {"2611148": "Duplicate FL6", "2613237": "Duplicate FL6", "2611150": "False reversal"}},
+    {"id": "lis", "name": "Lisbon", "ship": true, "leave_out": {"19672509": "Duplicate with reversed label"}},
     {"id": "sto", "name": "Stockholm", "ship": true},
-    {"id": "bru", "name": "Brussels", "ship": true},
+    {"id": "bru", "name": "Brussels", "ship": true, "leave_out": {"7389117": "S4 cut straight"}},
     {"id": "rio", "name": "Rio de Janeiro", "ship": true},
     {"id": "bue", "name": "Buenos Aires", "ship": true}
   ]

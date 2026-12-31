@@ -140,10 +140,13 @@ def route_drop(tags, paths, tracks, ways, xy_of, inside, airports):
         return "airport shuttle"
 
 
+TRAIN_NUMBER = re.compile(r"\d{4}")
+
+
 def route_name(tags, raw, row):
     names = [x["tags"]["name"] for x in row if x["tags"]["name"]]
     ends = f"{names[0]} - {names[-1]}" if names else ""
-    if raw[0]["route"] == "train" and tags.get("service") != "high_speed" and re.search(r"\d{4}", tags["ref"]) and ends:
+    if raw[0]["route"] == "train" and tags.get("service") != "high_speed" and TRAIN_NUMBER.search(tags["ref"]) and ends:
         tags.update(ref="", name=ends)
     if not tags["ref"] and not tags["name"]:
         english = next((t["name:en"] for t in [tags, *raw] if t.get("name:en")), "")
@@ -225,6 +228,27 @@ def finish_routes(el, shapes, rels, ways, xy_of, inside, airports, drop, master,
     return keys
 
 
+def own_lines(rels, keep, master):
+    """One shared ref is weak evidence (Kobe uses KB throughout), and distant cities reuse line numbers."""
+    lines = defaultdict(set)
+    candidates = defaultdict(lambda: defaultdict(list))
+    for rid, stops in keep.items():
+        tags = rels[rid][0]
+        label = pick_ref(rels[master.get(rid, rid)][0])
+        if label:
+            lines[tags["route"], label].update(stops)
+        elif (ref := pick_ref(tags)) and not TRAIN_NUMBER.search(ref):
+            candidates[master[rid]][tags["route"], ref].append(rid)
+    for groups in candidates.values():
+        matched = [ids for key, ids in groups.items() if any(not keep[r].isdisjoint(lines[key]) for r in ids)]
+        if len(matched) < 2:
+            continue
+        for ids in matched:
+            first = min(ids)
+            rels[-first] = {**rels[first][0], "type": "route_master"}, []
+            master.update(dict.fromkeys(ids, -first))
+
+
 def cut(pack, rels, stops, ways, xy_of):
     """The pack's route relations as Overpass JSON (what realnet's `osm` adapter reads), and why the
     rest were dropped."""
@@ -245,25 +269,26 @@ def cut(pack, rels, stops, ways, xy_of):
     def in_pack(ll):
         return w <= ll[0] <= e and s <= ll[1] <= n and bnd.contains(Point(ll))
     k = math.cos(math.radians((s + n) / 2))
-    masters = defaultdict(list)
+    parents = defaultdict(list)
     for rid, (t, ms) in rels.items():
         if t.get("type") == "route_master":
             for ty, r, _ in ms:
                 if ty == "r":
-                    masters[r].append(rid)
+                    parents[r].append(rid)
     master = {}
 
     def route_key(rid):
         return f"m{master[rid]}" if rid in master else f"r{rid}"
     why = Counter()
     gone = defaultdict(list)
-    routes = defaultdict(set)
     heavy = []
 
     def drop(reason, t):
         why[reason] += 1
         gone[reason].append(" ".join(x for x in (t.get("route", ""), t.get("ref", ""), pick_name(t, cc)) if x))
-    keep, nodes = [], {}
+    leave_out = {int(i) for i in cfg.get("leave_out", ())}
+    left = set()
+    keep, nodes = {}, {}
     for rid, (t, ms) in rels.items():
         if t.get("type") != "route" or t.get("route") not in KINDS:
             continue
@@ -280,6 +305,10 @@ def cut(pack, rels, stops, ways, xy_of):
             continue
         if realcountry.refused_service(t, country):
             drop("service tag", t)
+            continue
+        if by_hand := leave_out & {rid, *parents.get(rid, ())}:
+            left.update(by_hand)
+            drop("left out by hand", t)
             continue
         fast = realcountry.high_speed_service(t)
         if t.get("state") in SKIP_STATE or any(t.get(f"{x}:route") for x in ("disused", "proposed")):
@@ -308,14 +337,20 @@ def cut(pack, rels, stops, ways, xy_of):
         if fast:
             seq = tuple(stops.get(r, ({},))[0].get("name") or str(r) for r, _, _ in st)
             patterns[min(seq, seq[::-1])].append(rid)
-        keep.append(rid)
-        if masters.get(rid):
-            master[rid] = max(masters[rid])
-        routes[route_key(rid)].update(r for r, _, _ in inside)
+        keep[rid] = {r for r, _, _ in inside}
+        if parents.get(rid):
+            master[rid] = max(parents[rid])
         for r, _, ll in st:
             nodes[r] = ll
+    if leave_out != left:
+        raise SystemExit(f"{LIST}: {pack} has no routes {sorted(leave_out - left)} to leave out")
     high_speed = realcountry.fast_patterns(patterns, rels, master)
-    keep = [rid for rid in keep if rid in rels]
+    keep = {rid: ids for rid, ids in keep.items() if rid in rels}
+    own_lines(rels, keep, master)
+    masters = {rid: parents[rid] if mid in parents[rid] else [mid] for rid, mid in master.items()}
+    routes = defaultdict(set)
+    for rid, ids in keep.items():
+        routes[route_key(rid)].update(ids)
     as_mapped = stops
     renamed = place_names(stops, routes, k)
     stops = {**stops, **renamed}

@@ -1,4 +1,4 @@
-"""T-3225: real networks with no hand work, from noritetsu's local OSM extract (notes/T-3225.md).
+"""T-3225: automatic real networks from noritetsu's local OSM extract (notes/T-3225.md).
 
     python pipeline/realauto.py extract [id ...]          # the extract cut to each city -> $REALNET_OUT/osm_<id>.json
     python pipeline/realauto.py build [id ...] [--jobs N] # extract, net, geom, corridors, realsave, gamesave; a report per city
@@ -406,9 +406,7 @@ def table(rows):
 def cmd_build(ids, jobs):
     import simbin
     exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave", features="demand,track-api")
-    need = [i for i in ids if not os.path.exists(os.path.join(OUT, f"osm_{i}.json"))]
-    if need:
-        cmd_extract(need)
+    cmd_extract(ids)
     with ThreadPoolExecutor(jobs) as ex:
         rows = list(ex.map(lambda c: build_one(c, exe), ids))
     table(rows)

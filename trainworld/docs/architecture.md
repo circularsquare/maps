@@ -1165,7 +1165,7 @@ each running line must still have the train type in the table. Existing games ke
   without a symbol keeps the bullet from its old name. The results are ordinary saved names.
 - `packs/real/<id>.save` for New York, London, Paris, Tokyo, Seoul,
   Toronto and Sendai, made by hand from timetables, and the cities in `pipeline/realauto.json`
-  (big metros that have a pack), made with no hand work from noritetsu's OSM
+  (big metros that have a pack), built automatically from noritetsu's OSM
   extract: route relations cut to the pack, intercity, high-speed and heritage trains left out (Kansai and Nagoya
   also get the lines OSM maps only as track, from N02 [`pipeline/realtracks.py`]), stations
   by name within 400 m, where a stop's name is its place's with any platform ending off (a bare number
@@ -1183,6 +1183,12 @@ each running line must still have the train type in the table. Existing games ke
   trips. Count matches in both directions and use the smaller count, subtracting it once from the
   combined length. Routes of one kind and name (even reversed) with matching ends join when each
   covers at least 80% of the other's stops on their longest patterns.
+  Each build cuts a fresh extract and skips the OSM route or route master IDs listed with reasons
+  in the city's `leave_out`, stopping if any ID matches no route.
+  For a route master with no ref, group its routes by kind and ref, excluding train numbers of
+  four or more digits. A group matches another line of the same kind and ref if any route in the
+  group shares a stop with that line. If at least two groups match, each matching group gets
+  its own master for all its routes, even when opposite directions use different platforms.
   A country entry in `realauto.json` uses its own id for every file, its `start` zone for
   coordinates and the union of all its country's zones for the boundary. Taiwan (`tw`, Taipei frame)
   is a build target only. Country builds keep long-distance and high-speed services, high-speed track
