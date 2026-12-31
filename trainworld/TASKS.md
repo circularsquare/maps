@@ -80,9 +80,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8504 [P2] {L:small-fixes} Every banner over the map can be closed
-  - Context: Anita 12-30, on 'Chicago - Metra isn't saved.': 'these banners sometimes i wanna just dismiss. all these banners should have a x to dismiss.' Only the lighter loading banner has one (ui/TopBar.tsx SaveNotice).
-  - Goal: Each banner has an x that hides it until it has something new to say or another game opens
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -212,7 +209,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened (taking, 2026-12-30, agent t8502)
+- T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened
   - Context: Anita 12-30: trainsfan comes on every new save, and community saves shouldn't notify on opening, 'they should already just have them'. Also the achievement sound 50% quieter. Cause: hours played belong to the browser, not the save, and a community save lacks steps added after it was made.
   - Goal: Opening or starting a game gives no notice for what it already meets; steps earned while playing still do
 
@@ -389,7 +386,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Anita 12-30: rebuild one or two tracks of a bundle as another kind, e.g. 2 of a quad as high speed; it may split the bundle if one can't hold several kinds. Shift clicking on the map should add tracks of the same bundle to the selection; today 2 parallel tracks of a quad can't be selected.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
-- T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters (taking, 2026-12-30, agent t8497)
+- T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters
   - Context: Anita 12-30: the last stop sign looks odd beside normal stop buttons in Simple. 'i kinda wanna just see a normal station dot there'. The sign only in Exact, or where a Terminal is built and the line ends there. Closing a loop by right click must work on the normal dot. Changes T-8371's plan.
   - Goal: In Simple without a Terminal, a last stop shows the normal button, and right click closes a loop
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
@@ -518,6 +515,9 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
   - Goal: Students in French and German zones are on the right campuses, by official counts.
   - Other: notes/T-315.md
+- T-8505 [P2] {L:jobs-places} A solve gives its routed drives enough time (taking, 2026-12-30, agent t8505)
+  - Context: world_run.py stops market_drives build after DRIVES_S, 3600 s, whatever the size of the run. China's 740 places needed about 2 hours on 2 workers, so its freeze was made with the old table and a second run had to finish it. Europe's 578 come next.
+  - Goal: A run's drives step gets time by how many places it solves, and Europe's finishes in one go.
 
 ## Someday
 Short fields; the full context is in each task's notes file.

@@ -3,6 +3,90 @@
   "line": "",
   "items": [
     {
+      "id": "c300",
+      "text": "banners can be closed",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8504",
+      "by": "t8504",
+      "at": "2026-12-31T02:43:32Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
+      "id": "c299",
+      "text": "fixed ferries across 180° longitude going the long way round the world",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4248",
+      "by": "t4248c",
+      "at": "2026-12-31T02:19:50Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c298",
+      "text": "adding a point or crossover close to a junction or the end of a track is no longer refused",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6660",
+      "by": "t6660",
+      "at": "2026-12-31T01:53:12Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c297",
+      "text": "station buildings can have up to 200 points",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8481",
+      "by": "t8481",
+      "at": "2026-12-31T01:53:11Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c296",
+      "text": "fixed a delay when editing lines just after calculating trips",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8501",
+      "by": "t8501",
+      "at": "2026-12-31T01:47:38Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    },
+    {
+      "id": "c295",
+      "text": "while adding stops to a line, stations its trains can't use are hidden",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8495",
+      "by": "t8495",
+      "at": "2026-12-31T01:27:34Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c294",
+      "text": "fixed direction names changing from stop to stop in loop line schedules",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8471",
+      "by": "t8471",
+      "at": "2026-12-31T01:21:23Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c293",
       "text": "more jobs in the middle of big cities in China, Taiwan, Korea, the Philippines and Mongolia, so more trips go downtown",
       "edited": null,
@@ -10,10 +94,12 @@
       "task": "T-791",
       "by": "world",
       "at": "2026-12-31T00:29:24Z",
-      "rev": 1,
+      "rev": 2,
       "area": "demand",
       "fix": false,
-      "note": "T-791's denser centers, first batches: KR KP PH CN MO TW MN, in freeze 20261230-192613. Jobs within 5 km of the center: Guangzhou 20.0 to 25.6%, Nanjing 22.4 to 26.6%, Wuhan 18.1 to 21.0%. Not Shanghai (published counts). Later batches add countries to this item."
+      "note": "T-791's denser centers, first batches: KR KP PH CN MO TW MN, in freeze 20261230-192613. Jobs within 5 km of the center: Guangzhou 20.0 to 25.6%, Nanjing 22.4 to 26.6%, Wuhan 18.1 to 21.0%. Not Shanghai (published counts). Later batches add countries to this item.",
+      "reworded": "more jobs in the middle of big cities in China, Taiwan, Korea, the Philippines, Indonesia and Mongolia, so more trips go downtown",
+      "changed": "2026-12-31T02:54:04Z"
     },
     {
       "id": "c292",
