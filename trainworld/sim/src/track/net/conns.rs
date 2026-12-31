@@ -1506,6 +1506,11 @@ impl Network {
     }
 
     pub(crate) fn side_near(&self, e: u32) -> bool {
+        self.side_before(e, &[])
+    }
+
+    /// `side_near` as it was before pieces `run` were laid on from it.
+    pub(crate) fn side_before(&self, e: u32, run: &[u32]) -> bool {
         let laid = |piece: u32| self.edge_recs[piece as usize].laid_side(self.right_hand);
         if let Some(side) = laid(e) {
             return side;
@@ -1515,12 +1520,18 @@ impl Network {
         for _ in 0..64 {
             let Some((piece, which)) = ends[0].take().or_else(|| ends[1].take()) else { break };
             ends.swap(0, 1);
-            if let Some((next, entry)) = self.joint_other(self.end_node(piece, which), piece) {
+            if let Some((next, entry)) = self.joint_other(self.end_node(piece, which), piece).filter(|(next, _)| !run.contains(next)) {
                 if let Some(side) = laid(next) { return side; }
                 ends[1] = Some((next, 1 - entry));
             }
         }
         self.right_hand
+    }
+
+    /// Mark piece `e`'s `widened` tracks where they turned from the side `e` has, or from `near` where it has none.
+    pub(in crate::track) fn mark_widened(&self, e: u32, widened: &mut Tracks, near: bool) {
+        let side = self.edge_recs[e as usize].laid_side(self.right_hand).unwrap_or(near);
+        widened.mark_turned(self.right_hand, side);
     }
 
     /// The piece across plain joint `node` from piece `e` (T-244, T-1964): only `e` and one other piece end there, one on

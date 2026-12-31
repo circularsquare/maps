@@ -4,7 +4,7 @@
 //! through the doors here: those that keep every stop where it is in the order leave the waypoints alone, and those that set the runs anew give
 //! each waypoint its place among the new stops (`place`).
 
-use super::net::{Network, PathEntry};
+use super::net::{Network, Offsets, PathEntry};
 use super::runs::{exact_closed, settle_auto, stops_closed, Pin, RunStop, Runs};
 use super::vias::TrackSpot;
 
@@ -175,6 +175,19 @@ impl Circuit {
 
     pub fn runs(&self) -> &Runs {
         &self.runs
+    }
+
+    /// Every stored id moved along (`Network::append`).
+    #[deny(unused_variables)]
+    pub(super) fn shift_ids(&mut self, by: &Offsets) {
+        let Circuit { laps, starts: _, runs } = self;
+        for entry in laps.iter_mut().flatten() {
+            match entry {
+                Entry::Stop(stop) => by.stop(stop),
+                Entry::Via(spot) => by.spot(spot),
+            }
+        }
+        runs.iter_mut().flatten().for_each(|stop| by.stop(stop));
     }
 
     /// Where in `runs` trains arrive at stop `(r, i)`: at the end of a run where `r` starts at it, else the stop itself.

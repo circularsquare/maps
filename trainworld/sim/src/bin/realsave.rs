@@ -28,6 +28,9 @@
 //! a line `trains`, with track and trains from the stored line kind and `hsr` flag) and
 //! `nyc_real_track.json`: the stations and lines with the run times the track model gives them,
 //! packed as `DemandApi::set_network` takes them (the clock worker's snapshot), for `calib`.
+//!
+//! `--join <save> <save> ... [--each]` instead checks that saves joined into one game keep every line (`join`). The saves
+//! are unpacked first (`gzip -dc`).
 
 use serde_json::{json, Value};
 use trainworld_sim::track::geom::{self, Lv, Pi};
@@ -188,6 +191,10 @@ fn main() {
     if let Some(from) = get("--resave") {
         let i = args.iter().position(|a| a == "--resave").unwrap();
         return resave(&from, &args[i + 2], args[i + 3].parse().expect("the save level of the file"), args.iter().any(|a| a == "--finish"));
+    }
+    if args.first().is_some_and(|a| a == "--join") {
+        let (flags, files): (Vec<_>, Vec<_>) = args[1..].iter().partition(|a| a.starts_with("--"));
+        return join(&files, flags.iter().any(|a| *a == "--each"));
     }
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let dir = get("--dir").unwrap_or(format!("{root}/data/work/realnet"));
@@ -889,6 +896,66 @@ fn report_capacity(api: &trainworld_sim::track::wasm::TrackApi) -> Value {
         }
     }
     json!(rows)
+}
+
+/// The networks of `files` (saves, unpacked) joined as a new game joins them and loaded once: prints each line that differs
+/// from its network loaded alone, and fails on any. `each` first checks that every id each file stores moves, and prints
+/// which of the save's blocks the files had.
+fn join(files: &[&String], each: bool) {
+    use trainworld_sim::real_join::{every_id_moves, line_changes};
+    use trainworld_sim::track::wasm::{NetworkJoin, TrackApi};
+    let read = |file: &str| -> (Vec<u8>, u32) {
+        let raw = std::fs::read(file).unwrap_or_else(|e| panic!("{file}: {e}"));
+        assert!(raw.len() > 8 && raw[0] != 0x1f, "{file}: unpack it first (gzip -dc)");
+        let at = 8 + u32::from_le_bytes(raw[4..8].try_into().unwrap()) as usize;
+        let header: Value = serde_json::from_slice(&raw[8..at]).unwrap_or_else(|e| panic!("{file}: {e}"));
+        (raw[at..].to_vec(), header["level"].as_u64().unwrap_or(0) as u32)
+    };
+    let load = |bytes: &[u8], level: u32, what: &str| {
+        let mut a = TrackApi::new(0.0, 0.0, true);
+        a.set_load_level(level);
+        assert!(a.load(bytes), "{what} does not load at level {level}");
+        a
+    };
+    let mut failed = 0;
+    if each {
+        let mut met = std::collections::BTreeSet::new();
+        for file in files {
+            let (bytes, level) = read(file);
+            let moves = every_id_moves(&bytes, level);
+            failed += (moves != Ok(true)) as usize;
+            println!("{file}: {}", match moves { Ok(true) => "every id moves".into(), Ok(false) => "AN ID STAYED BEHIND".into(), Err(e) => format!("REFUSED: {e}") });
+            met.extend(save::BLOCKS.iter().enumerate().filter(|(_, b)| bytes.windows(4).any(|w| w == b.tag)).map(|(i, _)| i));
+        }
+        let tags = |had: bool| save::BLOCKS.iter().enumerate().filter(|(i, _)| met.contains(i) == had).map(|(_, b)| String::from_utf8_lossy(b.tag)).collect::<Vec<_>>().join(" ");
+        println!("blocks met: {}\nblocks not met: {}", tags(true), tags(false));
+    }
+    let mut join = NetworkJoin::new();
+    let firsts: Vec<_> = files.iter().map(|file| {
+        let (bytes, level) = read(file);
+        join.add(&bytes, level).unwrap_or_else(|e| panic!("{file}: {e}"))
+    }).collect();
+    let bytes = join.bytes();
+    let t = std::time::Instant::now();
+    let joined = load(&bytes, save::LEVEL,"the joined network");
+    println!("joined: {} lines, {} bytes, loads in {:.1} s", joined.world().net.line_count(), bytes.len(), t.elapsed().as_secs_f64());
+    for (file, first) in files.iter().zip(firsts) {
+        let (bytes, level) = read(file);
+        let alone = load(&bytes, level, file);
+        let w = alone.world();
+        let (mut lines, mut differ) = (0, 0);
+        for l in (0..w.net.line_count() as u32).filter(|&l| w.net.line_ok(l)) {
+            lines += 1;
+            let changes = line_changes(w, l, joined.world(), first + l);
+            if !changes.is_empty() {
+                differ += 1;
+                println!("{file}: line {l} {} differs in {}", w.net.line_name[l as usize], changes.join(", "));
+            }
+        }
+        failed += differ;
+        println!("{file}: {lines} lines, {differ} differ");
+    }
+    assert!(failed == 0, "{failed} failures (above)");
 }
 
 /// T-3958: a start's network bytes loaded as a new game loads them, at the file's own save level, and saved again in this

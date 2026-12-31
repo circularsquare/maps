@@ -577,7 +577,7 @@ impl TrackWorld {
         let max_n = run.iter().filter(|&&e| net.edge_ok(e)).map(|&e| net.edge_recs[e as usize].n()).max().unwrap_or(0);
         let wide: Vec<u32> = run.iter().copied().filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == max_n).collect();
         let Some((source, carried)) = net.carried_ways(&wide) else { return };
-        let near = net.side_near(source);
+        let near = net.side_before(source, run);
         for &e in &wide {
             if !net.edge_ok(e) {
                 continue;

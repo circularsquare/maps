@@ -501,7 +501,7 @@ impl TrackApi {
             ops.push(Op::Laid(LaidEnds { added: vec![added], ..Default::default() }));
         }
         for (e, mut widened, _, _) in built {
-            widened.tracks.mark_turned(net.right_hand, near);
+            net.mark_widened(e, &mut widened.tracks, near);
             let laid = LaidEnds::gained(net, e, &widened);
             ops.push(Op::Edge { id: e, data: Some(widened) });
             ops.push(Op::Laid(laid));

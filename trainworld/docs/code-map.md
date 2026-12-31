@@ -58,6 +58,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `stubturn.rs`, `shunt.rs`: trains reversing on one-way track, and partway past a switch
 - `daily.rs` gives exact daily train times. `invariants.rs` checks the track model at runtime.
 - `net/steps.rs`: shared built-track train step composition and cache (`Network::train_steps`, `StepCache`)
+- `net/append.rs` adds a network read from a file to another (`wasm/join.rs` calls it, `src/real_join.rs` checks it).
 - `net/store.rs` handles stable ids and reads. `net/validate.rs` checks geometry and turns. `overtake.rs` covers overtakes and following losses.
 - `params.rs`: track model tuning constants, the kinds of track (`TRACK_SPECS`) and the types of train and boat (`TRAIN_TYPES`)
 - `passing.rs`: passing tracks as real track (sides, cuts, platforms, old-save conversion) See `loops.rs` for passing loops on single track.
@@ -402,7 +403,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `stopSign.ts`: how the page calls off a question the worker is busy with, or the settle of an edit's train work
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
 - `clockInactive.ts`: the inactive cities a game opens with (`app/src/game/inactiveCities.ts` holds the list, `sim/src/track/inactive.rs` asks it)
-- For saves start at `clockSaves.ts` on the page and `clockSaveOpen.ts` in the worker. Follow slots and leases through `slots.ts` and `saveFile.ts`, sync through `cloud.ts` and versions through `versions.ts`.
+- For saves start at `clockSaves.ts` on the page and `clockSaveOpen.ts` in the worker. `realJoin.ts` makes several real networks one. Follow slots and leases through `slots.ts` and `saveFile.ts`, sync through `cloud.ts` and versions through `versions.ts`.
 - `stateRows.ts`, `stateRowsParts.ts`, `stateRowsPhases.ts`, `rowLog.ts`, `infoRows.ts`, `valuePatch.ts`: incremental row caching and patches
 - `linePlaces.ts`, `linePlaces.worker.ts`: the whole network's line layout in a worker of its own, and which result may show
 - `regions.ts`, `platformLines.ts`, `ledgerStore.ts`, `ledgerFold.ts`, `lineProfile.ts`: dirty regions, platform lines, money ledger store and folding, line cross-sections

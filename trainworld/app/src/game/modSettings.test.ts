@@ -21,7 +21,7 @@ for (const fields of [
 for (const text of ["{", " ".repeat(4097)]) check(typeof await readMod(new Blob([text])) === "string", "bad file");
 
 const track = new TextEncoder().encode("TWT7");
-const fresh = newGameHeader({ mode: "sandbox", start: "nyc", real: track.buffer, mod });
+const fresh = newGameHeader({ mode: "sandbox", start: "nyc", real: [{ id: "nyc", save: track.buffer }], mod });
 check(String(headwaysFor("bus", fresh.newHeadway!, 5)) === "480,480,480,900,600", "real network defaults");
 check(!newGameHeader().modded && !newGameHeader().newHeadway, "ordinary game");
 const header: SaveHeader = { game: "anitabuilder", format: SAVE_FORMAT, city: LEGACY_SAVE_CITY, cash: 0, clock: 0,

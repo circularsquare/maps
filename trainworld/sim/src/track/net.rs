@@ -1885,6 +1885,8 @@ use super::{building, bus, ferry, frame, streets, upgrades};
 mod service;
 pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
 mod store;
+mod append;
+pub(in crate::track) use append::Offsets;
 pub(crate) mod rail_end;
 pub use rail_end::{EndShift, NodePlace};
 pub(crate) use rail_end::{junctions_own, parts_across, RailEnd, StraightJoint};

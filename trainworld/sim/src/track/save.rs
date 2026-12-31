@@ -14,7 +14,7 @@ mod encode;
 mod frame;
 mod migrate_runs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use decode::{decode, decode_at, decode_read};
 pub use encode::{encode, encode_with_auto};

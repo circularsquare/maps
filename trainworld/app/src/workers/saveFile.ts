@@ -427,9 +427,12 @@ export function headerUnread(h: SaveHeader, level = SAVE_LEVEL): boolean {
 export type GameMode = "normal" | "sandbox";
 
 /** How a new game starts (T-728): its mode, its start zone (none for the world map), and for a
- * sandbox the start zone's real network as save bytes (T-731). */
+ * sandbox the real networks it opens with (T-731), the start zone's first. */
 /** `rightHand` defaults to true for empty starts. Real networks carry their side in the save. */
-export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; realId?: string; realName?: string; names?: RealNames; rightHand?: boolean; mod?: import("../game/modSettings").ModSettings }
+export interface NewGameSpec { mode: GameMode; start?: string; real?: RealPart[]; realId?: string; realName?: string; rightHand?: boolean; mod?: import("../game/modSettings").ModSettings }
+
+/** One real network: its save's bytes, and its names in the player's language where it has any. */
+export interface RealPart { id: string; save: ArrayBuffer; names?: RealNames }
 
 export function newGameHeader(spec?: NewGameSpec) {
   return {

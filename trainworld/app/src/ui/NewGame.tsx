@@ -230,7 +230,10 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
       if (real.country) spec.realName = names[0].name;
       draft.busy.value = true;
       try {
-        [spec.real, spec.names] = await Promise.all([realNetwork(real.id), realNames(real.id, language.peek())]);
+        spec.real = await Promise.all([real.id].map(async (id) => {
+          const [save, names] = await Promise.all([realNetwork(id), realNames(id, language.peek())]);
+          return { id, save, names };
+        }));
         if (!root.current) return;
       } catch {
         draft.busy.value = false;

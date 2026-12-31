@@ -581,6 +581,8 @@ mod stopchip;
 mod slot_price;
 mod stop_places;
 mod platpic;
+mod join;
+pub use join::NetworkJoin;
 mod joins;
 mod service;
 mod upgrades;

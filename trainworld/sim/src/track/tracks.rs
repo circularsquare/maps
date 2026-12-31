@@ -11,6 +11,7 @@
 //! and a node holds its connections as pairs of those ids (`conns.rs`), so a junction says which track meets which.
 
 use super::compile::{default_way, WAY_AB, WAY_BA};
+use super::net::Offsets;
 
 /// The most tracks a piece holds: a line path entry names its track by a key of 4 bits (`net::entry`). The game sets
 /// no limit of its own (T-4085, her 11-23 call); Add a track reaching this one says only that it cannot fit.
@@ -164,6 +165,19 @@ impl Tracks {
         assert!(nodes.len() <= MAX_BLUEPRINT_NODES);
         nodes.sort_by_key(|b| b.s);
         self.3 = nodes;
+    }
+
+    /// Every stored id moved along (`Network::append`).
+    #[deny(unused_variables)]
+    pub(super) fn shift_ids(&mut self, by: &Offsets) {
+        let Tracks(recs, _, _, blueprint, _) = self;
+        for TrackRec { key: _, way: _, partner: _, join: _, end, planned: _, held: _, set: _, off: _ } in recs {
+            end.iter_mut().for_each(|e| by.end(e));
+        }
+        for BlueprintNode { s: _, node, ends } in blueprint {
+            by.node(node);
+            ends.iter_mut().flat_map(|(_, ids)| ids).for_each(|e| by.end(e));
+        }
     }
 
     fn nodes_for(&self, keep: impl Fn(u8) -> bool) -> Vec<BlueprintNode> {

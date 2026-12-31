@@ -431,8 +431,62 @@ fn t8490_continue_widened_double() {
     }
 }
 
+// The drawn-on piece is nearer to its source than the network whose side the source left.
+fn t8473_drawn_on_in_turned_network() {
+    for right in [true, false] {
+        let mut a = TrackApi::new(-73.985, 40.758, !right);
+        a.set_cash(1e9);
+        stretch(&mut a, 3000.0, 6000.0, 1);
+        stretch(&mut a, 3000.0, 0.0, 2);
+        stretch(&mut a, 6000.0, 9000.0, 2);
+        reopen(&mut a, true);
+        let [home, d] = [1500.0, 7500.0].map(|x| piece_near(&a, x, 0.0));
+        let (theirs, ours) = if right { ([1, 2], [2, 1]) } else { ([2, 1], [1, 2]) };
+        assert_eq!([a.w.net.slot_ways(home), a.w.net.slot_ways(d)], [theirs; 2]);
+        assert_eq!(a.set_tracks_way(&[d; 2], &[0, 1], &ours), 0, "{}", a.issues());
+        assert_eq!(a.w.net.slot_ways(home), theirs);
+        let e = stretch(&mut a, 9000.0, 12000.0, 2);
+        for piece in [d, e] {
+            assert_eq!(a.w.net.slot_ways(piece), ours);
+            assert!(a.w.net.edge_recs[piece as usize].recs().iter().all(|r| r.set), "right {right}, piece {piece}");
+        }
+        assert_eq!(a.set_tracks_way(&[d; 2], &[0, 1], &[0, 0]), 0, "{}", a.issues());
+        for piece in [d, e] {
+            assert_eq!(a.w.net.slot_ways(piece), theirs);
+            assert!(a.w.net.edge_recs[piece as usize].recs().iter().all(|r| !r.set), "right {right}, piece {piece}");
+        }
+    }
+}
+
+// Both doubles keep the side they had, though one Add a track covers them.
+fn t8473_added_over_both_sides() {
+    for right in [true, false] {
+        for (clicked, side) in [(0, 1), (0, -1), (1, 1), (1, -1)] {
+            let mut a = TrackApi::new(-73.985, 40.758, !right);
+            a.set_cash(1e9);
+            a.set_quad_by_direction(false);
+            stretch(&mut a, 0.0, 3000.0, 2);
+            reopen(&mut a, true);
+            assert_eq!(a.add_route(&ends(free(6000.0, 0.0), free(9000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let [start, joint] = [3000.0, 6000.0].map(|x| at_node(&a, node_near(&a, x, 0.0)));
+            assert_eq!(a.add_route(&ends(start, joint), &[], 2, false), 0, "{}", a.issues());
+            let pieces = [1500.0, 7500.0].map(|x| piece_near(&a, x, 0.0));
+            assert_ne!(a.w.net.slot_ways(pieces[0]), a.w.net.slot_ways(pieces[1]));
+            assert_eq!(a.add_track(&[pieces[clicked]], side), 0, "{}", a.issues());
+            for (e, keeps) in pieces.into_iter().zip([!right, right]) {
+                let tracks = &a.w.net.edge_recs[e as usize];
+                assert_eq!(tracks.n(), 3, "right {right}, clicked {clicked}, side {side}");
+                assert!(tracks.recs().iter().all(|r| !r.set), "right {right}, clicked {clicked}, side {side}, piece {e}");
+                assert_eq!(a.w.net.side_near(e), keeps);
+            }
+        }
+    }
+}
+
 #[test]
 fn t3297_flip_keeps_a_flyover_grade_separated() {
+    t8473_drawn_on_in_turned_network();
+    t8473_added_over_both_sides();
     t8490_continue_widened_double();
     t8473_added_way_from_free_track();
     t8473_delete_in_turned_network();

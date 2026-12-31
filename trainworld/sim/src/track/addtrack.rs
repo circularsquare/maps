@@ -728,8 +728,8 @@ impl TrackWorld {
         let run = parts.iter().map(|&(e, rev)| station_addition(|t| news(t, rev), net, e, &[]));
         let more = net.add_tracks_on(run, Laying::Station(n), !free, !free).and_then(|mut built| {
             if let Some(near) = loose_near {
-                for (_, d, _, _) in &mut built {
-                    d.tracks.mark_turned(net.right_hand, near);
+                for (e, d, _, _) in &mut built {
+                    net.mark_widened(*e, &mut d.tracks, near);
                 }
             }
             let (mut ops, laid) = net.meet_across(n, &parts, built, loose_near.is_some(), free)?;

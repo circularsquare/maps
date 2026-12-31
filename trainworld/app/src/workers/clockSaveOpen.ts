@@ -14,7 +14,7 @@ import { SHADES } from "../game/shadeTable";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
-import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, earnedOf, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, newGameHeader, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, earnedOf, decodeSave, encodeSave, savedBorders, encodeSaveParts, isOldTrackModel, newGameId, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, newGameHeader, WHOLE_PANEL, type NewGameSpec, type RealNames, type RealPart, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
@@ -29,6 +29,7 @@ import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayS
 import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
 import { afterRebuild, isPanic, kept, savedLines, MODEL_RESTORED, openFailReason, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { ranInV04 } from "./ranInV04";
+import { checkOpens, openReal, type ReadSave } from "./realJoin";
 import { copyOf, cs, dayPinned, dayShift, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { runningRelease } from "../game/release";
@@ -305,16 +306,18 @@ async function drawSummary(): Promise<SlotSummary> {
  * track is not in the world frame is converted once, through longitude and latitude, and loaded in
  * it (T-308); the return value says so, and the caller then writes the slot again in the new
  * format. Money, fares and the ledger load as saved, but for anything settled after the clock
- * (`unsettleAfter`). With `fresh`, the save is a real network a new game starts from (T-731): only
- * its network and fleet are kept, the rest is a new game's (fares too, T-1906). */
-export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
+ * (`unsettleAfter`). With `fresh`, the save is the real networks a new game starts from (T-731): only
+ * their network and fleet are kept, the rest is a new game's (fares too, T-1906). */
+export async function loadGame(save: Uint8Array | RealPart[], from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
   panicState.lastEdit = "";
   newClipBox(); // T-1447: pastes into the game before, never saved, stay waiting for it
   cs.midLoad = true;
   forgetBoarding();
   const inactive = inactiveCities();
   try {
-    return await openSave(bytes, from, fresh);
+    if (save instanceof Uint8Array) return await openSave(save, from, fresh);
+    const real = await openReal(save);
+    return await openSave(real.save, from, fresh, real.names);
   } catch (err) {
     putInactive(inactive);
     // A refused file leaves the previous game running without a restart.
@@ -353,21 +356,17 @@ function busiestAnchorCell(st: Float64Array): [number, number] | null {
   return best ? [best.lng, best.lat] : null;
 }
 
-async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
+async function openSave(save: Uint8Array | ReadSave, from: "autosave" | "file" | "new", fresh?: NewGameSpec, names?: RealNames): Promise<boolean> {
   todayState.todayGen++;
   todayState.todayLast = null;
   cs.rowsSent = ""; // a load's service starts with no line calendars (`TrackApi.set_line_rows`)
   send({ kind: "loadStep", step: "decoding the save" }); // i18n-ignore (T-4072)
-  const decoded = await decodeSave(bytes);
+  const decoded = save instanceof Uint8Array ? await decodeSave(save) : save;
   const { track } = decoded;
   const h: SaveHeader = currentZones(fresh
     ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, bought: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, inactive: undefined, legacyAsked: undefined, typesAsked: true as const, busesOpposite: undefined, ...newGameHeader(fresh) }
     : decoded.header);
-  if (!isThisWorld(h)) throw new Error("This save is for another world.");
-  if (isRetiredTrackFormat(track)) throw new Error("This save is from an older version of the game and no longer opens.");
-  // T-4014: a newer build's blocks or flag bits (`decodeSave` has refused its level, header and magic already); before
-  // any conversion or write, which would keep only what this build read
-  if (TrackApi.save_unread(track) > 0) throw new Error(SAVE_NEWER);
+  checkOpens(decoded);
   // T-3953: a network in the model from before the track rework loads converted, so its slot is written again as TWT7
   let net = track, converted = isOldTrackModel(track) && !fresh;
   if (!isMercTrack(track)) {
@@ -395,7 +394,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     await sendNetKey(net, h, false);
   }
   // The network bytes determine which repairs apply, even when a new game resets the clock and finances.
-  await openNetwork(net, decoded.header.level ?? 0, fresh?.names);
+  await openNetwork(net, decoded.header.level ?? 0, names);
   const a = cs.api!;
   a.set_fleets(Uint32Array.from(FLEET_FIELDS, key => h[key] ?? 0));
   cs.fares = fresh ? startFares(fresh) : loadFares(h.fares);
@@ -473,10 +472,10 @@ export function setNewGame(spec?: NewGameSpec) {
   goneLineFares.clear();
 }
 
-/** A new game: empty, or from `spec.real`'s network (T-731). */
+/** A new game: empty, or from `spec.real`'s networks (T-731). */
 export async function newGame(spec?: NewGameSpec) {
   if (spec?.real) {
-    await loadGame(new Uint8Array(spec.real), "new", spec);
+    await loadGame(spec.real, "new", spec);
     return;
   }
   panicState.lastEdit = "";

@@ -34,7 +34,7 @@ fn t6392_a_saved_stop_in_neither_run_loads_in_run_1() {
 }
 
 /// A small network with a station, an edge and a line, in the world frame.
-fn sample() -> Vec<u8> {
+pub(crate) fn sample() -> Vec<u8> {
     let mut net = Network::new(-73.985, 40.758, true);
     for x in [0.0f64, 1000.0] {
         let n = net.alloc_node();

@@ -1276,6 +1276,16 @@ each running line must still have the train type in the table. Existing games ke
   and saved with their settled rates, so a start loads them without settling again
   (a converted save loses its rates and settles in full).
 
+##### Several real networks as one
+
+A new game can open several real networks as one (`realJoin.ts`, `NetworkJoin`). Each keeps what its own file has, with an
+offset on every id (`Network::append`): nothing is matched, merged, moved or renamed, and no track is drawn between them.
+The first network gives the game its origin and running side; the others' tracks keep their directions. Fleets are added
+up. A file below today's save level is opened and saved again on its own first, which adds its load time to the start. The
+joined network then loads like any save. One network alone opens as the file downloaded.
+`realsave --join <save> <save> ...` compares each line of the joined networks with its network loaded alone, and `--each`
+checks that every id each save stores moves.
+
 #### Backups and versions
 
 - **Backups**: in the same store, the slot's record without its picture, in four
