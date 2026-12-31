@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 23:29 (orchestrator, to t8487):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8487-T-8487-code-written-20261230232625409733-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-30 23:30 (orchestrator, answering t8487's question 1):** Neither in your tree: leave the changelog file alone and put the new c301 wording in your report under Changelog. The landing rewords c301 on master, as it did for c213. Go on with the rest. Question: "Changelog c301 for T-8476 is unpublished on master but absent from this worktree (ends at c300). I propose you reword c301 on master to trains can turn around at a station or just past a crossover even when another station serves the other two tracks, keeping one item per plan. Alternative I add a local item with --note supersedes c301 for merging later. Which?"
+
 Checked 12-30 (`T-8487-check.md`: pass, its three fixes are in).
 
 **From T-8476's builder (12-30):** `t5249_remove_platform_with_stopping_lines` part 5 now has a station N past M whose platforms start 310 m from J, more than the 240 m a train needs to turn, so A-B may get a route there once this task lands. That route is right (a train turning just past the switch): change the test's setup then, not the rule. J-M at 110 m doesn't help: A-M-B can't run with it.
