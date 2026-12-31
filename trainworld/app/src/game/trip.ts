@@ -54,7 +54,7 @@ export interface TripLeg {
   changePerceived: number;
   /** the part of `waitMin` (and of `waitPerceived`) spent waiting for a train with room (T-188) */
   fullWaitMin: number;
-  /** T-3888: a train's way in (the route's first ride) and out (its last), perceived minutes */
+  /** Perceived minutes for the route's first boarding and final disembarking. */
   endsPerceived: number;
   /** T-3784: a ride whose change onto it is inside a fare zone run, so pays no transfer fare */
   freeChange?: boolean;

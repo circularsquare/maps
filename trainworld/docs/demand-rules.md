@@ -240,7 +240,7 @@ For the calculations see [demand-runtime.md](demand-runtime.md#gravity-between-z
 | M114 | Riders never change directly back toward the previous stop, onto the same line toward its next stop or onto another train sharing the last hop's service. | Anita T-575, T-4064 | `kernel/search.rs` `Bar` | `kernel/tests.rs` `lines_on_one_track_and_stops_are_evenly_spaced` |
 | M115 | At a repeated stop riders can change onto the same line toward other stops. | Anita T-1268 | `kernel/search.rs` `Bar` | `kernel/tests.rs` `a_lollipop_line_changes_onto_itself_at_its_junction` |
 | M116 | After walking to another stop of the same line, riders can reboard only away from the part already ridden. | Anita T-3295 | `kernel/search.rs` `walk_ban` | `kernel/tests.rs` `a_walk_off_a_line_never_rides_it_back`, `a_line_bent_back_near_itself_is_changed_onto_across_the_bend` |
-| M117 | First boarding and final disembarking each cost 2 minutes on trains and trams at all levels except street tram stops, and zero on other modes. | Anita T-4041 | `network.rs` `pays_ends` | `kernel/tests.rs` `a_train_trip_pays_its_way_in_and_out` |
+| M117 | First boarding and final disembarking each cost 2 minutes on trains and trams at all levels except street tram stops, 1 minute on cable cars, and zero on other modes. | Anita T-4041, T-8499 | `kernel.rs` `ends_min` | `kernel/tests.rs` `a_train_trip_pays_its_way_in_and_out`, `a_cabin_every_twelve_seconds` |
 
 #### Service and waits
 

@@ -54,7 +54,7 @@ fn platform_apart(mut net: Network, l: usize, i: usize) -> Network {
 
 fn common_test_params() -> Params {
     // (without a train's way in and out, which `a_train_trip_pays_its_way_in_and_out` tests)
-    Params { xfer_walk_m: 0.0, train_in_min: 0.0, train_out_min: 0.0, ..Params::default() }
+    Params { xfer_walk_m: 0.0, train_in_min: 0.0, train_out_min: 0.0, cable_in_min: 0.0, cable_out_min: 0.0, ..Params::default() }
 }
 
 /// T-4041: two departures every `h` minutes, `d` and `d + x` from boarding (x < h): the expected
@@ -189,10 +189,7 @@ fn riders_take_the_line_that_gets_them_there_first() {
     assert!((r[0].0 - sh[1]).abs() < 1e-5, "{}", r[0].0);
 }
 
-/// T-3888, T-3910: a trip pays `train_in_min` where its first boarding is a train or tram (at any
-/// level, but not at a tram stop on the street, T-4041) and `train_out_min` where its last ride leaves one, never at a
-/// change; a bus and a ferry pay neither; the real minutes of the walking rule are untouched;
-/// the trip explorer's legs carry them and still add up.
+/// M117: unequal costs expose a swap between first boarding and final disembarking.
 #[test]
 fn a_train_trip_pays_its_way_in_and_out() {
     let plain = common_test_params();
@@ -211,6 +208,25 @@ fn a_train_trip_pays_its_way_in_and_out() {
     assert_eq!((legs[0].ends, legs[legs.len() - 1].ends), (2.0, 3.0));
     let total: f32 = legs.iter().map(|l| l.perc + l.wait_perc + l.change + l.ends).sum();
     assert!((total - at(&sk, 0, 2)).abs() < 1e-4, "the legs add up to the strategy: {total}");
+    let cable = Params { cable_in_min: 1.0, cable_out_min: 1.0, ..p.clone() };
+    let trains = build_graph(&net, &cable);
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    assert_eq!(bits(&trains.rn_in), bits(&g.rn_in));
+    assert_eq!(bits(&trains.rn_out), bits(&g.rn_out));
+    assert_eq!(bits(&skims(&trains, &cable).table_r()), bits(&sk.table_r()));
+
+    net.line_kind = vec![LineKind::Cable, LineKind::Train];
+    let cable = Params { cable_out_min: 1.5, ..cable };
+    let free = skims(&build_graph(&net, &plain), &plain);
+    let mixed = build_graph(&net, &cable);
+    let paid = skims(&mixed, &cable);
+    assert_eq!(paid.table_walk(), free.table_walk());
+    for (a, b, extra) in [(0, 1, 2.5), (0, 2, 1.0 + 3.0), (2, 0, 2.0 + 1.5)] {
+        assert!((paid.cost(a, b) - free.cost(a, b) - extra).abs() < 1e-4, "{a} to {b}");
+        let legs = &super::super::trip::routes(&mixed, &paid, &cable, a, b, 0.005)[0].1;
+        let total: f32 = legs.iter().map(|l| l.perc + l.wait_perc + l.change + l.ends).sum();
+        assert!((total - paid.cost(a, b)).abs() < 1e-4, "{a} to {b}");
+    }
     // B a bus: the trip onto it from A pays the way in only, B alone neither
     net.line_kind = vec![LineKind::Train, LineKind::Bus];
     net.line_crush[1] = crate::demand::network::BUS_CARS * super::super::api::CRUSH_PER_CAR;
@@ -273,7 +289,8 @@ fn a_short_bus_between_two_train_stations_is_a_bus() {
 #[test]
 fn a_cabin_every_twelve_seconds() {
     let plain = common_test_params();
-    let p = Params { train_in_min: 2.0, train_out_min: 2.0, ..plain.clone() };
+    let defaults = Params::default();
+    let p = Params { train_in_min: 2.0, train_out_min: 2.0, cable_in_min: defaults.cable_in_min, cable_out_min: defaults.cable_out_min, ..plain.clone() };
     let mut net = common_test_net(&[&[0, 1]], &[300.0], &[7.0]);
     net.line_kind = vec![LineKind::Cable];
     net.line_crush[0] = 10.0;
@@ -283,7 +300,8 @@ fn a_cabin_every_twelve_seconds() {
     assert!(LineSlots::new(&net).has_train(0));
     let g = build_graph(&net, &p);
     let sk = skims(&g, &p);
-    assert_eq!(sk.cost(0, 1), skims(&build_graph(&net, &plain), &plain).cost(0, 1));
+    let free = skims(&build_graph(&net, &plain), &plain).cost(0, 1);
+    assert_eq!(sk.cost(0, 1), free + 2.0);
     let leg = super::super::trip::routes(&g, &sk, &p, 0, 1, 0.005)[0].1[0];
     assert!((leg.wait_min - 0.1).abs() < 1e-5);
     assert_eq!((leg.min, leg.perc), (7.0, 7.0));
@@ -307,7 +325,7 @@ fn a_cabin_every_twelve_seconds() {
     assert!(stats.left > 0.0 && wait[0].is_finite() && wait[0] > 0.0);
     net.line_kind[0] = LineKind::Train;
     let train = skims(&build_graph(&net, &p), &p);
-    assert!((train.cost(0, 1) - sk.cost(0, 1) - 4.0).abs() < 1e-4);
+    assert!((train.cost(0, 1) - free - 4.0).abs() < 1e-4);
 }
 
 /// T-5901: a bus every minute has the room of 60 buses an hour, not of the 15 its wait floor

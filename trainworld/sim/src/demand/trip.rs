@@ -303,8 +303,7 @@ pub(crate) struct Leg {
     pub base_mul: f32,
     /// T-3784: a ride whose change onto it is inside a fare zone run, so pays no transfer fare
     pub free: bool,
-    /// T-3888: a train's way in (on the route's first ride) and out (on its last), perceived
-    /// minutes (`Graph::rn_in`, `rn_out`)
+    /// Perceived minutes for the route's first boarding and final disembarking (`Graph::rn_in`, `rn_out`).
     pub ends: f32,
 }
 

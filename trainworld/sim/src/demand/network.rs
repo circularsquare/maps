@@ -255,23 +255,17 @@ impl Network {
         self.back_stops.get(k).copied().unwrap_or(self.line_stops[k])
     }
     #[inline]
-    pub fn bus_line(&self, l: usize) -> bool {
-        self.line_kind.get(l) == Some(&LineKind::Bus)
+    pub fn kind(&self, l: usize) -> LineKind {
+        self.line_kind.get(l).copied().unwrap_or(LineKind::Train)
     }
     #[inline]
-    pub fn stairs_line(&self, l: usize) -> bool {
-        matches!(self.line_kind.get(l), None | Some(LineKind::Train | LineKind::Tram))
+    pub fn bus_line(&self, l: usize) -> bool {
+        self.kind(l) == LineKind::Bus
     }
     /// T-4041: whether stop `k` (an index into `line_stops`) is a tram stop on the street (`stop_street`).
     #[inline]
     pub fn street_stop(&self, k: usize) -> bool {
         self.stop_street.get(k).copied().unwrap_or(false)
-    }
-    /// T-3910, T-4041: whether a train or tram trip pays its boarding cost at stop `k`: every stop
-    /// but a tram stop on the street (Anita 11-22: "we can also drop 2+2 boarding cost for street stops").
-    #[inline]
-    pub fn pays_ends(&self, k: usize) -> bool {
-        !self.street_stop(k)
     }
 }
 

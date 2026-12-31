@@ -25,9 +25,8 @@ pub struct Graph {
     /// train due within their tolerance (T-842, `Network::span`): -ln(phi) / `Params::beta`, the
     /// logit's own form for an option open to that share. 0 with service all period.
     pub rn_span: Shared<f32>,
-    /// T-3888: perceived minutes a trip pays where its first boarding is at route node r
-    /// (`Params::train_in_min` on a train or tram but at a tram stop on the street, T-4041, else 0), and where its last ride leaves at r (`train_out_min`); both empty where nothing pays. In the station pair's cost after the
-    /// search (`trip_ends`), so route choice between lines does not see them.
+    /// First boarding and final disembarking in perceived minutes per route node, both empty
+    /// when free. Applied after search (`trip_ends`) so they don't affect the choice between lines.
     pub rn_in: Shared<f32>,
     pub rn_out: Shared<f32>,
     /// Each route node's platform less its station's position, metres (`Network::stop_x`): a change
@@ -247,7 +246,7 @@ pub const EVEN_RIDE_MIN: f32 = (crate::shared::SAME_RIDE_S / 60.0) as f32;
 #[allow(clippy::too_many_arguments)]
 fn even_classes(net: &Network, s: usize, rn_station: &[u32], rn_line: &[u32], rn_next: &[u32], rn_ride: &[f32], rn_dx: &[f32], rn_dy: &[f32], rn_on: &[bool], rn_tph: &[f32]) -> Vec<u32> {
     let nr = rn_line.len();
-    let track: Vec<bool> = (0..net.n_lines()).map(|l| net.stairs_line(l)).collect();
+    let track: Vec<bool> = (0..net.n_lines()).map(|l| matches!(net.kind(l), LineKind::Train | LineKind::Tram)).collect();
     // (station, next station, platform here, platform there, ride, route node)
     let mut by: Vec<([u32; 6], u32, u32)> = vec![];
     for r in 0..nr {
@@ -484,15 +483,16 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
         if (0..nr).any(|r| rn_even[r] != NONE && at(r) > 1.0) { (0..nr).map(at).collect() } else { vec![] }
     };
     let rn_span: Vec<f32> = (0..nr).map(|r| { let f = phi(r); if f > 0.0 && f < 1.0 { -f.ln() / p.beta } else { 0.0 } }).collect();
-    // T-3888, T-3910: the boarding cost at a train's or tram's stop (`pays_ends`); only where any stop pays
-    let stairs: Vec<bool> = (0..net.n_lines()).map(|l| net.stairs_line(l)).collect();
-    let pays: Vec<bool> = (0..nr).map(|r| stairs[rn_line[r] as usize] && net.pays_ends(rn_stop[r] as usize)).collect();
-    let (rn_in, rn_out) = if (p.train_in_min > 0.0 || p.train_out_min > 0.0) && pays.iter().any(|&t| t) {
-        let by = |m: f32| pays.iter().map(|&t| if t { m } else { 0.0 }).collect::<Vec<f32>>();
-        (by(p.train_in_min), by(p.train_out_min))
-    } else {
-        (vec![], vec![])
-    };
+    let (mut rn_in, mut rn_out) = (Vec::new(), Vec::new());
+    for r in 0..nr {
+        let ends = if net.street_stop(rn_stop[r] as usize) { (0.0, 0.0) } else { p.ends_min(net.kind(rn_line[r] as usize)) };
+        if ends != (0.0, 0.0) {
+            if rn_in.is_empty() {
+                (rn_in, rn_out) = (vec![0.0; nr], vec![0.0; nr]);
+            }
+            (rn_in[r], rn_out[r]) = ends;
+        }
+    }
     let (rn_island, st_island) = if net.rn_island.len() == nr && net.rn_island.iter().any(|&v| v != 0) {
         let mut st_isl = vec![false; s];
         for (r, &isl) in net.rn_island.iter().enumerate() {
