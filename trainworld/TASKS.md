@@ -47,12 +47,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8514 [P2] {L:code-health} Raw boxes, dropdowns and ticks look like the game's own
-  - Context: notes/code-health-2026-12-30-structure.md item 1, from her words 12-30 23:20. The default style in style.css gives the house border, background and tick; rules that repeat it go. Three dropdowns change: Schedule's station, Advanced fares' country or city, the fare zone bar's area.
-  - Goal: No control a player sees has the browser's own look; pictures to her
-- T-8517 [P3] {L:code-health} List the places that decide where trains stop
-  - Context: notes/code-health-2026-12-30-structure.md: 14 of the last 429 tasks were bugs of this kind, each fixed in its own place. A note only, reading; code changes only where two should agree.
-  - Goal: One table of the places, their rules, and which two disagree
 - T-8526 [P1] {L:releases} {waits:0.6 being close to release} Check the phone version and show Anita screenshots before 0.6
   - Context: Hers, 12-30: check that the controls on a phone are reasonable, closer to the 0.6 release, and she wants to see screenshots of what the phone version is like. She asked to be reminded.
   - Goal: Every main panel and building act checked at phone size, the screenshots seen by her, faults fixed before 0.6 is published
@@ -89,12 +83,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8510 [P2] {L:small-fixes} Stop time steppers, timetable clicks, isochrone map and stacked buttons
-  - Context: Hers, 12-30 23:20, with pictures: stop time boxes look like no other input, their heading is unclear, Click chart to place ignores the timetable, crowding opens on the current hours, Travel time to here becomes isochrone map, pencil and clock stack under search.
-  - Goal: Each of her six points is as she asked on 8800
 - T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo
   - Context: Hers, 12-30, two pictures: while the game loads, only the trains world! logo shows. Below it goes is loading... as plain text, the size of the loading card's heading, no card.
   - Goal: The first screen reads trains world! is loading... in every language, day and night
+- T-8527 [P2] {L:small-fixes} Station panel lists lines only where their trains stop
+  - Context: notes/T-8517.md pair 1. An exact line on double track with its crossover past the last station: Edit stops lights one platform, the station panel also lists the line at the platform across, and transfer walking times there can be wrong. May be T-8168.
+  - Goal: One function says where a run first stands; the panel, transfers and stored stops use it
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -230,16 +224,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8520 [P2] {L:map-look} Single high speed track turns solid half a zoom earlier
-  - Context: Hers, 12-30, two pictures: where a high speed double splits into two singles, each single still has a white middle, so it looks like two doubles. Far out she likes the white.
-  - Goal: Zooming in, a single high speed track turns solid half a zoom level further out than today
 - T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots
   - Context: Hers, 12-30, two pictures. Rubber-tired: a black line down the middle, about 1/8 of the line's width. Monorail: white dots about a third of its width, evenly spaced and semi far apart, like the pillars on single tracks. Same shader as T-8520, so after it.
   - Goal: On the map you can tell a rubber-tired metro and a monorail from other lines, with dots evenly spaced at every zoom
-- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
+- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them (taking, 2026-12-31, agent t8511)
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
-- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color (taking, 2026-12-31, agent t8513)
+- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color
   - Context: Hers, 12-30 23:40, two pictures: 10% and 20% look like the water, the water has two colors (region fills cover it at 65%), the button's icon is unreadable, it touches the shop button and has another size. She wants the name Region achievements.
   - Goal: Every step is easy to tell from water and land, water has one color, the two buttons match
 
@@ -321,7 +312,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks
+- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks (taking, 2026-12-31, agent t8405)
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 
@@ -404,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8492 [P2] {L:track-rework} {waits:T-8476 on master (stack125)} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
-- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-30, agent t8493)
+- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-31, agent t8493)
   - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
   - Goal: Selected track can be rebuilt as every kind of track the game has enabled
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
@@ -584,8 +575,8 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7568, closed 12-24 as read in code only, needing an edit within the second a copy is worked out. A line copied onto full track can keep a lowered headway.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
   - Other: notes/T-7568-plan.md
-- T-8278 [P4] {L:passing-tracks} Platform picks count lines on their way back
-  - Context: Was T-7420, closed 12-27 as unreported with another platform pickable. Picks count only lines on their way out, so a new line may take a platform a returning train uses.
+- T-8278 [P3] {L:passing-tracks} Platform picks count lines on their way back
+  - Context: Was T-7420, closed 12-27 as unreported with another platform pickable. Picks count only lines on their way out, so a new line may take a platform a returning train uses while the other is empty. rail_lines_by_station (T-7193) already reads both ways (notes/T-8517.md, pair 2).
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md; if small: rail_lines_at also reads Network::back_over
 - T-8288 [P4] {L:passing-tracks} New York's A uses the passing track at Fulton St
