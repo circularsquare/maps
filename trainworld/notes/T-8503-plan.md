@@ -1,5 +1,7 @@
 # T-8503: Shanghai Line 4 goes round its loop once too often
 
+**Call made mid-build, 12-30 22:41 (orchestrator, to t8503):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8503-T-8503-code-written-20261230223902183860-neon.md). Finish the tests, notes and changelog.
+
 Diagnosis and plan, 2026-12-30, second version after `T-8503-check.md`. [R] read in the code, [run] tried, [guess] neither. No code changed. Scripts and outputs: `artifacts/trainworld/scratch/t8503/`.
 
 **Why the pick before laying stays** (the check asked for one pick, after laying): crossovers are laid for the platform the end is on. Picked only afterwards, an end can leave the crossover just laid for it, and `lay_used` takes that one off only where the others serve the first platform too (section 4, "Not chosen"). So the pick stays first, but only where the trip it counts from is close to the least the track allows. Both faults the check found are real and mended here.
