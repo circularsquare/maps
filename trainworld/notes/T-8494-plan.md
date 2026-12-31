@@ -107,38 +107,25 @@ Wiki: `levels-and-tunnels.md` (price of a mixed bundle), `train-speed.md` (the c
 
 ## 8. Production files
 
-Landing 2 (landing 1 is on master since 12-31, 3a75b0a2f):
+Landing 3 (landings 1 and 2 are on master: 3a75b0a2f, 8cc1c1d8d); the other readers it may touch are named in section 5:
 
-- `trainworld/sim/src/track/tracks.rs#*`
-- `trainworld/sim/src/track/derived.rs#*`
-- `trainworld/sim/src/track/addtrack.rs#*`
-- `trainworld/sim/src/track/compile.rs#*`
-- `trainworld/sim/src/track/cost.rs#*`
-- `trainworld/sim/src/track/stubturn.rs#*`
-- `trainworld/sim/src/track/service/build.rs#*`
-- `trainworld/sim/src/track/net/edit.rs#*`
-- `trainworld/sim/src/track/net/corridor.rs#*`
-- `trainworld/sim/src/track/net/costs.rs#*`
-- `trainworld/sim/src/track/net/derive.rs#*`
-- `trainworld/sim/src/track/net/paths.rs#*`
-- `trainworld/sim/src/track/net/spread.rs#*`
-- `trainworld/sim/src/track/save.rs#*`
-- `trainworld/sim/src/track/save/blocks/late.rs#*`
-- `trainworld/sim/src/track/world/impact.rs#*`
-- `trainworld/sim/src/track/wasm/crossovers.rs#*`
-- `trainworld/sim/src/track/wasm/manual_crossover.rs#*`
-- `trainworld/sim/src/track/wasm/move_plan.rs#*`
-- `trainworld/sim/src/track/wasm/polylines.rs#*`
-- `trainworld/sim/src/track/wasm/kept.rs#*`
-- `trainworld/sim/src/track/wasm/links.rs#set_edges_kind`
-- `trainworld/sim/src/track/wasm/rebuild.rs#*`
-- `trainworld/sim/src/track/wasm/money.rs#*`
-- `trainworld/sim/src/track/wasm/snapshot.rs#*`
-- `trainworld/sim/src/track/wasm/draw.rs#*`
-- `trainworld/sim/save-levels/T-8494.level` (new)
-
-### Files of landing 3
-- Landing 3: `trainworld/app/src/map/networkEdges.ts`, `networkLines.ts`, `game/rebuild.ts`, `game/blueprintPick.ts#kindPicked`, `game/regionRules.ts#edgeUpkeepAt`, `ui/Blueprint.tsx`, `ui/TrackPicture.tsx`, `ui/inspector/TrackInspector.tsx`, `ui/inspector/PieceLimit.tsx`, `workers/clockSnapshot.ts`, `workers/clockEdits.ts#hsrShare`, `workers/stateRows.ts`, `workers/stateRowsParts.ts`, `workers/protocolState.ts`, and the readers named in section 5
+- `trainworld/app/src/map/networkEdges.ts`
+- `trainworld/app/src/map/networkLines.ts`
+- `trainworld/app/src/map/visibility.ts`
+- `trainworld/app/src/map/lineVisibility.ts`
+- `trainworld/app/src/game/rebuild.ts`
+- `trainworld/app/src/game/blueprintPick.ts#kindPicked`
+- `trainworld/app/src/game/regionRules.ts#edgeUpkeepAt`
+- `trainworld/app/src/game/trackPrice.ts`
+- `trainworld/app/src/ui/Blueprint.tsx`
+- `trainworld/app/src/ui/TrackPicture.tsx`
+- `trainworld/app/src/ui/inspector/TrackInspector.tsx`
+- `trainworld/app/src/ui/inspector/PieceLimit.tsx`
+- `trainworld/app/src/workers/clockSnapshot.ts`
+- `trainworld/app/src/workers/clockEdits.ts#hsrShare`
+- `trainworld/app/src/workers/stateRows.ts`
+- `trainworld/app/src/workers/stateRowsParts.ts`
+- `trainworld/app/src/workers/protocolState.ts`
 
 ## 9. Order
 
