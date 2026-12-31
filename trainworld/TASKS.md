@@ -169,7 +169,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
   - Context: {waits:her talk about it} Anita 12-30: 'if we lower the speed limit of a line it reduces the costs slightly up to a point? we can discuss later'. Facts for the talk: notes/line-speed-cost-2026-12-30.md
   - Goal: Agreed with Anita what a lower speed limit saves, and where it stops saving
-- T-8495 [P2] {L:other-modes} Only offer stops the line's trains can reach
+- T-8495 [P2] {L:other-modes} Only offer stops the line's trains can reach (taking, 2026-12-30, agent t8495)
   - Context: Anita 12-30: while assigning a tram line's stops she could click cable car stops. Once a line has a stop, hide incompatible ones: with a high speed stop, assume high speed; no tram, cable car or ferry stops, but normal train stops stay, as high speed trains can go there.
   - Goal: Once a line has a stop, only stops its kind of train can go to show and can be clicked
 - T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
@@ -300,7 +300,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
-- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
+- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track (taking, 2026-12-30, agent t8410)
   - Context: Jakarta's CB (Taman Mini - Cawang) and Hamburg's A3 (Henstedt-Ulzburg - Alveslohe) are drawn straight for 3.5 and 4.4 km where the track bends. Trimming at realshared.py:627 drops the bends (T-8215.md). Jakarta A and Sydney BMT are mended by T-8215.
   - Goal: No line in Jakarta, Hamburg or Sydney runs straight over 3 km where its mapped track bends, and all three are ready to ship.
 
@@ -423,6 +423,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
+- T-8500 [P2] {L:checks} Six app tests fail on master in today.ts
+  - Context: Found 12-30 by the landing agent, on master without its round: blueprintPick, lineFigures, modes, money, points and clickMap tests all stop with 'Cannot read properties of undefined (reading held)' at today.ts. It looks like an import circle: clock isn't there yet when today.ts first reads it.
+  - Goal: All app tests pass on master again, and the circle that broke them is gone
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
@@ -436,6 +439,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
+- T-8501 [P2] {L:edit-speed} Clicks no longer wait while new riders are loaded
+  - Context: Anita 12-30, her small Macau save: 'quite slow to respond'. A click in the second after trips finish waits up to 1.2 s (33 of 184 edits): the clock worker works out three lines' train loads before it lets go, per kind of day and result. Healthy lines too. notes/diag-slow-stop-clicks-2026-12-30.md
+  - Goal: An edit made right after trips finish waits for at most one line's loads, and the loads come out the same
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
