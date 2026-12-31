@@ -4,7 +4,7 @@ Written 2026-12-30 by a planning agent. Nothing built, no game run. It builds on
 first question Anita has answered: one release, with offline places in it, no rush.
 Marks: **[read]** in code or docs, **[measured]** from files on this PC, **[web]** from the page linked, **[guess]** worked out or remembered.
 Scripts and outputs: `../artifacts/trainworld/scratch/standalone/` (`sizes`, `units`, `layers`, `churn`: a .py and a .txt each).
-12-31: trials D and E are done. Sizes in sections 2, 3 and 6 are now from `place_sizes.py` there; credits are in [T-3853-credits.md](T-3853-credits.md).
+12-31: trials A, D and E are done. A is [T-8512-A.md](T-8512-A.md), marked **[seen]** below. Sizes in sections 2, 3 and 6 are now from `place_sizes.py` there; credits are in [T-3853-credits.md](T-3853-credits.md).
 
 Settled already, not reopened: T-3853, T-3988 (itch.io, $0 or donate, $5 suggested), T-3729 (Steam, free) in [TASKS.md](../TASKS.md); no
 offline cache on the web version (T-3815, [DECISIONS.md](../DECISIONS.md)); after 0.6 ([plan-0.6.md](plan-0.6.md)).
@@ -23,30 +23,43 @@ Trip data is tiny. The street map is nearly all of a download, and we don't have
 ## 2. What the game gets from the internet
 
 World sizes are raw files on disk [measured] unless marked. "Published" means compressed, about 0.46 of raw.
+What happens without each file is from trial A (the published 0.5.2.1 with every outside address blocked) where marked [seen], else [read].
 
-| What | From | World | New York | Japan | Without it today [read] | Offline player gets |
+| What | From | World | New York | Japan | Without it today | Offline player gets |
 |---|---|---|---|---|---|---|
 | Game: code, trip rows, 15 languages, fonts, flags | anita.garden | 64 MB | same | same | nothing starts | in the app |
 | Sounds (6 short files; there is no music) | anita.garden | 0.25 MB | same | same | silence | in the app |
-| City data, 5 files a zone, 4,950 zones | data.anita.garden | 6.58 GB, 3.17 GB published [measured] | 10.8 MB, 4.9 published | 89.7 MB, 38 published | the city can't open | per place |
+| City data, 5 files a zone, 4,950 zones | data.anita.garden | 6.58 GB, 3.17 GB published [measured] | 10.8 MB, 4.9 published | 89.7 MB, 38 published | a new city opens empty and grey; a save opens, its clock runs, no fares come in and it loses money [seen] | per place |
 | Same with the neighbours it needs (section 6) | same | - | 34.8 MB, 13 zones, 14.6 published | 90.9 MB, 44 zones, 39 published | border trips missing | per place |
-| Long-trip tables (market-drives, market-zones, corridors) | same | 12.8 MB | same | same | no trips between cities | in the app |
+| Long-trip tables (market-drives, market-zones; the corridors table is among the game's own files) | same | 12.8 MB with corridors | same | same | no trips between cities | in the app |
 | Zone outlines, coarse sea | same | 17.6 MB | same | same | no outlines; sea counts as land | in the app |
 | Ground for building costs | same | 751 MB | 1.2 MB | 2.9 MB | Construct is refused | per place |
-| Real network starts | same | 4.6 MB | - | - | that start fails | in the app |
-| Real track for snapping | same | 154 MB | US 27.9 MB | 3.2 MB and up | no snapping | with the country, later |
+| Real network starts | same | 4.6 MB | - | - | the menu stays and says it could not be downloaded [seen] | in the app |
+| Real track for snapping | same, and the real railway overlay's files | 154 MB, plus the overlay | US 27.9 MB, plus the overlay's 39 | 3.2 MB and up, plus the overlay's 10.5 | the button stays lit and does nothing [seen] | with the country and its overlay, later |
 | Name index for far searches | same | 371 MB | - | - | finds only near places | online only; each place has its own names |
-| **Street map** (roads, water, names) | OpenFreeMap | 104 GB [[web](https://btrfs.openfreemap.com/areas/planet/20261227_080001_pt/planetiler_out.log)] | 400-600 MB whole [guess] | about 2.8 GB whole [guess] | blank land; no bus routes, ferries or road crossing prices ([T-4275.md](T-4275.md)) | per place, slimmed |
-| Hill shading, line cross sections | AWS Terrain Tiles | not measured | not measured | not measured | flat look | online only at first |
-| Satellite pictures | EOX, GSI, USGS | not measured | not measured | not measured | no pictures | online only |
-| Real railway overlay | data.anita.garden/noritetsu | 1.29 GB | - | about 40 MB | no overlay | online only at first |
-| Accounts, cloud saves, Community, leaderboards, Friends, feedback | market.anita.garden | - | - | - | buttons hidden, game plays | when online |
-| Play counts, crash counts, achievement counts | same | - | - | - | silent | when online |
-| Google sign-in | accounts.google.com | - | - | - | password sign-in still there | see section 8 |
+| **Street map** (roads, water, names) | OpenFreeMap | 104 GB [[web](https://btrfs.openfreemap.com/areas/planet/20261227_080001_pt/planetiler_out.log)] | 400-600 MB whole [guess] | about 2.8 GB whole [guess] | blank land; no new bus or ferry line; road crossings are free, and nothing says so [seen] ([T-4275.md](T-4275.md)) | per place, slimmed |
+| Hill shading, line cross sections | AWS Terrain Tiles | not measured | not measured | not measured | flat look (shading is on by default); the cross section is a flat strip at 0 m [seen] | online only at first |
+| Satellite pictures | EOX, GSI, USGS | not measured | not measured | not measured | a plain background when switched on, nothing said [seen; USGS not tried] | online only |
+| Real railway overlay | data.anita.garden/noritetsu | 1.29 GB | US 39 MB, 61 more for extras | 10.5 MB, 3.5 more for extras | no overlay, though it is on by default; no snapping to real track either [seen] | online only at first |
+| Accounts, cloud saves, Community, leaderboards, Friends | market.anita.garden | - | - | - | buttons hidden, game plays; after one failed check nothing more is asked for [seen] | when online |
+| Sending feedback | same | - | - | - | says the server seems to be down and keeps the message [seen] | when online |
+| Play counts, crash counts, achievement counts | same | - | - | - | never asked for [seen] | when online |
+| Google sign-in | accounts.google.com | - | - | - | hidden with the other account buttons [seen] | see section 8 |
 | New version check | the page itself | - | - | - | says no | itch, Steam or a small check |
+| "Current location" in the new game menu | the browser, which may ask the internet | - | - | - | not tried | when online |
+| Links out (Discord, Ko-fi, Wikidata, About) | their own sites | - | - | - | not tried | when online |
 
 The blank-land row matters most. The same map files price road crossings (`workers/roadFeed.ts`), route buses (`map/busRoads.ts`) and find
-ferry water (`ferry/`) [read]. A plain background would be a different game.
+ferry water (`ferry/`). A plain background would be a different game.
+
+The street map can be missing in two ways, and the game treats them differently [seen]:
+- **Its index doesn't load** (offline from the start): Construct goes ahead with road crossings free. The bus tool says "Too far from a road",
+  which is false. The ferry tool says nothing for 40 s, then that the water did not load. A note blames an ad blocker.
+- **The index loads and map pieces don't** (the edge of a downloaded place; probably also internet lost during a game): Construct is refused
+  with "The roads here did not load. Try again.", the ferry tool answers at once, and no note says the map is missing.
+
+Snapping follows the real lines drawn on the map (`map/realSnap.ts`), so the 154 MB of real track is no use offline without the overlay's files
+and its list of regions (`regions.json`, 1.6 MB).
 
 ## 3. How big a download is
 
@@ -149,9 +162,11 @@ a release and is kept.
 3. **From a game**: each saved game that needs places not on the computer has **Download its places**, with the size.
 4. **At the edge, offline**: land outside is grey, as outside the zones today. Track, stops and stations can't be placed there, and the
    message says the place isn't downloaded. With internet there is no edge.
-5. **Opening a save without its places, offline**: it doesn't open, and says which places to download. Never open it with cities switched
-   off: that would stop lines and change the figures.
-6. **Offline, the online-only things** (satellite, hill shading, real railways, Community) are greyed out.
+5. **Opening a save without its places, offline**: it doesn't open, and says which places to download. Today it opens: the clock runs, lines pay
+   running costs with no fares ($250M gone in six game hours on the typical save), and it autosaves [seen, autosave read]. A save from level 47 or
+   older is also converted without the water data: 536 old stations were counted, 464 with the data [seen], and the next save keeps that for good
+   [read]. Never open it with cities switched off either: that would stop lines and change the figures.
+6. **Offline, the online-only things** (satellite, hill shading, real railways, snapping to real track, Community) are greyed out.
 
 Draft wording: "Places", "Download for offline play", "Download its places ({size})", "{place} isn't downloaded", "Remove download".
 All go to Anita with pictures before the window is built.
@@ -219,13 +234,13 @@ the scratch folder. Sizes are my guesses.
 
 | | What | What it tells us | Size | Alone tomorrow? |
 |---|---|---|---|---|
-| **A** | Run that build in Chrome with every outside address blocked: open the typical save, lay track, a bus, a ferry. Log each request and what breaks | The true list for section 2, and which failures need a message | small | yes, needs nothing |
+| **A** | Run that build in Chrome with every outside address blocked: open the typical save, lay track, a bus, a ferry. Log each request and what breaks | The true list for section 2, and which failures need a message | small | done 12-31: [T-8512-A.md](T-8512-A.md), section 2 |
 | **B** | Throwaway Electron shell around that build, window hidden, city data from disk. Open the typical and big saves; compare load time and memory with Chrome. Close, reopen, is the save there | Whether Electron holds up, and that saves last | small to medium | yes, after a yes to download Electron (159 MB) |
 | **C** | Ask the map tool for sizes without downloading the map (`pmtiles extract --dry-run`, [web](https://docs.protomaps.com/pmtiles/cli)) for Singapore, Toronto, New York, London and Japan. Then cut Singapore for real, drop the layers and measure what is left | **The biggest unknown**: how big a city is | small | yes, after a yes to download the tool and Singapore's map (tens of MB) |
 | **D** | Turn `units.py` into the tool that lists every place's files and total | The sizes the Places window shows, for any later data | small | done 12-31: `place_sizes.py`, section 3 |
 | **E** | One credits and licence file from the libraries, fonts and data list, with the missing ones added | Needed for any download, and the website lacks it too | small | done 12-31: [T-3853-credits.md](T-3853-credits.md) |
 
-Order: C, B, A, then D and E. With C's Singapore map in B's shell and the network off, that is the whole idea working for one city.
+Left: C, then B. With C's Singapore map in B's shell and the network off, that is the whole idea working for one city.
 If the plan changes to Tauri or to whole countries, A, C, D and E still hold; only B is thrown away. A and B claim cores like any game
 run, B checks that it draws on the graphics card, and neither shows a window.
 
@@ -234,4 +249,5 @@ run, B checks that it draws on the graphics card, and neither shows a window.
 1. **Download Electron (159 MB), a small map tool and Singapore's map for tomorrow's trial?** I'd say yes: without it C and B can't start.
 2. **Mac in the first release?** It needs a Mac to build on and Apple's yearly membership. I'd start with Windows and Linux (Steam Deck
    included) and leave Mac players the website.
-3. **Offline without satellite, hill shading and the real railway overlay at first?** They'd still show with internet. I'd say yes.
+3. **Offline without satellite, hill shading and the real railway overlay at first?** That also means no snapping to real track offline. They'd
+   still work with internet. I'd say yes.
