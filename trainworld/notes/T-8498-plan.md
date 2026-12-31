@@ -296,3 +296,8 @@ arrow. Anita's decision of 12-17 (DECISIONS.md, T-6827) is "stop circles follow 
 - docs/track-and-service.md (T-5140, T-6827) loses "plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there", and says where a turned end shows.
 - **Lost, accepted:** picking, in the middle of an exact line, a platform against its track where trains turn partway. No exact line in the 1,520 counted has one (section 2, C: all 12 are normal lines). Stops stored so keep working and can be
   taken off. At a line's end every platform trains can turn at stays pickable, also to move the end there (R67, R93), each on its one circle.
+
+## Settled mid-build (10), 12-31 04:45: Neon's three points on landing 2
+- Point 3 (closing onto a one-way loop drops the end): refuted by a test; the end stays as an automatic stop. The test stays, no code.
+- Point 2 (a two-way loop closed at a turning end loses its closing stop): true, one-line fix, a case in `t7864_a_click_changes_one_stop`.
+- Point 1 (the spur test walks backwards on one-way track): no scene reached it in four tries, so no code and no case; a line in notes/T-8498.md.
