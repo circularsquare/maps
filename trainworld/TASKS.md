@@ -257,10 +257,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
+- T-8568 [P3] {L:help-tutorial} Modes window shows the riders needed to cover running costs
+  - Context: Hers, 12-31: 'might be worth adding a column in modes panel for like breakeven average load. roughly.' Fares and running costs scale alike by country (maglev's cost doesn't), so it hangs on trip length: a 10-car metro 12% at 10 km, 16% at 20; high speed 27% at 200 km.
+  - Goal: The Modes window says roughly how full each mode must run to pay for itself
 - T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter
   - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.
   - Goal: Five steps read as one gradient up to 50%, the last clearly the highest and not near black, with room for darker steps later
-- T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions (taking, 2026-12-31, agent t8558)
+- T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions
   - Context: Hers, 12-31: hovering a region in the achievements map says how many stars it has given in all ('like 8 star'). 'the number of points given by a region scale a bit... maybe for a region with >10m trips it can be double and with >30m trips it can be triple.'
   - Goal: A region's hover shows the stars earned there, and regions over 10M and 30M trips a day give twice and three times as many
 
