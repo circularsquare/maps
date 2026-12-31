@@ -211,6 +211,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8524 [P2] {L:community} {waits:Anita's word on the default, a-2026-12-30-62} Shared games update themselves once a day
   - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
   - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
+- T-8557 [P3] {L:community} Newest in Community sorts by first share
+  - Context: From T-8524's plan: Newest sorts by last upload, so daily updates would push new shares down. Small shonei-server change (about 30 minutes): an automatic update keeps the place; one shared again with the button moves up. Also refuses an update for a share taken down meanwhile. Goes out with 0.6's server deploy, on Anita's word.
+  - Goal: First-time shares stay visible in Newest while shared games update daily
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -224,12 +227,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
+- T-8556 [P2] {L:map-look} Thinner black middle on rubber-tired lines zoomed out (taking, 2026-12-31, agent t8556)
+  - Context: Hers, 12-31: 'i feel like its a bit too thick when zoomed semi out'. Its ink is an eighth of the line everywhere, but under a pixel strokeShaders.ts:827 spreads it over two pixels, so on a 5 px line it reads as a third. Dots are fine ('monorail and rubber looks ok').
+  - Goal: Zoomed semi out the black middle is a faint hairline; close in it is as now
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
 - T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter (taking, 2026-12-31, agent t8554)
   - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.
   - Goal: Five steps read as one gradient up to 50%, the last clearly the highest and not near black, with room for darker steps later
+- T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions
+  - Context: Hers, 12-31: hovering a region in the achievements map says how many stars it has given in all ('like 8 star'). 'the number of points given by a region scale a bit... maybe for a region with >10m trips it can be double and with >30m trips it can be triple.'
+  - Goal: A region's hover shows the stars earned there, and regions over 10M and 30M trips a day give twice and three times as many
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
