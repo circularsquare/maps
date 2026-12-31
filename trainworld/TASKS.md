@@ -427,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8537 [P2] {L:cleanup} The speed limit box keeps up on street tram track
+- T-8537 [P2] {L:cleanup} The speed limit box keeps up on street tram track (taking, 2026-12-31, agent t8537)
   - Context: Stepping a selection with street tram track to 60 or 70 km/h leaves the box stuck: the box clamps to 60, the game keeps up to 75. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 2. About 20 minutes, Sonnet.
   - Goal: The box and the preview clamp a track's limit by one function that matches the sim
 - T-8538 [P3] {L:cleanup} The number of tracks to draw is stored once
