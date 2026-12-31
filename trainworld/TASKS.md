@@ -246,7 +246,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
 - T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures
-  - Context: Hers, 12-31: 'revamp of the effective time help panel. could explain planes as well. could maybe use more pictures... explain choices between different transit modes. might even want to explain tiles if you think itd help people understand their trip exlorer results'. Drawings first, she picks. Now: artifacts/trainworld/scratch/helppanels/effective-time-now.png.
+  - Context: Hers, 12-31: a new effective time help panel with example trips, planes and one plot of all modes ("i love effective time panels!"). Third drawing: artifacts/trainworld/review/effective-time-3.png. Plan: notes/T-8559-plan.md
   - Goal: A player sees at a glance why a rider took the train, the car or a plane
 - T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view
   - Context: Hers, 12-31: zoomed far out, the distance curves stay empty and it says 'Calculating trips'. 'we could maybe preload placeholder world histograms that are shown by default. doesnt have to be perfect, just to suggest.' Picture: artifacts/trainworld/scratch/helppanels/demand-now.png.
