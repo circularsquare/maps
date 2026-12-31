@@ -11071,8 +11071,7 @@
     "gate_sha": {
      "json_sha256": "7aa39633f8df1bbc767b8d54abdb6d5ab42338e21c36d1849d21978f7f56cdaf",
      "bin_sha256": "e5d3421303d086165125d0f6b5067b6147fd2e2ef5dd884ce6ca5e9e14eb5823"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -12810,8 +12809,7 @@
     "gate_sha": {
      "json_sha256": "e001f7a8c56ce460e096706772095c456c3b94f4a431d683248a41cfeb7e313f",
      "bin_sha256": "805a1d2756480f5e44158b9d0ba14b87d0eb2caabd193f2cb3bcd5a4868688ad"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -20718,8 +20716,7 @@
     "gate_sha": {
      "json_sha256": "cb2701c5fbe26fdbc2bc3df7e4071bed8243137d73de2bb8247c76c51b595ef6",
      "bin_sha256": "5a3c72d2ad4b9b93af9f091042f76663a66767db585ebda62f791bb8424bef78"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -24418,8 +24415,7 @@
     "gate_sha": {
      "json_sha256": "76cd921082133ef73e26b542733c6da8c7758c640e9006db0884dcb2f7f91353",
      "bin_sha256": "9a7aab1994b58b613cfb2e37ae5e0a424340b91e9bb515d3bdd855bad44c3306"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -26231,8 +26227,7 @@
     "gate_sha": {
      "json_sha256": "3533e5bd00cd4783f19c5e90a87966f2f5759a309c26b282b01c29e85e95b6a1",
      "bin_sha256": "6bfeccbcf8fff8678d3568a03ff7fe27e2202df335bb4d10e3f0043f9653db6d"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -26387,8 +26382,7 @@
     "gate_sha": {
      "json_sha256": "da444457224b51a4667d4b8e0a3129f4d16ef3ffc371e918801694db846e6793",
      "bin_sha256": "e4e1ac613c6392ec141be64a813d2104b0fdf4aa4885d67ca9ad66595e831882"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -29374,8 +29368,7 @@
     "gate_sha": {
      "json_sha256": "2edd9a50fe563bc894bde65b76bb021e31171bb97f26bd87a3e197a3823c5baa",
      "bin_sha256": "3c9b9775abb71f0a1aedc9287ed589390139dd10d2fe9cefe3271c3e7d9fb214"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -30697,8 +30690,7 @@
     "gate_sha": {
      "json_sha256": "610649b9e485ad3f70e901a69736fe26606f5e06be84c86174a077e963a6aba6",
      "bin_sha256": "c1123931c579301e2b6862ea82e665c3db44bde4091fac3c3f27ce4b660c8383"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -30911,8 +30903,7 @@
     "gate_sha": {
      "json_sha256": "cfb8e49c58bc95ed75ca5fbc1649b86e4f995b405fa58c1383dd61966bc9d334",
      "bin_sha256": "411b68391cfcb796d8471f368f0af8f74d945aaff78691644fc4d2fe0d14d24a"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -33768,8 +33759,7 @@
     "gate_sha": {
      "json_sha256": "8e368dbd03debd68f710fd69eedb1b300143bfbc454f4e4fc2f25b5b0cb08fa2",
      "bin_sha256": "a810819fa74f68b0946cc7a9f5057c5c5cb321f1e0c7a60518368a9188bf5793"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -57808,8 +57798,7 @@
     "gate_sha": {
      "json_sha256": "e5487a466e7881a3a56a6db2d88095b01c98eec208845460dbc6a27e7130d086",
      "bin_sha256": "86b34bfdbca23ad59d6ed60f8e1cc55293d75d202e4245b628f57c814821005b"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -58151,8 +58140,7 @@
     "gate_sha": {
      "json_sha256": "a8beaa7fae7ce1f9bae6f8bb7c67186da345208d49cc344c20bbe4e7144f7b2c",
      "bin_sha256": "1b8dcd13b1c965d95e07ce820ac808b1b53f5818c2ddf5c2b0db63f0635027fa"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -60072,8 +60060,7 @@
     "gate_sha": {
      "json_sha256": "d88026e5a6d6b9f491a047f4f7d2010f6fe03eaa290bb78b2e60c0ae71788913",
      "bin_sha256": "d3273d8aab7fe38b698c555a37cad4d424f37c9758b01a1cca1e8caaac16c40c"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -60153,8 +60140,7 @@
     "gate_sha": {
      "json_sha256": "42ad87f81e34f3390ed42dfe1b5bd81c2b952a20c4146c6ad1dc466b871732bb",
      "bin_sha256": "e66d07dd4f1dc328dfa13581bf950991e8025c17c214799f1f5bb20bd469a66f"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -60228,8 +60214,7 @@
     "gate_sha": {
      "json_sha256": "161302dc27b0bdff7ea619ac9171a4d567f091ece117f7445271656c175043b0",
      "bin_sha256": "47d54cc8159376e15aed820dc1a1ad74ce912e929bf39ceb34b7eb621731d137"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -61810,8 +61795,7 @@
     "gate_sha": {
      "json_sha256": "cb3d676a058ed9207e79f7fc1061d138f6025c416d834fc5052f07da1ab44f16",
      "bin_sha256": "e6e2d8bb32e0f25311f59f5b091d331937d071a988bb8ace4d8a5e399edf5daf"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -64363,8 +64347,7 @@
     "gate_sha": {
      "json_sha256": "fa82b61c6f539d058082c5bbd589f512ae030c9f1b31ab54c9ad40dccb4a46cb",
      "bin_sha256": "076399c2911e4dc32e9ca79de4641baf675173808b6d7539b6037e5eaab6fb62"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -65410,8 +65393,7 @@
     "gate_sha": {
      "json_sha256": "d32ddd617999f4db066ddecae53f257ff368e93eab7840e5a10421319775d783",
      "bin_sha256": "d08bd03b4474a220d9de27512fc1ccd4cba813f7075abbb1cd690a398e9778a9"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -69692,8 +69674,7 @@
     "gate_sha": {
      "json_sha256": "0e6e2ac300bc114a49ce216aa2db3451d74bfbcd3765bec7a9370e469d1b726c",
      "bin_sha256": "13b9d35da4b631c57768b55668afbc65442eda129164dfaba6bc31f79d2c7b74"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -70087,8 +70068,7 @@
     "gate_sha": {
      "json_sha256": "cbc1eeadb61c57610897952c24f236580420005fd25dbc339203a29a1743f21a",
      "bin_sha256": "336fd9f31a10843db5dac66492c48b720c4d91ec2df4168774ec1fde97fbee7a"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -72676,8 +72656,7 @@
     "gate_sha": {
      "json_sha256": "8a211f533030a21c4e54546371c0202d1c05b302483dff69d8cc831aedbd1ccd",
      "bin_sha256": "1881f13e0fe516cb9e10c863c925cb7dbb761744dfaa29ba92d1c4f05b7bc9c1"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -72922,8 +72901,7 @@
     "gate_sha": {
      "json_sha256": "b0b120388cf02900d00dbb2d62b5559db0a4edb587d65343bec76f369dde4ddc",
      "bin_sha256": "573336f4ba5d626829947f85825e35dfd7707d33093ad4f7dd20bacd1d2278f3"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -73243,8 +73221,7 @@
     "gate_sha": {
      "json_sha256": "e9090484c66f8907e55886390fd1102d9e248994549c725f99c06f931e833722",
      "bin_sha256": "f9f1716e44c610b49004dbcc59bc31f515c938d454b0ff3f0b561784d1e9f1b1"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -73318,8 +73295,7 @@
     "gate_sha": {
      "json_sha256": "f3a1ec408cfe94471b4dd55491cd2d79634133fb6f2715528b1fc8a3cc0fd60c",
      "bin_sha256": "56df3ceaaa02c43c70c3383f0e91182002fec4b4e41ed3d355d25e6d2effb144"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -73554,8 +73530,7 @@
     "gate_sha": {
      "json_sha256": "2dc196a4d43f70d249b027487b19c62280f0896086019e50ff9eff26a9d2d250",
      "bin_sha256": "9a2335e98f950b7c737881af23e39724c8464dbc0ee8867a4d37cf8b0e209314"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -75768,8 +75743,7 @@
     "gate_sha": {
      "json_sha256": "2112cebdb64904034184ffadb75272419bf0a7fec96ada2b555b74304ff9f932",
      "bin_sha256": "2e784aeff916071e17b9023f039bb8619c9362c23c6ad641fc3b61cca552c506"
-    },
-    "claim": "20261230-070248"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "2.08: Jinzhai, Yuexi and Huoshan are the Dabie Mountains, so routed drives wind along the valleys against the straight line; road snapping was normal and the browser check passed (as the Alpine valley rows, T-788, T-897) (carried by T-1185 from jiz, which shared 1 of this zone's counties)"
@@ -79734,8 +79708,7 @@
     "gate_sha": {
      "json_sha256": "1b5a563318ae8ae551519a4e214f0ef5210e729b89cb731e414393e70b340141",
      "bin_sha256": "bcbbb99f0987a7c37b6a2e2a2a5521a22552b5659671458f5274cc7e36f2a050"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -80367,8 +80340,7 @@
     "gate_sha": {
      "json_sha256": "aa6cbabe3d2a678ad3569fe5754545a1eae3da97c7ec0cff009336b57bf80977",
      "bin_sha256": "ece9b8f8aa226331cac69f404c23455fd01abdd6c4334f29738873e13b34725c"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -83613,8 +83585,7 @@
     "gate_sha": {
      "json_sha256": "4317f71348db345c9a5c78938e94ce3b43c0b16088811271b6f26c62900b6cfa",
      "bin_sha256": "63a6e8788b8c58adaad5f309c052288d4b75ea67e55e61d3ac7f9225e0df1b86"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -84659,8 +84630,7 @@
     "gate_sha": {
      "json_sha256": "85d3eccfc7ceea34298099f556af52891d8907f2307fb4cd17b4de2238cd42a8",
      "bin_sha256": "0cf8ff5c7927938928774f946f486cd64e43c8e1959f9df3047bafd0213e8266"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -84736,8 +84706,7 @@
     "gate_sha": {
      "json_sha256": "9e94a15780b5e17148a2e7d13f56429ab0847bfa7e5502ae7f2fbaa659bafa30",
      "bin_sha256": "4b7817d9c7ebcf802b57f38e8ca9320971eb2df2032f40fc8627d39399ced408"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -86337,8 +86306,7 @@
     "gate_sha": {
      "json_sha256": "76f64a8db183eed149acb0eff1e1e29479e93c6836f3ba6b6350ff607af987c0",
      "bin_sha256": "c0a9dc8b03cbd96f2de747d873b8b2976fe39b82541f81660db8654f79ef16ba"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -89409,8 +89377,7 @@
     "gate_sha": {
      "json_sha256": "0acd440eef75e0190a1dd742f22325dd64bd2c800bd01ddb2cef028b313377db",
      "bin_sha256": "d526a97525b1a82240093c81dd37e7b972ae20a865c3f20b9b862e724f23ee07"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -90349,8 +90316,7 @@
     "gate_sha": {
      "json_sha256": "63229d2c8f76bc2d19438c0ccbddcf9c4d5c7ac5eec0c6bfda6eda133c36b718",
      "bin_sha256": "aad0eb81960fbbfb014a2c4c1691f8e4aef7bb532d658798e5bf80ba5998f064"
-    },
-    "claim": "20261230-070248"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
@@ -94216,8 +94182,7 @@
     "gate_sha": {
      "json_sha256": "8672b84ea40ee4473e3c0a1334f9d674cf74216379e343d5e3bf1561dddb6227",
      "bin_sha256": "67c95866ce2c12003c72d4e52dc7343168d44a34ee49877cb449e895b6d0e8b4"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -95314,8 +95279,7 @@
     "gate_sha": {
      "json_sha256": "32ef46b86aceb2eee3d0233468f809b354a768f9e874087634b8f01fe0004b54",
      "bin_sha256": "4991d6fa9c28c49e797874bcb407b420a0cbb491c52a41239ee4ac72b7cc2895"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -95696,8 +95660,7 @@
     "gate_sha": {
      "json_sha256": "2cf693878a0fe93a33aedededfa043c86df0ac150be413cb31ec32396ebf422e",
      "bin_sha256": "816e9cf5db5c0cdf0a90d7b33bd876e62e2ac9115e3c30a1714d7ca0f3201430"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -96489,8 +96452,7 @@
     "gate_sha": {
      "json_sha256": "51ab4c6cdf2ece1d3bafcbad4be56ed969541f7beb8e2db1089074a4c88005fc",
      "bin_sha256": "48e0297ae8e7242b5b26a39ac1b18758663c493fa6265afbc2b167510d0ecfbf"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -98031,8 +97993,7 @@
     "gate_sha": {
      "json_sha256": "192a0d66e8dac2e59d8bf6a551ddcd4f6f5c64a83701421c36ecb9e3c54460f0",
      "bin_sha256": "977cb49f2f0acf6e86fa5cb98c5444a3551aebf3c2f7813bc093cce413a999c4"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -99883,8 +99844,7 @@
     "gate_sha": {
      "json_sha256": "9a7ba0ce23875754d94a07f57e3893bcd92f3922f1f1f15ef9d7e34242d01ec4",
      "bin_sha256": "cbb695ad74a5eba6fc6f78528fc08fdb8c4064084351e75b28b5d05ac87ccfcb"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -102495,8 +102455,7 @@
     "gate_sha": {
      "json_sha256": "ec912668b9a4ddc2ef8d18edf5c7e50628a390794b27d81eb3b73bc4d44dc431",
      "bin_sha256": "46afac3756f9bf389148c35b9c3bb53a20244a2ef1279367081e8b10aaec7e60"
-    },
-    "claim": "20261230-070248"
+    }
    }
   },
   {
@@ -446611,7 +446570,8 @@
     "shipped": "2026-12-14T09:11:30"
    },
    "gate_relax": {
-    "top_zone_jobs_share": "T-4703: Baruun-Urt is a lone steppe town and the top zone (113.2865,46.6839) is its centre, which holds its jobs"
+    "top_zone_jobs_share": "T-4703: Baruun-Urt is a lone steppe town and the top zone (113.2865,46.6839) is its centre, which holds its jobs",
+    "mean_commute_km": "T-791: 1.82 km against a floor of 2; one small far-off town whose jobs moved to its center, with nearly all its workers living around it"
    }
   },
   {
@@ -446687,7 +446647,8 @@
     "shipped": "2026-12-14T09:11:31"
    },
    "gate_relax": {
-    "top_zone_jobs_share": "T-4703: Altai is a lone town in the Gobi-Altai and the top zone (96.2573,46.3688) is its centre, which holds its jobs"
+    "top_zone_jobs_share": "T-4703: Altai is a lone town in the Gobi-Altai and the top zone (96.2573,46.3688) is its centre, which holds its jobs",
+    "mean_commute_km": "T-791: 1.69 km against a floor of 2; one small far-off town whose jobs moved to its center, with nearly all its workers living around it"
    }
   },
   {
