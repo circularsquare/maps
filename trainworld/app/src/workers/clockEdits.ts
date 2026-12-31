@@ -2,6 +2,7 @@
 
 import { specOf, TRACK_SPECS } from "../game/trackKinds";
 import { TRAIN_TYPES } from "../game/trackSpecs";
+import { runRowsOf, runTracks } from "../map/runRows";
 import { headwayKind, trainTypeCode, trainTypeOf, type HeadwayKind } from "../game/trainTypes";
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { isCity } from "../game/cities";
@@ -78,15 +79,21 @@ export function cornersArr(p: CornerInput[]): Float64Array {
 
 /** T-1899: the share of a line's route km on high-speed track, 0 with no route. */
 function hsrShare(a: TrackApi, line: number): number {
-  const path = a.line_path(line);
-  if (!path.length) return 0;
+  // (the way back may take other tracks than the way out)
+  const tracks = runTracks(runRowsOf(a.line_run_rows(line)));
+  if (!tracks) return 0;
   const hsr = new Set(a.hsr_edges()), len = new Map<number, number>(), info = a.edges_info();
   for (let i = 0; i < info.length; i += EDGE_INFO_STRIDE) len.set(info[i], info[i + EDGE_COL.length]);
+  const marks = a.ordinary_tracks(), ordinary = new Map<number, number>();
+  for (let k = 0; k + 1 < marks.length; k += 2) ordinary.set(marks[k], marks[k + 1]);
   let all = 0, fast = 0;
-  for (const p of path) {
-    const m = len.get(p >> 1) ?? 0;
-    all += m;
-    if (hsr.has(p >> 1)) fast += m;
+  for (const [piece, { runs }] of tracks) for (const rows of runs) {
+    for (let i = 0; i < rows.length; i += 4) {
+      const [slot, from, to] = [rows[i], rows[i + 1], rows[i + 2]];
+      const m = (len.get(piece) ?? 0) * Math.max(0, to - from);
+      all += m;
+      if (hsr.has(piece) && !(((ordinary.get(piece) ?? 0) >> slot) & 1)) fast += m;
+    }
   }
   return all > 0 ? fast / all : 0;
 }
@@ -310,7 +317,7 @@ function applyInner(op: EditOp): Applied {
     case "edgesLevel":
       return pickChanged(a, a.set_edges_level(new Uint32Array(op.edges), op.level));
     case "edgesKind":
-      return pickChanged(a, a.set_edges_kind(new Uint32Array(op.edges), op.kind, new Uint32Array(0)));
+      return pickChanged(a, a.set_edges_kind(new Uint32Array(op.edges), op.kind, new Uint32Array(op.tracks ?? [])));
     case "rebuild": {
       const r = a.rebuild_pieces(...rebuildArgs(op));
       return { r, skipped: a.last_skipped() };
@@ -786,13 +793,13 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
   return new Float64Array([...q, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
-export function rebuildArgs({ edges, stations, level, kind }: { edges: number[]; stations: number[]; level: number | null; kind: number }) {
-  return [new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, new Uint32Array(0)] as const;
+export function rebuildArgs({ edges, stations, level, kind, tracks }: { edges: number[]; stations: number[]; level: number | null; kind: number; tracks?: number[] }) {
+  return [new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, new Uint32Array(tracks ?? [])] as const;
 }
 
 /** The quote and its length prefix, refusal codes, then edge looks and their length suffix. */
-export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number): Float64Array {
-  const q = cs.api!.rebuild_quote(...rebuildArgs({ edges, stations, level, kind }));
+export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks?: number[]): Float64Array {
+  const q = cs.api!.rebuild_quote(...rebuildArgs({ edges, stations, level, kind, tracks }));
   const kinds = cs.api!.issue_kinds();
   const looks = cs.api!.rebuild_quote_looks();
   const out = new Float64Array(2 + q.length + kinds.length + looks.length);

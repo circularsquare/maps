@@ -465,6 +465,8 @@ export interface ModeIconOption<T> {
   icon: () => JSX.Element;
   colour?: string;
   tip?: string;
+  /** greyed, `tip` saying why */
+  off?: boolean;
 }
 
 /** Coloured mode-icon button group shared by the station bar, track bar (desktop and phone), selection bar and Lines gear. */
@@ -483,7 +485,7 @@ export function ModeIcons<T>({ options, isOn, onPick, label, cls = "", children 
         const on = isOn(o.value);
         return (
           <button class={"btn icon" + (on ? " on" : "")} aria-label={o.label} aria-pressed={on} data-tip={o.tip ?? o.label}
-            style={o.colour ? { color: iconInk(o.colour) } : undefined} onClick={() => onPick(o.value)}>
+            style={o.colour ? { color: iconInk(o.colour) } : undefined} disabled={o.off} onClick={() => onPick(o.value)}>
             <o.icon />
           </button>
         );

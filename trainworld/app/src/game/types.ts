@@ -138,6 +138,8 @@ export interface TrackEdge {
   off?: boolean;
   /** high-speed track (T-817): always double */
   hsr?: boolean;
+  /** on a high-speed piece, its tracks that are ordinary, a bit per slot (`trackAt`); absent none */
+  ordinary?: number;
   /** `TrackApi.edge_kind`: 2 street tram, 3 tram (T-2926); absent for rail */
   kind?: number;
   /** one-way single track (T-3094): 1 trains run a to b only, 2 b to a only; absent both ways */

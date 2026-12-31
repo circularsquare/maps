@@ -1051,9 +1051,11 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   connection, a detour as in "Runs") it adds the clicked track alone; a clicked single track follows "Runs" and the pick
   becomes whole pieces. Once every track of the picked places is picked, the pick is the whole of them again. With whole
   places picked, Shift+click adds or takes out all the tracks of a place. A finger's tap is a Shift+click throughout.
-  While a piece is only partly picked, Direction and Remove act on the picked tracks, and the + and - buttons and the
-  level, type, speed limit, Copy, Construct, Rebuild and Enable/Disable controls are greyed, since they change whole
-  pieces (`partlyPicked`). A piece with every track picked is removed as a piece, in the same edit. See
+  While a piece is only partly picked, Direction and Remove act on the picked tracks, and so do the Regular and High
+  speed type buttons and Rebuild (`trackMasks`, the sim's `tracks`). The bar counts tracks ("2 tracks selected"). The
+  other types, the + and - buttons and the level, speed limit, Copy, Construct and Enable/Disable controls are greyed,
+  since they change whole pieces (`partlyPicked`). A piece with every track picked is removed as a piece, in the same
+  edit. See
   [Adding a point](#reshaping-blueprint) for split mode.
 - **Runs** (`runOf`, `pathTo` in `game/blueprintPick.ts`): by default a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and
@@ -1201,6 +1203,11 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
 in the [selection bar](#the-select-tool). The title gives kind or count (3+ or whole bundle), its hover
 hinting at Shift+click except on touch. Under it the length, kind and level, blueprint and disabled state.
 Cost, upkeep, speed limit and lines are for the whole pick.
+
+A piece with ordinary and high-speed tracks is titled "Train and high-speed track". With two or more tracks of a
+bundle picked, the title counts them and the speed rows are those tracks' own. The map, the bar's track picture and
+Show modes read each track's own type: the white middle is on high-speed tracks alone, and the piece stays while
+either type is shown.
 
 A **Top speed** row gives the track's cap, 160 km/h or 320 on high-speed track (the tram kinds' 60 and 75).
 With no limit set its hover on ordinary rail says which trains run up to what. With a limit set, a

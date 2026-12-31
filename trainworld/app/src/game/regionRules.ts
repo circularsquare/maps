@@ -7,7 +7,7 @@ import { lonHome, lonNear } from "./frame";
 import { figuresFit, runsFit } from "./lineRuns";
 import type { DemandView, LineDemand } from "./demand";
 import { baseTrips, busUpkeepDay, fareMulOf, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
-import { blendLevels, specOf, TRACK_SPECS } from "./trackKinds";
+import { blendLevels, specOf, TRACK_SPECS, type TrackSpec } from "./trackKinds";
 import { builtShare } from "./trackShare";
 import type { MoneyState } from "../workers/protocol";
 import { zoneCountry, type CityId } from "./cities";
@@ -173,10 +173,16 @@ export function upkeepRateAt(e: { levelMin: number; levelMax: number }, m: Upkee
 /** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint; T-4085: its tracks still in the blueprint,
  * `plannedSlots`, left out): `flatRate` times its tracks' share, its cut taken last as the track model does
  * (`cost::track_upkeep`), so a cut of 0 leaves every bit. What its trains pay is their lines' (`lineWearADay`). */
-export function edgeUpkeepAt(e: { built: boolean; tracks: number; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: UpkeepTerms): number {
+export function edgeUpkeepAt(e: { built: boolean; tracks: number; plannedSlots?: number[]; hsr?: boolean; kind?: number; ordinary?: number; lengthM: number; levelMin: number; levelMax: number }, m: UpkeepTerms): number {
   if (!e.built) return 0;
-  const km = e.lengthM / 1000, share = builtShare(e.tracks, e.plannedSlots?.length ?? 0, m.upkeepSingle), spec = specOf(e);
-  return (km * upkeepRateAt(e, m).rate * share * spec.upkeep - km * spec.upkeepCut * share) * m.economy;
+  const planned = e.plannedSlots?.length ?? 0, km = e.lengthM / 1000, share = builtShare(e.tracks, planned, m.upkeepSingle), rate = upkeepRateAt(e, m).rate;
+  const of = (spec: TrackSpec, s: number) => km * rate * s * spec.upkeep - km * spec.upkeepCut * s;
+  if (!e.ordinary) return of(specOf(e), share) * m.economy;
+  // each constructed track's equal part of the share, at its own type's rate (the sim's `Tracks::shares`)
+  let marked = 0;
+  for (let s = 0; s < e.tracks; s++) if ((e.ordinary >> s) & 1 && !e.plannedSlots?.includes(s)) marked++;
+  const ordinary = share * marked / (e.tracks - planned || 1);
+  return (of(specOf(e), share - ordinary) + of(TRACK_SPECS.regular, ordinary)) * m.economy;
 }
 type StationTerms = Pick<MoneyState, "upkeepPort" | "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepStop" | "upkeepBusStation" | "economy">;
 /** T-867: a station's flat upkeep a day (sim `UpkeepRates`; what its riders cost: `useByStop`), without what is bought on

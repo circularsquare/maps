@@ -11,7 +11,7 @@ import type { EdgeLook, EditOp } from "../workers/protocol";
 import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, constructTotalNow } from "./quotes";
 import { keptLimit } from "./pieceLimit";
-import { limitCap, rebuildKindOf, rebuildSpec, kindOf } from "./trackKinds";
+import { limitCap, rebuildKindOf, rebuildSpec, kindOf, kindsOn, partMask } from "./trackKinds";
 import type { WorldView } from "./types";
 import { linesByNum, stationsById, world } from "./world";
 import { WHOLE_PIECE } from "../workers/protocolEdits";
@@ -91,7 +91,12 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesKind": {
       const b = byId(), spec = rebuildSpec(op.kind), edges = new Map<number, EdgeLook>();
-      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && rebuildKindOf(e) && kindOf(e) !== spec.id) edges.set(id, { kind: spec.id }); }
+      op.edges.forEach((id, k) => {
+        const e = b.get(id);
+        if (!e || e.built || e.tracks < 1 || !rebuildKindOf(e)) return;
+        const slots = partMask(op.tracks?.[k], e.tracks);
+        if (kindsOn(e, slots).some((x) => kindOf(x) !== spec.id)) edges.set(id, { kind: spec.id, ...(slots === undefined ? {} : { slots }) });
+      });
       return edges.size ? { edges } : null;
     }
     case "edgesLevel": {

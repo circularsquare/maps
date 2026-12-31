@@ -18,7 +18,7 @@ A train goes as fast as the slowest thing in front of it. That is its own top sp
 | Maglev | 600 km/h | 90 seconds |
 | Cable car | 21.6 km/h | 30 seconds |
 
-Track has a cap of its own: 160 km/h on train track, 320 on high-speed track, 75 on tram track (60 on the street at ground level), 80 on monorail track, 80 on rubber-tired metro track, 600 on maglev track and 21.6 on a cable. So High speed only reaches its top speed on high-speed track.
+Track has a cap of its own: 160 km/h on train track, 320 on high-speed track, 75 on tram track (60 on the street at ground level), 80 on monorail track, 80 on rubber-tired metro track, 600 on maglev track and 21.6 on a cable. So High speed only reaches its top speed on high-speed track. Tracks side by side can be of both types, and each has its own cap.
 
 Monorail, rubber-tired metro, maglev and cable cars run on their own track. To build them, tick their boxes in the Modes window, which opens from the gray plus in the track bar.
 

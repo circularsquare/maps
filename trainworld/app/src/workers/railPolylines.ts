@@ -147,7 +147,7 @@ export function pairCrossovers(lr: LineRails): Map<DrawnLineRow, PairCrossover[]
  * single-lead links, each with whether it is built (both its pieces are), the track key it closes (-1 if none), and
  * the piece end it leaves from (0 a, 1 b). `rounds`: at its a and b end, the half circle a cable's wire goes round on there, in
  * place of the rest of its two tracks. */
-export interface PlaneRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[]; rounds: Float64Array[] }
+export interface PlaneRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadKind?: number[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[]; rounds: Float64Array[] }
 
 const NO_POINTS = new Float64Array();
 
@@ -155,7 +155,7 @@ const samePaths = (a: Float64Array[], b: Float64Array[]) =>
   a.length === b.length && a.every((p, i) => sameBytes(p, b[i]));
 
 export function sameRails(a: PlaneRails, b: PlaneRails): boolean {
-  return sameNumbers(a.keys, b.keys) && sameNumbers(a.order, b.order) &&
+  return sameNumbers(a.keys, b.keys) && sameNumbers(a.order, b.order) && sameNumbers(a.leadKind ?? [], b.leadKind ?? []) &&
     sameNumbers(a.leadClose, b.leadClose) && sameNumbers(a.leadEnd, b.leadEnd) &&
     a.leadBuilt.length === b.leadBuilt.length && a.leadBuilt.every((built, i) => built === b.leadBuilt[i]) &&
     samePaths(a.tracks, b.tracks) && samePaths(a.leads, b.leads) && samePaths(a.rounds, b.rounds);
@@ -179,6 +179,7 @@ export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
     if (buf[r + 5] === RAIL_LEAD) {
       v.leads.push(pts);
       v.leadBuilt.push(buf[r + 7] === 1);
+      (v.leadKind ??= []).push(buf[r + 8]);
       v.leadClose.push(buf[r + 2]);
       v.leadEnd.push(buf[r + 4]);
     } else if (buf[r + 5] === RAIL_ROUND) {

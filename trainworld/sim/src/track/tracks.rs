@@ -460,8 +460,8 @@ impl Tracks {
         if kind.is_hsr() && self.0.iter().any(|t| t.key == key && t.ordinary) { TrackKind::Regular } else { kind }
     }
 
-    /// The tracks in `slots` (a bit each, None all) of a piece of `kind` made `to`: the piece's kind then. A track planned
-    /// beside built ones keeps its kind until Construct where the two can share a piece (`per_track`).
+    /// The tracks in `slots` (a bit each, None all) of a piece of `kind` made `to`, those planned beside built ones
+    /// too: the piece's kind then. Kinds that can't share a piece (`per_track`) change the whole of it.
     pub(super) fn retype(&mut self, kind: TrackKind, to: TrackKind, slots: Option<u32>) -> TrackKind {
         if !per_track(kind) || !per_track(to) {
             self.0.iter_mut().for_each(|t| t.ordinary = false);
@@ -470,7 +470,7 @@ impl Tracks {
         let slots = slots.unwrap_or(u32::MAX);
         for (s, t) in self.0.iter_mut().enumerate() {
             let own = if t.ordinary { TrackKind::Regular } else { kind };
-            t.ordinary = !(if slots >> s & 1 != 0 && !t.planned { to } else { own }).is_hsr();
+            t.ordinary = !(if slots >> s & 1 != 0 { to } else { own }).is_hsr();
         }
         self.settle_kind(TrackKind::HighSpeed)
     }

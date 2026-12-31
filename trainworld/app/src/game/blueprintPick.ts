@@ -3,7 +3,7 @@
 // Switching blueprint off or on, its elevation (T-815) and removing the lot (T-829). Main thread only, not saved; the off switch itself lives on the
 // pieces in the track model (`off`, saved with the game) and Construct all and its quote skip what is off.
 
-import { REBUILD_TO, rebuildCode, rebuildKindOf, rebuildType, type RebuildKind, specOf, TRACK_SPECS } from "./trackKinds";
+import { kindsOn, perTrack, REBUILD_TO, rebuildCode, rebuildKindOf, rebuildType, type RebuildKind, specOf, TRACK_SPECS } from "./trackKinds";
 import { computed, effect, signal } from "@preact/signals";
 import { bigDistance, distance, levelLabel } from "./format";
 import { metresBetween } from "./frame";
@@ -148,6 +148,34 @@ export function unionPicked(a: BpPicked, b: BpPicked): BpPicked {
 }
 
 const hasTrack = (tracks: readonly OneTrack[] | undefined, edge: number, slot?: number) => !!tracks?.some((o) => o.edge === edge && o.slot === slot);
+
+/** The sim's `tracks` for a change of type to pieces `edges` (`TrackApi::set_edges_kind`): each one's picked tracks a
+ * bit per slot, all bits where it is picked whole; undefined for a pick of whole pieces. */
+export function trackMasks(tracks: readonly OneTrack[] | undefined, edges: readonly number[]): number[] | undefined {
+  if (!tracks) return;
+  const by = new Map<number, number>();
+  for (const o of tracks) by.set(o.edge, (by.get(o.edge) ?? 0) | (1 << o.slot));
+  return edges.map((id) => by.get(id) ?? 0xffffffff);
+}
+
+/** Whether the pick takes type `kind`: with only some tracks of a piece picked, just a change between ordinary and
+ * high-speed track (the sim changes the whole piece for any other). */
+export const typeFits = (kind: RebuildKind, s: { partly: boolean; kinds: ReadonlySet<RebuildKind> }) =>
+  !s.partly || (perTrack(kind) && [...s.kinds].every(perTrack));
+
+/** How many tracks a narrowed pick holds: a track running over several pieces counts once, and the two doubles of a
+ * bundle (`pairedIn`) count apart. Separate places count as the one with the most. */
+function trackCount(w: WorldView, p: Pick<BpPicked, "tracks" | "edges">): number {
+  const paired = pairedIn(w, p.edges), on = new Map<number, number>(), places = new Map<number, Map<number, number>>();
+  for (const o of p.tracks ?? []) on.set(o.edge, (on.get(o.edge) ?? 0) + 1);
+  for (const [id, n] of on) {
+    const e = edgeOf(w, id);
+    const at = e && paired.has(id) ? e.bundle! : 0, slot = e && paired.has(id) ? e.slot ?? 0 : 0;
+    const sides = places.get(at) ?? places.set(at, new Map()).get(at)!;
+    sides.set(slot, Math.max(sides.get(slot) ?? 0, n));
+  }
+  return Math.max(0, ...[...places.values()].map((sides) => [...sides.values()].reduce((a, b) => a + b, 0)));
+}
 
 /** Whether some picked piece has a track outside the pick. */
 export function partlyPicked(w: WorldView, p: Pick<BpPicked, "tracks">): boolean {
@@ -510,7 +538,7 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
 
 export type ConstructSelection = Pick<BpPicked, "edges" | "stations">;
 /** `lowest`: the lowest level every picked piece of track can go to */
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, partly: false,kinds: new Set<RebuildKind>(), places: 0, placeM: 0, construct: null as ConstructSelection | null, lowest: TRACK_SPECS.regular.lowestLevel as number };
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, partly: false, tracks: 0, kinds: new Set<RebuildKind>(), places: 0, placeM: 0, construct: null as ConstructSelection | null, lowest: TRACK_SPECS.regular.lowestLevel as number };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
@@ -549,8 +577,11 @@ export const pickedState = computed(() => {
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
     lowest = Math.max(lowest, specOf(e).lowestLevel);
-    const kind = rebuildKindOf(e);
-    if (kind) kinds.add(kind);
+    const slots = p.tracks?.reduce((m, o) => (o.edge === id ? m | (1 << o.slot) : m), 0);
+    for (const t of kindsOn(e, slots)) {
+      const kind = rebuildKindOf(t);
+      if (kind) kinds.add(kind);
+    }
   }
   for (const id of p.stations) {
     const s = stations.get(id);
@@ -558,7 +589,7 @@ export const pickedState = computed(() => {
     if (s?.off) off++;
   }
   const construct = build.edges.length || build.stations.length ? build : null;
-  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, partly: partlyPicked(current, p), level: level ?? null, kinds, places, placeM, construct, lowest };
+  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, partly: partlyPicked(current, p), tracks: trackCount(current, p), level: level ?? null, kinds, places, placeM, construct, lowest };
 });
 
 export const barPick = computed(() => tool.value === "blueprint" || tool.value === "select" ? pickedState.value : null);
@@ -641,8 +672,10 @@ function sayPicked(a: { ok: boolean; skipped?: number; issues: string[] }, op: E
 
 export async function kindPicked(kind: RebuildKind) {
   const p = bpPicked.peek();
-  if (p.built || !p.edges.length || refusePartly()) return;
-  const op: EditOp = { op: "edgesKind", edges: p.edges, kind: rebuildCode(kind) };
+  // (a type, unlike a level, can be some tracks' own)
+  if (p.built || !p.edges.length || (!typeFits(kind, pickedState.peek()) && refusePartly())) return;
+  const tracks = trackMasks(p.tracks, p.edges);
+  const op: EditOp = { op: "edgesKind", edges: p.edges, kind: rebuildCode(kind), ...(tracks ? { tracks } : {}) };
   const a = await edit(op, true);
   if (a.ok) setTrackType(rebuildType(kind)); // T-2474, as for the level
   sayPicked(a, op, t(REBUILD_TO[kind]));

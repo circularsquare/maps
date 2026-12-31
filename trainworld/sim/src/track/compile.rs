@@ -581,6 +581,14 @@ impl Network {
         super::cost::track_cost_kinds(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), self.track_shares(e, Priced::Planned))
     }
 
+    /// High speed if any constructed track of piece `e` is, `of` naming each track's kind: what its built part is
+    /// priced at and a change of type is told by. A track still in the blueprint counts for neither. With none built,
+    /// the piece's own.
+    pub(crate) fn built_edge_kind(&self, e: u32, of: impl Fn(u8) -> TrackKind) -> TrackKind {
+        let built = self.edge_recs[e as usize].recs().iter().filter(|t| !t.planned);
+        built.map(|t| of(t.key)).reduce(|a, b| if b.is_hsr() { b } else { a }).unwrap_or(self.edge_kind[e as usize])
+    }
+
     /// A constructed piece keeps its road crossings when more tracks are planned beside it.
     pub(crate) fn built_edge_cost(&self, e: u32) -> f64 {
         self.edge_cost[e as usize] - self.planned_cost(e)

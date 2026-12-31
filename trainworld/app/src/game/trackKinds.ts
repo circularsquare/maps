@@ -10,7 +10,7 @@ export type TrackKind = keyof typeof TRACK_SPECS;
 export type TrackSpec = typeof TRACK_SPECS[TrackKind];
 
 const byId: readonly TrackSpec[] = Object.values(TRACK_SPECS);
-type Piece = { kind?: number; hsr?: boolean };
+type Piece = { kind?: number; hsr?: boolean; ordinary?: number };
 export const kindOf = (e: Piece) => e.hsr ? TRACK_SPECS.highSpeed.id : e.kind ?? TRACK_SPECS.regular.id;
 export function specOf(e: Piece | number): TrackSpec {
   const id = typeof e === "number" ? e : kindOf(e);
@@ -18,6 +18,25 @@ export function specOf(e: Piece | number): TrackSpec {
   if (!spec || spec.id !== id) throw new Error(`Unknown track kind ${id}`);
   return spec;
 }
+/** Track `slot` of a piece as a piece of its own kind: a high-speed piece's tracks marked in `ordinary` are ordinary
+ * (the sim's `Tracks::kind_of`). */
+export const trackAt = <P extends Piece>(e: P, slot: number): P => (((e.ordinary ?? 0) >> slot) & 1 ? { ...e, hsr: false, ordinary: 0 } : e);
+/** A speed on a piece as an ordinary track of it can be run: the sim gives a mixed piece's speeds as high speed's. */
+export const ordinaryKmh = (kmh: number) => Math.min(kmh, TRACK_SPECS.regular.vCapKmh);
+export const trackKmh = (e: Piece, slot: number, kmh: number) => (((e.ordinary ?? 0) >> slot) & 1 ? ordinaryKmh(kmh) : kmh);
+/** A piece as its tracks `slots` (a bit each, all by default) are, one for each kind among them. */
+export function kindsOn<P extends Piece & { tracks: number }>(e: P, slots = -1): P[] {
+  if (!e.ordinary) return [e];
+  const out: P[] = [];
+  for (let s = 0; s < e.tracks; s++) {
+    if (!((slots >> s) & 1)) continue;
+    const t = trackAt(e, s);
+    if (!out.some((o) => kindOf(o) === kindOf(t))) out.push(t);
+  }
+  return out;
+}
+/** `mask` (tracks of a piece of `tracks`, a bit per slot) where it is only some of them, else undefined. */
+export const partMask = (mask: number | undefined, tracks: number) => (mask === undefined || (mask & ((1 << tracks) - 1)) === (1 << tracks) - 1 ? undefined : mask);
 /** The cap a piece's speed limit is kept under (`keptLimit`), km/h: street tram track's is tram track's, as it may
  * run raised (the sim's `piece_limit`, T-4438). */
 export const limitCap = (e: Piece) => (specOf(e) === TRACK_SPECS.streetTram ? TRACK_SPECS.tram : specOf(e)).vCapKmh;
@@ -53,6 +72,9 @@ export const REBUILD_TO = {
   maglev: "blueprintPick.toMaglev",
 } as const satisfies Partial<Record<TrackType | "regular", MessageKey>>;
 export type RebuildKind = keyof typeof REBUILD_TO;
+/** Ordinary and high-speed track: one piece holds both, so some of its tracks can be rebuilt as either (the sim's
+ * `per_track`). */
+export const perTrack = (k: RebuildKind) => k === "regular" || k === "hsr";
 export const rebuildType = (k: RebuildKind) => k === "regular" ? 2 as const : k;
 export const rebuildCode = (k: RebuildKind) => TRACK_TYPES[rebuildType(k)].kind.id + 1;
 export const rebuildSpec = (code: number) => specOf(code - 1);

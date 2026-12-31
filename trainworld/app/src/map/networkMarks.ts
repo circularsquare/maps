@@ -13,6 +13,7 @@ import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
 import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, chevronGroup, CHEVRON_PEER, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
 import { trackIsSet, trackWay } from "../game/trackShare";
+import { trackKmh } from "../game/trackKinds";
 import { againstTracks, backPathOf, type Against } from "./runRows";
 import { HALF_GAP_M } from "./trackStrokes";
 import { TRAM_WIDTH } from "./strokeWidth";
@@ -183,7 +184,7 @@ function buildOneWayTrack(
         if (!(sepM > 0) || !Number.isFinite(sepM)) sepM = 2 * HALF_GAP_M;
         const planned = !e.built || (e.planned?.includes(t) ?? false);
         const bpCode = !planned ? 0 : !e.built && e.off ? 2 : 1;
-        out.push({ pts, way, set, sepM, against: against.get(e.id)?.get(slot), bpCode, edgeId: e.id, speed: e.vminKmh });
+        out.push({ pts, way, set, sepM, against: against.get(e.id)?.get(slot), bpCode, edgeId: e.id, speed: trackKmh(e, slot, e.vminKmh) });
       }
     }
   };

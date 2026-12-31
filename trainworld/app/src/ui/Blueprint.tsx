@@ -7,7 +7,7 @@ import { busUpkeepHere, edgeUpkeepHere, nodeUpkeepHere } from "../game/regionMon
 import { edgeZone } from "../game/regionRules";
 import { zoneCountry } from "../game/cities";
 import { stationZone } from "../game/zonePlace";
-import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickWorld, removePicked, switchPicked } from "../game/blueprintPick";
+import { barPick, bpPicked, constructAllKeyed, type ConstructSelection, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickWorld, removePicked, switchPicked, typeFits } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, kindOffered } from "../game/rebuild";
 import { moneyState } from "../game/money";
@@ -283,7 +283,7 @@ export function BlueprintBar() {
   useEffect(() => { if (n === 0) setLevels(false); }, [n]);
   if (!s || !n) return null;
   // T-3950: the count and length by the shared pick (4 tracks picked whole: one piece, its stretch's length)
-  const shown = s.places + s.stations;
+  const shown = s.tracks || s.places + s.stations;
   const piece = t("blueprint.piece", { built: s.built, pieces: pieces(s.places, s.stations) });
   const levelTip = (l: Level) => t("blueprint.levelTip", { level: lowerWord(levelName(l)), label: levelLabel(l) });
   const canLevel = s.edges > 0;
@@ -298,7 +298,9 @@ export function BlueprintBar() {
   const typeOptions = (Object.keys(REBUILD_TO) as RebuildKind[]).filter(kindOffered).map(value => {
     const o = icons.find(o => o.kind === value)!;
     const factor = TRACK_TYPES[o.value].kind.priceScale;
-    return { ...o, value, tip: factor > 1 ? `${o.label}\n${t("blueprint.hsrTip", { factor })}` : o.label };
+    // some tracks of a piece change only between ordinary and high-speed track
+    const off = !typeFits(value, s);
+    return { ...o, value, off, tip: off ? t("blueprint.wholeOnly") : factor > 1 ? `${o.label}\n${t("blueprint.hsrTip", { factor })}` : o.label };
   });
   // T-2397: E acts on the pick with the Select tool only (map/blueprintBox.ts); Delete and Esc in both (T-3746)
   const keys = tool.value === "blueprint";
@@ -314,7 +316,7 @@ export function BlueprintBar() {
     <>
       <div ref={watchSelectionHeight} class={"blueprint-bar" + (keys ? " under-bar" : "")} role="group" aria-label={t("blueprint.selection")}>
         <div class="bp-row">
-          <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
+          <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{s.tracks ? t("blueprint.selectedTracks", { count: s.tracks }) : t("blueprint.selected", { count: tNumber(shown) })}</span></span>
           {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
           <TrackPicture />
           <WholeOnly off={s.partly}>
@@ -324,10 +326,10 @@ export function BlueprintBar() {
                 data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
                 onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
             )}
-            {s.kinds.size > 0 && typeOptions.length > 1 && (
-              <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
-            )}
           </WholeOnly>
+          {s.kinds.size > 0 && typeOptions.length > 1 && (
+            <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
+          )}
           {bpPicked.value.edges.length > 0 && (
             <button class="btn icon" data-tip={t("dock.tabTip", { name: t("trackInspector.addPointTip"), key: POINT_KEY.toUpperCase() })} aria-label={t("trackInspector.addPoint")} onClick={() => pickTool("point")}>
               <Icon.addPoint />
@@ -339,11 +341,11 @@ export function BlueprintBar() {
           </WholeOnly>
         </div>
         <div class="bp-row bp-actions">
+          {s.construct && <WholeOnly off={s.partly}><ConstructPick pick={s.construct} /></WholeOnly>}
+          {s.built && (
+            <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
+          )}
           <WholeOnly off={s.partly}>
-            {s.construct && <ConstructPick pick={s.construct} />}
-            {s.built && (
-              <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
-            )}
             {!s.built && (s.off > 0 ? (
               <button class="btn text" data-tip={tipKeys(t("blueprint.enableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
             ) : (

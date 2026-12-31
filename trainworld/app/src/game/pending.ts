@@ -140,8 +140,9 @@ const hasMap = (s: Show) => hasDrawn(s) || !!s.buses?.size;
  * (the later winning where they overlap), and a later look with none drops them, since it was made from the edge as the
  * model had it after them */
 export function mergeLook(was: EdgeLook | undefined, look: EdgeLook): EdgeLook {
-  const { spans: _, ...rest } = was ?? {};
-  return { ...rest, ...look, ...(look.spans && was?.spans ? { spans: [...was.spans, ...look.spans] } : {}) };
+  const { spans: _, slots, ...rest } = was ?? {};
+  // (a later type is for its own tracks)
+  return { ...rest, ...(look.kind === undefined && slots !== undefined ? { slots } : {}), ...look, ...(look.spans && was?.spans ? { spans: [...was.spans, ...look.spans] } : {}) };
 }
 
 function moveShow(s: Show, from: Anchor, to: Anchor): Show {

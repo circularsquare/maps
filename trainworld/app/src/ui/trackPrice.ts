@@ -6,7 +6,7 @@ import type { MoneyState } from "../workers/protocol";
 import { edgeUpkeep } from "../game/regionMoney";
 import { stationUpkeepOf, upkeepRateAt } from "../game/regionRules";
 import type { Level, StationInput, TrackEdge } from "../game/types";
-import { atLevel, drawingSpec, flatRate, specOf, TRACK_SPECS, trackLook, trackMode, type TrackSpec } from "../game/trackKinds";
+import { atLevel, drawingSpec, flatRate, kindsOn, specOf, TRACK_SPECS, trackLook, trackMode, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_TRACK_COST } from "../game/trackSpecs";
 import { trainForMode } from "../game/trainTypes";
 import { builtShare, tracksShare } from "../game/trackShare";
@@ -60,9 +60,9 @@ export function trackUpkeepLines(edges: readonly TrackEdge[], m: MoneyState, add
   // gathered before any is written: a blueprint can hold thousands of pieces
   const bases = new Map<string, [string, number, TrackSpec]>(), counts = new Map<number, number>();
   for (const list of [edges, added]) for (const e of list) {
-    const { rate, level } = upkeepRateAt(e, m), band = Math.round(level), spec = specOf(e);
+    const { rate, level } = upkeepRateAt(e, m), band = Math.round(level);
     const kind = band > 0 ? "viaduct" : band === 0 ? "ground" : band === -1 ? "cut" : "bored";
-    bases.set(`${spec.id} ${kind} ${rate}`, [kind, rate, spec]);
+    for (const spec of kindsOn(e).map(specOf)) bases.set(`${spec.id} ${kind} ${rate}`, [kind, rate, spec]);
   }
   for (const e of edges) {
     const planned = e.plannedSlots?.length ?? 0, share = builtShare(e.tracks, planned, m.upkeepSingle);

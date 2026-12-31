@@ -129,8 +129,9 @@ export type EditOp =
    * change are left out, counted in the answer's `skipped` */
   | { op: "edgesLevel"; edges: EdgeId[]; level: Level }
   /** Both edits encode TrackKind + 1 so a level-only rebuild can keep the type with zero. */
-  | { op: "edgesKind"; edges: EdgeId[]; kind: number }
-  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: number }
+  /** `tracks`: of each of `edges` the tracks changed, a bit per slot (absent: all) */
+  | { op: "edgesKind"; edges: EdgeId[]; kind: number; tracks?: number[] }
+  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: number; tracks?: number[] }
   /** remove several pieces at once (T-829): undoable when all blueprint, else final. The Delete tool can name
    * a part between stations for each edge, with WHOLE_PIECE for any it takes in full. */
   | { op: "removePieces"; edges: EdgeId[]; stations: NodeId[]; parts?: number[]; take?: undefined }
@@ -676,7 +677,7 @@ export type ToClock =
         | { what: "deleteStretches"; edges: number[] }
         | { what: "busStopTry"; line: number; x: number; y: number; exact?: boolean; station?: number; toward?: number; turn?: true }
         | { what: "busQuote"; line: number; route: number[] }
-        | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number }
+        | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks?: number[] }
         | { what: "blueprintQuote" }
         | { what: "blueprintPieces" }
         | { what: "movePlanGroups" }

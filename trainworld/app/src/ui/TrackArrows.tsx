@@ -25,6 +25,8 @@ export interface TrackArrowRow {
   label: string;
   oneWay: boolean;
   canAuto: boolean;
+  /** high-speed track: a white middle, as on the map */
+  fast?: boolean;
   pressed?: boolean;
   act: (a: DirAct) => void;
   pick?: () => void;
@@ -64,6 +66,7 @@ function Arrows({ rows, mouse = false }: Rows & { mouse?: boolean }) {
             <g opacity={op}>
               <line x1={r.dir <= 0 ? 1 + len : 2} x2={r.dir >= 0 ? ARROW_W - 1 - len : ARROW_W - 2} y1={y} y2={y}
                 stroke={c} stroke-width={r.bold ? 4 : 2} stroke-linecap="round" />
+              {r.fast && <line x1={3 + len} x2={ARROW_W - 3 - len} y1={y} y2={y} stroke="#fff" stroke-width={r.bold ? 1.4 : 0.8} />}
               {r.dir >= 0 && <path d={head(1)} fill={c} stroke="none" />}
               {r.dir <= 0 && <path d={head(-1)} fill={c} stroke="none" />}
             </g>

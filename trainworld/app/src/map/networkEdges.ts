@@ -1,7 +1,7 @@
 // Worker-only track edge piece builder, edge diffing/patching,
 // and shared network build diagnostics (`netWork`, `netLaps`). Extracted from `network.ts`.
 
-import { kindOf, trackLook as kindLook } from "../game/trackKinds";
+import { kindOf, ordinaryKmh, trackAt, trackLook as kindLook } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import type { ClockEdge, ClockState, EdgeRails } from "../workers/protocol";
 import { axisAngle } from "./bandConstants";
@@ -14,7 +14,7 @@ import {
   F_FADED,
   F_PAIR_XO,
   F_OFF,
-  LOOK_MASK, RAIL_MASK, railFlags,
+  F_LOOK, LOOK_MASK, RAIL_MASK, railFlags,
   MIN_SEG_M,
   TRACK,
   lookFlags,
@@ -134,8 +134,8 @@ const near = (a: Pts, b: Pts, tol: number) => {
 
 /** Whether a 2-track piece is drawn track by track instead of as one double stroke for its ways, planned tracks or
  * station pushes; two rails too far apart for one stroke are refused by `pairLane` alone. */
-export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "side" | "planned" | "spread">): boolean {
-  return e.tracks === 2 && e.kind !== 4 && ((!!e.ways && e.side === undefined) || (e.planned?.length ?? 0) > 0 || (e.spread?.length ?? 0) > 0);
+export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "side" | "planned" | "spread" | "ordinary">): boolean {
+  return e.tracks === 2 && e.kind !== 4 && (!!e.ordinary || (!!e.ways && e.side === undefined) || (e.planned?.length ?? 0) > 0 || (e.spread?.length ?? 0) > 0);
 }
 
 /** Per-vertex or uniform lane width (0..255) for two paired rails, optionally filling their midpoint into `mid`; null
@@ -488,12 +488,12 @@ export function buildEdges(
     const apart = isApart(e);
     const looks: number[] = [];
     if (e.kind !== 4) for (let slot = 0; slot < e.tracks; slot++) looks.push(trackLook(e, slot, rightHand));
-    const looksKey = looks.join(",");
     const look = kindLook(e);
     const baseFlags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | strokeLook(kindOf(e));
     const baseFlags0 = baseFlags | (planned.includes(0) ? F_BLUEPRINT : 0);
+    const looksKey = `${looks.join(",")}/${baseFlags & F_LOOK}/${e.ordinary ?? 0}`;
     let c = cacheEdges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && (c.flags & ~(LOOK_MASK | RAIL_MASK)) === baseFlags0 && c.apart === apart && c.planned === plannedKey && c.looks === looksKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && (c.given === given || sameBytes(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && (c.flags & ~(LOOK_MASK | RAIL_MASK | F_LOOK)) === (baseFlags0 & ~F_LOOK) && c.apart === apart && c.planned === plannedKey && c.looks === looksKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && (c.given === given || sameBytes(c.pts, given))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -565,7 +565,8 @@ export function buildEdges(
         return lookFlags(allLook, slot >= 0 ? looks[slot] : allLook) | railFlags(slot + 1);
       };
       // T-4085, T-6137: per-rail flags (blueprint status and Direction-view look)
-      const flagsOf = (t: number) => baseFlags | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);
+      const typed = (t: number) => (trackByTrack && e.ordinary ? (baseFlags & ~F_LOOK) | strokeLook(kindOf(trackAt(e, order.indexOf(t)))) : baseFlags);
+      const flagsOf = (t: number) => typed(t) | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);
       const f0 = flagsOf(0);
       const b = new StrokeBuilder(false, MIN_SEG_M, true), from: number[] = [];
       let wholeLen = 0;
@@ -597,7 +598,8 @@ export function buildEdges(
           // A b-end lead runs b to a; reverse it so `segsOn` walks a to b with `ownPts`.
           const pts = railsGiven.leadEnd[k] === 1 ? reversed(p) : p;
           const leadSrc = segsOn(ownPts, pts);
-          const f: number[] = [], fl = baseFlags | (railsGiven.leadBuilt[k] ? 0 : F_FADED);
+          const look = e.ordinary && railsGiven.leadKind ? (baseFlags & ~F_LOOK) | strokeLook(railsGiven.leadKind[k]) : baseFlags;
+          const f: number[] = [], fl = look | (railsGiven.leadBuilt[k] ? 0 : F_FADED);
           if (fl !== f0 && !segFlags) segFlags = new Array(b.count).fill(f0);
           b.add(pts, TRACK, e.id, fl, false, fractionAlong(lp.lpts, pts[0], pts[1]) * lptsLen, undefined, 0, f);
           src!.push(...f.map((j) => (leadSrc ? leadSrc[j] ?? 0 : j)));
@@ -615,18 +617,19 @@ export function buildEdges(
       const ramps: number[] = [];
       rampMarks(middleOf(lp, order), e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, look === "tram" ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
-      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: f0, offs, apart, trackByTrack, spread, railsGiven, rails, order, planned: plannedKey, looks: looksKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
+      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: f0, offs, apart, trackByTrack, spread, railsGiven, rails, order, planned: plannedKey, looks: looksKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed, strokes.flags, f0), train: NO_TRAIN };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
-      const speed = speedsOf(c.src, new Float32Array(c.strokes.count));
+      const speed = speedsOf(c.src, new Float32Array(c.strokes.count), c.strokes.flags, c.flags);
       c = sameBytes(speed, c.speed) ? { ...c, speedGiven: sg, vmin: e.vminKmh } : { ...c, speedGiven: sg, vmin: e.vminKmh, speed };
     }
     return c;
     /** per segment of a piece's strokes (`src`: the segment of the given points each is on), its speed limit */
-    function speedsOf(src: number[] | null, into: Float32Array): Float32Array {
+    function speedsOf(src: number[] | null, into: Float32Array, flags: ArrayLike<number> | undefined, flag: number): Float32Array {
       for (let j = 0; j < into.length; j++) {
-        const k = src ? src[j] : j;
-        into[j] = sg ? (sg[k] ?? 0) : e.vminKmh;
+        const k = src ? src[j] : j, kmh = sg ? (sg[k] ?? 0) : e.vminKmh;
+        // (on a mixed piece a segment without the high-speed look is an ordinary track's)
+        into[j] = e.ordinary && !((flags?.[j] ?? flag) & F_LOOK) ? ordinaryKmh(kmh) : kmh;
       }
       return into;
     }

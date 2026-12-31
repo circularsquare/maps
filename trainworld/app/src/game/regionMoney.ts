@@ -73,7 +73,7 @@ type EdgeChange = readonly [TrackEdge | undefined, TrackEdge | undefined];
  * track cuts it, and a cut lays nothing: the metres built pieces lost come off those that appeared, by kind of track. */
 function laidTrack(changes: EdgeChange[]): [TrackEdge, number][] {
   const lost = new Map<string, number>(), more = new Map<string, number>(), laid: TrackEdge[] = [];
-  const kindOf = (e: TrackEdge) => (e.crossover ? "" : `${e.tracks} ${e.kind ?? 0} ${!!e.hsr}`);
+  const kindOf = (e: TrackEdge) => (e.crossover ? "" : `${e.tracks} ${e.kind ?? 0} ${!!e.hsr} ${e.ordinary ?? 0}`);
   for (const [x, e] of changes) {
     if (x?.built) add(lost, kindOf(x), x.lengthM - (e?.built ? e.lengthM : 0));
     else if (e?.built) laid.push(e), add(more, kindOf(e), e.lengthM);

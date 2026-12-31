@@ -129,7 +129,7 @@ const QUERY_HANDLERS: QueryHandlers = {
     return Float64Array.from(out);
   },
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
-  rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind),
+  rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks),
   blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_quote()]),
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),

@@ -20,6 +20,7 @@ import { useLatestAnswer } from "./useClockQuery";
 import { queryClock } from "../workers/clockClient";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 import { WholeOnly } from "./widgets";
+import { kindOf, trackAt, TRACK_SPECS } from "../game/trackKinds";
 
 const PLUS = 10;
 
@@ -111,6 +112,7 @@ export function TrackPicture() {
   };
   const rows: TrackArrowRow[] = tracks.map((tr, i) => ({
     ...directionRow(`${tr.edge}:${tr.slot}`, tr.dir === null ? "both" : boundOf(w, row(tr.edge), tr.dir), i + 1, targetsFor(tr)),
+    fast: kindOf(trackAt(row(tr.edge), tr.slot ?? 0)) === TRACK_SPECS.highSpeed.id,
     bold: isPicked(tr, picked, p.edges),
     pressed: isPicked(tr, picked, p.edges),
     pick: () => pickTrack(tr),

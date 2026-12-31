@@ -8,7 +8,7 @@
 import { BAND_STRIDE, copyBands } from "./bandConstants";
 import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
-import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, LINE_LOOKS, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, LINE_LOOKS, railOf, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { assignPeerClearance, CHEVRON_STRIDE, sampleOneWayTracks, stopGridFlat, type OneWayTrack } from "./oneWayMarks";
 import { PLACE_STRIDE } from "./linePlace";
 import { fractionAlong } from "./stationSnap";
@@ -126,7 +126,9 @@ function withLook(out: Strokes, k: number, look: EdgeLook, line: boolean, at: nu
   if (look.built) f &= ~(F_BLUEPRINT | F_OFF | (line ? F_FADED : 0));
   if (look.off === true && f & F_BLUEPRINT) f |= F_OFF;
   if (look.off === false) f &= ~F_OFF;
-  if (look.kind !== undefined) {
+  // (tracks drawn as one stroke, rail 0, can't show one of them changed: they wait for the network)
+  const rail = look.slots === undefined ? 0 : railOf(f);
+  if (look.kind !== undefined && (look.slots === undefined || (rail > 0 && (look.slots >> (rail - 1)) & 1))) {
     const track = strokeLook(look.kind);
     f = (f & ~F_LOOK) | (line ? lineLook(track) : track);
   }

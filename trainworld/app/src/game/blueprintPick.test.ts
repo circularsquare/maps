@@ -3,7 +3,7 @@
 import "./bubbleTestEnv";
 import "./clock"; // before world: the game modules import each other in a loop
 import { world } from "./world";
-import { runOf } from "./blueprintPick";
+import { runOf, typeFits } from "./blueprintPick";
 import type { TrackEdge, WorldView } from "./types";
 
 function same(got: number[], want: number[], msg: string) {
@@ -30,4 +30,10 @@ same(runOf(4), [1, 2, 3, 4], "the same from the branch end");
 same(runOf(5), [5], "a branch still ends a run");
 same(runOf(12), [11, 12, 13], "the other row");
 same(runOf(21), [21], "a crossover is picked alone");
+
+// T-8494: some of a piece's tracks change between train and high speed only
+const some = (kind: "regular" | "hsr" | "tram") => ({ partly: true, kinds: new Set([kind]) });
+if (!typeFits("hsr", some("regular"))) throw new Error("some ordinary tracks to high speed");
+if (typeFits("tram", some("regular"))) throw new Error("some tracks to tram");
+if (typeFits("hsr", some("tram"))) throw new Error("some tram tracks to high speed");
 console.log("blueprintPick: ok");

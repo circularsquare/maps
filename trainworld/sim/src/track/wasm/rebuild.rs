@@ -76,6 +76,12 @@ impl TrackPicks {
     }
 }
 
+/// Whether `d` changes the type piece `e`'s constructed tracks give it (high speed if any is). A track still in the
+/// blueprint never does, so changing one costs no road crossing or station.
+fn built_turned(net: &Network, e: u32, d: &EdgeData) -> bool {
+    net.built_edge_kind(e, |key| d.tracks.kind_of(key, d.kind)) != net.built_edge_kind(e, |key| net.track_kind(e, key))
+}
+
 /// A rebuilt piece that doesn't pay for all its constructed tracks and its road crossings: what part of the tracks changes,
 /// their new type, and whether the piece's own type changes, which the crossings are paid with.
 struct SomeTracks {
@@ -93,7 +99,7 @@ impl SomeTracks {
             let built: Vec<u8> = net.edge_recs[*edge as usize].recs().iter().filter(|t| !t.planned).map(|t| t.key).collect();
             let now = |key: u8| d.tracks.kind_of(key, d.kind);
             let changed: Vec<u8> = built.iter().copied().filter(|&k| now(k) != net.track_kind(*edge, k)).collect();
-            let turned = d.kind != net.edge_kind[*edge as usize];
+            let turned = built_turned(net, *edge, d);
             (changed.len() < built.len() || !turned).then(|| Self {
                 edge: *edge,
                 part: changed.len() as f64 / built.len() as f64,
@@ -1179,7 +1185,7 @@ impl TrackApi {
             .take
             .iter()
             .filter_map(|op| match op {
-                Op::Edge { id, data: Some(d) } if d.kind != net.edge_kind[*id as usize] => Some(*id),
+                Op::Edge { id, data: Some(d) } if built_turned(net, *id, d) => Some(*id),
                 _ => None,
             })
             .collect();

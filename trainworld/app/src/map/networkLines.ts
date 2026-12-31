@@ -752,7 +752,14 @@ export function buildLines(
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
   const offEdge = { has: (id: number) => !!edgeEnds.get(id)?.off };
-  const hsrEdge = { has: (id: number) => !!edgeEnds.get(id)?.hsr };
+  /** whether the track `key` of piece `id` is high-speed; with no track named, whether the piece is */
+  const hsrTrack = (id: number, key: number) => {
+    const e = edgeEnds.get(id);
+    if (!e?.hsr) return false;
+    if (!e.ordinary) return true;
+    const rails = edgesSeen.get(id)?.railsGiven, slot = rails ? rails.order.indexOf(trackOf(edgesSeen, id, key)) : -1;
+    return slot < 0 || !((e.ordinary >> slot) & 1);
+  };
   const tramEdge = { has: (id: number) => isTram(edgeEnds.get(id) ?? {}) };
 
   const allLines: ClockLine[] = s.lines;
@@ -817,9 +824,9 @@ export function buildLines(
   lap("lines.arrays");
   /** a stroke's flags on piece `e`: faded where no train runs it yet (blueprint where its track is not built), and the
    * piece's kinds */
-  const strokeFlags = (l: LineRow, e: number, faded: boolean, blueprint: boolean) =>
+  const strokeFlags = (l: LineRow, e: number, faded: boolean, blueprint: boolean, key = -1) =>
     (faded ? F_FADED | (blueprint ? F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0) : 0) : 0)
-    | (l.type === "highSpeed" && hsrEdge.has(e) ? F_HSR : 0)
+    | (l.type === "highSpeed" && hsrTrack(e, key) ? F_HSR : 0)
     | (l.type === "tram" && tramEdge.has(e) ? F_TRAM : 0)
     | (l.type ? LINE_LOOKS[l.type] ?? 0 : 0);
   /** shares of a piece `len` m long `m` m from a, its ends exact */
@@ -883,7 +890,7 @@ export function buildLines(
       if (q.run * 4096 + q.branch !== chain) (chain = q.run * 4096 + q.branch), (d = 0);
       // (only where the way out covers all of it: past a line's end a piece may hold the way back alone)
       const beside = q.run === 1 && q.drawnBy < 0 && unplaced(q) && !!wayOut.get(q.piece)?.some((o) => o.key !== q.key && o.from <= q.from + 0.5 && o.to >= q.to - 0.5);
-      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0) | (beside ? F_WAY_BACK : 0) | (q.flags & LINE_ROUND ? F_PAIR_XO : 0), first = lines.count, from = d;
+      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0, q.key) | (beside ? F_WAY_BACK : 0) | (q.flags & LINE_ROUND ? F_PAIR_XO : 0), first = lines.count, from = d;
       d = lines.add(q.pts, l.id, e, flags, s.rev, d, s.stretch, q.lane, undefined, q.across, q.places);
       laid?.set(q, { first, end: lines.count, from, length: d - from });
       return { first, end: lines.count, from: s.w0, to: s.w1, rev: s.rev };
@@ -917,7 +924,7 @@ export function buildLines(
       for (const { row, flip } of list) {
         const e = row.piece;
         if (!edgesSeen.has(e)) continue;
-        const flags = strokeFlags(l, e, (row.flags & LINE_FADED) !== 0, (row.flags & LINE_BLUEPRINT) !== 0) | F_PAIR_XO;
+        const flags = strokeFlags(l, e, (row.flags & LINE_FADED) !== 0, (row.flags & LINE_BLUEPRINT) !== 0, row.key) | F_PAIR_XO;
         // Carry the pair's lane pitch in `a_lane` so widened pairs open the crossover in step with their middle.
         const pairLane = samplePairLane(row.pts, pair.pts, pair.lane, flip);
         lines.add(row.pts, l.id, e, flags, s.rev !== flip, 0, s.stretch, pairLane, undefined, row.across, row.places);

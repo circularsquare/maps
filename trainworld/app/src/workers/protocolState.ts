@@ -508,7 +508,7 @@ export interface FerryRow {
 /** T-5473: a piece's rails (`rail_polylines`, world units, x, y, height each, a to b): per track in id order (`offsets`'
  * order) its points and its key (T-5854: a line row names its track by key), per slot from the left its track's index in
  * them (the sim's slot), and its single-lead links with built flag, closed track key (-1 none), and piece end (0 a, 1 b). `rounds`: `PlaneRails`'. */
-export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[]; rounds?: Float64Array[] }
+export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadKind?: number[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[]; rounds?: Float64Array[] }
 
 /** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in world
  * units, x, y, height each, a to b; `drawnBy` (T-6004) the index in `LineRails.strokes` of the stroke row drawing it, -1
@@ -736,6 +736,8 @@ export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[];
 export interface EdgeLook {
   built?: boolean; off?: boolean; level?: [number, number]; tracks?: number;
   kind?: import("../game/trackKinds").TrackSpec["id"];
+  /** the tracks `kind` is for, a bit per slot (absent: all) */
+  slots?: number;
   /** T-4148: one-way single track's way, as the track model stores it (0 the run's own, 1 a to b, 2 b to a, 3 both) */
   oneWay?: 0 | 1 | 2 | 3;
   /** the edge's end nodes, a and b, with `oneWay` (its chevrons are laid in runs of joined pieces) */

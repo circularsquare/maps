@@ -8,7 +8,8 @@ import { computed, effect, signal, untracked } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
 import { hasRebuildQuote } from "../workers/protocolEdits";
 import { distance, levelLabel, money } from "./format";
-import { bpPicked, partlyPicked, pickedState } from "./blueprintPick";
+import { bpPicked, partlyPicked, pickedState, trackMasks, typeFits } from "./blueprintPick";
+import type { OneTrack } from "../map/trackPick";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import type { Level } from "./types";
 import { edit, say, world } from "./world";
@@ -17,7 +18,8 @@ import type { EdgeLook } from "../workers/protocol";
 import { ask, tool } from "./ui";
 import { modeShown } from "./modes";
 import { describeIssues, refusalSpec } from "./issues";
-import { REBUILD_TO, rebuildCode, type RebuildKind } from "./trackKinds";
+import { partMask, REBUILD_TO, rebuildCode, rebuildSpec, type RebuildKind } from "./trackKinds";
+import { edgeOf } from "./worldDiff";
 import { t, tList } from "../i18n";
 
 export type { RebuildKind } from "./trackKinds";
@@ -53,11 +55,24 @@ const version = computed(() => world.value?.version);
 
 /** What to rebuild (built pieces and stations) and what to: the selection bar's pick and choices. A null choice
  * keeps what the pieces have. */
-export interface RebuildTarget { edges: number[]; stations: number[] }
+export interface RebuildTarget { edges: number[]; stations: number[]; tracks?: readonly OneTrack[] }
 export interface RebuildChoice { level: Level | null; kind: RebuildKind | null }
 
-const opOf = (p: RebuildTarget, c: RebuildChoice) =>
-  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? rebuildCode(c.kind) : 0 });
+const opOf = (p: RebuildTarget, c: RebuildChoice) => {
+  const tracks = trackMasks(p.tracks, p.edges);
+  return { edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? rebuildCode(c.kind) : 0, ...(tracks ? { tracks } : {}) };
+};
+
+/** The sim's looks are a piece's: on one with only some tracks picked, the chosen type is theirs alone. */
+function onPicked(looks: Map<number, EdgeLook>, { edges, kind, tracks }: ReturnType<typeof opOf>) {
+  const w = world.peek();
+  tracks?.forEach((mask, k) => {
+    const e = w && edgeOf(w, edges[k]), look = looks.get(edges[k]);
+    const slots = e ? partMask(mask, e.tracks) : undefined;
+    if (slots !== undefined && look && kind) looks.set(edges[k], { ...look, kind: rebuildSpec(kind).id, slots });
+  });
+  return looks;
+}
 
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live?: () => boolean): Promise<RebuildQuote | null> {
@@ -67,7 +82,7 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live
   const d = answer.subarray(1, 1 + answer[0]);
   const nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
   const kinds = String.fromCharCode(...answer.subarray(1 + answer[0], looksAt)).split("\n").filter(Boolean);
-  const looks = looksOf(answer.subarray(looksAt, looksAt + nLooks));
+  const looks = onPicked(looksOf(answer.subarray(looksAt, looksAt + nLooks)), op);
   const changedAt = 4 + d[3], end = changedAt + d[1];
   const refused = Array.from(d.subarray(4, changedAt), Number);
   const beyond: RebuildQuote["beyond"] = [];
@@ -127,10 +142,19 @@ effect(() => {
   version.value;
   const mine = ++seq;
   rebuildQuote.value = null;
-  // (a choice made before the pick narrowed to part of a piece is dropped with its preview)
-  const w = world.peek(), unable = !p.built || (!!w && partlyPicked(w, p));
-  if (unable || (level === null && kind === null)) {
-    if (unable) { rebuildLevel.value = rebuildKind.value = null; }
+  // (a choice made before the pick narrowed to part of a piece, which the pick no longer takes, is dropped with its
+  // preview)
+  const w = world.peek();
+  if (p.built && w && partlyPicked(w, p)) {
+    const unfit = kind !== null && !typeFits(kind, pickedState.peek());
+    if (level !== null || unfit) {
+      rebuildLevel.value = null;
+      if (unfit) rebuildKind.value = null;
+      return;
+    }
+  }
+  if (!p.built || (level === null && kind === null)) {
+    if (!p.built) rebuildLevel.value = rebuildKind.value = null;
     return;
   }
   const live = () => mine === seq;

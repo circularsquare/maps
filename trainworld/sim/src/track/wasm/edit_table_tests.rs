@@ -1563,6 +1563,8 @@ fn quad_with_a_line_on_each_pair(ordinary: &[u8], lines_first: bool) -> TrackApi
 fn tracks_of_two_types_in_one_piece() {
     lines_on_tracks_of_two_types();
     some_tracks_rebuilt();
+    planned_track_beside_a_widened_station();
+    planned_track_on_a_tight_curve();
 }
 
 fn lines_on_tracks_of_two_types() {
@@ -1618,6 +1620,101 @@ fn run_with_a_crossover(n: u8) -> (TrackApi, u32) {
     assert_eq!(a.set_line_type(0, TrainType::HighSpeed as u8), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     (a, xo)
+}
+
+/// A platform between two tracks widens them, so the station's price holds track: built tracks are priced as their own
+/// type, whatever a planned track beside them is, and everything is paid once.
+fn planned_track_beside_a_widened_station() {
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let copy = |a: &TrackApi| {
+        let mut b = api_rich();
+        assert!(b.load(&a.save()));
+        b
+    };
+    let at = |a: &TrackApi| piece_near(a, 0.0, -3_000.0);
+    let station = |a: &TrackApi| node_near(a, 0.0, -5_000.0);
+    // (what stands, built new: the pieces and the station)
+    let worth = |a: &TrackApi| live(a).into_iter().map(|e| a.w.net.built_edge_cost(e)).sum::<f64>() + a.w.net.station_build_price(station(a));
+    let slots = |a: &TrackApi, planned: bool| a.w.net.edge_recs[at(a) as usize].recs().iter().enumerate().filter(|(_, t)| t.planned == planned).map(|(s, _)| 1 << s).collect::<Vec<u32>>();
+    let kinds = |a: &TrackApi, planned: bool| a.w.net.edge_recs[at(a) as usize].recs().iter().filter(|t| t.planned == planned).map(|t| a.w.net.track_kind(at(a), t.key)).collect::<Vec<_>>();
+    let (fast, slow) = (TrackKind::HighSpeed as i32 + 1, TrackKind::Regular as i32 + 1);
+
+    let mut built = api_rich();
+    let on = route(&mut built, free(0.0, 0.0), free(0.0, -10_000.0), 2);
+    assert_eq!(built.add_station_as(0, on, 0.0, -5_000.0, 200, "I".into(), TEMPLATE_ISLAND, 2, 0.0, -5_000.0), 0, "{}", built.issue_kinds());
+    assert_eq!(built.construct_all(), 0, "{}", built.issue_kinds());
+    assert!(built.w.net.spread_split(station(&built)).1 > 0.0, "the station widens the built tracks");
+    let mut mixed = copy(&built);
+    rebuild_tracks(&mut mixed, 2, &[0], TrackKind::HighSpeed);
+
+    for side in [-1, 1] {
+        // the built tracks ordinary, then one of each, each with a planned track beside them
+        let [mut ordinary_wide, mixed_wide] = [&built, &mixed].map(|a| {
+            let mut a = copy(a);
+            let on = at(&a);
+            assert_eq!(a.add_track(&[on], side), 0, "side {side}: {}", a.issue_kinds());
+            a
+        });
+        let planned: u32 = slots(&ordinary_wide, true).iter().sum();
+        let on = at(&ordinary_wide);
+
+        // A planned track can't be tram on its own.
+        let before = ordinary_wide.save();
+        assert_ne!(ordinary_wide.rebuild_pieces(&[on], &[], 99.0, TrackKind::Tram as i32 + 1, &[planned]), 0, "side {side}");
+        assert!(ordinary_wide.save() == before, "side {side}: tram refused");
+
+        let (start, cash) = (worth(&ordinary_wide), ordinary_wide.cash());
+        assert_eq!(ordinary_wide.rebuild_pieces(&[on], &[], 99.0, fast, &[planned]), 0, "side {side}: {}", ordinary_wide.issue_kinds());
+        assert_eq!((kinds(&ordinary_wide, true), kinds(&ordinary_wide, false)), (vec![TrackKind::HighSpeed], vec![TrackKind::Regular; 2]), "side {side}");
+        assert!(ordinary_wide.cash() == cash && near(worth(&ordinary_wide), start), "side {side}: paid once: a planned track changes no built price, {start} then {}", worth(&ordinary_wide));
+        let turned = copy(&ordinary_wide);
+        assert_eq!(ordinary_wide.construct_all(), 0, "side {side}: {}", ordinary_wide.issue_kinds());
+        let (paid, rise) = (cash - ordinary_wide.cash(), worth(&ordinary_wide) - start);
+        assert!(near(paid, rise), "side {side}: paid once: {paid} for {rise}");
+
+        // Beside a planned high-speed track the built ones rebuild at the price they have without it, and Construct then
+        // charges only what isn't built yet: a high-speed track back to ordinary, and ordinary track raised.
+        let mut mixed_wide = mixed_wide;
+        let one = at(&mixed_wide);
+        let planned: u32 = slots(&mixed_wide, true).iter().sum();
+        // (1 where it is high speed already)
+        let _ = mixed_wide.rebuild_pieces(&[one], &[], 99.0, fast, &[planned]);
+        assert_eq!(kinds(&mixed_wide, true), vec![TrackKind::HighSpeed], "side {side}");
+        for (beside, plain, level, code) in [(&mixed_wide, &mixed, 99.0, slow), (&turned, &built, 1.0, 0)] {
+            let [mut beside, mut plain] = [beside, plain].map(copy);
+            let picks = [&beside, &plain].map(|a| if code == 0 {
+                vec![]
+            } else {
+                vec![a.w.net.edge_recs[at(a) as usize].recs().iter().enumerate().filter(|(_, t)| !t.planned && a.w.net.track_kind(at(a), t.key).is_hsr()).map(|(s, _)| 1 << s).sum::<u32>()]
+            });
+            let (from, to) = (at(&beside), at(&plain));
+            let without = plain.rebuild_quote(&[to], &[], level, code, &picks[1])[0];
+            let quote = beside.rebuild_quote(&[from], &[], level, code, &picks[0])[0];
+            assert!(without > 0.0 && near(quote, without), "side {side}, level {level}: paid once: {quote}, without the planned track {without}");
+            let cash = beside.cash();
+            assert_eq!(beside.rebuild_pieces(&[from], &[], level, code, &picks[0]), 0, "side {side}, level {level}: {}", beside.issue_kinds());
+            assert!(near(cash - beside.cash(), quote), "side {side}, level {level}");
+            let (stood, cash) = (worth(&beside), beside.cash());
+            assert_eq!(beside.construct_all(), 0, "side {side}, level {level}: {}", beside.issue_kinds());
+            let (paid, rise) = (cash - beside.cash(), worth(&beside) - stood);
+            assert!(near(paid, rise), "side {side}, level {level}: paid once: {paid} for {rise}");
+        }
+    }
+}
+
+/// A planned track beside an ordinary curve too tight for high speed stays ordinary.
+fn planned_track_on_a_tight_curve() {
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 3000.0, 0.0], &[3000.0, 0.0, 40.0, 0.0], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let curve = live(&a)[0];
+    assert_eq!(a.add_track(&[curve], 1), 0, "{}", a.issue_kinds());
+    let slot: u32 = a.w.net.edge_recs[curve as usize].recs().iter().enumerate().filter(|(_, t)| t.planned).map(|(s, _)| 1 << s).sum();
+    assert!(slot > 0);
+    let before = a.save();
+    assert_ne!(a.rebuild_pieces(&[curve], &[], 99.0, TrackKind::HighSpeed as i32 + 1, &[slot]), 0);
+    assert_eq!(a.issue_kinds(), "Geom:RadiusTooSmall");
+    assert!(a.save() == before);
 }
 
 fn some_tracks_rebuilt() {
@@ -1694,22 +1791,39 @@ fn some_tracks_rebuilt() {
             let on = piece_near(&wide, 0.0, -7_000.0);
             assert_eq!(wide.add_track(&[on], *side), 0, "{row}, side {side}: {}", wide.issue_kinds());
             assert!(wide.w.net.edge_planned(on) && wide.w.net.edge_recs[on as usize].any_ordinary());
-            // Rebuilt whole as the other type, the planned track keeps its own and only the built track that changes is paid;
-            // asked again, nothing changes and nothing is paid.
+            // The planned track picked alone changes type free, also where it turns a piece of ordinary built track.
+            let planned_slot: u32 = wide.w.net.edge_recs[on as usize].recs().iter().enumerate().filter(|(_, t)| t.planned).map(|(s, _)| 1 << s).sum();
+            let mut alone = api_rich();
+            assert!(alone.load(&wide.save()));
+            alone.set_fleets(&mixed.fleets());
+            // (all ordinary first; 1 where it already is)
+            let _ = alone.rebuild_pieces(&[on], &[], 99.0, TrackKind::Regular as i32 + 1, &[]);
+            let (code, cash) = (TrackKind::HighSpeed as i32 + 1, alone.cash());
+            assert_eq!(alone.rebuild_quote(&[on], &[], 99.0, code, &[planned_slot])[0], 0.0, "{row}, side {side}");
+            assert_eq!(alone.rebuild_pieces(&[on], &[], 99.0, code, &[planned_slot]), 0, "{row}, side {side}: {}", alone.issue_kinds());
+            assert_eq!(alone.cash(), cash, "{row}, side {side}: a planned track is paid on Construct");
+            let kinds_of = |a: &TrackApi, planned: bool| a.w.net.edge_recs[on as usize].recs().iter().filter(|t| t.planned == planned).map(|t| a.w.net.track_kind(on, t.key)).collect::<Vec<_>>();
+            assert_eq!((kinds_of(&alone, true), kinds_of(&alone, false)), (vec![TrackKind::HighSpeed], vec![TrackKind::Regular; 2]), "{row}, side {side}");
+
+            // Rebuilt whole as the other type, the planned track goes along free and only the built track that changes is
+            // paid; asked again, nothing changes and nothing is paid.
             let types = |a: &TrackApi, planned: bool| a.w.net.edge_recs[on as usize].recs().iter().filter(|t| t.planned == planned).map(|t| a.w.net.track_kind(on, t.key)).collect::<Vec<_>>();
             let own = types(&wide, true);
             let other = if own[0].is_hsr() { TrackKind::Regular } else { TrackKind::HighSpeed };
             let mut whole = api_rich();
             assert!(whole.load(&wide.save()));
             whole.set_fleets(&mixed.fleets());
-            let (code, was) = (other as i32 + 1, whole.w.net.edge_kind.clone());
+            let code = other as i32 + 1;
             let quote = whole.rebuild_quote(&[on], &[], 99.0, code, &[])[0];
             let cash = whole.cash();
             assert_eq!(whole.rebuild_pieces(&[on], &[], 99.0, code, &[]), 0, "{row}, side {side}: {}", whole.issue_kinds());
-            assert_eq!((types(&whole, true), types(&whole, false)), (own, vec![other; 2]), "{row}, side {side}");
-            let net = &whole.w.net;
-            let crossovers: f64 = live(&whole).into_iter().filter(|&e| e != on && net.edge_kind[e as usize] != was[e as usize]).map(|e| net.built_edge_cost(e)).sum();
-            assert!(near(quote, net.built_edge_cost(on) / 2.0 + crossovers), "{row}, side {side}: {quote}");
+            assert_eq!((types(&whole, true), types(&whole, false)), (vec![other; own.len()], vec![other; 2]), "{row}, side {side}");
+            // (no road crossing or station comes from the planned track: the price is that of the piece without it)
+            let mut plain = api_rich();
+            assert!(plain.load(&saved));
+            plain.set_fleets(&mixed.fleets());
+            let without = plain.rebuild_quote(&[on], &[], 99.0, code, &[])[0];
+            assert!(near(quote, without), "{row}, side {side}: {quote}, without the planned track {without}");
             assert!(near(cash - whole.cash(), quote), "{row}, side {side}: quoted {quote}, paid {}", cash - whole.cash());
             let (saved, cash) = (whole.save(), whole.cash());
             assert_eq!(whole.rebuild_quote(&[on], &[], 99.0, code, &[])[0], 0.0);

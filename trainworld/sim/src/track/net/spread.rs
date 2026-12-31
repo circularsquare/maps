@@ -1911,8 +1911,11 @@ impl Network {
         let (mut all, mut built) = (0.0, 0.0);
         for (e, lengths) in pieces {
             let i = e as usize;
-            let double = cost::track_cost_s(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), 1.0, self.edge_kind[i]);
-            let [full, laid] = lengths.map(|(longest, total)| double * cost::tracks_share_by_len(longest, total));
+            let kinds = [self.edge_kind[i], self.built_edge_kind(e, |key| self.track_kind(e, key))];
+            let [full, laid] = [0, 1].map(|k| {
+                let (longest, total) = lengths[k];
+                cost::track_cost_s(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), 1.0, kinds[k]) * cost::tracks_share_by_len(longest, total)
+            });
             all += full;
             built += laid;
         }

@@ -1,7 +1,7 @@
 // The track inspector (SPEC 8): what a piece of track is. T-3746: information only; a click on track makes it
 // the pick too, and the selection bar at the top of the map holds every control (ui/Blueprint.tsx).
 
-import { isTram, specOf, TRACK_SPECS, trackLook } from "../../game/trackKinds";
+import { isTram, kindOf, kindsOn, specOf, trackAt, trackKmh, TRACK_SPECS, trackLook } from "../../game/trackKinds";
 import { distance, levelLabel, money, speed, upkeepHereLines } from "../../game/format";
 import { lineUpkeepLines, trackUpkeepLines } from "../trackPrice";
 import { selection, tool } from "../../game/ui";
@@ -17,7 +17,7 @@ import { edgeZone } from "../../game/regionRules";
 import { zoneCountry } from "../../game/cities";
 import { trackBuilt } from "../../game/remove";
 import { kindTop, PieceLimit } from "./PieceLimit";
-import { bpPicked, limitPieces, pickedTracks, pickPlace, pickWorld } from "../../game/blueprintPick";
+import { bpPicked, limitPieces, pickedState, pickedTracks, pickPlace, pickWorld } from "../../game/blueprintPick";
 import { edgeOf } from "../../game/worldDiff";
 import { boundOf, placeTracks, trackDir } from "../../game/oneTrack";
 import type { Level, LineInput, TrackEdge } from "../../game/types";
@@ -40,6 +40,9 @@ export function TrackInspector({ edge }: { edge: number }) {
   const whole = picked.includes(e.id) && pairedIn(w, picked).has(e.id) ? limitPieces(bpPicked.value) : [e];
   // T-4024: one piece of three or more tracks is titled by its count too
   const four = whole.length > 1 || (e.tracks > 2);
+  const types = new Set(whole.flatMap((x) => kindsOn(x).map(kindOf)));
+  const mixed = types.has(TRACK_SPECS.regular.id) && types.has(TRACK_SPECS.highSpeed.id);
+  const count = whole.reduce((n, x) => n + x.tracks, 0);
   // T-3956: one track picked (the second click): its way as its title, the place it is part of under it
   const tracks = pickedTracks(bpPicked.value);
   const one = tracks?.find((o) => o.edge === e.id);
@@ -59,10 +62,10 @@ export function TrackInspector({ edge }: { edge: number }) {
   return (
     <>
       <div class="title">
-        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : spec === TRACK_SPECS.busway ? t("trackInspector.nameBusway") : isTram(e) ? t(spec === TRACK_SPECS.streetTram ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind })}</span>
+        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{mixed ? t("trackInspector.mixedTrain") : four ? t("trackInspector.nameTracks", { count }) : spec === TRACK_SPECS.busway ? t("trackInspector.nameBusway") : isTram(e) ? t(spec === TRACK_SPECS.streetTram ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind })}</span>
       </div>
       <div class="sub muted">
-        {tSeries([distance(e.lengthM), spec === TRACK_SPECS.busway ? t("trackInspector.kindBusway") : four && kind === "double" ? t("trackInspector.kindTrain") : t("trackInspector.kind", { kind }), lv])}
+        {tSeries([distance(e.lengthM), mixed ? (count > 2 ? t("trackInspector.nameTracks", { count }) : "") : spec === TRACK_SPECS.busway ? t("trackInspector.kindBusway") : four && kind === "double" ? t("trackInspector.kindTrain") : t("trackInspector.kind", { kind }), lv].filter(Boolean))}
       </div>
       <Built built={e.built} />
       {movePlan && <MovePlanActions root={movePlan.root} />}
@@ -146,7 +149,12 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
   const lv = lo === hi ? t("trackInspector.level", { level: levelLabel(lo) }) : t("trackInspector.levels", { from: levelLabel(lo), to: levelLabel(hi) });
   const dir = trackDir(e, slot);
   const bound = dir === null ? "both" : boundOf(w, e, dir);
-  const title = count >= 2 && idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
+  const picked = pickedState.value.tracks;
+  // each picked track as its own type, which caps its speed
+  const own = tracks.flatMap((o) => rows.filter((x) => x.id === o.edge).map((x) => {
+    return { ...trackAt(x, o.slot), vminKmh: trackKmh(x, o.slot, x.vminKmh) };
+  }));
+  const title = picked > 1 ? t("trackInspector.nameTracks", { count: picked }) : count >= 2 && idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
   const movePlan = rows.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
   const lines = e.kind === 4
     ? linesOn(w.save.lines, rows)
@@ -159,13 +167,13 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
       <div class="title">
         <span class="name">{title}</span>
       </div>
-      <div class="sub muted">{tSeries([t(specOf(e) === TRACK_SPECS.regular ? "trackInspector.partOfTrain" : "trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
+      <div class="sub muted">{tSeries([t(specOf(trackAt(e, slot)) === TRACK_SPECS.regular ? "trackInspector.partOfTrain" : "trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
       {/* T-4847: a track added to constructed track is blueprint until Construct */}
       <Built built={tracks.every((o) => rows.every((x) => x.id !== o.edge || trackBuilt(x, o.slot)))} />
       {movePlan && <MovePlanActions root={movePlan.root} />}
       <ul class="rows top-speed">
         {e.kind === 4 && <PieceLimit e={e} />}
-        <SlowestRow pieces={rows} top={e.kind !== 4} />
+        <SlowestRow pieces={own} top={e.kind !== 4} />
       </ul>
       <LinesHere e={e} lines={lines} />
     </>

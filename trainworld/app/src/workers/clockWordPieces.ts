@@ -6,6 +6,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
 import { type EdgeLook, type EdgeSpan, type EditOp, type EditWord } from "./protocol";
 import { tracksLook } from "./protocolState";
+import { partMask, rebuildSpec } from "../game/trackKinds";
 import type { Posted } from "./clockWord";
 import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 
@@ -41,11 +42,12 @@ function syncKnown(posted: Pick<Posted, "posts" | "edges">): Map<number, Row> {
   return knownEdges;
 }
 
+/** A piece's kind and which of its tracks are marked ordinary. */
+const kindNow = (api: TrackApi, id: number) => ({ kind: api.edge_kind(id), ordinary: api.edge_flags_of(new Uint32Array([id]))[7] ?? 0 });
+
 export function pieceWordBefore(api: TrackApi, op: EditOp, _posted: Posted): unknown {
   if (op.op !== "edgesKind") return undefined;
-  const kinds = new Map<number, number>();
-  for (const id of op.edges) kinds.set(id, api.edge_kind(id));
-  return kinds;
+  return new Map(op.edges.map((id) => [id, kindNow(api, id)]));
 }
 
 export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: Pick<Posted, "posts" | "edges">, before?: unknown): Partial<EditWord> | undefined {
@@ -58,7 +60,15 @@ export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: P
   }
   if (op.op === "edgesKind") {
     const edges: NonNullable<EditWord["edges"]> = [];
-    for (const [id, k0] of (before as Map<number, number> | undefined) ?? []) { const k1 = api.edge_kind(id); if (k1 !== k0) edges.push({ edge: id, kind: k1 as EdgeLook["kind"] }); }
+    const was = before as Map<number, ReturnType<typeof kindNow>> | undefined;
+    op.edges.forEach((id, k) => {
+      const x = was?.get(id);
+      if (!x) return;
+      const now = kindNow(api, id);
+      if (now.kind === x.kind && now.ordinary === x.ordinary) return;
+      const slots = partMask(op.tracks?.[k], known.get(id)?.[0] ?? 0);
+      edges.push(slots === undefined ? { edge: id, kind: now.kind as EdgeLook["kind"] } : { edge: id, kind: rebuildSpec(op.kind).id, slots });
+    });
     return { edges };
   }
   const t = api.peek_touched();
