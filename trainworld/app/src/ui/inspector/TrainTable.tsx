@@ -37,6 +37,7 @@ import type { Shared } from "./mareyShare";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 import { dayKind, pickedOf, pickedTrain } from "./trainPick";
 import { backIndices, groupTable, lineRows, type TtLayout } from "./ttRows";
+import { dailyRuns } from "./schedule";
 import { depDirection } from "./StationTimetable";
 
 const DAY = 86400, HOUR = 3600;
@@ -496,7 +497,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // the chart's top-to-bottom way first, so the rows read in its order
   const down = drawnReversed(byId.get(axis.stops[0]), byId.get(axis.stops[n - 1]), !!st.loop) ? 1 : 0;
   const [pick, setPick] = useState<number | null>(null);
-  const dir = pick ?? down;
+  // alone in the table, the line offers only the ways it has trains
+  const runs = [down, 1 - down].filter((d) => others.length || rel.length || dailyRuns(axis, st).includes(d));
+  const dir = pick !== null && runs.includes(pick) ? pick : runs[0];
   const cols = both?.[dir] ?? [];
   const times = useMemo(() => Float64Array.from(cols, (c) => c.t), [cols]);
   const levels = useMemo(() => pickLevels(cols), [cols]);
@@ -852,7 +855,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   return (
     <div class={adding ? "tt adding" : "tt"}>
       <div class="sp-tabs">
-        <Segmented<number> options={[[down, label(down)], [1 - down, label(1 - down)]]} value={dir} onChange={(d) => { setPick(d); pickedTrain.value = null; }} />
+        {runs.length > 1 && <Segmented<number> options={runs.map((d): [number, string] => [d, label(d)])} value={dir} onChange={(d) => { setPick(d); pickedTrain.value = null; }} />}
         {otherDay !== null && (
           <Segmented<number> options={[[0, t("schedule.weekdays")], [1, t("schedule.weekends")]]} value={viewing === null ? todayRow : 1 - todayRow}
             onChange={(k) => { dayKind.value = k === todayRow ? null : k; pickedTrain.value = null; }} />

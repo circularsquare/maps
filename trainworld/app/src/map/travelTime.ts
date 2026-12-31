@@ -36,6 +36,8 @@ export function travelPointer(map: MlMap, place: { lng: number; lat: number } | 
 function picture(box: RasterBox, res: number, cities: string[], parts: (Float64Array | undefined)[], old?: Geometry) {
   const { W, H, x0, x1, y0, y1 } = box;
   const sx = W / (x1 - x0), sy = H / (y1 - y0);
+  // the box can run past the antimeridian: a mercator x in the turn of the world nearest its middle
+  const near = (x: number) => x + Math.round((x0 + x1) / 2 - x);
   function project(id: bigint, cx: number) {
     return h3Outline(id).map((ll): [number, number] => {
       const corner = MercatorCoordinate.fromLngLat(ll);
@@ -46,11 +48,11 @@ function picture(box: RasterBox, res: number, cities: string[], parts: (Float64A
   const parentOf = parentIndex(BUBBLE_RES[1]);
   function* cells(rows: Float64Array[]) {
     for (const part of rows) for (let i = 0; i < part.length; i += 4) {
-      const p = MercatorCoordinate.fromLngLat([part[i], part[i + 1]]);
+      const p = MercatorCoordinate.fromLngLat([part[i], part[i + 1]]), cx = near(p.x);
       const id = travelIndex(part[i + 3]);
       const key = res === BUBBLE_RES[0] ? parentOf(id) : id;
-      const parent = key === id ? undefined : { id: key, outline: () => project(key, p.x) };
-      yield { x: (p.x - x0) * sx - 0.5, y: (p.y - y0) * sy - 0.5, outline: project(id, p.x), parent };
+      const parent = key === id ? undefined : { id: key, outline: () => project(key, cx) };
+      yield { x: (cx - x0) * sx - 0.5, y: (p.y - y0) * sy - 0.5, outline: project(id, cx), parent };
     }
   }
   const geometry = travelGeometry(box, res, cities, parts, rows => ownership(W, H, cells(rows)), old);
@@ -58,7 +60,7 @@ function picture(box: RasterBox, res: number, cities: string[], parts: (Float64A
   const { pixels, times } = paint(geometry, parts, travelColour);
   function index(point: TravelPoint) {
     const p = MercatorCoordinate.fromLngLat(worldToLonLat(point.x, point.y));
-    const x = Math.floor((p.x - x0) * sx), y = Math.floor((p.y - y0) * sy);
+    const x = Math.floor((near(p.x) - x0) * sx), y = Math.floor((p.y - y0) * sy);
     return x >= 0 && x < W && y >= 0 && y < H ? y * W + x : -1;
   }
   const area = (p: TravelPoint) => areas[index(p)] ?? 0;

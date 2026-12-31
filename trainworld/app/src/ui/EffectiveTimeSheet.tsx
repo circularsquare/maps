@@ -252,7 +252,8 @@ function ShareCurve({ width }: { width: number }) {
   const sx = (q: number) => x0 + (q / Q_MAX) * (x1 - x0), sy = (v: number) => y1 - v * (y1 - y0);
   const path = (f: (q: number) => number) => "M" + Array.from({ length: 126 }, (_, i) => (i * Q_MAX) / 125).map((q) => pt(sx(q), sy(f(q)))).join("L");
   const town = iconInk(LINE_TYPE_BY_ID.train.colour), far = iconInk(LINE_TYPE_BY_ID.hsr.colour), near = path(ratioShare);
-  const ratio = selectedRatio(), q = ratio === null ? null : Math.min(ratio, Q_MAX);
+  // a ratio past the axis keeps its own height at the right edge
+  const ratio = selectedRatio(), q = ratio === null ? null : Math.min(ratio, Q_MAX), share = ratio === null ? 0 : ratioShare(ratio);
   const of = (id: ExampleTrip["id"]) => exampleTrips().find((x) => x.id === id)!.ratio;
   // each name on the side the two curves leave free
   const dots: [q: number, share: number, name: string, dx: number, dy: number][] = [
@@ -273,8 +274,8 @@ function ShareCurve({ width }: { width: number }) {
         <circle class="et-dot" cx={sx(at)} cy={sy(share)} r="4" /><text x={sx(at) + dx} y={sy(share) + dy} text-anchor={dx < 0 ? "end" : "start"}>{name}</text>
       </g>)}
       {q !== null && <g>
-        <line class="et-guide" x1={sx(q)} x2={sx(q)} y1={sy(ratioShare(q))} y2={y1} />
-        <circle class="et-dot et-this" cx={sx(q)} cy={sy(ratioShare(q))} r="4" />
+        <line class="et-guide" x1={sx(q)} x2={sx(q)} y1={sy(share)} y2={y1} />
+        <circle class="et-dot et-this" cx={sx(q)} cy={sy(share)} r="4" />
         <text x={sx(q) + (q > 1.8 ? -6 : 6)} y={y1 - 12} text-anchor={q > 1.8 ? "end" : "start"}>{t("effectiveTime.thisTrip")}</text>
       </g>}
       <text class="tg-label" x={(x0 + x1) / 2} y={CURVE_H - 10} text-anchor="middle">{t("effectiveTime.curveAxis")}</text>

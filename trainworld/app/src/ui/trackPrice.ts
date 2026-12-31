@@ -89,5 +89,6 @@ export function lineUpkeepLines(e: TrackEdge, m: MoneyState): string[] {
 /** The base price before any one-platform discount. */
 export function stationUpkeepLine({ level, kind }: Pick<StationInput, "level" | "kind">, m: MoneyState): string {
   const v = { price: money(stationUpkeepOf(m, { level, kind })), rider: smallMoney(m.upkeepRider * m.economy) };
+  if (kind === TRACK_SPECS.cable.id) return t("stationInspector.cableUpkeepRiders", v);
   return t(Math.round(level) < 0 ? "trackInspector.upkeepStationUnderRiders" : "trackInspector.upkeepStationRiders", v);
 }

@@ -400,7 +400,8 @@ export function FareGraph({ nodes, scale, big = false, preview = farePreview }: 
     // the figures keep the dragged values until the game has taken them
     void setFares(f).then(() => { if (!drag.current) farePreview.value = null; });
   };
-  const dragProps = { onPointerMove: move, onPointerUp: end, onPointerCancel: end };
+  const cancel = () => { drag.current = null; farePreview.value = null; };
+  const dragProps = { onPointerMove: move, onPointerUp: end, onPointerCancel: cancel };
 
   // zoom about the origin: the wheel, or two fingers apart and together
   const onWheel = (e: WheelEvent) => {
@@ -486,7 +487,7 @@ export function FareGraph({ nodes, scale, big = false, preview = farePreview }: 
       <path class={"fg-curve" + (ghost ? " fg-under" : "")} d={curve} clip-path={`url(#${clipId})`} />
       <rect class="fg-hover" x={L} y={T} width={R - L} height={B - T} data-tip={hoverTip}
         onPointerDown={plotDown} onPointerMove={(e) => { if (drag.current) move(e); else plotMove(e); }}
-        onPointerUp={(e) => { if (drag.current) end(); plotUp(e); }} onPointerCancel={(e) => { if (drag.current) end(); plotUp(e); }}
+        onPointerUp={(e) => { if (drag.current) end(); plotUp(e); }} onPointerCancel={(e) => { if (drag.current) cancel(); plotUp(e); }}
         onPointerLeave={() => { setHoverX(null); setGhost(null); }} onClick={add} />
       {ghostAt && <circle class="fg-knob fg-ghost-knob" cx={x(ghostAt[0] / kpu)} cy={y(ghostAt[1])} r={4.5} />}
       {!adding && hoverU !== null && (

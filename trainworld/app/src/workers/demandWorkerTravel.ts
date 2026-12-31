@@ -102,8 +102,10 @@ export function travelArea(a: DemandApi, c: JobCluster | undefined, city: CityId
     level.ready = true;
   }
   const out: number[] = [];
+  // the box can run past 180 degrees: each cell is taken in the turn of the world nearest the box's middle
+  const mid = (q.west + q.east) / 2;
   for (let i = 0; i < v.length; i += 4) {
-    const x = v[i], y = v[i + 1];
+    const x = v[i] + 360 * Math.round((mid - v[i]) / 360), y = v[i + 1];
     if (x >= q.west && x <= q.east && y >= q.south && y <= q.north) out.push(x, y, v[i + 2], v[i + 3]);
   }
   return Float64Array.from(out);

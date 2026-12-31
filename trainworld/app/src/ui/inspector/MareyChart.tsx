@@ -569,7 +569,8 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     return { key, tip, run };
   };
   const onDown = (e: PointerEvent) => {
-    if (!exact || !st.daily || onPlaceMove || !onDragMove || e.button !== 0) return;
+    // a finger's drag scrolls the chart (touch-action on .tt-chart), so it never moves a train
+    if (!exact || !st.daily || onPlaceMove || !onDragMove || e.button !== 0 || e.pointerType === "touch") return;
     const { run } = hitAt(e);
     if (!run || run.colour || run.run === undefined || run.dep === undefined) return;
     e.stopPropagation();
@@ -619,6 +620,12 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     endDrag(canvas.current);
     if (d.moved) d.drop?.();
     else onPick?.(d.key);
+  };
+  // no click follows a cancelled press
+  const onCancel = (e: PointerEvent) => {
+    if (dragRef.current?.id !== e.pointerId) return;
+    endDrag(canvas.current);
+    justDragged.current = false;
   };
   const onClick = (e: MouseEvent) => {
     if (justDragged.current) { justDragged.current = false; return; }
@@ -674,7 +681,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         <svg class="marey-ticks" width={PLOT_W} height={height}>
           {ticks.map((t) => <line class="marey-tick" x1={(t - view0) * k} x2={(t - view0) * k} y1={TOP} y2={height - AXIS} />)}
         </svg>
-        <canvas class="marey-layer" ref={canvas} data-tip="" style={{ width: PLOT_W + "px", height: height + "px" }} onPointerDown={onDown} onPointerMove={onPlaceMove ?? onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onLeave} onClick={onPick && !onPlaceMove ? onClick : undefined} />
+        <canvas class="marey-layer" ref={canvas} data-tip="" style={{ width: PLOT_W + "px", height: height + "px" }} onPointerDown={onDown} onPointerMove={onPlaceMove ?? onMove} onPointerUp={onUp} onPointerCancel={onCancel} onPointerLeave={onLeave} onClick={onPick && !onPlaceMove ? onClick : undefined} />
         <svg class="marey-over" width={PLOT_W} height={height}>
           <rect class="marey-past" x={0} y={TOP - 2} width={nowX} height={H + 4} />
           {ticks.map((t) => {
