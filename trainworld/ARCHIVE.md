@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7581 [P2] {L:other-modes} A plan for new modes and how you pick one (2026-12-31): closed without code: The design was agreed 12-24, checked and split; every mode, trams' 15 m curves and upkeep by use are on master for 0.6.
+- T-8423 [P4] {L:cleanup} Scripts nobody can run any more are deleted (2026-12-31): closed without code: Landed 041216d29 on 12-30 (1,891 lines gone); the scripts are off master and DECISIONS.md has Anita's yes.
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often (2026-12-31): closed without code: All 63 networks rebuilt or kept were scanned 12-31: 2,247 lines, 75,350 hops, none far longer than its straight distance. What is left open near its own start (Yamanote, Madrid ML4) is filed apart.
 - T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures (2026-12-31): EffectiveTimeSheet.tsx draws game/effectiveTime.ts's figures; effective_table.rs writes its table from the rules. Close check (Neon): done.
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie (2026-12-31): closed without code: Landed in 30315c645; Paris is rebuilt on it 12-31: line 7's hop at Place d'Italie is 616 m, Orlyval runs 10.0 min one way (feed 7.0), accepted.
