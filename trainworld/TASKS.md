@@ -50,7 +50,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8526 [P1] {L:releases} {waits:0.6 being close to release} Check the phone version and show Anita screenshots before 0.6
   - Context: Hers, 12-30: check that the controls on a phone are reasonable, closer to the 0.6 release, and she wants to see screenshots of what the phone version is like. She asked to be reminded.
   - Goal: Every main panel and building act checked at phone size, the screenshots seen by her, faults fixed before 0.6 is published
-- T-8531 [P2] {L:releases} The credits name every source and its right licence
+- T-8531 [P2] {L:releases} {waits:agent ab161a056ebb30075 edits the two pages; the website goes out on Anita's word} The credits name every source and its right licence
   - Context: notes/T-3853-credits.md section 5, 12-31. NOTICE.md and the about page say CC BY for China's population grid (only the article is), credit the Paris start under the wrong licence, and miss the map style, Parastoo font, OCHA, City Population, Mexico, Russia and others. Live site too.
   - Goal: Every credit row in that file marked missing or wrong is right on the about page and in NOTICE.md
 
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8492 [P2] {L:track-rework} {waits:T-8503 and T-8530 on master, same functions} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
-- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-31, agent t8493)
+- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev
   - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
   - Goal: Selected track can be rebuilt as every kind of track the game has enabled
 - T-8494 [P2] {L:track-rework} {waits:T-8493 on master, it builds on it} Select some tracks of a bundle and rebuild only those
@@ -445,7 +445,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number
+- T-8484 [P2] {L:timetables} {waits:T-8493 (protocolState.ts) and T-8399 (net.rs, ops.rs) on master; plan and files ready, tree name t8484c} A line full track cut shows its old number
   - Context: landings 3 and 4: the clock button and the memory behind it, then the Issues rows
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
