@@ -939,18 +939,6 @@ impl Network {
     /// An edge's price from its derived parts: a crossover's switches, else its track and the roads
     /// it crosses at ground level (T-1929).
     pub(super) fn edge_price(&self, i: usize, vert: &[[f64; 2]], wet: &[[f64; 2]], terrain: &[[f64; 3]], cross: &[[f64; 2]]) -> f64 {
-        self.price_at(i, self.edge_len[i], vert, wet, terrain, cross)
-    }
-
-    /// `edge_price` for a length `len`.
-    fn price_at(&self, i: usize, len: f64, vert: &[[f64; 2]], wet: &[[f64; 2]], terrain: &[[f64; 3]], cross: &[[f64; 2]]) -> f64 {
-        cost::track_cost_s(len, vert, wet, terrain, self.edge_share(i as u32), self.edge_kind[i]) + roads::charge(vert, cross).1
-    }
-
-    /// T-3961: what piece `e` would cost fitted as `f` (its kind and tracks as they are), the ground read along `f`.
-    pub fn price_of_fit(&self, e: u32, f: &geom::Fit) -> f64 {
-        let i = e as usize;
-        let (wet, ground, cross) = self.ground_along(f, !self.edge_kind[i].spec().on_sight);
-        self.price_at(i, f.len, &f.vert, &wet, &ground, &cross)
+        cost::track_cost_s(self.edge_len[i], vert, wet, terrain, self.edge_share(i as u32), self.edge_kind[i]) + roads::charge(vert, cross).1
     }
 }

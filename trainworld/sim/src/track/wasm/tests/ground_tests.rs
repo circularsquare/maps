@@ -3,20 +3,71 @@ use crate::track::lv::Lv;
 
 /// A terrain file (`cost::ClassGrid`) of one class over the whole degree block round a point.
 fn terrain_block(lon: f64, lat: f64, class: u8) -> Vec<u8> {
+    terrain_runs(lon, lat, &[(class, 240 * 240)])
+}
+
+/// A terrain file over the whole degree block round a point, `runs` as (class, cells) row after row.
+fn terrain_runs(lon: f64, lat: f64, runs: &[(u8, usize)]) -> Vec<u8> {
     let (c0, r0) = (((lon + 180.0).floor() as i32) * 240, ((lat + 90.0).floor() as i32) * 240);
     let mut b = crate::track::cost::TERRAIN_MAGIC.to_vec();
     for v in [240u32, 240, c0 as u32, r0 as u32, 240] {
         b.extend(v.to_le_bytes());
     }
-    b.push(class);
-    let mut n = 240 * 240usize;
-    loop {
-        let x = (n & 0x7f) as u8;
-        n >>= 7;
-        if n == 0 { b.push(x); break; }
-        b.push(x | 0x80);
+    for &(class, mut n) in runs {
+        b.push(class);
+        loop {
+            let x = (n & 0x7f) as u8;
+            n >>= 7;
+            if n == 0 { b.push(x); break; }
+            b.push(x | 0x80);
+        }
     }
     b
+}
+
+/// docs/track-and-service.md "An old save's station node": the ground in force when an old save opens (water, rough
+/// terrain, both or none) doesn't change which of its stations become anchors, nor where.
+fn an_old_save_converts_the_same_on_any_ground() {
+    use crate::track::{save::OLD_NODE_STATIONS, tests::{old_station, set_old_station}};
+    let mut a = api();
+    a.set_cash(1e6);
+    // (off y = 0, the edge of a terrain block)
+    let y = 2500.0;
+    assert_eq!(a.add_route(&[free(0.0, y), free(1503.0, y)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let joint = a.route_end();
+    assert_eq!(a.add_route(&[vec![1.0, joint as f64, 0.0, 0.0, 0.0], free(4010.0, y).to_vec()].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    set_old_station(&mut a.w, joint, old_station(200, "Mid", true, 0));
+    assert!(a.w.net.anchor_of(joint).is_none() && live_edges(&a).len() == 2, "premise: a station node between two pieces");
+    let bytes = a.save();
+    let ll = a.to_lonlat(1503.0, y);
+    let open = |water: bool, rough: bool| {
+        let mut b = api();
+        if water {
+            // a pond under the joint, x 1400 to 1600
+            let (w, h) = (80u32, 20u32);
+            let row: Vec<u32> = (0..=h).map(|r| r * 2).collect();
+            let xs: Vec<u16> = (0..h).flat_map(|_| [19, 21]).collect();
+            let o = b.to_lonlat(0.0, 0.0);
+            b.add_pack_water(100.0, -500.0, y - 1000.0, w, h, &row, &xs, o[0], o[1]);
+        }
+        if rough {
+            let runs: Vec<(u8, usize)> = (0..240 * 240).map(|i| (1 + (i % 2) as u8 * 2, 1)).collect();
+            assert!(b.add_terrain(&terrain_runs(ll[0], ll[1], &runs)));
+        }
+        b.set_load_level(OLD_NODE_STATIONS);
+        assert!(b.load(&bytes));
+        let net = &b.w.net;
+        let anchors: Vec<_> = (0..net.node_count() as u32).filter_map(|n| net.anchor_of(n).map(|(e, at)| (net.station_name(n).to_string(), e, at.to_bits()))).collect();
+        (anchors, net.edge_cost.iter().sum::<f64>())
+    };
+    let (bare, price) = open(false, false);
+    assert_eq!(bare.len(), 1, "the station is an anchor: {bare:?}");
+    for (water, rough) in [(true, false), (false, true), (true, true)] {
+        let (anchors, on_ground) = open(water, rough);
+        assert!(on_ground > price + 1.0, "premise: the track stands on it, {on_ground} against {price}");
+        assert_eq!(anchors, bare, "water {water}, rough ground {rough}");
+    }
 }
 
 #[test]
@@ -56,6 +107,7 @@ fn terrain_reprices_blueprints_and_spares_bored_tunnels() {
     let saved = a.save();
     assert!(a.load(&saved));
     assert!((a.blueprint_cost() - after).abs() < 1e-6);
+    an_old_save_converts_the_same_on_any_ground();
 
     // T-7737: a block prices the track on its own ground again, and nothing else is priced or read
     let near = |a: &TrackApi| { let ll = a.to_lonlat(3000.0, 2500.0); terrain_block(ll[0], ll[1], 3) };

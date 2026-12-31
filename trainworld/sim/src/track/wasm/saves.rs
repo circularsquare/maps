@@ -267,8 +267,7 @@ impl TrackApi {
                     names.apply(&mut net);
                 }
                 // T-3234: set the masks before the one derive (set after it, they would derive and settle again)
-                let water = !self.rasters.is_empty() || self.world_water.is_some();
-                if water {
+                if !self.rasters.is_empty() || self.world_water.is_some() {
                     net.set_water_mask(Box::new(self.mask_set()));
                 } else {
                     std::mem::swap(&mut net.water_mask, &mut self.w.net.water_mask);
@@ -422,7 +421,7 @@ impl TrackApi {
                 self.crossover_offer = None;
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
                 // again with them
-                if self.w.allocate_unallocated() && water {
+                if self.w.allocate_unallocated() {
                     self.w.resettle();
                 }
                 // T-4080: the kept bus stops no bus stop took are forgotten; none holds a stop, so nothing moves

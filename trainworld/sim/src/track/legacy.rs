@@ -246,9 +246,6 @@ pub enum Unmerged {
     /// The joined piece's upkeep rate (its dearest structure, `cost::upkeep_km_along`) is not both pieces': a ramped
     /// piece meeting a flat one would bill the flat one's length at the ramp's dearer rate.
     Upkeep,
-    /// The joined piece's price, its water, terrain and roads read again along it, is more than what the tolerance's
-    /// length of it costs off the two pieces'.
-    Price,
     /// The platform would reach a station or joint at the joined piece's ends, or an anchor on it.
     Reach,
     /// A passing loop on single track (two platforms beside one track), or a platform past the two of its axis
@@ -374,14 +371,11 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if (fit.len - (lk + lg)).abs() > tol {
         return Err(Unmerged::Length);
     }
-    // a merge changes no money: the day's upkeep (a piece's whole length at its dearest structure) and the price
+    // a merge leaves the day's upkeep (a piece's whole length at its dearest structure). The price isn't tested: it reads
+    // the ground, and which of its files are in must not change how a save converts
     let rate = super::cost::upkeep_km_along(&fit.vert);
     if rate != super::cost::upkeep_km_along(net.edge_vert(keep)) || rate != super::cost::upkeep_km_along(net.edge_vert(gone)) {
         return Err(Unmerged::Upkeep);
-    }
-    let was = net.edge_cost[keep as usize] + net.edge_cost[gone as usize];
-    if (net.price_of_fit(keep, &fit) - was).abs() > was / (lk + lg).max(1.0) * tol + 1e-9 {
-        return Err(Unmerged::Price);
     }
     let mid = ((if before { lg } else { lk }) * 1000.0).round() / 1000.0;
     // the platform needs its half length clear of the stations at the joined piece's ends and of anchors on it
