@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-30 22:27 (orchestrator, to t8489):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8489-T-8489-code-written-20261230222428000060-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-30 22:35 (orchestrator, to t8489):** The wrap is fine: at 390 px in German the row above (the Limit button) wraps too, and the saving above the stepper reads well. The plan's rule for that picture is dropped; no layout change. Finish: one picture in English at desktop width, the line panel with a limit that saves something (crop to the panel, 2x scale), saved as artifacts/trainworld/scratch/t8489/speed-limit-desktop.png, then gates, the full Rust run (its tests with a limited line may change running costs: list each changed expected result, old and new, and ask first if the plan doesn't name it), WASM and edit-work typical, then big. Report with Fate done.
+
 ## Settled after the check (12-30, notes/T-8489-check.md; this wins over the text below)
 - The new Rust assertions extend `a_piece_limit_is_kept_within_its_kind` in `limits_tests.rs` (rule row R96); no new unmapped test.
 - No saving where a stretch has no speed or length (`free`, the hop length or the total is 0), so no NaN reaches the money.
