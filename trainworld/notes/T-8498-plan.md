@@ -315,3 +315,9 @@ now holds only where the platform's track runs both ways. No new wording in R48.
 Where trains come in along the platform's own way, a turned end means running past, turning and coming back in: two turns more, so it doesn't win in a normal shape, and it cost a search on every ordinary extension. Both ways are priced only where the
 shortest track in comes against the arrow (landing 1's condition). Missed, and accepted: a turned end that would be quicker although trains come in the arrow's way.
 Found on the way, a task of its own: the route search's price and the stored route's price differ by 11.3 s for such an end (t7163's scene, 1500.0 s against 1488.7 s; at most 9.36 s of it can be ties). The test builds' check stays as strict as it is.
+
+## Settled mid-build (13), 12-31 05:20: a turned end is a step of its own again (replaces (11) and (12))
+Pricing the turned end among all places moved three things landing 1 had right: a refused place, t7163's prices, and both arrows of D (the second press put D twice on the way back, and the order stayed wrong after E).
+**Now, as in landing 1:** the place is picked as for any stop, without turned ends: the quickest that has a route, else the nearest. Only if that place is the new last stop and trains come in against its arrow, it is compared with the same end turned round, and the
+quicker is taken. At most one more line priced per click. Where the turned end can't be laid no other place is tried: the stop stays as clicked and the line stops.
+**Accepted:** both arrows of a last stop, away first and then to town, stop the line at the second press; going on past it gives each platform its own way.
