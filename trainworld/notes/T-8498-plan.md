@@ -1,5 +1,37 @@
 # T-8498: a stop added past the last one extends the line
 
+**Track lead, 12-30 night: no objection to the cause, the measure or the three searches. One thing is missing, one is settled, and the rows are worded below. Where the text further down says otherwise, this counts.**
+Run on her save with master's WASM, from the planner's own start (`artifacts/trainworld/scratch/track-lead/t8498/` `end.mjs`, `after.mjs`), Exact stops, automatic crossovers on.
+
+**1. Missing: once trains go on past such an end, its arrow counts again.** An end made by the arrow to town is stored as "trains arrive on their way out, on the other track". Add the next station and master keeps that, so the stop is on the way out, on the wrong track, and trains don't stop there on the way back:
+
+| Clicks | Fulin is served | Round trip |
+|---|---|---|
+| Fulin's arrow to town, then Faculty | on the way out, over the other track | 2,550 s |
+| what those arrows say: Fulin on the way back | on the way back | 2,373 s |
+| both Fulin arrows, then Faculty | twice on the way out, never on the way back | 2,595 s |
+| what those arrows say: one each way | once each way | 2,419 s |
+
+Clicking both arrows of each station while building outwards is the natural way to do it, so without this the plan makes a new kind of the order she calls silly, and quietly, as the line runs.
+**So: in every place that puts the new stop past an end whose platform's track runs against arriving trains (`against_places`), that end becomes the stop of its track's own direction, same platform.** Both its places next to the new stop are then
+measured or priced like any other, and the way back wins by itself. The platform the player picked doesn't change (R48), and the arrow is the one they clicked. It also covers an end that got there from a normal line with Exact switched on later.
+
+**2. The same when the last stop is taken off.** What is left at the end may be a stop with its arrow to town (row 21: both Fulin stops, line stopped). It is the same question, so it gets the same one extra search: that stop with trains arriving on their way out. Both Fulin
+arrows as the last stop do run on master where a crossover is before the station (`after.mjs` D). One place behind all stop edits, not one for adding and one for taking off. If taking off needs more than about 20 lines of its own, leave it out and say so.
+
+**3. Settled: step 1. Store a plain picked stop: arriving side, clicked platform, no list.** That end runs today with Exact stops (run). A list of one can't be stored on master: `RunStop::pick` ends in `drop_list_of_one`. The refusal in the planner's try is `plan_click`'s `wrong_way` check on the click,
+not the route. The sign then shows on the clicked platform by itself. **T-8371 L1**, which comes after, turns this one place into its sign (a list of one), so trains keep turning there when track is laid further on.
+
+**4. An arrow keeps its meaning where trains can do what it says.** Track past the station with a place to turn: trains run past, turn, and stop on the way back. That route is found first, so the second try never comes up. Right as planned, and it is what T-8371 L2 builds on.
+
+**5. The rows**, in place of the two in section 6. Both are new text, so they go to Anita before landing:
+- "When no place for a new stop lets the line run, it goes where trains travel the least extra track and pass its platform in the right direction."
+- "A platform clicked past a line's last stop becomes its new last stop, whichever way its arrow points; with a stop past it, trains stop there in the arrow's direction."
+
+**6. Tests**, more rows in the new scene: D's arrow to town and then E past it: D is on the way back, once. Both arrows of D and then E: D once each way. E off again: the line runs as before E. Each with its stop order written out, and the hover's answer the same as the click's.
+
+Order as planned: T-8460, T-8497, this, then T-8371 L1.
+
 2026-12-30. Nothing built, no game, no test run. Marks: **[R]** read in code, **[C]** counted or replayed on her save, **[G]** guess.
 Evidence: `trainsworld-macau-2-day-2.save`, `trainsworld-diagnostics (76).json`, both pictures. The save was opened once in memory with master's own WASM (7795b2793), nothing written.
 I set Line 2 (id 3) back to its order of 1015 s and made her 23 platform clicks again through `platform_stop`, with her two crossover edits. **The stop list matches her log before every click, and the end order is the

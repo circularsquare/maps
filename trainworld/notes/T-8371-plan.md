@@ -11,6 +11,8 @@ constructed there and it's the last stop of the line." Her 12-29 ask, sign and a
 - **L2 point 3:** an arrow sets `past` only where signs show. A plain circle at a normal last stop moves the stop and sets nothing.
 - **L2 points 4, 5 and 7, and section 7** (arrows at a turning end, the lit `<` of a normal line, "signs and all arrows, always", the skip of an end's other side that goes): only where signs show. Other last stops stay in the normal stop's branch.
 - **L2's files** also have `wasm/upgrades.rs`: taking a Terminal off clears `past` on normal lines there, with the list.
+- **T-8498 lands before L1.** With Exact stops, a platform clicked past the last stop becomes the new last stop whichever way its arrow points; where trains can only turn on it, L1 stores that as the sign (a list of one). Once a stop is added past it, the list goes and the stop
+  is served in its platform's own direction (`T-8498-plan.md`, points 1 and 3 at its top). L1 keeps that for ends with a sign too.
 - **R93's new words need nothing more from her.** They say "At a Terminal, clicking a platform's turn back sign", which is still so, and she said yes to them 12-30 (a-2026-12-30-24).
 - **Size:** the search and the stop's meaning are the same work. The cases at normal last stops without a Terminal go, about 1,700 of the 2,600 last stops with signs in the held saves, so a wrong step reaches fewer lines. L1 about 80 minutes, L2 about 50.
 
