@@ -101,3 +101,7 @@ None of these is changed in the open trees t8494b, t8473c, t8498, t8355, t8438, 
 About 80 minutes, `logic`. T-6201, which last changed the same shader text and its tests, was far larger (+273 -404 lines); this is about 70 lines. Track rules: none added, none changed. Goals: none further away.
 
 VERDICT: simplest
+
+## From the check (12-31, notes/T-8301-check.md, PASS WITH FIXES)
+All its fixes are taken: the builder reads the check's section 6 beside this plan, and where they differ the check wins.
+Not urgent: shown only when following a train closely on a trip of days, no player reported it. It is built when a builder is free and nothing players meet is waiting, whole and not the time half alone.

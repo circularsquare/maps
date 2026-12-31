@@ -95,3 +95,6 @@ About 60 minutes, `sim` (Gemini Neon). The last landing on the same rows, T-8183
 Track rules: none added, none changed. R118 ("Planned track, stations and lines are drawn where Construct will lay them") already says it. Goals: none further away.
 
 VERDICT: simplest
+
+## From the check (12-31, notes/T-8408-check.md, PASS WITH FIXES)
+All its fixes are taken: the builder reads the check's section 6 beside this plan, and where they differ the check wins.
