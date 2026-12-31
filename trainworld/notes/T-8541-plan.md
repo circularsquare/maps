@@ -88,3 +88,6 @@ Edit time: none. Derived state: none. Goals: none less true.
 Builder: Sonnet, 40 minutes (the task's estimate; recent landings of this kind record no working time).
 
 VERDICT: simplest
+
+## After the check (this wins over the steps)
+1. Escape in a fare area's name calls both `stopPropagation()` and `preventDefault()`, or the dialog's own cancel closes the window.

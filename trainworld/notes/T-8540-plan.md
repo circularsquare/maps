@@ -80,3 +80,10 @@ Edit time: nothing per edit. With a panel open, one pass over the stops, on maps
 Builder: Sonnet, 30 minutes (the task's estimate; recent landings of this kind record no working time). Goals: none less true. Not asked for: nothing.
 
 VERDICT: simplest
+
+## After the check (this wins over the steps)
+1. Not the São Paulo bus save for the game look: it is for counting only and needs hours to settle. Any normal held save with street bus lines; don't wait for the
+   last trip figures, the line counts don't need them. Not shown after 2 runs: stop and say what kind of save you need.
+2. Run `node trainworld/checks/i18n.mjs` after the key is dropped (it is red on `sideSwitch.ask` on master, T-8405: only new lines count).
+3. `cityScope` stays unexported: all its callers are in `CityDetails.tsx`.
+4. A line that is only planned but stops at a station already built there still counts, as in the country view today.

@@ -227,7 +227,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
-- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them (taking, 2026-12-31, agent t8511b)
+- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: Landing 1, the Demand window in help, is on master. Second landing: the map between countries.
   - Goal: She picked a look, and Help opens the modes window and the explainer
 
@@ -427,13 +427,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8537 [P2] {L:cleanup} The speed limit box keeps up on street tram track (taking, 2026-12-31, agent t8537)
+- T-8537 [P2] {L:cleanup} The speed limit box keeps up on street tram track
   - Context: Stepping a selection with street tram track to 60 or 70 km/h leaves the box stuck: the box clamps to 60, the game keeps up to 75. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 2. About 20 minutes, Sonnet.
   - Goal: The box and the preview clamp a track's limit by one function that matches the sim
-- T-8538 [P3] {L:cleanup} The number of tracks to draw is stored once
+- T-8538 [P3] {L:cleanup} The number of tracks to draw is stored once (taking, 2026-12-31, agent t8538)
   - Context: Single, quad and the picked count are three stored values that four functions keep in step by hand. No player change. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 4. About 15 minutes, Sonnet.
   - Goal: Only the picked count is stored, single and quad are worked out from it
-- T-8539 [P3] {L:cleanup} The world transit bar counts only active cities
+- T-8539 [P3] {L:cleanup} The world transit bar counts only active cities (taking, 2026-12-31, agent t8539)
   - Context: The bar's split by mode includes inactive cities, the total beside it doesn't. The name box in lists is also copied three times without the Escape guard the other has, and one export is unused. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 5. About 25 minutes, Sonnet.
   - Goal: One list of active cities for the world figures, one rename box for lists
 - T-8540 [P2] {L:cleanup} City, country and world views count lines alike
