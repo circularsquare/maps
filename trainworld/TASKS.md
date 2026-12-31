@@ -166,7 +166,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
+- T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper (taking, 2026-12-30, agent t8489)
   - Context: Anita 12-30: 'okay. maybe 10% off at 70% of train's top speed', with a small green money icon, a down arrow and the percent beside the speed limit. Plan, checked: notes/T-8489-plan.md. Facts: notes/line-speed-cost-2026-12-30.md
   - Goal: A limit that slows a line's trains saves up to 10% of its running cost, shown beside the limit
 - T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
@@ -353,9 +353,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8474 [P2] {L:real-networks} Monorails and maglevs get their own track in real networks
-  - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
-  - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
@@ -368,9 +365,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8487 [P3] {L:track-rework} {after:T-8476} Shunts pass a station on the other two tracks
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
-- T-8490 [P2] {L:track-rework} {after:T-8473} A track's side is read from its directions alone
-  - Context: Track lead and Opus review of T-8473, 12-30: a double the player reversed still counts as running on the game's side, so a flyover off it fails; app and sim give different sides where a track has none. Text: notes/T-8473-plan-L1.md, the separate landing. Before landing 4 of T-8473 ships.
-  - Goal: Flyovers and platforms follow the way a double really runs, in one-side games too, and app and sim agree
+- T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
+  - Context: Draw a double, add a track on each side, then draw four tracks on from its end: every track meets one running the other way, and no train gets through. On master too, rare. Plan, checked: notes/T-8490-plan.md. The old aim, the side of a double the player reversed, is dropped: none in 36 saves.
+  - Goal: Four tracks drawn on from a widened double run the same ways as the track they start from
 - T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
