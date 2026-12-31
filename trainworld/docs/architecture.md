@@ -1232,7 +1232,8 @@ each running line must still have the train type in the table. Existing games ke
   city whose tracks give no majority does not build until it has one.
   After all turnbacks are in place, each line takes a quicker, shorter valid round trip if one is
   available on existing track. The detour report compares both runs between stops with the corridor
-  model, flagging a hop more than 300 m longer and over 1.5 times as long.
+  model, flagging a hop more than 300 m longer and over 1.5 times as long. A flagged hop
+  more than 2 km longer fails the city's build report.
   At each demand level, lines share room at a bottleneck in proportion to their settled rates,
   aiming for at most 90% use. A reduced rate gets whole trains rounded down at the new round trip,
   at least one (pairs on a two-way ring), with medium capped at high and low at medium. The report

@@ -28,8 +28,9 @@ corridors are kept (`<id>_first_real.json`, `<id>_first_real_corridors.json`) wh
 $REALNET_OUT/auto_<id>.json: stations, lines, the first build's lines (`lines_first`), those not running (`left_out`:
 name, ends, reason, refused turnback), routes with none running (`routes_lost`), lines running, names in Latin letters,
 track km off the real-network graph, high-demand holds against the free run, the network's price, the save's size,
-`detours` (hops the save runs much longer than the corridor model does; `pass` doesn't read them, `ship` prints them), and
-`pass`: the save was written, 2 or more lines, at least 90% of the first build's running and no route lost.
+`detours` (hops over 1.5 times as long as in the corridor model and over 300 m longer), and
+`pass`: the save was written, 2 or more lines, at least 90% of the first build's running, no route lost
+and no reported detour over 2 km longer.
 """
 import json
 import os
@@ -57,6 +58,7 @@ PASS_RUNNING = 0.9
 BUILD_PASSES = 4
 # T-8240: a hop this much longer in the save than in the corridor model, in metres and in proportion, is a detour
 DETOUR_M, DETOUR_RATIO = 300.0, 1.5
+REFUSE_M = 2000
 
 
 def py(*args):
@@ -318,6 +320,10 @@ def detours(city, track):
     return sorted(found.values(), key=lambda h: h["model_m"] - h["save_m"])
 
 
+def refuses_detour(r):
+    return any(h["save_m"] - h["model_m"] > REFUSE_M for h in r.get("detours") or [])
+
+
 def print_detours(r):
     hops = r.get("detours")
     if hops is None:
@@ -384,7 +390,7 @@ def report(city, times=None, failed=None):
         r["capacity_rows"] = track.get("capacity_rows")
         print_detours(r)
     r["pass"] = bool(r["save_bytes"]) and r.get("lines", 0) >= 2 and not r.get("routes_lost") and \
-        r.get("running", 0) >= PASS_RUNNING * r.get("lines_first", 1)
+        r.get("running", 0) >= PASS_RUNNING * r.get("lines_first", 1) and not refuses_detour(r)
     json.dump(r, open(os.path.join(OUT, f"auto_{city}.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     return r
 
@@ -398,6 +404,8 @@ def table(rows):
         s = r.get("side") or {}
         differs = s.get("measured") is not None and s["measured"] != s["left"]
         note = f"  keeps {'left' if s['left'] else 'right'}, tracks say {'left' if s['measured'] else 'right'}" if differs else ""
+        if refuses_detour(r):
+            note += "  detour"
         print(f"{r['city']:5} {str(r['pass']):5} {r.get('stations', '-'):>8} {r.get('lines', '-'):>5} {r.get('running', '-'):>4} "
               f"{r.get('latin_names', '-'):>6} {r.get('off_graph_km', '-'):>6} {r.get('held_high', '-'):>6} "
               f"{r.get('cost_busd', '-'):>6} {round((r.get('save_bytes') or 0) / 1e3):>5}  {sum((r['seconds'] or {}).values()):.0f} {r['failed'] or ''}{'lost ' + ', '.join(r['routes_lost']) if r.get('routes_lost') else ''}{note}")

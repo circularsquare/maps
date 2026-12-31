@@ -105,6 +105,23 @@ class Places(unittest.TestCase):
             self.assertEqual(realauto.detours("x", track), [
                 {"line": "72", "direction": "back", "from": "B", "to": "A", "save_m": 1100, "model_m": 250}])
 
+    def test_report_refuses_a_detour_over_two_km(self):
+        stations = [{"name": n, "key": n} for n in "AB"]
+        lines = [{"name": n, "route": n, "stops": [0, 1], "kind": "metro"} for n in "12"]
+        model = {"nodes": [{"xy": [x, 0]} for x in (0, 1000)], "edges": [{"a": 0, "b": 1}],
+                 "lines": [{"stops": [0, 1], "path": [0]}] * 2}
+        track = {"stations": stations, "demand": {"line_n": [2, 2], "stops": [0, 1, 0, 1]},
+                 "lines": [{"index": i, "name": l["name"], "hop_m": [[1000], [1000]]} for i, l in enumerate(lines)]}
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(realauto, "OUT", root):
+            Path(root, "auto_x.log").touch()
+            Path(root, "x_real.save").write_bytes(b"x")
+            Path(root, "x_real.json").write_text(json.dumps({"stations": stations, "lines": lines}))
+            Path(root, "x_real_corridors.json").write_text(json.dumps({"model": model, "pieces": []}))
+            for extra, passes in [(2100, False), (1900, True)]:
+                track["lines"][0]["hop_m"][1] = [1000 + extra]
+                Path(root, "x_real_track.json").write_text(json.dumps(track))
+                self.assertEqual(realauto.report("x", {})["pass"], passes)
+
     def test_route_codes_from_the_lines_own_ends(self):
         data = {"nodes": [{"name": n} for n in ("Cannon Street / Bank", "Dartford", "Detkovo", "Povarovo")],
                 "lines": [{"name": "Southeastern Cannon Street - Dartford", "stops": [0, 1]},
