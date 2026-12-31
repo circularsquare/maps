@@ -41,8 +41,23 @@ A picked platform keeps its side and its track. On double track that track then 
 - Each: `agent_cargo.py test` in the tree, `test --full` before landing.
 
 ## Production files
-- A: `net/paths.rs`, `service.rs`, `service/build.rs`, `capacity.rs`, `spacing.rs` (test part), `wasm/kept.rs`, `wasm/platpic.rs`, `wasm/demand.rs`, `save/migrate_runs.rs`, `docs/track-and-service.md` (`Run::platform_span` by name), `docs/track-rules.md` (R40's code list), `changelog/next.json`
-- B: `passing.rs`, `platgoal.rs`, `docs/track-and-service.md` ("Platform picks": the gap sentence goes), `changelog/next.json`
+- `trainworld/sim/src/track/net/paths.rs`
+- `trainworld/sim/src/track/service.rs`
+- `trainworld/sim/src/track/service/build.rs`
+- `trainworld/sim/src/track/capacity.rs`
+- `trainworld/sim/src/track/spacing.rs`
+- `trainworld/sim/src/track/wasm/kept.rs`
+- `trainworld/sim/src/track/wasm/platpic.rs`
+- `trainworld/sim/src/track/wasm/demand.rs`
+- `trainworld/sim/src/track/save/migrate_runs.rs`
+- `trainworld/sim/src/track/runs_tests.rs`
+- `trainworld/sim/src/track/passing.rs`
+- `trainworld/sim/src/track/platgoal.rs`
+- `trainworld/sim/src/track/wasm/oneleg_tests.rs`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/track-rules.md`
+
+Landing B is `passing.rs`, `platgoal.rs` and `wasm/oneleg_tests.rs`; the rest is A. In the docs: `Run::platform_span` by name, "Platform picks" (B: the gap sentence goes), R40's code list. The changelog through its tool.
 
 **Overlap:** t8487 has `service/build.rs` (another function; rebase only). t8498 has `platgoal.rs` (adds `turned_round`; `plat_uses` untouched). t8490 has the two docs and the changelog, other lines. t8405 (`world/load.rs`) and t8493: none.
 **State:** nothing stored. **Controls and strings:** none new. **Refusals:** none added or loosened. **Goals:** none further away; Track 6 (picks stay as picked) is what the switch task is about.
