@@ -80,6 +80,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
+- T-8510 [P2] {L:small-fixes} Stop time steppers, timetable clicks, isochrone map and stacked buttons (taking, 2026-12-30, agent t8510)
+  - Context: Hers, 12-30 23:20, with pictures: stop time boxes look like no other input, their heading is unclear, Click chart to place ignores the timetable, crowding opens on the current hours, Travel time to here becomes isochrone map, pencil and clock stack under search.
+  - Goal: Each of her six points is as she asked on 8800
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -166,7 +169,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper (taking, 2026-12-30, agent t8489)
+- T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
   - Context: Anita 12-30: 'okay. maybe 10% off at 70% of train's top speed', with a small green money icon, a down arrow and the percent beside the speed limit. Plan, checked: notes/T-8489-plan.md. Facts: notes/line-speed-cost-2026-12-30.md
   - Goal: A limit that slows a line's trains saves up to 10% of its running cost, shown beside the limit
 - T-8506 [P2] {L:other-modes} {waits:T-8489 on master, same running cost code} Monorails cost half as much per train to run
@@ -209,7 +212,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8507 [P2] {L:map-look} Travel time map darkens with time (taking, 2026-12-30, agent t8507)
+- T-8507 [P2] {L:map-look} Travel time map darkens with time
   - Context: Anita 12-30, New York on 8800: 'the dark yellow orange/yellow color is quie ugly. maybe we make it lighter and mroe gradually darken. gray should be much darker, and the water should maybe be darkened too so that we keep dark = inaccessible.'
   - Goal: Colors darken evenly with time, and water and places without an answer are darkest
 
@@ -291,7 +294,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8405 [P3] {L:real-networks} {waits:T-8503 done, same pipeline files} Trams and trains keep their own side in real networks
+- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks (taking, 2026-12-30, agent t8405)
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 
@@ -386,6 +389,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
+- T-8509 [P2] {L:station-placement} Station tag says the cars it will place (taking, 2026-12-30, agent t8509)
+  - Context: Hers, 12-30 23:20: with Auto and 12 cars set, hovering a tram track still says 12 cars, though a click places a short tram stop. Also the turning stop's dot has a dotted border, she wants plain white.
+  - Goal: The tag names what a click places, back to 12 off the tram track; turning dots have a plain white border
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
