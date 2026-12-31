@@ -1,5 +1,7 @@
 # T-8474: real networks give monorails and maglevs their own track (pipeline part of T-8470)
 
+**Call made mid-build, 12-30 19:36 (orchestrator, to t8474):** The venv is Python 3.9, so zip(strict=True) doesn't exist: drop it (compare the lengths first where it matters) and anything else newer than 3.9. That was your own setup, not a failing test: go on, the node and level assertions included, until the three test files, the rest of the pipeline tests, ruff and the gates pass. Compare Mexico City's save without stats.seconds, and name that in the notes. The four city builds still wait for T-8470 on master: report again when everything before them is green, Fate: left: the four builds.
+
 ## Settled after the check (12-30, notes/T-8470-check.md; this wins over the text below)
 - Step 2: `fresh_split` keeps at least one pair for each bucket still to come, so a piece with three buckets gets a pair each.
 - Step 4: `cmd_gamesave`'s closing print loses its fleet figures too (it would fail on the missing key). `realsave.rs` keeps writing the three
