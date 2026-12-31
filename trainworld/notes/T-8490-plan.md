@@ -4,6 +4,10 @@
 **none is a double that runs on the other side by the player's hand**. That half is dropped (last section). What is left is a fault found by t8473's fourth scene, on master too, that stops lines.
 Suggested title: "Track drawn on from a widened double takes its directions". P2, after T-8473 landing 1. One landing, about 40 minutes with checks. Gemini Neon, or Sonnet: the call is made below.
 
+**Mid-build call, 12-30 23:30 (r-102784bc, `joined_ends(e, 0, 0)` empty at flip_tests.rs:409).** The scene is wrong, my mistake; the code matches the plan. The failing case is one track added and three drawn on.
+There the added track's end stays loose after the drawing, on master too [run, `sides/loose.mjs`, both sides, `add_track` 1 and -1], so there is nothing to copy. With a track added on each side and four drawn on, both added tracks join.
+The pick makes no difference in either (none, the test's own, slots 0 and 1, slots 1 and 2). So the two cases with three tracks go, and a left-hand game with four comes in. Tests below are changed to match.
+
 ## The fault
 Draw a double, add a track on each side, then draw four tracks on from its end. All four join one to one, and each runs the other way past the joint [run on master and on t8473's WASM, right-hand and left-hand, planned and built: 1212 meets 2121].
 A line over the joint [run, `artifacts/trainworld/scratch/track-lead/sides/on3.mjs`]:
@@ -13,7 +17,7 @@ A line over the joint [run, `artifacts/trainworld/scratch/track-lead/sides/on3.m
 | Four tracks, as drawn | refused, no way | stopped |
 | The same with the directions matched by hand | runs, 669 s | asks for crossovers, as any double does |
 
-With one track added and three drawn on, 121 meets a default triple: one of the three tracks is head-on. That line still runs.
+With one track added and three drawn on, the added track stays unjoined (nothing here changes that), the new piece keeps its default directions, and a line still runs.
 In the saves: 30,648 joints between pieces with the same number of tracks, one like this with nothing set by the player, a triple (`ho2.mjs`; it finds both known scenes). So it is rare, but a player can see it: with four tracks no train gets through, on track that looks right. (An earlier message of mine gave about 1,100 joints: that count left out pieces on default directions.)
 
 **Cause [read]:** `lay_joins` (`world/reroute.rs`) works in this order: store the drawn joins; `end_ops`, which copies directions; then clear the loose ends that meet the new track and join them (`meet_pairs_skip`).
@@ -37,11 +41,11 @@ changes, or an end that had one partner now has two, stop and send it to me with
 ## Tests
 In `wasm/flip_tests.rs`, in place. No new test function with its own `#[test]`.
 - A new helper `t8490_continue_widened_double`, called from `t3297_flip_keeps_a_flyover_grade_separated` like the t8473 ones. Landing 1's own version, `t8473_continue_widened_double`, expects the fault: if it is still on master, delete it and its call (approved). The scene: `TrackApi::new(-73.985, 40.758, true)`, automatic
-  crossovers on, cash 1e9, `set_quad_by_direction(false)`; `let d = stretch(&mut a, 0.0, 3000.0, 2)`; `add_track(&[d], 1)`, then `-1`; `slot_ways(d)` is `[1, 2, 1, 2]`. `set_route_pick(&[d, recs[0].key, edge_len, recs[1].key, -1.0, -1.0, -1.0, -1.0])`, all as f64, then
+  crossovers on, cash 1e9, `set_quad_by_direction(false)`; `let d = stretch(&mut a, 0.0, 3000.0, 2)`; `add_track(&[d], 1)`, then `-1`; `slot_ways(d)` is `[1, 2, 1, 2]`. No `set_route_pick`: it takes slot numbers, not keys, and changes nothing here. Then
   `let e = stretch(&mut a, 3000.0, 6000.0, 4)`. `joined_ends(e, 0, slot)` is `[(d, 1, slot)]` for all four.
   Expected: `slot_ways(e)` is **`[1, 2, 1, 2]`, all four marked**; after Automatic `[2, 1, 2, 1]`, unmarked. Today it gives `[2, 1, 2, 1]` at once.
   Marked, because the new piece pairs its tracks afresh, neighbour with neighbour, and so reads as the other side than its source (T-8473's rule for copied directions).
-- In the same function, both sides: one track added on the left, three drawn on, `[1, 2, 1]` in a right-hand game and its mirror in a left-hand one. And one undo after the four: the new piece is gone and the double's outer ends are loose again.
+- In the same function, the same scene in a left-hand game: `slot_ways(d)` and `slot_ways(e)` are `[2, 1, 2, 1]`, after Automatic `[1, 2, 1, 2]`. No case with three tracks. Each assertion names the side. And one undo after the four: the new piece is gone and the double's outer ends are loose again.
 - A line over the four, a station on each side: it runs (`on3.mjs` has the calls).
 - See the first and the last fail before the change.
 - Unchanged, run them: `t6080`, `t6108`, `t6188`, `t7286`, `t7360`, `t8473`, `t3297`.
@@ -52,7 +56,7 @@ In `wasm/flip_tests.rs`, in place. No new test function with its own `#[test]`.
 ## What the player will see
 Track drawn on from a widened double keeps running the same way, and lines go through. Its arrows count as set, as they do for track drawn on from a reversed double, and Automatic turns them.
 Track already laid like this is not converted: set the new piece's directions, or lay it again. One joint in 36 saves.
-Changelog, area track, fixes: "tracks drawn on from a double you added tracks to run the same way as it does, so lines can go through". No new strings, no wiki change.
+Changelog, area track, fixes: "tracks drawn on from a double with a track added on each side run the same way as it does, so lines can go through". No new strings, no wiki change.
 
 ## Edit time, state
 One more batch, only for a stroke that copies directions, on that stroke's pieces. Nothing new is stored or derived.
