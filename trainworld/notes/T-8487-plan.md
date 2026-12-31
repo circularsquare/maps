@@ -2,6 +2,8 @@
 
 Checked 12-30 (`T-8487-check.md`: pass, its three fixes are in).
 
+**From T-8476's builder (12-30):** `t5249_remove_platform_with_stopping_lines` part 5 now has a station N past M whose platforms start 310 m from J, more than the 240 m a train needs to turn, so A-B may get a route there once this task lands. That route is right (a train turning just past the switch): change the test's setup then, not the rule. J-M at 110 m doesn't help: A-M-B can't run with it.
+
 After T-8476, on its code (line numbers are from `.tw-trees/t8476`, 12-30 evening). One landing.
 
 ## What happens today
