@@ -1,5 +1,10 @@
 # T-8473 landing 2: several real networks open as one game
 
+**First step of this landing (orchestrator, 12-30 night): two rows of landing 1's table still fail in a game that holds networks of both sides**, which joining makes possible. Opus's third look, `artifacts/trainworld/review/t8473-T-8473-code-written-20261230205042499899-opus.md`:
+1. *Drawing on from a double the player reversed.* `carry_run` (world/reroute.rs 566) asks `side_near` for the source's side after the new run is laid, and the walk reaches the new piece first, so it gets no mark. Read the side before the run is laid, or skip the run's own pieces; `with_flyovers` calls the same function.
+2. *One Add a track over a left-hand and a right-hand double joined end to end.* `segment_ops` (wasm/crossings.rs 485, 504) and `station_add_ops` (addtrack.rs 730) compare every piece with the first one's side. Compare each piece with its own side from before the edit.
+One test each, seen failing first.
+
 Track lead's planner, 2026-12-30. Design: `real-network-join-design.md` "Joining". Before it: T-8472, landing 1. **Counted** = a script over the
 63 shipped saves today, **read** = from the code, **guess** = neither. No game, build or test was run.
 The window sends one network until landing 4, so this landing changes nothing a player sees.
