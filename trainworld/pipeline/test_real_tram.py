@@ -4,6 +4,7 @@ import sys
 import unittest
 
 import numpy as np
+from shapely.geometry import LineString, Point
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reallevels  # noqa: E402
@@ -85,6 +86,38 @@ class RealTramTests(unittest.TestCase):
         reallevels.assign(model, g, tram_edges=frozenset({0}))
         self.assertEqual([model["nodes"][0]["level"], model["nodes"][1]["level"]], [0, 0])
         self.assertEqual([model["nodes"][2]["level"], model["nodes"][3]["level"]], [-1, -1])
+
+    def test_a_branch_keeps_its_bends(self):
+        """docs/architecture.md, "Real networks": a branch bending away from a junction keeps its mapped curve."""
+        through = np.column_stack([np.linspace(-2000, 2000, 161), np.zeros(161)])
+        heading = np.deg2rad(np.linspace(60, 150, 81))
+        steps = 1500 * (np.pi / 2) / 80 * np.column_stack([np.cos(heading), np.sin(heading)])
+        branch = np.vstack([[0, 0], np.cumsum(steps, axis=0)])
+        net = {"lines": [{"kind": "metro", "cars": 6, "stops": [0, i], "feed": "osm", "name": str(i)} for i in (1, 2)],
+               "stations": [{"name": c, "key": c} for c in "abc"]}
+        for direction in (1, -1):
+            with self.subTest(direction=direction):
+                ends = [[0, 1], [1, 2], [1, 3][::direction]]
+                doc = {"pieces": [{"id": i, "pairs": 1, "ends": e} for i, e in enumerate(ends)],
+                       "lines": [{"path": [[0, 1, 0], [1, 1, 0]], "stops": [0, 2], "tph": [6] * 3},
+                                 {"path": [[0, 1, 0], [2, direction, 0]], "stops": [0, 3], "tph": [6] * 3}]}
+                model = realshared.track_model(doc, [through[:81], through[80:], branch[::direction]], net)
+                main, spur = [{v >> 1 for v in line["path"]} for line in model["lines"]]
+                edge = next(model["edges"][i] for i in spur - main if model["edges"][i]["lead_a"] is not None)
+                laid = reallevels.edge_line(model, edge)
+                self.assertLess(np.hypot(*np.diff(laid, axis=0).T).max(), 1000)
+                track = LineString(laid)
+                self.assertLess(max(track.distance(Point(p)) for p in branch), 60)
+
+    def test_a_lead_trims_a_short_kink(self):
+        """Both sharp turns fit within the cut to the first gentle turn."""
+        poly = [[0, 0], [80, 0], [100, 40], [110, 50], [220, 0], [1000, 0]]
+        doc = {"pieces": [{"id": 0, "pairs": 1, "ends": [0, 1]}],
+               "lines": [{"path": [[0, 1, 0]], "stops": [0, 1], "tph": [6] * 3}]}
+        net = {"lines": [{"kind": "metro", "cars": 6, "stops": [0, 1], "feed": "osm", "name": "1"}],
+               "stations": [{"name": c, "key": c} for c in "ab"]}
+        model = realshared.track_model(doc, [poly], net)
+        self.assertEqual([p for edge in model["edges"] for p in edge["line"]], [[220, 0]])
 
     def test_a_line_end_has_room_to_turn(self):
         """docs/architecture.md, "Real networks": an end short of room runs on by all that is missing, the others stay, and

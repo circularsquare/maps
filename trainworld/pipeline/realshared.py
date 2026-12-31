@@ -51,6 +51,7 @@ LEAD_STRAY, LEAD_MIN = 4.0, 15.0
 NUDGE = 6.0
 LEVEL = -1
 LEAD_MAX = 80.0
+LEAD_CUT = 80.0
 HEAD_M = 40.0
 MAX_PORTS = 8
 # docs 6.2 and realsave's lines: a platform track's hold per train
@@ -616,16 +617,27 @@ def track_model(doc, polys, net, farther=frozenset()):
         lo = (A - poly[0]) @ (da * ha) + lead_a + 10
         hi = cum[-1] - ((B - poly[-1]) @ (db * hb) + lead_b + 10)
         inner = [p for p in poly[(cum > lo) & (cum < hi)]]
-        # points that would turn the track sharply off a lead (a node away from the piece's end,
-        # a short piece) go: the trace would fit them with the tightest curve and trains crawl
-        def sharp(p0, p1, p2):
-            u, w = p1 - p0, p2 - p1
-            nu, nw = np.hypot(*u), np.hypot(*w)
-            return nu < 1e-6 or nw < 1e-6 or float(u @ w) < LEAD_TURN_COS * nu * nw
-        while inner and sharp(A, la, inner[0]) or (len(inner) > 1 and np.hypot(*(inner[1] - inner[0])) < 1.0):
+        # points that would turn the track sharply off a lead (a node away from the piece's end, a short piece) go: the trace
+        # would fit them with the tightest curve and trains crawl. The cut stays within LEAD_CUT of them: where nothing that
+        # near turns gently, the gentlest is next and the bends past it stay
+        def trim(pts, node, lead, far):
+            u = (lead - node) / max(np.hypot(*(lead - node)), 1e-9)
+            best, most = 0, -2.0
+            for k, p in enumerate([*pts, far]):
+                w, cut = p - lead, LineString([lead, p])
+                if any(cut.distance(Point(q)) > LEAD_CUT for q in pts[:k]):
+                    break
+                n = np.hypot(*w)
+                turn = float(u @ w) / n if n > 1e-6 else -1.0
+                if turn > most:
+                    best, most = k, turn
+                if turn >= LEAD_TURN_COS:
+                    break
+            return pts[best:]
+        inner = trim(inner, A, la, lb)
+        while len(inner) > 1 and np.hypot(*(inner[1] - inner[0])) < 1.0:
             inner.pop(0)
-        while inner and sharp(inner[-1], lb, B):
-            inner.pop()
+        inner = trim(inner[::-1], B, lb, la)[::-1]
         inner = np.array(inner).reshape(-1, 2)
         edges.append({"a": a, "b": b, "lead_a": la.round(3).tolist(), "lead_b": lb.round(3).tolist(), "line": inner.round(2).tolist()})
         return len(edges) - 1

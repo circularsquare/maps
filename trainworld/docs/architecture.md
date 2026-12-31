@@ -1239,7 +1239,9 @@ each running line must still have the train type in the table. Existing games ke
   files into `data/packs/real/`, `realauto.py ship` writes the app's list, and the build copies that folder). Between stations it follows the
   real track: each hop routed over the real-network graph (the track tool's router and fit,
   run when the saves are built, never in the game); lines on the same real track share double-track
-  pairs, as many as their trains need. A line that runs through a junction leaves it by another side than it came in,
+  pairs, as many as their trains need. Where track leaves a node, the builder takes the first turn of 45° or less
+  that keeps the straight cut within 80 m of every mapped point it skips, or the gentlest turn within that distance.
+  A line that runs through a junction leaves it by another side than it came in,
   and reverses only where the real line does: where lines run between all three arms of a junction, each pair of
   arms has its own track and platforms, and double tracks side by side leave it in the order they lie [T-8240]. A station has one stop on a track, midway between the places
   its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
