@@ -128,3 +128,9 @@ print(len(S),"shares; game saved in the last 1, 7, 30 days:",n[:3],"; no such ga
 ```
 
 VERDICT: simplest
+
+## Settled after the check (12-31), overrides the text above
+1. The last edit's time comes from the same value `markEdited()` writes, not from `slot.edit`, which lags until the next autosave. A save that never had an edit time is not updated; never fall back to `slot.at`.
+2. Just before sending, the check of the player's own list also needs at least 2 shares left today; an unknown number stops it.
+3. A second asker for a drawing (the player presses Share while a daily update draws) gets the newer drawing, never the one already under way.
+4. Anita, 12-31: "sounds good for daily community updates." Tick: "Update once a day while you play". Newest's order is T-8557 (server, with 0.6's deploy).

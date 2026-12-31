@@ -208,7 +208,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8524 [P2] {L:community} {waits:Anita's word on the default, a-2026-12-30-62} Shared games update themselves once a day
+- T-8524 [P2] {L:community} Shared games update themselves once a day
   - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
   - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
 - T-8557 [P3] {L:community} Newest in Community sorts by first share
