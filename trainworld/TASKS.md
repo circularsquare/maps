@@ -59,7 +59,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8555 [P2] {L:loading} Failed city tag retries on click, shows everywhere (taking, 2026-12-31, agent t8555)
+- T-8555 [P2] {L:loading} Failed city tag retries on click, shows everywhere
   - Context: Hers, 12-31: 'yeah' to both: clicking 'Nagoya could not load' tries again at once, as the terrain tag does, and the tag also shows while the player looks at another city.
   - Goal: A failed city's tag is on screen until it loads, and a click tries again at once
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -230,28 +230,31 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
-- T-8556 [P2] {L:map-look} Thinner black middle on rubber-tired lines zoomed out (taking, 2026-12-31, agent t8556)
+- T-8556 [P2] {L:map-look} Thinner black middle on rubber-tired lines zoomed out
   - Context: Hers, 12-31: 'i feel like its a bit too thick when zoomed semi out'. Its ink is an eighth of the line everywhere, but under a pixel strokeShaders.ts:827 spreads it over two pixels, so on a 5 px line it reads as a third. Dots are fine ('monorail and rubber looks ok').
   - Goal: Zoomed semi out the black middle is a faint hairline; close in it is as now
+- T-8564 [P2] {L:map-look} Planes are orange everywhere in the game (taking, 2026-12-31, agent t8564)
+  - Context: Hers, 12-31: 'lets make the plane color orange instead of gray. in game as well. if we ever itnroduce bikes they can be yellow'. Today a muted grey in game/palette.ts (Mode mix and others); the drawings' plane icon was olive. Check it against the car's red, the attractions' orange and color blind mode.
+  - Goal: Planes read as their own mode in every chart, map and icon
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
 - T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures
   - Context: Hers, 12-31: 'revamp of the effective time help panel. could explain planes as well. could maybe use more pictures... explain choices between different transit modes. might even want to explain tiles if you think itd help people understand their trip exlorer results'. Drawings first, she picks. Now: artifacts/trainworld/scratch/helppanels/effective-time-now.png.
   - Goal: A player sees at a glance why a rider took the train, the car or a plane
-- T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view
+- T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view (taking, 2026-12-31, agent t8560)
   - Context: Hers, 12-31: zoomed far out, the distance curves stay empty and it says 'Calculating trips'. 'we could maybe preload placeholder world histograms that are shown by default. doesnt have to be perfect, just to suggest.' Picture: artifacts/trainworld/scratch/helppanels/demand-now.png.
   - Goal: The Demand window always shows distance curves, the world's until a city's own are ready
-- T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs
+- T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs (taking, 2026-12-31, agent t8562)
   - Context: Hers, 12-31, Demand window: 'click a country to pin it and then mouse over individual arcs to see individual pair counts and border factors in toolltip.' Picture: artifacts/trainworld/scratch/helppanels/country-arcs-now.png. Same file as T-8560 (CountryArcs.tsx beside DemandSheet.tsx).
   - Goal: A player can read the trips and border multiplier of any one pair of countries
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, an idea: zoom in on a pinned country and 'show info about which zones in japan are like tourism hotspots'. Told her: worth it, small, after 0.6, a drawing of Japan first. Data is there: ta per resident and hh in market-rows.json, pipeline/place_income.csv. Per resident Okinawa 15.4, Tokyo 5.6, Miyazaki 0.6. Oita reads low, Beppu may be missing.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter (taking, 2026-12-31, agent t8554)
+- T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter
   - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.
   - Goal: Five steps read as one gradient up to 50%, the last clearly the highest and not near black, with room for darker steps later
-- T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions
+- T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions (taking, 2026-12-31, agent t8558)
   - Context: Hers, 12-31: hovering a region in the achievements map says how many stars it has given in all ('like 8 star'). 'the number of points given by a region scale a bit... maybe for a region with >10m trips it can be double and with >30m trips it can be triple.'
   - Goal: A region's hover shows the stars earned there, and regions over 10M and 30M trips a day give twice and three times as many
 
@@ -394,7 +397,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those (taking, 2026-12-31, agent t8494c)
+- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Landing 3: buttons and look, the wiki pages, the changelog item and the game run. A planned track stays ordinary when its whole piece is rebuilt: settle it there.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
