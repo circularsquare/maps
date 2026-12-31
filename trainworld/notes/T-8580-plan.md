@@ -120,7 +120,7 @@ Nothing: no path is replaced. The list is taken off by one step in place of none
 
 ## Production files
 
-New test steps for waypoints go in `exact_tests.rs`: T-8579 holds `vias_tests.rs` tonight. If an existing assert there must change, report it.
+New test steps for waypoints go with the exact stops tests: T-8579 holds the waypoint test file tonight. If an existing assert there must change, report it.
 
 - `trainworld/sim/src/track/wasm/passed_end.rs#turn_at_waypoints#waypoint_past` (both new)
 - `trainworld/sim/src/track/wasm/stop_places.rs#HopWalks#for_line` (`for_line` new)
