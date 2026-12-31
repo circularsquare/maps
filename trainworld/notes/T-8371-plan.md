@@ -138,3 +138,13 @@ Landing 1 about 70 minutes, **Opus**: a wrong reading of a list of one moves lin
 Stop and ask the track lead if a sign click in `double_line()` is refused where a crossover fits.
 
 VERDICT: simplest
+
+## Landing 1 after the code review (orchestrator, 12-31)
+
+Review: `artifacts/trainworld/review/t8371-T-8371-code-written-20261231121601377630-neon.md`. Settled:
+- **Invariant:** a last stop with a list never belongs to a line whose way goes on past the station. New edits keep it (the search). **On opening, before anything
+  is routed again, a list whose line's stored way does not reverse at that stop is dropped** (the stop keeps its side and platform; the sign is unlit, the arrow lit).
+  It applies at every save level that has lists and needs no new level: after this landing no such stop can be stored, so it finds nothing there. So a line in a
+  game saved before keeps its way, on opening and on the first edit.
+- The bind is off while old ends are not settled (`ends_old`), and on a circle: only an open end's or a balloon's turning end's last layer has it.
+- A deleted crossover: the reason named is that trains can't turn there, and putting it back starts the line. Both as asserts in `the_last_sign_holds_trains`.
