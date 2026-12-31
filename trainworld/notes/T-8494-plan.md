@@ -147,3 +147,6 @@ Landing 1 after T-8473 landing 1 (`blueprintPick.ts`, `oneTrack.ts`). Landing 2 
 Goals: none further away. Track rules: none new, none changed.
 
 VERDICT: simplest
+
+## Settled mid-build, 12-31 06:25 (landing 2)
+A station, the track it pushes aside and the road crossings on a piece are priced at the piece's type and paid once, when the piece itself turns; only the tracks are priced one by one. So step 5's change to `spread.rs` falls away. Two then two tracks of a quad cost the same as four at once.
