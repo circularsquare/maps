@@ -1,5 +1,16 @@
 # T-8493: rebuild selected track as monorail, rubber-tired metro or maglev
 
+## Settled after the check (12-30, notes/T-8493-check.md, pass with fixes; this wins over the text below)
+- **Quote:** `rebuild_quote` runs its trial with `Pricing::None` (it prices by `full_price` and `trains_to_buy`), so no scan of the whole network.
+- **All readers of the old 1, 2, 3** change too: `issues.ts#refusalSpec`, `EdgeLook.kind` in `protocolState.ts` and its narrowing in `clockWordPieces.ts`, `pieceAhead.ts#KIND_OF_OP` and `#pieceGuess` (not `#withShown`; its `joins` test widens to rail-like kinds), both draws in `edit_fuzz.rs`.
+- **Counts:** `refused` and `skipped` hold only pieces the player selected, never the crossovers step 4 adds.
+- **The refusal names the kind that is the odd one out:** where a monorail, rubber-tired or maglev piece meets rail, `JoinsOwnOnly` carries the higher join group, as `validate.rs` does, whichever way the change goes.
+- **Step 7:** a piece refused for its shape takes its whole joined group with it in one go, never one piece per round.
+- **`family_ops`:** the train choice resets for every kind outside train (not only tram), and the way back is read beside the way out. Waypoints follow their piece: say so in one line of the report.
+- **Expected results that change (approved):** `rebuilds_between_rail_and_tram` (the quote now holds the trains, so it equals what is charged) and `t4483_retyping_rail_leaves_monorail_alone`.
+- **Tests:** the neighbor checks go into `track_changes_type_with_all_it_joins` (R109's slot). The game run uses a scene from docs/test-scenes.md; if it doesn't come up in two runs, stop and report the shape you need.
+- **Order:** after T-8473 landing 1 and T-8476. Production files also: `app/src/game/issues.ts`, `app/src/workers/protocolState.ts`, `app/src/workers/clockWordPieces.ts` (find their folders).
+
 Track lead's planner, 2026-12-30. **Read** = from the code on master, **counted** = grep, **guess** = neither. No game, build or test was run.
 Second half (some tracks of a bundle): `T-8494-plan.md`.
 
