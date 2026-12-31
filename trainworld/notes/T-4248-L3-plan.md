@@ -159,4 +159,9 @@ reviews. Astra could build it too. Riskiest: `frameOf` and `lineBeside`, for rou
 - `trainworld/app/src/ferry/over180.test.ts#*`
 - `trainworld/docs/ui-diagram.md`
 
+## After the check (this wins over the steps)
+1. `mergeBusesIntoGraphs` (`view.ts`) builds `boxes[gi]` from longitudes held near the region: `lonNear(lng[i], g.origin[0])`, as `zoneFrame` does. With plain ones a region of trains on both sides of 180 gets a box as wide as the world, and "Redraw with buses" takes in every bus stop at that latitude.
+2. `all`, the first graph of lone bus and ferry lines in `clockPost.ts`, uses a round anchor too.
+3. The typical save's drawing against master (`regions`, `complexes`, `pieces`, `box()`) is compared by the orchestrator at the landing. The worker gives its tree's figures in the report.
+
 VERDICT: simplest
