@@ -62,5 +62,29 @@
     "since": "2026-12-31",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-42",
+    "title": "Phone: the tab fills the bottom panel when nothing is selected?",
+    "text": "On a phone the bottom panel is split: 156 px for the tab's list, 234 px for what you selected, and that right part is empty until you select something. May the list fill the whole width while nothing is selected? Picking something brings the split back, so the list narrows as you tap a line. I'd do it, for 0.6.",
+    "since": "2026-12-31",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-43",
+    "title": "Phone: Modes window scrolls sideways or stacks?",
+    "text": "The Modes window on a phone has up to 13 columns. Keep scrolling sideways, with four whole columns in view (three now), or stack it into 8 small tables with no sideways scrolling? I'd keep scrolling, since columns are for comparing modes.",
+    "since": "2026-12-31",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-44",
+    "title": "Deleting a station that a bus line uses",
+    "text": "When you delete a station, a bus line that stopped there keeps stopping at the same place, on the street. Today the question before deleting doesn't mention the bus line. Should it say 'Bus 1 will stop on the street at Central.'? I'd add it.",
+    "since": "2026-12-31",
+    "by": "orch14",
+    "role": "main"
   }
 ]
