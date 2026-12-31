@@ -421,16 +421,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8539 [P3] {L:cleanup} The world transit bar counts only active cities
-  - Context: The bar's split by mode includes inactive cities, the total beside it doesn't. The name box in lists is also copied three times without the Escape guard the other has, and one export is unused. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 5. About 25 minutes, Sonnet.
-  - Goal: One list of active cities for the world figures, one rename box for lists
-- T-8541 [P3] {L:cleanup} Fares, schedule and crowding use the shared window
-  - Context: Three windows and two number boxes are built by hand beside Modal and TypedValue. In the schedule window, Escape while typing hours closes the whole window. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 3. About 40 minutes, Opus.
-  - Goal: One window component and one typed number box; Escape in a box cancels only the box
-- T-8542 [P3] {L:cleanup} The game worker opens one game in its life
-  - Context: Findings 1, 2 and 5 of notes/code-health-2026-12-31-workers.md: switching games reloads the page (T-1196), yet the worker keeps messages nobody sends (import, newGame, slot open), two hand-written resets of about 25 fields with different gaps, and four copies of the open failure.
-  - Goal: One way to open a game in a worker, nothing left to reset by hand but for a recovery
-- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
+- T-8542 [P3] {L:cleanup} The game worker has one way to start a new game
+  - Context: Plan notes/T-8542-plan.md (from notes/code-health-2026-12-31-workers.md). A new game always starts in a fresh page, yet the worker keeps a message and about 30 resets for starting one in place, and five copies of a failed opening. A second open in place stays: a newer account copy and the checks use it. After T-8473 landing 2.
+  - Goal: Starting a game and failing to open one are each written once
+- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read (taking, 2026-12-31, agent t8543)
   - Context: Finding 3 of notes/code-health-2026-12-31-workers.md: five fields (city, station name and platform, line name, turnaround) are worked out for every station and line, copied to the trip workers and stored, and nothing reads them.
   - Goal: Every field of the snapshot has a reader
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
