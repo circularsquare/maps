@@ -332,13 +332,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together (taking, 2026-12-31, agent t8371)
+- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together
   - Context: Plan: notes/T-8371-plan.md, checked, two landings. L1: the turn back sign at every last station, always obeyed. L2: arrows beside it, stop and go on. L1 lands after Anita's yes to R93's new words
   - Goal: A click on the turn back sign always turns trains there
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8408 [P4] {L:track-rework} No tower stands where a moved cable was (taking, 2026-12-31, agent t8408)
+- T-8408 [P4] {L:track-rework} No tower stands where a moved cable was
   - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
   - Goal: While a planned cable waits to move, its towers are not drawn at the old place
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
@@ -353,11 +353,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
   - Context: From the scan of the 63 real networks, 12-31: the Yamanote is open between Hamamatsucho and Tamachi (1.4 km), as before the rebuild. Madrid ML4's two directions are open too (900 and 441 m). T-8551 closes only rings whose first and last stop are one station. Not sure: Wuhan 12.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
-- T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
+- T-8572 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Real network lines stay on the track planned for them
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
 - T-8573 [P3] {L:real-networks} Real corridors keep their number of tracks
-  - Context: notes/realtrains-2026-12-31.md: new plans lay 1 to 2 double tracks near Ladozhsky (was 3) and split one route's patterns over pairs; a 3 m change in a drawing flips it. In realcorridors.py: find where pairs are lost, and one operator's lines between the same two stops take one route (route_hops; PATH runs on the B's track at 33 St). After the task on planned track.
+  - Context: notes/realtrains-2026-12-31.md: new plans lay 1 to 2 double tracks near Ladozhsky (was 3) and split one route's patterns over pairs. In realcorridors.py: find where pairs are lost, and one operator's lines between the same two stops take one route (route_hops; PATH runs on the B's track at 33 St). After the task on planned track.
   - Goal: Moscow and Saint Petersburg keep their suburban tracks when rebuilt, and PATH keeps to its own track in New York
 - T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
   - Context: notes/realtrains-2026-12-31.md: a 0.25 m piece near Dalnevostochnyy prospekt, Saint Petersburg, has a 0.1 km/h limit and costs trams 39, A, 23 and 27 about 40 minutes each way in a new build. Merge nodes under about 3 m apart in realshared.track_model, a few lines. Tram 61's detour is not traced.
@@ -627,6 +627,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
-- T-8544 [P4] {L:cleanup} Eleven unused track functions leave the game's WASM (taking, 2026-12-31, agent t8544)
+- T-8544 [P4] {L:cleanup} Eleven unused track functions leave the game's WASM
   - Context: Finding 4 of notes/code-health-2026-12-31-workers.md: replaced by newer ones, no call from the app, checks or tools. After T-8492 and T-8527 (draw.rs, service.rs).
   - Goal: Every function the track WASM offers is called by the app or a tool

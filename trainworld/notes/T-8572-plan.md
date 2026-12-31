@@ -157,3 +157,12 @@ edit time ok
 derived state: none
 visible: nothing until rebuilt networks ship, then more trains on the lines named
 goals: none further away
+
+## After the check (orchestrator, 12-31; overrides the text above)
+
+From `T-8572-check.md`:
+- **The worker doesn't run realsave.** The city builds, `--rates` and the comparison are the orchestrator's or world data's; the worker runs `agent_cargo.py test real_finish`,
+  `check`, `test --full` and gates, and reports "Code written" for the builds. New York and Rome are built first, then the others as the plan lists.
+- **Two-way rings hold both laps:** autofill gives them a second run before they are laid. Only lines that turn at their ends leave out the end pieces.
+- `hold_ways` skips a line with a hop its planned way doesn't serve (`visits.served`), so no waypoint lands on the wrong hop.
+- After 0.6: it needs a rebuild of the real networks, which are frozen for the release.
