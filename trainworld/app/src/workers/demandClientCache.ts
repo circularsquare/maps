@@ -3,7 +3,7 @@
 import { activeCity, cityById, type CityId } from "../game/cities";
 import { DEMAND_DAYS } from "../game/days";
 import { marketOff } from "../game/ui";
-import { demandUpdating, heldRows, INTERCITY_PLACES, noDays, seedRows, type CorridorBook, type Corridors } from "../game/demand";
+import { demandUpdating, heldRows, INTERCITY_PLACES, missingCities, noDays, seedRows, type CorridorBook, type Corridors } from "../game/demand";
 import { gameLoadArmed, gameLoadSeq } from "../game/loading";
 import { loadFootprints } from "./cityReach";
 import { flushZonesIn } from "../game/zonePlace";
@@ -69,6 +69,8 @@ export class DemandClientCache {
   private packHash = new Map<string, { p: Promise<string>; set: (h: string) => void }>();
   /** the zones of the cached result shown, and its network's hash */
   cachedCities = new Set<CityId>();
+  /** the items it was solved with (`StoredDemand.packs`), for `cachedRiders` */
+  private cachedSolved = new Set<string>();
   private cachedHash: string | null = null;
   /** its bubbles, if it kept them */
   cachedModes: StoredDemand["modes"] | null = null;
@@ -225,6 +227,7 @@ export class DemandClientCache {
     const { layout, ids: solveIds } = packService(svc);
     this.h.log.unshift({ version: CACHE_VERSION, svc, ids: solveIds, layout, got: noGot(), published: stored.round, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities, markets: Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone).filter((id) => wanted.includes(id)), showEstimates: false });
     this.cachedCities = new Set(cities);
+    this.cachedSolved = new Set(Object.keys(stored.packs ?? {}));
     this.cachedHash = hash;
     this.cachedModes = stored.modes ?? null;
     seedRows(stored.rows ?? []);
@@ -253,6 +256,11 @@ export class DemandClientCache {
     if (this.h.hold && this.h.waiting) this.h.solver.flush();
   }
 
+  /** The cached result shown has city `id`'s riders on its lines, also where this load's solve will not (its pack failed) */
+  cachedRiders(id: CityId): boolean {
+    return this.cacheShown() && this.cachedSolved.has(id);
+  }
+
   cacheShown(): boolean {
     return this.h.pub.days[0]?.view?.version === CACHE_VERSION;
   }
@@ -271,6 +279,7 @@ export class DemandClientCache {
     const days = this.h.pub.days;
     if (days.some((d) => d.view?.version !== s.version)) return skip("days");
     if (s.holed) return skip("holed"); // (T-7606: a missing period reads as a plain 0 once kept)
+    if (missingCities.peek().size) return skip("missing"); // (its lines would open short of those cities' riders)
     // (held here through the waits below: a newer solve may replace `s`, and its final what `settled` holds)
     const { svc } = s;
     if (svc.standInZone) return skip("standInZone");
@@ -331,7 +340,7 @@ export class DemandClientCache {
     const v = days[0]?.view?.version;
     if (v === undefined || !days.every((d) => d.view?.final)) return;
     const s = this.h.log.find((x) => x.version === v);
-    if (!s || s.holed || s.svc === svc || s.svc.standInZone) return;
+    if (!s || s.holed || missingCities.peek().size || s.svc === svc || s.svc.standInZone) return;
     const wait = this.standInAt + STAND_IN_GAP_MS - performance.now();
     if (wait > 0) return void (clearTimeout(this.standInTimer), this.standInTimer = window.setTimeout(() => void this.writeStandIn(), wait));
     // (not bumped: a final's write supersedes this one, never this one a final's)

@@ -5,7 +5,7 @@
 
 import { batch, computed, effect, signal, type ReadonlySignal } from "@preact/signals";
 import { awayNear, DAY_KINDS, kindMade, rushRun } from "./days";
-import { demandByDay, marketWaiting, settledDemand, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
+import { demandByDay, marketWaiting, missingCities, settledDemand, zoneViews, type DayDemand, type DemandView, type LineDemand } from "./demand";
 import { linesPending, pendingFirst } from "./lineFigures";
 import { moneyState, moneyWorld } from "./money";
 import { railTripsByRegion, type LinePoints } from "./pointsRules";
@@ -55,7 +55,7 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
   const rerun = signal(0);
   effect(() => {
     void rerun.value;
-    const days = demandByDay.value, pend = linesPending.value, near = awayNear.value, rush = rushRun.value;
+    const days = demandByDay.value, pend = linesPending.value, near = awayNear.value, rush = rushRun.value, missing = [...missingCities.value];
     if (stale && world.value === stale.world) return;
     stale = null;
     const game = gameStamp.peek(), avg = settledDemand.value ?? undefined, starsWait = marketWaiting(avg);
@@ -83,7 +83,7 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
       const stars = starsOf(avg), newStars = !sameBuilt(stars, sentStars);
       sentStars = stars;
       const pending = [...pend].filter(([, k]) => k === "change").map(([id]): [string, number] => [id, pendingFirst(id) ?? W]);
-      post({ kind: "demandFeed", game, world: W, seq, days: out, rail, ...(newStars ? { stars } : {}), starsWait, made: DAY_KINDS.map((k) => kindMade(k, near, rush)), pending });
+      post({ kind: "demandFeed", game, world: W, seq, days: out, rail, ...(newStars ? { stars } : {}), starsWait, made: DAY_KINDS.map((k) => kindMade(k, near, rush)), pending, missing });
     });
   });
 

@@ -81,6 +81,7 @@ export function forgetWorked() {
   cs.upkeep = [];
   cs.upkeepFactor = 1;
   cs.linePoints = new Map();
+  cs.missing = new Set();
   forgetIncomeLines();
   forgetShareLines();
   forgetPointLines();
@@ -131,6 +132,7 @@ export function takeFeed(msg: DemandFeed) {
   st.starsWait = msg.starsWait;
   st.made = msg.made;
   st.pending = new Map(msg.pending);
+  cs.missing = new Set(msg.missing);
   st.owed = true;
   work(true);
 }

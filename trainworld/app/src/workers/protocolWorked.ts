@@ -30,6 +30,8 @@ export interface DemandFeed {
   made: boolean[];
   /** the lines pending as changed, with the world version each first became pending at (`pendingFirst`) */
   pending: [string, number][];
+  /** `missingCities` */
+  missing: string[];
 }
 
 export interface WorkedFigures {

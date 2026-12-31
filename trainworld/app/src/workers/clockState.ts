@@ -337,6 +337,8 @@ export const cs = {
   upkeep: [] as [string, number][],
   upkeepFactor: 1,
   linePoints: new Map<number, [string, number[][]][]>(),
+  /** the last feed's `missingCities` */
+  missing: new Set() as ReadonlySet<string>,
   stars: new Map<string, number>(),
   goals: new Map<string, Record<string, number>>(),
   bought: new Set<string>(),

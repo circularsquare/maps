@@ -45,8 +45,8 @@ const h: any = {
   failed: false, hold: null, newGame: false, lastKey: "x", computeN: 1, auxAt: 1, auxShared: true, latest: () => svc, workers: [worker], log: [], holding: null, idle: () => false,
   solvingHolders: () => [0], placedHolders: () => [0], checkHold() {},
   asides: { fpool: null, fshown: new Map(), focusSoon() {} }, memCtrl: { allReady: () => true, pendingCloses: [] },
-  levels: { levelPosted: new Map(), releveling: new Set(), openLevel: () => 0 }, cache: { cacheOn: false, cacheShown: () => false, hashPack() {} },
-  start: { loads: [] }, bars: { progress() {}, progressSoon() {} }, solver: { flush() {} }, pub: { cityVersion: new Map() }, queries: { dropCells() {} },
+  levels: { levelPosted: new Map(), releveling: new Set(), openLevel: () => 0 }, cache: { cacheOn: false, cacheShown: () => false, cachedRiders: () => false, hashPack() {} },
+  start: { loads: [] }, bars: { progress() {}, progressSoon() {} }, solver: { flush() {} }, pub: { cityVersion: new Map(), lookVersion() {} }, queries: { dropCells() {} },
 };
 const packs: any = (h.packs = new DemandClientPacks(h, false));
 packs.held = null;

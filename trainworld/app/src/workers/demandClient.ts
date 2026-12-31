@@ -297,6 +297,7 @@ export class DemandClient {
     effect(() => { if (display.value.coarseDemand !== coarse) { coarse = display.peek().coarseDemand; this.levels.lodSwitched(); } });
     // T-1047: zones built track crosses open bare for their figures
     effect(() => { trackZones.value; this.packs.ensure(); });
+    effect(() => { demandByDay.value; gameStamp.value; this.packs.noteMissing(); });
     // T-351: a building tool picked in a game with no station readies the viewed zone for its solve
     effect(() => { tool.value; this.packs.prefetchViewed(); });
     effect(() => {

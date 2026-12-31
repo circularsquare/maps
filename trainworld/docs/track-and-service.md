@@ -3103,7 +3103,16 @@ It is on top of the flat part: `MoneyState.upkeep`, the track model's figures an
   evenly in an hour without one), its running cost drains evenly, and both are paid in full by the
   hour's end. The worker settles and sends the cash and today's
   and this hour's ledger four times a wall second while the clock runs; the top bar shows the cash to the dollar,
-  and only it and the Money tab's cash, Today column and History re-render. The fare for a trip
+  and only it and the Money tab's cash, Today column and History re-render. **What runs or stands in a city whose data is missing neither
+  pays nor earns**: while a city the network reaches has no riders in the figures shown because its own pack failed
+  (`missingCities` in `app/src/game/demand.ts`, sent with every demand feed), the clock leaves out its part of the flat
+  upkeep and of each line's running cost, and the same part of the line's fares and of its trains' and riders' upkeep
+  (`charged` in `workers/clockMoney.ts`). So a line wholly inside earns and costs nothing, one half inside (by its route's
+  km) half of both, and blocking a file earns nothing. Both start again with the first figures that include the city, and
+  nothing is paid back. Riders and points that could be worked out still count; loans, purchases and construction are
+  charged as ever. A city still in the figures shown, kept ones included, pays and earns as usual, as does one whose market
+  pack alone failed. Prices, profit figures (a line's past 24 hours of fares among them) and the points' cover keep the
+  full fares and cost. Figures short of a missing city are not kept for the next load. The fare for a trip
   follows one curve of trip length for the network, set in the Money tab [T-883, T-1112, T-1143,
   `app/src/game/fareCurve.ts`]: straight stretches through the player's nodes, carried on
   past the last at its slope: three in the Money tab, 1 to `MAX_NODES` 50 set in the Advanced fares panel

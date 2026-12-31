@@ -377,6 +377,7 @@ export class DemandClientPublish {
         if (final) {
           this.cityVersion.clear();
           this.marketVersion = undefined;
+          this.h.packs.noteMissing(s.cities);
         }
         this.days = this.h.asides.withFocus(days, s, round, final);
         if (final) this.settle(s, res, days);

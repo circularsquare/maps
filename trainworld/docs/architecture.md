@@ -762,7 +762,8 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   zone whose pack still cannot be downloaded is left out (not needed, waited for or held for),
   its failure shows on the status tag while it is in view, and it is tried again after 10, 30 and
   then every 60 s until it arrives or nothing needs it (each wait shortened by up to a quarter, so packs that failed together come back
-  apart; at once, but counted on, when the page is shown again or goes online); demand everywhere else carries on. A zone boundary that cannot be
+  apart; at once, but counted on, when the page is shown again or goes online); demand everywhere else carries on, and
+  what runs or stands in the zone neither pays nor earns meanwhile ([track-and-service.md](track-and-service.md) "Fares and the ledgers"). A zone boundary that cannot be
   fetched counts as failed (a station near the zone counts as reaching it; the view is placed by
   the zone centres) and is fetched again after 10, 30 and then every 60 s, and the coarse outlines
   after 1, 4, 10, 30 and 60 s, so a server answering 404 for a while (a rebuild) never leaves the

@@ -1179,6 +1179,86 @@ const clockAt = await import("../game/clock");
   }
 }
 
+// docs/track-and-service.md "Fares and the ledgers": the cities the clock neither charges nor pays in, their data missing (T-8534)
+{
+  const { effect } = await import("@preact/signals");
+  const { DemandClientPacks } = await import("./demandClientPacks");
+  const { demandByDay, missingCities } = await import("../game/demand");
+  const { holdForGameLoad, loadComplete, takeGameLoadHold } = await import("../game/loading");
+  const { CACHE_FORMAT, canonical, DEMAND_KEY, toStored } = await import("./demandCache");
+  const { keyOf } = await import("./demandClientCores");
+  const [a, b] = CITIES.map((c) => c.id), row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const p = page(false), { h, result, did } = p;
+  let reach = [a, b];
+  const packs = new DemandClientPacks(h as unknown as DemandClient, false);
+  Object.assign(packs, { held: null, stateHold: false, reachedSet: () => new Set(reach), nearOf: () => ({ near: [], markets: [] }), marketZones: () => new Set(), ensure: () => packs.noteMissing() });
+  Object.assign(h, { packs });
+  Object.assign(h.asides, { fshown: new Map() });
+  Object.assign(h.levels, { releveling: new Set() });
+  takeGameLoadHold();
+  loadComplete();
+  const stop = effect(() => { demandByDay.value; packs.noteMissing(); }); // (as the client's own)
+  const missing = () => [...missingCities.peek()].sort().join();
+  const fails = (item: string, of = item) => { packs.opened.delete(item); (packs as unknown as { unreachable(...x: unknown[]): void }).unreachable(item, of, "a test", false); };
+  const downloads = (id: string) => { (packs as unknown as { recovered(item: string): void }).recovered(id); packs.opened.add(id); packs.noteMissing(); };
+  /** the network solved for the cities open now, to its final */
+  const solved = async (base: number) => {
+    h.solver.dispatch(network(base), 0);
+    const { cities } = h.cur!;
+    for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: Object.fromEntries(cities.map((id) => [id, row(r)])) });
+    await settled(h);
+    assert(h.pub.days[0].view!.final && h.pub.days[0].view!.version === h.version, "the network is solved");
+  };
+  for (const id of [a, b]) h.cache.packHashOf(id).set("pack");
+
+  packs.opened.add(a);
+  fails(marketItem(a), a);
+  assert(missing() === "", "a city whose trips to other cities alone are missing still pays");
+  fails(b);
+  assert(missing() === b, "a city whose own pack failed doesn't, at once");
+  await solved(1);
+  assert(missing() === b, "nor after a final without it");
+  await h.cache.writeCache(h.cur!);
+  assert(!did.wrote && h.cache.cacheLog?.skip === "missing", "which is not kept for the next load");
+  downloads(b);
+  assert(missing() === b, "nor once its pack is in, its figures still to come");
+  await solved(2);
+  assert(missing() === "", "it pays from the final that includes it");
+  fails(b);
+  assert(missing() === "", "and on, while those figures stand, when its pack fails again");
+  await solved(3);
+  assert(missing() === b, "until a final leaves it out");
+  reach = [a];
+  packs.noteMissing();
+  assert(missing() === "", "a city the network no longer reaches is not missing");
+  reach = [a, b];
+  packs.noteMissing();
+  assert(missing() === b, "until it is reached again, its pack still failing");
+
+  // another game, whose kept figures have both cities and whose packs are all refused
+  downloads(b);
+  await solved(4);
+  const svc = network(5), days = toStored(h.pub.days, [a, b], canonical(svc));
+  fails(b);
+  await solved(6);
+  assert(missing() === b, "the last game's city");
+  holdForGameLoad();
+  packs.noteMissing();
+  assert(missing() === "", "none while another game opens");
+  fails(a);
+  Object.assign(h.cache, { early: { svc, key: keyOf(svc) } });
+  await h.cache.tryCache(svc, { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: 1, flags: "", packs: { [a]: "x", [b]: "x" }, at: 0, round: ROUNDS, days } as unknown as Parameters<typeof h.cache.tryCache>[1]);
+  assert(h.cache.cacheShown(), `its kept figures show (${h.cache.cacheLog?.miss})`);
+  takeGameLoadHold();
+  loadComplete();
+  packs.noteMissing();
+  assert(missing() === "", "the lines earn those figures' fares, so they pay");
+  await solved(5);
+  assert(missing() === [a, b].sort().join(), "until this load's own final, with no city in it");
+  stop();
+  missingCities.value = new Set();
+}
+
 // a game is on the map from its own state, its figures still to come (T-7914)
 {
   const { choosing, gameLoadSeq, gameStateIn, holdForGameLoad, loadComplete, mapBlank, startGameWait, takeGameLoadHold } = await import("../game/loading");

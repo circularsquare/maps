@@ -124,22 +124,34 @@ function regionNow(): RegionNow {
   return out;
 }
 
+/** What of a sum split by `shares` counts: nothing in the cities whose data is missing (`cs.missing`). `part`: how much of
+ * the whole that is, split by `shares`. A line's fares count by the `part` of its running cost: were they paid in full, a
+ * player would gain by blocking a city's file. */
+function charged(shares: [string, number][]): { shares: [string, number][]; part: number } {
+  if (!cs.missing.size || !shares.some(([z]) => cs.missing.has(z))) return { shares, part: 1 };
+  const left = shares.filter(([z]) => !cs.missing.has(z)), part = left.reduce((s, [, v]) => s + v, 0);
+  return part > 0 ? { shares: left.map(([z, v]) => [z, v / part]), part } : { shares: [], part: 0 };
+}
+
 /** T-531: the running lines' money for settling: each line's fare income tables and its running cost, with its local
- * time and calendar; `wear`: what its trains pay towards the track's upkeep over that running cost, each at its own prices. */
+ * time and calendar; `part`: how much of its fares and riders' upkeep counts (`charged`); `wear`: what its trains pay towards the track's upkeep over that running cost, each at its own prices. */
 function regionLines() {
   const a = cs.api!, li = a.lines_info();
   const costs: (HourlyCost & { id: number; shares: [string, number][]; wear: number })[] = [];
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + LINE_COL.running] !== 1) continue;
-    const id = li[i], shares = cs.lineShares.get(id)?.run ?? [];
+    const id = li[i], { shares, part } = charged(cs.lineShares.get(id)?.run ?? []);
+    if (!part) continue;
     const type = trainTypeOf(a.line_type(id)), f = lineRunFactorOf(type, shares, zoneCountry);
     // as the page's `lineWearADay`: the running cost at world prices times this share, at upkeep's prices
     const wear = wearShare(type, li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars], li[i + LINE_COL.saving]) * upkeepFactorOver(shares) / f;
-    costs.push({ id, shift: a.line_shift(id), run: Array.from(a.line_run_rates(id), (v) => v * (f / 1e6)), rowOf: rowOfLine(id), shares, wear });
+    costs.push({ id, shift: a.line_shift(id), run: Array.from(a.line_run_rates(id), (v) => v * (f * part / 1e6)), rowOf: rowOfLine(id), shares, wear });
   }
   const paid = [...cs.lineIncome].map(([id, fares]) => {
-    const shares = cs.lineShares.get(id);
-    return { id, shift: a.line_shift(id), kindOf: kindOfLine(id), fares, rides: cs.lineRides.get(id), use: cs.lineUse.get(id), fareShares: shares?.fare ?? [], rideShares: shares?.ride ?? [] };
+    const sh = cs.lineShares.get(id), { shares, part } = charged(sh?.run ?? []);
+    // (a line whose fares are all from the missing cities books what it keeps where its trains run)
+    const at = (of: [string, number][]) => { const left = charged(of); return left.part ? left.shares : shares; };
+    return { id, part, shift: a.line_shift(id), kindOf: kindOfLine(id), fares, rides: cs.lineRides.get(id), use: cs.lineUse.get(id), fareShares: at(sh?.fare ?? []), rideShares: sh?.ride ?? [], useShares: at(sh?.ride ?? []) };
   });
   return { costs, paid };
 }
@@ -157,7 +169,7 @@ function regionHour(rl: ReturnType<typeof regionLines>, fares: number[], rides: 
       e[k] += v * s;
     }
   };
-  rl.paid.forEach((l, i) => { spread(l.fareShares, fares[i], 0); spread(l.rideShares, rides[i], 2); spread(l.rideShares, uses[i], 3); });
+  rl.paid.forEach((l, i) => { spread(l.fareShares, fares[i], 0); spread(l.rideShares, rides[i], 2); spread(l.useShares, uses[i], 3); });
   rl.costs.forEach((c, i) => { spread(c.shares, costs[i], 1); spread(c.shares, wears[i], 4); });
   return out;
 }
@@ -299,8 +311,8 @@ export function settle(): boolean {
     cs.partHour = Math.floor(now / 3600); cs.partCost = 0; cs.partFare = 0;
     return ended;
   }
-  const rl = regionLines(), up = upkeepPerHour(), sum = (v: number[]) => v.reduce((s, x) => s + x, 0);
-  const upShares: [string, number][] = cs.upkeep.length ? cs.upkeep : [["", 1]];
+  const rl = regionLines(), sum = (v: number[]) => v.reduce((s, x) => s + x, 0);
+  const { shares: upShares, part } = charged(cs.upkeep.length ? cs.upkeep : [["", 1]]), up = upkeepPerHour() * part;
   const pl = [...cs.linePoints].map(([id, regs]) => ({ shift: a.line_shift(id), kindOf: kindOfLine(id), regs }));
   let cash = a.cash(), ended = false;
   while (cs.settledT < now) {
@@ -309,9 +321,9 @@ export function settle(): boolean {
     const t = h * 3600, end = Math.min(now, t + 3600), full = end >= t + 3600;
     // each line's once an hour, at its own local period and kind of day (T-309, T-872): the total paid, the regions and
     // the line's own days all add up from these
-    const fares = rl.paid.map((l) => fareHour(l.fares, t + l.shift, l.kindOf)), fare = sum(fares);
+    const fares = rl.paid.map((l) => l.part * fareHour(l.fares, t + l.shift, l.kindOf)), fare = sum(fares);
     const lineRides = rl.paid.map((l) => rideHour(l.rides, t + l.shift, l.kindOf)), rides = sum(lineRides);
-    const uses = rl.paid.map((l) => fareHour(l.use, t + l.shift, l.kindOf)), use = sum(uses);
+    const uses = rl.paid.map((l) => l.part * fareHour(l.use, t + l.shift, l.kindOf)), use = sum(uses);
     const costs = rl.costs.map((c) => costHour(c, t, cs.moneyLag)), cost = sum(costs);
     const wears = costs.map((v, i) => v * rl.costs[i].wear), wear = sum(wears);
     const wf = full ? 1 : shareAt(h, end - t), wc = full ? 1 : (end - t) / 3600;

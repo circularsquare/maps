@@ -316,6 +316,9 @@ export interface DayDemand {
 export const noDays = (): DayDemand[] => DEMAND_DAYS.map(() => ({ view: null, cities: new Map(), intercity: null }));
 /** The newest finished solve for each day, `DemandDay` order: weekday, Saturday, Sunday, average. */
 export const demandByDay = signal<DayDemand[]>(noDays());
+/** The cities the network reaches whose own pack failed and whose riders are in no figures of `demandByDay`: the clock
+ * neither charges nor pays there (docs/track-and-service.md "Fares and the ledgers"). Written by `DemandClientPacks.noteMissing`. */
+export const missingCities = signal<ReadonlySet<CityId>>(new Set());
 /** T-6641: for achievements, stars and goals, DemandClientPublish.showSettled exposes only the latest
  * whole final's average day for the network demand holds in this game, or null. */
 export const settledDemand = signal<DayDemand | null>(null);

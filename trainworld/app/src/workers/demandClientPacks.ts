@@ -1,11 +1,12 @@
 // Pack downloading, opening, closing, reach calculation and failure retry (T-2374).
 
+import { untracked } from "@preact/signals";
 import { t } from "../i18n";
 import { activeCity, CITIES, cityById, getWorldFrame, viewedZone, type CityId } from "../game/cities";
 import { focusFirst } from "../game/cityBubbles";
 import { invariants, invariantsOn } from "../game/invariants";
 import { marketOff, selection, tool } from "../game/ui";
-import { cityDemandViews, demandAskTurn, demandView, marketComing } from "../game/demand";
+import { cityDemandViews, demandAskTurn, demandView, marketComing, missingCities } from "../game/demand";
 import { refusedWhy } from "../game/loadText";
 import { demandIdle, gameLoadArmed, markAlive, markStep, startup, zoneFailures } from "../game/loading";
 import { marketZonesNear } from "./demandClusters";
@@ -158,6 +159,8 @@ export class DemandClientPacks {
    * downloaded); a second one is final, since a pack that downloads whole and does not open twice is
    * broken, not caught mid-write. */
   openFails = new Map<string, number>();
+  /** Cities whose own pack failed, until it is in and a final takes it, or nothing wants it (`noteMissing`) */
+  private failedCities = new Set<CityId>();
   /** T-3628: each flagged zone's raw reason, for a feedback report */
   failWhy = new Map<CityId, string>();
   /** T-4051: the last market batch's time from its download to open in every worker, after the load (none before) */
@@ -580,6 +583,19 @@ export class DemandClientPacks {
     this.h.bars.progress();
     this.sweep();
     this.noteMarkets();
+    this.noteMissing();
+  }
+
+  /** `missingCities` follows the packs, the reach and the figures shown. `solved`: a final of these cities is about to show. */
+  noteMissing(solved: readonly CityId[] = []) {
+    if (!this.failedCities.size && !missingCities.peek().size) return;
+    // (with a game on its way, the network in hand is the last one's)
+    const reached = this.netOnItsWay() ? new Set<CityId>() : untracked(() => this.knownReach());
+    if (!reached) return;
+    for (const id of this.failedCities) if (!this.misses.has(id) && !this.openFails.has(id) && (solved.includes(id) || !reached.has(id))) this.failedCities.delete(id);
+    const out = [...this.failedCities].filter((id) => reached.has(id) && !this.solvedShown(id) && !this.h.cache.cachedRiders(id));
+    const was = missingCities.peek();
+    if (out.length !== was.size || out.some((id) => !was.has(id))) missingCities.value = new Set(out);
   }
 
   /** T-4502: a wanted market pack is on its way into a solve (`marketComing`); none is solved while idle */
@@ -1320,6 +1336,7 @@ export class DemandClientPacks {
     this.onAuxOpen = this.onAuxOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
     const tries = (this.misses.get(item) ?? 0) + 1;
     this.misses.set(item, tries);
+    if (item === zone) this.failedCities.add(zone);
     const wait = spread(retryDelay(tries));
     this.broken.set(item, retry ? setTimeout(() => this.again([item]), wait) as unknown as number : 0);
     this.settleWaiters(); // (as in `bareMissed`)
@@ -1390,6 +1407,7 @@ export class DemandClientPacks {
       this.openFails.delete(item);
       this.recovered(item);
     }
+    this.noteMissing();
   }
 
   /** `ids` without the zones that can't be had, or are inactive (T-7505) */
