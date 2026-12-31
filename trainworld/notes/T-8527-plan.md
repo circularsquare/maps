@@ -47,3 +47,8 @@ A picked platform keeps its side and its track. On double track that track then 
 **Overlap:** t8487 has `service/build.rs` (another function; rebase only). t8498 has `platgoal.rs` (adds `turned_round`; `plat_uses` untouched). t8490 has the two docs and the changelog, other lines. t8405 (`world/load.rs`) and t8493: none.
 **State:** nothing stored. **Controls and strings:** none new. **Refusals:** none added or loosened. **Goals:** none further away; Track 6 (picks stay as picked) is what the switch task is about.
 **Changelog:** A "the station panel lists a line only at the platforms its trains stop at" (fix). B "a new line's stop also keeps off platforms other lines use only on their way back" (fix).
+
+## After the check (this wins over the steps)
+1. `start_stand` keeps its last answer, `Some((self.leave_side(p0)?, None))`, when `start_point` is `None`: `settle_auto` and `migrate_runs` read it (a station with no platform on that track).
+2. Build the tree's WASM (`agent_cargo.py wasm`) before `edit-work.mjs`.
+3. Changelog items with `--area track --fix`.
