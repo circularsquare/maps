@@ -1073,7 +1073,7 @@ history (it is paid). Removing a station drops its passages and pairs.
   it. A dragged corner snaps both its edges where they meet within 8 px of the pointer, else only the one nearer its line, so a
   rectangle's corner can be dragged out of square.
 - **The tag** by the pointer, from the track model's quote of the outline (closed, or through the pointer while drawing): its floor,
-  its price (editing, the added floor's) and how many stations are inside; or the refusal, red: not 3 to 24 points, an outline
+  its price (editing, the added floor's) and how many stations are inside; or the refusal, red: not 3 to 200 points, an outline
   crossing itself, points over 1 km apart, under 1,000 m², overlapping another building, or round no built station. Over a handle it
   says what dragging does. Construct or Save outline refused for any of these (or money) keeps the tool on with the reason as a
   notice.

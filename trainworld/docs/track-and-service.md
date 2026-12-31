@@ -1113,7 +1113,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   same complex on the other way's track makes the pass a stop there instead (6.3
   "Per-direction stops").
 - **Station buildings** (T-2217, `track/building.rs`, `wasm/buildings.rs`, `game/buildings.ts`;
-  design notes/T-2208.md 3): an outline of 3 to 24 corners the player draws round stations. Its
+  design notes/T-2208.md 3): an outline of 3 to 200 corners the player draws round stations. Its
   members are every station whose platform touches it, at any level, constructed or not: the
   platform's centre line (as the complexes see it) inside the outline or within 8 m of an edge
   (half a drawn box's width). Worked out again whenever stations or outlines change, never saved;
@@ -1125,7 +1125,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   for the floor the old one did not cover and refunds nothing for floor given up; removing it
   refunds nothing. Not in the undo history (`Network::buildings`, saved in a trailing `BLD1` block
   after the ferries' block, save level 4, only when there are any, so a save without buildings is as before). Refused
-  (`Building*` issues): fewer than 3 or more than 24 corners or two in one place
+  (`Building*` issues): fewer than 3 or more than 200 corners or two in one place
   (`BuildingCorners`), edges that cross (`BuildingEdgesCross`), two corners more than 1 km apart
   (`BuildingTooWide`), under 1,000 m² (`BuildingTooSmall`), more than 1 m² over another building
   (`BuildingOverlap`), no constructed station touching it (`BuildingNoStation`). Over water and

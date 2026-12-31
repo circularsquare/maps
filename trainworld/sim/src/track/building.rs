@@ -8,7 +8,7 @@ use super::net::{Issue, Network};
 use std::f64::consts::PI;
 
 pub const MIN_CORNERS: usize = 3;
-pub const MAX_CORNERS: usize = 24;
+pub const MAX_CORNERS: usize = 200;
 /// The least floor a building has, m².
 pub const MIN_M2: f64 = 1000.0;
 /// The farthest two corners may be apart, ground m: a passage's reach.
@@ -167,10 +167,26 @@ fn clip(mut poly: Vec<P>, t: &[P; 3]) -> Vec<P> {
     poly
 }
 
+fn tri_box(t: &[P; 3]) -> [f64; 4] {
+    [t[0][0].min(t[1][0]).min(t[2][0]), t[0][1].min(t[1][1]).min(t[2][1]), t[0][0].max(t[1][0]).max(t[2][0]), t[0][1].max(t[1][1]).max(t[2][1])]
+}
+
 /// The floor two simple outlines share, in the square of their units.
 pub fn shared_area(a: &[P], b: &[P]) -> f64 {
     let (ta, tb) = (triangles(a), triangles(b));
-    ta.iter().flat_map(|x| tb.iter().map(move |y| signed_area(&clip(x.to_vec(), y)).abs())).sum()
+    let bb: Vec<_> = tb.iter().map(tri_box).collect();
+    let mut sum = 0.0;
+    for x in &ta {
+        let bx = tri_box(x);
+        for (y, by) in tb.iter().zip(&bb) {
+            // strictly separated boxes guarantee clip() is empty (+0.0), keeping the sum bit-identical
+            if bx[2] < by[0] || by[2] < bx[0] || bx[3] < by[1] || by[3] < bx[1] {
+                continue;
+            }
+            sum += signed_area(&clip(x.to_vec(), y)).abs();
+        }
+    }
+    sum
 }
 
 /// Floor in `new` that `old` did not cover, m²: what reshaping a building pays for.

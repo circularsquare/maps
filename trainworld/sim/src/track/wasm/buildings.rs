@@ -328,9 +328,10 @@ mod tests {
             a.issue_kinds()
         };
         assert_eq!(refused(&mut a, &[-100.0, -25.0, 100.0, -25.0]), "BuildingCorners", "two corners");
-        let many: Vec<f64> = (0..25).flat_map(|i| { let t = i as f64 / 25.0 * std::f64::consts::TAU; [100.0 * t.cos(), 100.0 * t.sin()] }).collect();
-        assert_eq!(refused(&mut a, &many), "BuildingCorners", "25 corners");
-        assert_eq!(refused(&mut a, &many[..48]), "", "24 are fine");
+        let max = building::MAX_CORNERS;
+        let many: Vec<f64> = (0..max + 1).flat_map(|i| { let t = i as f64 / (max + 1) as f64 * std::f64::consts::TAU; [100.0 * t.cos(), 100.0 * t.sin()] }).collect();
+        assert_eq!(refused(&mut a, &many), "BuildingCorners", "one over MAX_CORNERS");
+        assert_eq!(refused(&mut a, &many[..max * 2]), "", "MAX_CORNERS are fine");
         assert_eq!(a.remove_building(a.last_building()), 0);
         assert_eq!(refused(&mut a, &[-100.0, -25.0, 100.0, -25.0, 100.0, -25.0005, -100.0, 25.0]), "BuildingCorners", "a corner placed twice");
         assert_eq!(refused(&mut a, &[-100.0, -25.0, 100.0, 25.0, 100.0, -25.0, -100.0, 25.0]), "BuildingEdgesCross");
@@ -362,6 +363,9 @@ mod tests {
     fn buildings_outlive_their_stations_and_ride_in_the_save() {
         let (mut a, st) = net();
         assert_eq!(a.add_building(&rect(-100.0, -25.0, 100.0, 25.0), "Hall".into()), 0, "{}", a.issue_kinds());
+        // a MAX_CORNERS outline round-trips through BLD1 too
+        let max = building::MAX_CORNERS;
+        let ring: Vec<f64> = (0..max).flat_map(|i| { let t = i as f64 / max as f64 * std::f64::consts::TAU; [1000.0 + 100.0 * t.cos(), 100.0 * t.sin()] }).collect();
         let bytes = a.save();
         assert_eq!(a.delete_pieces(&[], &[st[0]]), 0, "{}", a.issues());
         assert!(a.building_members(0).is_empty());
@@ -372,6 +376,13 @@ mod tests {
         assert_eq!(b.building_name(0), "Hall");
         assert_eq!(b.building_members(0).len(), 1);
         assert_eq!(b.save(), bytes);
+        assert_eq!(b.add_building(&ring, "Ring".into()), 0, "{}", b.issue_kinds());
+        let ring_bytes = b.save();
+        let mut r = TrackApi::new(-73.985, 40.758, true);
+        assert!(r.load(&ring_bytes));
+        assert_eq!(&r.buildings_info()[10..12], &[1.0, max as f64]);
+        assert_eq!(r.building_name(1), "Ring");
+        assert_eq!(r.save(), ring_bytes);
     }
 
     /// T-3750: a building's name stays the player's through a save and load; a save from level 23 or

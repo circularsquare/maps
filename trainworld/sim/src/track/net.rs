@@ -1092,7 +1092,7 @@ pub enum Issue {
     AddTrack { edge: u32, why: &'static str },
     /// Construct with nothing left to construct (T-849).
     NothingToConstruct,
-    /// A station building (T-2217, `building.rs`) with fewer than 3 or more than 24 corners, two
+    /// A station building (T-2217, `building.rs`) with fewer than `building::MIN_CORNERS` or more than `building::MAX_CORNERS` corners, two
     /// corners in one place, or one outside the world.
     BuildingCorners,
     /// Two of a building's edges cross.

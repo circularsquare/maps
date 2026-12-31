@@ -1455,7 +1455,7 @@
   "issues.terrainMissing": "The terrain here did not load. Try again.",
   "issues.roadsMissing": "The roads here did not load. Try again.",
   "issues.internal": "That edit failed and was undone.",
-  "issues.buildingCorners": "A station building has 3 to 24 points.",
+  "issues.buildingCorners": "A station building has 3 to 200 points.",
   "issues.buildingEdgesCross": "The outline cannot cross itself.",
   "issues.buildingTooWide": "Two points are more than {distance} apart.",
   "issues.buildingTooSmall": "A station building needs at least {area}.",

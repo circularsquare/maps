@@ -41,8 +41,8 @@ const FLOOR_RGB: [number, number, number] = [249 / 255, 247 / 255, 243 / 255];
 const rimOf = () => (mapShade.peek() === "dark" ? 2 : 1.5);
 /** the stencil bit the floors mark (the track through the boxes uses the bits below it) */
 export const STENCIL_BIT = 0x80;
-/** corners a selected outline is drawn with at most (the tool allows 24) */
-const SEL_MAX = 32;
+/** edges uploaded for a selected building's outline (matches sim/src/track/building.rs MAX_CORNERS) */
+const SEL_MAX = 200;
 
 const FILL_VS = `#version 300 es
 precision highp float;
@@ -227,7 +227,8 @@ void main() {
 
 const SEL_FS = `#version 300 es
 precision highp float;
-uniform vec2 u_pts[${SEL_MAX}]; // the outline, CSS px, y down
+// Only edges within reach of the view are uploaded as (a.x, a.y, b.x, b.y) in RGBA32F; the stencil skips floors.
+uniform highp sampler2D u_edges;
 uniform int u_n;
 uniform float u_dpr;
 uniform float u_height;  // the canvas, device px
@@ -239,16 +240,12 @@ out vec4 o;
 void main() {
   vec2 p = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y) / u_dpr;
   float d = 1e9;
-  bool odd = false;
-  for (int i = 0; i < ${SEL_MAX}; i++) {
-    if (i >= u_n) break;
-    vec2 a = u_pts[i], b = u_pts[i + 1 < u_n ? i + 1 : 0];
-    vec2 ab = b - a;
+  for (int i = 0; i < u_n; i++) {
+    vec4 e = texelFetch(u_edges, ivec2(i, 0), 0);
+    vec2 a = e.xy, ab = e.zw - a;
     float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
     d = min(d, length(a + ab * t - p));
-    if ((a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y)) odd = !odd;
   }
-  if (odd) discard;
   d -= u_rim;
   float line = clamp(u_outline + 0.5 - d, 0.0, 1.0);
   float t = clamp((d - u_outline) / u_glow, 0.0, 1.0);
@@ -305,7 +302,8 @@ export class BuildingFloors {
   /** the hall last drawn, to upload the crowd's cells only when it changed */
   private hallKey = "";
   private shopColours = new Float32Array(SHOP_COLOURS.flatMap((h) => rgb(h).map((v) => v / 255)));
-  private selPts = new Float32Array(SEL_MAX * 2);
+  private selData = new Float32Array(SEL_MAX * 4);
+  private selTex: WebGLTexture | null = null;
   /** the browser refused a program: nothing drawn */
   private off = false;
 
@@ -313,6 +311,7 @@ export class BuildingFloors {
     this.gl = gl;
     // again after a lost context: the old buffers are gone
     this.fillVao = this.edgeVao = this.shopVao = this.cellVao = this.cellBuf = null;
+    this.selTex = null;
     this.bufs = [];
     this.hallKey = "";
     const progs = [
@@ -330,7 +329,16 @@ export class BuildingFloors {
     this.eu = uniforms(gl, this.edgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_half", "u_rgb", "u_alpha"]);
     this.su = uniforms(gl, this.shopProg, [...PROJECT_UNIFORMS, "u_viewport", "u_fill", "u_alpha", "u_glyph", "u_dpr"]);
     this.cu = uniforms(gl, this.cellProg, [...PROJECT_UNIFORMS, "u_viewport", "u_rgb", "u_bad", "u_dpr", "u_alpha"]);
-    this.xu = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_pts", "u_n", "u_dpr", "u_height", "u_ink", "u_rim", "u_outline", "u_glow"]);
+    this.xu = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_edges", "u_n", "u_dpr", "u_height", "u_ink", "u_rim", "u_outline", "u_glow"]);
+    gl.activeTexture(gl.TEXTURE0);
+    this.selTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.selTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, SEL_MAX, 1, 0, gl.RGBA, gl.FLOAT, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
     this.upload();
   }
 
@@ -555,36 +563,64 @@ export class BuildingFloors {
     gl.bindVertexArray(null);
   }
 
-  /** The outline and glow round each building with a selected station (`selected`, station indices). */
+  /** The outline and glow round each building with a selected station (`selected`, station indices).
+   * The caller has marked building floors in STENCIL_BIT and expects stencil test left off. */
   drawSelected(selected: ReadonlySet<number>, project: Project, vp: readonly [number, number], dpr: number, zoom: number, ink: Float32Array) {
-    if (!selected.size || zoom < FLOOR_FULL_ZOOM || this.off) return;
+    if (!selected.size || zoom < FLOOR_FULL_ZOOM || this.off || !this.selTex) return;
     const gl = this.gl, w = vp[0] / dpr, h = vp[1] / dpr, u = this.xu;
     const rim = (rimOf() * stationRing(zoom)) / 2, reach = rim + SEL_OUTLINE_PX + SEL_GLOW_PX + 1;
     for (const b of this.drawn) {
       if (!b.members.some((i) => selected.has(i))) continue;
-      const n = Math.min(SEL_MAX, b.corners.length / 2);
+      const n = Math.floor(b.corners.length / 2);
+      if (n < 3) continue;
+      let px0 = 0, py0 = 0, ax = 0, ay = 0;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let i = 0; i < n; i++) {
-        const [x, y] = project(b.corners[2 * i], b.corners[2 * i + 1]);
-        if (!Number.isFinite(x + y)) return;
-        this.selPts[2 * i] = x;
-        this.selPts[2 * i + 1] = y;
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      let count = 0;
+      for (let i = 0; i <= n; i++) {
+        let bx: number, by: number;
+        if (i < n) {
+          [bx, by] = project(b.corners[2 * i], b.corners[2 * i + 1]);
+          if (!Number.isFinite(bx + by)) return;
+          if (i === 0) { px0 = bx; py0 = by; ax = bx; ay = by; continue; }
+        } else {
+          bx = px0; by = py0;
+        }
+        const ex0 = Math.min(ax, bx), ex1 = Math.max(ax, bx), ey0 = Math.min(ay, by), ey1 = Math.max(ay, by);
+        if (ex1 >= -reach && ex0 <= w + reach && ey1 >= -reach && ey0 <= h + reach && count < SEL_MAX) {
+          const o = count * 4;
+          this.selData[o] = ax;
+          this.selData[o + 1] = ay;
+          this.selData[o + 2] = bx;
+          this.selData[o + 3] = by;
+          count++;
+          x0 = Math.min(x0, ex0); x1 = Math.max(x1, ex1); y0 = Math.min(y0, ey0); y1 = Math.max(y1, ey1);
+        }
+        ax = bx; ay = by;
       }
+      if (!count) continue;
       x0 = Math.max(0, x0 - reach); y0 = Math.max(0, y0 - reach); x1 = Math.min(w, x1 + reach); y1 = Math.min(h, y1 + reach);
       if (x1 <= x0 || y1 <= y0) continue;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.selTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, count, 1, gl.RGBA, gl.FLOAT, this.selData, 0);
       gl.useProgram(this.selProg);
       gl.uniform4f(u.u_bbox, x0, y0, x1, y1);
       gl.uniform2f(u.u_css, w, h);
-      gl.uniform2fv(u.u_pts, this.selPts);
-      gl.uniform1i(u.u_n, n);
+      gl.uniform1i(u.u_edges, 0);
+      gl.uniform1i(u.u_n, count);
       gl.uniform1f(u.u_dpr, dpr);
       gl.uniform1f(u.u_height, vp[1]);
       gl.uniform3fv(u.u_ink, ink);
       gl.uniform1f(u.u_rim, rim);
       gl.uniform1f(u.u_outline, SEL_OUTLINE_PX);
       gl.uniform1f(u.u_glow, SEL_GLOW_PX);
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilMask(0);
+      gl.stencilFunc(gl.EQUAL, 0, STENCIL_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.stencilMask(0xff);
+      gl.disable(gl.STENCIL_TEST);
     }
   }
 }
