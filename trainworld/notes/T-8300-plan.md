@@ -112,3 +112,8 @@ Changelog: one raw item, "Undo shows the old line and track right away".
 No tree in work has these files changed (checked 12-31; `t4248` shows pending.ts, but that landed on 12-30).
 
 VERDICT: simplest
+
+## From the check (12-31, notes/T-8300-check.md, PASS WITH FIXES): both bugs are taken, the check wins where they differ
+1. The copy is made in two halves: the replaced old strokes and ids from `was` before the write, the new runs' ids from `s.net` right after `renderer.setNetwork`. The tests use `planStrokes` with the deferred `write()`, not `mergeStrokes`.
+2. When a newer edit clears `before`, every field the undo copied is cleared too (`track`, `lineStrokes`, `hideLines`, `rawStations`, and `hideEdges`/`hideStations` while the patch isn't laid).
+Builder: Opus. Changelog area: track.

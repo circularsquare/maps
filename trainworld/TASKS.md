@@ -373,6 +373,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle
   - Context: notes/T-8548-plan.md, 12-31, from Neon's review of T-8498, by reading: with Exact off, a last stop turned round at four tracks shows only a dot. Lighting its circles alone would open a press that can stop the line, so both go in one landing. Before T-8371.
   - Goal: A last stop shows the same circles as any other stop, one lit, and pressing another moves it there
+- T-8549 [P3] {L:track-rework} Longer platforms slide further along clear track
+  - Context: 12-31 replay: Expand found no room in 57 of 186 tries on the typical save, 359 of 652 on the big one. By reading (artifacts/trainworld/scratch/orchestrator/no-room-longer-platforms.md) E31 is stricter than by hand: the longer platform must cover all of today's. Count first how many it would help; changing E31 needs Anita's yes to the wording.
+  - Goal: A station with clear track on one side can be lengthened wherever the same platform could be laid by hand
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
