@@ -53,7 +53,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8517 [P3] {L:code-health} List the places that decide where trains stop
   - Context: notes/code-health-2026-12-30-structure.md: 14 of the last 429 tasks were bugs of this kind, each fixed in its own place. A note only, reading; code changes only where two should agree.
   - Goal: One table of the places, their rules, and which two disagree
-- T-8526 [P1] {L:releases} Check the phone version and show Anita screenshots before 0.6
+- T-8526 [P1] {L:releases} {waits:0.6 being close to release} Check the phone version and show Anita screenshots before 0.6
   - Context: Hers, 12-30: check that the controls on a phone are reasonable, closer to the 0.6 release, and she wants to see screenshots of what the phone version is like. She asked to be reminded.
   - Goal: Every main panel and building act checked at phone size, the screenshots seen by her, faults fixed before 0.6 is published
 
@@ -217,10 +217,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8524 [P2] {L:community} Shared games update themselves once a day
+- T-8524 [P2] {L:community} {waits:Anita's word on the default, a-2026-12-30-62} Shared games update themselves once a day
   - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
   - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
-- T-8525 [P2] {L:community} Community cards show the version and sharing survives closing
+- T-8525 [P2] {L:community} Community cards show the version and sharing survives closing (taking, 2026-12-30, agent t8525)
   - Context: Hers, 12-30, pictures. The version (v0.4) shows only on the opened save, never on the card. The Share window says Drawing diagram, but shareGame already carries on when it closes; its result or error is then lost.
   - Goal: Cards show the version in plain gray; the wait reads Drawing diagram... (you can leave this panel) and its outcome still reaches the player
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -447,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8519 [P2] {L:checks} A panel task's hosted game asks for one core (taking, 2026-12-30, agent t8519)
+- T-8519 [P2] {L:checks} A panel task's hosted game asks for one core
   - Context: 12-30 night: four panel builds queued 15 minutes for 3 cores each, to click a panel in a game whose trips nobody needed; the first in line held up everyone behind it with 2 cores free. The launcher hosts the game, workers can't change it.
   - Goal: UI builds get a one core game unless the brief asks for trips
 - T-8521 [P3] {L:checks} Held saves verdicts are remembered per row layout

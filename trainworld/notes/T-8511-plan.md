@@ -1,96 +1,187 @@
-# Help panel buttons and the demand sheet: plan (2026-12-30)
+# T-8511 plan: help panel buttons and the demand sheet
 
-Design only, no game code yet. Pictures in `../artifacts/trainworld/review/`: `help-panel.png`, `demand-explainer-a.png`,
-`demand-explainer-b.png`, `demand-explainer-b-dark.png`, `demand-arcs.png`. Mock pages: `../artifacts/trainworld/scratch/help-explainer/`.
-Anita 12-30: made from scratch, the game's demand colours, what is special about each type, long trips in several greens, drawn
-live in the game, a world map of arcs (thickness by trips, colour by border factor).
+Written 12-30, ready to build. Picture: `../artifacts/trainworld/review/demand-explainer-final.png` (computer, map with Japan pointed at,
+phone), dark in `demand-explainer-b-dark.png`, help row in `help-panel.png`. Mock page: `../artifacts/trainworld/scratch/help-explainer/final.html`.
+Read from the code; the game was not run for this version. App and pipeline, one Rust test's output, no change to any trip figure.
+
+Anita 12-30: "wow nice edemand explainer! i liek version b. also i think in the map, the placenames are a bit cluttered. i think we can
+drop the country names. and also maybe have it be interactive / mouse over a country to show all its arcs?"
+**Version B is her pick**: every type on one distance axis, so they compare at a glance. The cards of version A are dropped.
 
 ## What a player sees
 
-**Help panel.** Three buttons on top (icon and name), then the questions, then the controls: Modes (the existing sheet), Demand
-(new sheet), Effective time (the existing explainer, today reachable only from the trip panel's "?"). On a phone the panel is
-the full width and the three fit on one row at 380 px; longer languages wrap to a second row.
-- A button closes the help panel and opens its sheet. Esc, X or a press outside closes the sheet and returns to the game,
-  not to help. One thing is open at a time, as `HelpTopicButton` does now. Leaving help open under a sheet would also fail:
-  its press-outside listener closes it on the first click in the sheet.
+**Help panel.** A row of buttons on top (icon and name), then the questions and controls as now. Each closes help and opens its sheet; Esc, X
+or a press outside closes the sheet and returns to the game. The row wraps where names are long.
 
-**Demand sheet**, 1080 px like Modes, scrolls, weekday / Saturday / Sunday on top, figures of the player's own city.
-- **B (recommended)**: one row per type on one shared distance axis, 500 m to 16,000 km, with a little landscape over it.
-  Each row: tile, name, one line, distance curve, going / coming home bars, trips per day and share. Nearest first.
-- **A**: a card per type with two or three sentences, day bars and its own small distance curve. More facts, more reading.
-- Both: the long trips in four greens, holidays in yellow as a part of all four, then the arcs map.
-- Curves are scaled per row (each to its own peak); the number at the right carries the size.
-- On a phone B's row becomes tile, name and line, with the curve full width under it and the day bars left out. Not drawn yet.
+**Demand sheet**, 1080 px on `Modal` like the Modes window, scrolls.
+- Head: "Demand", then the Settings row's own Day choice (Average, Weekday, Sat, Sun) on the same setting `dayShown`. It changes the day for the
+  whole game, so the sheet always agrees with the city view and the bubbles.
+- One row per type, nearest first: School, Errands, Leisure, Medical, Work, Attractions, Airports, Nearby, Nearby abroad, Faraway, Faraway
+  abroad, Holidays. Tile, name, one line, distance curve, hour bars (up out, down home), trips a day, share.
+- Each curve is scaled to its own peak; the number carries the size. Holidays are a part of the four greens, so they have no share.
+- One log axis, 400 m to 18,000 km, with the little landscape over it. Labels go through `format.ts` `distance` (US units too).
+- Tags: a curve, its trips in the length band under the pointer (`TripGraph.tsx`'s band and wording); an hour bar, `purposeBreakdown.slotTip`.
 
-**Arcs map.** Default: pairs of 20,000+ trips a day, plus each country's biggest partner (300+ a day), 188 arcs. Tried 5,000 plus
-the top two: 515 arcs, unreadable in Europe. Europe (15,000) and Asia (8,000) are zooms. Picking a country shows its 25 biggest.
+**Phone.** One column. Day choice under the title, then the city's name, then the landscape and axis once. Each row: tile, name and line with
+trips and share at the right, under them the curve (about 70% of the width) and the hour bars. The map is full width and opens on Europe.
 
-## Colours
+**Which city.** The top bar's: `!worldView.value && viewedZone.value ? activeCity.value : null`. With none, "No city open" stands where the
+city's name goes; tiles, lines, hour bars and map stay, curves, amounts and shares are left out. While figures are on the way: "Calculating
+trips" there instead. `noTrips` (game opened without trips): the same as no city, under the city's name. `marketOff()`: the four greens,
+Holidays and the map are left out.
 
-Types: `purposes.ts` as they are. Greens: Nearby #93b93a, Faraway #2f6b3a (today's Long trips), Nearby abroad #63c596, Faraway
-abroad #0f8f6b. Told apart by eye in light and dark; no colour blindness check done, and every row also has its name and tile.
-Faraway is the weakest on dark. Border colours are the Modes ends, --mode-worst and --mode-best, on a log scale 0.2 to 5.
+**Saturday and Sunday.** Amounts and shares change by each type's weekend rate (Sat / Sun, a weekday is 1): work .37 / .24, errands 1.39 /
+1.05, leisure and attractions 1.54 / 1.67, school .11 / .06, university .30 / .14, medical .30 / .18, airports .92 / 1.11, long trips 1.40 /
+1.30. Hour bars change for work, errands, leisure, attractions and long trips; school, medical and airports keep theirs. Curves keep nearly the
+same shape. The map's thickness changes with the day too, its colors don't. On a superholiday day the sheet follows `dayShown` as Settings does.
 
-## Texts, word for word
+## The map
 
-Already in the game with the same words: the type names, "Long trips", "Modes", "Effective time", "Weekday", "Saturday", "Sunday",
-"Demand", "World", "Europe", "Asia", "Trips per day", "Distance" (a key is shared only where its translator note fits). New, both:
-"Nearby", "Faraway", "Nearby abroad", "Faraway abroad", "Trips between countries", "Border multiplier", "Time of day".
+- **No names and no borders drawn.** World view: pairs of 20,000+ trips a day, plus each country's biggest partner if 300+; about 200 arcs.
+- **Pointing at a country's land** shows its arcs at full strength, fades the rest to 9% and its unlinked dots to 20%, with the game's hover tag:
+  the name, then "460k trips/day to and from other countries". Leaving the land goes back to the world view.
+- **Touch**: a tap picks the country; it stays until a tap on the sea or another country (the tag goes after 3 s as every tag does).
+- **Floor for "all its arcs"**: pairs of 300+ trips a day, the biggest 40 at most, and at least a country's 8 biggest (of 20+). The old limit was
+  25. Median country 23 arcs, holding 96% of its trips; the lowest 48%. Drawn for the US, China and Germany: 40 thin arcs read well.
+- **World / Europe / Asia stay.** At world scale Switzerland is about 15 px wide and Luxembourg 3, hard to point at (a third of that on a phone). Same switch as the day.
+- Thickness by trips, color by border multiplier on a log scale 0.2 to 5, --mode-worst to --mode-best. Key under the map.
+- **Pointer**: one clear rect over the map with a changing `data-tip`, as `TripGraph.tsx` `.tg-hover`. Position to country by the grid below, or
+  the nearest dot within 10 px (16 for a finger), which catches the 6 countries too small for the grid (Bahrain, Luxembourg, Macao...).
+  Land of a country the game has no zones in (Sudan, Greenland) gives nothing.
 
-| Type | B, one line | A, the card |
-|---|---|---|
-| Work | Big job centers pull people from far away, and most of them at the same hours | Out in the morning, home in the evening. A big job center pulls people from far away. |
-| School | Driving a kid counts double, because a parent has to come along | Kids go close by, university students farther. Driving a kid counts double, because a parent has to come along. Weekends are nearly empty. |
-| Errands | Mostly the shops around the corner, but 1 in 5 goes to a big center | Mostly the shops around the corner. 1 in 5 goes to a big center instead. Saturday is the busiest day. |
-| Leisure | About half visit someone at home, the rest go out for food, fun and parks | About half visit someone at home. The rest go out for food, fun and parks. People stay out late, and Sunday is the busiest day. |
-| Medical | Hospitals, clinics, doctors and dentists, mostly around midday | Hospitals, clinics, doctors and dentists. Mostly around midday, and far fewer on weekends. |
-| Airports | Big airports pull people from up to 150 km away | Catching a flight, or coming home from one. Big airports pull people from up to 150 km away. Driving there counts 1.5 times as much. |
-| Attractions | Museums, zoos, theme parks and temples, with everyone at the same few spots | Museums, zoos, theme parks and temples. Everyone goes to the same few spots, so a station there gets a lot of them. |
-| Nearby | The next towns over, from 25 km out | The next towns over, from 25 km out. Closer ones get a lot more. |
-| Faraway | Across the country, mostly to big, dense cities | Across the country, from 300 km out. Big, dense cities get the most. |
-| Nearby abroad | The next towns over, across a border. Most borders mean fewer trips | The next towns over, across a border. Most borders mean fewer trips. |
-| Faraway abroad | Anywhere in the world, more where there are lots of hotels | Anywhere in the world. Places with lots of hotels get more. |
-| Holidays | The part of all four greens that's for fun, busiest around long holidays | Long trips for fun, a part of all four greens. Almost double when a long holiday starts and ends. |
+**Left out in every view**: Russia with Ukraine (9.5k a day) and North with South Korea (3.9k). Anita was told; it stands unless she says otherwise.
+Their trips are left out of the tag's total too.
 
-B only: "{city}", "trips/day". A only: "{city}, {n} trips per weekday", "How to read these", "Up is going out,
-down is coming home", "From home, in a straight line".
+**Other borders closed or mostly closed, as far as I know (not looked up), that would show an arc on hover. Not decided** (trips a day, * = also
+in the world view): India-Pakistan 33k*, Israel-Palestine 81k*, Israel-Lebanon 2.9k, Israel-Syria 1.7k, Israel-Saudi Arabia 2.2k,
+Armenia-Azerbaijan 1.8k, Armenia-Turkey 3.2k, Algeria-Morocco 1.6k, Belarus-Ukraine 3.3k, Finland-Russia 5.1k, Cambodia-Thailand 53k*,
+Afghanistan-Pakistan 23k*, Azerbaijan-Georgia 1.5k, Azerbaijan-Russia 4.4k, Azerbaijan-Iran 38k*, Cyprus-Turkey 14k*, Haiti-Dominican Republic
+18k*, Poland-Russia 24k*, Poland-Belarus 22k*, Lithuania-Belarus 25k*, Latvia-Belarus 4.6k, Russia with Estonia 15k, Latvia 8.3k and Lithuania
+8.5k, Bhutan-China 118, Bangladesh-Myanmar 2.8k, North Korea with China 2.6k*, Russia 133, Japan 187 and the US 59, Cuba-US 6.4k.
+The list of left-out pairs is one constant in `country_arcs.py`, so adding one is a line. Taiwan, Hong Kong, Macao, Palestine and Kosovo count
+as places of their own, as in the rest of the game (DECISIONS.md, T-897).
 
-## Where each fact comes from
+**File** `app/src/game/country-arcs.json`, fetched when the sheet opens, about 40 KB gzipped: 2,211 pairs `[pair, long trips, commuters, border
+multiplier]` 18 KB, a 0.5 degree country grid as runs 8 KB, land outline 14 KB, and each country's dot and totals.
+- Written by a new `pipeline/country_arcs.py`, called in `freeze.py` `_freeze` on the freeze's own registry, market rows and outlines, after
+  the `GAME` copy loop. Added to `freeze.GAME`, so `run_commit.py sync` brings it to master and it always fits the packs. The grid is Natural
+  Earth land (`realms.countries_ne`) of the game's countries with the zones' outlines drawn over it, so disputed land follows the zones.
+- **Order**: a landing may not add a `freeze.GAME` file. The code lands first; the file comes with the next freeze and sync. The app fetches it by
+  URL as `loadMarketRows` does and leaves the map section out while it is missing (404).
+- The drawn figure is `borderTrips`' own sum: long trips x `borderX(a, b)` x `longDay(day)` + 2 x commuters x commute ratio x `workDay(day)`,
+  color = multiplier x `borderX(a, b)`. So a sandbox player's Border multipliers show on the map. Export `longDay` and `workDay` from
+  `borderMults.ts`. The lie: a sandbox commute set for one named city pair isn't in the arc.
 
-- Hours, weekend rates, car weights, reach: `sim/src/demand/purpose.rs` TABLE. Work out 6-10 70%, home 16-20 58%. School Sat .11
-  Sun .06, car 2 (multiplies the drive's time and money). Errands Sat 1.39. Leisure Sun 1.67. Medical 10-16 55%, .30/.18. Airport car 1.5.
-- 1 in 5 errands: CENTRAL_SHARE. Leisure: 46% to homes, 46% leisure jobs, 8% parks. Airport 150 km: M29.
-- Long trips: start 25 km (M147); nearby fades into faraway from 300 to 700 km; faraway weighs density and hotels (M147-M157);
-  nearby abroad starts at 30% before the border number (M159); holiday outward and return days about twice a weekday (M52).
-- A country's own survey changes the errands, leisure and medical amounts, so amounts and shares are always the city's, read live.
-  The sentences hold everywhere. Check before building: any country whose busiest leisure or errands day differs.
+## Where each number comes from (checked in the code)
 
-**Not the game's own answer yet**: Toronto's figures in the pictures. Everyday types come from a stand-in gravity on the pack of freeze
-20261230-214916: 18.70M a day against the registry's 18.89M. Attractions (130k) is a rough guess. Long trips follow the
-market rule on the same freeze, and the map's pairs too; neither was compared with the game's own `countrySums`.
+| Number | Source |
+|---|---|
+| Trips and curve of the 7 everyday types, Attractions too | `zoneLengths.ts` `wantLengths(city.id)`, `lengthsOf(city.id)?.purposes`, trips a day per length bin for the day shown; University is in School (`shownKey`) |
+| Long trips by other place | `zoneLengths.ts` `farTrips(city.place, corridors)`: each place's km, trips, holidays. Add `commutes` and the other place's id to what it returns |
+| Work | the everyday bins plus `farTrips` commutes at their distance (the city view's By purpose graph keeps those in Long trips) |
+| Abroad or not | `marketRow(a).country !== marketRow(b).country` |
+| Nearby or Faraway | new `farawayShare(a, b)` in `marketRule.ts` beside `holidayShare`: the second part of `directed()` over the whole, both ways; 0 under `RULE.near_km` (250). Row trips = (trips - commutes) x share |
+| Holidays | `farTrips` `holidays` |
+| Share | row / sum of the rows without Holidays |
+| Hour bars | `purposeTable.ts` `PURPOSE_DAYS`: `out`, `dayRate`, `dayOut`, plus `ret` and `dayRet`, which `purpose.rs` has and its `write_purpose_table` test must also write. Average = (5 weekdays + Sat + Sun) / 7 as `days.rs` `share`. School uses School's own row |
+| Map | the file above |
 
-## Parts and files
+**Attractions stays**: the game has its own figure. The old picture's 130k was a guess. By the game's rule Toronto has 162k on a weekday, 190k on the
+average day, and all everyday types then add to within 0.1% of the registry. The picture's split among types is still my own working-out from the
+freeze's pack, so the built sheet will differ a little. Nothing had to be dropped.
 
-- `ui/HelpPanel.tsx`: the row (`.btn.text`), icons `train`, `people`, `travel`. `ui/DemandSheet.tsx` (new) on `Modal`, opened by
-  `openDemand()`, mounted in `ui/Dock.tsx` beside `ModesSheet`. `ui/CountryArcs.tsx` (new, SVG). Scenes in `map/icons.tsx`.
-- Figures: `lengthsOf(city)` for the everyday types, `marketRule.ts` `placeTrips` and `holidayShare` for the long ones, split into
-  four kinds. Hours and rates: `purposeTable.ts`, generated from `purpose.rs`; add `ret` and `car_mul` to what the Rust test writes.
-- No city open: a line asking for one is needed (not written), and the map still shows. `marketOff()`: hide the long rows and the map.
+Facts in the lines: school driving counts 2 (`car_mul`), 1 in 5 errands `CENTRAL_SHARE`, leisure 46% to homes, airports 150 km `AIR_REACH_MAX_M`,
+long trips from 25 km `RULE.onset_km`. The 150 and 25 km go into the messages as values through `distance`.
 
-**Map data.** Land outline 36 KB (14 KB gzipped) and 1,498 pairs (1,000+ a day, or in a country's top 8) 32 KB (12 KB gzipped).
-Load both when the sheet opens. Written by the freeze step beside `market-rows.json`, so new world data brings new arcs. One test
-holds the table to `borderShare`, so it can't disagree with the country view's Border multipliers.
+## Strings
 
-## Landings
+New: "Nearby", "Faraway", "Nearby abroad", "Faraway abroad", "Time of day", "trips/day", "Trips between countries", "Border multiplier", "Europe",
+"Asia", "No city open", "{trips} trips/day to and from other countries", and the lines:
 
-1. Help row with Modes and Effective time. 2. Demand sheet with the types and long trips, and its button. 3. The arcs map and its file.
-Tests per the UI row: typecheck and one screenshot each, no benchmarks; landing 3 adds the pair test. All new strings are translated
-(`checks/l10n.mjs`); country names come from the browser. Changelog: one item for the sheet, one for the map.
+| Type | Line |
+|---|---|
+| School | Driving a kid counts double, because a parent has to come along |
+| Errands | Mostly the shops around the corner, but 1 in 5 goes to a big center |
+| Leisure | About half visit someone at home, the rest go out for food, fun and parks |
+| Medical | Hospitals, clinics, doctors and dentists, mostly around midday |
+| Work | Big job centers pull people from far away, and most of them at the same hours |
+| Attractions | Museums, zoos, theme parks and temples, with everyone at the same few spots |
+| Airports | Big airports pull people from up to {150 km} away |
+| Nearby | The next towns over, from {25 km} out |
+| Nearby abroad | The next towns over, across a border. Most borders mean fewer trips |
+| Faraway | Across the country, mostly to big, dense cities |
+| Faraway abroad | Anywhere in the world, more where there are lots of hotels |
+| Holidays | The part of all four greens that's for fun, busiest around long holidays |
 
-## Risks
+Reused: the type names, "Modes", "Effective time", "Demand", "Average", "Weekday", "Sat", "Sun", "World", "Trips per day", "Calculating trips",
+"To destination", "Return home", the length bands of `tripGraph.*`. A key is shared only where its translator note fits.
+Country names: `countryLabel`.
 
-- The sheet's 12 rows must not hold up the page: compute on open, once per city and day.
-- Two lines per row in English; German and French may need three.
-- **Sensitive, Anita's call**: Hong Kong, Macao, Taiwan, Palestine and Kosovo are counted as separate places and named as such. The land has
-  no borders drawn on purpose. War or closed borders still have trips: Russia-Ukraine 9.5k a day, India-Pakistan 33k, Israel-Palestine
-  6.5k, the two Koreas 3.9k. Most of Africa has no arcs, because the game has few zones there, and looks forgotten.
+Colors: `purposes.ts` as they are; Nearby #93b93a, Faraway #2f6b3a (today's Long trips), Nearby abroad #63c596, Faraway abroad #0f8f6b.
+
+## Landing 1: help buttons (waits for nothing)
+
+Modes (`openModes()`) and Effective time (`helpTopic.value = "time"`), each with `helpOpen.value = false`; `.btn.text` with icons `train` and
+`travel`. No new strings. Docs: `docs/ui-panels.md` "Help". Wiki: none. Changelog: none.
+**Check**: typecheck and one screenshot of the help panel at 390 px, both buttons on one row.
+
+### Production files
+- `trainworld/app/src/ui/HelpPanel.tsx#HelpPanel`
+- `trainworld/app/src/ui/style.css`
+- `trainworld/docs/ui-panels.md`
+
+## Landing 2: the demand sheet and its button
+
+Everything above but the map. `openDemand()` in the new `DemandSheet.tsx`, mounted in `Dock.tsx` beside `ModesSheet`; Demand goes between the two
+buttons (icon `people`). Tiles and landscape are drawn as in `sheet.js` `SCENE`. `Timing` is exported and reused for the hour bars. Rows are worked
+out in `demandSheet.ts` once per city, day and answer. The Day options move out of `SettingsTab.tsx` to one shared list.
+Docs: `docs/ui-panels.md` (a "Demand sheet" paragraph by Help), `docs/code-map.md`. Wiki: none, no rule changes. Changelog: one item.
+**Check**: typecheck, the `purpose.rs` table test, and one game run on the typical save: each row's trips equal the city view's By purpose graph
+(Work + the greens together, since commutes to other places move), with one screenshot.
+
+### Files of landing 2
+- `trainworld/app/src/ui/DemandSheet.tsx` (new)
+- `trainworld/app/src/game/demandSheet.ts` (new)
+- `trainworld/app/src/ui/HelpPanel.tsx#HelpPanel`
+- `trainworld/app/src/ui/Dock.tsx`
+- `trainworld/app/src/ui/SettingsTab.tsx`
+- `trainworld/app/src/ui/inspector/PurposeBreakdown.tsx#Timing`
+- `trainworld/app/src/ui/style-screens.css`
+- `trainworld/app/src/map/icons.tsx`
+- `trainworld/app/src/game/zoneLengths.ts#farTrips`
+- `trainworld/app/src/game/tripLengths.ts#FarTrips`
+- `trainworld/app/src/game/marketRule.ts#farawayShare`
+- `trainworld/app/src/game/purposeTable.ts`
+- `trainworld/sim/src/demand/purpose.rs`
+- `trainworld/app/src/i18n/`
+- `trainworld/docs/ui-panels.md`
+- `trainworld/docs/code-map.md`
+
+## Landing 3: the map
+
+After landing 2. Docs: `docs/world-run.md` (the `freeze.GAME` list), `docs/ui-panels.md`, `docs/code-map.md`. Wiki: none. Changelog: one item, once
+the file is on master.
+**Check**: typecheck, one screenshot with Japan pointed at (file made by hand into the tree, not landed), and `t1148-market-rule.mjs`, which
+already works out Norway's `countrySums`, also compares Norway's pairs in the file with `borderTrips` (within 1%; skipped while the file is missing).
+
+### Files of landing 3
+- `trainworld/pipeline/country_arcs.py` (new)
+- `trainworld/pipeline/freeze.py#GAME#_freeze`
+- `trainworld/app/src/ui/CountryArcs.tsx` (new)
+- `trainworld/app/src/ui/DemandSheet.tsx`
+- `trainworld/app/src/ui/style-screens.css`
+- `trainworld/app/src/game/borderMults.ts#longDay#workDay`
+- `trainworld/app/src/i18n/`
+- `trainworld/checks/t1148-market-rule.mjs`
+- `trainworld/docs/world-run.md`
+- `trainworld/docs/ui-panels.md`
+- `trainworld/docs/code-map.md`
+
+**Launching**: `tools/tasks.py` takes one "Production files" heading per plan, so only landing 1's list has it. When landing 1 is in, rename its
+heading and give landing 2's list the name, and the same again for landing 3.
+
+## Stop and report
+- A figure in the sheet differs from the city view's for the same city and day.
+- Norway's pairs in the file differ from the country view by more than 1%: my script and the game's rule were never compared directly.
+- Lines need more than three rows of text in German or French.
+- Any country whose own survey makes a line untrue (leisure, errands and medical amounts differ by country).
