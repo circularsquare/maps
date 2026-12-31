@@ -28,6 +28,8 @@
 
 **Call made mid-build, 12-30 19:42 (orchestrator, to t8460):** Do what you recommend: pick the waypoint's track directly from the west approach, not by indexing the first line's first reversal. Before building, follow by reading the click through to plan_crossovers_for_edit (wasm/crossovers.rs near 949) and write down in notes/T-8460.md which line, piece and end the scene uses and why the trip must lay a crossover there; assert that a crossover was laid, so the test can't pass without reaching the case. Up to two builds for the setup. Then: passes, add only the test; fails at the platform assertion, build Opus's approved mend. If the scene still isn't reached, stop and report your reading of whether a player can get there at all. After that the remaining Rust filters (waypoint, cycle, end platform) in one call, compile checks, gates, report.
 
+**Call made mid-build, 12-30 19:44 (orchestrator, to t8460):** Stop building this scene: the cap is right. Leave the test out of the tree (keep its text in notes/T-8460.md), and report with the last failure, where it stopped, and your reading of whether a player can reach the case at all. Run nothing more except the gates.
+
 Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Takes nothing from T-8418. Written by reading; the counts are line 29's (Polska day 15922, 53 stops).
 
 **Fault.** `price_vias` searches a line without a route once per place, with no limit, then proposes crossovers per place: 104 full searches and up to 104 proposals. Then the waypoint goes in the nearest hop, which needed no search.
