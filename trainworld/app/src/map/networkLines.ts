@@ -9,7 +9,7 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { consecutiveRows, drawnRows, pairCrossovers, run0StretchOf, runsAgainstStroke, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_ROUND, LINE_TURN } from "../workers/railPolylines";
+import { consecutiveRows, drawnRows, linePhases, pairCrossovers, run0StretchOf, runsAgainstStroke, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_ROUND, LINE_TURN } from "../workers/railPolylines";
 import { mixAxis, writeAcross, sampleOnStroke, strokeWalk, type StrokeSpan } from "./bandConstants";
 import { WORLD_ANCHOR } from "./geo";
 import {
@@ -27,14 +27,13 @@ import {
   setVehicle,
   VEHICLE_SIZE,
   F_BLUEPRINT,
-  F_CABLE,
   F_FADED,
   F_HSR,
-  F_MAGLEV,
   F_OFF,
   F_PAIR_XO,
   F_TRAM,
   F_WAY_BACK,
+  LINE_LOOKS,
   MIN_SEG_M,
   railOf,
   SPEED_LEVEL,
@@ -822,8 +821,7 @@ export function buildLines(
     (faded ? F_FADED | (blueprint ? F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0) : 0) : 0)
     | (l.type === "highSpeed" && hsrEdge.has(e) ? F_HSR : 0)
     | (l.type === "tram" && tramEdge.has(e) ? F_TRAM : 0)
-    | (l.type === "cabin" ? F_CABLE : 0)
-    | (l.type === "maglev" ? F_MAGLEV : 0);
+    | (l.type ? LINE_LOOKS[l.type] ?? 0 : 0);
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
   /** T-6077: line `l`'s strokes in the order it draws them (`rowStrokes`: its rows that draw themselves, then its stroke
@@ -873,6 +871,7 @@ export function buildLines(
     const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
     const rowSegs = new Int32Array(2 * lr.rows.length).fill(-1);
     let d = 0, chain = NaN, next = 0;
+    const laid = l.type === "monorail" ? new Map<DrawnLineRow, { first: number; end: number; from: number; length: number }>() : null;
     // (the way back on the other track of a piece, flagged `F_WAY_BACK` until the line has its places)
     const unplaced = (q: DrawnLineRow) => !q.places && !(q.flags & LINE_FADED);
     const wayOut = new Map<number, DrawnLineRow[]>();
@@ -884,8 +883,9 @@ export function buildLines(
       if (q.run * 4096 + q.branch !== chain) (chain = q.run * 4096 + q.branch), (d = 0);
       // (only where the way out covers all of it: past a line's end a piece may hold the way back alone)
       const beside = q.run === 1 && q.drawnBy < 0 && unplaced(q) && !!wayOut.get(q.piece)?.some((o) => o.key !== q.key && o.from <= q.from + 0.5 && o.to >= q.to - 0.5);
-      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0) | (beside ? F_WAY_BACK : 0) | (q.flags & LINE_ROUND ? F_PAIR_XO : 0), first = lines.count;
+      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0) | (beside ? F_WAY_BACK : 0) | (q.flags & LINE_ROUND ? F_PAIR_XO : 0), first = lines.count, from = d;
       d = lines.add(q.pts, l.id, e, flags, s.rev, d, s.stretch, q.lane, undefined, q.across, q.places);
+      laid?.set(q, { first, end: lines.count, from, length: d - from });
       return { first, end: lines.count, from: s.w0, to: s.w1, rev: s.rev };
     };
     const rowStroke: EntryStroke[] = lr.rows.map((q) => (q.drawnBy < 0 ? draw(q, next++) : null));
@@ -902,6 +902,11 @@ export function buildLines(
       if (s) (rowSegs[2 * i] = s.first), (rowSegs[2 * i + 1] = s.end);
     });
     joinLineAxes(lr, rowSegs, lines.band);
+    // A monorail line's dots are spaced along the whole line, so its strokes count on from each other.
+    if (laid) for (const [q, start] of linePhases(lr, (q) => laid.get(q)?.length ?? 0)) {
+      const s = laid.get(q);
+      if (s) for (let i = s.first; i < s.end; i++) lines.dist[i] += start - s.from;
+    }
     // Appended last so `rowSegs` and train stroke indices stay on the pair; shown by the shader as the pair's middle opens.
     const xos = pairCrossovers(lr);
     lr.strokes.forEach((pair, si) => {

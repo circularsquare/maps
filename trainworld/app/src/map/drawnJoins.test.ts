@@ -7,7 +7,7 @@ import { bandView, drawnEnd, drawnJoinBreaks, joinGapPx, type BandView, type Dra
 import { kAtY, pxPerUnitAt, WORLD_ANCHOR } from "./geo";
 import type { LineEntry } from "./networkLines";
 import { F_BLUEPRINT, LANE_ONE, type Strokes } from "./networkTypes";
-import { LINE_PAIR, LINE_STROKE } from "../workers/railPolylines";
+import { LINE_PAIR, LINE_STROKE, LINE_TERMINAL, linePhases } from "../workers/railPolylines";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { LINE_K, LINE_SPREAD_GLSL, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
 
@@ -205,6 +205,28 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     };
     assert(gapsOnto(2) < 0.01, "two doubles meet on the rail they share");
     assert(Math.abs(gapsOnto(6) - 4) < 0.01, "a line that goes on 4 m over has a gap, though the doubles share a rail");
+  }
+
+  {
+    // Distances along a whole line: out over a double, a double stored the other way and a track of its own, then back.
+    const pairs = [[0, 0, 100], [1, 1, 60]].map(([piece, dir, m]) => makeRow(0, piece, piece, dir, -1, LINE_PAIR | LINE_STROKE, [0, 0, 0, m, 0, 0]));
+    const row = (run: number, piece: number, dir: number, drawnBy: number, m = 0) => makeRow(run, 0, piece, dir, drawnBy, 0, [0, 0, 0, m, 0, 0]);
+    const out = [row(0, 0, 0, 0), row(0, 1, 0, 1), row(0, 2, 0, -1, 40)], back = [row(1, 2, 1, -1, 41), row(1, 1, 1, 1), row(1, 0, 1, 0)];
+    const lengthOf = (q: DrawnLineRow) => q.pts[3];
+    const starts = linePhases({ key, rows: [...out, ...back], strokes: pairs }, lengthOf);
+    const got = [...pairs, out[2], back[0]].map((q) => starts.get(q));
+    // (the double stored the other way runs from -160 to -100, the mirror of 100 to 160)
+    assert(got.join() === "0,-160,160,-200", `distances along a line start at ${got}`);
+    // a way back that goes on past the last stop before it turns, and the platform past that stop: both go on from the way out
+    const on = row(1, 3, 0, -1, 30), tail = { ...makeRow(0, 0, 4, 0, -1, LINE_TERMINAL, [0, 0, 0, 20, 0, 0]), branch: 0 };
+    const past = linePhases({ key, rows: [...out, on, tail], strokes: pairs }, lengthOf);
+    assert(past.get(on) === 200 && past.get(tail) === 200, `past the last stop: ${past.get(on)} and ${past.get(tail)}, not 200`);
+    // a run that takes the crossover beside a double, its points stored the double's way or the other, travelled either way
+    for (const [y0, y1, dir, from] of [[0, 100, 0, 0], [0, 100, 1, -100], [100, 0, 0, -100], [100, 0, 1, 0]]) {
+      const xo = [makeRow(0, 0, 5, dir, 0, 0, [0, y0, 0, 0, y1, 0]), row(0, 2, 0, -1, 40)];
+      const at = linePhases({ key, rows: xo, strokes: pairs }, lengthOf);
+      assert(at.get(pairs[0]) === from && at.get(xo[1]) === 100, `over a crossover folded into a double: ${at.get(pairs[0])}, then ${at.get(xo[1])}`);
+    }
   }
 
   {

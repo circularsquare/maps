@@ -9,7 +9,7 @@ import { BUSWAY_LOOK, F_BLUEPRINT, F_CABLE, F_HSR, F_MONORAIL, F_PAIR_XO, F_RUBB
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, placesClosed, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./strokeShaders";
-import { CABLE_K, CABLE_WIDTH, HSR_ONE_SOLID, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { CABLE_K, CABLE_WIDTH, DOT_SHARE, RUBBER_LINE, dotSpacing, HSR_ONE_SOLID, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, pxPerUnitAt } from "./geo";
 import { BAND_SHARE, bandGapPx, bandWidth } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
@@ -57,7 +57,7 @@ const marksClean = STROKE_VS.slice(markFrom, markTo)
   .replace(/v_stripe\.x = [^;]+;/g, "")
   .replace(/v_stripe\.z = /g, "v_stripe_z = ")
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
-type Drawn = { alpha: number; core: number; lineK: number; loneW: number; cas: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; period: number; fade: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
+type Drawn = { alpha: number; core: number; lineK: number; loneW: number; cas: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; period: number; along: number; fade: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
 const packFade = /int packWireFade\([^{]+\{([^}]+)\}/.exec(STROKE_VS)?.[1];
 const unpackFade = /float unpackWireFade\([^{]+\{([^}]+)\}/.exec(STROKE_FS)?.[1];
 assert(packFade && unpackFade, "missing wire fade packing");
@@ -68,12 +68,12 @@ let ${sliceSets.join(", ")};
 function strokeEnd(${endParams}) {
 ${endBody}
 }
-let v_alpha = 1, v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_z = 0, v_stripe_w = 0;
+let v_alpha = 1, v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_z = 0, v_stripe_w = 0, v_along = 0;
 ${body}
 let u = typeof u_override === "number" ? u_override : along;
 let e = along < 0.5 ? e0 : e1;
 ${marksClean}
-return { alpha: v_alpha, core, lineK, loneW, cas, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, period: v_wire_dash, fade: unpackWireFade(v_stroke_flags), flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
+return { alpha: v_alpha, core, lineK, loneW, cas, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, period: v_wire_dash, along: v_along, fade: unpackWireFade(v_stroke_flags), flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
@@ -115,6 +115,7 @@ const quiet = {
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   busway: false, road: false, hsr: false,
+  DOTS: 1 << 31, u_dots: { x: 0, y: 0 }, touchedRgb: (c: unknown) => c, v_cap: { x: 0, y: 1 }, localLen: 1,
 };
 // the ghost's least width across its rails and its outline (rendererDraw `strokeUniforms`, dpr 1)
 const ghostMin = { x: GHOST_MIN_PX, y: 2 * GHOST_OUTLINE_PX };
@@ -696,8 +697,49 @@ for (let i = 180; i <= 400; i++) {
 }
 // The page's readers of a line's width take it by its whole look: the cable's holds the tram's bit.
 for (const [look, width, line] of [
-  [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, 0], [F_RUBBER, 1, 0], [F_MAGLEV, 1, F_MAGLEV], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
+  [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, F_MONORAIL], [F_RUBBER, 1, F_RUBBER], [F_MAGLEV, 1, F_MAGLEV], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
 ]) assert(lookWidth(look | F_BLUEPRINT) === width && lineLook(look | F_BLUEPRINT) === line, `look ${look}: width ${lookWidth(look)}, on its lines ${lineLook(look)}`);
+// A line on rubber-tired track has a black middle an eighth of its width, one on monorail track white dots a third of it:
+// one down a double while it is one stroke, one down each track once the gap between them opens.
+{
+  const looks = [{ name: "rubber-tired", share: RUBBER_LINE, on: { rubber: true } }, { name: "monorail", share: DOT_SHARE, on: { monorail: true } }];
+  let whole = 0, two = 0;
+  for (const { name, share, on } of looks) for (const traffic of [0, 1]) for (const lane of [0, 1]) for (let i = 180; i <= 400; i++) {
+    const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z } = lanes;
+    const line = (mode: number, more = {}) => drawnOf({ ...env({ kind: 1, traffic, z, flags: 0, lane, mode, t, G, lt: lanes.share * G, width: lineRampPx(zoom, 1, 1) }), u_dots: { x: 7, y: 0.5 }, ...on, ...more });
+    const d = line(0)!, what = `${name} line at ${zoom}, traffic ${traffic}, lane ${lane}`, open = d.pairW / d.lineWidth;
+    if (open <= 0.75) {
+      assert(near(2 * d.wire, share * d.cw) && near(d.offset, 0.01), `${what}: one middle, not ${2 * d.wire} px, ${d.offset} px off`);
+      whole++;
+    } else if (open >= 1) {
+      assert(near(2 * d.wire, share * d.lineWidth) && near(d.offset, d.pairW / 2), `${what}: one middle down each track, not ${2 * d.wire} px, ${d.offset} px off`);
+      two++;
+    }
+    assert(("monorail" in on) === ((d.flags & quiet.DOTS) !== 0) && !(d.flags & quiet.BEAM), `${what}: only a monorail line has dots`);
+    assert("monorail" in on ? near(d.period, 7) && Math.abs(d.fade - 0.5) < 0.01 : d.period === -1 && d.fade === 1, `${what}: spacing ${d.period}, strength ${d.fade}`);
+    assert(line(0, { u_casing: 2 })!.wire === 0 && !line(1)?.wire, `${what}: no middle in the casing or the band under the tracks`);
+  }
+  assert(whole > 0 && two > 0, "a line's middle is checked before and after its tracks part");
+  const folded = drawnOf({ ...env({ kind: 1, traffic: 0, z: 1, t: 1, G: 20, flags: F_PAIR_XO, lane: 1, mode: 0, lt: 12 }), monorail: true });
+  assert(folded && folded.wire === 0, "a crossover folded into a double has no dots");
+  // Two joined segments, the second drawn a tenth longer than its track.
+  const base = { ...env({ kind: 1, traffic: 0, z: 0, flags: 0, lane: 0, mode: 0 }), monorail: true, u_dots: { x: 30, y: 1 }, localLen: 100 };
+  const place = (d: Drawn) => d!.along / d!.period;
+  const end = place(drawnOf({ ...base, a_full: { x: 0, y: 40 }, v_cap: { x: 200, y: 0 } })), start = place(drawnOf({ ...base, a_full: { x: 0, y: 140 }, v_cap: { x: 0, y: 220 } }));
+  assert(near(end, start) && near(end, 140 / 30), `dots jump at a joint: ${end} and ${start} spacings along`);
+}
+for (const lat of [0, 41, 60]) for (const size of [0.5, 1, 2]) {
+  const k = kAtLat(lat);
+  let last: ReturnType<typeof dotSpacing> | undefined;
+  for (let i = 3000; i <= 22000; i++) {
+    const zoom = i / 1000, m = pxPerUnitAt(zoom) * k, width = lineWidthPx(zoom, 1, size, laneState(zoom, k)), dots = dotSpacing(width, m);
+    const doubled = Math.log2(dots.m / 30), apart = dots.m * m / width, what = `dots at ${zoom}, latitude ${lat}, line size ${size}`;
+    assert(doubled >= 0 && Number.isInteger(doubled) && apart >= 5 - 1e-9 && (doubled === 0 || apart <= 10 + 1e-9), `${what}: ${dots.m} m, ${apart} line widths apart`);
+    assert(apart < 5.8 || dots.odd === 1, `${what}: every other dot at ${dots.odd}, ${apart} line widths apart`);
+    if (last && last.m !== dots.m) assert(last.m === 2 * dots.m && last.odd > 0.99 && dots.odd < 0.01, `${what}: from ${last.m} m (${last.odd}) to ${dots.m} m (${dots.odd})`);
+    last = dots;
+  }
+}
 // T-6968: bare track (built, any kind) draws the same in Line and Traffic view at every zoom and lane mode.
 for (const k of kinds) for (let zi = 18; zi <= 40; zi++) {
   const zoom = zi / 2, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;

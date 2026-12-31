@@ -67,6 +67,38 @@ export function drawnRows(lr: LineRails): DrawnLineRow[] {
   return [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes];
 }
 
+/** Whether row `q` is travelled the way row `p` is, end to end, and not back. */
+function headsOn(p: DrawnLineRow, q: DrawnLineRow) {
+  const a = p.pts, b = q.pts, an = a.length - 3, bn = b.length - 3;
+  const along = (a[an] - a[0]) * (b[bn] - b[0]) + (a[an + 1] - a[1]) * (b[bn + 1] - b[1]);
+  return p.dir === q.dir ? along > 0 : along < 0;
+}
+
+/** Where a distance counted along the whole line starts on each of `drawnRows`, `lengthOf` each one's length. A stroke is
+ * counted the first time a run comes over it, below 0 where that run goes against it: marks at multiples of a spacing
+ * are the same either way. The way back counts from minus the way out's end, so on tracks of their own the two have
+ * their marks beside each other, and from that end itself where it goes on past the last stop to turn. The platform past a
+ * run's last stop goes on from the run. */
+export function linePhases(lr: LineRails, lengthOf: (q: DrawnLineRow) => number): Map<DrawnLineRow, number> {
+  const starts = new Map<DrawnLineRow, number>(), ends = [0, 0];
+  let at = 0, before: DrawnLineRow | undefined;
+  for (const q of lr.rows) {
+    if (before && !consecutiveRows(before, q)) {
+      if (q.branch < 0) at = headsOn(before, q) ? ends[0] : -ends[0];
+      else at = q.flags & LINE_TERMINAL ? ends[q.run] : 0;
+    }
+    before = q;
+    const by = lr.strokes[q.drawnBy] ?? q;
+    // (a run takes a crossover folded into a double in place of the double, so the double's length is the run's too)
+    const against = (q.dir !== by.dir) !== runsAgainstStroke(q, by);
+    const length = lengthOf(by), start = starts.get(by) ?? (against ? -(at + length) : at);
+    starts.set(by, start);
+    at = against ? -start : start + length;
+    if (q.branch < 0) ends[q.run] = at;
+  }
+  return starts;
+}
+
 export interface PairCrossover { row: DrawnLineRow; flip: boolean }
 
 /** Whether routed `row` is a crossover folded into a `LINE_PAIR` stroke (drawn on its own points via `pairCrossovers`). */

@@ -20,7 +20,7 @@ import { TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
-import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, linePx, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
+import { bpRailsPx, bpTrackPx, casingPx, dotSpacing, railHalfPx, LINE_PX, lineCapPx, linePx, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { flatMode, TOWER_FADE_M } from "./gradeMarks";
 import { sizeAt } from "./stopMarkers";
 import { hidden as vis } from "./visibility";
@@ -210,7 +210,9 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.placeScale = placeScale(zoom, k);
   gl.uniform1f(u.u_place_scale, rnd.placeScale);
   gl.uniform1f(u.u_place_closed, rnd.placesClosed);
-  gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
+  const mPx = pxPerUnitAt(zoom) * kAtY(0) * dpr, dots = dotSpacing(lineWidthPx(zoom, dpr, k, lanes), mPx);
+  gl.uniform1f(u.u_band_m, mPx);
+  gl.uniform2f(u.u_dots, dots.m * kAtY(0), dots.odd);
   gl.uniform1i(u.u_band_traffic, setup.trafficUniform); // view: ridersWidth
   gl.uniform1f(u.u_band_gap, bandGapPx(BAND_SHARE * wLine / dpr) * dpr);
   gl.uniform3fv(u.u_bad, BAD_RGB);

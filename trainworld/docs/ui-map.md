@@ -153,6 +153,7 @@ and follows the blueprint width on planned single and double track.
   group's lines drawn selected together (`selLines`, at most 16; bus lines take the one line only). A stroke (or a line's white centre or tram wire) thinner than a device pixel is drawn a pixel wide and that much fainter, never hidden by a minimum-width cut-off. Line and
   track ends, and the joints between a stroke's segments, are round, casing included [T-673].
 - Monorail has a beam 60% of regular track's width and a round pillar dot every 30 m. The dots fade as their spacing falls from five track widths to 2.5. On built track in Line and Traffic views the dot also tints the casing, staying inside regular track's outline.
+  A line on it has white dots a third of its width, spaced evenly along the whole line at 30 m or a doubling of it, always at least five of the Line view's line widths apart.
 - A cable car's track is always double and draws as two thin cables: the monorail's beam at 0.3 of regular track's width,
   without the pillar dots. A line on it is half a line's width. A tower stands at each end and bend, including straight joins.
   Curves the same way round that follow each other form one bend with a tower at its midpoint. A bend that starts at
@@ -168,6 +169,7 @@ and follows the blueprint width on planned single and double track.
   A line on it has a light gray middle where a high speed line's is white, a third of its width.
 - Rubber-tired metro track is regular track with a dark middle: a stripe 0.3 of the stroke's width in the track's color
   mixed half to black, one while a double's tracks touch and one down each once they part.
+  A line on it has a black middle an eighth of its width.
 - The centre dashes of a busway repeat every 12 m and fade as their spacing falls from 6 to 3 device pixels. A built
   busway's road is one even shade where its pieces meet or cross, and other track draws over it.
 - **Double track as its two tracks, close in** (`laneState` in `map/rendererParts.ts`). The track stays one piece.

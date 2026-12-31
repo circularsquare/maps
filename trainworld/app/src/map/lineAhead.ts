@@ -10,7 +10,7 @@ import { strokeWrites } from "./strokePost";
 import { checkPatches } from "../game/worldDiff";
 import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
-import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, LINE_LOOKS, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { assignPeerClearance, CHEVRON_STRIDE, sampleOneWayTracks, stopGridFlat, type OneWayTrack } from "./oneWayMarks";
 import { PLACE_STRIDE } from "./linePlace";
 import { fractionAlong } from "./stationSnap";
@@ -79,6 +79,7 @@ export function aheadStrokes(n: NetworkBuffers, ahead: ReadonlyMap<number, Ahead
     out.edge[k] = L.edge[i];
     out.level[k] = L.level[i];
     out.flags[k] = L.flags[i];
+    out.dist[k] = L.dist[i];
     if (L.lane) lane.set(L.lane.subarray(2 * i, 2 * i + 2), 2 * k);
     if (L.band) band.set(L.band.subarray(BAND_STRIDE * i, BAND_STRIDE * (i + 1)), BAND_STRIDE * k);
     k++;
@@ -91,7 +92,8 @@ export function aheadStrokes(n: NetworkBuffers, ahead: ReadonlyMap<number, Ahead
     out.edge[k] = T.edge[j];
     out.level[k] = T.level[j];
     // as network.ts flags a line's own segment there
-    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.type === "highSpeed" ? f & F_HSR : 0) | (look.type === "tram" || look.type === "cabin" || look.type === "maglev" ? lineLook(f) : 0);
+    out.flags[k] = (look.running && !unbuilt ? 0 : F_FADED | (unbuilt ? F_BLUEPRINT | (f & F_OFF) : 0)) | (look.type === "highSpeed" ? f & F_HSR : 0) | (look.type === "tram" ? lineLook(f) : 0) | (look.type ? LINE_LOOKS[look.type] ?? 0 : 0);
+    out.dist[k] = T.dist[j];
     if (T.lane) lane.set(T.lane.subarray(2 * j, 2 * j + 2), 2 * k);
     k++;
   }

@@ -5,7 +5,7 @@ import { BAD_RED, rgbf } from "../game/palette";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
 import { type ChunkBoxes } from "./strokeLod";
-import { LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
+import { F_LOOK, F_MONORAIL, LANE_HALF_M, TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
 import { LINE_K, lineRampPx, TRAM_WIDTH } from "./strokeWidth";
@@ -257,15 +257,15 @@ export const plainWmul = (n: number) => new Float32Array(n).fill(1);
  * from the start of its run of joined segments of one line and edge to its start, which the dashes
  * are measured along so they keep one length round curves, T-2184); with `start`, segments `start` on,
  * a run taken to begin there (a network piece's first segment always begins one: no two pieces share an
- * edge and line) */
-export function fullAttr(s: { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; dist?: Float32Array }, n: number, marks?: (i: number) => number, start = 0): Float32Array {
+ * edge and line). A monorail line's dots are measured along the whole line instead (`Strokes.dist`, `linePhases`) */
+export function fullAttr(s: { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; flags: Float32Array; dist?: Float32Array }, n: number, marks?: (i: number) => number, start = 0): Float32Array {
   const out = new Float32Array(Math.max(1, n) * 2), g = s.seg, dist = s.dist;
   let at = 0;
   for (let i = start, o = 0; o < n; i++, o++) {
     if (o > 0 && (s.colour[i] !== s.colour[i - 1] || s.edge[i] !== s.edge[i - 1] || g[i * 4] !== g[i * 4 - 2] || g[i * 4 + 1] !== g[i * 4 - 1])) at = 0;
     if (marks) out[o * 2] = marks(i);
     else if (s.colour[i] === TRACK && dist && i < dist.length) out[o * 2] = dist[i];
-    out[o * 2 + 1] = at;
+    out[o * 2 + 1] = dist && s.colour[i] !== TRACK && (s.flags[i] & F_LOOK) === F_MONORAIL ? dist[i] : at;
     at += Math.hypot(g[i * 4 + 2] - g[i * 4], g[i * 4 + 3] - g[i * 4 + 1]);
   }
   return out;

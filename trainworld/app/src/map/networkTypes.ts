@@ -6,6 +6,7 @@ import { LineKind } from "../workers/lineKind";
 import type { ProfileMeta } from "./profiles";
 import type { BuildingDraw } from "./buildingNet";
 import type { Anchor, Pts } from "./geo";
+import type { TrainType } from "../game/trainTypes";
 import type { BendRange, StrokeKind, StrokeMode, StrokePiece } from "./strokePost";
 import { CABLE_WIDTH, TRAM_WIDTH } from "./strokeWidth";
 
@@ -68,11 +69,14 @@ export const lookWidth = (flags: number) => {
   const look = lineLook(flags);
   return look === F_CABLE ? CABLE_WIDTH : look === F_TRAM ? TRAM_WIDTH : 1;
 };
-/** What a line's strokes take of the look of the track under them. High speed is the line's own setting; maglev is decided by the track. */
+/** What a line's strokes take of the look of the track under them. High speed is the line's own setting. */
 export function lineLook(flags: number) {
   const look = flags & F_LOOK;
-  return look === F_CABLE ? F_CABLE : look === F_MAGLEV ? F_MAGLEV : look === F_TRAM || look === BUSWAY_LOOK ? F_TRAM : 0;
+  return look === F_HSR ? 0 : look === BUSWAY_LOOK ? F_TRAM : look;
 }
+/** The look of a line's strokes by its trains, where they run on one kind of track only. High speed trains and trams also
+ * ask the track. */
+export const LINE_LOOKS: Readonly<Partial<Record<TrainType, number>>> = { cabin: F_CABLE, maglev: F_MAGLEV, monorail: F_MONORAIL, rubberTyred: F_RUBBER };
 /** T-6137: Direction-view track looks packed into bits 16-21 of `a_flags` (above `F_HOLE`, float32-exact below 2^24):
  * two 3-bit looks, L (bits 16-18) and R (bits 19-21), each way (1 a to b, 2 b to a, 3 both) plus 4 when player-set; 0 none. */
 export const LOOK_SHIFT = 16;

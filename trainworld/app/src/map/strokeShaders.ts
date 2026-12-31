@@ -6,7 +6,7 @@ import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, strokeModeGlsl } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
-import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, PAIR_XO_CAS, PAIR_XO_FADE, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_ONE_SOLID, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, DOT_SHARE, PAIR_XO_CAS, PAIR_XO_FADE, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, RUBBER_LINE, HSR_ONE_SOLID, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 import { BP_FADE_GLSL, CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR, LINES_W, PROFIT_GLSL, rampBlend, SEL_GLSL, SEL_SET_MAX, TEX_W, TRACK_PAINT_GLSL } from "./rendererShaders";
 
@@ -19,7 +19,7 @@ const FULL_DARKEN = "0.14";
 const HOT_LINE_MIX = "0.3";
 /** a stroke's colour's last touches: blueprint lighter (T-311), hovered lighter (T-730), muted toward the casing (T-2058) */
 const TOUCHED_GLSL = `
-const int LIGHTER = 1, SWITCHED_OFF = 2, HOT = 4, MUTED = 8, SPLIT = 16, STRIPE_ONLY = 32, ROAD = 64, LINE_GAP = 128, MIDDLE = 256, KERBS = 512, BEAM = 1024;
+const int LIGHTER = 1, SWITCHED_OFF = 2, HOT = 4, MUTED = 8, SPLIT = 16, STRIPE_ONLY = 32, ROAD = 64, LINE_GAP = 128, MIDDLE = 256, KERBS = 512, BEAM = 1024, DOTS = 1 << 31;
 bool strokeFlag(int bit) { return (v_stroke_flags & bit) != 0; }
 vec3 touchedRgb(vec3 c) {
   if (strokeFlag(LIGHTER)) c = bpFadeRgb(c, strokeFlag(SWITCHED_OFF));
@@ -93,6 +93,7 @@ uniform float u_band;        // T-1799: how far lines sharing track are drawn si
 uniform int u_band_traffic;  // 1: the Traffic view, each line its riders' width (a_wmul)
 uniform float u_band_gap;    // T-2126: px of casing between bands side by side
 uniform float u_band_m;     // T-2132: px a metre of ground is drawn
+uniform vec2 u_dots;        // a monorail line's dots (strokeWidth.ts dotSpacing): local units between them, and how strong every other one is
 uniform int u_level_hide;   // T-3420: the levels not drawn, a bit each from level -5; a line not drawn has its colour's alpha 0
 uniform int u_mode_hide;    // T-4400: the kinds of track not drawn (visibility.ts MODE_BIT)
 in vec4 a_seg;
@@ -154,7 +155,7 @@ ${PAIR_LOOK_GLSL}
 ${RAIL_GLSL}
 ${TRACK_PAINT_GLSL}
 ${TOUCHED_GLSL}
-// Bits 0..10 are stroke flags, 16..23 the wire's fade. 11..15 hold Reach's rail, or with 24..30 the Speed view's place
+// Bits 0..10 and 31 are stroke flags, 16..23 the wire's fade. 11..15 hold Reach's rail, or with 24..30 the Speed view's place
 // in depth. A separate varying for any of them would need a ninth varying vector.
 int packWireFade(float opacity) { return int(opacity * 255.0 + 0.5) << 16; }
 // The Speed view's strokes lie over each other by level, then track with trains, then speed (in steps of 3 km/h). The
@@ -574,6 +575,24 @@ void main() {
         v_stripe.w = solid;
       }
     }
+  } else if (u_kind == 1 && (rubber || (monorail && !pairXo)) && !placement && !casing && !full && lm != 1) {
+    // One middle down a double's stroke slides into one down each track in the last stretch before the gap between them opens.
+    float split0 = builtLine && lm == 0 ? smoothstep(0.75, 1.0, e0.pairW / e0.lineWidth) : 0.0;
+    float split1 = builtLine && lm == 0 ? smoothstep(0.75, 1.0, e1.pairW / e1.lineWidth) : 0.0;
+    float halfShare = rubber ? ${RUBBER_LINE / 2} : ${DOT_SHARE / 2};
+    v_wire_hw = halfShare * mix(mix(e0.cw, e0.lineWidth, split0), mix(e1.cw, e1.lineWidth, split1), u);
+    // Never 0: STROKE_FS draws a centred wire under a pixel two pixels wide.
+    float middleOff = max(0.01, mix(0.5 * e0.pairW * split0, 0.5 * e1.pairW * split1, u));
+    v_wire = vec4(touchedRgb(rubber ? vec3(0.0) : u_wire), middleOff);
+    v_wire_dash = -1.0;
+    if (monorail) {
+      // In ground units scaled by the segment as drawn, so a stroke shifted off its track keeps its neighbours' phase.
+      float drawnK = max(v_cap.x + v_cap.y, 1e-3) / max(localLen, 1e-9);
+      v_stroke_flags |= DOTS;
+      v_along = a_full.y * drawnK + v_cap.x;
+      v_wire_dash = u_dots.x * drawnK;
+      wireFade = u_dots.y;
+    }
   } else if (monorail && (u_kind == 0 || ghost)) {
     // Share the wire slots. All layers need the same inset and pitch so the rim follows each pillar.
     v_stroke_flags |= BEAM;
@@ -591,7 +610,7 @@ void main() {
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.
   // True width with no floor or cut-off (same rule as high-speed's white): STROKE_FS draws sub-pixel wires fainter.
   // Rubber-tyred track's dark middle goes where the tram's wires go, as one stripe with no offset.
-  } else if ((tram || rubber || (maglev && u_kind != 1 && (lm == 0 || lfm <= 0.0))) && !casing && lm != 1 && !(tram && bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
+  } else if ((tram || (rubber && u_kind != 1) || (maglev && u_kind != 1 && (lm == 0 || lfm <= 0.0))) && !casing && lm != 1 && !(tram && bpShape && t <= 0.0) && !full && (!ghost || u_ghost_layer == 2)) {
     float hw0 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e0.lineWidth : e0.cw);
     float hw1 = ${(WIRE_SHARE / 2).toFixed(3)} * (builtLine ? e1.lineWidth : e1.cw);
     bool pairWire = builtLine && (lm == 0 || (lm == 2 && lfm <= 0.0));
@@ -797,6 +816,12 @@ void main() {
     }
   } else if (strokeFlag(BEAM)) {
     c = mix(c, v_wire.rgb, pillar * v_wire.w);
+  } else if (strokeFlag(DOTS)) {
+    // Not held to its own segment: a round cap lies over the segment before it, and draws that one's dot again.
+    float n = round(v_along / v_wire_dash), rDot = max(v_wire_hw, 0.5);
+    float dDot = length(vec2(v_along - n * v_wire_dash, abs(v_cap.z) - v_wire.w));
+    float inDot = clamp(rDot + 0.5 - dDot, 0.0, 1.0) * (v_wire_hw / rDot) * (v_wire_hw / rDot);
+    c = mix(c, v_wire.rgb, inDot * (mod(n, 2.0) > 0.5 ? unpackWireFade(v_stroke_flags) : 1.0));
   } else {
     float dWire = abs(abs(v_cap.z) - v_wire.w);
     float rWire = max(v_wire_hw, v_wire.w > 0.0 ? 0.5 : 1.0);
