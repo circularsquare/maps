@@ -1,6 +1,8 @@
 # T-8527 and T-8278 plan: one answer for where a run first stands, and picks that count every line
 
 12-31, by reading only. Work counts are from the kept master counts (`artifacts/trainworld/edit-work/cache/`), not a new run. Paths are under `sim/src/track/`.
+**Only part A is built from this file (the orchestrator, 12-31).** Part B is T-8278's own plan now, notes/T-8278-plan.md, a simpler model that wins over everything about B here; passing.rs, platgoal.rs and oneleg_tests.rs went with it.
+
 **Two landings, in this order.** A (T-8527) moves no route. B (T-8278) can, and a landing that moves routes has its figure diff to itself. They share no code file.
 
 **Rule A (R40, R24):** the station panel, transfers and Edit stops name the platform a line's trains stand at. Exceptions: none.
@@ -51,9 +53,6 @@ A picked platform keeps its side and its track. On double track that track then 
 - `trainworld/sim/src/track/wasm/demand.rs`
 - `trainworld/sim/src/track/save/migrate_runs.rs`
 - `trainworld/sim/src/track/runs_tests.rs`
-- `trainworld/sim/src/track/passing.rs`
-- `trainworld/sim/src/track/platgoal.rs`
-- `trainworld/sim/src/track/wasm/oneleg_tests.rs`
 - `trainworld/docs/track-and-service.md`
 - `trainworld/docs/track-rules.md`
 
