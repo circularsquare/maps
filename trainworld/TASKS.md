@@ -221,6 +221,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
+- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color (taking, 2026-12-30, agent t8513)
+  - Context: Hers, 12-30 23:40, two pictures: 10% and 20% look like the water, the water has two colors (region fills cover it at 65%), the button's icon is unreadable, it touches the shop button and has another size. She wants the name Region achievements.
+  - Goal: Every step is easy to tell from water and land, water has one color, the two buttons match
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
