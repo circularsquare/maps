@@ -218,10 +218,20 @@ export const FARE_LIMIT = {
   perKm: 5,
 };
 
+/** `fare` with `baseMul` on the base fare and `restMul` on the part above it (where a kind of line's multiple goes). */
+const multiplied = (base: number, fare: number, baseMul: number, restMul: number): number => base * baseMul + (fare - base) * restMul;
+
+/** The share of `room` a vehicle must average, all on trips of `km`, for their fares on the curve through `nodes`, at
+ * its line's multiple `mul`, to pay its `runKm` US$ a km; null with a free fare. */
+export function breakEvenLoad(nodes: FareNode[], mul: number, km: number, runKm: number, room: number): number | null {
+  const fare = multiplied(nodes[0]?.[1] ?? 0, fareAt(nodes, km), 1, mul);
+  return fare > 0 ? runKm / ((fare / km) * room) : null;
+}
+
 // Between the points both prices are straight. Kind multiples apply only above the base.
 export function passesLimit(nodes: FareNode[], baseMul: number, restMul = baseMul): boolean {
   const base = nodes[0]?.[1] ?? 0;
-  const over = (km: number, fare: number) => base * baseMul + (fare - base) * restMul > FARE_LIMIT.base + FARE_LIMIT.perKm * km;
+  const over = (km: number, fare: number) => multiplied(base, fare, baseMul, restMul) > FARE_LIMIT.base + FARE_LIMIT.perKm * km;
   return nodes.some(([k, v]) => over(k, v)) || over(MAX_KM, fareAt(nodes, MAX_KM));
 }
 

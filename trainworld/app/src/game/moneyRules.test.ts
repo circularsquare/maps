@@ -115,7 +115,10 @@ for (const cut of [0, -25]) {
   const pool = baseTrips(world, { lines: demand, railTripsPerDay: 100 } as DemandView, fares, Symbol());
   for (const id of demand.keys()) assert(Object.is(pool.get(id), 50 + cut / fares.base), "base pool includes the limit even at 1x");
 }
-const { passesLimit } = await import("./fareCurve");
+const { breakEvenLoad, passesLimit } = await import("./fareCurve");
+// $2.50 + 20c a km, 100 km at 1.25x above the base: $27.50 a trip, so $55 a vehicle-km needs 100 places 200% full
+assert(Math.abs(breakEvenLoad([[0, 2.5], [20, 6.5]], 1.25, 100, 55, 100)! - 2) < 1e-9, "a kind's multiple leaves the base alone");
+assert(breakEvenLoad([[0, 0]], 1, 10, 55, 100) === null, "a free fare never breaks even");
 assert(!passesLimit([[0, 101]], 1, 5), "high speed leaves the base alone");
 assert(passesLimit([[0, 101], [10, 115]], 1, 5), "the last stretch can cross the limit");
 

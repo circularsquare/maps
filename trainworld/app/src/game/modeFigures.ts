@@ -2,9 +2,10 @@ import { t, tNumber, type MessageKey } from "../i18n";
 import { capacity, vehicleRoom } from "./boarding";
 import { BOATS, type Boat } from "./boats";
 import { BUSES, type BusSize } from "./buses";
-import { lineFareMul, railFareOf } from "./fareCurve";
+import { breakEvenLoad, lineFareMul, railFareOf, type FareNode } from "./fareCurve";
 import { busFleet, fleetStock, trainFleet } from "./fleets";
-import { boatsText, busesText, distUnit, exact, forecast, millions, millionsRange, money, perDistance, price, shortLength, smallMoney, speedParts, trackRate, unitShort, wearRate } from "./format";
+import { boatsText, busesText, distUnit, exact, forecast, millions, millionsRange, money, perDistance, price, shortLength, smallMoney, speedParts, trackRate, unitMetres, unitShort, wearRate } from "./format";
+import { lineRunFactorOf } from "./income";
 import { LINE_TYPES, MODE_BY_ID, type LineTypeSpec } from "./modes";
 import type { MoneyState } from "./money";
 import { riderRate } from "./moneyRules";
@@ -15,6 +16,10 @@ import { BUS_FIGURES, PLATFORM_M, STOP_SPACING, TRACK_SPECS, TRAIN_TYPES } from 
 import { LINE_TYPE_OF, modeOfLineType, type TrainType } from "./trainTypes";
 
 const CARS = 10;
+/** The trip lengths the break-even load is given for, in the shown unit. */
+const BREAK_EVEN_TRIPS = { km: [10, 100], mi: [6, 60] } as const;
+/** A load above this is shaded as bad, however the other modes compare. */
+const LOAD_TOO_HIGH = 1.5;
 const BUSES_SHOWN = [
   { name: "transitModes.bus", size: 0, route: "bus", runs: "modesSheet.streets" },
   { name: "modesSheet.articulated", size: 1, route: "bus", runs: "modesSheet.streets" },
@@ -22,7 +27,7 @@ const BUSES_SHOWN = [
   { name: "modesSheet.busway", size: 0, route: "busway", runs: "toolBar.busway" },
 ] as const satisfies readonly { name: MessageKey; size: BusSize; route: "bus" | "brt" | "busway"; runs: MessageKey }[];
 
-type Cell = { text?: string; value?: number; rankText?: string; icon?: "train" | "person"; levels?: number[]; lowest?: number; shade?: string; tip?: string };
+type Cell = { text?: string; value?: number; rankText?: string; icon?: "train" | "person"; levels?: number[]; lowest?: number; shade?: string; tip?: string; bad?: boolean };
 type Column = {
   title?: string; label?: string; sub?: string; level?: number; tip?: string; country?: boolean; left?: boolean;
   group?: string; groupTip?: string; better?: "high" | "low";
@@ -42,7 +47,7 @@ function trainRow(m: MoneyState, line: LineTypeSpec, type: TrainType) {
     : mode.id === "hsr" ? t("modesSheet.fast") : t("trackInspector.name", { kind: track!.name });
   const name = ferry ? (["moneyTab.ferrySmall", "moneyTab.ferry", "moneyTab.ferryLarge"] as const)[boat] : line.name;
   return {
-    mode, line, name, runs, track, tram, cars: n, room: vehicleRoom({ type, cars: 1 }),
+    mode, line, name, runs, type, track, tram, cars: n, room: vehicleRoom({ type, cars: 1 }),
     top: [s.topKmh], accel: s.accel, dwell: s.dwellS, adds: s.stopAddsS, turn: s.turnaroundS,
     averages: [s.averageKmh], hourly: s.perHour,
     longest: ferry ? boatsText(1) : t(tram ? "modesSheet.sections" : "inspector.cars", { count: s.maxCars }),
@@ -56,7 +61,7 @@ function trainRow(m: MoneyState, line: LineTypeSpec, type: TrainType) {
 function busRow(m: MoneyState, line: LineTypeSpec, { name, size, route, runs }: typeof BUSES_SHOWN[number]) {
   const s = BUS_FIGURES[route], brt = route !== "bus";
   return {
-    mode: MODE_BY_ID.bus, line, name, runs: t(runs), track: route === "busway" ? TRACK_SPECS.busway : undefined,
+    mode: MODE_BY_ID.bus, line, name, runs: t(runs), type: undefined, track: route === "busway" ? TRACK_SPECS.busway : undefined,
     tram: false, cars: 1, room: capacity(BUSES[size].cars),
     top: s.topKmh, accel: null, dwell: s.dwellS, adds: s.stopAddsS, turn: BUS_FIGURES.turnaroundS,
     averages: s.averageKmh, hourly: null, longest: busesText(1),
@@ -110,14 +115,13 @@ function shades(cells: Cell[], better: Column["better"]) {
   // Sort numerically but tie on the formatted figure, including rounding in the selected units.
   const ranked = cells.filter(c => c.value !== undefined).sort((a, b) => a.value! - b.value!);
   const values = [...new Set(ranked.map(c => c.rankText))];
-  if (!better || values.length < 2) return;
-  for (const c of ranked) {
-    const score = (2 * values.indexOf(c.rankText) / (values.length - 1) - 1) * (better === "high" ? 1 : -1);
-    c.shade = `color-mix(in srgb, var(--mode-${score > 0 ? "best" : "worst"}) ${38 * Math.abs(score)}%, var(--bg))`;
-  }
+  const tint = (score: number) => `color-mix(in srgb, var(--mode-${score > 0 ? "best" : "worst"}) ${38 * Math.abs(score)}%, var(--bg))`;
+  if (better && values.length > 1) for (const c of ranked) c.shade = tint((2 * values.indexOf(c.rankText) / (values.length - 1) - 1) * (better === "high" ? 1 : -1));
+  for (const c of cells) if (c.bad) c.shade = tint(-1);
 }
 
-export function modeFigures(m: MoneyState) {
+/** `at`: the country whose prices are shown and the fare curve as charged there. */
+export function modeFigures(m: MoneyState, at: { country: string | undefined; nodes: FareNode[] }) {
   const types = Object.keys(TRAIN_TYPES) as TrainType[];
   const rows = LINE_TYPES.flatMap<Row>(line => line.id === "bus" ? BUSES_SHOWN.map(b => busRow(m, line, b))
     : types.filter(type => LINE_TYPE_OF[type] === line.id).map(type => trainRow(m, line, type)));
@@ -126,6 +130,16 @@ export function modeFigures(m: MoneyState) {
     group: station ? t("toolBar.station") : t("modesSheet.trackPrice", { unit }),
     groupTip: station ? t("modesSheet.stationTip", { length: shortLength(PLATFORM_M) }) : t("toolBar.doubleTrack"),
     level, better: "low", read: r => construction(r, station, level, i),
+  }));
+  const breakEven: Column[] = BREAK_EVEN_TRIPS[system].map(d => ({
+    group: t("modesSheet.breakEven"), groupTip: t("modesSheet.breakEvenTip"), better: "low",
+    title: t("modesSheet.trips", { distance: tNumber(d) + " " + system }),
+    read: r => {
+      const running = r.running * lineRunFactorOf(r.type, [[at.country ?? "", 1]], c => c);
+      const load = breakEvenLoad(at.nodes, r.fare, d * unitMetres() / 1000, running, r.cars * r.room.rated);
+      if (load === null) return text("–");
+      return { ...number(load, tNumber(load, { style: "percent", maximumFractionDigits: 0 })), bad: load > LOAD_TOO_HIGH };
+    },
   }));
   function table(title: string, columns: Column[]) {
     const data = columns.map(col => {
@@ -165,6 +179,7 @@ export function modeFigures(m: MoneyState) {
       { title: t("modesSheet.trackUpkeep"), sub: t("modesSheet.perDistanceDay", { unit }), country: true, better: "low", read: r => trackUpkeep(r, m) },
       { title: t("modesSheet.stationUpkeep"), sub: t("days.perDay"), country: true, better: "low", read: r => stationUpkeep(r, m) },
       { title: t("moneyTab.fare"), country: true, read: r => text(tNumber(r.fare) + "x") },
+      ...breakEven,
     ]),
     table(t("toolBar.track"), [
       { title: t("modesSheet.grade"), better: "high", read: r => r.track ? number(r.track.grade, tNumber(r.track.grade, { style: "percent", maximumFractionDigits: 1 })) : {} },

@@ -8,6 +8,7 @@ import { levelLabel } from "../game/format";
 import { noteModesHeld } from "../game/modesHeld";
 import { t } from "../i18n";
 import { Modal } from "./Modal";
+import { chargedAt, farePlace } from "./MoneyTab";
 import { playBuild } from "../map/buildSound";
 import { Icon } from "./widgets";
 
@@ -52,7 +53,8 @@ function HeadCell({ c }: { c: Column }) {
 
 function Figures({ table: { title, columns, rows }, boxes }: { table: Table; boxes: boolean }) {
   const grouped = columns.some(c => c.group);
-  const inlineGroups = grouped && columns.every(c => !c.group || c.level !== undefined);
+  // grouped columns with no unit of their own are named on the unit line
+  const inlineGroups = grouped && columns.every(c => !c.group || !c.sub);
   return <section>
     <div class="modes-scroll" tabIndex={0} role="region" aria-label={title}>
       <table aria-label={title}>
@@ -73,9 +75,8 @@ function Figures({ table: { title, columns, rows }, boxes }: { table: Table; box
             <th scope="col">{t("tripGraph.byMode")}</th>
             {columns.map(c => {
               if (inlineGroups) {
-                return c.level !== undefined
-                  ? <th scope="col" data-tip={c.tip}><LevelChip level={c.level} /></th>
-                  : <th scope="col" class={c.left ? "start muted" : "muted"}>{c.sub}</th>;
+                if (c.level !== undefined) return <th scope="col" data-tip={c.tip}><LevelChip level={c.level} /></th>;
+                return <th scope="col" class={c.left ? "start muted" : "muted"}>{c.group ? c.title : c.sub}</th>;
               }
               return <th scope="col" class={c.left ? "start" : ""} data-tip={c.tip}>
                 {c.level !== undefined ? <LevelChip level={c.level} /> : <HeadCell c={c} />}
@@ -111,7 +112,7 @@ function Figures({ table: { title, columns, rows }, boxes }: { table: Table; box
 
 function Tables() {
   const m = moneyState.value;
-  return <>{m && modeFigures(m).map((table, i) => <Figures table={table} boxes={i === 0} />)}</>;
+  return <>{m && modeFigures(m, chargedAt(m.fares, farePlace(m.fares))).map((table, i) => <Figures table={table} boxes={i === 0} />)}</>;
 }
 
 export function ModesSheet() {
