@@ -826,9 +826,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Ground track crosses up to 100 m of unbroken water** measured along the track, including across joints.
   Both water limits count through a junction only to the opposite side. A planned junction counts
   from its position on the host track, just as it will after Construct.
-  The drawing counts gaps of one sample (12.5 m) or less as water. Each bank can shift half a sample
-  in the drawing and again on a cut piece, so validation allows two samples of slack (125 m in all).
-  A drawing gets no slack: its finished line, however it was made, is refused where it lies low over more than 100 m
+  The drawing counts gaps of one sample (12.5 m) or less as water. The mask misses some water at
+  each bank, so 90 m counted stands for about 100 m drawn. Validation of laid track keeps the
+  100 m limit plus two samples (25 m) because cutting an older crossing can shift the samples.
+  A finished drawing is refused wherever it lies low over more than 90 m counted
   (`TrackApi::low_over_water`). A bridge with no room refuses nothing by itself.
   The whole crossing counts even when only part of it lies low. Street tram track has no such limit
   because the street has its own bridge. Off-street tram track, including street tram track reshaped
@@ -848,7 +849,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   below a whole level also counts as low (so 0.4 and 0.6, and -0.4 and -0.6, count as low; a ramp's upper half
   passes as before), `geom::low_over_water` (T-4754).
 - **A bridge by itself** (T-656, `track/bridge.rs`): a route drawn at level 0 (clicked corners and a snapped
-  real route's included, T-667, T-727) is raised to level 1 over each crossing longer than 100 m. The ramp up (the route's length, "Levels": 200 m at 160, 400 m at 320, 750 m at 600) ends 14.5 m before the water and the ramp down starts 14.5 m after
+  real route's included, T-667, T-727) is raised to level 1 over each crossing above the drawing limit. The ramp up (the route's length, "Levels": 200 m at 160, 400 m at 320, 750 m at 600) ends 14.5 m before the water and the ramp down starts 14.5 m after
   it, on straights and curves alike; at the first or last crossing, where the full ramp has no room and the end cannot stay up or be lifted, that ramp alone shortens to the room available down to the kind's floor, leaving the other ramps at full length (T-8158). Everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
   one bridge, since the ramp down and the ramp up would not fit between them: it stays up over the land
   between, priced as any viaduct [T-2414]. The shape is unchanged and gets no corners: the ramps are stored

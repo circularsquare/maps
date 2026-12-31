@@ -279,6 +279,7 @@ fn ground_metres_api() -> TrackApi {
 #[test]
 fn t8272_raised_end_clears_the_remaining_water() {
     a_ramp_high_enough_at_the_bank_is_built();
+    lifting_an_end_keeps_a_separate_creek_flat();
     for back in [false, true] {
         for (half, leg) in [(90.0, 140.0), (30.0, 60.0), (90.0, 3000.0)] {
             let mut a = ground_metres_api();
@@ -414,13 +415,14 @@ fn water_is_not_crossed_flat_on_the_way_down() {
 
 fn wet_branch(inland: f64, built: bool) -> (TrackApi, [f64; 10]) {
     let mut a = ground_metres_api();
+    // The host is an older flat crossing, legal to keep but too wide to draw now.
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0)), &[], 2, false), 0);
     let at = 1000.0 + inland;
     // The branch curves away from the host, so measure its bank from the joint.
     a.w.net.set_water_mask(Box::new(move |px: f64, py: f64| {
         if py == 0.0 { px > 1000.0 && px < 1100.0 } else { (px - at).hypot(py) < 88.0 }
     }));
     a.w.reload();
-    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0)), &[], 2, false), 0);
     if built {
         assert_eq!(a.construct_all(), 0);
     }
@@ -431,6 +433,7 @@ fn wet_branch(inland: f64, built: bool) -> (TrackApi, [f64; 10]) {
 
 #[test]
 fn t8272_wet_branch_counts_only_the_approach() {
+    cut_and_build_a_flat_crossing();
     for built in [true, false] {
         let (mut a, branch) = wet_branch(10.0, built);
         assert_eq!(a.preview_route(&branch, &[], 2, false)[0], 1.0, "{}", a.issue_kinds());
@@ -453,7 +456,7 @@ fn t8272_long_wet_branch_refused_before_construct() {
 #[test]
 fn t8272_crossover_in_small_water() {
     let mut a = ground_metres_api();
-    water(&mut a, &[(1455.0, 1545.0)]);
+    water(&mut a, &[(1462.0, 1538.0)]);
     assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0)), &[], 2, false), 0);
     let e = alive(&a)[0];
     assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0);
@@ -540,6 +543,18 @@ fn t8272_small_water_is_crossed_flat() {
     assert_eq!(height(&a, alive(&a)[0], 1060.0), LEVEL_H);
 
     for phase in 0..5 {
+        for (cells, expected) in [(4, 0.0), (5, LEVEL_H)] {
+            let mut a = ground_metres_api();
+            let (x, y) = base(&a);
+            let mask = crate::track::cost::RunMask::pack(25.0, x, y - 12.5, 120, 1, vec![0, 2], vec![40, 40 + cells]);
+            a.w.net.set_water_mask(Box::new(mask));
+            a.w.reload();
+            let start = phase as f64 * 2.3;
+            let route = ends(&a, (start, 0.0), (start + 3000.0, 0.0));
+            draw(&mut a, &route, &[]);
+            assert_eq!(height(&a, alive(&a)[0], 1050.0 - start), expected, "{cells} cells, start {start}");
+        }
+
         let x = 1000.0 + phase as f64 * 2.5;
         let a = crossing(0, 3000.0, &[(x, x + 60.0), (x + 66.0, x + 126.0)], 0.0);
         let e = alive(&a)[0];
@@ -726,6 +741,36 @@ fn drawing_on_from_an_end_left_up() {
     let new = *alive(&a).iter().max_by(|&&p, &&q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize])).unwrap();
     assert_eq!((height(&a, new, 0.0), height(&a, new, 700.0), height(&a, new, 1650.0)), (8.0, 0.0, 8.0));
     assert!(problems(&a).is_empty(), "{:?}", problems(&a));
+}
+
+fn cut_and_build_a_flat_crossing() {
+    let mut a = ground_metres_api();
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0)), &[], 2, false), 0);
+    water(&mut a, &[(1000.0, 1112.5)]);
+    let host = alive(&a)[0];
+    let branch = [2.0, host as f64, 1500.0, 0.0, 0.0, 0.0, 0.0, 2300.0, 600.0, 0.0];
+    assert_eq!(a.add_route(&branch, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    let pieces = alive(&a);
+    assert_eq!(pieces.len(), 3);
+    let crossing = pieces.into_iter().find(|&e| !a.w.net.edge_water(e).is_empty()).unwrap();
+    let [l, r] = a.w.net.edge_water(crossing)[0];
+    assert!(110.0 < r - l && r - l < 125.0);
+    assert!(a.w.net.edge_built[crossing as usize]);
+    assert!(a.w.net.laid_ramps(crossing).is_empty());
+}
+
+fn lifting_an_end_keeps_a_separate_creek_flat() {
+    let mut a = ground_metres_api();
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (1999.0, 0.0)), &[], 2, false), 0);
+    water(&mut a, &[(700.0, 800.0), (1900.0, 2500.0)]);
+    let first = alive(&a)[0];
+    let [l, r] = a.w.net.edge_water(first)[0];
+    assert!(SMALL_WATER_COUNTED < r - l && r - l < SMALL_WATER_M);
+    let on = [end_at(&a, 1999.0), [0.0, 0.0, 4000.0, 0.0, 0.0]].concat();
+    assert_eq!(a.add_route(&on, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(height(&a, first, 750.0), 0.0);
+    assert_eq!(height(&a, first, 1900.0), LEVEL_H);
 }
 
 /// T-1269: built track keeps its level, so water at its end still leaves no room; T-2414: a

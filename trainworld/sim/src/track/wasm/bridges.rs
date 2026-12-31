@@ -28,8 +28,8 @@ impl TrackApi {
         line
     }
 
-    /// T-8272: where `line` lies too low over water that needs a bridge, whichever way it was made. This refuses it: the
-    /// checks allow cut pieces two samples more. `lift`: which ends are new nodes.
+    /// Check the finished drawing because laid track has a looser limit for cuts and older crossings.
+    /// `lift` marks the new nodes.
     pub(super) fn low_over_water(&self, line: &Line, lift: [bool; 2]) -> Option<f64> {
         let net = &self.w.net;
         let mask = net.water_mask.as_ref();
@@ -112,6 +112,8 @@ impl TrackApi {
         let last = now.len() - 1;
         let shape: Vec<Pi> = now.iter().enumerate().map(|(i, p)| if i == 0 || i == last { *p } else { Pi { level: Lv::GROUND, ..*p } }).collect();
         let mut wet = if d.kind == TrackKind::StreetTram { vec![] } else { bridge::water(net.water_mask.as_ref(), &g, [false, true], end_levels(&shape)) };
+        // Separate crossings on this piece may already be legal at ground level.
+        wet.retain(|w| w[1] == g.len);
         wet.extend(held);
         wet.push([g.len - 1e-3, g.len]);
         wet.sort_by(|a, b| a[0].total_cmp(&b[0]));

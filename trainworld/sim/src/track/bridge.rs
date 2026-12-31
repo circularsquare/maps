@@ -39,7 +39,7 @@ pub fn water(mask: &dyn WaterMask, f: &Fit, free: [bool; 2], levels: [Lv; 2]) ->
         }
     });
     let [start, end] = [0, 1].map(|i| free[i] || !levels[i].is_ground());
-    wet.retain(|&[a, b]| b - a > SMALL_WATER_M || start && a == 0.0 || end && b == f.len);
+    wet.retain(|&[a, b]| b - a > SMALL_WATER_COUNTED || start && a == 0.0 || end && b == f.len);
     wet
 }
 

@@ -215,6 +215,8 @@ pub const FLAT_CROSSING_KM: f64 = 0.1;
 pub const WATER_STEP: f64 = 12.5;
 /// Unbroken water in metres that needs no ramps, so a small lake can be crossed at grade.
 pub const SMALL_WATER_M: f64 = 100.0;
+/// The mask reads water in from both banks, so 90 m counted represents about 100 m drawn.
+pub const SMALL_WATER_COUNTED: f64 = 90.0;
 /// A pack mask reads as water where the 0/1 values of the four cells around a point, weighted by closeness,
 /// add to this or more (T-3553): the cells reach up to ~15 m past the drawn coast, so ground track near a shore
 /// stays on land, and a 50 m channel still leaves a band (about 35 m) the sampling catches.
