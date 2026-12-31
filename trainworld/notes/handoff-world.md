@@ -7,6 +7,8 @@ State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live
 trainworld orchestrator 14, local_082d3eb8-66e3-4889-9976-330713fe792a since 12-30 14:40; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
 
+**12-31 17:50: Anita said yes to the 75 map files** (a-2026-12-31-36, typed in the main orchestrator's chat 17:39, "14. yes"; those 75 only, not Europe's 83; at most about 9 GB at once, deleted after each run). Fetch run by run: scratch/bigrun/launch/fetch.py "<India|Russia|Turkey|Canada>" --go into data/undo/keep-osm (reads only the approved list, stops over 9 GB). India's eight started 17:50, log fetch5.log. **0.6 is not feature frozen; the cut is the evening of 1 January at the earliest.** Data files (data/packs, game json) stay still until the main orchestrator says the release branch is made: no run, no zone build before that.
+
 ## State 12-30 14:52 (read this first; Anita 12-30: rubber-tired metros stay normal Metro, "see if anyone asks", no hand list; it overrides the sections below)
 
 Newest freeze: **20261231-152131** (publishable, kept). Keep scratch/real63old/out until 0.6 is out. Good freeze: **20261231-054132** (publishable, kept; Europe, with country-arcs.json for the trips map; 8800 stands on it since 06:16 on 12-31). Before it: 20261230-214916 (let go; Indonesia and Timor-Leste added; Taiwan's network, 20 new cities, denser centers in Korea, North Korea, the Philippines, China, Macau, Taiwan and Mongolia). 20261230-041116, which 8800 was built on, is gone.
