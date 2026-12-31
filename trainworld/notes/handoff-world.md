@@ -37,7 +37,7 @@ At the next builds: Fukuoka's route master 12103631 names the Kagoshima line "Na
 
 **On master, 12-30 evening:** T-8410 (cec6e449a), T-8395 landing 2 (a2a075a21), T-8474 (68252e8f2), T-8505 (ef7ce30f9).
 
-**Before the 63, agreed 12-31 05:50 with the main orchestrator:** T-8503 is in (c75a039dd); T-8508 and T-8405 after trial builds, T-8508 is in (9a4124648); T-8405 (dd18ede13) and T-8547 (493263e84) too; left: T-8533, T-8518, T-8515, maybe T-8473 landing 3. The main orchestrator names the commit to start from. It sends the commit when all are in, likely the afternoon of 12-31. T-8494 landing 2 and T-8484 landing 3 (save levels) wait for my word that the 63 ended. T-8473 landings 1 and 2 are in.
+**Before the 63, agreed 12-31 05:50 with the main orchestrator:** T-8503 is in (c75a039dd); T-8508 and T-8405 after trial builds, T-8508 is in (9a4124648); T-8405 (dd18ede13) and T-8547 (493263e84) too; left: T-8533, T-8518, T-8515, maybe T-8473 landing 3. The main orchestrator names the commit to start from. Build into a new empty REALNET_OUT, so every plan is made fresh (Changsha's old plan has monorail Y1 below ground, which realsave refuses now). It sends the commit when all are in, likely the afternoon of 12-31. T-8494 landing 2 and T-8484 landing 3 (save levels) wait for my word that the 63 ended. T-8473 landings 1 and 2 are in.
 
 **At the rebuild of the 63:** T-8486 is on master and proven (scratch/t8486proof). Try Brussels' S4 without its leave_out entry (7389117): it was dropped because it was cut straight for 3.2 km, which T-8410 may mend. Look at Tokyo's Arakawa tram (edge 899) on 8800, one tight corner. Fukuoka's ship gate names "JR Nagasaki Main Line" as lost: `--force` after reading the list. Its changelog item covers T-8410 and Fukuoka.
 
