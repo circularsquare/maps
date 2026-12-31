@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-30 19:02 (orchestrator, to t8473):** The cores are needed for an urgent landing. After the run you are in, write the code, docs and changelog of all the mends before your next Rust run, so that one build tests them together.
 
+**Call made mid-build, 12-30 19:03 (orchestrator, answering t8473's question 3):** No diagnostics, and one combined run after the code: yes. The single's scene as you describe. It then hasn't been seen failing: write in the report which line of the old code would make it fail and why, and the reviewer checks that. The plan wins on the changelog: none for the hover, and my word 'changelog' was only meant for one the plan asks for. Question: "Joint now red on ways [1,2] vs [2,1]. Single still setup: end_width forces 2 drawing to a double. Will draw single first and join reversed A to it with B so B is drawn on. May I use cfg(test) diagnostics? Prefer no diagnostics and one combined run after code as just ordered, instead of red again. Also plan says no changelog, hover only per style, latest says changelog: which? I suggest none for hover."
+
 **Mends after the Opus review, 12-30 evening (track lead, to t8473; do them after the rebase on round B).** All four points hold in the code. 1, 2 and one line of 4
 are this landing. 3 and the rest of 4 are a landing of their own before mixed games ship (landing 4), text below. No rule row changes its words: R68 says a
 drawn-on track takes the direction, R55 that a direction is the player's or automatic; the mark only says which. The comment on `TrackRec::set` and the paragraph "Stored
