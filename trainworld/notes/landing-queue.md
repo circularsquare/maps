@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 02:00)
+# Trees waiting to land (landing agent, 12-31 02:50)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,7 +16,7 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in: T-8522 (app, 02:00), T-8490 (6ec75e9c0), T-8503's sim part (2e3169e7d, left open), T-8506 (c01b1d0fc), T-8493 (607552a09): full Rust 1,835 passed, held saves 0 failures, trains per hour equal, edit-work loop-waypoint +3 to 9%; before them T-8513 (b1810259e, Anita picks between its two gradients in the morning), T-8525 (b7bc1daac), T-8523 (d2a014d16), T-8521 (1f956c40f), T-8520 (a7751f3fa), T-8514 (e2104099e), T-8510 (97225f31f), T-8509 (c996f25a6), T-8519 (31cf884b3); before them T-8497 (705521194), T-8460 (1c8506adb), T-8484 landing 1 (3485290ce, left open), T-8489 (9bc892ccc), T-8507 (5518c663d), T-8502 (47197009d); before them T-8406 (435ab503f), T-8476 (1cc01d375), T-8499 (f5e234ff5), T-8473 landing 1 (ff69ed6dd, left open); the full Rust tests passed on master after them; T-8505 (ef7ce30f9), T-8474 (68252e8f2), T-8395 (a2a075a21), T-8410 (cec6e449a), T-8504 (29687bdf2), T-4248 landing 2 (46d2a941f, level 136, left open), T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65). **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
+Last in: T-8534 (app, 02:50), T-8487 (2c2d8ad0e) and T-8511 landing 1 (6318d6d86, left open): full Rust 1,835 passed, 139 app test files, held saves 0 failures, trains per hour equal, edit-work the same; before them T-8522 (dcdd9854e), T-8490 (6ec75e9c0), T-8503's sim part (2e3169e7d, left open), T-8506 (c01b1d0fc), T-8493 (607552a09): full Rust 1,835 passed, held saves 0 failures, trains per hour equal, edit-work loop-waypoint +3 to 9%; before them T-8513 (b1810259e, Anita picks between its two gradients in the morning), T-8525 (b7bc1daac), T-8523 (d2a014d16), T-8521 (1f956c40f), T-8520 (a7751f3fa), T-8514 (e2104099e), T-8510 (97225f31f), T-8509 (c996f25a6), T-8519 (31cf884b3); before them T-8497 (705521194), T-8460 (1c8506adb), T-8484 landing 1 (3485290ce, left open), T-8489 (9bc892ccc), T-8507 (5518c663d), T-8502 (47197009d); before them T-8406 (435ab503f), T-8476 (1cc01d375), T-8499 (f5e234ff5), T-8473 landing 1 (ff69ed6dd, left open); the full Rust tests passed on master after them; T-8505 (ef7ce30f9), T-8474 (68252e8f2), T-8395 (a2a075a21), T-8410 (cec6e449a), T-8504 (29687bdf2), T-4248 landing 2 (46d2a941f, level 136, left open), T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65). **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
 World data's run for Europe goes on since about 22:20: sim/ and app/ land freely, but nothing touches `pipeline/` until the orchestrator passes on its word.
 **Save levels:** t8203b (137) may land before the 63 networks are rebuilt; nothing with a level lands while that rebuild runs (the orchestrator says when). The rebuild waits for the rest of T-8503 and for T-8405.
 
@@ -33,10 +33,8 @@ World data's run for Europe goes on since about 22:20: sim/ and app/ land freely
 
 ## Next, in this order
 
-1. **Round running: t8511 (landing 1, `--left T-8511`, demand WASM too) with t8487** (T-8487, r-8afc48d1, final Opus PASS), in joint tree **stack126** on master with t8522 in, without changelog. Full Rust, both WASMs, held saves, app tests, trains per hour, edit-work typical and big; then `finish t8487 --and t8511`.
-   - T-8511: tell the orchestrator the moment it is in (its landing 2 starts there).
-   - T-8487: reword c301 on master to "trains can turn around at a station or just past a crossover even when another station serves the other two tracks".
-   - Round after: t8399 and t8498 landing 1, when their Fate is done.
+1. **Next sim round: the first four with their Fate done** (the orchestrator gives each word) out of t8399 (closes T-8404 too; past its last review, runs its own full Rust), t8536 (old saves convert from the save alone; needs its counts), t8498 landing 1, t8530 (P1, very short lines), t8494 landing 1 (small links.rs change). Joint tree **stack126** equals master. Full app tests in it: T-8534 landed with its three touched test files only.
+   - App only, apart from that round: T-8473 landing 2 (t8473b), T-4248 landing 3 (t4248c), both still being built.
 2. **After Europe, on the orchestrator's word: t8503, t8405, t8508.** t8503 and t8405 both change realauto.py. Left in t8503: pipeline/realauto.py, test_realauto_places.py, one sentence in docs/architecture.md, its note (its rebase drops the sim part). World data must know when it is in. t8405 (r-68a8d24a, Fate done, 1,458 Rust tests pass) waits for a trial of rebuilt cities.
 
 **App trees**
@@ -49,7 +47,7 @@ World data's run for Europe goes on since about 22:20: sim/ and app/ land freely
   After t8418 the two meet in `route_faults`: keep from T-8438 `against`, the gap search over every hop and the one `one_way` answer after the loop; from T-8418 the budget wrapper, `missing_return`, `reach` before "can't turn back", `late` and reason 7; and
   `self.turnbacks_enabled()` becomes `self.w.net.turnbacks_enabled()`. Never T-8418's loop whole. Later here: the ten save tests, held saves, edit-work typical and big, a game run.
 
-Still being built, leave alone: t8399, t8472, t8477, t8478, t8498, t8508.
+Still being built, leave alone: t8399, t8472, t8473b, t8477, t8478, t8494, t8498, t8508, t8530, t8531, t8536, t4248c.
 
 - **claude/t-8414**: don't land it. The new plan of T-8438 replaces it.
 - Tree **t4248** can go: T-4248 landing 2 is on master.
