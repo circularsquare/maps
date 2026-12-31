@@ -123,9 +123,9 @@ Opening a save changes no line. No new strings.
 R93 on master: "At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop."
 Approved 12-30 (a-2026-12-30-24, "turn back signs: yes"), 27 words, still right: "At a Terminal, clicking a platform's turn back sign adds it, clicking a lit one takes it off, and taking off the last one removes the stop."
 
-## 6. Not asked for
+## 6. Settled by Anita (12-31)
 
-Is it all right to leave out the `>` arrow (stop on the way out, then go on past) on normal lines? It would need a new stored mark on the stop, a save level and about 60 minutes more.
+"one arrow is enough. if they want the other one they can use exact mode and do a waypoint right?" So landing 2 shows only the arrow of trains coming back; the other needs no new stored mark. Landing 2 also checks her second half in one game run: Exact stops, the last stop on the way out, a waypoint past it; if that doesn't work, report it, don't build it.
 
 ## 7. Edit time, derived state, goals
 
