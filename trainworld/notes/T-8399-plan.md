@@ -1,5 +1,7 @@
 # T-8399: joining two pieces of track is not a change of track
 
+**Settled mid-build (12-31 01:26):** cutting a piece follows the same rule as joining: a cut by itself changes no track, so the new half counts as changed only if the piece already was (`Op::Split`). It replaces the special handling of forced cuts in `apply_host_edit`. Every reader of `built_edges` and `Touch` is listed first with what it needs from a cut; one that needs the new ids gets them from the edit's remap, not from the changed list. The test then draws the crossover with no `misplaced` line put back by hand. T-8404 needs no code (its big save count is 43 M above master, 155 M when planned).
+
 Read only, from `.tw-trees/stack100` (T-7193). Nothing built or run. Paths are under `trainworld/sim/src/track/`.
 Not the same answer as T-8404 (notes/T-8404-plan.md), but both edit `passing.rs`: give them to one builder, in one tree.
 
