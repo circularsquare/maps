@@ -84,6 +84,11 @@ computer, to say in the report what happens; no pass mark.
 - `trainworld/docs/ui-windows.md`
 - `trainworld/docs/architecture.md`
 
+## Look at in the first mixed game (track lead, 12-30, from T-8490)
+In a game of both sides, on a network of the side that isn't the game's. Neither holds the landing up; if one is wrong, send it to me.
+- A triple running 1-2-1: does the track inspector offer the Automatic direction button? The app compares with the game's side where a piece has no clear side of its own.
+- A double branched off a wide piece in the middle of a line, then Automatic on it: it may take the game's side, since `side_near` doesn't walk through a branch.
+
 ## Order around the rebuild (agreed with world data, 12-30)
 - Before landing 4: T-8486, landing 1, T-8405's sim part, T-8470, T-8474, then one rebuild of all 63 networks on one commit (1.5-2 h). Nothing that changes the save level lands while it runs; world data says when it starts and ends.
 - Landing 4 waits for world data's word that Taipei's and Kaohsiung's metros run on the right in the rebuilt Taiwan file.
