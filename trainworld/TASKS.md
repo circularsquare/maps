@@ -89,6 +89,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8510 [P2] {L:small-fixes} Stop time steppers, timetable clicks, isochrone map and stacked buttons
   - Context: Hers, 12-30 23:20, with pictures: stop time boxes look like no other input, their heading is unclear, Click chart to place ignores the timetable, crowding opens on the current hours, Travel time to here becomes isochrone map, pencil and clock stack under search.
   - Goal: Each of her six points is as she asked on 8800
+- T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo
+  - Context: Hers, 12-30, two pictures: while the game loads, only the trains world! logo shows. Below it goes is loading... as plain text, the size of the loading card's heading, no card.
+  - Goal: The first screen reads trains world! is loading... in every language, day and night
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -227,6 +230,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8520 [P2] {L:map-look} Single high speed track turns solid half a zoom earlier (taking, 2026-12-30, agent t8520)
   - Context: Hers, 12-30, two pictures: where a high speed double splits into two singles, each single still has a white middle, so it looks like two doubles. Far out she likes the white.
   - Goal: Zooming in, a single high speed track turns solid half a zoom level further out than today
+- T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots
+  - Context: Hers, 12-30, two pictures. Rubber-tired: a black line down the middle, about 1/8 of the line's width. Monorail: white dots about a third of its width, evenly spaced and semi far apart, like the pillars on single tracks. Same shader as T-8520, so after it.
+  - Goal: On the map you can tell a rubber-tired metro and a monorail from other lines, with dots evenly spaced at every zoom
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
