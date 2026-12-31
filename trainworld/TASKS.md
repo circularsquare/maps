@@ -328,7 +328,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8355 [P3] {L:cleanup} {waits:T-8399 on master (reroute.rs, ops.rs, history.rs)} Rerouting and station data say each thing once
+- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once (taking, 2026-12-31, agent t8355)
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
@@ -340,9 +340,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8399 [P3] {L:passing-tracks} Planning no longer moves a running train to another platform
-  - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
-  - Goal: Joining a cut piece again never changes a line's platform
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
   - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
   - Goal: While a move waits, crossing marks and towers show where Construct will put them, read from the same set as the lines.
@@ -356,9 +353,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
-  - Context: landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox
-  - Plan: notes/T-8473-plan-L2.md
+  - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Left: landing 3 (cutting lines at region edges) and 4 (picking several regions in a sandbox).
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
+  - Plan: notes/T-8473-plan-L3.md
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: The sim part is on master: the pick before laying only counts near the routing floor, and a spare crossover stays while its platforms work. Left in tree t8503: pipeline/realauto.py, its test and the architecture sentence, after the Europe run.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
@@ -377,10 +374,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends (taking, 2026-12-31, agent t8492)
+- T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
-- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
+- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those (taking, 2026-12-31, agent t8494b)
   - Context: Landing 1 is on master: Shift+click takes single tracks in and out of the pick, and what changes whole pieces is greyed meanwhile. Landings 2 and 3 are left, in trees of their own.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (taking, 2026-12-31, agent t8498)
@@ -424,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8542 [P3] {L:cleanup} {waits:T-8473 part 2 on master (same functions in clockSaveOpen.ts)} The game worker has one way to start a new game
+- T-8542 [P3] {L:cleanup} One way to start a game in the worker (taking, 2026-12-31, agent t8542)
   - Context: Plan notes/T-8542-plan.md (from notes/code-health-2026-12-31-workers.md). A new game always starts in a fresh page, yet the worker keeps a message and about 30 resets for starting one in place, and five copies of a failed opening. A second open in place stays: a newer account copy and the checks use it. After T-8473 landing 2.
   - Goal: Starting a game and failing to open one are each written once
 - T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
@@ -433,7 +430,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} {waits:T-8493 (protocolState.ts) and T-8399 (net.rs, ops.rs) on master; plan and files ready, tree name t8484c} A line full track cut shows its old number
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: landings 3 and 4: the clock button and the memory behind it, then the Issues rows
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
