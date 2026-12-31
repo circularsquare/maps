@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window (2026-12-31): partsOf in game/realStarts.ts, ui/RealNetworks.tsx; Taipei and Kaohsiung alone no longer ship as networks of their own. Close check (Neon): done.
 - T-8544 [P4] {L:cleanup} Eleven unused track functions leave the game's WASM (2026-12-31): closed without code: The eleven are out (13c84a2f6); three more found by its close check (stop_departures, markers, full_track) go with T-8203 landing 2, notes/T-8203-2-plan.md.
 - T-8408 [P4] {L:track-rework} No tower stands where a moved cable was (2026-12-31): cable_towers in wasm/snapshot.rs skips cable that waits to move. Close check (Neon): done.
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (2026-12-31): The stop click on a stopped line in sim/src/track/wasm tries at most three places; its tests are in the same folder. Close check (Neon): done.

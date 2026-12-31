@@ -83,6 +83,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
+- T-8578 [P1] {L:small-fixes} Fix what the 0.6 release review found in the app
+  - Context: Release review of 12-31: the notice of trains bought on opening is wiped by Switch to Metro; the Rebuild button can stay off; Demand window numbers never show on phones; the Color button runs off narrow phones.
+  - Goal: The six app fixes in the plan are in, seen in one game run.
+- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
+  - Context: notes/release-review-0.6.md 'Can wait': items 4, 5, 7 to 12, 14, 15 and 17, most old or rare. Item 12: the question before deleting a station never names a bus line that loses its stop.
+  - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -323,7 +329,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together (taking, 2026-12-31, agent t8371b)
+- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together
   - Context: Landing 2 is next: the arrows beside the signs. The turn back signs hold trains (RunStop::turns_here).
   - Goal: A click on the turn back sign always turns trains there
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
@@ -347,6 +353,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
   - Context: notes/realtrains-2026-12-31.md: a 0.25 m piece near Dalnevostochnyy prospekt, Saint Petersburg, has a 0.1 km/h limit and costs trams 39, A, 23 and 27 about 40 minutes each way in a new build. Merge nodes under about 3 m apart in realshared.track_model, a few lines. Tram 61's detour is not traced.
   - Goal: No real network has a piece of track shorter than 3 m or a limit under 5 km/h
+- T-8577 [P2] {L:real-networks} No real network line is named by an id (taking, 2026-12-31, agent t8577)
+  - Context: Sendai ships a line called m12465878: its route master and both its relations have no name or ref in OSM, and realnet.py falls back to the route's id. realside.py has the same fallback.
+  - Goal: Every line of a real network has a name a player can read
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -366,7 +375,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
-  - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left: track-and-service splits into seven files (notes/T-7697-track-plan.md, its last section). Edits comments in app and sim.
+  - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-8576 [P3] {L:cleanup} The old saves check watches every running line
