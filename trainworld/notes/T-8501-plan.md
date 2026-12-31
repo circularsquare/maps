@@ -1,5 +1,7 @@
 # T-8501 plan: clicks no longer wait while new riders are loaded
 
+**Call made mid-build, 12-30 20:34 (orchestrator, to t8501):** One fix from the review, read in the code by the landing agent too: C:\Users\anita\projects\maps\artifacts\trainworld\review\t8501-T-8501-final-20261230202942337087-neon.md. The waiting train-load steps aren't stopped when another save opens: stepBoardingNow (clockDemand.ts) checks only cs.api, where the other timers of this kind also check cs.midLoad or saves.rebuilding, and restart() (clockMain.ts) clears snapTimer but not boardingTimer. Mend: return early in stepBoardingNow during cs.midLoad or saves.rebuilding; one small helper that clears the timer, boardSince and boardHeldAt, called from loadGame and restart; and schedule the steps again after a panic rebuild, or the loads stay old. Read how the other timers are resumed after a load and do it the same way. The tree is already rebased; don't rebase again. Done: typecheck, gates, and one game run on Macau day 2 that opens another save right as riders arrive (no trips drawn for the old or half-loaded network, loads right after) with the edit wait still short. No screenshot. Report.
+
 From notes/diag-slow-stop-clicks-2026-12-30.md (Opus, by reading and from Anita's log). Section 4 is the fix; build that and nothing more.
 
 # Slow stop clicks on a tiny save (Macau day 2, 2026-12-30)
