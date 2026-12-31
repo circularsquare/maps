@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8535 [P3] {L:checks} Repair standing check smoke.mjs (2026-12-31): closed without code: known: only the language check fails, one untranslated text (sideSwitch.ask) until the translation pass before the release; the other 34 pass, the start menu timeout passed on the retry.
 - T-8401 [P3] {L:track-rework} Track joins no train can use are marked at stations (2026-12-31): closed without code: on master as 7e514953a.
 - T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo (2026-12-31): A line under the logo, filled by page-start.js before the scripts; hidden while an error shows. Close check (Neon): done.
 - T-8525 [P2] {L:community} Community cards show the version and sharing survives closing (2026-12-31): One shareJob per page: the window can close and open again, and a notice says how the share ended; cards end with the version. Close check (Neon): done.
