@@ -520,7 +520,7 @@ A block with no heading, only a rule above it:
   with stations, reads from the stop order alone and shows a bend above and one below. Each row carries all its calls for
   boardings, removal, platform chips, junction marks, partway turns, waypoints and passed stations (including the loop's
   closing hop). A station where the trains turn back (a reversal, or a balloon's closing stop) is never read as on a loop, so
-  an out-and-back list shows as the plain line. No self-transfer bullet; boardings summed over the passes. On a turned line's
+  an out-and-back list shows as the plain line. No self-transfer bullet; boardings summed over the passes. In the station timetable on a turned line's
   stem, a departure heading for a loop is named by the loop's first stop that way around (`via <stop>`), while one heading
   away keeps the next stop on the stem.
 - **A stop served one way** (`LineStats.oneWayAt`, the same as the map's half dots, on any line, a ferry's port list too) has

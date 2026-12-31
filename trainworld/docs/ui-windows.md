@@ -652,10 +652,14 @@ notes/T-3817.md]
 ### Departures, timetable and chart
 
 - **Right**: the timetable over the chart.
-- **Departures**: headed with a station picker (the line's stops in order, each station once, the first stop to start), then
+- **Departures**: headed with a station picker (the line's stops in order, each station once). Until the player picks a station,
+  it shows the first stop, or in Exact the first stop other than either end if there is one. Below it is
   the board: one row per local hour of the line, from 4:00 through to 3:00, kept to the hours from the first train to
-  the last, each direction's minutes in its own column headed by where its trains go (on a loop, both
-  ending where they start, the next stop that way). The hours are the next 24 from the start of this
+  the last, each direction's minutes in its own column. The headings, waits, train counts, tabs and Stop time boxes
+  name each direction by the same stop at every station. It's the terminus on an open line, the second stop that
+  way around a ring or the first stop on the loop that way around an end loop. When a train visits a station twice
+  in one direction, each box adds the station timetable's departure label after ` · ` if it differs.
+  The hours are the next 24 from the start of this
   one, so each row is the line's timetable as it stands now; the hour now is tinted and scrolled to the top. Only a
   run's leaving times count (a run's last stop is no departure). Times come from the sim, each trip's own (`station_departures`: its `draw`
   plus its profile's `dep` at the stop), using the same trips as the chart. A station the line keeps to boarding only or

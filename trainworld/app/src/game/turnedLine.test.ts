@@ -4,7 +4,7 @@
 import type { LineStats } from "./types";
 import { displayedStopCount } from "./exactRows";
 import { runStops } from "./lineRuns";
-import { loopDirStop, loopViaStop, turnedLine, type TurnedLine } from "./turnedLine";
+import { loopDirStop, loopViaStop, passStop, turnedLine, type TurnedLine } from "./turnedLine";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -169,7 +169,7 @@ same(turnedLine(["A", "B", "C", "D", "A"], { loop: "circle", oneWay: false }), n
 same(turnedLine(["A", "B", "C"], { loop: null, oneWay: false }), null, "open line returns null");
 same(turnedLine(["A", "B", "A"], { loop: "circle", oneWay: false }), null, "2-stop loop returns null");
 
-// 8. Direction names (loopViaStop)
+// 8. Direction names
 const run0 = runStops(endLoop, undefined, 0);
 const run1 = runStops(endLoop, undefined, 1);
 // Heading for the loop from A, B, C -> loop's first stop that way around (D for run 0, G for run 1)
@@ -210,5 +210,16 @@ const loopStart = ["D", "E", "F", "G", "C", "B", "A", "B", "C", "D"];
 const stLoopStart = { loop: "circle" as const, oneWay: false, reversals: [6] };
 same(loopViaStop(loopStart, loopStart, stLoopStart, 9), "E", "end loop starting on loop closing row: run 0 -> E");
 same(loopViaStop(loopStart, runStops(loopStart, undefined, 1), stLoopStart, 9), "C", "end loop starting on loop closing row: run 1 -> C");
+same(loopDirStop(loopStart, loopStart, stLoopStart), "D", "start on loop: dir 0");
+same(loopDirStop(loopStart, runStops(loopStart, undefined, 1), stLoopStart), "G", "start on loop: dir 1");
+ring.forEach((_, k) => same(passStop(ring, ring, stRing, k), null, `ring row ${k}`));
+same(passStop(loopStart, loopStart, stLoopStart, 9), null, "closing D is one visit");
+same(passStop(endLoop, run0, bothWays, 3), null, "one visit to D");
+same(passStop(endLoop, run0, bothWays, 1), "D", "first B toward D");
+same(passStop(endLoop, run0, bothWays, 8), "A", "second B after D");
+same(passStop(endLoop, run1, bothWays, 1), "G", "first B toward G");
+same(passStop(endLoop, run1, bothWays, 8), "A", "second B after G");
+const openRepeat = ["A", "B", "C", "B"];
+same(passStop(openRepeat, openRepeat, { loop: null }, 3), null, "no next stop at final B");
 
 console.log("turnedLine.test: ok");

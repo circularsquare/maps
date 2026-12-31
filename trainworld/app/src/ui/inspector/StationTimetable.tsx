@@ -12,7 +12,7 @@ import { stationDemand } from "../../game/demand";
 import { countryAt, rowIn } from "../../game/holidays";
 import { shapeOf } from "../../game/lineShapeState";
 import { runStops } from "../../game/lineRuns";
-import { loopDirStop, loopViaStop } from "../../game/turnedLine";
+import { loopDirStop, loopViaStop, passStop } from "../../game/turnedLine";
 import { stationNodes } from "../../game/links";
 import { shiftAt } from "../../game/localTime";
 import { compass } from "../../game/oneTrack";
@@ -159,7 +159,7 @@ function decodeTimetable(d: Float64Array): { axis: number; deps: StDep[] } {
   return { axis, deps };
 }
 
-/** Direction text for a single departure (or a direction as a whole when `k` is omitted): "to <Terminus>" or "via <Next stop>" for loops. */
+/** Only the station timetable needs a departure's row. The line schedule names the whole direction. */
 export function depDirection(w: WorldView, l: LineInput, st: LineStats, run: number, k?: number): string {
   const stops = runStops(l.stops, st.backRun, run);
   const id = st.loop
@@ -167,6 +167,14 @@ export function depDirection(w: WorldView, l: LineInput, st: LineStats, run: num
     : (stops[stops.length - 1] ?? "");
   const station = stopLabel(w, id);
   return st.loop ? t("schedulePanel.via", { station }) : t("schedulePanel.to", { station });
+}
+
+export function callDirection(w: WorldView, l: LineInput, st: LineStats, run: number, row: number): string {
+  const direction = depDirection(w, l, st, run);
+  const id = passStop(l.stops, runStops(l.stops, st.backRun, run), st, row);
+  if (!id) return direction;
+  const via = t("schedulePanel.via", { station: stopLabel(w, id) });
+  return via === direction ? direction : `${direction} · ${via}`;
 }
 
 export function* linesAt(w: WorldView, ids: ReadonlySet<string>) {

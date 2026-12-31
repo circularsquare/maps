@@ -46,6 +46,7 @@ import { PurposeSplit } from "./PurposeSplit";
 import { drawnReversed } from "../../game/northUp";
 import { AverageSpeed, PastDay, Schedule, sizeBought, useLinePeriods } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
+import { depDirection } from "./StationTimetable";
 import { afterCopy } from "../../game/lineGroups";
 
 /** What a bus stands at a stop that is no train station, s (`bus::STREET_DWELL_S`). */
@@ -473,7 +474,7 @@ export function BusInspector({ id }: { id: string }) {
     return busStopName(named, s.id, s.name) ?? (s.kind === 0 ? t("busInspector.end") : t("world.busStop"));
   };
   const dirLabels: [string, string] = st.loop
-    ? [t("schedulePanel.via", { station: labelOf(1) }), t("schedulePanel.via", { station: labelOf(bus.stops.length - 2) })]
+    ? [depDirection(w, l, st, 0), depDirection(w, l, st, 1)]
     : [t("schedulePanel.to", { station: labelOf(bus.stops.length - 1) }), t("schedulePanel.to", { station: labelOf(0) })];
   // T-2919: the rail panel's order and stop times: the north (or west) end on top, each stop's time
   // from the one on top after its name

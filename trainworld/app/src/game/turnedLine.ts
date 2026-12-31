@@ -193,6 +193,20 @@ export function loopViaStop(
   return (loopStops && loopAhead(stops, loopStops, k)) || next;
 }
 
+export function passStop(
+  lStops: readonly string[],
+  stops: readonly string[],
+  st: Pick<LineStats, "loop"> & Partial<Pick<LineStats, "oneWay" | "reversals">>,
+  k: number,
+): string | null {
+  // The closing row and the first row are the same visit.
+  const last = stops.length - 1;
+  const end = stops[0] === stops[last] ? last - 1 : last;
+  const id = stops[k];
+  if (!id || stops.indexOf(id) === stops.lastIndexOf(id, end)) return null;
+  return loopViaStop(lStops, stops, st, k) || null;
+}
+
 /**
  * Station id naming a loop's direction as a whole (for split-stop hover labels and timetable direction headers):
  * the loop's first stop from the first departure of `stops` that heads toward a loop, else `stops[1]`.

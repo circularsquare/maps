@@ -36,7 +36,7 @@ import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { dailyRuns, headwaySets, NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
-import { depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
+import { callDirection, depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
 import { stopEditor, type StopError } from "./stopTime";
 import { runsOf, runStops } from "../../game/lineRuns";
 import { crowdingShown } from "./CrowdingPanel";
@@ -113,8 +113,9 @@ function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: 
   const w = world.value!;
   // the stations in the line's order, each once; a loop's first stop again at its end left out
   const stops = [...new Set(runsOf(l.stops, st))];
-  const [station, setStation] = useState(stops[0]);
-  const at = stops.includes(station) ? station : stops[0];
+  const [station, setStation] = useState<string | null>(null);
+  const initial = (st.daily && stops.find((s) => s !== l.stops[0] && s !== l.stops[l.stops.length - 1])) || stops[0];
+  const at = station !== null && stops.includes(station) ? station : initial;
   // T-4013, T-4333: trains still leave a disembarking-only stop, so its departures stay, marked per direction
   const onlyPacked = st.stopOnly?.[at] ?? 0;
   const shift = st.shift ?? 0;
@@ -130,17 +131,16 @@ function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: 
     (live) => node === undefined ? Promise.resolve({ at, w: [] as StretchWait[] }) : queryClock({ what: "stationWait", line: l.num, node, q }, false, live, firstGap(at)).then((d) => (d ? { at, w: stretchWaits(d, w) } : null)),
     [l.num, at, w.version, q],
   );
-  const label = (run: number, k: number) => depDirection(w, l, st, run, k);
+  const label = (run: number) => depDirection(w, l, st, run);
   const runs = [0, 1].filter((r) => shown?.some((d) => d.run === r));
-  const heads = runs.map((r) => label(r, shown!.find((d) => d.run === r)!.k));
   const rows = shown ? boardRows(shown, shift) : [];
   const waitMin = (s: number) => t("inspector.min", { n: tNumber(s / 60, { maximumFractionDigits: 1 }) });
   // the runs' waits shown once where they read alike, else each with the way it heads
   const waits = (gap && gap.at === at ? gap.w : []).map((x) => ({ ...x, text: waitMin(x.wait), even: waitMin(x.even) }));
   const alike = waits.every((x) => x.text === waits[0].text && x.lines.map((q) => q.name).join() === waits[0].lines.map((q) => q.name).join());
   const waitRows = (alike ? waits.slice(0, 1) : waits).map((x) => {
-    const lines = <span class="sp-chips">{x.lines.map((q) => <Chip line={q} size="sm" />)}</span>, wait = x.text, k = shown?.find((d) => d.run === x.run)?.k;
-    return { key: x.run, text: !alike && k !== undefined ? tRich("schedulePanel.waitDir", { direction: label(x.run, k), lines, wait }) : tRich("schedulePanel.wait", { lines, wait }), even: x.even !== x.text ? t("schedulePanel.waitEven", { wait: x.even, vehicle: vehicleOf(st) }) : undefined };
+    const lines = <span class="sp-chips">{x.lines.map((q) => <Chip line={q} size="sm" />)}</span>, wait = x.text;
+    return { key: x.run, text: !alike ? tRich("schedulePanel.waitDir", { direction: label(x.run), lines, wait }) : tRich("schedulePanel.wait", { lines, wait }), even: x.even !== x.text ? t("schedulePanel.waitEven", { wait: x.even, vehicle: vehicleOf(st) }) : undefined };
   });
   const hourNow = other !== null ? -1 : Math.floor((((now + shift) % DAY) + DAY) % DAY / HOUR);
   const body = useRef<HTMLDivElement>(null);
@@ -165,9 +165,9 @@ function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: 
           <div class="sp-grid">
             <div class="sp-row sp-heads">
               <span class="sp-hour" />
-              {runs.map((r, idx) => {
+              {runs.map((r) => {
                 const o = onlyFor(onlyPacked, r as 0 | 1);
-                return <span class="sp-dir">{heads[idx]}{o ? <span class="muted sp-only" data-tip={t(ONLY_TIP[o])}><OnlyIcon kind={o} /></span> : null}</span>;
+                return <span class="sp-dir">{label(r)}{o ? <span class="muted sp-only" data-tip={t(ONLY_TIP[o])}><OnlyIcon kind={o} /></span> : null}</span>;
               })}
             </div>
             {rows.map((r) => (
@@ -287,7 +287,7 @@ function StopTimes({ l, st, station }: { l: LineInput; st: LineStats; station: s
     <span class="sp-periods-label">{t("schedulePanel.stopTime")}</span>
     {here.map(({ run, stop, row, seconds, maximum }) =>
       <StopTime maximum={maximum} key={run + "/" + stop + "/" + seconds} line={l.num} run={run} stop={stop} seconds={seconds}
-        st={st} direction={depDirection(w, l, st, run, row)} />)}
+        st={st} direction={callDirection(w, l, st, run, row)} />)}
   </div>;
 }
 
