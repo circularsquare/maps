@@ -1,0 +1,41 @@
+VERDICT: simplest
+
+1. Simplest model: reusing `RunStop::lit` (already serialized in `LRS1`, [late.rs:251-319](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/blocks/late.rs#L251-L319)) to keep a pinned list of 1 avoids a new `RunStop` field, a new save level, and any parallel old-save model; moving `drop_list_of_one` into `hold()` only preserves the existing non-Terminal Auto-stop invariant ([crossover_tests.rs:1497-1518](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossover_tests.rs#L1497-L1518)).
+   - rule: At a Terminal, a line's last stop shows turn back signs for turning there and an arrow for going past to turn farther out; clicking a turn back sign keeps trains turning at those platforms, and clicking the arrow sends them past; exceptions: (a) normal lines show only the return arrow `<`, not the outward arrow `>` (player can still get both with Exact stops; adding `>` needs a new stored mark + save level; waits for Anita's yes in plan section 6) — keep; (b) selling a Terminal clears its lists ([upgrades.rs:82-85](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/upgrades.rs#L82-L85)) so no line is bound by a hidden sign — keep.
+
+2. edit time ok
+   - Landing 1 adds O(1) bit checks in `runs.rs` and restricts `steps` in [cycle.rs:1274-1295](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1274-L1295) and [cut_off.rs:104-110](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cut_off.rs#L104-L110) to `Leaves::Back` when leaving a `turns_here()` stop, which strictly reduces or preserves search work.
+   - Landing 2 adds 1–2 opposite-side rows at a Terminal last stop in `station_platforms` and `buttonsFor`; hover remains one button per pointer read (`platform_reach_at`, [platforms.rs:423-429](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L423-L429)). Both landings verify with `edit-work.mjs` typical then big against master.
+
+3. derived state: none
+   - `turns_here()` is a pure predicate on `RunStop` (`is_pinned() && lit != 0`); `TurnEnd::at` is computed on demand from `LineData`; `platGuess` in [stopMarkers.ts:739-766](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts#L739-L766) already exists and only widens its station match.
+
+4. visible: Landing 2 omits the outward arrow (`>`) on normal lines, differing from Anita's 12-28 yes to `<` and `>`, and correctly waits for her answer (plan lines 6–8, 117); Landing 1 is as asked.
+   - controls: none new (reuses existing turn back sign and platform arrow circles in [stopMarkers.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts) / `stopCircleLayout.ts` and existing hover text).
+
+5. limits: ok
+   - Stop rules compare with master (`edit-work.mjs` with no more work than master; no held save line changes its way). No penalty, test limit, or refusal is removed or loosened.
+   - Rewritten R93 is 27 words (<= 30 limit) and already approved (`a-2026-12-30-24`).
+
+6. gaps: five fixes needed before launch (especially in Landing 1):
+   - **Two existing tests in `plats_tests.rs` will fail on Landing 1** (plan says "No expected result changes"):
+     - [plats_tests.rs:680-684](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/plats_tests.rs#L680-L684) (`older_saves_keep_the_platforms_ends_used`): `set_end(&mut t, l)` now leaves `lit = 1 << own` (non-zero), breaking line 683 (`lit != 0` becomes `[true, true]`), and saving `t` with `flags & 32` then loading at `LIT_LEVEL - 1` triggers [late.rs:297-300](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/blocks/late.rs#L297-L300) (`lit = u16::MAX` -> 2 platforms), breaking line 684. Test setup must clear `lit = 0` before simulating a pre-`LIT_LEVEL` save and assert `!picked()` or `lit.count_ones() > 1`.
+     - [plats_tests.rs:813-817](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/plats_tests.rs#L813-L817) (`t7908_a_switch_leaves_ends_open`): after `set_end` + `set_line_exact(l, true)`, `runs[0].last().lit != 0` is now `true`, breaking line 817 (should assert `!picked()` or `lit.count_ones() > 1`).
+   - **Bug on station/track edit at a pinned list of 1 in [onetrack.rs:228-230](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/onetrack.rs#L228-L230) and [onetrack.rs:266](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/onetrack.rs#L266)**: if a stop has `pin = Pinned, lit = 1 << p, side = 0` and an edit makes `side = 0` unreachable while `side = 1` can still reach `p`, `stop_valid` (line 228) returns `true` because `rs.lit != 0`, while line 266 skips clearing `rs.side` to `EXACT_ONLY` because `rs.picked()` is now `true`. `stop_valid` must treat a pinned list of 1 with `side < 2` as side-checked (`!rs.picked()`), or line 266 must clear its stale side too.
+   - **`hop_onward` layer indexing in [cut_off.rs:104-110](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cut_off.rs#L104-L110)**: `k` in `hop_onward` is the *target* stop layer (`fastest_hop` line 179, `broken_hop`, `opposed.rs:178`), while `at.stands` is leaving the *previous* stop layer `j` (not `k`, and waypoints can sit between `j` and `k`). Also [opposed.rs:183](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/opposed.rs#L183) calls `self.next(...)` directly for `h == hop`. Plan should note passing/looking up the departed stop layer.
+   - **Missed `.pick()` caller in section 4**: [crossovers.rs:473](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L473) (`on_platform_alone`, called by `added_alone` and [turns.rs:1892](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L1892) `alone_crossovers`) calls `s.pick(key)` with a 1-bit `key`, which now sets `turns_here() = true` (desirable, but should be listed in section 4).
+   - **Done / held-saves command**: plan line 51 lists "Opening the 36 held saves changes no line's way against master" under Tests without naming the command (`held-saves.mjs`, ~10 min, normally run at landing per budget row) or `agent_cargo.py wasm` before `edit-work.mjs` (line 53). All other commands, allowlist checks, doc headings ([track-and-service.md:1989](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L1989), [ui-building.md:1403](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-building.md#L1403), [line-capacity.md:13](file:///C:/Users/anita/projects/maps/trainworld/wiki/line-capacity.md#L13)), `scenes::double_line()`, and R93/R67/R48 test extensions check out.
+
+### Focus check on Landing 1
+- **Loading (`migrate_runs.rs`, `late.rs`):** Safe for current saves (master's `drop_list_of_one` means no running line in a current save has a pinned list of 1, and none of the 3 held-save Terminal lines running past have a list) and safe for pre-`LIT_LEVEL` saves once [migrate_runs.rs:51-68](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L51-L68) keeps 1-platform lists as `lit = 0` on pinned ends.
+- **Exact on/off ([lines.rs:146-152](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L146-L152)):** Exact ON keeps a pinned list of 1 (and drops an Auto list of 1 via `hold()`). Exact OFF sets `pin = Auto` on all stops (leaving `lit` as an Auto list of 1 where `turns_here()` is false and `unlisted()` relaxes it), matching existing master behavior.
+- **Unrelated edits:** No saved running line changes unless a station/track edit hits the `onetrack.rs:228,266` gap above.
+
+## Goals
+
+- T-8371's head tag in [TASKS.md:347](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L347) names no goal id.
+- Track 6 ("Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits"): truer after Landing 1 (a single remaining turn back sign stays turning at the Terminal instead of letting trains run past).
+- Saves 1 ("Every line that ran in a 0.4 save still runs after converting, or the game tells the player what to change"): holds after this plan (with the `migrate_runs.rs` 1-platform guard and held-saves check).
+- goals: none further away
+
+CHECK: PASS WITH FIXES
