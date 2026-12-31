@@ -138,3 +138,6 @@ VERDICT: simplest
 
 ## From the check (12-31, notes/T-8528-check.md, PASS)
 Step 5: record each picked end's platform before `reload_turned`, so the end may choose between the old and the mirrored platform only, never all of the station's. Builder: Sonnet, after T-8498 is on master.
+
+## Decided after the review (12-31 08:50), overrides step 5
+The second search opens as little as it can: the first end alone may keep its old platform, then the last end alone, then both. The mirrored platform is taken wherever it works, and no stop comes out with another side than it had. It runs for every line that ran before the switch and has no built route after it. Such a line that still has none goes into the list of broken lines, so the player is told.
