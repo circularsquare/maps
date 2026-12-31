@@ -165,8 +165,8 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left: stages M4 to M8 of notes/T-4334.md section 4: track and station tools (M4), mode lists, name, icon and color shown to you (M5), map drawing and snapping to real monorails (M6), docs, wiki, changelog and one game run (M7), real-network starts on monorail track (M8). M1 to M3 are T-4483 to T-4485. It crosses other track flat (your 12-20).
   - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
   - Other: notes/T-4334.md
-- T-8203 [P2] {L:other-modes} {waits:0.6 cut; its plan for landing 2 is being brought up to date} Each line stores its own mode
-  - Context: Landing 2 is next: clockEdits.ts addLine still asks stops_tram for a new line's cars. The stored mode is in, save level 138.
+- T-8203 [P2] {L:other-modes} {waits:0.6 cut; then T-8371 landing 2 on master} Each line stores its own mode
+  - Context: Landing 2: notes/T-8203-2-plan.md, no change for players. The stored mode is in, save level 138.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
@@ -324,7 +324,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8371 [P2] {L:track-rework} Turn back signs and arrows show together
-  - Context: Plan: notes/T-8371-plan.md, checked, two landings. L1: the turn back sign at every last station, always obeyed. L2: arrows beside it, stop and go on. L1 lands after Anita's yes to R93's new words
+  - Context: Landing 2 is next: the arrows beside the signs. The turn back signs hold trains (RunStop::turns_here).
   - Goal: A click on the turn back sign always turns trains there
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.

@@ -63,7 +63,7 @@ Waypoints: no change, a waypoint is never a last stop.
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then once `--saves big`: no more work than master.
 - The held saves (`held-saves.mjs`) are the landing's to run, not the builder's: no line may change its way on opening. A pinned list of one can only be in a save where the stop waited for a route: `light` dropped every other on loading [R].
 
-**Production files**
+**Files of landing 1 (landed)**
 - `trainworld/sim/src/track/runs.rs#put#light#pick#hold#picked#stand#settle_auto#drop_list_of_one#turns_here` (`turns_here` new)
 - `trainworld/sim/src/track/net/cycle.rs#Layer#append_layers#search`
 - `trainworld/sim/src/track/net/cut_off.rs#hop_onward#left_stop` (`left_stop` new)
@@ -86,9 +86,16 @@ Waypoints: no change, a waypoint is never a last stop.
    - `guessPlat`, `settlePlatform`: a click that changes the kind puts the other side's buttons out too, so both work on the whole station.
    - `wholeStop`, `usersOf`, `circleWords`, `stopCircleLayout.ts`: nothing to change. Sign and arrow have different sides, so their keys differ, and two buttons on one track already stand side by side [R].
 
-**Files of landing 2:** `wasm/platforms.rs` (`station_platforms`, `TurnEnd::at`, `clicked`, `lights`, `takes_one_off`, `line_turn_signs`), `wasm/plats_tests.rs`, `app/src/map/stopMarkers.ts` (`buttonsFor`, `guessPlat`, `settlePlatform`),
-`docs/ui-building.md` ("Platforms at a line's end"), `wiki/line-capacity.md` ("Turning on more platforms"), `changelog/next.json`.
+## Production files
+Landing 2:
+- `trainworld/sim/src/track/wasm/platforms.rs#station_platforms#clicked#lights#takes_one_off#line_turn_signs#TurnEnd`
+- `trainworld/sim/src/track/wasm/plats_tests.rs`
+- `trainworld/app/src/map/stopMarkers.ts#buttonsFor#guessPlat#settlePlatform`
+- `trainworld/docs/ui-building.md` ("Platforms at a line's end")
+- `trainworld/wiki/line-capacity.md` ("Turning on more platforms")
+- `trainworld/changelog/next.json`
 
+## Tests of landing 2
 **Tests**, in `t6902_any_end_turns_from_the_quicker_side` and R67's `t4773_a_click_on_another_platform_moves_the_line_s_end_to_it`:
 - `double_line()`, normal line, Terminal at East: signs lit, the other side's arrow unlit. Arrow clicked: trains turn past East, the arrow is lit, both signs show unlit. Sign clicked: trains reverse at East, also with the crossover before East taken away first, where the click lays one or is refused with its reason.
   The same after save and open, and with undo. Lit arrow clicked: the stop comes off, as at any station. Exact stops: the arrow adds a stop past the end; taken off, the sign is back.
