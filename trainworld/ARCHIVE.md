@@ -1,6 +1,13 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8526 [P1] {L:releases} Check the phone version and show Anita screenshots before 0.6 (2026-12-31): closed without code: Checked 12-31: 0.6 can be played on a phone; faults to fix are T-8569, pictures sent to Anita. notes/T-8526.md.
+- T-8567 [P2] {L:other-modes} Maglev's starting fare matches high speed's (2026-12-31): MAGLEV_FARE in fareCurve.ts is 1.25. Close check (Neon): done.
+- T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs (2026-12-31): CountryArcs.tsx pins a country; its arcs have tags; Esc unpins first. Close check (Neon): done.
+- T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view (2026-12-31): worldCurves.json is drawn while no city's curves are there. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8556 [P2] {L:map-look} Thinner black middle on rubber-tired lines zoomed out (2026-12-31): RUBBER_LINE is 1/12 at every zoom. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8555 [P2] {L:loading} Failed city tag retries on click, shows everywhere (2026-12-31): The status tag names the failed city and retries it, a viewed one too. Close check (Neon): done.
+- T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter (2026-12-31): Five step colors per theme in achievements.css, read by the key and the map. Close check (Neon): done.
 - T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace (2026-12-31): closed without code: Landed in 37aa793c6: a rebuilt real network is compared with the shipped one before it replaces it.
 - T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds (2026-12-31): realnet.py#stops_along picks each call's pass so the line's way is shortest in one direction. Close check (Neon): done.
 - T-8306 [P4] {L:track-rework} A copied line gets its headway back once trains fit (2026-12-31): closed without code: Covered by T-8484 landing 3: a lowered row keeps its old number, and a button puts it back.
