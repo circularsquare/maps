@@ -354,11 +354,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the scan of the 63 real networks, 12-31: the Yamanote is open between Hamamatsucho and Tamachi (1.4 km), as before the rebuild. Madrid ML4's two directions are open too (900 and 441 m). T-8551 closes only rings whose first and last stop are one station. Not sure: Wuhan 12.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
-  - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). In realsave.rs, before the train fit, hold a line to its planned track; a trial with waypoints gave most trains back.
-  - Goal: Rebuilt real networks run at least the trains an hour of the shipped ones, New York and Rome included
+  - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
+  - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
 - T-8573 [P3] {L:real-networks} Real corridors keep their number of tracks
-  - Context: notes/realtrains-2026-12-31.md: new plans lay 1 to 2 double tracks near Ladozhsky (was 3) and split one route's patterns over pairs; a 3 m change in a drawing flips it. In realcorridors.py: one route's patterns on one pair, and find where pairs are lost. After the task on planned track.
-  - Goal: Moscow and Saint Petersburg keep their suburban tracks when rebuilt, and small drawing changes don't move lines to other tracks
+  - Context: notes/realtrains-2026-12-31.md: new plans lay 1 to 2 double tracks near Ladozhsky (was 3) and split one route's patterns over pairs; a 3 m change in a drawing flips it. In realcorridors.py: find where pairs are lost, and one operator's lines between the same two stops take one route (route_hops; PATH runs on the B's track at 33 St). After the task on planned track.
+  - Goal: Moscow and Saint Petersburg keep their suburban tracks when rebuilt, and PATH keeps to its own track in New York
 - T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
   - Context: notes/realtrains-2026-12-31.md: a 0.25 m piece near Dalnevostochnyy prospekt, Saint Petersburg, has a 0.1 km/h limit and costs trams 39, A, 23 and 27 about 40 minutes each way in a new build. Merge nodes under about 3 m apart in realshared.track_model, a few lines. Tram 61's detour is not traced.
   - Goal: No real network has a piece of track shorter than 3 m or a limit under 5 km/h
