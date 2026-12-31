@@ -389,9 +389,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
-- T-8545 [P3] {L:track-rework} Free platforms count lines at two-track stations
-  - Context: notes/T-8492.md, point 2: place_users reads line_plats, which keeps a stop only where a side has two or more platforms, so at a two-track station every platform looks free and a new end may take one another line uses. Not measured on a player's save. Plan first: other readers, which lines move.
-  - Goal: A new end takes a platform no other line stops at, wherever there is one
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -427,7 +424,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8542 [P3] {L:cleanup} {waits:T-8473 part 2 on master (same functions in clockSaveOpen.ts)} The game worker has one way to start a new game
   - Context: Plan notes/T-8542-plan.md (from notes/code-health-2026-12-31-workers.md). A new game always starts in a fresh page, yet the worker keeps a message and about 30 resets for starting one in place, and five copies of a failed opening. A second open in place stays: a newer account copy and the checks use it. After T-8473 landing 2.
   - Goal: Starting a game and failing to open one are each written once
-- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read (taking, 2026-12-31, agent t8543)
+- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
   - Context: Finding 3 of notes/code-health-2026-12-31-workers.md: five fields (city, station name and platform, line name, turnaround) are worked out for every station and line, copied to the trip workers and stored, and nothing reads them.
   - Goal: Every field of the snapshot has a reader
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
