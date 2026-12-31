@@ -112,7 +112,7 @@ single until the next refresh.
 - `trainworld/wiki/points-and-goals.md` (one sentence under the table), `trainworld/wiki/achievement-shop.md` (the total at 50%
   is for a region under 10M trips)
 - `trainworld/wiki/read/points-and-goals.md`, `trainworld/wiki/read/achievement-shop.md` (built by `tools/wiki_build.py`)
-- `trainworld/changelog/next.json` (through `tools/changelog.py add`)
+- `trainworld/changelog/next.json` (one item, added with the usual command)
 
 ## Tests and done command
 - `shop.test.ts` must show: a single region with all goals gives 21, a double one 42, a triple one 63; `regionStars` at 30% for a
