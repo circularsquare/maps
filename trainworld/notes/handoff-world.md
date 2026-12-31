@@ -36,6 +36,8 @@ At the next builds: Fukuoka's route master 12103631 names the Kagoshima line "Na
 
 **On master, 12-30 evening:** T-8410 (cec6e449a), T-8395 landing 2 (a2a075a21), T-8474 (68252e8f2), T-8505 (ef7ce30f9).
 
+**Before the 63, agreed 12-31 05:50 with the main orchestrator:** T-8503 (within the hour, with T-8511's freeze.py part: then make a new freeze, it carries country_arcs.json, and send its id), then T-8508 and T-8405 after trial builds, then T-8533, T-8518, T-8515. It sends the commit when all are in, likely the afternoon of 12-31. T-8494 landing 2 and T-8484 landing 3 (save levels) wait for my word that the 63 ended. T-8473 landings 1 and 2 are in.
+
 **At the rebuild of the 63:** T-8486 is on master and proven (scratch/t8486proof). Try Brussels' S4 without its leave_out entry (7389117): it was dropped because it was cut straight for 3.2 km, which T-8410 may mend. Look at Tokyo's Arakawa tram (edge 899) on 8800, one tight corner. Fukuoka's ship gate names "JR Nagasaki Main Line" as lost: `--force` after reading the list. Its changelog item covers T-8410 and Fukuoka.
 
 **T-8347, Britain**: its plan is out of date (notes/T-8347-check.md); refresh it after the rebuild of the 63, mine to run. Needs T-8486, T-8470, T-8395 landing 1.
