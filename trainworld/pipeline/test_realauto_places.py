@@ -315,6 +315,12 @@ class Order(unittest.TestCase):
         for corner in ((1000, 1000), (1200, 1000), (3000, 1000)):
             self.assertTrue(any(realconfig.metres(p, at(*corner)) < 1 for p in line), corner)
 
+    def test_stops_past_the_track_do_not_send_the_line_back_to_it(self):
+        stops, tags = calls([("A", 1550, 0), ("B", 2150, 0)])
+        wl, xy = track([(0, 0), (500, 0)], [(600, 0), (1000, 0)])
+        line = realstops.route_line(stops, wl, True, xy, 1.0, tags)[0]
+        self.assertGreater(min(east for east, _ in line), at(1549)[0])
+
 
 class Roles(unittest.TestCase):
     def test_every_station_listed_counts_once(self):

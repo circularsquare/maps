@@ -367,7 +367,8 @@ class Walk:
 
     def _linked(self, a, b):
         """The predecessors from stop `a` over the graph with the loose ends and stops `a` and `b` linked to each
-        other, a link costing LINK_COST times its length, and each of the two tied to its nearest two nodes."""
+        other, a link costing LINK_COST times its length, and each of the two tied to its nearest two nodes. A tie
+        over ORDER_NEAR_M is such a link too: both cross ground with no track."""
         import numpy as np
         from scipy.sparse import coo_matrix
         from scipy.sparse.csgraph import dijkstra
@@ -377,9 +378,11 @@ class Walk:
         i, j = np.triu_indices(len(ends), 1)
         ties = [(s, int(q)) for s in stops for q in np.argsort(np.hypot(*(self.nodes - at[s]).T))[:2]]
         I, J = np.r_[ends[i], [s for s, _ in ties]], np.r_[ends[j], [q for _, q in ties]]
-        cost = np.r_[np.full(len(i), LINK_COST), np.ones(len(ties))]
+        length = np.hypot(*(at[I] - at[J]).T)
+        cost = np.where(length > ORDER_NEAR_M, LINK_COST, 1.0)
+        cost[:len(i)] = LINK_COST
         weights = dict(zip(zip(*self.edges[:2]), self.edges[2]))
-        for u, v, w in zip(I.tolist(), J.tolist(), (cost * np.hypot(*(at[I] - at[J]).T) + 0.1).tolist()):
+        for u, v, w in zip(I.tolist(), J.tolist(), (cost * length + 0.1).tolist()):
             weights[u, v] = min(w, weights.get((u, v), w))  # a sparse matrix would add the two up
         G = coo_matrix((list(weights.values()), tuple(zip(*weights))), shape=(len(at),) * 2).tocsr()
         return dijkstra(G, directed=False, indices=stops[0], return_predecessors=True)[1]
