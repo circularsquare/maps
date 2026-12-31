@@ -47,7 +47,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8526 [P1] {L:releases} {waits:0.6 being close to release} Check the phone version and show Anita screenshots before 0.6
+- T-8526 [P1] {L:releases} Check the phone version and show Anita screenshots before 0.6
   - Context: Hers, 12-30: check that the controls on a phone are reasonable, closer to the 0.6 release, and she wants to see screenshots of what the phone version is like. She asked to be reminded.
   - Goal: Every main panel and building act checked at phone size, the screenshots seen by her, faults fixed before 0.6 is published
 - T-8531 [P2] {L:releases} {waits:her word on the website push} The credits name every source and its right licence
@@ -202,7 +202,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
 - T-3850 [P3] {L:community} {waits:built; the switch waits for the release and Anita's yes} Friend requests and messages
   - Context: The game side and the server part are in, and stay hidden until the server switches friends on. Left: the server switch at release (Anita's yes), the translations, and private messages later.
-- T-5138 [P3] {L:community} {after:T-3850} {waits:0.6 live with Friends switched on; design and her answers are in} Shared maps with friends, taking turns
+- T-5138 [P3] {L:community} Shared maps with friends, taking turns
   - Context: Anita 12-30: 'maybe work on collaborative maps with friends … one of the msot requested forms of multiplayer'; 'taking turns fine for first version'. Design notes/T-5138-design.md: 8 tasks, on top of Friends (switched off, goes out with 0.6). Waits for her on the leaderboard, what a friend may do, and when.
   - Goal: An owner shares a map with friends; one builds at a time, the others watch, and nobody loses work
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
@@ -214,6 +214,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8557 [P3] {L:community} Newest in Community sorts by first share
   - Context: From T-8524's plan: Newest sorts by last upload, so daily updates would push new shares down. Small shonei-server change (about 30 minutes): an automatic update keeps the place; one shared again with the button moves up. Also refuses an update for a share taken down meanwhile. Goes out with 0.6's server deploy, on Anita's word.
   - Goal: First-time shares stay visible in Newest while shared games update daily
+- T-8561 [P2] {L:community} Shared maps, server part one, who may open a map
+  - Context: First of T-5138's eight tasks (A1 in notes/T-5138-design.md). Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
+  - Goal: The server knows a shared map and its people, and nobody else can open it
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
