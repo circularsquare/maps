@@ -387,8 +387,53 @@ fn t8473_branch_off_quad() {
     }
 }
 
+fn t8490_continue_widened_double() {
+    for right in [true, false] {
+        let side = if right { "right-hand" } else { "left-hand" };
+        let mut a = TrackApi::new(-73.985, 40.758, right);
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        a.set_quad_by_direction(false);
+        let d = stretch(&mut a, 0.0, 3000.0, 2);
+        assert_eq!(a.add_track(&[d], 1), 0, "{side} {}", a.issues());
+        assert_eq!(a.add_track(&[d], -1), 0, "{side} {}", a.issues());
+        let expected = if right { [1, 2, 1, 2] } else { [2, 1, 2, 1] };
+        let automatic = if right { [2, 1, 2, 1] } else { [1, 2, 1, 2] };
+        assert_eq!(a.w.net.slot_ways(d), expected, "{side}");
+        let e = stretch(&mut a, 3000.0, 6000.0, 4);
+        for slot in 0..4 {
+            assert_eq!(a.w.net.joined_ends(e, 0, slot), [(d, 1, slot)], "{side} slot {slot}");
+        }
+        assert_eq!(a.w.net.slot_ways(e), expected, "{side}");
+
+        assert!(a.w.net.edge_recs[e as usize].recs().iter().all(|r| r.set), "{side}");
+        assert_eq!(a.undo(), 0, "{side}");
+        assert_eq!(alive(&a), [d], "{side}");
+        for slot in [0, 3] {
+            assert_eq!(a.w.net.edge_recs[d as usize].recs()[slot].join[1], crate::track::tracks::Join::Loose, "{side}");
+        }
+        assert_eq!(a.redo(), 0, "{side}");
+        assert_eq!(a.set_tracks_way(&[e; 4], &[0, 1, 2, 3], &[0; 4]), 0, "{side} {}", a.issues());
+        assert_eq!(a.w.net.slot_ways(e), automatic, "{side}");
+        assert!(a.w.net.edge_recs[e as usize].recs().iter().all(|r| !r.set), "{side}");
+        assert_eq!(a.undo(), 0, "{side}");
+        assert_eq!(a.w.net.slot_ways(e), expected, "{side}");
+
+        for (piece, x, name) in [(d, 1000.0, "A"), (e, 5000.0, "B")] {
+            assert_eq!(a.add_station(3, piece, x, 0.0, 160, name.into()), 0, "{side} {}", a.issues());
+        }
+        let stops = ["A", "B"].map(|name| station_named(&a, name));
+        let line = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(line, &stops, 6, 6, 6, 8, 255, "L".into()), 0, "{side} {}", a.issues());
+        a.settle_owed();
+        assert!(!a.line_broken(line), "{side}");
+        assert!(!a.line_run_rows(line).is_empty(), "{side}");
+    }
+}
+
 #[test]
 fn t3297_flip_keeps_a_flyover_grade_separated() {
+    t8490_continue_widened_double();
     t8473_added_way_from_free_track();
     t8473_delete_in_turned_network();
     t8473_branch_off_quad();

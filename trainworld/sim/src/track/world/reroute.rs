@@ -122,9 +122,23 @@ impl TrackWorld {
             pairs.retain(|&p| p != (a, b));
         }
         apply(self, kept.into_iter().map(|(node, conns)| Op::Conns { node, conns }).collect(), inv, t, der)?;
-        if self.net.conns_old {
-            return Ok(());
+        if !self.net.conns_old {
+            let meet = self.meet_ops(nodes, laid, skip_loose, t, der);
+            apply(self, meet, inv, t, der)?;
         }
+        // An added outer track can stay loose until the new stroke meets it.
+        let mut by_edge = vec![];
+        for run in &laid.runs {
+            self.carry_run(run, &mut by_edge);
+        }
+        let ways = by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect();
+        apply(self, ways, inv, t, der)
+    }
+
+    fn meet_ops(
+        &self, nodes: &[u32], laid: &LaidEnds, skip_loose: Option<&LaidEnds>,
+        t: &super::net::Touch, der: &super::net::Derived,
+    ) -> Vec<Op> {
         let check_nodes: Vec<u32> = nodes
             .iter()
             .copied()
@@ -161,7 +175,7 @@ impl TrackWorld {
             add.entry(node).or_insert_with(|| self.net.conns_at(node).to_vec()).push(pr);
         }
         ops.extend(add.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
-        apply(self, ops, inv, t, der)
+        ops
     }
 
     /// `read` on the network as `op` would leave it, refused or not and with no built piece cut, then taken back.
@@ -591,8 +605,6 @@ impl TrackWorld {
         }
     }
 
-    /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
-    /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
     pub(super) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
         let net = &self.net;
         let mut by_edge: Vec<(u32, EdgeData)> = vec![];
@@ -600,9 +612,6 @@ impl TrackWorld {
             if let Some(k) = self.laid_edge(&mut by_edge, e) {
                 by_edge[k].1.tracks.set_eases(recs);
             }
-        }
-        for run in &laid.runs {
-            self.carry_run(run, &mut by_edge);
         }
         let single_ends: Vec<(u32, usize)> = laid.runs.iter().flat_map(|run| {
             let (Some(&first), Some(&last)) = (run.first(), run.last()) else { return vec![] };

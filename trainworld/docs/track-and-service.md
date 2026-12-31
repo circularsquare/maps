@@ -410,13 +410,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`link_vote`), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station on a piece made single keeps both platforms on the surviving track (`anchor_followed`, T-5041). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station on its home piece keeps every surviving platform by key (one left with none re-lays onto the surviving tracks).
   **Stored ways and lay-time copying on 2+ tracks** (R55, T-6080, T-6082, T-6108, T-6827, `net/conns.rs` `carried_ways`,
-  `world/reroute.rs` `end_ops`): every track on a piece of 2 or more stores its laid way once in
+  `world/reroute.rs` `lay_joins`): every track on a piece of 2 or more stores its laid way once in
   `TrackRec::way` (`0` = the count's default) and is either set by the player (`TrackRec::set`: placing arrow, the
   switch, or Reverse; way `0` resets to default and clears `set`) or automatic. A direction copied from a track
   the player set counts as set by the player. A single track holds
   no `set` flag; its stored `way != 0` is its mark, and automatic singles still work their direction
   out after edits (`ways.rs`). On a new quad or a reset to automatic, use A B A B unless **Quad track default direction AABB** is checked in Settings under Game. Stored zero still means A A B B, so changing the setting leaves existing tracks alone. When a 2+ stroke is laid,
-  `bundle_widen` pairs outer tracks by place alone, and `end_ops` copies stored ways onto unset slots from the drawn-from
+  `bundle_widen` pairs outer tracks by place alone. Once all joins are made, including those to loose ends of added
+  tracks, `lay_joins` copies stored ways onto unset slots from the drawn-from
   end (else drawn-to end) all-or-nothing when every slot at that end meets a unique partner across (bare end, widening,
   or branch; R68, T-6188; a single gives its way only when stored one-way), clearing partners so
   `Tracks::repair` re-pairs by the bracket rule. After laying, only a player track edit changes a 2+ track's laid way
