@@ -15,7 +15,7 @@ from shapely.geometry import LineString
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from realcorridors import Union, join_stops, line_items, map_chains, print_moved_ends, station_places  # noqa: E402
-from reallevels import edge_line  # noqa: E402
+from reallevels import assign, edge_line  # noqa: E402
 from realshared import track_model  # noqa: E402
 from test_real_tram import _fake_graph  # noqa: E402
 
@@ -30,6 +30,62 @@ def ring(radius):
 def metro_runs(graph, hops):
     cmap, _ = map_chains(graph, {"lines": [{"kind": "metro"}]}, [hops])
     return line_items(hops, cmap, graph)
+
+
+class TurnbackRoomTests(unittest.TestCase):
+    """docs/architecture.md "Real networks"."""
+
+    def test_ramp_clear_of_turnback_where_it_fits(self):
+        for length in (2000, 680):
+            with self.subTest(length=length):
+                graph = _fake_graph([
+                    ([[0, 0], [60, 0]], 0, 1, 1, 0),
+                    ([[60, 0], [length + 500, 0]], 1, 2, 1, (-2 & 15) << 4),
+                ])
+                model = {"nodes": [{"xy": [x, 0], "station": {"platform": 120}} for x in (0, length, length + 500)],
+                         "edges": [{"a": 0, "b": 1}, {"a": 1, "b": 2}]}
+                stats = assign(model, graph)
+                self.assertEqual([n["level"] for n in model["nodes"]], [0, -2, -2])
+                edge = model["edges"][0]
+                self.assertEqual([r[2] for r in edge["levels"]], [0, -2])
+                clearance = edge["levels"][0][1] - 200 - 120
+                if length == 2000:
+                    self.assertGreaterEqual(clearance, 90)
+                    self.assertEqual(edge["flat"], [200, 70])
+                    self.assertEqual(stats["line ends with turnback room"], 2)
+                else:
+                    self.assertEqual(clearance, 30)
+                    self.assertEqual(edge["flat"], [130, 70])
+                    self.assertEqual(stats["line ends falling back"], 1)
+
+    def crossed_tunnel(self, start, end, crossing):
+        graph = _fake_graph([
+            ([[0, 0], [start, 0]], 0, 1, 1, 0),
+            ([[start, 0], [end, 0]], 1, 2, 1, 4),
+            ([[end, 0], [1000, 0]], 2, 3, 1, 0),
+            ([[crossing, -500], [crossing, 500]], 4, 5, 1, 0),
+        ])
+        model = {"nodes": [{"xy": [0, 0], "station": {"platform": 120}}, {"xy": [1000, 0]},
+                           {"xy": [crossing, -500]}, {"xy": [crossing, 500]}],
+                 "edges": [{"a": 0, "b": 1}, {"a": 2, "b": 3}]}
+        stats = assign(model, graph)
+        return model["edges"][0], stats
+
+    def test_turnback_keeps_crossed_tunnel(self):
+        edge, stats = self.crossed_tunnel(60, 480, 360)
+        self.assertEqual([r[2] for r in edge["levels"]], [0, -1, 0])
+        self.assertEqual(edge["flat"], [130, 0])
+        self.assertEqual(stats["of those, flat after"], 0)
+        self.assertEqual(stats["line ends falling back"], 1)
+        self.assertEqual(stats["line ends with turnback room"], 0)
+
+    def test_turnback_keeps_room_when_neither_layout_fits_crossed_tunnel(self):
+        edge, stats = self.crossed_tunnel(450, 550, 500)
+        self.assertEqual(edge["levels"], [[0, 1000, 0]])
+        self.assertEqual(edge["flat"], [200, 0])
+        self.assertEqual(stats["of those, flat after"], 1)
+        self.assertEqual(stats["line ends falling back"], 0)
+        self.assertEqual(stats["line ends with turnback room"], 1)
 
 
 class TrackFamilyTests(unittest.TestCase):

@@ -1265,8 +1265,9 @@ each running line must still have the train type in the table. Existing games ke
   because nearby mapped track often belongs to another line. Other track lies on its
   real level [`pipeline/reallevels.py`]: OSM's `layer` order, else -1 in a tunnel and +1 on a
   bridge, clamped to -3..3, with bridges and cuts under 400 m dropped where no other line crosses, and
-  ramps of 200 m a level placed clear of platforms; where a real line climbs faster than that, a
-  station moves to a neighbour's level (Brooklyn's F and G stand at +2 at 7 Av and 15 St, really
+  ramps of 200 m a level clear of platforms. Dead ends get 70 m more level track for a turnback
+  crossover if the ramps fit without losing a crossed stretch. On steeper climbs a station moves
+  to a neighbour's level (Brooklyn's F and G stand at +2 at 7 Av and 15 St, really
   underground). Imported track is grade-separated from other imported track whatever the levels
   (`EdgeData.sep`, bit 4 of the TWT7 bundle flags): the crossings the levels miss make no
   flat crossing, hold or price, while track the player draws crosses it by the usual rule. Every

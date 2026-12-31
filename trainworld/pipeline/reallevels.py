@@ -7,7 +7,8 @@ OSM's `layer` where set (the graph's flags carry it, `realgraph.layer_of`), else
 (layer is an order at a crossing, not a depth: clamping keeps the order except below -3 and above 3).
 A node takes the commonest level of the samples within NODE_R m of it on its edges (0 where none).
 Along an edge, the stretch past each end's lead and platform (half of it, all at a terminus, and 10 m)
-is at that end's node level. Then, repeated until nothing changes:
+is at that end's node level. A dead-end station gets another 70 m for a turnback crossover if the
+ramps fit without losing a stretch crossed by other track. Then, repeated until nothing changes:
 
 - a stretch shorter than SHORT_M between two stretches of one other level takes theirs (a road bridge,
   a culvert, a short cut), unless another edge crosses it there;
@@ -42,6 +43,7 @@ RAMP_M = 200.0
 # kept between a flat end and its ramp: realsave lays ramps by the alignment's chainage, a little
 # shorter than the line's round curves
 SLACK_M = 20.0
+TURN_ROOM_M = 70.0
 DENSE = 5.0
 # a station's platform level is the surest: its samples count this many times a junction's
 STATION_VOTE = 10
@@ -189,11 +191,13 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
         at_node[e["a"]].append((ei, e["b"]))
         at_node[e["b"]].append((ei, e["a"]))
 
-    def flat_at(ei, end):
+    termini = {i for i, n in enumerate(nodes) if deg[i] <= 1 and n.get("station")}
+
+    def flat_at(ei, end, turn=0.0):
         e = edges[ei]
         ni = e["a"] if end == 0 else e["b"]
         node = nodes[ni]
-        f = reach(ni)
+        f = reach(ni) + (turn if ni in termini else 0.0)
         for ej, other in at_node[ni]:
             if ej != ei:
                 f = max(f, reach(other) - samp[ej][3])
@@ -224,7 +228,7 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
                 cross_at[j].append(sj)
                 pairs.append((i, si, j, sj))
 
-    def profile(ei):
+    def profile(ei, turn):
         s, _, _, L = samp[ei]
         e = edges[ei]
         lv = raw[ei].copy()
@@ -240,21 +244,23 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
             hi = known[np.clip(pos, 0, known.size - 1)]
             pick = np.where(np.abs(idx - lo) <= np.abs(hi - idx), lo, hi)
             lv = np.where(lv == -99, raw[ei][pick], lv)
-        fa, fb = flat_at(ei, 0), flat_at(ei, 1)
+        fa, fb = flat_at(ei, 0, turn), flat_at(ei, 1, turn)
         lv = lv.astype(np.int16)
         lv[s <= fa] = level[e["a"]]
         lv[s >= L - fb] = level[e["b"]]
         return s, lv, L, fa, fb
 
-    def settle(ei):
-        """The edge's stretches after the short and ramp rules; None if its two nodes cannot be
-        joined at all (too short for their change)."""
-        s, lv, L, fa, fb = profile(ei)
+    def settle(ei, turn):
+        """The edge's stretches, or None if the ramps or requested turnback room cannot fit."""
+        s, lv, L, fa, fb = profile(ei, turn)
         da = abs(level[edges[ei]["a"]] - level[edges[ei]["b"]])
         if da and L < fa + fb + 2 * SLACK_M + RAMP_M * da:
             return None
         R = runs_of(lv)
-        xs = sorted(cross_at.get(ei, []))
+        xs = cross_at.get(ei, ())
+        def crossed(r):
+            return any(s[r[0]] <= x <= s[min(r[1], len(s) - 1)] for x in xs)
+
         def span(r):
             return s[min(r[1], len(s) - 1)] - s[r[0]] if r[1] < len(s) else L - s[r[0]]
         changed = True
@@ -263,11 +269,9 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
             # short structures between two stretches of one level
             for k in range(1, len(R) - 1):
                 a, r, b = R[k - 1], R[k], R[k + 1]
-                if a[2] == b[2] != r[2] and span(r) < SHORT_M:
-                    s0, s1 = s[r[0]], s[min(r[1], len(s) - 1)]
-                    if not any(s0 <= x <= s1 for x in xs):
-                        r[2] = a[2]
-                        changed = True
+                if a[2] == b[2] != r[2] and span(r) < SHORT_M and not crossed(r):
+                    r[2] = a[2]
+                    changed = True
             R = merge(R)
             # ramps: each change needs RAMP_M a level, half each side of it
             for k in range(1, len(R) - 1):
@@ -303,9 +307,7 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
                     if len(R) == 2 and span(R[1]) < need_b:
                         return None
                     continue
-                if len(R) == 2:
-                    return None
-                R[1][2] = R[0][2]
+                end = 0
             else:
                 i = int(np.searchsorted(s, L - need_b, side="right")) - 1
                 k = len(R) - 2
@@ -314,11 +316,15 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
                     if len(R) == 2 and span(R[0]) < need_a:
                         return None
                     continue
-                if len(R) == 2:
-                    return None
-                R[-2][2] = R[-1][2]
+                end = -1
+            if len(R) == 2:
+                return None
+            R[k][2] = R[end][2]
             R = merge(R)
         return [[round(float(s[r[0]]), 1), round(float(s[r[1]] if r[1] < len(s) else L), 1), r[2]] for r in R]
+
+    def crossed_levels(runs, xs):
+        return {(x, lv) for start, end, lv in runs for x in xs if start <= x <= end}
 
     # an edge too short to ramp between its nodes: the less sure node (sureness: its samples, a
     # station's counting STATION_VOTE times) moves towards the other only as far as the edge needs
@@ -335,11 +341,23 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
             parent[x] = parent[parent[x]]
             x = parent[x]
         return x
-    out = [None] * len(edges)
+    ends = [int(e["a"] in termini) + int(e["b"] in termini) for e in edges]
     rounds = 0
     while True:
-        out = [settle(ei) for ei in range(len(edges))]
-        bad = [ei for ei, r in enumerate(out) if r is None]
+        out = []
+        bad = []
+        for ei, count in enumerate(ends):
+            turn = TURN_ROOM_M if count else 0.0
+            runs = settle(ei, turn)
+            xs = cross_at.get(ei, ())
+            if turn and (runs is None or xs):
+                plain = settle(ei, 0.0)
+                # Only give up the room for a crossed stretch the ordinary ramps can keep.
+                if runs is None or (plain and crossed_levels(plain[1:-1], xs) - crossed_levels(runs, xs)):
+                    runs, turn = plain, 0.0
+            if runs is None:
+                bad.append(ei)
+            out.append((runs, turn))
         if not bad:
             break
         rounds += 1
@@ -367,13 +385,19 @@ def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
     moved = sum(1 for i in range(len(nodes)) if level[i] != first[i])
     for i, n in enumerate(nodes):
         n["level"] = int(level[i])
+    granted = 0
     for ei, e in enumerate(edges):
-        e["levels"] = out[ei]
-        e["flat"] = [round(flat_at(ei, 0), 1), round(flat_at(ei, 1), 1)]
+        runs, turn = out[ei]
+        if turn:
+            granted += ends[ei]
+        e["levels"] = runs
+        e["flat"] = [round(flat_at(ei, end, turn), 1) for end in (0, 1)]
 
     def tag_at(ei, x):
         return int(raw[ei][min(int(round(x / STEP)), len(raw[ei]) - 1)])
     stats = measure(model, lines, pairs, tag_at)
+    stats["line ends with turnback room"] = granted
+    stats["line ends falling back"] = sum(ends) - granted
     if os.environ.get("REALLEVELS_DEBUG"):
         dump = []
         for i, si, j, sj in pairs:
