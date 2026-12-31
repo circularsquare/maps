@@ -242,6 +242,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view
   - Context: Hers, 12-31: zoomed far out, the distance curves stay empty and it says 'Calculating trips'. 'we could maybe preload placeholder world histograms that are shown by default. doesnt have to be perfect, just to suggest.' Picture: artifacts/trainworld/scratch/helppanels/demand-now.png.
   - Goal: The Demand window always shows distance curves, the world's until a city's own are ready
+- T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs
+  - Context: Hers, 12-31, Demand window: 'click a country to pin it and then mouse over individual arcs to see individual pair counts and border factors in toolltip.' Picture: artifacts/trainworld/scratch/helppanels/country-arcs-now.png. Same file as T-8560 (CountryArcs.tsx beside DemandSheet.tsx).
+  - Goal: A player can read the trips and border multiplier of any one pair of countries
 - T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter (taking, 2026-12-31, agent t8554)
   - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.
   - Goal: Five steps read as one gradient up to 50%, the last clearly the highest and not near black, with room for darker steps later
