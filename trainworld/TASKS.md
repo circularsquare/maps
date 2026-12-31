@@ -56,6 +56,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
+- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu
+  - Context: On Windows the first opening shows nothing for 16 s, in Chrome too: the graphics driver prepares 49 drawing programs one after another (trains 10.8 s, track 2.8 s). The browser keeps the result until an update changes them, as 0.6 does. notes/T-8512-BC.md.
+  - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -105,9 +108,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: 11-25: no approval to wait for; her itch account exists (shonei); a first paid page may wait a few days for itch's Search and Browse review.
 - T-3853 [P3] {L:steam} {waits:no rush (her 12-29): released once, with offline cities included, never first an online one} Offline version with chosen cities
   - Context: Your TODO.md, 11-20: "when we build standalone, allow offline version, choose which cities you wanna have downloaded i guess (say how much storage each one will take up)". Also from the suggestions: "make downloadable (doesnt have to be offline, but just not on web, i guess)", which T-3729's standalone build covers. Design for you first.
-- T-8512 [P3] {L:steam} Standalone trials before 0.6 ships
-  - Context: Hers, 12-30 23:05. notes/T-3853-plan.md section on work for now: A the live build with the internet blocked, B an Electron window around it, C real street map sizes and Singapore cut, D place sizes tool, E credits file. B and C wait for her yes to the downloads.
-  - Goal: We know how big a city's download is and whether Electron holds the big save
 - T-8532 [P3] {L:steam} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound can go any time.
   - Goal: Nothing in a paid download has a licence that forbids it
