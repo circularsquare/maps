@@ -461,6 +461,16 @@ def osm_interval_tph(tags, kind, default=None):
     return tph
 
 
+def osm_line_name(tags, ends):
+    """A route's name: the `ref`, else the `name`, of the first of `tags` that has one (the route master's, then its
+    member relations' in order; a lone relation's own), else its two `ends` in a fixed order, so that both directions
+    and a rebuild agree. "" when nothing says."""
+    for t in tags:
+        if said := t.get("ref") or t.get("name"):
+            return said
+    return " - ".join(sorted(set(ends) - {""}))
+
+
 def load_osm(src, inside):
     """Stations and trips from OSM route relations (`fetch-osm`'s file). Each relation is one
     direction of a route (its route_master, else itself); its stops are its stop members in order
@@ -566,17 +576,27 @@ def load_osm(src, inside):
     longest = {}  # (route, direction) of a route with stated trains -> the run of `made` with most stops
     kinds = src.get("kinds", {})
     unmatched = set(kinds)
-    n_rel = Counter(f"m{masters[r['id']]['id']}" if r["id"] in masters else f"r{r['id']}" for r, _, _ in raw)
+    routed = []  # (route, relation, kind, station keys inside the area)
+    longest_ends = {}  # route -> (both ends named, stops, end station names) of the pattern that names it
     for r, kind, pts in raw:
-        t = r["tags"]
         m = masters.get(r["id"])
         route = f"m{m['id']}" if m else f"r{r['id']}"
-        names[route] = (m or r).get("tags", {}).get("ref") or (m or r).get("tags", {}).get("name") or route
         ks = []
         for mk, *_ in pts:
             k = key_of[mk]
             if k in keep and (not ks or ks[-1] != k):
                 ks.append(k)
+        routed.append((route, r, kind, ks))
+        called = [stations[k][0] for k in ks if stations[k][0]]
+        both = bool(ks) and all(stations[k][0] for k in (ks[0], ks[-1]))
+        longest_ends[route] = max(longest_ends.get(route, (False, 0, [])), (both, len(ks), sorted(called[:1] + called[-1:])))
+    n_rel = Counter(route for route, *_ in routed)
+    for route, r, kind, ks in routed:
+        t = r["tags"]
+        m = masters.get(r["id"])
+        said = [(m or r).get("tags", {})] + [el["relation", x["ref"]].get("tags", {}) for x in (m["members"] if m else ())
+                                             if ("relation", x["ref"]) in el]
+        names[route] = osm_line_name(said, longest_ends[route][-1])
         if len(ks) < 2:
             continue
         ov = override(r)

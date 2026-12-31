@@ -136,6 +136,7 @@ class Ship(unittest.TestCase):
         self.rows.update({f"{city}.save": [line()], f"{city}_real.save": [line(tph=tph)]})
         (self.packs / f"{city}.save").touch()
         (self.out / f"{city}_real.save").touch()
+        (self.out / f"{city}_real.json").write_text(json.dumps({"lines": [{"name": "1", "route": "1"}]}))
         (self.out / f"auto_{city}.json").write_text(json.dumps({"city": city, "pass": True, "detours": []}))
 
     def ship(self, *args):
@@ -167,7 +168,7 @@ class Ship(unittest.TestCase):
         model = {"nodes": [{"xy": [x, 0]} for x in (0, 1000)], "edges": [{"a": 0, "b": 1}], "lines": [{"stops": [0, 1], "path": [0]}]}
         track = {"stations": [{"name": n} for n in "AB"], "demand": {"line_n": [2], "stops": [0, 1]},
                  "lines": [{"index": 0, "name": "1", "hop_m": [[1000], [1000]]}]}
-        files = {"": {"lines": [{"tph": [10, 5, 1]}]}, "_track": track,
+        files = {"": {"lines": [{"name": "1", "route": "1", "tph": [10, 5, 1]}]}, "_track": track,
                  "_corridors": {"model": model, "pieces": [{"ends": [0, 1], "off_graph": False}], "lines": [{"path": [[0, 1, 0]], "stops": [0, 1]}]}}
 
         def write():

@@ -1254,6 +1254,8 @@ each running line must still have the train type in the table. Existing games ke
   more than 40 m farther than the nearest drawing does (if none does, the one with the fewest metres over), and a closed one is turned to start at a ring line's first stop (`realnet.nearest_drawing`).
   A train or metro runs to the station where its track ends (an express only to one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
   or goes (`name_unnamed`), so no station is blank [T-8193].
+  A line read from OSM takes its route master's ref, else its name, else its member relations', else its
+  two end stations (`realnet.osm_line_name`); `ship` refuses a line with no name or an OSM id for one.
   A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue
   is dropped as a mapper's default only in Japan, and lines still without a colour share one palette
   colour a name.

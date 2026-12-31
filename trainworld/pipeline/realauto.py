@@ -459,6 +459,9 @@ def built_save(city):
     return os.path.join(OUT, f"{city}_real.save")
 
 
+OSM_ID = re.compile(r"[mr](-\d+|\d{5,})")  # a line can be called m1 or r4; negative ids are realextract's own masters
+
+
 def unready(city):
     """Why the city's build in OUT may not ship at all, or None. `build` never made the hand-made seven a report, so
     theirs is read off the build's own files."""
@@ -470,20 +473,24 @@ def unready(city):
             r = json.load(f)
         if not r.get("pass"):
             return "did not pass"
-        if not os.path.exists(built_save(city)):
-            return f"no {built_save(city)}"
+        ends = (".save", ".json")
     else:
-        for end in (".save", ".json", "_track.json", "_corridors.json"):
-            p = os.path.join(OUT, f"{city}_real{end}")
-            if not os.path.exists(p):
-                return f"no {p}"
-        with open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8") as f:
-            lines = len(json.load(f)["lines"])
+        ends = (".save", ".json", "_track.json", "_corridors.json")
+    for end in ends:
+        p = os.path.join(OUT, f"{city}_real{end}")
+        if not os.path.exists(p):
+            return f"no {p}"
+    with open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8") as f:
+        lines = json.load(f)["lines"]
+    for l in lines:
+        if not l["name"] or OSM_ID.fullmatch(l["name"]):
+            return f"line {l['route']} has no name a player can read"
+    if not entry(city):
         with open(os.path.join(OUT, f"{city}_real_track.json"), encoding="utf-8") as f:
             track = json.load(f)
-        stopped = lines - len(track["lines"])
+        stopped = len(lines) - len(track["lines"])
         if stopped:
-            return f"{stopped} of {lines} lines do not run"
+            return f"{stopped} of {len(lines)} lines do not run"
         r = {"city": city, "detours": detours(city, track)}
     print_detours(r)
     return "a detour over 2 km" if refuses_detour(r) else None

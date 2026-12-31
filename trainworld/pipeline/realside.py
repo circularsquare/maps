@@ -52,17 +52,20 @@ def line_side(polys):
 def running_side(osm):
     """Network majority, [left, right] line counts by stored kind, in network priority order, and each route's kind, name
     and own (left, right) samples."""
-    from realnet import OSM_KIND
+    from realnet import OSM_KIND, osm_line_name
     rel = {e["id"]: e for e in osm["elements"] if e["type"] == "relation"}
     kind, name = {}, {}
     for i, e in rel.items():
+        said = [e["tags"]]
         if e["tags"].get("type") == "route_master":
             key = f"m{i}"
-            kind[key] = next((rel[m["ref"]]["tags"].get("route") for m in e["members"] if m["ref"] in rel), None)
+            said += [rel[m["ref"]]["tags"] for m in e["members"] if m["ref"] in rel]
+            kind[key] = said[1].get("route") if said[1:] else None
         else:
             key = f"r{i}"
             kind[key] = e["tags"].get("route")
-        name[key] = e["tags"].get("ref") or e["tags"].get("name") or key
+        ends = next(((t["from"], t["to"]) for t in said if t.get("from") and t.get("to")), ())
+        name[key] = osm_line_name(said, ends) or "unnamed"
     votes = {k: [0, 0] for group in SIDE_KINDS for k in group}
     routes = {}
     for key, shapes in osm["shapes"].items():
