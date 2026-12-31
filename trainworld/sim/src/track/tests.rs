@@ -1335,7 +1335,7 @@ fn with_line_data(op: Op, f: &dyn Fn(&mut LineData)) -> Op {
 }
 
 /// Line `id`'s data along `stops`, at the game's starting rate.
-pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[u32; 3]>) -> LineData {
+pub(crate) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[u32; 3]>) -> LineData {
     let path = if stops.len() < 2 {
         vec![]
     } else {

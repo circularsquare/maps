@@ -131,6 +131,11 @@ pub struct EditFrom {
 }
 
 impl EditFrom {
+    /// A line with no round trip yet: it has turned back nowhere, so both its ends are new.
+    pub fn new_line() -> Self {
+        EditFrom { turned: Some(vec![]), ..EditFrom::default() }
+    }
+
     /// Whether the edit made the line turn back at `end`, a run's last stop, whose platform the game may choose.
     pub(in crate::track) fn gave_end(&self, end: &RunStop) -> bool {
         !end.is_pinned() && end.lit == 0 && self.turned.as_ref().is_some_and(|was| !was.contains(&end.serves))

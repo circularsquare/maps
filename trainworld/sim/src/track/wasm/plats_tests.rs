@@ -238,6 +238,43 @@ fn t6901_any_marks_the_platforms_it_uses() {
     a_double_s_dead_end_shows_both_platforms();
     a_click_asks_only_lines_near_its_crossovers();
     a_new_end_leaves_the_other_ends_list();
+    a_line_laid_before_its_track_joins_has_new_ends();
+}
+
+/// Its stops clicked first, the gap in its track closed after, at Terminals without crossovers and with another line's.
+fn a_line_laid_before_its_track_joins_has_new_ends() {
+    for crossovers in [false, true] {
+        let mut a = api();
+        a.set_cash(1e9);
+        for (from, to) in [(0.0, 3000.0), (6000.0, 9000.0)] {
+            assert_eq!(a.add_route(&ends(free(from, 0.0), free(to, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        }
+        let stations = [1000.0, 8000.0].map(|x| {
+            let e = scenes::piece_near(&a, x, 0.0);
+            assert_eq!(a.add_station(3, e, x, 0.0, 160, format!("S{x}")), 0, "{}", a.issues());
+            a.last_stations()[0]
+        });
+        assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        let close = |a: &mut TrackApi| {
+            let [w, e] = [3000.0, 6000.0].map(|x| at_node(a, node_near(a, x, 0.0)));
+            assert_eq!(a.add_route(&ends(w, e), &[], 2, false), 0, "{}", a.issues());
+        };
+        if crossovers {
+            close(&mut a);
+            let first = line(&mut a, &stations);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            assert_eq!(a.delete_edge(scenes::piece_near(&a, 4500.0, 0.0)), 0, "{}", a.issues());
+            assert_eq!(a.remove_line(first), 0, "{}", a.issues());
+        }
+        let l = line(&mut a, &stations);
+        assert!(a.line_broken(l), "premise: no way yet");
+        close(&mut a);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert!(runs(&a, l), "{}", a.issues());
+        let places: Vec<_> = a.w.svc.lines[l as usize].ends.iter().map(|e| e.places()).collect();
+        assert_eq!(places, [2, 2], "crossovers there already: {crossovers}");
+    }
 }
 
 /// A line out to a Terminal of four platforms on `quad_stations`, its end there on the platform the router picked.

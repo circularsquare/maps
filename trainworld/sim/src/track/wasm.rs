@@ -552,7 +552,7 @@ pub use stroke::ghost_tangent;
 pub use edits::EDGE_PI_N;
 pub(crate) use edits::EditMode;
 #[cfg(any(test, not(target_arch = "wasm32")))]
-pub use mend::cycle_line;
+pub use mend::{cycle_line, cycle_new_line};
 #[cfg(test)]
 use world_data::pack_mask_in;
 mod beside;

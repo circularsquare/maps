@@ -1400,8 +1400,7 @@ impl TrackApi {
 
     /// Sketch station edit `ops` and re-lay blueprint crossovers for any joining rail/tram line over `touched` pieces
     /// that stops joining or rests on an unbuilt station with no other round trip better than last choice, also
-    /// dropping any `old_xos` made pointless by the edit. So for the broken lines `cut_off` that it
-    /// connects, where they have no route without one.
+    /// dropping any `old_xos` made pointless by the edit. The broken lines `cut_off` that it connects are laid as new ones.
     /// Planned lines move onto the new crossover; constructed lines keep their current route until Construct.
     /// Unsketches before returning so the caller can commit or fall back.
     pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32], old_xos: &[u32], cut_off: &[u32]) -> Laid {
@@ -1423,6 +1422,7 @@ impl TrackApi {
         if cands.is_empty() && old_xos.is_empty() && cut_off.is_empty() {
             return laid;
         }
+        let cut_off: Vec<_> = cut_off.iter().map(|&l| (l, self.w.net.edit_from(l))).collect();
         if let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) {
             laid.sketched.push(inv);
             let broken: Vec<(u32, Relay)> = cands
@@ -1433,11 +1433,10 @@ impl TrackApi {
             if !broken.is_empty() {
                 self.relay_broken(broken, &mut laid);
             }
-            for &l in cut_off {
+            for (l, from) in cut_off {
                 let mark = laid.mark();
-                if !self.line_cycle_closes(l) {
-                    self.relay_broken([(l, Relay::default())], &mut laid);
-                }
+                (laid.from, laid.trip_limit) = (from, None);
+                self.relay_broken([(l, Relay::default())], &mut laid);
                 // `relay_broken` ends by clearing crossovers its lines no longer use, and a line still broken keeps its own.
                 if !self.runs_join(l) {
                     self.unlay_to(&mut laid, mark);

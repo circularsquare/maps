@@ -2472,9 +2472,15 @@ fn t7339_lengthened_terminal_builds_its_leg_again_beside_a_drawn_one() {
     let turns_on_two = |a: &TrackApi| a.w.svc.lines[l as usize].ends.iter().any(|e| e.places() == 2);
     t7337_assert_runs_on_built_track(&mut a, l);
     assert!(turns_on_two(&a), "both legs in use");
+    // (another line on the platform it has at the end without a Terminal, so that the other one there is freer)
+    let beside = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(beside, &[term, far], 1, 1, 1, 4, 0x00ff00, "B".into()), 0, "{}", a.issues());
+    let its_ends = |a: &TrackApi| [0, 1].map(|r| *a.w.net.line_runs(l)[r].last().unwrap()).map(|e| if e.lit > 0 { e.lit } else { 1 << e.place.unwrap() });
+    let had = its_ends(&a);
     let drawn = draw_xo(&mut a, 600.0, -2.0, 660.0, 2.0);
     assert_eq!(a.set_station_props(term, 200, "Term".into()), 0, "{}", a.issues());
     assert!(!a.w.net.edge_ok(lost), "the leg at 390 made room");
+    assert_eq!(its_ends(&a), had, "a running line keeps its platforms");
     t7337_assert_runs_on_built_track(&mut a, l);
     assert!(a.w.net.edge_ok(drawn) && !a.w.net.edge_built[drawn as usize], "the drawn leg stays blueprint");
     assert!(turns_on_two(&a), "the leg laid again is built");

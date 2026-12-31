@@ -632,7 +632,7 @@ fn main() {
     let (mut laid, mut refused) = (0usize, 0usize);
     for &(li, id) in &line_ids {
         let Some(d) = w.net.line_data(id) else { continue };
-        let (op, left) = trainworld_sim::track::wasm::cycle_line(&mut w, id, d);
+        let (op, left) = trainworld_sim::track::wasm::cycle_new_line(&mut w, id, d);
         let whys = match w.apply(op) {
             Ok(_) => Vec::from_iter(left),
             Err(issues) => issues,

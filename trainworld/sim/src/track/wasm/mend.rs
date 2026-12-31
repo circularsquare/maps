@@ -402,12 +402,25 @@ impl TrackApi {
     }
 }
 
-/// Test fixtures, the synthetic network (`bench::synth`), and `realsave`: line `id` as `d`, with the crossovers its
+/// Test fixtures and the synthetic network (`bench::synth`): line `id` as `d`, with the crossovers its
 /// cycle needs laid as the game's line-add lays them (built like their hosts) and its runs written as that cycle: one
 /// op, so one undo. A crossover that makes a fault gives way to the next place for it; also given, why the line was left
 /// without a way back.
 #[cfg(any(test, not(target_arch = "wasm32")))]
-pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> (Op, Option<Issue>) {
+pub fn cycle_line(w: &mut TrackWorld, id: u32, d: LineData) -> (Op, Option<Issue>) {
+    let from = w.net.edit_from(id);
+    cycle_line_from(w, id, d, from)
+}
+
+/// `cycle_line` for a line of `realsave`, which stores them all before it lays the first: each is laid as new, also where
+/// crossovers laid for another gave it a way round.
+#[cfg(any(test, not(target_arch = "wasm32")))]
+pub fn cycle_new_line(w: &mut TrackWorld, id: u32, d: LineData) -> (Op, Option<Issue>) {
+    cycle_line_from(w, id, d, crate::track::net::EditFrom::new_line())
+}
+
+#[cfg(any(test, not(target_arch = "wasm32")))]
+fn cycle_line_from(w: &mut TrackWorld, id: u32, mut d: LineData, from: crate::track::net::EditFrom) -> (Op, Option<Issue>) {
     if !d.exact && !d.stops.is_empty() && (d.circuit.runs()[0].is_empty() || d.circuit.runs()[0].len() != d.stops.len() || d.circuit.runs()[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
         use crate::track::runs::PathHint;
         let hint = if d.path.is_empty() { PathHint::Search(crate::track::net::View::Planned.with_pick(d.pick)) } else { PathHint::Run0(&d.path, None) };
@@ -421,7 +434,10 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> (Op, Option<I
     let line = Op::Line { id, data: Some(d) };
     let (mut ops, mut why) = (vec![line.clone()], None);
     if let Ok(inv) = api.w.sketch(line, false) {
-        let mut laid = Laid { checked: true, ..Laid::default() };
+        let mut laid = Laid { checked: true, from, ..Laid::default() };
+        if !api.w.net.line_path(id).is_empty() {
+            api.pick_free_platforms(id, Some(true), &mut laid);
+        }
         let res = api.lay_line(id, true, MidRun::Never, true, false, crate::track::net::View::Planned, &mut laid, None);
         if !api.runs_join(id) {
             why = laid.fault.take().or(Some(match res {

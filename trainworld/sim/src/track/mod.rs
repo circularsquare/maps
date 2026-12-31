@@ -223,7 +223,7 @@ mod moves_tests;
 #[cfg(test)]
 mod gap_pass_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod transition_tests;
 #[cfg(test)]

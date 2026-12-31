@@ -2014,7 +2014,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s (gap: a line at the station only on its way back isn't
   counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end with a list of platforms (`RunStop::lit`, `LRS1` flag 32), which takes any of them from either side (R24); an automatic end keeps to its list too, unless that leaves no route. A loop's closing hop arrives on the platform it
   leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). **Free platforms for a new end**
-  (`pick_free_platforms`, T-7911): an edit that makes a line turn back at a station where it didn't gives that end, unless the
+  (`pick_free_platforms`, T-7911): an edit that makes a line turn back at a station where it didn't (both ends, when it gives a line without a way its first one) gives that end, unless the
   player picked its platform, two platforms side by side at a terminal, else one. Best first: fewest other lines stopping, turning or passing there (`place_users`),
   fewest ways in or out missing, two of one island, nearest the quickest route's. The first that existing track reaches with at most 60 s more
   round trip is taken, three routes searched at most, else the best that has the quickest route's platform. The best two at a terminal that trains
