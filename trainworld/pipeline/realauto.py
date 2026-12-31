@@ -3,14 +3,16 @@
     python pipeline/realauto.py extract [id ...]          # the extract cut to each city -> $REALNET_OUT/osm_<id>.json
     python pipeline/realauto.py build [id ...] [--jobs N] # extract, net, geom, corridors, realsave, gamesave; a report per city
     python pipeline/realauto.py report [id ...]           # the reports' table again
-    python pipeline/realauto.py ship [id ...] [--force]   # realnet.py ship for the cities that passed and lose no route or station the shipped save serves, and the app's list
+    python pipeline/realauto.py ship [id ...] [--accept <id>="reason"] [--exe <realsave>] # the builds in $REALNET_OUT that passed and lose nothing big against the shipped saves (`realcompare`) -> data/packs/real, and the app's list; --accept, repeatable, takes a city past its losses
+    python pipeline/realauto.py compare [id ...] [--exe <realsave>] # the same comparison, shipping nothing; with no --exe it needs REALSAVE_EXE
+    python pipeline/realauto.py compare <old.save> <new.save> [--exe <realsave>]
     python pipeline/realauto.py drop <id>                 # (a build step) the lines in auto_<id>_drop.json out of the network JSON
     python pipeline/realauto.py keep <id> <save> [label]  # the city's keep list from a save's lines (label: where the save is from)
 
 The networks are in `realauto.json` (a city pack id or a country with a start pack); with no ids a
 command takes them all. Any registry city with a pack can be built: `build <id>` takes ids not in the
-list too, and `ship`
-ships only listed ones with "ship": true, so a city goes on the new game sheet by an entry there.
+list too. `ship` and `compare` take the hand-made seven and the listed ones with "ship": true, so a city goes on the
+new game sheet by an entry there.
 The side the trains keep to is measured from the two directions' own tracks (`realside.running_side`); a city whose tracks
 give no majority fails the build until its entry says `left` (which always wins; an entry needs no `ship`).
 realnet.py makes each of these cities a `CITIES` entry with one `osm` source, so its own commands (net,
@@ -46,7 +48,7 @@ from itertools import accumulate
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I omits the script folder
 from realconfig import HERE, LIST, MAPS, OUT, ROOT, entry, farther_path, line_key, listed
 from realextract import cmd_extract
-from reallabels import latin, unplatformed
+from reallabels import latin
 from realside import side
 
 KEEP_DIR = os.path.join(HERE, "realauto_keep")
@@ -453,61 +455,124 @@ def shipped_dir():
     return os.environ.get("REALNET_PACKS_REAL") or os.path.join(ROOT, "data", "packs", "real")
 
 
-def save_service(path):
-    """(routes, served stations) of a save: route = a line name, station = a stop name some line stops at, without
-    a platform ending (saves built before `place_names` have them)."""
-    from readsave import read
-    d = read(path)
-    routes, stations = set(), set()
-    for l in d["lines"]:
-        name = l["name"]
-        if l["stops"]:
-            a, b = (d["nodes"][l["stops"][i]].get("name", "").split(" / ")[0] for i in (0, -1))
-            ends = a if a == b else f"{a} - {b}"
-            for suffix in (f" {ends} express", f" {ends}"):
-                if name.endswith(suffix):
-                    name = name[:-len(suffix)]
-                    break
-        routes.add(name)
-        for s in l["stops"]:
-            n = unplatformed(d["nodes"][s].get("name", ""))
-            if n:
-                stations.add(n)
-    return routes, stations
+def built_save(city):
+    return os.path.join(OUT, f"{city}_real.save")
 
 
-def lost_service(city):
-    """(routes, stations) the city's new save no longer serves against the save in the shipped folder;
-    both empty when nothing went or the city has no shipped save yet."""
+def unready(city):
+    """Why the city's build in OUT may not ship at all, or None. `build` never made the hand-made seven a report, so
+    theirs is read off the build's own files."""
+    if entry(city):
+        p = os.path.join(OUT, f"auto_{city}.json")
+        if not os.path.exists(p):
+            return "did not pass"
+        with open(p, encoding="utf-8") as f:
+            r = json.load(f)
+        if not r.get("pass"):
+            return "did not pass"
+        if not os.path.exists(built_save(city)):
+            return f"no {built_save(city)}"
+    else:
+        for end in (".save", ".json", "_track.json", "_corridors.json"):
+            p = os.path.join(OUT, f"{city}_real{end}")
+            if not os.path.exists(p):
+                return f"no {p}"
+        with open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8") as f:
+            lines = len(json.load(f)["lines"])
+        with open(os.path.join(OUT, f"{city}_real_track.json"), encoding="utf-8") as f:
+            track = json.load(f)
+        stopped = lines - len(track["lines"])
+        if stopped:
+            return f"{stopped} of {lines} lines do not run"
+        r = {"city": city, "detours": detours(city, track)}
+    print_detours(r)
+    return "a detour over 2 km" if refuses_detour(r) else None
+
+
+def compared(ids, exe):
+    """{city: its build in OUT against its shipped save (`realcompare.compare`)}, for the cities that have one."""
+    import realcompare
+    out = {}
+    for k, city in enumerate(ids, 1):
+        old = os.path.join(shipped_dir(), f"{city}.save")
+        if not os.path.exists(old):
+            print(f"{k} of {len(ids)} {city}: no shipped save to compare with", flush=True)
+            continue
+        out[city] = realcompare.compare_saves(exe, old, built_save(city))
+        print(f"{k} of {len(ids)} {city} compared", flush=True)
+    return out
+
+
+def ship_args(a):
+    """(what is named, {city: why its loss is accepted}, the realsave program or None) of `ship`'s and `compare`'s
+    arguments."""
+    named, accepted, exe = [], {}, os.environ.get("REALSAVE_EXE")
+    rest = iter(a)
+    for x in rest:
+        if x == "--accept":
+            city, _, why = next(rest, "").partition("=")
+            if not why.strip():
+                sys.exit(f'--accept needs a city and a reason: --accept {city or "<id>"}="why"')
+            accepted[city] = why.strip()
+        elif x == "--exe":
+            exe = next(rest, None)
+        elif x.startswith("--"):
+            sys.exit(f"{x} is not an option of ship or compare")
+        else:
+            named.append(x)
+    return named, accepted, exe and os.path.abspath(exe)
+
+
+def shipped_ids(named):
+    """The real networks named, else all of them."""
     import realnet
-    old = os.path.join(shipped_dir(), f"{city}.save")
-    if not os.path.exists(old):
-        return [], []
-    ro, so = save_service(old)
-    rn, sn = save_service(realnet.out_or_work(f"{city}_real.save"))
-    return sorted(ro - rn), sorted(so - sn)
+    unknown = [i for i in named if i not in realnet.SHIPPED]
+    if unknown:
+        sys.exit(f"not a shipped real network: {', '.join(unknown)}")
+    return named or realnet.SHIPPED
 
 
-def cmd_ship(ids, force=False):
-    ok = {c["id"] for c in listed() if c.get("ship")}
+def cmd_ship(a):
+    import realcompare
+    import realnet
+    named, accepted, exe = ship_args(a)
+    ids = shipped_ids(named)
+    stray = [i for i in accepted if i not in ids]
+    if stray:
+        sys.exit(f"--accept names cities this run does not ship: {', '.join(stray)}")
     go = []
     for i in ids:
-        p = os.path.join(OUT, f"auto_{i}.json")
-        r = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
-        if i not in ok or not r.get("pass"):
-            print(f"{i}: not shipped ({'not listed to ship' if i not in ok else 'did not pass'})")
-            continue
-        print_detours(r)
-        routes, stations = lost_service(i)
-        if (routes or stations) and not force:
-            print(f"{i}: not shipped, the new save loses {len(routes)} routes and {len(stations)} stations the shipped one serves (--force ships it anyway)")
-            print(f"   routes: {routes}")
-            print(f"   stations: {stations}")
-            continue
-        go.append(i)
+        why = unready(i)
+        if why:
+            print(f"{i}: not shipped ({why})")
+        else:
+            go.append(i)
     if go:
-        subprocess.run(py(os.path.join(HERE, "realnet.py"), "ship", *go), env={**os.environ, "REALNET_OUT": OUT}, check=True)
+        if not exe:
+            import simbin
+            exe = simbin.exe(ROOT, "realsave", features="demand,track-api")
+        results = compared(go, exe)
+        realcompare.table(results, accepted)
+        realnet.copy_shipped([i for i in go if i in accepted or not results.get(i, {}).get("stop")])
     write_app_list()
+
+
+def cmd_compare(a):
+    import realcompare
+    named, accepted, exe = ship_args(a)
+    if accepted:
+        sys.exit("compare ships nothing, so it takes no --accept")
+    if not exe:
+        sys.exit("compare builds no program: name a built realsave with --exe <path> or REALSAVE_EXE")
+    if named and all(x.endswith(".save") for x in named):
+        if len(named) != 2:
+            sys.exit("compare takes two saves: the old one, then the new one")
+        old, new = named
+        results = {os.path.basename(new).removesuffix(".save").removesuffix("_real"): realcompare.compare_saves(exe, old, new)}
+    else:
+        built = [i for i in shipped_ids(named) if named or os.path.exists(built_save(i))]
+        results = compared(built, exe)
+    realcompare.table(results, {})
 
 
 def write_app_list():
@@ -529,6 +594,7 @@ def write_app_list():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # station names outside English; a redirected log is cp1252 on Windows
     a = sys.argv[1:]
     cmd = a[0] if a else "report"
     jobs = 2
@@ -536,9 +602,6 @@ if __name__ == "__main__":
         i = a.index("--jobs")
         jobs = int(a[i + 1])
         del a[i:i + 2]
-    force = "--force" in a
-    if force:
-        a.remove("--force")
     ids = a[1:] or [c["id"] for c in listed()]
     if cmd == "extract":
         cmd_extract(ids)
@@ -551,6 +614,8 @@ if __name__ == "__main__":
     elif cmd == "keep":
         cmd_keep(a[1], a[2], a[3] if len(a) > 3 else None)
     elif cmd == "ship":
-        cmd_ship(ids, force)
+        cmd_ship(a[1:])
+    elif cmd == "compare":
+        cmd_compare(a[1:])
     else:
         sys.exit(__doc__)

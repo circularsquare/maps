@@ -122,14 +122,6 @@ class Places(unittest.TestCase):
                 Path(root, "x_real_track.json").write_text(json.dumps(track))
                 self.assertEqual(realauto.report("x", {})["pass"], passes)
 
-    def test_route_codes_from_the_lines_own_ends(self):
-        data = {"nodes": [{"name": n} for n in ("Cannon Street / Bank", "Dartford", "Detkovo", "Povarovo")],
-                "lines": [{"name": "Southeastern Cannon Street - Dartford", "stops": [0, 1]},
-                          {"name": "Southeastern Cannon Street - Dartford express", "stops": [0, 1]},
-                          {"name": "Detkovo - Povarovo", "stops": [2, 3]}]}
-        with mock.patch("readsave.read", return_value=data):
-            self.assertEqual(realauto.save_service("x")[0], {"Southeastern", "Detkovo - Povarovo"})
-
     def test_route_labels(self):
         self.assertEqual(reallabels.pick_ref({"ref": "K;B", "name": "Karasuma Line"}), "")
         self.assertEqual(reallabels.pick_ref({"ref": "T;M"}), "T")

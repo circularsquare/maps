@@ -609,6 +609,7 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 - `realroute.py`, `realcorridors.py`, `realshared.py`, `reallevels.py`, `realcolour.py`, `realtracks.py`: corridor routing, shared tracks, levels and colours
 - `realconfig.py`, `reallabels.py`, `realstops.py`, `realside.py`, `realextract.py`: settings, names, stop order, running side and OSM extraction
 - `realauto.py`, `realauto.json`, `realauto_keep/`: automatic city and country networks, rates and ship list
+- `realcompare.py`: a rebuilt real network against the shipped one, before it ships
 - `realgraph.py`, `real_extra.py`: real-network snap graphs and freight/abandoned archives
 - `calib.py` runs calibration against the city targets in `calib_*.py`.
 - `district_jobs.py` and `district_jobs.csv` distribute jobs by district in Hong Kong and Singapore.

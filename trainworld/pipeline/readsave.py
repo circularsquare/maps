@@ -178,12 +178,17 @@ def _path(r, spans):
     return path, parts
 
 
-def read(path):
-    raw = gzip.decompress(open(path, "rb").read())
+def unwrap(path):
+    """A game file's header and its network bytes."""
+    with open(path, "rb") as f:
+        raw = gzip.decompress(f.read())
     assert raw[:4] == b"TWG1"
     n = struct.unpack("<I", raw[4:8])[0]
-    header = json.loads(raw[8:8 + n])
-    t = raw[8 + n:]
+    return json.loads(raw[8:8 + n]), raw[8 + n:]
+
+
+def read(path):
+    header, t = unwrap(path)
     magic = t[:4].decode()
     v4 = magic in ("TWT4", "TWT5", "TWT6", "TWT7")
     r = R(t, 20)

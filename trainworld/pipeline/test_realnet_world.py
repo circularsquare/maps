@@ -95,13 +95,35 @@ class WorldStampTests(unittest.TestCase):
                     mock.patch.object(realnet, "WORK", str(out)), \
                     mock.patch.object(realnet, "world_stamp", return_value=expected), \
                     mock.patch.object(realnet, "line_ends", return_value=[]), \
-                    mock.patch("real_names.write") as write_names, \
-                    mock.patch.object(sys, "argv", ["realnet.py", "ship", "seo"]):
-                realnet.cmd_ship()
+                    mock.patch("real_names.write", side_effect=lambda city, save, path: Path(path).write_text("{}")) as write_names:
+                realnet.copy_shipped(["seo"])
             write_names.assert_called_once()
             shipped_header, shipped_track = _read_header(root / "data" / "packs" / "real" / "seo.save")
             self.assertEqual((shipped_header["city"], shipped_header["region"], shipped_track),
                              (expected["city"], expected["region"], b"TWT7payload"))
+
+    def test_a_failed_copy_leaves_the_shipped_city_whole(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, real = Path(tmp, "out"), Path(tmp, "data", "packs", "real")
+            out.mkdir()
+            real.mkdir(parents=True)
+            for city, ends in (("seo", []), ("tor", ["old row"])):
+                raw = realnet._game_bytes({"lineEnds": ends}, b"new", 3)
+                (out / f"{city}_real.save").write_bytes(gzip.compress(raw))
+                (real / f"{city}.save").write_bytes(b"old save")
+                (real / f"{city}.names.json").write_bytes(b"old names")
+            with mock.patch.object(realnet, "ROOT", tmp), mock.patch.object(realnet, "OUT", str(out)), \
+                    mock.patch.object(realnet, "world_stamp", return_value={}), \
+                    mock.patch.object(realnet, "line_ends", return_value=[]), \
+                    mock.patch("real_names.write", side_effect=OSError) as write_names:
+                with self.assertRaises(AssertionError):
+                    realnet.copy_shipped(["seo", "tor"])
+                write_names.assert_not_called()
+                with self.assertRaises(OSError):
+                    realnet.copy_shipped(["seo"])
+            for city in ("seo", "tor"):
+                self.assertEqual((real / f"{city}.save").read_bytes(), b"old save")
+                self.assertEqual((real / f"{city}.names.json").read_bytes(), b"old names")
 
 
 if __name__ == "__main__":

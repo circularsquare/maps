@@ -32,6 +32,8 @@
 //!
 //! `--join <save> <save> ... [--each]` instead checks that saves joined into one game keep every line (`join`). The saves
 //! are unpacked first (`gzip -dc`).
+//!
+//! `--rates <track bytes> <save level>` prints the lines of a save as `pipeline/realcompare.py` compares them (`rates`).
 
 use serde_json::{json, Value};
 use trainworld_sim::track::geom::{self, Lv, Pi};
@@ -43,6 +45,7 @@ use trainworld_sim::track::params::*;
 use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::save;
 use trainworld_sim::track::trace;
+use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 use trainworld_sim::track::world::TrackWorld;
 
 /// The fit's tolerance: well under the 6 m between lines set side by side (`realnet.py spread`),
@@ -191,6 +194,11 @@ fn main() {
     if let Some(from) = get("--resave") {
         let i = args.iter().position(|a| a == "--resave").unwrap();
         return resave(&from, &args[i + 2], args[i + 3].parse().expect("the save level of the file"), args.iter().any(|a| a == "--finish"));
+    }
+    if let [option, from, level] = &args[..] {
+        if option == "--rates" {
+            return rates(from, level.parse().expect("the save level of the file"));
+        }
     }
     if args.first().is_some_and(|a| a == "--join") {
         let (flags, files): (Vec<_>, Vec<_>) = args[1..].iter().partition(|a| a.starts_with("--"));
@@ -882,7 +890,35 @@ fn main() {
     eprintln!("-> {out_dir}/{city}_real.twt2, {out_dir}/{city}_real_track.json");
 }
 
-fn report_capacity(api: &trainworld_sim::track::wasm::TrackApi) -> Value {
+/// Network bytes loaded as a game loads them, at the save level they were written at.
+fn load_track(bytes: &[u8], level: u32, what: &str) -> TrackApi {
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_load_level(level);
+    assert!(a.load(bytes), "{what} does not load at level {level}");
+    a
+}
+
+/// Prints per live line its name, stops, trains and round trip at high demand, and each hop's metres on its two runs
+/// (the second from the last stop back) and straight. Writes nothing.
+fn rates(from: &str, level: u32) {
+    let a = load_track(&std::fs::read(from).expect("track bytes"), level, from);
+    let (w, n) = (a.world(), &a.world().net);
+    let info = a.lines_info();
+    let lines: Vec<Value> = info.chunks_exact(LINE_INFO_STRIDE).map(|row| {
+        let id = row[0] as u32;
+        let stops = n.line_stops(id);
+        let at = |s: u32| (n.node_x[s as usize], n.node_y[s as usize]);
+        json!({
+            "name": a.line_name(id), "stops": stops.iter().map(|&s| n.station_name(s)).collect::<Vec<_>>(),
+            "running": row[3] == 1.0, "tph": row[5], "trip_min": row[10] / 60.0, "trains": row[13],
+            "hop_m": w.svc.lines[id as usize].runs.each_ref().map(|run| run.stop_s.windows(2).map(|s| s[1] - s[0]).collect::<Vec<_>>()),
+            "straight_m": stops.windows(2).map(|s| dist_m(at(s[0]), at(s[1]))).collect::<Vec<_>>(),
+        })
+    }).collect();
+    println!("{}", json!(lines));
+}
+
+fn report_capacity(api: &TrackApi) -> Value {
     let rows = real_finish::capacity_rows(api);
     for (level, markers) in rows.iter().enumerate() {
         eprintln!("level {level}: {} capacity rows", markers.len());
@@ -898,19 +934,13 @@ fn report_capacity(api: &trainworld_sim::track::wasm::TrackApi) -> Value {
 /// which of the save's blocks the files had.
 fn join(files: &[&String], each: bool) {
     use trainworld_sim::real_join::{every_id_moves, line_changes};
-    use trainworld_sim::track::wasm::{NetworkJoin, TrackApi};
+    use trainworld_sim::track::wasm::NetworkJoin;
     let read = |file: &str| -> (Vec<u8>, u32) {
         let raw = std::fs::read(file).unwrap_or_else(|e| panic!("{file}: {e}"));
         assert!(raw.len() > 8 && raw[0] != 0x1f, "{file}: unpack it first (gzip -dc)");
         let at = 8 + u32::from_le_bytes(raw[4..8].try_into().unwrap()) as usize;
         let header: Value = serde_json::from_slice(&raw[8..at]).unwrap_or_else(|e| panic!("{file}: {e}"));
         (raw[at..].to_vec(), header["level"].as_u64().unwrap_or(0) as u32)
-    };
-    let load = |bytes: &[u8], level: u32, what: &str| {
-        let mut a = TrackApi::new(0.0, 0.0, true);
-        a.set_load_level(level);
-        assert!(a.load(bytes), "{what} does not load at level {level}");
-        a
     };
     let mut failed = 0;
     if each {
@@ -932,11 +962,11 @@ fn join(files: &[&String], each: bool) {
     }).collect();
     let bytes = join.bytes();
     let t = std::time::Instant::now();
-    let joined = load(&bytes, save::LEVEL,"the joined network");
+    let joined = load_track(&bytes, save::LEVEL, "the joined network");
     println!("joined: {} lines, {} bytes, loads in {:.1} s", joined.world().net.line_count(), bytes.len(), t.elapsed().as_secs_f64());
     for (file, first) in files.iter().zip(firsts) {
         let (bytes, level) = read(file);
-        let alone = load(&bytes, level, file);
+        let alone = load_track(&bytes, level, file);
         let w = alone.world();
         let (mut lines, mut differ) = (0, 0);
         for l in (0..w.net.line_count() as u32).filter(|&l| w.net.line_ok(l)) {
@@ -958,13 +988,9 @@ fn join(files: &[&String], each: bool) {
 /// loads with no conversion, with the same lines, stops and trains, and writes back to the same bytes.
 fn resave(from: &str, to: &str, level: u32, finish: bool) {
     use trainworld_sim::progress;
-    use trainworld_sim::track::wasm::TrackApi;
     let load = |bytes: &[u8], level: u32| {
-        let mut a = TrackApi::new(0.0, 0.0, true);
-        a.set_load_level(level);
         let t = std::time::Instant::now();
-        assert!(a.load(bytes), "{from}: does not load at level {level}");
-        (a, t.elapsed().as_secs_f64())
+        (load_track(bytes, level, from), t.elapsed().as_secs_f64())
     };
     // A save renumbers nodes, so a stop is known by its name and place.
     let lines = |a: &TrackApi| -> Vec<_> {

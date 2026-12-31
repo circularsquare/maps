@@ -11,7 +11,7 @@
     (sim) cargo run --release --features demand --bin realsave -- --city <city> [--out DIR] [--left]
                                                 # --left for lon, tyo, sdj (their metros keep left, T-3297)
     python pipeline/realnet.py gamesave <city>  # the `realsave` output as a game file, <city>_real.save
-    python pipeline/realnet.py ship [city ...]   # the game files a sandbox starts from -> data/packs/real/<id>.save (T-731); the cities named, else all
+    python pipeline/realnet.py ship ...          # `realauto.py ship`, with the same arguments
     python pipeline/realnet.py resave <from> <to> [city ...] # a folder of shipped game files in this tree's format -> another
                                                 # folder (T-3958); `freeze.py build` runs it for a release
 
@@ -1606,30 +1606,34 @@ _register_auto()
 
 
 def cmd_ship():
-    """Copy each shipped city's game file to data/packs/real/<id>.save, beside the packs the build
-    copies, stamped with `world_stamp()` so this build (`isThisWorld`) and older builds both open it."""
+    import realauto
+    realauto.cmd_ship(sys.argv[2:])
+
+
+def copy_shipped(cities):
+    """Copy each city's game file from OUT to data/packs/real/<id>.save, beside the packs the build
+    copies, stamped with `world_stamp()` so this build (`isThisWorld`) and older builds both open it.
+    `realauto.cmd_ship` decides which."""
     import gzip
-    import struct
+    import readsave
     import shared_lock
     import real_names
     stamp = world_stamp()
     out = os.path.join(ROOT, "data", "packs", "real")
     os.makedirs(out, exist_ok=True)
-    # T-1773: only the cities named, so one held back keeps its shipped file
-    for city in sys.argv[2:] or SHIPPED:
-        assert city in SHIPPED, f"{city} is not a shipped real network"
-        raw = gzip.decompress(open(out_or_work(f"{city}_real.save"), "rb").read())
-        n = struct.unpack("<I", raw[4:8])[0]
-        header = json.loads(raw[8:8 + n])
+    built = {city: readsave.unwrap(os.path.join(OUT, f"{city}_real.save")) for city in cities}
+    for city, (header, _) in built.items():
         assert header.pop("lineEnds", []) == line_ends(city), f"{city}'s save was built with other rows of {LINE_ENDS} than it has now: build it again"
+    for city, (header, track) in built.items():
         header.update(stamp)
-        hj = json.dumps(header).encode()
-        p = os.path.join(out, f"{city}.save")
-        # a new file, not a rewrite: data/frozen/ holds hard links to the old one (T-1751)
+        # new files, not rewrites: data/frozen/ holds hard links to the old ones (T-1751); swapped in together, so a
+        # crash while they are made leaves the old city whole
+        files = p, names = [os.path.join(out, city + end) for end in (".save", ".names.json")]
         with open(p + ".new", "wb") as f:
-            f.write(gzip.compress(b"TWG1" + struct.pack("<I", len(hj)) + hj + raw[8 + n:], mtime=0))
-        shared_lock.replace_atomic(p + ".new", p)
-        real_names.write(city, p, out)
+            f.write(gzip.compress(_game_bytes(header, track, header["level"]), mtime=0))
+        real_names.write(city, p + ".new", names + ".new")
+        for path in files:
+            shared_lock.replace_atomic(path + ".new", path)
         print(f"{city}: {os.path.getsize(p):,} bytes -> {p}")
 
 
@@ -1639,10 +1643,10 @@ def cmd_resave():
     the original's as opened), only the header's level updated: <from>/<city>.save -> <to>/<city>.save. A rebuild from
     the sources would also take in whatever changed in them since."""
     import gzip
-    import struct
     import subprocess
     import tempfile
     import time
+    import readsave
     import shared_lock
     import simbin
     import real_names
@@ -1656,12 +1660,11 @@ def cmd_resave():
     for k, city in enumerate(cities, 1):
         assert city in SHIPPED, f"{city} is not a shipped real network"
         start = os.path.join(src, f"{city}.save")
-        raw = gzip.decompress(open(start, "rb").read())
-        n = struct.unpack("<I", raw[4:8])[0]
-        header = json.loads(raw[8:8 + n])
+        header, old = readsave.unwrap(start)
         with tempfile.TemporaryDirectory() as tmp:
             a, b = os.path.join(tmp, "old.twt"), os.path.join(tmp, "new.twt")
-            open(a, "wb").write(raw[8 + n:])
+            with open(a, "wb") as f:
+                f.write(old)
             run = subprocess.run([exe, "--resave", a, b, str(header.get("level", 0))], stdout=subprocess.PIPE,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if run.returncode:

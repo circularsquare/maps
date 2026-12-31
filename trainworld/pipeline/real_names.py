@@ -303,7 +303,7 @@ def build(save, stops, rels, cc):
     return {"stations": station_rows(nodes, stations), "lines": lines}
 
 
-def write(city, save, out):
+def write(city, save, path):
     cc = realnet.REGION[city]
 
     def load(name):
@@ -312,9 +312,8 @@ def write(city, save, out):
 
     network = readsave.read(save)
     data = build(network, load("stops"), load("rels"), cc)
-    path = Path(out, city + ".names.json")
     shared_lock.write_atomic(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
-    print(f"{city}: {len(data['stations'])} stations, {len(data['lines'])} lines -> {path}", flush=True)
+    print(f"{city}: {len(data['stations'])} stations, {len(data['lines'])} lines named", flush=True)
     report_missing(city, network, data, cc)
 
 
@@ -363,4 +362,4 @@ if __name__ == "__main__":
     for city in sys.argv[1:] or realnet.SHIPPED:
         if city not in realnet.SHIPPED:
             sys.exit(f"{city} is not a shipped real network")
-        write(city, folder / (city + ".save"), folder)
+        write(city, folder / (city + ".save"), folder / (city + ".names.json"))

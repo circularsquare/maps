@@ -1264,8 +1264,14 @@ each running line must still have the train type in the table. Existing games ke
   A route whose line the track model cannot run (a terminal
   with more tracks than a node takes) is left out. A line of either kind with no room to turn back at its real last stop
   ends at the station `pipeline/realnet_ends.json` names, and a row that no longer fits its network stops the
-  build (`pipeline/realnet.py ship` copies them from realnet's game
-  files into `data/packs/real/`, `realauto.py ship` writes the app's list, and the build copies that folder). Between stations it follows the
+  build (`pipeline/realauto.py ship`, which `realnet.py ship` also runs, copies them from realnet's game
+  files into `data/packs/real/` and writes the app's list, and the build copies that folder).
+  No rebuilt network replaces a shipped one while it has a big loss that isn't accepted by name
+  (`--accept <id>="reason"`): a route or station gone, over 10% fewer trains an hour at high demand in all, or on
+  one line under 60% of its trains an hour (and under 90% of what its data asks), a round trip over 25% and 5 minutes
+  longer, over a fifth fewer stops, or a hop on unmapped track over 1.5 times both the shipped one and the straight way
+  and over 300 m longer than shipped. Smaller moves and gains are only named, and `realauto.py compare` prints the same
+  without shipping [`pipeline/realcompare.py`]. Between stations it follows the
   real track: each hop routed over the real-network graph (the track tool's router and fit,
   run when the saves are built, never in the game); lines on the same real track share double-track
   pairs, as many as their trains need. Where track leaves a node, the builder takes the first turn of 45° or less
