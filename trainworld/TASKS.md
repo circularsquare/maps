@@ -169,7 +169,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8203 [P2] {L:other-modes} {waits:t8530, t8498, t8399 and t8487 on master (same files); then the branch in tree t8203b is rebased, brief text in the shell history: bring it onto master, do not rewrite} Each line stores its own mode (taking, 2026-12-31, agent t8203b)
+- T-8203 [P2] {L:other-modes} {waits:t8530, t8498, t8399 and t8487 on master (same files); then the branch in tree t8203b is rebased, brief text in the shell history: bring it onto master, do not rewrite} Each line stores its own mode
   - Context: 1b and later: lines store tram; waits for Anita's answer.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
@@ -342,7 +342,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together
+- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together (taking, 2026-12-31, agent t8371)
   - Context: Plan: notes/T-8371-plan.md, checked, two landings. L1: the turn back sign at every last station, always obeyed. L2: arrows beside it, stop and go on. L1 lands after Anita's yes to R93's new words
   - Goal: A click on the turn back sign always turns trains there
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
