@@ -172,6 +172,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
   - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
   - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
+- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run
+  - Context: Anita 12-30: 'okay sure', to $4 becoming $2 a km per train while the $2.50 per car stays. Monorail cost as much to run as a Train with fewer riders per car (New modes planning, 12-30).
+  - Goal: A monorail train costs $2 a km plus $2.50 per car, in the game, the wiki and the docs
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -353,7 +356,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
+- T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often (taking, 2026-12-30, agent t8503)
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
@@ -368,7 +371,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
   - Context: Draw a double, add a track on each side, then draw four tracks on from its end: every track meets one running the other way, and no train gets through. On master too, rare. Plan, checked: notes/T-8490-plan.md. The old aim, the side of a double the player reversed, is dropped: none in 36 saves.
   - Goal: Four tracks drawn on from a widened double run the same ways as the track they start from
-- T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends
+- T-8492 [P2] {L:track-rework} {waits:T-8476 on master (stack125)} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
 - T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev
@@ -380,7 +383,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters
   - Context: Anita 12-30: the last stop sign looks odd beside normal stop buttons in Simple. 'i kinda wanna just see a normal station dot there'. The sign only in Exact, or where a Terminal is built and the line ends there. Closing a loop by right click must work on the normal dot. Changes T-8371's plan.
   - Goal: In Simple without a Terminal, a last stop shows the normal button, and right click closes a loop
-- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
+- T-8498 [P2] {L:track-rework} {waits:t8460 and t8497 on master} A stop added past the last one extends the line
   - Context: Anita 12-30, tram Line 2 in Macau on 8800: she clicked a station on track beyond the last stop, Fulin Rd. It went in before Fulin Rd as stop 9, and the line broke: 'No route near South Taipa Old Village'. Picture: artifacts/trainworld/review/t8498-stop-before-terminus.png.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -421,7 +424,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484)
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
@@ -506,9 +509,6 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
   - Goal: Students in French and German zones are on the right campuses, by official counts.
   - Other: notes/T-315.md
-- T-8505 [P2] {L:jobs-places} A solve gives its routed drives enough time
-  - Context: world_run.py stops market_drives build after DRIVES_S, 3600 s, whatever the size of the run. China's 740 places needed about 2 hours on 2 workers, so its freeze was made with the old table and a second run had to finish it. Europe's 578 come next.
-  - Goal: A run's drives step gets time by how many places it solves, and Europe's finishes in one go.
 
 ## Someday
 Short fields; the full context is in each task's notes file.
