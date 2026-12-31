@@ -212,6 +212,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
+- T-8507 [P2] {L:map-look} Travel time map darkens with time
+  - Context: Anita 12-30, New York on 8800: 'the dark yellow orange/yellow color is quie ugly. maybe we make it lighter and mroe gradually darken. gray should be much darker, and the water should maybe be darkened too so that we keep dark = inaccessible.'
+  - Goal: Colors darken evenly with time, and water and places without an answer are darkest
 - T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened
   - Context: Anita 12-30: trainsfan comes on every new save, and community saves shouldn't notify on opening, 'they should already just have them'. Also the achievement sound 50% quieter. Cause: hours played belong to the browser, not the save, and a community save lacks steps added after it was made.
   - Goal: Opening or starting a game gives no notice for what it already meets; steps earned while playing still do
