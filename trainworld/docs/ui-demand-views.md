@@ -103,7 +103,7 @@ the key says Calculating travel times.
 Start with individual cells regardless of the bubble detail setting. Group
 them only as needed to keep areas about four screen pixels across or larger
 and fit at most 300,000 per picture. Show the fastest time in each area
-without smoothing, at 221/255 opacity. Fill the H3 outline of each cell or, when
+without smoothing, at full opacity. Fill the H3 outline of each cell or, when
 grouped, its parent at the chosen resolution. Where outlines overlap,
 including when two zones share one parent, the nearer weighted center wins.
 
@@ -119,10 +119,14 @@ ownership when the view, resolution, loaded cities or their cell geometry change
 Keep the chosen resolution for the same view and cities, including any coarsening
 needed for a late answer.
 
-The key marks 0 and 30 minutes and 1, 2, 4 and 10 hours. Colors change from
-light yellow to pink in four equal steps over the first hour, then to dark red
-in five logarithmic steps up to ten hours. Longer trips stay dark red.
-The hover still shows the full time in hours and minutes. Grey means unreachable. Water and gaps have no time.
+The key marks 0 and 30 minutes and 1, 2, 4, 8 and 24 hours. The fraction
+along the scale is ln(1 + hours) / ln(25), capped at one. Light yellow
+turns green, then blue at about an hour and violet at about two hours.
+From violet the colors darken evenly through pink and orange to dark red
+at 24 hours. Longer trips stay dark red. The hover still shows the full time in
+hours and minutes. Unreachable land, gaps and pending areas share a darker
+gray. Water is deep teal. Water and gaps have no time. In both themes the
+view dims roads and hides satellite imagery and relief until it closes.
 
 The simulation measures journeys **toward** the pin on the whole connected network
 using midday service (10:00–16:00). For each pair of distinct stations, use the

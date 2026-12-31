@@ -27,7 +27,7 @@ import { busRoadFilter, fastRoadExpr, railRoadFilter } from "./busRoads";
 import { townGeometry } from "./townArea";
 import { demBytes, flattenDem, onRedraw } from "./demFlat";
 import { canvasReadsTrue } from "./canvasRead";
-import { travelOpen } from "./travelState";
+import { travelLand, travelOpen } from "./travelState";
 import { regionalPicture, type Rgb } from "./satTiles";
 import { TILEJSON_PROTOCOL, openMapTiles, routedTileJson } from "./openMapTiles";
 
@@ -154,7 +154,7 @@ const PLACE_PADDING = 28;
 
 /** Positron's layers repainted in one theme's colours. A layer or key the light theme leaves out
  * keeps Positron's own paint there. */
-function paintFor(c: ShadeColours, dark: boolean): Paint {
+function paintFor(c: ShadeColours, dark: boolean, roadOpacity = 1): Paint {
   const { land, basemapMix: warm } = c;
   const air = mixHex(land, warm, dark ? 0.1 : 0.08);
   const p: Paint = {
@@ -177,7 +177,7 @@ function paintFor(c: ShadeColours, dark: boolean): Paint {
     ? { "hillshade-shadow-color": "#000000", "hillshade-accent-color": "#000000", "hillshade-highlight-color": mixHex(land, "#ffffff", 0.12), "hillshade-exaggeration": 0.45 }
     : { "hillshade-shadow-color": "#5e4c33", "hillshade-accent-color": "#5e4c33", "hillshade-highlight-color": "#ffffff", "hillshade-exaggeration": 0.35 };
   p[WATER_OVER_SHADE] = { "fill-color": c.water };
-  for (const [id, weight] of Object.entries(ROADS)) p[id] = { "line-color": c.road, "line-opacity": id === "tunnel_motorway_inner" ? 0.5 : 1, "line-width": ROAD_WEIGHT[weight] };
+  for (const [id, weight] of Object.entries(ROADS)) p[id] = { "line-color": c.road, "line-opacity": id === "tunnel_motorway_inner" ? roadOpacity / 2 : roadOpacity, "line-width": ROAD_WEIGHT[weight] };
   for (const id of ["boundary_2", "boundary_3", "boundary_disputed"]) p[id] = { "line-color": mixHex(land, warm, 0.25) };
   return p;
 }
@@ -185,7 +185,9 @@ function paintFor(c: ShadeColours, dark: boolean): Paint {
 /** Each restyled layer's paint values in either theme: the keys that differ, every plain colour the
  * contrast setting mutes (`mute`, T-1249), and every label opacity it fades (`fade`). */
 type Fade = "mute" | "fade" | null;
-let themed: { id: string; key: string; light: unknown; dark: unknown; how: Fade }[] = [];
+type ThemePaint = { id: string; key: string; light: unknown; dark: unknown; travel: unknown; how: Fade };
+let themed: ThemePaint[] = [];
+const travelGround = "#" + travelLand.toString(16);
 /** Water is never muted (Anita, T-1249). */
 const UNMUTED = new Set(["water", "waterway", "background", WATER_OVER_SHADE]);
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -195,6 +197,10 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const atContrast = (v: unknown, how: Fade, land: string, contrast: number) =>
   how === "fade" ? (typeof v === "number" ? v * contrast : v)
   : how === "mute" && contrast < 1 && typeof v === "string" && HEX.test(v) ? mixHex(v, land, 1 - contrast) : v;
+function themeValue(t: ThemePaint, look: Shade, contrast: number) {
+  const travel = travelOpen.peek();
+  return atContrast(travel ? t.travel ?? t[look] : t[look], t.how, travel ? travelGround : SHADES[look].land, contrast);
+}
 /** Basemap symbol layers (not ours), whose visibility the "map labels" setting controls. */
 let basemapSymbols: string[] = [];
 /** T-2586: each symbol layer's guarded Positron text-field, before the player's language is preferred. */
@@ -391,6 +397,9 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
   themed = [];
   missed = false;
   const light = paintFor(SHADES.light, false), dark = paintFor(SHADES.dark, true);
+  // Transparent gaps and pending cities must read like unreachable land under the raster.
+  const travel = paintFor({ ...SHADES.dark, land: travelGround, basemapMix: travelGround, park: travelGround,
+    water: "#002330", road: "#ffffff" }, true, 0.42);
   // T-1270: the hillshade over the land cover and under the roads, off unless Settings has Terrain on
   const at = style.layers.findIndex((l) => l.id === "waterway");
   const water = style.layers.find((l) => l.id === "water");
@@ -411,6 +420,7 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
     }
     if (layer.id in ROAD_MINZOOM) layer.minzoom = ROAD_MINZOOM[layer.id];
     const L = { ...light[layer.id] }, D = { ...dark[layer.id] };
+    const T = { ...travel[layer.id] };
     if (layer.type === "symbol") {
       basemapSymbols.push(layer.id);
       // T-978: the black dot beside a place name reads as a gameplay dot; the name stays, centred on the place
@@ -427,6 +437,9 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
         layout["text-field"] = localizeTextField(base, basemapLang);
         // T-1692: plain one-colour text, no halo (a halo in the land colour shows as an outline over shade)
         paint["text-halo-width"] = 0;
+        T["text-color"] = "#ffffff";
+        T["text-halo-width"] = 1.3;
+        T["text-halo-color"] = travelGround;
         L["text-color"] = placeNameInk("light");
         D["text-color"] = placeNameInk("dark");
         // T-1692: fewer labels at once, by a wider collision box
@@ -435,14 +448,15 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
       if (layer.id in LABEL_MINZOOM) layer.minzoom = LABEL_MINZOOM[layer.id];
       for (const k of ["text-opacity", "icon-opacity"]) if (paint[k] === undefined) paint[k] = 1;
     }
-    const s = shade.peek(), land = SHADES[s].land, contrast = display.peek().basemapContrast;
-    for (const key of new Set([...Object.keys(L), ...Object.keys(D), ...Object.keys(paint)])) {
+    const s = shade.peek(), contrast = display.peek().basemapContrast;
+    for (const key of new Set([...Object.keys(L), ...Object.keys(D), ...Object.keys(T), ...Object.keys(paint)])) {
       const l = key in L ? L[key] : paint[key], d = key in D ? D[key] : paint[key];
       const how: Fade = layer.type === "symbol" ? (key.endsWith("opacity") ? "fade" : null)
         : !UNMUTED.has(layer.id) && key.endsWith("color") ? "mute" : null;
-      if (l !== d || how) themed.push({ id: layer.id, key, light: l, dark: d, how });
-      const v = s === "dark" ? d : l;
-      if (v !== undefined) paint[key] = atContrast(v, how, land, contrast);
+      const entry = { id: layer.id, key, light: l, dark: d, travel: T[key], how };
+      if (l !== d || how || key in T) themed.push(entry);
+      const v = themeValue(entry, s, contrast);
+      if (v !== undefined) paint[key] = v;
     }
   }
   addSatellite(style);
@@ -587,8 +601,7 @@ export function setBasemapShade(map: maplibregl.Map, s: Shade, contrast: number)
   if (satOn && map.getLayer("background")) map.setPaintProperty("background", "background-color", land);
   for (const t of themed) {
     if (!map.getLayer(t.id)) continue;
-    const v = look === "dark" ? t.dark : t.light;
-    map.setPaintProperty(t.id, t.key as any, atContrast(v, t.how, land, satOn && t.how !== "fade" ? 0 : contrast));
+    map.setPaintProperty(t.id, t.key as any, themeValue(t, look, satOn && t.how !== "fade" ? 0 : contrast));
   }
   if (satOn) paintSatellite(map);
   // T-3913: the town covered in the land as now painted

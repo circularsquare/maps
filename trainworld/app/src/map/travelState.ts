@@ -121,18 +121,21 @@ export function travelParts(replies: (TravelAnswer | null)[], hasPicture: boolea
   return parts;
 }
 
-export const travelMarks = [0, 30, 60, 120, 240, 600];
-const colours = [0xfff6b0, 0xa8e37d, 0x8ac6fa, 0xb893f7, 0xf0609a, 0x93791a, 0x2a6b20, 0x2f4d85, 0x541a78, 0x5c0a12];
-function travelPosition(time: number) {
-  return time <= 60 ? Math.max(0, time) / 15 : 4 + 5 * Math.log10(Math.min(time / 60, 10));
+export const travelMarks = [0, 30, 60, 120, 240, 480, 1440];
+const scaleEnd = Math.log1p(travelMarks[travelMarks.length - 1] / 60);
+export const travelLand = 0x14141c;
+// Equal steps in perceptual lightness from pink to dark red along the logarithmic scale.
+const colours = [0xfff6b0, 0xa8e37d, 0x8ac6fa, 0xb893f7, 0xf0609a, 0xdb4e21, 0xbe3713, 0xa21e16, 0x7e1317, 0x5c0a12];
+function travelFraction(time: number) {
+  return Math.min(1, Math.log1p(Math.max(0, time) / 60) / scaleEnd);
 }
 
-export const travelPercent = (time: number) => travelPosition(time) * 100 / (colours.length - 1) + "%";
+export const travelPercent = (time: number) => travelFraction(time) * 100 + "%";
 export const travelGradient = "linear-gradient(to right, " + colours.map(c => "#" + c.toString(16)).join(",") + ")";
 
 export function travelColour(time: number) {
-  if (!Number.isFinite(time)) return 0x96969e;
-  const pos = travelPosition(time), lo = Math.floor(pos), hi = lo + 1, f = pos - lo;
+  if (!Number.isFinite(time)) return travelLand;
+  const pos = travelFraction(time) * (colours.length - 1), lo = Math.floor(pos), hi = lo + 1, f = pos - lo;
   if (!f) return colours[lo];
   const channel = (shift: number) => Math.round(((colours[lo] >> shift) & 255) * (1 - f) + ((colours[hi] >> shift) & 255) * f);
   return channel(16) << 16 | channel(8) << 8 | channel(0);

@@ -6,16 +6,18 @@ const { gameStamp } = await import("../workers/clockSaves");
 const { demandAskTurn, demandCovered, demandEdit, demandHeld, demandUpdating, networkWorld, sentNetwork, submittedNetwork, networkSent } = await import("../game/demand");
 const { continueWithoutDemand, gameReady, loadFailed, noTrips, tripsOff } = await import("../game/loading");
 const { travelOpen, travelParts, travelPin, travelStatus, travelTarget, travelPinned, travelSpot, travelNote, travelPicture,
-  travelMinutes, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag, travelPercent, travelColour } = await import("./travelState");
+  travelMinutes, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag, travelMarks, travelPercent, travelColour } = await import("./travelState");
 
 function check(ok: boolean, message: string) {
   if (!ok) throw new Error(message);
 }
 
 const percent = (m: number) => parseFloat(travelPercent(m));
-check(percent(0) === 0 && percent(600) === 100 && percent(601) === 100, "Scale ends at ten hours");
-for (let m = 1; m <= 600; m++) check(percent(m) > percent(m - 1), "Each minute advances the marker");
-check(travelColour(60) === 0xf0609a && travelColour(720) === 0x5c0a12, "Pink at one hour, dark red beyond ten");
+check(percent(0) === 0 && percent(1440) === 100 && percent(1441) === 100, "Scale ends at 24 hours");
+for (let m = 1; m <= 1440; m++) check(percent(m) > percent(m - 1), "Each minute advances the marker");
+check(travelMarks.join() === "0,30,60,120,240,480,1440", "Scale labels through 24 hours");
+check(percent(120) > 34 && percent(120) < 35 && percent(240) === 50, "Violet near two hours, four hours halfway");
+check(travelColour(240) === 0xe6575e && travelColour(1441) === 0x5c0a12, "Halfway between pink and orange at four hours, dark red beyond 24");
 
 const service = (base: number) => ({ fare: { base, perKm: 0.1 }, stations: [], lines: [] });
 const game = gameStamp.peek();

@@ -131,7 +131,7 @@ function DistanceBar() {
 function TimeBar() {
   const at = travelMinutes.value;
   return <MapScale gradient={travelGradient} marker={Number.isFinite(at) ? travelPercent(at) : undefined}
-    marks={travelMarks.map(m => ({ at: travelPercent(m), label: tDurationMin(m) }))} />;
+    marks={travelMarks.map(m => ({ at: travelPercent(m), label: m === 0 ? "0" : tDurationMin(m) }))} />;
 }
 
 function Notice() {

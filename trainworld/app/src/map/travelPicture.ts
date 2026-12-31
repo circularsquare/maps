@@ -98,7 +98,7 @@ export function paint({ areas, parts }: Pick<Geometry, "areas" | "parts">, answe
     pixels[4 * j] = rgb >> 16;
     pixels[4 * j + 1] = rgb >> 8 & 255;
     pixels[4 * j + 2] = rgb & 255;
-    pixels[4 * j + 3] = 221;
+    pixels[4 * j + 3] = 255;
   }
   return { pixels, times };
 }

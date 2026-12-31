@@ -720,14 +720,14 @@ map.on("load", () => {
   effect(() => setBasemapLabels(map, display.value.basemapLabels && !choosing.value));
   effect(() => setBasemapLanguage(map, language.value)); // T-2586
   const contrast = computed(() => display.value.basemapContrast);
-  effect(() => { shade.value; setBasemapShade(map, mapShade.value, contrast.value); });
+  effect(() => { shade.value; travelOpen.value; setBasemapShade(map, mapShade.value, contrast.value); });
   // T-678: the sun is read only with the setting on, so off does no clock work
   const shading = computed(() => display.value.dayNightShading);
   effect(() => setDayTint(map, shading.value ? dayTint(shade.value, sunStep.value) : null));
-  effect(() => setSatellite(map, display.value.satellite)); // T-3249
+  // Satellite imagery sits above the travel time raster and its water mask.
+  effect(() => setSatellite(map, !travelOpen.value && display.value.satellite)); // T-3249
   effect(() => {
-    travelOpen.value;
-    setHillshade(map, display.value.hillshade);
+    setHillshade(map, !travelOpen.value && display.value.hillshade);
   });
   effect(() => setBusRoadHint(map, tool.value === "bus", display.value.busOneWay)); // T-2883
   effect(() => (townVersion.value, townChanged(map))); // T-3913
