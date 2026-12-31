@@ -24,11 +24,20 @@ not the route. The sign then shows on the clicked platform by itself. **T-8371 L
 
 **4. An arrow keeps its meaning where trains can do what it says.** Track past the station with a place to turn: trains run past, turn, and stop on the way back. That route is found first, so the second try never comes up. Right as planned, and it is what T-8371 L2 builds on.
 
-**5. The rows**, in place of the two in section 6. Both are new text, so they go to Anita before landing:
-- "When no place for a new stop lets the line run, it goes where trains travel the least extra track and pass its platform in the right direction."
-- "A platform clicked past a line's last stop becomes its new last stop, whichever way its arrow points; with a stop past it, trains stop there in the arrow's direction."
+**5. One row, not two.** The table is over its 120 (GOALS Track 8; 123 now, 118 once T-6334's are out), so this adds one and no more. In place of the two in section 6, kind "rule", new text, to Anita before landing:
+- "With no route, a new stop goes where it adds the least track in its platform's direction; past the last stop, trains turn on its platform."
 
 **6. Tests**, more rows in the new scene: D's arrow to town and then E past it: D is on the way back, once. Both arrows of D and then E: D once each way. E off again: the line runs as before E. Each with its stop order written out, and the hover's answer the same as the click's.
+
+**7. Neon's check (`T-8498-check.md`, fail), answered:**
+- **Step 1's way out goes** ("use the platform on the arriving side"): it would swap the platform the player clicked. If the clicked one can't route turned round either, the stop stays as clicked and the line is stopped, as today.
+- **Three searches is the count for the whole click, the commit included.** On a stopped line `plan_click` doesn't fall from `stop_pick` into `best_or_nearest`, and an order known to have no route goes straight to `commit_unrouted`, as `add_stop_with` does. `unpassed_one_way_places` isn't tried on a stopped line: its places are among the measured ones.
+- **The turned-round stop is asked `cut_off_step` first**, so a station that is cut off still costs no search. The two `(0, 0)` counts in `stop_edit_tests.rs` stay as they are, about line 444 too: no loosening.
+- **Walks:** a pair of stops is walked only if joined, else straight metres; the walk stops when it has reached its stops. A stopped line on the big save goes into `edit-work.mjs`'s report by hand: how many pieces one hover walks.
+- **Not `StopPlaces::cut_off`** for "no search yet": it means something else and trips `Bound::Check`. A flag of its own.
+- **Balloons:** the stem's end is an end and may be turned round. A stopped Exact loop on two laps keeps the places it has today.
+- **Approved:** `click_out_of_reach`, the bypass the other way (`way = 1`), from `["A P B", "B A"]` to `["A B", "B P A"]`: the stop is now on the way its arrow points. Any other changed order is still a stop and a question.
+- The new tests are listed under the new row.
 
 Order as planned: T-8460, T-8497, this, then T-8371 L1.
 
