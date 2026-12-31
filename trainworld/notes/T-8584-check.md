@@ -1,0 +1,36 @@
+1. `set_line_exact(false)` is the right place for this rule. Giving the list back when the arrow comes off would be wrong: while exact stops is on, every stop is pinned and R48 says each click changes one stop (checked by `exact_edit`, [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L599-L608)), and it would also miss adding/removing another stop or waypoint past the Terminal before turning exact off. Inside `set_line_exact`, however, the sketch/`Laid`/`light_end`/`unsketch_laid` round-trip is unnecessary: `free_platforms(l, r, false)` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L950-L990)) reads only paths, `turn_stop`, `place_users(station, l)` (which excludes `l`, [platgoal.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/platgoal.rs#L280-L282)), and track/station geometry—nothing `set_line_exact(false)` changes. A pure `&self` helper `second_platform(&self, l: u32, r: usize, lays: bool) -> Option<u16>` lets `set_line_exact` call `d.circuit.change_stop(r, last, |s| s.light(keys))` directly on `d` before `self.run(Op::Line { id, data: Some(d) })` (while `second_platforms` keeps its `Laid` loop because it runs across multiple lines).
+
+VERDICT: simplest
+
+rule: When you turn exact stops off, any Terminal end where you did not choose a platform gets both turn back signs lit if trains can reach and leave them; exceptions: none.
+
+2. edit time ok
+Only runs on `set_line_exact(id, false)` for one line (at most 2 ends) using `free_platforms(..., false)` (bounded by one station's platforms, no route or crossover search). Using the pure `second_platform(&self, ...)` helper also avoids up to 3 unnecessary `apply_and_derive_trial` + `unsketch` cycles.
+
+3. derived state: none
+Writes only to stored `RunStop::lit`, reusing existing `free_platforms` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L950-L990)).
+
+4. visible: as asked
+controls: none new
+
+5. limits: ok
+No fixed speed/memory stop rule, no removed/loosened penalty or refusal, and no row of [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md) added or rewritten.
+
+6. gaps:
+   - **Pricing / demand traits ([editTraits.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/editTraits.ts#L136)):** `lineExact` is `{ lineStops: true, demand: "neutral" }` (no `buys: "trains"`, and `demand: "neutral"`). Now that `set_line_exact(false)` can light a second Terminal platform, it can double turning capacity (15 → 30 tph), which can change delays/ridership (skipped when `demand: "neutral"` at [clock.worker.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clock.worker.ts#L795) and [editCap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/editCap.ts#L128)) and can buy trains or be refused for cash via `self.run` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L168-L170)) without `buys: "trains"` ([world.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/world.ts#L271-L274)). Fix: change `lineExact` to `LINE_STOPS` (adds `buys: "trains"`, drops `demand: "neutral"`), and add `editTraits.ts` to Production files (with typecheck in verification).
+   - **Track test count ([T-8584-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8584-plan.md#L23)):** `an_arrow_at_a_terminal_is_a_stop_like_any` ([plats_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/plats_tests.rs#L1174)) is a helper called from `#[test] fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it` ([plats_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/plats_tests.rs#L1278-L1285)), which is listed in R67. Both R67 and R93 already have 5 tests ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L134-L136)), so "or a test of its own beside it" would add an unlisted `#[test]`. Fix: drop that alternative and extend `an_arrow_at_a_terminal_is_a_stop_like_any` (or a non-`#[test]` helper called by `t4773_...`).
+   - **WASM build before `edit-work.mjs` ([T-8584-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8584-plan.md#L28)):** `edit-work.mjs` reads the tree's built WASM ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L120)), so name `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm` before `node trainworld/checks/edit-work.mjs <tree> --saves typical`. All commands are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L588).
+   - **Simplify step 1–2 ([T-8584-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8584-plan.md#L16-L18)):** replace the sketch/`Laid`/`light_end`/`unsketch_laid` sequence in `set_line_exact` with a pure `second_platform(&self, l, r, lays) -> Option<u16>` helper mutating `d` directly.
+
+   **Brief's specific code checks:**
+   - *One edit, one undo?* Yes: even with the plan's sketch → `light_end` → `unsketch_laid` → `laid.ops.pop()` → `self.run(op)`, `light_end` reads the already-sketched `line_data` so end 1 includes end 0's list, and `self.run` commits one `Op::Line` ([edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L168-L170)). The pure helper above does the same with no sketching.
+   - *Line with a list?* Unchanged: `set_line_exact` checks `lit == 0`, and a player-chosen single sign has `lit = bit(p) != 0` (kept through `set_line_exact(true)` because `RunStop::hold` at [runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L277-L282) only clears `lit` when `!self.is_pinned()`).
+   - *Line held by timetable?* Neither `set_line_exact` nor `second_platforms` checks `daily_of(l)`. With `lays = false`, `light_end` never moves the stop or alters the route/stop times—it only adds a second turning platform that already has ways in and out, which can reduce turning delay without breaking the timetable ([ops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/ops.rs#L793)).
+   - *Old save's line whose end never had a list?* On pre-`LIT_LEVEL` saves, `light_old_ends` ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L38-L64)) already lit every unpinned normal-mode Terminal end on load; the only old-save Terminal ends with `lit == 0` where `set_line_exact(false)` can run are exact-stops lines whose end was picked to one platform (`relight`, [migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L23-L29)) or turned past the station (`free_platforms` returns `None` there). Turning exact stops off on such an old-save line will now light both platforms, which can reduce turning delay or raise turning-capped trains—right for turning exact stops off on a pre-`LIT_LEVEL` save, where turning exact off unpins every stop back to automatic.
+
+## Goals
+
+No goal id in T-8584's head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L362)).
+goals: none further away
+
+CHECK: PASS WITH FIXES

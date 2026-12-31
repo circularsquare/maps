@@ -359,6 +359,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it
   - Context: The arrow is refused when a station stands farther along the track, 1.3 km of free track or not: a new crossover is only offered where trains arrive at a stop or a track end, never just past a stop they pass. Older than the arrow. notes/T-8371.md.
   - Goal: The arrow lays a crossover within 450 m past the station and trains turn there; no detour warning for a way the player chose.
+- T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off
+  - Context: With exact stops on, the arrow at a terminal clicked on and off, then exact stops off: one sign lit, was two, and the line fits fewer trains. The platform list is lost at the arrow click and nothing gives it back. notes/T-8371.md, plan in its own notes.
+  - Goal: Turning exact stops off lights a terminal's platforms again when none was chosen; a chosen single sign stays.
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
