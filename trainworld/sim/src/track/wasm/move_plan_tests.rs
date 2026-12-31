@@ -442,8 +442,29 @@ fn waiting_platform_gains_neighbour() {
     assert_constructed_box(&a, mid, &frames[&mid]);
 }
 
+/// A built cable with a planned one on from its end, and the shared end moved.
+fn waiting_cable_towers() {
+    let up = |x: f64, y: f64| [0.0, 0.0, x, y, 1.0];
+    let mut a = api();
+    a.set_cash(1e6);
+    a.set_route_kind(TrackKind::Cable as u8);
+    assert_eq!(a.add_route(&[up(0.0, 0.0), up(1800.0, 600.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let end = a.w.net.edge_b[a.edges_info()[0] as usize];
+    let built = a.cable_towers();
+    assert_eq!(a.add_route(&[up(0.0, -500.0), up(1800.0, 100.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let stays = a.cable_towers();
+    assert!(stays.starts_with(&built) && stays.len() > built.len());
+    let from = [1.0, end as f64, 1800.0, 600.0, 1.0];
+    assert_eq!(a.add_route(&[from, up(2600.0, 1200.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.move_node(end, 1800.0, 900.0), 0, "{}", a.issues());
+    assert!(a.has_move_plan(), "the move waits");
+    assert_eq!(a.cable_towers(), stays, "the staying cables keep their own towers, the waiting one has none");
+}
+
 #[test]
 fn t7546_a_branch_follows_its_moved_track() {
+    waiting_cable_towers();
     waiting_line_to_sliding_station();
     waiting_platform_gains_neighbour();
     waiting_branch_drawing();

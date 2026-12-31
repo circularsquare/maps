@@ -289,7 +289,8 @@ impl TrackApi {
         let n = &self.w.net;
         let mut out = vec![];
         let mut near = std::collections::HashMap::new();
-        let cables = (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e));
+        // Cable that waits to move isn't drawn where the network has it.
+        let cables = (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e) && !n.waits_to_move(&n.move_plan, e));
         let cables: Vec<(u32, Vec<Turn>)> = cables.map(|e| (e, turns_of(n.edge_pieces(e)))).collect();
         let joints = turned_joints(n, &cables);
         let cables = cables.into_iter().map(|(e, turns)| {

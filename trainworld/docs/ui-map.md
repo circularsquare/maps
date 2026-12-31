@@ -159,6 +159,7 @@ and follows the blueprint width on planned single and double track.
   Curves the same way round that follow each other form one bend with a tower at its midpoint. A bend that starts at
   a joined end takes the place of that end's tower. Extra towers divide gaps evenly to keep them at most
   300 m apart. A station replaces towers within 15 m of the stop. Towers appear once the piece is placed and hide with the mode.
+  Planned cable that waits to move has no towers until Construct.
   Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables follow them round the tower's bend and shorten as the
   cables draw closer together (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`). They fade as 300 m gets from
   five tower widths down to 2.5, and are blue while planned. No pointer finds a tower.
