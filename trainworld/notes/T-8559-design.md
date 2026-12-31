@@ -13,6 +13,24 @@ part by part. B is better at the differences between bus, tram, train, cable car
 **Tiles: in A, one small picture.** The trip explorer answers for the tile under the click, not the exact point, which explains a walk that
 looks a bit too long or two clicks giving one answer. Not in B, which is about modes.
 
+## Version 3 (12-31): what is built
+
+Pictures `effective-time-3.png`, `-3-dark.png`, `-3-phone.png`; page `c3.html` (`build_c3.py`, `plot3.js`, `modes3.js`). Plan: `T-8559-plan.md`. Changed from version 2:
+- The plot is two plots, each on its own scale: 9 to 170 min and 62 to 2,250 min. The walk leaves the first at about 9 km. The lowest line has double width.
+- Train (140 km/h) joins the first, from 4.2 km, its stop spacing: walks 6 + 6 min, a train every 15 min. The second's 160 km/h train is called Intercity.
+- Maglev's distance fare is 1.25 x (T-8567). It is now the cheapest rail line at every distance drawn, and lowest of all from 108 to 1,050 km.
+
+| km | High speed | Maglev at 1.5 x | Maglev at 1.25 x | Gap now |
+|---|---|---|---|---|
+| 200 | 203 | 204 | 186 | 17 min, 9% |
+| 500 | 407 | 410 | 363 | 43 min, 11% |
+| 1,000 | 747 | 754 | 661 | 86 min, 11% |
+| 2,000 | 1,427 | 1,442 | 1,256 | 171 min, 12% |
+
+The plane passes High speed at 865 km, before and now, and Maglev at 853 km before, 1,050 km now.
+- Street trams run at 60 km/h at most (`streetTram` `vCapKmh`); version 2 had 75. The line moves by 1 min at 25 km.
+- Ride times equal `trackSpecs.ts` `averageKmh` at 1, 5 and 20 km for Train, Metro, Intercity, High speed and Maglev.
+
 ## Version 2: A plus B's plot (12-31, what Anita settled)
 
 "lets maybe do A plus just the plot part of B, plus like a link to the modes panel at the bottom". This section wins over
