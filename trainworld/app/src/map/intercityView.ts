@@ -29,7 +29,7 @@ import { computed, effect, signal, untracked } from "@preact/signals";
 import { gameReady, mapBlank, tripsOff, zoneLoads } from "../game/loading";
 import { travelOpen } from "./travelState";
 import type { Map as MlMap } from "maplibre-gl";
-import { activeCity, cityById, CITIES, type City } from "../game/cities";
+import { activeCity, cityById, CITIES, viewedZone, type City, type CityId } from "../game/cities";
 import { shownRealms, zoneShown } from "../game/realms";
 import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
 import { askMarketTrip, marketKinds, openFarTrip, tripOpenedFrom, workedOut } from "../game/trip";
@@ -180,6 +180,11 @@ export const cityOverview = signal(false);
 /** The map is zoomed out to one bubble per zone (`OVERVIEW_ZOOM`), whatever the demand buttons say;
  * the buttons work there even over dead space (T-801). */
 export const zoomedOut = signal(false);
+/** The deactivated city at the centre of the view while trip bubbles are on and zoomed in, or null. */
+export const inactiveInView = computed<CityId | null>(() => {
+  const id = viewedZone.value;
+  return display.value.commuters && !zoomedOut.value && !cityOverview.value && id && isInactive(id) ? id : null;
+});
 
 /** A zone of the overview (`renderCities`): its trips, and how it is drawn and tagged. */
 interface CityPoint { all: number; rail: number; air: number; walk: number; none: number; city: City; isOwn: boolean; tag: () => string[]; unbuilt: boolean; tier: StartTier | null }

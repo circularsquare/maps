@@ -18,7 +18,7 @@ const { startup, takeGameLoadHold, zoneFailures } = await import("./loading");
 const { nearbyZones, zonesLoadForView } = await import("./zones");
 const { display, selection, shownDay, tool } = await import("./ui");
 const { setInactive } = await import("./inactiveCities");
-const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, focusFrame, focusMissing, inactiveInView } = await import("./cityBubbles");
+const { CityBubbles, LastBubbles, bubblePurposes, cityBubbles, focusFrame, focusMissing } = await import("./cityBubbles");
 const { DemandClientPacks } = await import("../workers/demandClientPacks");
 const { DemandClientPublish } = await import("../workers/demandClientPublish");
 const { ALL_PERIODS } = await import("../workers/demandProtocol");
@@ -784,7 +784,7 @@ for (const city of [VIEW, BESIDE]) {
 }
 // T-8483: inactiveInView follows viewedZone (not activeCity) when trip bubbles are on and zoomed in.
 {
-  const { cityOverview, zoomedOut } = await import("../map/intercityView");
+  const { cityOverview, inactiveInView, zoomedOut } = await import("../map/intercityView");
   focusFrame.value = null;
   zoomedOut.value = false;
   cityOverview.value = false;
