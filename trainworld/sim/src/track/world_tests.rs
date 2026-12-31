@@ -359,6 +359,22 @@ mod circle_tests {
         let back = reload(&w);
         back.assert_weekend_fleet(l, back.svc.ref_day_row(l, WEEKEND), 3);
         assert!(reload(&back).svc_rest.is_none(), "a repaired save settles only once");
+        // in a save from before `END_GAPS_LEVEL`, a weekend headway set by hand that runs slower is mended after its end waits
+        let (mut w, _, express) = weekend_express();
+        for _ in 0..2 {
+            w.apply(Op::AutoTrains { id: express, auto: Some([900; 3]), trains: Some([12; 3]) }).unwrap();
+        }
+        w.apply(Op::Weekend { id: express, weekend: Weekend { counts: Some([12; 3]), headways: [1200; 3], ..Weekend::default() } }).unwrap();
+        w.net.line_weekend[l].counts = Some([1; 3]);
+        w.net.line_tph_rest[l] = w.svc.lines[l].round_trip.map(|t| (3600.0 / t) as f32);
+        let mut old = decode(&encode(&w.net)).unwrap();
+        old.end_k_old = true;
+        let back = TrackWorld::new(old);
+        for lev in back.net.slots() {
+            let run_s = 3600.0 / back.net.line_tph_rest[l][lev] as f64;
+            assert!((run_s - 1200.0).abs() <= 0.005 * 1200.0, "every {run_s} s on weekends in slot {lev}");
+        }
+        assert!(back.stale_weekend_lines().is_empty());
     }
 
     #[test]

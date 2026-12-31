@@ -2372,6 +2372,8 @@
   "schedule.title": "Heading of the schedule section in a line view.",
   "schedule.uses": "Line of a schedule stepper hover: the change needs no purchase. unit: a count with its noun, \"2 cars\".",
   "schedule.vehicles": "A count of a line's vehicles with their noun. vehicle: train, bus or boat; count: 1, 6.",
+  "schedule.was": "Hover and label of the clock button beside a schedule row's headway or train count, which sets back the number the row had before full track lowered it; also the second line of the hover on a red number. value: a headway, \"6 min\", or a count with its noun, \"12 trains\".",
+  "schedule.wasShare": "Hover and label of the same clock button beside the weekend percent, and the percent's own hover while there is no room: weekends ran at pct of the weekday trains before full track lowered them. pct: \"50%\".",
   "schedulePanel.departures": "Option of the schedule panel's right side: a station's departures board, hour rows with the minutes trains leave.",
   "schedulePanel.label": "Screen-reader label of the schedule panel. line: the line's or line group's name, \"Riverside\".",
   "schedulePanel.noDepartures": "Shown on the schedule panel's departures board when no train leaves the chosen station in the next 24 hours.",

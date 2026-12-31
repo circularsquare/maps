@@ -32,11 +32,22 @@ pub(super) struct FirstCome {
     placed_rest: Option<Vec<[f32; SLOTS]>>,
     /// the lines whose stops or route the edit changed, sorted, with what they ran on this kind of day and on the other
     moved: Vec<(u32, [[f32; SLOTS]; 2])>,
+    asked: Asked,
 }
+
+/// The rows the player gave another number in this edit (`TrackWorld::take_asked`): a cut there is the answer to what
+/// they asked, so it is not remembered.
+#[derive(Clone, Copy, Default)]
+pub(super) struct AskedRows {
+    week: [bool; 5],
+    rest: [bool; 5],
+    share: bool,
+}
+pub(super) type Asked = std::collections::BTreeMap<u32, AskedRows>;
 
 impl FirstCome {
     /// `routed`: the lines whose stops or route the edit changed, sorted (`Touch::route_lines`).
-    pub(super) fn new(snap: &RunSnap, routed: &[u32], mut set: Vec<u32>) -> FirstCome {
+    pub(super) fn new(snap: &RunSnap, routed: &[u32], mut set: Vec<u32>, asked: Asked) -> FirstCome {
         set.sort_unstable();
         set.dedup();
         let was = snap.tables.schedule();
@@ -46,13 +57,13 @@ impl FirstCome {
             if ran(l) && routed.binary_search(&(l as u32)).is_err() { rates(l, row) } else { [0.0; SLOTS] }
         }).collect();
         let moved = routed.iter().filter(|&&l| ran(l as usize)).map(|&l| (l, [WEEKDAYS, WEEKEND].map(|row| rates(l as usize, row)))).collect();
-        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set, placed: None, placed_rest: None, moved }
+        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set, placed: None, placed_rest: None, moved, asked }
     }
 
     /// A load's: every line's place is its saved rates, and every line is set to what it runs.
     pub(super) fn saved(net: &Network) -> FirstCome {
         let on = |row: usize| (0..net.line_count()).map(|l| std::array::from_fn(|s| net.line_tph_on(l, row, s))).collect();
-        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set: (0..net.line_count() as u32).collect(), placed: None, placed_rest: None, moved: vec![] }
+        FirstCome { rates: on(WEEKDAYS), rest: on(WEEKEND), set: (0..net.line_count() as u32).collect(), placed: None, placed_rest: None, moved: vec![], asked: Asked::new() }
     }
 
     fn base(&self, l: u32, lev: usize) -> f32 {
@@ -278,7 +289,7 @@ impl TrackWorld {
     pub(super) fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, snap: &RunSnap, edit: &EditAhead) -> bool {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
-        let Begun { lines, changed, has_settle, restored, svc, scope, was_sharing, .. } = b;
+        let Begun { lines, changed, has_settle, restored, svc, scope, was_sharing, asked, .. } = b;
         let (lines, changed) = (&*lines, &*changed);
         self.settle_scope = Some(scope.clone());
         // (an undo or redo puts back rates already settled; a nudge settles only in the timing)
@@ -294,7 +305,7 @@ impl TrackWorld {
             let mut routed: Vec<u32> = t.route_lines.iter().copied().chain(lines.iter().copied().filter(timed)).collect();
             routed.sort_unstable();
             routed.dedup();
-            FirstCome::new(snap, &routed, changed.iter().chain(&t.weekend).copied().collect())
+            FirstCome::new(snap, &routed, changed.iter().chain(&t.weekend).copied().collect(), std::mem::take(asked))
         });
         if *has_settle {
             // T-752: a switch between counts and headways never buys or sells a train
@@ -653,12 +664,88 @@ impl TrackWorld {
             if trains != fleet.trains || auto != fleet.auto {
                 // (a headway line's spare trains are counted again on every load, so dropping them changes nothing saved)
                 self.counts_lowered |= fleet.auto.is_none() || auto != fleet.auto;
+                self.remember_cut(id, &fleet, trains, auto);
                 self.net.set_trains_of(l, Some(trains));
                 self.net.set_auto_of(l, auto);
                 changed.push(id);
             }
         }
         changed
+    }
+
+    /// Line `id` is about to be cut from `had` to `trains` and `auto` (`snap_once`): each row cut keeps the number it had,
+    /// the first one if it was cut before, unless the player set it in this edit.
+    fn remember_cut(&mut self, id: u32, had: &net::DayFleet, trains: [u32; 5], auto: Option<[u32; 5]>) {
+        let l = id as usize;
+        let weekend = self.svc_week.is_some().then(|| self.net.line_weekend[l]);
+        let asked = self.first.as_ref().and_then(|f| f.asked.get(&id)).copied().unwrap_or_default();
+        let mut lost = self.net.line_lost.get(&id).copied().unwrap_or_default();
+        let (was, now) = (net::row_numbers(had.auto, had.trains), net::row_numbers(auto, trains));
+        for &k in ROW_PLACES[self.net.rows(l) - ROWS_MIN] {
+            if was[k] == now[k] { continue; }
+            match weekend {
+                None if lost.week[k] == 0 && !asked.week[k] => lost.week[k] = if had.auto.is_some() { was[k].0 } else { was[k].1 },
+                None => {}
+                Some(w) => {
+                    // (the cut sets every weekend row by hand, `settle_weekend_with`)
+                    if w.counts.is_none() && !asked.share { lost.share = w.share; }
+                    if lost.rest[k] == 0 && lost.head[k] == 0 && !asked.rest[k] { (lost.head[k], lost.rest[k]) = was[k]; }
+                }
+            }
+        }
+        self.net.put_lost(id, lost);
+    }
+
+    /// The rows an edit gave another number, before its settle; each forgets the number it had before a cut, unless that is
+    /// the number set. A line whose rows changed unit (headways or counts, another number of rows) forgets them all, as one
+    /// on exact timetables does.
+    pub(super) fn take_asked(&mut self, t: &net::Touch, snap: &RunSnap) -> Asked {
+        let mut out = Asked::new();
+        let was = snap.tables.schedule();
+        let mut ids: Vec<u32> = t.schedules.iter().chain(&t.weekend).copied().filter(|&id| self.net.line_ok(id) && snap.line_ok(id)).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        for id in ids {
+            let l = id as usize;
+            let now = self.net.schedule();
+            let other_unit = was.rows(l) != now.rows(l) || was.auto_of(l).is_some() != now.auto_of(l).is_some();
+            let mut lost = now.line_lost.get(&id).copied().unwrap_or_default();
+            if other_unit || self.net.daily_of(l).is_some() { lost = Default::default(); }
+            let ([week0, rest0], [week1, rest1]) = (was.numbers_of(l), now.numbers_of(l));
+            let had = lost.numbers(now.auto_of(l).is_some());
+            let (w0, w1) = (was.line_weekend[l], now.line_weekend[l]);
+            let share = other_unit || w0.counts.is_some() != w1.counts.is_some() || w0.share != w1.share;
+            let mut asked = AskedRows { share, ..Default::default() };
+            for k in 0..5 {
+                asked.week[k] = other_unit || week0[k] != week1[k];
+                asked.rest[k] = share || if w1.counts.is_some() { rest0[k] != rest1[k] } else { asked.week[k] };
+                if asked.week[k] && had[0][k] != week1[k] { lost.week[k] = 0; }
+                if w1.counts.is_some() && asked.rest[k] {
+                    lost.share = 0;
+                    if had[1][k] != rest1[k] { (lost.head[k], lost.rest[k]) = (0, 0); }
+                }
+            }
+            if share && w1.counts.is_none() && w1.share != lost.share { lost.forget_weekend(); }
+            self.net.put_lost(id, lost);
+            if share || asked.week.contains(&true) || asked.rest.contains(&true) { out.insert(id, asked); }
+        }
+        out
+    }
+
+    /// After the last settle, which may cut a row again: the rows that run at least the number they had before a cut are back.
+    pub(super) fn forget_reached(&mut self) {
+        for (id, mut lost) in self.net.line_lost.clone() {
+            if !self.net.line_ok(id) { continue; }
+            let l = id as usize;
+            let now = self.net.schedule();
+            let ([week, rest], had) = (now.numbers_of(l), lost.numbers(now.auto_of(l).is_some()));
+            if now.line_weekend[l].counts.is_none() { lost.forget_weekend(); }
+            for k in 0..5 {
+                if net::at_least(week[k], had[0][k]) { lost.week[k] = 0; }
+                if net::at_least(rest[k], had[1][k]) { (lost.head[k], lost.rest[k]) = (0, 0); }
+            }
+            self.net.put_lost(id, lost);
+        }
     }
 
     /// T-3521: a line's whole trains on weekends (`LineData::weekend`) where they differ from its

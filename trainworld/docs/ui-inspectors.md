@@ -315,6 +315,12 @@ The button for more service dims (+ for trains, − for headway). Both the numbe
 name the limit on hover. The button still shakes the box and sounds the refusal knock.
 Weekdays and weekends use their own limits.
 
+A row full track lowered keeps the number it had (`RowFigs.was`; [track-and-service.md](track-and-service.md) 6.2). Once there is
+room for more trains, a clock button beside the box puts it back ("Was 6 min", "Was 12 trains"; `setRowBack`): an
+ordinary schedule edit, which goes as far as the track allows. With no room there is no button, and the red number's
+hover has the old number on a second line. A weekend percent ended by a cut has one button beside the percent ("Was 50% of
+weekdays"), while the percent would give some weekend row with room more trains; with no room the percent's hover says it.
+
 **Typed counts** (Trains)
 
 - A click on the count types it (Enter or leaving applies, Escape cancels, a loop's rounded up to even). The trains

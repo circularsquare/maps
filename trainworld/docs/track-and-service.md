@@ -1778,6 +1778,13 @@ only where there is room for one every 4 hours. A row that ran keeps at least on
 their own rates. A line not on full track keeps what is set, and so does a blueprint until it is constructed. Changing how a line is set (counts or
 headways) buys and sells no train.
 
+**A row the game lowers keeps the number it had** (`Network::line_lost`, saved in `LWT1`), and so does a weekend percent, which
+a cut turns into numbers set by hand. Nothing goes up by itself: the player puts it back with a button
+([ui-inspectors.md](ui-inspectors.md) "Schedule and trains"). A second cut keeps the first number. The row forgets it when the player sets
+another number or it runs the old one again; the whole line does on a switch between headways and counts, another number of rows, or
+exact timetables. Undo and redo bring it back with the row's number, and undoing a deletion with the line. A number a row was only
+asked for and never ran isn't kept, except a new line's: a copy cut on full track keeps the headway it asked for.
+
 A count level held this way counts as settled, so an edit elsewhere leaves it to the bit, except past full on single track only that
 line runs over: only its own rate can do that (a lone train's, which keeps no margin, when a second comes), so it is
 cut to the stretch (T-3526). Nor is a line the edit changed that ran nothing at that level before, or one still under what it

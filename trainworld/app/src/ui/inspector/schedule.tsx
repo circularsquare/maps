@@ -27,7 +27,7 @@ import { rowNow, rowRuns } from "../../game/lineRunning";
 import { headwaysFor, lineKind, makeDefaultHeadway, newHeadway, applyDefaultHeadway } from "../../game/newHeadway";
 import { liveMoney, moneyState, type MoneyState } from "../../game/money";
 import { demandView, lineFiguresIn } from "../../game/demand";
-import { autoTrainsFor, nextHeadway, refusedRaise, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, setHours, setRowAuto, setRowCount, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, typeRowHeadway, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
+import { autoTrainsFor, nextHeadway, refusedRaise, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, rowWas, setHours, setRowAuto, setRowBack, setRowCount, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, typeRowHeadway, typeRowWeekendHeadway, weekendCount, weekendHeadwayAt, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
 import { Icon, Row, Segmented, shakeEl, Stepper, useTyped } from "../widgets";
 import { demandComing } from "../Spinner";
 import { nudgeKey, nudgesSeen, pendingNudge, stepNudge } from "../../game/nudge";
@@ -147,16 +147,17 @@ export function headwayFromTyped(x: number, h: number, sets: number): number | n
   return headwayTyped(x * 60) === headwayTyped(h / sets) ? null : x * sets;
 }
 
-/** One row's cells for one kind of day: a count stepper and the headway it runs, or under headways the
- * count and a headway stepper. `weekend` (T-3521): its edits set the line's weekend counts by hand, and
- * `limits` and `caps` are the weekends' own, with every other line's weekend trains (T-3165, T-4728). */
-function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInput; st: LineStats; lev: number; weekend: boolean; auto: readonly number[] | null; limits: (Limit | null)[]; caps: number[] }) {
+/** A line's schedule on one kind of day. `limits` and `caps` are that kind of day's own, with every other line's trains
+ * on it (T-3165, T-4728). */
+interface DayOf { l: LineInput; st: LineStats; weekend: boolean; auto: readonly number[] | null; limits: (Limit | null)[]; caps: number[] }
+
+/** Row `lev` as its cells show it. */
+function rowShown({ l, st, weekend, auto, limits, caps }: DayOf, lev: number) {
   const v = vehicleOf(st);
   const f = rowsFigs(st);
   const trip = f.trip[lev];
   const loop = loopHalves(st);
   const sets = headwaySets(st);
-  const loopTip = st.loopMeet ? t("schedule.loopMeetTip", { vehicle: v }) : undefined;
   // T-1276: a headway or count still on its way to the worker (an edit takes seconds on a big
   // network) shows the other cell as it will be, not the world's from an edit or two before
   const week = auto
@@ -171,10 +172,33 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
   const tph = weekend ? restRowTphShown(l.id, st, lev, n) : n <= 0 ? 0 : n === f.settled[lev] ? st.rows.tph[lev] : trip > 0 ? (n * 3600) / trip : 0;
   // the headway set, s: null on a line set by count
   const h = !auto ? null : !weekend ? auto[lev] : tph > 0 ? 3600 / tph : 0;
-  const r = weekend ? null : refusedRaise.value;
-  const refused = r && r.id === l.id && r.levs[lev] ? r : null;
   const cap = caps[lev] ?? MAX_TYPED_VEHICLES;
   const lim = rowLimit(n, cap, h, limits[lev] ?? null, v, sets);
+  // more trains fit, as far as is known: not before the limits are read
+  const room = limits !== NO_LIMITS && !lim.full;
+  return { v, f, trip, loop, sets, week, counts, others, n, tph, h, cap, lim, room };
+}
+
+/** Whether `was` (trains, or a headway as negative seconds) is more service than a row's `n` trains or headway `h`. */
+const moreThan = (was: number, n: number, h: number | null) => (was < 0 ? !(h && h <= 0.5 - was) : was > n);
+
+/** The button that puts back what full track took. */
+function WasButton({ tip, onClick }: { tip: string; onClick: () => void }) {
+  return <button type="button" class="btn icon mini sched-was" data-tip={tip} aria-label={tip} onClick={onClick}><Icon.history /></button>;
+}
+
+/** One row's cells for one kind of day: a count stepper and the headway it runs, or under headways the
+ * count and a headway stepper. `weekend` (T-3521): its edits set the line's weekend counts by hand. */
+function ScheduleCells({ lev, ...day }: DayOf & { lev: number }) {
+  const { l, st, weekend } = day;
+  const { v, f, trip, loop, sets, counts, others, n, tph, h, cap, lim, room } = rowShown(day, lev);
+  const loopTip = st.loopMeet ? t("schedule.loopMeetTip", { vehicle: v }) : undefined;
+  const r = weekend ? null : refusedRaise.value;
+  const refused = r && r.id === l.id && r.levs[lev] ? r : null;
+  const had = rowWas(st, lev, weekend);
+  const was = moreThan(had, n, h) ? t("schedule.was", { value: had < 0 ? headwayText(-had / sets) : vehiclesText(v, had) }) : undefined;
+  const back = was && room && <WasButton tip={was} onClick={() => setRowBack(l.id, lev, weekend)} />;
+  const limTip = lim.tip && was ? `${lim.tip}\n${was}` : lim.tip;
   const warning = refused && liveMoney.value.cash < refused.need ? "bad" : undefined;
   const boxWarning = lim.red ? "bad" : warning;
   const shake = refused !== null && performance.now() - refused.at < SHAKE_MS;
@@ -193,10 +217,11 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
     return (
       <>
         <td class={boxWarning}>
+          {back}
           {wrap(<Stepper value={n} label={t(weekend ? "schedule.weekendLabel" : "schedule.stepperLabel", { vehicle: v })} jump
             spent={lim.red ? "up" : undefined}
             onStep={(s) => (s > 0 ? !lim.full && grow(n + s * k) : weekend ? stepRowWeekendCount(l.id, lev, s, cap) : stepRowCount(l.id, lev, s))}
-            type={{ text: String(n), tip: lim.tip, set: (x) => {
+            type={{ text: String(n), tip: limTip, set: (x) => {
               const to = Math.max(0, Math.round(x));
               if (to === n) return;
               if (to < n) { setCount(to); return; }
@@ -223,6 +248,7 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
           : t("schedule.roundTip", { vehicles: vehiclesText(v, n), count: n, trip: duration(trip) })}>{n}</span>
       </td>
       <td class={boxWarning}>
+        {back}
         {wrap(<Stepper wide jump jumpUnit={t("schedule.minUnit")} jumpDiv={sets} label={t(weekend ? "schedule.weekendHeadwayLabel" : "schedule.headwayLabel")} value={headwayText(h / sets)}
           spent={lim.red ? "down" : undefined}
           onStep={(s) => (weekend ? stepRowWeekendHeadway(l.id, lev, s, trip, loop, cap, h, lim.least) : stepRowHeadway(l.id, lev, s, lim.least))}
@@ -231,19 +257,27 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
             const minutes = headwayFromTyped(x, h, sets);
             if (minutes === null) return undefined;
             return weekend ? typeRowWeekendHeadway(l.id, lev, minutes, trip, loop, cap, lim.least) : typeRowHeadway(l.id, lev, minutes, lim.least);
-          }, tip: lim.tip ?? loopTip }} />)}
+          }, tip: limTip ?? loopTip }} />)}
       </td>
     </>
   );
 }
 
 /** The Weekends section's heading row: its name, the line's percent of its weekdays (greyed while its
- * counts are set by hand, since it no longer says what runs), and the button that sets every line's
- * weekends to that percent after a question. */
-function WeekendHead({ l, cols }: { l: LineInput; cols: number }) {
+ * counts are set by hand, since it no longer says what runs), the button that puts back a percent full track
+ * ended, while it would give some row more, and the button that sets every line's weekends to that percent
+ * after a question. */
+function WeekendHead({ cols, ...day }: DayOf & { cols: number }) {
+  const { l, st, auto } = day;
   const wk = rowWeekendShown(l.id);
   const share = wk?.share ?? 100, custom = !!wk?.custom;
   const pct = pctWhole(share / 100);
+  const had = (custom && st.rows.was?.[2 * st.periods]) || 0;
+  const was = had > 0 ? t("schedule.wasShare", { pct: pctWhole(had / 100) }) : undefined;
+  const back = was && st.rows.trains.some((_, lev) => {
+    const { week, trip, n, h, room } = rowShown(day, lev);
+    return room && moreThan(auto ? -weekendHeadwayAt(auto[lev], had, trip) : weekendCount(week[lev], had), n, h);
+  });
   const all = () => {
     ask.value = {
       text: t("schedule.weekendAllAsk", { pct }),
@@ -258,9 +292,9 @@ function WeekendHead({ l, cols }: { l: LineInput; cols: number }) {
         <span class="sched-day-row">
           <span data-tip={t("schedule.weekendsTip")}>{t("schedule.weekends")}</span>
           <Stepper value={<span class={custom ? "muted" : undefined}>{pct}</span>} label={t("schedule.weekendShareLabel")}
-            tipValue={custom ? t("schedule.weekendShareOff") : undefined}
             onStep={(s) => setRowWeekendShare(l.id, share + Math.sign(s) * WEEKEND_SHARE_STEP)}
-            type={{ text: String(share), set: (x) => setRowWeekendShare(l.id, x) }} />
+            type={{ text: String(share), tip: back ? undefined : was ?? (custom ? t("schedule.weekendShareOff") : undefined), set: (x) => setRowWeekendShare(l.id, x) }} />
+          {back && <WasButton tip={was} onClick={() => setRowWeekendShare(l.id, had)} />}
           <button type="button" class="btn text mini" onClick={all}>{t("schedule.weekendAll")}</button>
         </span>
       </th>
@@ -446,7 +480,7 @@ function DaySections({ l, st, now, limits, restLimits, caps, restCaps, crowd, au
     <>
       {[0, 1].map((row) => (
         <>
-          {row === 0 ? <tr class="sched-day"><th colSpan={cols}>{t("schedule.weekdays")}</th></tr> : <WeekendHead l={l} cols={cols} />}
+          {row === 0 ? <tr class="sched-day"><th colSpan={cols}>{t("schedule.weekdays")}</th></tr> : <WeekendHead l={l} st={st} weekend auto={auto} limits={restLimits} caps={restCaps} cols={cols} />}
           {f.rows.map((_, lev) => {
             // T-1783: no dot on a row with no vehicles that day
             const runs = st.status === "running" && rowRuns(l.id, row, lev);

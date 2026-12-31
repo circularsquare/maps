@@ -159,6 +159,7 @@ impl Network {
             line_limit: vec![],
             line_fare_dist: vec![],
             line_weekend: vec![],
+            line_lost: Default::default(),
             line_tph_rest: vec![],
             rest_solved: false,
             settle_kept_rest: vec![],

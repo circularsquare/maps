@@ -1424,6 +1424,9 @@ pub struct Network {
     pub line_fare_dist: Vec<bool>,
     /// T-3521: `LineData::weekend`.
     pub line_weekend: Vec<Weekend>,
+    /// By line id, what full track took off the lines it cut. A deleted line keeps its entry, for the undo: no id is given
+    /// out twice. Saved in `LWT1`.
+    pub(crate) line_lost: LostLines,
     /// T-3521: each line's settled rates on weekends, as `line_tph` on weekdays
     /// (`TrackWorld::settle_counts`): every line's, since a line running its weekday trains then
     /// still shares the track with lines that do not. Read only where `rest_solved` says so.
@@ -1886,7 +1889,7 @@ pub fn match_stops(nodes: &[u32], stops: &[u32], must: &[usize]) -> Option<Vec<u
 use super::{building, bus, ferry, frame, streets, upgrades};
 
 mod service;
-pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
+pub(crate) use service::{at_least, kept_slice, row_numbers, LineAsk, LineSchedule, LineTables, LostLines, LostRows};
 mod store;
 mod append;
 pub(in crate::track) use append::Offsets;

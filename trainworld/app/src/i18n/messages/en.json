@@ -2380,6 +2380,8 @@
   "schedule.title": "Schedule",
   "schedule.uses": "Uses {unit} from the depot",
   "schedule.vehicles": "{vehicle, select, train {{count, plural, one {# train} other {# trains}}} tram {{count, plural, one {# tram} other {# trams}}} bus {{count, plural, one {# bus} other {# buses}}} cabin {{count, plural, one {# cabin} other {# cabins}}} other {{count, plural, one {# boat} other {# boats}}}}",
+  "schedule.was": "Was {value}",
+  "schedule.wasShare": "Was {pct} of weekdays",
   "schedulePanel.departures": "Departures",
   "schedulePanel.label": "{line} schedule",
   "schedulePanel.noDepartures": "No departures",

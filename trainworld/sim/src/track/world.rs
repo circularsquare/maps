@@ -350,6 +350,7 @@ struct Begun {
     put: Vec<u32>,
     /// T-3542: the lines whose hours fall into the slots otherwise (`mix_moved`), taken at the first piece
     mixed: Vec<u32>,
+    asked: settle::Asked,
 }
 
 impl Begun {

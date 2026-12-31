@@ -5,7 +5,7 @@ use super::super::{ease_valid, live_rail, plat_slot, push_valid, saved_stops, LI
 use super::{picked, DecodeCtx, EncodeCtx};
 use crate::track::bus::BusSize;
 use crate::track::lateral::{LineOff, Shape};
-use crate::track::net::{stops_closed, EndShift, LoopKind, Pin, Push, RunStop, Runs, EXACT_ONLY};
+use crate::track::net::{stops_closed, EndShift, LoopKind, LostRows, Pin, Push, RunStop, Runs, EXACT_ONLY};
 use crate::track::tracks::{BlueprintNode, TrackEase, MAX_BLUEPRINT_NODES};
 
 // --- LTW2 (read-only) ---
@@ -576,12 +576,27 @@ pub(crate) fn read_lot1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
-// --- LWT1 (read-only) ---
+// --- LWT1 ---
 
-/// Per line its index, a flag and 15 counts and headways it was to go back to (T-7739). No line does now, so they are dropped.
-pub(crate) fn read_lwt1(r: &mut R, _c: &mut DecodeCtx) -> Result<(), String> {
+/// Per line full track cut, its index and its `LostRows`: percent, weekdays, weekend trains, weekend headways. Builds of
+/// 2026-12-25 wrote a flag for the percent, 0 or 1; no weekend percent is 1, so a 1 is read as none.
+pub(crate) fn write_lwt1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    w.list(tag, picked(c.lines, |l| c.net.line_lost.get(&l).copied()), |w, (i, lost)| {
+        w.all([i, lost.share as u64]);
+        for row in [lost.week, lost.rest, lost.head] {
+            w.all(row);
+        }
+    });
+}
+
+pub(crate) fn read_lwt1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.ux()? {
-        r.array::<_, 17>(R::u)?;
+        let i = r.ux()?;
+        let share = r.u16_capped()?;
+        let [week, rest, head] = r.array(|r| r.array(R::u32))?;
+        if i < c.n_lines {
+            c.net.put_lost(i as u32, LostRows { week, rest, head, share: if share == 1 { 0 } else { share } });
+        }
     }
     Ok(())
 }

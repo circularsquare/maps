@@ -264,7 +264,7 @@ impl Network {
             next_bundle, bundles_known, mut loaded_crossovers, mut auto_turnbacks, mut edge_free, pis, laid_ramps,
 
             mut line_alive, mut line_day, mut line_exact, mut line_circuit, mut line_xo_drops, mut line_ones, mut line_beside, mut line_plats,
-            load_table, mut line_only, mut line_back, mut line_one_way, mut line_kind, mut line_limit, mut line_fare_dist, mut line_weekend,
+            load_table, mut line_only, mut line_back, mut line_one_way, mut line_kind, mut line_limit, mut line_fare_dist, mut line_weekend, line_lost,
             mut line_tph_rest, mut settle_kept_rest, mut line_name, mut line_symbol, next_line_number, mut line_colour, mut line_stops,
             mut line_path, mut line_tph, mut line_trains, mut line_auto, rates_settled, rates_from_save, mut settle_kept, mut line_cars,
             mut line_pick, mut line_bus, mut stop_names, mut line_ferry, mut line_group, mut line_group_name, mut line_group_look,
@@ -413,6 +413,7 @@ impl Network {
         self.line_limit.append(&mut line_limit);
         self.line_fare_dist.append(&mut line_fare_dist);
         self.line_weekend.append(&mut line_weekend);
+        self.line_lost.extend(line_lost.into_iter().map(|(l, lost)| (l + by.lines, lost)));
         self.line_name.append(&mut line_name);
         self.line_symbol.append(&mut line_symbol);
         self.line_colour.append(&mut line_colour);

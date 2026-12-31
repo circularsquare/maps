@@ -291,6 +291,10 @@ fn t3557_a_stepped_weekend_headway_is_run_t8484_growth_and_mode_switches() {
     t8484_matching_weekend_headways_keep_their_trains_on_switch_to_counts();
     t8484_switching_back_to_headways_after_growing_on_counts_keeps_weekend_trains();
     t8484_stopped_line_keeps_its_manual_weekend_headways_and_trains();
+    t8484_a_cut_row_remembers_and_goes_back();
+    t8484_part_of_the_room();
+    t8484_a_cut_weekend_gets_its_percent_back();
+    t8484_the_memory_through_save_copy_and_delete();
 }
 
 /// The fleet is the most trains a line runs on either kind of day at any level, so more weekend
@@ -620,6 +624,165 @@ fn t8484_stopped_line_keeps_its_manual_weekend_headways_and_trains() {
         assert!(a.w.svc.lines[l].running);
         assert_eq!(schedule(&a), before, "repaired, reload {reload}");
         assert_eq!(first_row_tph(&a, id)[WEEKEND], 6.0);
+    }
+}
+
+/// `long_line` every 300 s and a copy of it with 6 trains, both cut as the East terminal goes down to one track.
+fn cut_lines(owed: bool) -> (TrackApi, [u32; 2], [u32; 3]) {
+    let (mut a, x, stops) = long_line();
+    crate::track::tests::terminals_at_dead_ends(&mut a.w);
+    a.reset_kept();
+    run_every(&mut a, x, vec![300; 3]);
+    let b = second_line(&mut a, x);
+    assert_eq!(a.set_line_row_trains(b, vec![6; 3]), 0, "{}", a.issues());
+    assert_eq!((a.line_row_headways(x), a.line_row_trains(b)), (vec![300; 3], vec![6; 3]), "both fit");
+    a.set_answer_first(owed);
+    assert_eq!(a.set_station_tracks(stops[2], true), 0, "{}", a.issues());
+    (a, [x, b], stops)
+}
+
+/// The East terminal as it was before `cut_lines`.
+fn room_back(a: &mut TrackApi, stop: u32) {
+    assert_eq!(a.set_station_tracks(stop, false), 0, "{}", a.issues());
+    assert_eq!(a.set_station_upgrade(&[stop], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.settle_owed();
+}
+
+type RowsAndLost = [(Vec<u32>, Vec<u32>, Vec<u64>, Vec<i32>); 2];
+fn boxes_and_lost(a: &TrackApi, lines: [u32; 2]) -> RowsAndLost {
+    lines.map(|l| {
+        let (_, headways, trains, weekends) = runs_and_boxes(a, l);
+        (headways, trains, weekends, a.line_rows_lost(l))
+    })
+}
+
+/// Without a headway line's trains, which follow its round trip (shorter once a terminal is less busy).
+fn boxes_only(rows: &RowsAndLost) -> RowsAndLost {
+    rows.clone().map(|(headways, mut trains, mut weekends, lost)| {
+        if !headways.is_empty() {
+            trains.clear();
+            weekends.drain(2..5);
+        }
+        (headways, trains, weekends, lost)
+    })
+}
+
+fn t8484_a_cut_row_remembers_and_goes_back() {
+    for owed in [false, true] {
+        let (mut a, [x, b], stops) = cut_lines(owed);
+        if owed {
+            assert_eq!(a.undo(), 0);
+            a.settle_owed();
+            assert_eq!((a.line_row_headways(x), a.line_row_trains(b)), (vec![300; 3], vec![6; 3]));
+            assert!(a.line_rows_lost(x).is_empty() && a.line_rows_lost(b).is_empty(), "undone while still calculating");
+            assert_eq!(a.redo(), 0);
+        }
+        a.settle_owed();
+        assert!(a.line_row_headways(x)[0] > 300 && a.line_row_trains(b)[0] < 6);
+        assert_eq!(a.line_rows_lost(x), [-300, -300, -300, 0, 0, 0, 0]);
+        assert_eq!(a.line_rows_lost(b), [6, 6, 6, 0, 0, 0, 0]);
+        let full = boxes_and_lost(&a, [x, b]);
+        room_back(&mut a, stops[2]);
+        let cut = boxes_and_lost(&a, [x, b]);
+        assert_eq!(boxes_only(&cut), boxes_only(&full), "nothing goes up by itself");
+        assert_eq!(a.set_line_row_headways(x, vec![300; 3]), 0, "{}", a.issues());
+        assert_eq!(a.set_line_row_trains(b, vec![6; 3]), 0, "{}", a.issues());
+        let back = boxes_and_lost(&a, [x, b]);
+        assert_eq!((&back[0].0, &back[1].1), (&vec![300; 3], &vec![6; 3]));
+        assert!(back.iter().all(|l| l.3.is_empty()), "{back:?}");
+        for _ in 0..2 { assert_eq!(a.undo(), 0); }
+        assert_eq!(boxes_and_lost(&a, [x, b]), cut, "undone");
+        for _ in 0..2 { assert_eq!(a.redo(), 0); }
+        assert_eq!(boxes_and_lost(&a, [x, b]), back, "redone");
+    }
+}
+
+fn t8484_part_of_the_room() {
+    let (mut a, [x, b], _) = cut_lines(false);
+    let cut = a.line_row_headways(x)[0];
+    let lost = a.line_rows_lost(x);
+    assert_eq!(a.set_line_row_headways(x, vec![300; 3]), 0, "{}", a.issues());
+    assert_eq!((a.line_row_headways(x), a.line_rows_lost(x)), (vec![cut; 3], lost.clone()), "no room yet");
+    let fewer = a.line_row_trains(b)[0] - 1;
+    assert_eq!(a.set_line_row_trains(b, vec![fewer; 3]), 0, "{}", a.issues());
+    assert!(a.line_rows_lost(b).is_empty(), "another number typed");
+    assert_eq!(a.set_line_row_headways(x, vec![300; 3]), 0, "{}", a.issues());
+    let some = a.line_row_headways(x)[0];
+    assert!(some > 300 && some < cut, "{some} s, cut to {cut} s");
+    assert_eq!(a.line_rows_lost(x), lost, "part of the way");
+    assert_eq!(a.set_line_row_headways(x, vec![900, some, some]), 0, "{}", a.issues());
+    assert_eq!(a.line_rows_lost(x), [0, -300, -300, 0, 0, 0, 0], "another number typed in one row");
+    assert_eq!(a.set_line_row_headways(x, vec![60, some, some]), 0, "{}", a.issues());
+    assert!(a.line_row_headways(x)[0] > 60);
+    assert_eq!(a.line_rows_lost(x)[0], 0, "a number asked for and not reached was never the row's");
+    assert_eq!(a.clear_auto_headway(x), 0, "{}", a.issues());
+    assert!(a.line_rows_lost(x).is_empty(), "switched to train counts");
+}
+
+fn t8484_a_cut_weekend_gets_its_percent_back() {
+    let (mut a, x, stops) = long_line();
+    crate::track::tests::terminals_at_dead_ends(&mut a.w);
+    a.reset_kept();
+    run_every(&mut a, x, vec![360; 3]);
+    assert_eq!(a.set_line_weekend_share(x, 200), 0, "{}", a.issues());
+    let was = boxes_and_lost(&a, [x, x]);
+    assert_eq!(was[0].2[..2], [200f64, 0.0].map(f64::to_bits), "the weekends follow the percent");
+    assert_eq!(a.set_station_tracks(stops[2], true), 0, "{}", a.issues());
+    a.settle_owed();
+    let lost = [0, 0, 0, -180, -180, -180, 200];
+    let full = boxes_and_lost(&a, [x, x]);
+    assert_eq!((a.line_row_headways(x), a.line_row_weekend(x)[1]), (vec![360; 3], 1.0), "only the weekends are cut");
+    assert_eq!(a.line_rows_lost(x), lost);
+    assert_eq!(a.set_line_weekend_share(x, 200), 0, "{}", a.issues());
+    assert_eq!(boxes_and_lost(&a, [x, x]), full, "no room yet");
+    room_back(&mut a, stops[2]);
+    let cut = boxes_and_lost(&a, [x, x]);
+    assert_eq!(boxes_only(&cut), boxes_only(&full), "nothing goes up by itself");
+    assert_eq!(a.set_line_weekend_share(x, 200), 0, "{}", a.issues());
+    assert_eq!(boxes_and_lost(&a, [x, x]), was, "the percent again");
+    assert_eq!(a.undo(), 0);
+    assert_eq!(boxes_and_lost(&a, [x, x]), cut, "undone");
+    let (n, h) = (a.line_row_weekend(x)[2] as u32, a.line_row_weekend(x)[5] as u32);
+    assert_eq!(a.set_line_row_weekend(x, vec![n; 3], vec![900, h, h]), 0, "{}", a.issues());
+    assert_eq!(a.line_rows_lost(x), [0, 0, 0, 0, -180, -180, 0], "a weekend row typed by hand leaves the percent");
+}
+
+fn t8484_the_memory_through_save_copy_and_delete() {
+    for owed in [false, true] {
+        let (mut a, [x, b], _) = cut_lines(false);
+        let cut = boxes_and_lost(&a, [x, b]);
+        let mut saves = vec![];
+        for _ in 0..2 {
+            let bytes = a.save();
+            assert!(a.load(&bytes));
+            assert_eq!(boxes_and_lost(&a, [x, b]), cut, "loaded");
+            saves.push(bytes);
+        }
+        assert!(saves[0] == saves[1], "two loads leave the same save");
+        let empty = second_line(&mut a, x);
+        assert!(a.line_rows_lost(empty).is_empty(), "a copy has none of its source's");
+        a.set_answer_first(owed);
+        let c = a.new_line_id();
+        assert_eq!(a.copy_line(x, c, "C".into(), None, Some(vec![300; 3]), None), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_ne!(a.line_row_headways(c), [300; 3]);
+        assert_eq!(a.line_rows_lost(c)[..3], [-300; 3], "a copy keeps the headway it asked for");
+        let before = boxes_and_lost(&a, [x, b]);
+        assert_eq!(a.remove_line(x), 0, "{}", a.issues());
+        assert!(a.line_rows_lost(x).is_empty());
+        if !owed { a.settle_owed(); }
+        assert_eq!(a.undo(), 0);
+        a.settle_owed();
+        assert_eq!(boxes_and_lost(&a, [x, b]), before, "deleted and undone, owed {owed}");
+
+        // a count line with headways left from before, running as many trains as it had on weekends and more on weekdays
+        let net = &mut a.w.net;
+        net.line_weekend[b as usize] = crate::track::net::Weekend { counts: Some([3; 3]), headways: [600; 3], ..Default::default() };
+        let three = crate::track::params::places([3; 3], [0; 2]);
+        net.put_lost(b, crate::track::net::LostRows { week: three, rest: three, ..Default::default() });
+        let bytes = a.save();
+        assert!(a.load(&bytes));
+        assert!(a.line_row_trains(b)[0] > 3 && a.line_rows_lost(b).is_empty(), "{:?}", a.line_rows_lost(b));
     }
 }
 
@@ -1339,7 +1502,9 @@ fn load_lowers_two_lines_together_for_free_off_history() {
     assert!(a.load(&saved));
     assert!(!a.take_counts_lowered());
     assert_eq!([id, copy].map(|l| a.line_row_trains(l)), counts);
-    // T-7852: `saved` with the `LWT1` that builds of 2026-12-25 wrote last: each line's 20 trains to go back to
+    // T-7852, T-8484: `saved` with the `LWT1` that builds of 2026-12-25 wrote last: each line's 20 trains, kept as its old number
+    a.w.net.line_lost.clear();
+    let saved = a.save();
     let runs = [id, copy].map(|l| runs_and_boxes(&a, l));
     let net_len = saves::split_eras(&saved).0.len();
     let targets = [0u8, 1].map(|line| [vec![line, 0], vec![20; 5], vec![0; 10]].concat()).concat();
@@ -1348,7 +1513,8 @@ fn load_lowers_two_lines_together_for_free_off_history() {
     assert!(a.load(&waiting));
     assert!(!a.take_counts_lowered());
     assert_eq!([id, copy].map(|l| runs_and_boxes(&a, l)), runs);
-    assert!(!a.save().windows(4).any(|w| w == b"LWT1"));
+    assert!(a.save().windows(4).any(|w| w == b"LWT1"));
+    for l in [id, copy] { assert_eq!(a.line_rows_lost(l), [20, 20, 20, 0, 0, 0, 0]); }
 }
 
 /// T-4149: the weekend reads of many lines at once, the track limits worked out once, are each line's own reads, number

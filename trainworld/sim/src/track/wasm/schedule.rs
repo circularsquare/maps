@@ -472,6 +472,18 @@ impl TrackApi {
         out.extend(rows.iter().map(|&p| h[p] as f64));
         out
     }
+    /// The numbers full track took off line `id` (`LostRows`), rows in the day's order: weekdays, then weekends, trains
+    /// positive, headways negative (seconds) and 0 none; last the percent its weekends followed, 0 none. Empty for a line
+    /// that lost none.
+    pub fn line_rows_lost(&self, id: u32) -> Vec<i32> {
+        let (net, l) = (&self.w.net, id as usize);
+        let Some(lost) = net.line_lost.get(&id).filter(|_| net.line_ok(id)) else { return vec![] };
+        let rows = ROW_PLACES[net.rows(l) - ROWS_MIN];
+        let unit = if net.auto_of(l).is_some() { -1 } else { 1 };
+        rows.iter().map(|&k| unit * lost.week[k] as i32)
+            .chain(rows.iter().map(|&k| lost.rest[k] as i32 - lost.head[k] as i32))
+            .chain([lost.share as i32]).collect()
+    }
     /// T-4149: `line_weekend` then `line_row_weekend` of each line in `ids`, each as its length and its numbers.
     pub fn line_weekends(&self, ids: &[u32]) -> Vec<f64> {
         let mut out = vec![];

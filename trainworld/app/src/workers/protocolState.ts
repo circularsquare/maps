@@ -430,8 +430,9 @@ export interface ClockLine {
   /** on an Exact timetable: its trains a day by run, weekdays then weekends (`TrackApi::line_daily_deps`); absent on Simple */
   daily?: [DailyTrains, DailyTrains];
   /** T-3542: per row in the day's order (3, 4 or 5 rows) its figures (`line_rows`, `ROW_FIGS_STRIDE` each), its headways
-   * (`line_row_headways`, absent on counts) and its weekends (`line_row_weekend`, empty for a line never given trains) */
-  rows: { figs: number[]; auto?: number[]; weekend: number[] };
+   * (`line_row_headways`, absent on counts), its weekends (`line_row_weekend`, empty for a line never given trains) and
+   * the numbers full track took off it (`line_rows_lost`, absent for none) */
+  rows: { figs: number[]; auto?: number[]; weekend: number[]; was?: number[] };
   /** T-1464: a bus line's route and stops; absent for a rail line, whose `path` this replaces
    * (a bus line's `path` is empty, its `stops` its `bus.stops`' ids) */
   bus?: ClockBus;

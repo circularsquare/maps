@@ -424,6 +424,9 @@ export interface RowFigs {
   auto: number[] | null;
   /** weekends as `LineStats.weekend`: percent, 1 set by hand, counts per row, headways per row */
   weekend: number[];
+  /** T-8484: the number each row had before full track lowered it (sim `line_rows_lost`): weekday rows, then weekend rows,
+   * trains positive, headways negative (s), 0 none; last the percent the weekends followed. Absent on a line that lost none */
+  was?: number[];
 }
 
 export interface ModeSplit {

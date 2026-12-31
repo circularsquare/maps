@@ -754,6 +754,20 @@ export function typeRowWeekendHeadway(id: LineId, row: number, minutes: number, 
   return Number.isFinite(h) && setRowWeekendHeadway(id, row, autoTrainsFor(trip, h, loop), h, most) && h === want;
 }
 
+/** The number row `row` had before full track lowered it (`RowFigs.was`): trains, a headway as negative seconds, 0 none. */
+export const rowWas = (st: LineStats, row: number, weekend: boolean): number => st.rows.was?.[row + (weekend ? st.periods : 0)] ?? 0;
+/** Put a row back to the number it had before full track lowered it. Sent exact, past the track's limit too: the sim gives
+ * the row what fits, and keeps the old number only while it is the one asked for. */
+export function setRowBack(id: LineId, row: number, weekend: boolean) {
+  const st = world.value?.lineStats[id], was = st ? rowWas(st, row, weekend) : 0;
+  if (!st || !was) return;
+  if (!weekend) {
+    if (was < 0) setRowHeadway(id, row, -was);
+    else changeRow(id, row, () => was);
+  } else if (was < 0) setRowWeekendHeadway(id, row, Math.max(1, autoTrainsFor(st.rows.roundTrip[row], -was, loopHalves(st))), -was, Infinity);
+  else setRowWeekendCount(id, row, was, Infinity);
+}
+
 /** Set the game's rows (`line` undefined) or line `line`'s own (0: the game's). */
 export function setPeriods(rows: number, line?: LineId) {
   void edit(line === undefined ? { op: "setPeriods", rows } : { op: "setPeriods", line: num(line), rows });

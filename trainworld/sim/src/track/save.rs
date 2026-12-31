@@ -434,7 +434,7 @@ pub const BLOCKS: [Block; 81] = [
     rw(b"LEK1", blocks::late::write_lek1, blocks::late::read_lek1),
     rw(b"LES1", blocks::late::write_les1, blocks::late::read_les1),
     rw(b"LOT1", blocks::late::write_lot1, blocks::late::read_lot1),
-    ro(b"LWT1", blocks::late::read_lwt1),
+    rw(b"LWT1", blocks::late::write_lwt1, blocks::late::read_lwt1),
     rw(b"LTY1", blocks::early::write_lty1, blocks::early::read_lty1),
     after(blocks::mid::assign_marks, rw(b"LNB1", blocks::mid::write_lnb1, blocks::mid::read_lnb1)),
 ];

@@ -167,7 +167,9 @@ fn t4690_a_path_edit_keeps_rates_by_slot() {
 /// old save (no `LPD1`) loads as three rows.
 #[test]
 fn t3542_five_and_back_as_never() {
-    let a = busy(None);
+    let mut a = busy(None);
+    // a change of rows forgets the numbers full track took, which `busy`'s own setup has
+    a.net.line_lost.clear();
     let mut b = busy(None);
     let op = b.rows_ops(None, 5).unwrap();
     b.apply(op).unwrap();

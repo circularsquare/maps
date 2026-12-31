@@ -239,10 +239,10 @@ export interface LineRead {
 export function periodsOf(a: TrackApi, id: number, rowWeekend: ArrayLike<number>): Pick<LineRead, "tphP" | "periods" | "periodsOwn" | "hours" | "hoursOwn" | "daily" | "rows"> {
   const periods = a.line_period_count(id), periodsOwn = a.line_periods_own(id), tphP = Array.from(a.line_tph_by_period(id));
   const hours = Array.from(a.line_hours(id)), hoursOwn = a.line_hours_own(id).length > 0;
-  const auto = a.line_row_headways(id);
+  const auto = a.line_row_headways(id), was = a.line_rows_lost(id);
   const byRun = (weekend: boolean): DailyTrains => { const d = a.line_daily_deps(id, weekend); return [d[3], d[4 + d[3]]]; };
   const daily: ClockLine["daily"] = a.line_daily_mode(id) ? [byRun(false), byRun(true)] : undefined;
-  return { tphP, periods, periodsOwn, hours, hoursOwn, daily, rows: { figs: Array.from(a.line_rows(id)), ...(auto.length ? { auto: Array.from(auto) } : {}), weekend: Array.from(rowWeekend) } };
+  return { tphP, periods, periodsOwn, hours, hoursOwn, daily, rows: { figs: Array.from(a.line_rows(id)), ...(auto.length ? { auto: Array.from(auto) } : {}), weekend: Array.from(rowWeekend), ...(was.length ? { was: Array.from(was) } : {}) } };
 }
 
 /** T-4149: `TrackApi.line_weekends` of these lines, by id: each line's `line_weekend` and `line_row_weekend`

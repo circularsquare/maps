@@ -185,8 +185,8 @@ impl TrackWorld {
                 continue;
             }
             let Some(mut want) = snap.line_rates_of(id) else { continue };
-            if let Some(&(_, tph, ask)) = sr {
-                (want.tph, want.ask) = (tph, ask);
+            if let Some((_, tph, ask)) = sr {
+                (want.tph, want.ask) = (*tph, ask.clone());
             }
             if self.line_rates_of(id).as_ref() != Some(&want) {
                 set.push((id, want));

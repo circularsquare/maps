@@ -1236,7 +1236,7 @@ impl TrackWorld {
         n.settle_kept_rest.retain(|e| !lines.contains(&e.0));
         for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
             let i = *l as usize;
-            let &LineRates { tph, tph_rest, ask, phases: _, ref kept, end_k } = r;
+            let &LineRates { tph, tph_rest, ref ask, phases: _, ref kept, end_k } = r;
             n.line_tph[i] = tph;
             put_at(&mut n.line_tph_rest, i, tph_rest, [0.0; SLOTS]);
             put_at(&mut n.line_end_k, i, end_k, [None; SLOTS]);
@@ -1669,6 +1669,7 @@ impl TrackWorld {
             self.net.settle_kept.retain(|k| !moved.contains(&k.0));
             self.net.settle_kept_rest.retain(|k| !moved.contains(&k.0));
         }
+        let asked = self.take_asked(t, snap);
         // T-4239, T-4283: a line given another headway, or switched between counts and headways,
         // runs other trains over the same round trip (`running_trains`): what a settle kept it by
         // there no longer holds, each day by its own headways
@@ -1793,7 +1794,7 @@ impl TrackWorld {
         let scope = self.sharing_closure(&seeds);
         #[cfg(test)]
         crate::track::scans::count("tw.closure", scope.lines.len());
-        Ok(Begun { lines, changed, was_end_k, schedules, cap_dirty, cap_nodes, settles, has_settle, restored, svc, scope, was_sharing, put, mixed: moved })
+        Ok(Begun { lines, changed, was_end_k, schedules, cap_dirty, cap_nodes, settles, has_settle, restored, svc, scope, was_sharing, put, mixed: moved, asked })
     }
 
     /// `services_after`'s weekend copy of what `services_begin` rebuilt (`mirror_weekend`), which sets no rate either.
@@ -1826,6 +1827,7 @@ impl TrackWorld {
         let svc = b.svc;
         self.retime_with(false, snap);
         self.first = None;
+        self.forget_reached();
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.retime");
         // T-3742: a nudge's lines run other times, with nothing to settle or place

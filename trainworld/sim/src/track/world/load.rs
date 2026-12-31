@@ -477,6 +477,7 @@ impl TrackWorld {
             }
         }
         self.first = None;
+        self.forget_reached();
     }
 
     fn place_moved_weekends(&mut self, moved: &[u32]) {
