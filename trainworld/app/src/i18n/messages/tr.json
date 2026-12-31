@@ -1296,7 +1296,6 @@
   "issues.reversal": "Ray kendi üzerine geri dönüyor.",
   "issues.roadsMissing": "Buradaki yollar yüklenmedi. Tekrar dene.",
   "issues.rubberTyredJoin": "Lastik tekerlekli metro rayları yalnızca diğer lastik tekerlekli metro raylarına bağlanabilir.",
-  "issues.splitPoint": "{what, select, station {Rayın ucuna çok yakın. Bir istasyonun her iki yanında 5 m ray olmalı.} branch {Rayın ucuna çok yakın. Bir ayrımın her iki yanında 5 m ray olmalı.} crossover {Rayın ucuna çok yakın. Bir geçiş makasının her iki yanında 5 m ray olmalı.} point {Rayın ucuna çok yakın. Bir noktanın her iki yanında 5 m ray olmalı.} other {Rayın ucuna çok yakın. Bir kavşağın her iki yanında 5 m ray olmalı.}}",
   "issues.splitRamp": "{what, select, station {Rampaya istasyon yerleştirilemez.} branch {Rampaya ayrım yerleştirilemez.} crossover {Rampaya geçiş makası yerleştirilemez.} point {Rampaya nokta yerleştirilemez.} other {Rampaya kavşak yerleştirilemez.}}",
   "issues.stationCurveTight": "Ray burada bir istasyon için fazla keskin kıvrılıyor.",
   "issues.stationFamily": "Tramvay rayıyla tren rayının birleştiği yerde istasyon olamaz.",

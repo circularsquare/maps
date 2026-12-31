@@ -1574,9 +1574,12 @@ fn t7546_construct_all_leaves_a_crossover_on_a_switched_off_move() {
             for x in waited(&a) {
                 assert_eq!(a.delete_edge(x), 0, "{}", a.issues());
             }
-            a.set_route_join(&[290.0, -2.0, 370.0, 2.0]);
-            let e = edge_at(&a, 330.0, 0.0) as f64;
-            assert_eq!(a.add_route(&[2.0, e, 290.0, -2.0, 0.0, 2.0, e, 370.0, 2.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+            let piece = edge_at(&a, 330.0, 0.0);
+            let end = |w| a.w.net.node_x[a.w.net.end_node(piece, w) as usize];
+            let x = end(0).min(end(1)) + crate::track::net::CUT_ROOM;
+            a.set_route_join(&[x, -2.0, 370.0, 2.0]);
+            let e = piece as f64;
+            assert_eq!(a.add_route(&[2.0, e, x, -2.0, 0.0, 2.0, e, 370.0, 2.0, 0.0], &[], 1, false), 0, "{}", a.issues());
             a.set_route_join(&[]);
         }
         let waited = waited(&a);

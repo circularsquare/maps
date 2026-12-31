@@ -1383,7 +1383,6 @@
   "issues.reversal": "Tor zawróciłby na samego siebie.",
   "issues.roadsMissing": "Drogi w tym miejscu się nie załadowały. Spróbuj ponownie.",
   "issues.rubberTyredJoin": "Tory metra na oponach mogą łączyć się tylko z innymi torami metra na oponach.",
-  "issues.splitPoint": "{what, select, station {Za blisko końca toru. Stacja potrzebuje 5 m toru z każdej strony.} branch {Za blisko końca toru. Odgałęzienie potrzebuje 5 m toru z każdej strony.} crossover {Za blisko końca toru. Przejście rozjazdowe potrzebuje 5 m toru z każdej strony.} point {Za blisko końca toru. Punkt potrzebuje 5 m toru z każdej strony.} other {Za blisko końca toru. Rozjazd potrzebuje 5 m toru z każdej strony.}}",
   "issues.splitRamp": "{what, select, station {Nie można postawić stacji na podjeździe.} branch {Nie można postawić odgałęzienia na podjeździe.} crossover {Nie można postawić przejścia rozjazdowego na podjeździe.} point {Nie można postawić punktu na podjeździe.} other {Nie można postawić rozjazdu na podjeździe.}}",
   "issues.stationCurveTight": "Łuk toru jest tu zbyt ciasny na stację.",
   "issues.stationFamily": "Stacja nie może stać w miejscu styku toru tramwajowego i kolejowego.",

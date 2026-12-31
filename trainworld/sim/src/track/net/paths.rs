@@ -54,7 +54,7 @@ fn snapped(pieces: &[geom::Piece], s: f64, planned: Option<f64>) -> f64 {
 /// chainage of a planned junction there. `e`: the piece the issue names.
 fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps): (Lv, &[LaidRamp]), s: f64, planned: Option<f64>, e: u32) -> Result<Joint, Issue> {
     if !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&planned.unwrap_or(s)) {
-        return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
+        return Err(Issue::CutRoom { edge: e });
     }
     let s = snapped(pieces, s, planned);
     Network::off_ramp(vert, s, e)?;
@@ -817,6 +817,22 @@ impl Network {
         nodes.iter().find(|b| b.s == crate::track::lateral::q64(s)).map(|b| b.chainage())
     }
 
+    fn cut_bounds(&self, e: u32, s: f64) -> ((f64, u32), (f64, u32)) {
+        let i = e as usize;
+        let len = self.edge_len[i];
+        let nodes = self.edge_recs[i].blueprint_nodes();
+        let next = nodes.partition_point(|b| b.chainage() <= s);
+        let lo = next.checked_sub(1).map_or((0.0, self.edge_a[i]), |k| (nodes[k].chainage(), nodes[k].node));
+        let hi = nodes.get(next).map_or((len, self.edge_b[i]), |b| (b.chainage(), b.node));
+        (lo, hi)
+    }
+
+    pub(crate) fn point_near(&self, e: u32, s: f64) -> Option<u32> {
+        let (lo, hi) = self.cut_bounds(e, s);
+        let near = if s - lo.0 <= hi.0 - s { lo } else { hi };
+        ((near.0 - s).abs() < SPLIT_ROOM).then_some(near.1)
+    }
+
     /// Where a drawn end that cuts piece `e` at chainage `s` goes (T-3690, T-7411): `s` where the cut as it snaps is
     /// `SPLIT_ROOM` clear of every junction on the piece, planned ones and its two ends alike; else the first such spot
     /// `CUT_ROOM` or more in from the junction it is too near and from the next one. Err: that junction, where the cut
@@ -830,10 +846,7 @@ impl Network {
         if geom::on_ramp(self.edge_vert(e), s - 1.0, s + 1.0) {
             return Ok(s);
         }
-        let nodes = self.edge_recs[i].blueprint_nodes();
-        let next = nodes.partition_point(|b| b.chainage() <= s);
-        let lo = next.checked_sub(1).map_or((0.0, self.edge_a[i]), |k| (nodes[k].chainage(), nodes[k].node));
-        let hi = nodes.get(next).map_or((len, self.edge_b[i]), |b| (b.chainage(), b.node));
+        let (lo, hi) = self.cut_bounds(e, s);
         let room = |at: f64| (at - lo.0).min(hi.0 - at);
         let clear = |at: f64| room(at) >= SPLIT_ROOM + ROUNDING;
         let snapped = |s: f64| self.split_joint(e, s).map(|p| p.1);
@@ -868,7 +881,7 @@ impl Network {
         }
         let len = self.edge_len[e as usize];
         if lo < -1e-6 || hi > len + 1e-6 || hi <= lo {
-            return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
+            return Err(Issue::CutRoom { edge: e });
         }
         let mut line = self.edge_line(e);
         let mut s_lo = 0.0;

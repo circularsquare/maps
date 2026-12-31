@@ -563,6 +563,14 @@ impl TrackApi {
         self.platform_continues_from(ids.iter().copied())
     }
 
+    pub fn planned_joints(&self) -> Vec<u32> {
+        self.planned_joints_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn planned_joints_of(&self, ids: &[u32]) -> Vec<u32> {
+        self.planned_joints_from(ids.iter().copied())
+    }
+
     /// T-4085: the tracks still in the blueprint on constructed pieces (`TrackRec::planned`), as threes: edge, the
     /// track's index among its piece's tracks (`track_rows`' order), its slot (from the left looking a to b).
     pub fn planned_tracks(&self) -> Vec<u32> {
@@ -855,6 +863,17 @@ impl TrackApi {
             let (a, b) = (next(0), next(1));
             if a != -1 || b != -1 {
                 out.extend([e as i32, a, b]);
+            }
+        }
+        out
+    }
+
+    fn planned_joints_from(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let net = &self.w.net;
+        let mut out = vec![];
+        for e in ids.filter(|&e| net.edge_ok(e)) {
+            for n in net.joints_on(e) {
+                out.extend([e, n]);
             }
         }
         out

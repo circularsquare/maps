@@ -221,7 +221,6 @@ export function describeIssue(kind: string, buys?: Buys, station = false, spec?:
     return noRoomForCrossovers(fromId, toId);
   }
   if (kind.startsWith("Geom:RampTooShort:")) return t("issues.rampTooShort", { ramp: length(Number(kind.split(":")[2])) });
-  if (kind.startsWith("SplitPoint")) return t("issues.splitPoint", { what: (kind.split(":")[1] ?? "junction").toLowerCase() });
   if (kind.startsWith("SplitRamp")) return t("issues.splitRamp", { what: (kind.split(":")[1] ?? "junction").toLowerCase() });
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");

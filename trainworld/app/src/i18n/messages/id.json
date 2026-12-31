@@ -1296,7 +1296,6 @@
   "issues.reversal": "Rel akan berbalik ke dirinya sendiri.",
   "issues.roadsMissing": "Data jalan di sini gagal dimuat. Coba lagi.",
   "issues.rubberTyredJoin": "Rel metro ban karet hanya bisa disambung ke rel metro ban karet lain.",
-  "issues.splitPoint": "{what, select, station {Terlalu dekat dengan ujung rel. Stasiun butuh rel 5 m di tiap sisi.} branch {Terlalu dekat dengan ujung rel. Cabang butuh rel 5 m di tiap sisi.} crossover {Terlalu dekat dengan ujung rel. Crossover butuh rel 5 m di tiap sisi.} point {Terlalu dekat dengan ujung rel. Titik butuh rel 5 m di tiap sisi.} other {Terlalu dekat dengan ujung rel. Persimpangan butuh rel 5 m di tiap sisi.}}",
   "issues.splitRamp": "{what, select, station {Tidak bisa menaruh stasiun di tanjakan.} branch {Tidak bisa menaruh cabang di tanjakan.} crossover {Tidak bisa menaruh crossover di tanjakan.} point {Tidak bisa menaruh titik di tanjakan.} other {Tidak bisa menaruh persimpangan di tanjakan.}}",
   "issues.stationCurveTight": "Rel di sini menikung terlalu tajam untuk stasiun.",
   "issues.stationFamily": "Stasiun tidak bisa berada di titik pertemuan rel trem dan rel kereta.",

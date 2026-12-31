@@ -97,6 +97,15 @@ fn carried(from: &Piece, to: &Piece, s: f64) -> f64 {
     to.len
 }
 
+fn carried_cut(from: &Piece, to: &Piece, s: f64, extra: impl Iterator<Item = f64>) -> f64 {
+    let at = carried(from, to, s);
+    let (mut lo, mut hi) = (0.0_f64, to.len);
+    for joint in to.marks.iter().filter_map(|&((_, kind), pos)| (kind == 4).then_some(pos)).chain(extra) {
+        if joint < at { lo = lo.max(joint); } else { hi = hi.min(joint); }
+    }
+    super::move_plan::with_cut_room(at, lo, hi)
+}
+
 impl Place {
     /// `pieces` and `nodes` as `net` has them, those it lacks left out.
     fn of(net: &Network, pieces: &BTreeSet<u32>, nodes: &BTreeSet<u32>) -> Self {
@@ -284,7 +293,9 @@ impl TrackApi {
                         ops.push((*o).clone());
                         continue;
                     };
-                    let (at, laid_at) = (from + s, carried(b, n, from + s));
+                    let at = from + s;
+                    let earlier = starts.values().filter_map(|&(e, _, pos)| (e == whole).then_some(pos));
+                    let laid_at = carried_cut(b, n, at, earlier);
                     starts.insert(*new_edge, (whole, at, laid_at));
                     ops.push(Op::Split { edge: *edge, s: laid_at - laid_from, node: *node, new_edge: *new_edge });
                     let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|v| v[0].clone())?;
@@ -309,8 +320,8 @@ impl TrackApi {
                     let (past, stub) = all.iter().find_map(|o| match o {
                         Op::Edge { id: stub, data: Some(d) } if *stub != e && !fresh.contains(stub) && (d.a == *id || d.b == *id) => Some((if d.a == *id { d.b } else { d.a }, *stub)),
                         _ => None,
-                    }).ok_or(Issue::SplitPoint { edge: e, what: Placing::Branch })?;
-                    let (cut, ..) = self.end_station_cut(*id, past, stub).ok_or(Issue::SplitPoint { edge: e, what: Placing::Branch })?;
+                    }).ok_or(Issue::CutRoom { edge: e })?;
+                    let (cut, ..) = self.end_station_cut(*id, past, stub).ok_or(Issue::CutRoom { edge: e })?;
                     for c in &cut {
                         match c {
                             Op::Edge { id, data: Some(d) } => _ = parts.insert(*id, d.clone()),
@@ -357,12 +368,14 @@ impl TrackApi {
                     if was.is_none_or(|b| b.kind == d.kind) {
                         d.kind = laid.kind;
                     }
-                    let on = d.tracks.blueprint_nodes().iter().map(|b| {
+                    let mut on: Vec<BlueprintNode> = Vec::new();
+                    for b in d.tracks.blueprint_nodes() {
                         let s = laid.tracks.blueprint_nodes().iter().find(|l| l.node == b.node).map(|l| l.s);
-                        let s = s.or_else(|| moved(*id).map(|(from, to)| q64(carried(from, to, b.chainage()))));
-                        BlueprintNode { s: s.unwrap_or(b.s), ..b.clone() }
-                    });
-                    let on = on.collect();
+                        let s = s.or_else(|| moved(*id).map(|(from, to)| {
+                            q64(carried_cut(from, to, b.chainage(), on.iter().map(|p| p.chainage())))
+                        }));
+                        on.push(BlueprintNode { s: s.unwrap_or(b.s), ..b.clone() });
+                    }
                     d.tracks.set_blueprint_nodes(on);
                     ops.push(Op::Edge { id: *id, data: Some(d) });
                 }

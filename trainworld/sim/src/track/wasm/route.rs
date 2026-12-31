@@ -333,11 +333,36 @@ impl TrackApi {
         }
         let net = &self.w.net;
         let (ea, eb) = (end_from(&ends[0..5]), end_from(&ends[5..10]));
+        let placed = |k: usize, end: End| {
+            let End::Edge { e, x, y } = end else { return (end, None) };
+            if !net.edge_ok(e) { return (end, None); }
+            let s_proj = net.project(e, x, y).0.clamp(0.0, net.edge_len[e as usize]);
+            let recs = &net.edge_recs[e as usize];
+            let (s, slot) = match self.pick_at[k] {
+                Some(pk) if pk.piece == e => {
+                    let s = if pk.chainage.is_finite() {
+                        pk.chainage.clamp(0.0, net.edge_len[e as usize])
+                    } else {
+                        s_proj
+                    };
+                    (s, recs.slot_of(pk.key).map(|sl| sl as usize))
+                }
+                _ => (s_proj, None),
+            };
+            match super::draw::split_room_at(net, e, s, None) {
+                Ok(at) => (end, Some((at, slot))),
+                Err(n) => (End::Node(n), None),
+            }
+        };
+        let ((ea, pa), (eb, pb)) = (placed(0, ea), placed(1, eb));
         let station_on = |end: End, e: u32| -> bool {
             let End::Node(n) = end else { return false };
             net.node_ok(n)
                 && net.platform_len(n) > 0
                 && (net.anchor_of(n).is_some_and(|(ae, _)| ae == e) || net.edge_a[e as usize] == n || net.edge_b[e as usize] == n)
+        };
+        let platform_at = |e, slots, s: f64| {
+            net.busy_spans(e, slots, Fit::Normal, false).iter().any(|&(a, b)| a <= s && s <= b)
         };
         let free_on_platform = |end: End, e: u32| -> bool {
             let End::Free { x, y, level } = end else { return false };
@@ -347,7 +372,7 @@ impl TrackApi {
             if (geom::height_at(net.edge_vert(e), sc) - level.m()).abs() >= LEVEL_H - 1e-6 {
                 return false;
             }
-            if !net.busy_spans(e, None, Fit::Normal, false).iter().any(|&(a, b)| sf >= a && sf <= b) {
+            if !platform_at(e, None, sf) {
                 return false;
             }
             let (cx, cy, th) = geom::pos_at(net.edge_pieces(e), sc);
@@ -401,22 +426,6 @@ impl TrackApi {
             _ => {}
         }
 
-        let pick_on_edge = |k: usize, e: u32, x: f64, y: f64| -> (f64, Option<usize>) {
-            let s_proj = net.project(e, x, y).0.clamp(0.0, net.edge_len[e as usize]);
-            let recs = &net.edge_recs[e as usize];
-            let (s, slot) = match self.pick_at[k] {
-                Some(pk) if pk.piece == e => {
-                    let s = if pk.chainage.is_finite() {
-                        pk.chainage.clamp(0.0, net.edge_len[e as usize])
-                    } else {
-                        s_proj
-                    };
-                    (s, recs.slot_of(pk.key).map(|sl| sl as usize))
-                }
-                _ => (s_proj, None),
-            };
-            (net.cut_spot(e, s).unwrap_or(s), slot)
-        };
         let pick_on_node = |k: usize, host_e: u32, outer_e: u32, outer_to_host: &[usize]| -> Option<usize> {
             let pk = self.pick_at[k]?;
             if pk.piece == host_e {
@@ -462,11 +471,32 @@ impl TrackApi {
             }
         };
 
+        // The walk leaves its start node, so a crossover with no length never reaches the other pick.
+        if let (End::Node(n), End::Node(m), [Some(a), Some(b)]) = (ea, eb, self.pick_at) {
+            if n == m && net.node_ok(n) && net.edge_ok(a.piece) {
+                let slot = |p: TrackPick| {
+                    if p.piece == a.piece {
+                        net.edge_recs[a.piece as usize].slot_of(p.key).map(|s| s as usize)
+                    } else {
+                        Self::carry_pick_across(net, p, a.piece, n)
+                    }
+                };
+                if let Some((x, y)) = slot(a).zip(slot(b)).filter(|(x, y)| x != y) {
+                    let edge = a.piece;
+                    let w = u32::from(net.end_node(edge, 1) == n);
+                    if net.platform_len(n) > 0 || platform_at(edge, Some([x, y]), net.port_s(n, edge << 1 | w)) {
+                        return Some(Err(Issue::CrossoverOnPlatform { edge }));
+                    }
+                    return Some(Err(Issue::NoRoomForCrossover { edge }));
+                }
+            }
+        }
+
         // 2. Fast path: both clicks mid-piece on the exact same 2+ track piece (adjacent or non-adjacent).
-        if let (End::Edge { e, x: xa, y: ya }, End::Edge { e: e2, x: xb, y: yb }) = (ea, eb) {
+        if let (End::Edge { e, .. }, End::Edge { e: e2, .. }) = (ea, eb) {
             if e == e2 && net.edge_ok(e) {
                 let n = net.edge_recs[e as usize].n();
-                let ((sa, from), (sb, to)) = (pick_on_edge(0, e, xa, ya), pick_on_edge(1, e, xb, yb));
+                let ((sa, from), (sb, to)) = (pa?, pb?);
                 let (lo, hi) = (sa.min(sb), sa.max(sb));
                 if let (Some(a), Some(b)) = (from, to) {
                     if n >= 2 && a != b {
@@ -501,24 +531,24 @@ impl TrackApi {
         #[derive(Clone)]
         enum StartKind {
             Split { edge: u32, s: f64, slot: Option<usize> },
-            Node { s: Option<f64>, end: NodeEnd, slot: Option<usize> },
+            Node { s: Option<f64>, end: Option<NodeEnd>, slot: Option<usize> },
         }
         let mut starts: Vec<(u32, bool, f64, StartKind)> = vec![];
         match ea {
-            End::Edge { e, x, y } if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 => {
-                let (sa, sl0) = pick_on_edge(0, e, x, y);
+            End::Edge { e, .. } if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 => {
+                let (sa, sl0) = pa?;
                 let len = net.edge_len[e as usize];
                 starts.push((e, true, len - sa, StartKind::Split { edge: e, s: sa, slot: sl0 }));
                 starts.push((e, false, sa, StartKind::Split { edge: e, s: sa, slot: sl0 }));
             }
-            End::Node(na) if net.node_ok(na) && net.platform_len(na) == 0 => {
+            End::Node(na) if net.node_ok(na) => {
                 if let Some((e, _, bp)) = net.blueprint_host(na) {
                     if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 {
                         let (s, len) = (bp.chainage(), net.edge_len[e as usize]);
                         for w in 0..2 {
                             let Some(end) = NodeEnd::of(net, na, e, w) else { continue };
                             let slot = pick_on_node(0, e, end.outer_e, &end.to_host);
-                            starts.push((e, w == 0, if w == 0 { len - s } else { s }, StartKind::Node { s: Some(s), end, slot }));
+                            starts.push((e, w == 0, if w == 0 { len - s } else { s }, StartKind::Node { s: Some(s), end: Some(end), slot }));
                         }
                     }
                 }
@@ -529,10 +559,15 @@ impl TrackApi {
                     }
                     if let Some(end) = NodeEnd::of(net, na, e, w) {
                         let slot = pick_on_node(0, e, end.outer_e, &end.to_host);
-                        starts.push((e, w == 0, net.edge_len[e as usize], StartKind::Node { s: None, end, slot }));
-                    } else if let Ok(s_in) = net.cut_spot(e, net.port_s(na, c)) {
-                        let (sl0, len) = (pick_on_end_node(0, e, w), net.edge_len[e as usize]);
-                        starts.push((e, w == 0, if w == 0 { len - s_in } else { s_in }, StartKind::Split { edge: e, s: s_in, slot: sl0 }));
+                        starts.push((e, w == 0, net.edge_len[e as usize], StartKind::Node { s: None, end: Some(end), slot }));
+                    } else {
+                        let (slot, len) = (pick_on_end_node(0, e, w), net.edge_len[e as usize]);
+                        if let Ok(s) = net.cut_spot(e, net.port_s(na, c)) {
+                            starts.push((e, w == 0, if w == 0 { len - s } else { s }, StartKind::Split { edge: e, s, slot }));
+                        } else {
+                            // Walk even from a blocked end. Only distinct slots on one corridor ask for a crossover.
+                            starts.push((e, w == 0, len, StartKind::Node { s: None, end: None, slot }));
+                        }
                     }
                 }
             }
@@ -608,9 +643,9 @@ impl TrackApi {
                 };
                 let mut reached: Option<(f64, Option<super::crossovers::XoEnd>, Option<usize>)> = None;
                 match eb {
-                    End::Edge { e: e_end, x, y } if cur_e == e_end => {
+                    End::Edge { e: e_end, .. } if cur_e == e_end => {
                         if hit_station { station_err.get_or_insert(start_e); break; }
-                        let (sb, sl1) = pick_on_edge(1, e_end, x, y);
+                        let (sb, sl1) = pb?;
                         if matches!(start_kind, StartKind::Node { s: Some(_), .. }) && wrong_dir(&segs, sb) { continue; }
                         let end1 = sl1.map(|slot| super::crossovers::XoEnd::Split { edge: e_end, s: sb, slot });
                         reached = Some((close(&mut segs, sb), end1, sl1));
@@ -633,7 +668,7 @@ impl TrackApi {
                             let end1 = sl1.map(|slot| super::crossovers::XoEnd::Split { edge: cur_e, s: s_in, slot });
                             reached = Some((close(&mut segs, s_in), end1, sl1));
                         } else {
-                            break;
+                            reached = Some((acc_len, None, pick_on_end_node(1, cur_e, cur_fwd as u32)));
                         }
                     }
                     _ => {}
@@ -641,7 +676,7 @@ impl TrackApi {
                 if let Some((total_len, end1, slot1)) = reached {
                     let end0 = match &start_kind {
                         StartKind::Split { edge, s, slot } => slot.map(|sl| super::crossovers::XoEnd::Split { edge: *edge, s: *s, slot: sl }),
-                        StartKind::Node { end, slot, .. } => slot.map(|sl| end.end(sl)),
+                        StartKind::Node { end, slot, .. } => slot.and_then(|sl| end.as_ref().map(|e| e.end(sl))),
                     };
                     if best.as_ref().is_none_or(|b| total_len < b.total_len) {
                         best = Some(Candidate { total_len, segs, hop_maps, end0, end1, mapped_slot0: cur_slot0, slot1 });
@@ -652,7 +687,10 @@ impl TrackApi {
         }
 
         if let Some(mut cand) = best {
-            if let (Some(a), Some(b), Some(end0), Some(end1)) = (cand.mapped_slot0, cand.slot1, cand.end0, cand.end1) {
+            if let (Some(a), Some(b)) = (cand.mapped_slot0, cand.slot1) {
+                if matches!(ea, End::Node(n) if net.platform_len(n) > 0) {
+                    return (a != b).then_some(Err(Issue::CrossoverOnPlatform { edge: cand.segs[0].edge }));
+                }
                 if a != b {
                     let mut s1 = b;
                     for i in (0..cand.segs.len()).rev() {
@@ -662,13 +700,19 @@ impl TrackApi {
                             s1 = inv[s1];
                         }
                     }
-                    return Some(self.crossover_ops(cand.segs, [end0, end1]));
+                    if let (Some(end0), Some(end1)) = (cand.end0, cand.end1) {
+                        return Some(self.crossover_ops(cand.segs, [end0, end1]));
+                    }
                 }
-                // Same track along the bundle: refuse if it overlaps a station platform or lies collinearly along the bundle.
+                // Even a blocked end can sit on a platform whose anchor is on the next piece.
                 for seg in &cand.segs {
-                    if net.busy_spans(seg.edge, None, Fit::Normal, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
+                    let slots = (a != b).then_some(seg.slots);
+                    if net.busy_spans(seg.edge, slots, Fit::Normal, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
                         return Some(Err(Issue::CrossoverOnPlatform { edge: seg.edge }));
                     }
+                }
+                if a != b {
+                    return Some(Err(Issue::NoRoomForCrossover { edge: cand.segs[0].edge }));
                 }
                 let pt_of = |end: End| match end {
                     End::Edge { x, y, .. } | End::Free { x, y, .. } => (x, y),

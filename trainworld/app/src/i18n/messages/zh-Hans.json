@@ -1296,7 +1296,6 @@
   "issues.reversal": "轨道会掉头折回。",
   "issues.roadsMissing": "这里的道路数据没有加载出来。请重试。",
   "issues.rubberTyredJoin": "胶轮地铁轨道只能和其他胶轮地铁轨道相接。",
-  "issues.splitPoint": "{what, select, station {离轨道尽头太近。车站两侧各需要 5 m 轨道。} branch {离轨道尽头太近。支线两侧各需要 5 m 轨道。} crossover {离轨道尽头太近。渡线两侧各需要 5 m 轨道。} point {离轨道尽头太近。点两侧各需要 5 m 轨道。} other {离轨道尽头太近。分岔两侧各需要 5 m 轨道。}}",
   "issues.splitRamp": "{what, select, station {不能在坡道上放置车站。} branch {不能在坡道上放置支线。} crossover {不能在坡道上放置渡线。} point {不能在坡道上放置点。} other {不能在坡道上放置分岔。}}",
   "issues.stationCurveTight": "这里的轨道弯得太急，建不了车站。",
   "issues.stationFamily": "有轨电车轨道和铁路轨道相接的地方不能设车站。",

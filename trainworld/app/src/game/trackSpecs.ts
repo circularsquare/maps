@@ -82,6 +82,7 @@ export const TRAIN_TYPES = {
 } as const;
 
 export const BASE_M_PER_KM = 75;
+export const SPLIT_ROOM = 5;
 export const SINGLE_TRACK_COST = 0.6;
 export const STATION_FIXED_M = 50;
 export const STATION_LEVEL_200 = [175.0, 150.0, 125.0, 100.0, 75.0, 25.0, 40.0, 55.0, 70.0, 85.0, 100.0] as const;

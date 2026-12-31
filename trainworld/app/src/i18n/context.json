@@ -1422,7 +1422,6 @@
   "issues.dailyTaken": "Exact schedule refusal. {vehicle} is tram or train (other). {time} is the local departure time already taken in this direction.",
   "issues.scheduleChange": "General refusal for an invalid schedule edit.",
   "issues.pointOnCrossover": "Refusal when adding a point or drawing a branch from a crossover.",
-  "issues.splitPoint": "Refusal of placing a station, junction, branch, crossover or point within 5 m of the end of a piece of track or another junction. what: station, branch, crossover, point, or other (junction).",
   "issues.splitRamp": "Refusal of placing a station, junction, branch, crossover or point on a ramp. what: station, branch, crossover, point, or other (junction).",
   "issues.builtStationLevel": "Refusal, or the reason after 'some pieces could not change', when a blueprint track piece is set to another level while a constructed station stands on it.",
   "issues.nodeInUse": "Refusal of moving constructed track.",

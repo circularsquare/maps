@@ -669,7 +669,7 @@ impl Network {
     /// `PROJECT_EPS` of `SPLIT_ROOM`, not on a ramp, and not inside another track's platform. Returns post-snap chainage and
     /// the level there.
     pub(in crate::track) fn split_point_ok(&self, e: u32, s: f64, slots: Option<[usize; 2]>) -> Result<(f64, Lv), Issue> {
-        let refuse = Issue::SplitPoint { edge: e, what: Placing::Crossover };
+        let refuse = Issue::NoRoomForCrossover { edge: e };
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }

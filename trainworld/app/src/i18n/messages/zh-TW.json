@@ -1296,7 +1296,6 @@
   "issues.reversal": "軌道會往回折，和自己重疊。",
   "issues.roadsMissing": "這裡的道路資料沒有載入。請再試一次。",
   "issues.rubberTyredJoin": "膠輪捷運軌道只能和其他膠輪捷運軌道相接。",
-  "issues.splitPoint": "{what, select, station {太靠近軌道盡頭。車站兩側各需要 5 m 軌道。} branch {太靠近軌道盡頭。支線兩側各需要 5 m 軌道。} crossover {太靠近軌道盡頭。渡線兩側各需要 5 m 軌道。} point {太靠近軌道盡頭。點兩側各需要 5 m 軌道。} other {太靠近軌道盡頭。分岔兩側各需要 5 m 軌道。}}",
   "issues.splitRamp": "{what, select, station {無法在坡道上放置車站。} branch {無法在坡道上放置支線。} crossover {無法在坡道上放置渡線。} point {無法在坡道上放置點。} other {無法在坡道上放置分岔。}}",
   "issues.stationCurveTight": "這裡的軌道彎得太急，蓋不了車站。",
   "issues.stationFamily": "路面電車軌道和鐵路軌道相接的地方不能設車站。",

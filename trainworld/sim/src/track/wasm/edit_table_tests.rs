@@ -24,6 +24,7 @@ enum Edit {
     Station(Vec<u8>, u32),
     Whole(u8),
     Branch,
+    StationShortcut,
     /// A branch from the station's marker (or its track at y `click`), naming no track, to (-350, `to`), whose junction
     /// is at (0, `lands`); `back` draws it from the far end.
     Unnamed { click: Option<f64>, to: f64, lands: f64, back: bool },
@@ -31,6 +32,8 @@ enum Edit {
     Near { draw: Draw, click: f64, lands: f64, by: f64 },
     /// Add a point on the track on x = 0 at y.
     Point(f64),
+    ReusePoint(f64),
+    CloseBranch,
     /// Draw a branch starting on the first crossover single in the network.
     BranchCrossover,
     /// Move `piece` to level `lv`, checking that undo and redo match.
@@ -45,8 +48,8 @@ enum Edit {
 enum Draw {
     /// A branch to this point.
     To(f64, f64),
-    /// A crossover to the other track, 150 m on.
-    Crossover,
+    /// A crossover to the other track at this y.
+    Crossover(f64),
     /// A merge from the free track of the double ending at (0, 0) onto the single track past it.
     Merge,
 }
@@ -57,9 +60,9 @@ fn draw_near(a: &mut TrackApi, draw: Draw, click: f64, lands: f64, by: f64) -> u
     let (mut join, mut pick) = (vec![], None);
     let route = match draw {
         Draw::To(x, y) => ends(on(a, 0.0, click), free(x, y)),
-        Draw::Crossover => {
-            join = vec![-2.0, click, 2.0, click - 150.0];
-            ends(on(a, -2.0, click), on(a, 2.0, click - 150.0))
+        Draw::Crossover(to) => {
+            join = vec![-2.0, click, 2.0, to];
+            ends(on(a, -2.0, click), on(a, 2.0, to))
         }
         Draw::Merge => {
             let (net, joint) = (&a.w.net, node_near(a, 0.0, 0.0));
@@ -92,7 +95,7 @@ fn draw_near(a: &mut TrackApi, draw: Draw, click: f64, lands: f64, by: f64) -> u
     let (first, last) = (a.route_pieces[0], *a.route_pieces.last().unwrap());
     match draw {
         Draw::To(..) => {}
-        Draw::Crossover => assert!(net.is_crossover_single(first), "laid as a crossover"),
+        Draw::Crossover(_) => assert!(net.is_crossover_single(first), "laid as a crossover"),
         Draw::Merge => assert!(net.host_run(first).is_some_and(|r| r.tail) && !net.is_crossover_single(first), "laid as a merge"),
     }
     let laid: Vec<_> = [first, last].iter().flat_map(|&e| [0, 1].map(|w| net.end_node(e, w) as usize)).map(|n| [net.node_x[n], net.node_y[n]]).collect();
@@ -135,6 +138,18 @@ impl Edit {
                 let from = at_node(api, node_near(api, 0.0, 0.0));
                 api.add_route(&ends(from, free(350.0, -700.0)), &[], 1, false)
             }
+            StationShortcut => {
+                let far = piece_near(api, 720.0, -800.0);
+                assert_ne!(far, *piece);
+                let route = ends(at_node(api, *station), [2.0, far as f64, 720.0, -800.0, 0.0]);
+                let hover = api.preview_route(&route, &[], 1, false);
+                let code = api.add_route(&route, &[], 1, false);
+                assert_eq!(hover[0] == 1.0, code == 0);
+                if code == 0 {
+                    assert!(!api.w.net.is_crossover_single(api.route_pieces[0]));
+                }
+                code
+            }
             Unnamed { click, to, lands, back } => {
                 let near = click.map_or_else(|| at_node(api, *station), |y| [2.0, piece_near(api, 0.0, y) as f64, 0.0, y, 0.0]);
                 let far = free(-350.0, *to);
@@ -146,7 +161,34 @@ impl Edit {
                 code
             }
             Near { draw, click, lands, by } => draw_near(api, *draw, *click, *lands, *by),
-            Point(y) => api.add_point(piece_near(api, 0.0, *y), 0.0, *y),
+            Point(y) => {
+                let save = api.save();
+                let code = api.add_point(piece_near(api, 0.0, *y), 0.0, *y);
+                if code == 0 {
+                    let drawn = api.save();
+                    assert!(drawn != save && !api.last_noop(), "no point added at {y}");
+                    assert_eq!(api.undo(), 0);
+                    assert!(api.save() == save);
+                    assert_eq!(api.redo(), 0);
+                    assert!(api.save() == drawn);
+                }
+                code
+            }
+            ReusePoint(y) => {
+                let save = api.save();
+                let code = api.add_point(piece_near(api, 0.0, *y), 0.0, *y);
+                assert!(api.save() == save && (code != 0 || api.last_noop()), "point at {y} changed the track");
+                code
+            }
+            CloseBranch => {
+                let on = |y| [2.0, *piece as f64, 0.0, y, 0.0];
+                let ends = ends(on(0.0), on(3.0));
+                let pis = [350.0, 350.0, 100.0, 0.0];
+                let hover = api.preview_route(&ends, &pis, 1, false);
+                let code = api.add_route(&ends, &pis, 1, false);
+                assert_eq!(hover[0] == 1.0, code == 0);
+                code
+            }
             BranchCrossover => {
                 let xo = (0..api.w.net.edge_count() as u32).find(|&e| api.w.net.is_crossover_single(e)).expect("a crossover single");
                 let (x, y, _) = crate::track::geom::pos_at(api.w.net.edge_pieces(xo), api.w.net.edge_len[xo as usize] * 0.5);
@@ -427,7 +469,7 @@ fn near_a_junction() -> Vec<Row> {
                 host(&[], false, &[(0.0, NORTH)], built), near(Draw::To(-350.0, -700.0), click, lands)));
         }
         rows.push(Row::laid(format!("crossover at 3 m from a {name} junction"),
-            host(&[], false, &[(0.0, NORTH)], built), near(Draw::Crossover, -3.0, -5.1)));
+            host(&[], false, &[(0.0, NORTH)], built), near(Draw::Crossover(-153.0), -3.0, -5.1)));
         rows.push(Row::laid(format!("merge at 3 m from a {name} junction"),
             host(&[], true, &[(-400.0, SOUTH)], built), near(Draw::Merge, -397.0, -394.9)));
         for (click, lands) in [(-3.0, 0.0), (-6.0, -9.0)] {
@@ -462,7 +504,6 @@ fn near_a_junction() -> Vec<Row> {
             l
         }, vec![Near { draw: Draw::To(-350.0, -700.0), click: curve + 1.0, lands, by }, Construct]));
     }
-    // T-8161: refused cuts name what was being placed and whether it was too close to an end or on a ramp.
     let ramped = || {
         let mut a = api_rich();
         a.set_auto_crossovers(false);
@@ -477,15 +518,53 @@ fn near_a_junction() -> Vec<Row> {
         900.0 - (r0 + r1) * 0.5
     };
     rows.push(Row::refused("branch on a ramp".into(), ramped, Near { draw: Draw::To(-350.0, -700.0), click: ramp_y, lands: 0.0, by: 0.0 }, "SplitRamp:Branch"));
-    rows.push(Row::refused("crossover on a ramp".into(), ramped, Near { draw: Draw::Crossover, click: ramp_y, lands: 0.0, by: 0.0 }, "SplitRamp:Crossover"));
+    let crossover = |click, to| Near { draw: Draw::Crossover(to), click, lands: 0.0, by: 0.0 };
+    rows.push(Row::refused("crossover on a ramp".into(), ramped, crossover(ramp_y, ramp_y - 150.0), "SplitRamp:Crossover"));
     rows.push(Row::refused("point on a ramp".into(), ramped, Point(ramp_y), "SplitRamp:Point"));
-    rows.push(Row::refused("point 3 m from an end".into(), host(&[], false, &[], false), Point(897.0), "SplitPoint:Point"));
-    rows.push(Row::refused(
-        "crossover between built junctions 9 m apart".into(),
-        host(&[], false, &[(0.0, NORTH), (-9.0, SOUTH)], true),
-        Near { draw: Draw::Crossover, click: -4.5, lands: 0.0, by: 0.0 },
-        "SplitPoint:Crossover",
-    ));
+    let joint = move |y: f64| move || {
+        let mut l = host(&[], false, &[], false)();
+        assert_eq!(l.api.add_point(l.piece, 0.0, y), 0, "{}", l.api.issue_kinds());
+        l
+    };
+    rows.push(Row::laid("point 3 m from an end".into(), host(&[], false, &[], false), vec![ReusePoint(897.0)]));
+    rows.push(Row::laid("point 3 m from a joint".into(), joint(0.0), vec![ReusePoint(3.0)]));
+    rows.push(Row::laid("point 3 m from a planned junction".into(), host(&[], false, &[(0.0, NORTH)], false), vec![ReusePoint(-3.0)]));
+    rows.push(Row::laid("point 6 m from an end with a curve 4.5 m in".into(), host(CURVED, false, &[], false),
+        vec![Point(curve + 4.5), Point(curve - 1.5)]));
+    rows.push(Row::laid("crossover 3 m from a joint".into(), joint(0.0), near(Draw::Crossover(-147.0), 3.0, 0.0)));
+    for (click, lands) in [(-3.5, 0.0), (-5.5, -9.0)] {
+        rows.push(Row::laid(format!("crossover at {click} between built junctions 9 m apart"),
+            host(&[], false, &[(0.0, NORTH), (-9.0, SOUTH)], true), near(Draw::Crossover(click - 150.0), click, lands)));
+    }
+    rows.push(Row::refused("crossover 3 m either side of a joint".into(), joint(0.0), crossover(3.0, -3.0), "NoRoomForCrossover"));
+    rows.push(Row::laid("single track from an end station past a joint on a curved double".into(), move || {
+        let mut l = host(CURVED, false, &[], false)();
+        l.station = node_near(&l.api, 0.0, 900.0);
+        assert_eq!(l.api.add_point(l.piece, 0.0, 0.0), 0, "{}", l.api.issue_kinds());
+        assert_eq!(l.api.set_station(l.station, 120, "S".into()), 0, "{}", l.api.issue_kinds());
+        assert_eq!(l.api.construct_all(), 0, "{}", l.api.issue_kinds());
+        l
+    }, vec![StationShortcut]));
+    for (click, to) in [(898.0, 748.0), (748.0, 898.0), (898.0, 896.0), (893.0, 889.0)] {
+        rows.push(Row::refused(format!("crossover at an end station from {click} to {to}"), move || {
+            let mut l = host(&[], false, &[], false)();
+            l.station = node_near(&l.api, 0.0, 900.0);
+            assert_eq!(l.api.add_station_as(1, l.station, 0.0, 900.0, 120, "S".into(), TEMPLATE_SIDE, 2, 0.0, 900.0), 0, "{}", l.api.issue_kinds());
+            assert_eq!(l.api.construct_all(), 0, "{}", l.api.issue_kinds());
+            assert_eq!(l.api.add_point(l.piece, 0.0, 891.0), 0, "{}", l.api.issue_kinds());
+            l
+        }, crossover(click, to), "CrossoverOnPlatform"));
+    }
+    rows.push(Row::refused("crossover at a loose end on a 9 m piece".into(), joint(891.0),
+        crossover(897.0, 747.0), "NoRoomForCrossover"));
+    rows.push(Row::refused("branch with ends 3 m apart".into(), host(&[], false, &[], false), CloseBranch, "EdgeLoop"));
+    rows.push(Row::laid("branch 3 m from the end of a piece waiting to get longer".into(), move || {
+        let mut l = host(&[], false, &[], false)();
+        let south = node_near(&l.api, 0.0, -900.0);
+        assert_eq!(l.api.move_node(south, 0.0, -1500.0), 0, "{}", l.api.issue_kinds());
+        assert!(!l.api.w.net.move_plan.is_empty());
+        l
+    }, near(Draw::To(-350.0, -700.0), 897.0, 894.9)));
     rows.push(Row::refused("branch from a crossover".into(), over_a_crossover, BranchCrossover, "PointOnCrossover"));
     rows.push(Row::laid(
         "planned double to -1 across a built tunnel".into(),

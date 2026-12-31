@@ -437,13 +437,19 @@ export function trackSets(a: TrackApi, ids?: Uint32Array) {
     if (!v) setSlots.set(st[k], (v = []));
     v.push(st[k + 1]);
   }
+  const joints = ids ? a.planned_joints_of(ids) : a.planned_joints(), plannedJoints = new Map<number, number[]>();
+  for (let k = 0; k < joints.length; k += 2) {
+    let nodes = plannedJoints.get(joints[k]);
+    if (!nodes) plannedJoints.set(joints[k], (nodes = []));
+    nodes.push(joints[k + 1]);
+  }
   // Keep stop codes as well as peer ids (ClockEdge.platNext).
   const pc = ids ? a.platform_continues_of(ids) : a.platform_continues(), platNext = new Map<number, [number, number]>();
   for (let k = 0; k + 2 < pc.length; k += 3) platNext.set(pc[k], [pc[k + 1], pc[k + 2]]);
   const width = new TrackWidth();
   for (const v of offsets.values()) width.offset(v, 1);
   for (const v of bundles.values()) width.bundle(v, 1);
-  return { bundles, offsets, ways, planned, loose, setSlots, spread, platNext, width };
+  return { bundles, offsets, ways, planned, loose, setSlots, spread, platNext, plannedJoints, width };
 }
 
 function setGroups(s: { complex: Map<number, number>; dots: Map<number, number> }, id: number, c: number, d: number) {
@@ -553,10 +559,10 @@ type EdgeOwn = Pick<ClockEdge, "kind" | "setWay" | "autoWay" | "crossover">;
 /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
 export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, own: EdgeOwn): ClockEdge {
   const { kind, setWay, autoWay, crossover } = own;
-  const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id);
+  const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id), joints = tk.plannedJoints.get(id);
   return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay, ...(crossover ? { crossover } : {}),
     lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], slowRamp: ei[i + EDGE_COL.slowRamp] === 1, limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
-    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
+    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), ...(joints ? { plannedJoints: joints } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
 }
 
 /** an edge's own calls: its kind, and on single track its crossover mark and ways */
@@ -577,6 +583,7 @@ export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: Edge
     && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
     && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.setSlots ?? NO_OFFSETS, tk.setSlots.get(id) ?? NO_OFFSETS)
+    && sameNumbers(r.plannedJoints ?? NO_OFFSETS, tk.plannedJoints.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.platNext ?? NO_OFFSETS, tk.platNext.get(id) ?? NO_OFFSETS)
     && Object.is(r.lengthM, ei[i + EDGE_COL.length]) && Object.is(r.cost, ei[i + EDGE_COL.cost]) && Object.is(r.vminKmh, ei[i + EDGE_COL.speed]) && r.levelMin === ei[i + EDGE_COL.levelMin] && r.levelMax === ei[i + EDGE_COL.levelMax] && r.slowRamp === (ei[i + EDGE_COL.slowRamp] === 1);
 }

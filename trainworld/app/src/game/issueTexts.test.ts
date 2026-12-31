@@ -33,6 +33,8 @@ for (const file of files.filter(f => f.endsWith(".rs") && !f.endsWith("tests.rs"
 const codes = ["BrtStop", "PortStop", "CrossingOverlap", "NoRoomToSpread:Split"];
 for (const kind of variants("net", "Issue")) {
   if (kind === "NoTrackStop") continue;
+  // T-6660's plan: a leftover CutRoom shows "That cannot be placed here." (issues.fallback) on purpose.
+  if (kind === "CutRoom") continue;
   if (details[kind]) {
     if (!details[kind].length) throw new Error("No sub-kinds for " + kind);
     for (const part of details[kind]) codes.push(kind + ":" + part);

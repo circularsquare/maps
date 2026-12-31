@@ -247,7 +247,7 @@ function trackApi() {
     edge_bundles: bundles, edge_bundles_of: bundles, track_rows: tracks, track_rows_of: tracks,
     planned_tracks: plans, planned_tracks_of: plans, loose_track_ends: empty, loose_track_ends_of: empty,
     own_way_pieces: empty, own_way_pieces_of: empty, set_way_tracks: empty, set_way_tracks_of: empty,
-    spreads: empty, spreads_of: empty, platform_continues: empty, platform_continues_of: empty,
+    spreads: empty, spreads_of: empty, platform_continues: empty, platform_continues_of: empty, planned_joints: empty, planned_joints_of: empty,
   } as unknown as TrackApi;
 }
 const model = trackApi(), kept = trackSets(model);

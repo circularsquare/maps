@@ -1381,7 +1381,6 @@
   "issues.reversal": "Il binario tornerebbe indietro su sé stesso.",
   "issues.roadsMissing": "Le strade qui non sono state caricate. Riprova.",
   "issues.rubberTyredJoin": "I binari della metro su gomma possono collegarsi solo ad altri binari della metro su gomma.",
-  "issues.splitPoint": "{what, select, station {Troppo vicino alla fine del binario. Una stazione richiede 5 m di binario per lato.} branch {Troppo vicino alla fine del binario. Una diramazione richiede 5 m di binario per lato.} crossover {Troppo vicino alla fine del binario. Una comunicazione richiede 5 m di binario per lato.} point {Troppo vicino alla fine del binario. Un punto richiede 5 m di binario per lato.} other {Troppo vicino alla fine del binario. Un bivio richiede 5 m di binario per lato.}}",
   "issues.splitRamp": "{what, select, station {Impossibile posizionare una stazione su una rampa.} branch {Impossibile posizionare una diramazione su una rampa.} crossover {Impossibile posizionare una comunicazione su una rampa.} point {Impossibile posizionare un punto su una rampa.} other {Impossibile posizionare un bivio su una rampa.}}",
   "issues.stationCurveTight": "Qui il binario curva troppo strettamente per una stazione.",
   "issues.stationFamily": "Una stazione non può trovarsi dove si incontrano binari tram e binari ferroviari.",

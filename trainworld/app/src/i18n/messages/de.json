@@ -1296,7 +1296,6 @@
   "issues.reversal": "Das Gleis würde auf sich selbst zurücklaufen.",
   "issues.roadsMissing": "Die Straßen hier wurden nicht geladen. Versuch es nochmal.",
   "issues.rubberTyredJoin": "Gummireifen-Metrogleise können nur mit anderen Gummireifen-Metrogleisen verbunden werden.",
-  "issues.splitPoint": "{what, select, station {Zu nah am Gleisende. Eine Station braucht auf jeder Seite 5 m Gleis.} branch {Zu nah am Gleisende. Ein Abzweig braucht auf jeder Seite 5 m Gleis.} crossover {Zu nah am Gleisende. Eine Gleisverbindung braucht auf jeder Seite 5 m Gleis.} point {Zu nah am Gleisende. Ein Punkt braucht auf jeder Seite 5 m Gleis.} other {Zu nah am Gleisende. Eine Verzweigung braucht auf jeder Seite 5 m Gleis.}}",
   "issues.splitRamp": "{what, select, station {Eine Station kann nicht auf einer Rampe platziert werden.} branch {Ein Abzweig kann nicht auf einer Rampe platziert werden.} crossover {Eine Gleisverbindung kann nicht auf einer Rampe platziert werden.} point {Ein Punkt kann nicht auf einer Rampe platziert werden.} other {Eine Verzweigung kann nicht auf einer Rampe platziert werden.}}",
   "issues.stationCurveTight": "Das Gleis ist hier zu eng gebogen für eine Station.",
   "issues.stationFamily": "Wo Straßenbahngleis und Eisenbahngleis zusammentreffen, kann keine Station stehen.",

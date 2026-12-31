@@ -1072,7 +1072,7 @@ pub enum Issue {
     DailyFull { line: u32 },
     DailyGone { line: u32 },
     /// A split point too near a node or outside the edge.
-    SplitPoint { edge: u32, what: Placing },
+    CutRoom { edge: u32 },
     PointOnCrossover { edge: u32 },
     /// T-3974: a crossover on piece `edge` that would be shorter than the S of 40 km/h or would lie on a station's platform.
     NoRoomForCrossover { edge: u32 },
@@ -1164,7 +1164,7 @@ impl IssueTarget {
     }
 }
 
-/// What a refused cut was placing (`Issue::SplitPoint`, `Issue::SplitRamp`).
+/// What a refused cut was placing (`Issue::SplitRamp`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Placing {
     Station,
@@ -1181,7 +1181,7 @@ impl Issue {
         match *self {
             Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge }
             | StationTrack { edge } | EdgeLoop { edge } | Tracks { edge } | Cable { edge, .. } | KeepsKind { edge, .. }
-            | BuiltStationLevel { edge } | SplitPoint { edge, .. } | PointOnCrossover { edge } | NoRoomForCrossover { edge }
+            | BuiltStationLevel { edge } | CutRoom { edge } | PointOnCrossover { edge } | NoRoomForCrossover { edge }
             | CrossoverOnPlatform { edge } | SplitRamp { edge, .. } | AddTrack { edge, .. } => Target::Piece(edge),
             Crossing { e1, e2, .. } | FlatCrossing { e1, e2, .. } => Target::Pair([e1, e2]),
             NodeHeading { node, edge } => Target::Joint { node, edge: Some(edge) },
@@ -1205,10 +1205,11 @@ impl Issue {
         }
     }
 
-    /// Name what was being placed on a refused cut (`SplitPoint` or `SplitRamp`).
+    /// Name what was being placed on a refused cut on a ramp.
     pub(crate) fn placing(mut self, w: Placing) -> Self {
         match &mut self {
-            Issue::SplitPoint { what, .. } | Issue::SplitRamp { what, .. } => *what = w,
+            Issue::CutRoom { edge } if w == Placing::Crossover => return Issue::NoRoomForCrossover { edge: *edge },
+            Issue::SplitRamp { what, .. } => *what = w,
             _ => {}
         }
         self

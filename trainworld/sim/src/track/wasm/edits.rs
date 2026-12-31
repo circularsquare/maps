@@ -508,7 +508,7 @@ impl TrackApi {
     /// the shape unchanged, as a station's split leaves it; the node then drags like any other
     /// (on unmoved constructed track, splits cleanly at zero cost without disrupting running lines).
     /// On an edge already in `MovePlan`, inserts a PI into the planned alignment instead.
-    /// One undoable edit.
+    /// Reusing a nearby point leaves undo untouched.
     pub fn add_point(&mut self, id: u32, x: f64, y: f64) -> u32 {
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
@@ -517,12 +517,15 @@ impl TrackApi {
             return self.refuse(Issue::PointOnCrossover { edge: id });
         }
         if !x.is_finite() || !y.is_finite() {
-            return self.refuse(Issue::SplitPoint { edge: id, what: Placing::Point });
+            return self.refuse(Issue::CutRoom { edge: id });
         }
         if self.w.net.move_plan.touches_edge(&self.w.net, id) {
             return self.add_point_move_plan(id, x, y);
         }
         let s = self.w.net.project(id, x, y).0;
+        if self.w.net.point_near(id, s).is_some() {
+            return self.noop();
+        }
         if let Err(i) = self.w.net.split_joint(id, s) {
             return self.refuse(i.placing(Placing::Point));
         }

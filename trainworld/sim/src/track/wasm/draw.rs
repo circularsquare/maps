@@ -120,7 +120,7 @@ impl TrackApi {
             return Ok(Cut::Reuse(b.node));
         }
         if host_tracks.blueprint_nodes().iter().any(|b| (b.chainage() - at).abs() < SPLIT_ROOM) {
-            return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
+            return Err(Issue::EdgeLoop { edge: u32::MAX });
         }
         if net.edge_built[e as usize] && host_tracks.blueprint_nodes().len() < MAX_BLUEPRINT_NODES {
             let host = planned.map_or_else(|| net.edge_data(e).unwrap(), |(_, h)| h.clone());
@@ -198,6 +198,11 @@ impl TrackApi {
                         None
                     }
                 });
+                if let Some(PriorCut::Split { edge, s: first_s, .. }) = prior_cut {
+                    if edge == e && (net.cut_chainage(e, first_s) - at).abs() < SPLIT_ROOM {
+                        return Err(Issue::EdgeLoop { edge: u32::MAX });
+                    }
+                }
                 let (x, y, level) = (nd.x, nd.y, nd.level);
                 match self.cut_at(e, s, nd, at, prior_cut, ids, nodes, edges).map_err(|i| i.placing(Placing::Branch))? {
                     Cut::Reuse(b_node) => {
@@ -1595,27 +1600,7 @@ pub(super) fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
         return end;
     }
     let (s, _) = net.project(e, x, y);
-    let len = net.edge_len[e as usize];
-    let which = if s < len / 2.0 { 0 } else { 1 };
-    let n = net.end_node(e, which);
-    let i = n as usize;
-    let p = &net.ports_at(n);
-    let at_end = !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s);
-    if at_end && net.platform_len(i as u32) == 0 && net.edge_a[e as usize] != net.edge_b[e as usize] {
-        if p.n == 2 && p.side[0] != p.side[1] {
-            return End::Node(n);
-        }
-        if p.n == 1 {
-            // into the track from its end, against the way to the route's next point
-            let pcs = net.edge_pieces(e);
-            let inner = geom::pos_at(pcs, if which == 0 { len.min(1.0) } else { (len - 1.0).max(0.0) });
-            let (nx, ny) = net.line_end(e, which as usize);
-            if (inner.0 - nx) * (toward.0 - nx) + (inner.1 - ny) * (toward.1 - ny) < 0.0 {
-                return End::Node(n);
-            }
-        }
-    }
-    match net.cut_spot(e, s) {
+    match split_room_at(net, e, s, Some(toward)) {
         Ok(at) if at == s => end,
         Ok(at) => {
             let (x, y, _) = geom::pos_at(net.edge_pieces(e), at);
@@ -1623,6 +1608,31 @@ pub(super) fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
         }
         Err(n) => End::Node(n),
     }
+}
+
+/// A crossover needs the same tracks beyond the joint. Only a branch can carry on past a loose end.
+pub(super) fn split_room_at(net: &Network, e: u32, s: f64, toward: Option<(f64, f64)>) -> Result<f64, u32> {
+    let len = net.edge_len[e as usize];
+    let which = if s < len / 2.0 { 0 } else { 1 };
+    let n = net.end_node(e, which);
+    let i = n as usize;
+    let p = &net.ports_at(n);
+    let at_end = !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s);
+    if at_end && net.platform_len(i as u32) == 0 && net.edge_a[e as usize] != net.edge_b[e as usize] {
+        if p.n == 2 && p.side[0] != p.side[1] && (toward.is_some() || net.corridor_step(e, which).is_some()) {
+            return Err(n);
+        }
+        if let Some(toward) = toward.filter(|_| p.n == 1) {
+            // into the track from its end, against the way to the route's next point
+            let pcs = net.edge_pieces(e);
+            let inner = geom::pos_at(pcs, if which == 0 { len.min(1.0) } else { (len - 1.0).max(0.0) });
+            let (nx, ny) = net.line_end(e, which as usize);
+            if (inner.0 - nx) * (toward.0 - nx) + (inner.1 - ny) * (toward.1 - ny) < 0.0 {
+                return Err(n);
+            }
+        }
+    }
+    net.cut_spot(e, s)
 }
 
 pub(super) fn bare_end(net: &Network, n: u32) -> bool {

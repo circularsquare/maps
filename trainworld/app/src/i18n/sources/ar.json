@@ -1448,7 +1448,6 @@
   "issues.reversal": "The track would turn back on itself.",
   "issues.roadsMissing": "The roads here did not load. Try again.",
   "issues.rubberTyredJoin": "Rubber-tired metro track can only join other rubber-tired metro track.",
-  "issues.splitPoint": "{what, select, station {Too close to the end of the track. A station needs 5 m of track on each side.} branch {Too close to the end of the track. A branch needs 5 m of track on each side.} crossover {Too close to the end of the track. A crossover needs 5 m of track on each side.} point {Too close to the end of the track. A point needs 5 m of track on each side.} other {Too close to the end of the track. A junction needs 5 m of track on each side.}}",
   "issues.splitRamp": "{what, select, station {Can't place a station on a ramp.} branch {Can't place a branch on a ramp.} crossover {Can't place a crossover on a ramp.} point {Can't place a point on a ramp.} other {Can't place a junction on a ramp.}}",
   "issues.stationCurveTight": "The track curves too tightly here for a station.",
   "issues.stationFamily": "A station can't be where tram track and train track meet.",

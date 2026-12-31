@@ -1414,7 +1414,6 @@
   "issues.dailyTaken": "{vehicle, select, tram {A tram already leaves at {time}.} other {A train already leaves at {time}.}}",
   "issues.scheduleChange": "That schedule change didn't work.",
   "issues.pointOnCrossover": "A crossover can't have a point or a branch added to it.",
-  "issues.splitPoint": "{what, select, station {Too close to the end of the track. A station needs 5 m of track on each side.} branch {Too close to the end of the track. A branch needs 5 m of track on each side.} crossover {Too close to the end of the track. A crossover needs 5 m of track on each side.} point {Too close to the end of the track. A point needs 5 m of track on each side.} other {Too close to the end of the track. A junction needs 5 m of track on each side.}}",
   "issues.splitRamp": "{what, select, station {Can't place a station on a ramp.} branch {Can't place a branch on a ramp.} crossover {Can't place a crossover on a ramp.} point {Can't place a point on a ramp.} other {Can't place a junction on a ramp.}}",
   "issues.builtStationLevel": "A built station here would change level.",
   "issues.nodeInUse": "Built track cannot be moved.",

@@ -57,6 +57,7 @@ fn row<const N: usize>(out: &mut String, name: &str, fields: [String; N], breaks
 
 fn render_ts() -> String {
     use std::fmt::Write;
+    use crate::track::net::SPLIT_ROOM;
     let mut out = String::from("// Generated from params.rs by app_tables.rs. Update with agent_cargo.py test write_track_specs --ignored.\n\nexport const TRACK_SPECS = {\n");
     for kind in TrackKind::ALL {
         let mut name = format!("{kind:?}");
@@ -98,6 +99,7 @@ fn render_ts() -> String {
         row(&mut out, &name, fields, &[6, 14]);
     }
     writeln!(out, "}} as const;\n\nexport const BASE_M_PER_KM = {BASE_COST_PER_KM};\n\
+        export const SPLIT_ROOM = {SPLIT_ROOM};\n\
         export const SINGLE_TRACK_COST = {SINGLE_TRACK_COST};\n\
         export const STATION_FIXED_M = {STATION_FIXED_200};\n\
         export const STATION_LEVEL_200 = {STATION_LEVEL_200:?} as const;\n\

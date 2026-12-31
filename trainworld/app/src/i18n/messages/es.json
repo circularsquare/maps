@@ -1296,7 +1296,6 @@
   "issues.reversal": "La vía daría la vuelta sobre sí misma.",
   "issues.roadsMissing": "No se cargaron las carreteras de aquí. Inténtalo de nuevo.",
   "issues.rubberTyredJoin": "Las vías de metro sobre neumáticos solo pueden unirse a otras vías de metro sobre neumáticos.",
-  "issues.splitPoint": "{what, select, station {Demasiado cerca del final de la vía. Una estación necesita 5 m de vía a cada lado.} branch {Demasiado cerca del final de la vía. Un ramal necesita 5 m de vía a cada lado.} crossover {Demasiado cerca del final de la vía. Un cruce de vías necesita 5 m de vía a cada lado.} point {Demasiado cerca del final de la vía. Un punto necesita 5 m de vía a cada lado.} other {Demasiado cerca del final de la vía. Una bifurcación necesita 5 m de vía a cada lado.}}",
   "issues.splitRamp": "{what, select, station {No se puede colocar una estación en una rampa.} branch {No se puede colocar un ramal en una rampa.} crossover {No se puede colocar un cruce de vías en una rampa.} point {No se puede colocar un punto en una rampa.} other {No se puede colocar una bifurcación en una rampa.}}",
   "issues.stationCurveTight": "La vía tiene aquí una curva demasiado cerrada para una estación.",
   "issues.stationFamily": "No puede haber una estación donde se unen la vía de tranvía y la vía de tren.",

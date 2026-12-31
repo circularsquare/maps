@@ -551,7 +551,7 @@ impl Network {
             }
             mid = w.target(len, c.at + half, half.abs(), c.node);
         }
-        let mid = mid.ok_or(Issue::SplitPoint { edge: c.e, what: Placing::Junction })?;
+        let mid = mid.ok_or(Issue::CutRoom { edge: c.e })?;
         let to = mid - half;
         let (joint, first, second, _) = self.cut_line(&w.line, to, Some(to), c.e)?;
         let joint = (c.node, (joint.x, joint.y, joint.level));

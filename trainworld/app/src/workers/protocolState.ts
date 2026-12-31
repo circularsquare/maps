@@ -214,6 +214,7 @@ export interface ClockEdge {
   setSlots?: number[];
   /** Platform walk at [a, b] from TrackApi.platform_continues. Peer id or -1 end/station, -2 junction, -3 family, -4 tracks part. Defaults to [-1, -1]. */
   platNext?: [number, number];
+  plannedJoints?: number[];
   levelMin: number;
   levelMax: number;
 }

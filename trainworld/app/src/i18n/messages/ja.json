@@ -1296,7 +1296,6 @@
   "issues.reversal": "線路が折り返してしまいます。",
   "issues.roadsMissing": "ここの道路データを読み込めませんでした。もう一度試してください。",
   "issues.rubberTyredJoin": "ゴムタイヤ式地下鉄の線路は、ほかのゴムタイヤ式地下鉄の線路としかつなげられません。",
-  "issues.splitPoint": "{what, select, station {線路の端に近すぎます。駅には両側に5 mずつ線路が必要です。} branch {線路の端に近すぎます。枝線には両側に5 mずつ線路が必要です。} crossover {線路の端に近すぎます。渡り線には両側に5 mずつ線路が必要です。} point {線路の端に近すぎます。点には両側に5 mずつ線路が必要です。} other {線路の端に近すぎます。分岐には両側に5 mずつ線路が必要です。}}",
   "issues.splitRamp": "{what, select, station {スロープ上に駅は置けません。} branch {スロープ上に枝線は置けません。} crossover {スロープ上に渡り線は置けません。} point {スロープ上に点は置けません。} other {スロープ上に分岐は置けません。}}",
   "issues.stationCurveTight": "ここは線路のカーブがきつすぎて、駅を置けません。",
   "issues.stationFamily": "トラムの線路と鉄道の線路がつながる場所には、駅を置けません。",

@@ -629,7 +629,6 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
         Issue::DailyTaken { sec, .. } => format!("DailyTaken:{sec}"),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::Crossing { overlap: false, .. } => "Crossing".into(),
-        Issue::SplitPoint { what, .. } => format!("SplitPoint:{what:?}"),
         Issue::SplitRamp { what, .. } => format!("SplitRamp:{what:?}"),
         Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),
         Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),

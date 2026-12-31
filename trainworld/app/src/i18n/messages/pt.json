@@ -1296,7 +1296,6 @@
   "issues.reversal": "A via voltaria sobre si mesma.",
   "issues.roadsMissing": "As ruas daqui não carregaram. Tente de novo.",
   "issues.rubberTyredJoin": "Vias de metrô sobre pneus só podem se ligar a outras vias de metrô sobre pneus.",
-  "issues.splitPoint": "{what, select, station {Perto demais do fim da via. Uma estação precisa de 5 m de via de cada lado.} branch {Perto demais do fim da via. Um ramal precisa de 5 m de via de cada lado.} crossover {Perto demais do fim da via. Um cruzamento de vias precisa de 5 m de via de cada lado.} point {Perto demais do fim da via. Um ponto precisa de 5 m de via de cada lado.} other {Perto demais do fim da via. Uma bifurcação precisa de 5 m de via de cada lado.}}",
   "issues.splitRamp": "{what, select, station {Não é possível colocar uma estação numa rampa.} branch {Não é possível colocar um ramal numa rampa.} crossover {Não é possível colocar um cruzamento de vias numa rampa.} point {Não é possível colocar um ponto numa rampa.} other {Não é possível colocar uma bifurcação numa rampa.}}",
   "issues.stationCurveTight": "A via faz uma curva fechada demais aqui para uma estação.",
   "issues.stationFamily": "Não pode haver uma estação onde a via de bonde encontra a via de trem.",

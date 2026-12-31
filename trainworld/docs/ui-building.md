@@ -1162,7 +1162,8 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
 - **Adding a point** [`TrackApi.add_point`]. Press P with or without a selection, or use Add point
   in the selection bar. Click at the white square on blueprint or built track, or tap once. A selected
   piece under the pointer takes priority. A missed or refused click leaves the tool on. Esc or the cross
-  restores the pick. Success returns to plain selecting with the piece picked. The new point can be
+  restores the pick. Success returns to plain selecting with the piece picked. Within 5 m of a piece end or
+  planned junction the square sits on it and the click picks the piece without an undo step. A new point can be
   dragged immediately. One undo takes back the drag and another removes the point. By default a double click on
   track only selects.
   With “Double click on track to split it” on in Settings under Game, a mouse double click on built or

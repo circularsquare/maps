@@ -279,7 +279,7 @@ impl TrackApi {
             }
         }
 
-        // 1. Pre-snap platform overlap (`CrossoverOnPlatform` takes precedence over `SplitPoint`, T-5156 / T-5173).
+        // 1. Pre-snap platform overlap (`CrossoverOnPlatform` takes precedence over `NoRoomForCrossover`, T-5156 / T-5173).
         let busy_per: Vec<Vec<(f64, f64)>> = req.segs.iter().map(|s| net.busy_spans(s.edge, Some(s.slots), req.fit, false)).collect();
         for (seg, busy) in req.segs.iter().zip(&busy_per) {
             if busy.iter().any(|&(a, b)| a < seg.s1 && seg.s0 < b) {
@@ -298,12 +298,9 @@ impl TrackApi {
         // 2. Validate split room + post-snap chainages for any `XoEnd::Split` endpoints.
         let snap_split = |edge: u32, s: f64| -> Result<(f64, NodeData), Issue> {
             let len = net.edge_len[edge as usize];
-            if s < SPLIT_ROOM || s > len - SPLIT_ROOM {
-                return Err(Issue::SplitPoint { edge, what: Placing::Crossover });
-            }
             let (nd, at) = net.split_joint(edge, s).map_err(|i| i.placing(Placing::Crossover))?;
             if at < SPLIT_ROOM - 1e-6 || at > len - SPLIT_ROOM + 1e-6 {
-                return Err(Issue::SplitPoint { edge, what: Placing::Crossover });
+                return Err(Issue::NoRoomForCrossover { edge });
             }
             Ok((at, nd))
         };
@@ -506,7 +503,7 @@ impl TrackApi {
             Ok(inv) => inv,
             Err(v) => {
                 self.release(&cuts.nodes, &cuts.edges);
-                return Err(v.into_iter().next().unwrap_or(Issue::SplitPoint { edge: e, what: Placing::Crossover }));
+                return Err(v.into_iter().next().unwrap_or(Issue::NoRoomForCrossover { edge: e }));
             }
         };
         let net = &self.w.net;

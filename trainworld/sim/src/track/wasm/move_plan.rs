@@ -5,6 +5,10 @@ use super::*;
 use crate::track::lateral::q64;
 use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
 
+pub(super) fn with_cut_room(s: f64, lo: f64, hi: f64) -> f64 {
+    if hi - lo > 2.0 * CUT_ROOM { s.clamp(lo + CUT_ROOM, hi - CUT_ROOM) } else { s.clamp(lo, hi) }
+}
+
 impl TrackApi {
     /// Refuse an edit with multiple issues (e.g. from `TrackWorld::trial`), keeping `self.issues`
     /// populated for `issues()` / `issue_kinds()`.
@@ -166,7 +170,7 @@ impl TrackApi {
             let (nx, ny) = (net.node_x[j as usize], net.node_y[j as usize]);
             let len = net.edge_len[e as usize];
             let near = net.project(e, nx, ny).0;
-            let near = if len > 2.0 * CUT_ROOM { near.clamp(CUT_ROOM, len - CUT_ROOM) } else { near.clamp(0.0, len) };
+            let near = with_cut_room(near, 0.0, len);
             let s = if (near - was).abs() <= 0.001 { was } else { (near * 1000.0).round() / 1000.0 };
             on_ramp = on_ramp.and(Network::off_ramp(net.edge_vert(e), s, e));
             let (x, y, now) = geom::pos_at(net.edge_pieces(e), s);
@@ -411,10 +415,9 @@ impl TrackApi {
             let Some(mut d) = net.edge_data(id) else {
                 return Err(Issue::NoSuchEdge { edge: id });
             };
-            let len = net.edge_len[id as usize];
             let s = net.project(id, x, y).0;
-            if s <= SPLIT_ROOM || s >= len - SPLIT_ROOM {
-                return Err(Issue::SplitPoint { edge: id, what: Placing::Point });
+            if net.point_near(id, s).is_some() {
+                return Ok(None);
             }
             let (px, py, _) = geom::pos_at(net.edge_pieces(id), s);
             let f = net.fit_shape(&vertices_of(net, &d, &[]));
@@ -422,10 +425,11 @@ impl TrackApi {
                 .find(|&k| s >= f.vert_s[k] && s <= f.vert_s[k + 1])
                 .unwrap_or(d.pis.len());
             d.pis.insert(idx.min(d.pis.len()), Corner::new(quant(px), quant(py), 0.0));
-            Ok(d.pis.iter().flat_map(|p| [p.x, p.y, p.radius]).collect::<Vec<_>>())
+            Ok(Some(d.pis.iter().flat_map(|p| [p.x, p.y, p.radius]).collect::<Vec<_>>()))
         });
         match flat {
-            Ok(pis) => self.set_edge_pis_plan(id, &pis),
+            Ok(Some(pis)) => self.set_edge_pis_plan(id, &pis),
+            Ok(None) => self.noop(),
             Err(i) => self.refuse_all(i),
         }
     }

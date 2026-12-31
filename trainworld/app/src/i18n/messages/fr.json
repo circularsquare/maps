@@ -1296,7 +1296,6 @@
   "issues.reversal": "La voie ferait demi-tour sur elle-même.",
   "issues.roadsMissing": "Les routes d’ici n’ont pas chargé. Réessayez.",
   "issues.rubberTyredJoin": "Une voie de métro sur pneus ne peut se raccorder qu’à d’autres voies de métro sur pneus.",
-  "issues.splitPoint": "{what, select, station {Trop près de l’extrémité de la voie. Une gare demande 5 m de voie de chaque côté.} branch {Trop près de l’extrémité de la voie. Un embranchement demande 5 m de voie de chaque côté.} crossover {Trop près de l’extrémité de la voie. Une communication demande 5 m de voie de chaque côté.} point {Trop près de l’extrémité de la voie. Un point demande 5 m de voie de chaque côté.} other {Trop près de l’extrémité de la voie. Une bifurcation demande 5 m de voie de chaque côté.}}",
   "issues.splitRamp": "{what, select, station {Impossible de placer une gare sur une rampe.} branch {Impossible de placer un embranchement sur une rampe.} crossover {Impossible de placer une communication sur une rampe.} point {Impossible de placer un point sur une rampe.} other {Impossible de placer une bifurcation sur une rampe.}}",
   "issues.stationCurveTight": "La voie est trop courbée ici pour une station.",
   "issues.stationFamily": "Une station ne peut pas se trouver là où la voie de tramway rejoint la voie de train.",
