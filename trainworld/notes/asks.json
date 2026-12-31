@@ -38,5 +38,37 @@
     "since": "2026-12-31",
     "by": "Standalone trials D and E",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-3",
+    "title": "may the corrected sources list on the trainsworld",
+    "text": "Ask Anita: may the corrected sources list on the trainsworld about page go out with the next website push? (from r-5e15abe3 T-3853, report)",
+    "since": "2026-12-31",
+    "by": "Standalone trials D and E",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-5",
+    "title": "do the black middle and white dots look",
+    "text": "Ask Anita: do the black middle and white dots look right in sheet-side-by-side.png, or should the dots be bigger when zoomed far out or in close? (from r-22e2b8cb T-8522, report)",
+    "since": "2026-12-31",
+    "by": "t8522",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-8",
+    "title": "At a line's last station with a Terminal,",
+    "text": "Ask Anita: At a line's last station with a Terminal, you said yes to showing both < and > beside the turn back signs. I'd show only one arrow on normal lines: click it and trains pass the station without stopping, turn farther out, and stop on the way back. With Exact stops you can still have a stop each way. Is that fine, or do you want the other arrow too (stop on the way out, then go on; about an hour more)? (from r-8229e5c7 T-8371, report)",
+    "since": "2026-12-31",
+    "by": "Refresh plan T-8371: turn back signs",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-9",
+    "title": "nothing. Worth telling her: each new Terminal has",
+    "text": "Ask Anita:** nothing. Worth telling her: each new Terminal has the usual upkeep, US$15k a day on a street tram stop and US$240k at level -2. Only new games on real networks change. (from r-7e6f12f6 T-8518, report)",
+    "since": "2026-12-31",
+    "by": "Plan T-8518: terminals at passed line en",
+    "role": "main"
   }
 ]

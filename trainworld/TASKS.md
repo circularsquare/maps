@@ -62,6 +62,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8534 [P2] {L:loading} Lines lose money while a city's data can't load
   - Context: When a city's file fails to download, the clock runs and its lines pay running costs with no fares, autosaved and never paid back. The only sign is a small tag. Saves from level 47 or older also convert without water data, merging about 72 extra stations on the typical save. Found by T-8512's offline trial, 12-31.
   - Goal: No line pays costs while its city's data is missing, and old saves convert only with their water data
+- T-8536 [P3] {L:loading} Old saves convert the same whatever has loaded
+  - Context: Landing B of notes/T-8534-plan.md, 12-31: the typical save counts 464 old stations with all files, 491 without water, 536 without water and heights, because the merge tests the track's price. The plan takes that test out, so the save alone decides. About 40 minutes, sim/src/track/legacy.rs.
+  - Goal: An old save opens with the same stations every time, online or off
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -184,9 +187,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run
-  - Context: Anita 12-30: 'okay sure', to $4 becoming $2 a km per train while the $2.50 per car stays. Monorail cost as much to run as a Train with fewer riders per car (New modes planning, 12-30).
-  - Goal: A monorail train costs $2 a km plus $2.50 per car, in the game, the wiki and the docs
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -372,7 +372,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
-  - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
+  - Context: The sim part is on master: the pick before laying only counts near the routing floor, and a spare crossover stays while its platforms work. Left in tree t8503: pipeline/realauto.py, its test and the architecture sentence, after the Europe run.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
 - T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
@@ -392,9 +392,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
-- T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
-  - Context: Draw a double, add a track on each side, then draw four tracks on from its end: every track meets one running the other way, and no train gets through. On master too, rare. Plan, checked: notes/T-8490-plan.md. The old aim, the side of a double the player reversed, is dropped: none in 36 saves.
-  - Goal: Four tracks drawn on from a widened double run the same ways as the track they start from
 - T-8492 [P2] {L:track-rework} {waits:T-8503 and T-8530 on master, same functions} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
