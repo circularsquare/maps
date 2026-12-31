@@ -29,10 +29,10 @@ export function wayAt(t: ArrayLike<number>, first: number, count: number, s0: nu
   return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f];
 }
 
-/** `wayAt` in the train shader (`u_tail`: RG32F, `texW` wide). */
+/** `wayAt` in the train shader (`u_tail`: RG32F, `texW` wide), `into` metres past `s0` on a way `span` metres long. */
 export const waysGlsl = (texW: number) => `
-vec2 wayAt(int first, int count, float s0, float s1, float s) {
-  float u = clamp((s - s0) / max(s1 - s0, 1e-6), 0.0, 1.0) * float(count - 1);
+vec2 wayAt(int first, int count, float span, float into) {
+  float u = clamp(into / max(span, 1e-6), 0.0, 1.0) * float(count - 1);
   int j = min(int(floor(u)), count - 2);
   vec2 p0 = texelFetch(u_tail, tc(first + j, ${texW}), 0).xy;
   vec2 p1 = texelFetch(u_tail, tc(first + j + 1, ${texW}), 0).xy;

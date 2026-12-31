@@ -19,8 +19,8 @@ export const PROFILES_PER_RUN = SLOTS * PROFILE_VARS;
 /** Profile indices a line takes: both runs'. */
 export const PROFILES_PER_LINE = 2 * PROFILES_PER_RUN;
 /** A trip time within this of a profile phase's start is in that phase, s: trainEval.ts `phaseAt` and `TRAIN_EVAL_GLSL`
- * (`trainDist`). The shader works trip time out in float32, off by up to about 2.5
- * float32 steps of its largest operand: 2^-9 s below 2^15 s (9 h), 2^-8 s up to 2^16 s (18 h), so under 0.01 s. A train
+ * (`trainDist`). The shader counts time from the hour's epoch in float32, off by well under 0.01 s however long the trip
+ * has run. A train
  * the guard holds at a jump (a turn's zero stand, whose far side starts the instant its braking ends) then lands on the
  * far side every frame instead of flipping between the two; a moving train changes phase this much early, which nobody
  * can see. Kept in a module importing nothing so `trainEval.ts`, `terminalBays.ts`, and `rendererShaders.ts` stay acyclic. */

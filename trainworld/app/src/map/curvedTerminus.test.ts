@@ -115,8 +115,8 @@ const body = glsl.slice(glsl.indexOf("{") + 1, glsl.lastIndexOf("}"))
   .replace(/\bfloat\(/g, "(");
 const mix = (a: number[], b: number[], f: number) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
-const gpuWay = new Function("first", "count", "s0", "s1", "s", "fetch", "mix", "clamp", body) as (
-  first: number, count: number, s0: number, s1: number, s: number, f: (i: number) => number[], m: typeof mix, cl: typeof clamp,
+const gpuWay = new Function("first", "count", "span", "into", "fetch", "mix", "clamp", body) as (
+  first: number, count: number, span: number, into: number, f: (i: number) => number[], m: typeof mix, cl: typeof clamp,
 ) => number[];
 for (const end of [0, 1]) {
   const hdr = wayHeader(0) + 1 + end;
@@ -127,7 +127,7 @@ for (const end of [0, 1]) {
     const s0 = wayTail[(e + 1) * 2], s1 = wayTail[(e + 1) * 2 + 1];
     const first = Math.round(wayTail[(e + 2) * 2]), count = Math.round(wayTail[(e + 2) * 2 + 1]);
     for (const s of [s0 - 15, s0, (s0 + s1) / 2, s1, s1 + 15]) {
-      const g = gpuWay(first, count, s0, s1, s, (j) => [wayTail[j * 2], wayTail[j * 2 + 1]], mix, clamp);
+      const g = gpuWay(first, count, s1 - s0, s - s0, (j) => [wayTail[j * 2], wayTail[j * 2 + 1]], mix, clamp);
       const c = wayAt(wayTail, first, count, s0, s1, s);
       assert(Math.abs(g[0] - c[0]) < 1e-9 && Math.abs(g[1] - c[1]) < 1e-9, `shader wayAt matches TS at entry ${i} end ${end} s=${s}`);
       checked++;
@@ -140,8 +140,8 @@ assert(TRAIN_VS.includes(glsl), "TRAIN_VS holds waysGlsl");
 assert(!TRAIN_VS.includes("lineAtX"), "TRAIN_VS has no lineAtX");
 for (const call of [
   "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD, Rc, rc, dc)",
-  "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - h, Rb, rb, db)",
-  "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + h, Rf, rf, df)",
+  "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - vec2(0.0, h), Rb, rb, db)",
+  "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + vec2(0.0, h), Rf, rf, df)",
 ]) assert(TRAIN_VS.includes(call), `TRAIN_VS has ${call}`);
 checked += 5;
 

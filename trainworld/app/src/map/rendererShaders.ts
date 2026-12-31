@@ -815,11 +815,10 @@ ${PLACE_GLSL}
 uniform highp sampler2D u_curve; // per sample, where its line's places are (bandConstants.ts placeRefs)
 vec2 laneSample(int i) { return texelFetch(u_lane_tex, tc(i, ${TEX_W}), 0).xy; }
 vec3 placeSample(int i) { return placeBetween(texelFetch(u_curve, tc(i, ${TEX_W}), 0).xyz, u_place_scale); }
-vec2 laneAt(vec4 L, float d, out vec3 place) {
-  float dd = clamp(d, 0.0, L.z);
-  float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));
-  float f = clamp((dd - i0 * L.w) / max(min(L.w, L.z - i0 * L.w), 1e-3), 0.0, 1.0);
-  int si = int(L.x + i0), sj = si + (L.y > 1.5 ? 1 : 0);
+vec2 laneAt(vec4 L, vec2 d, out vec3 place) {
+  vec2 at = intervalAt(L, d);
+  float f = at.y;
+  int si = int(L.x + at.x), sj = si + (L.y > 1.5 ? 1 : 0);
   place = u_places ? mix(placeSample(si), placeSample(sj), f) : vec3(0.0);
   return mix(laneSample(si), laneSample(sj), f);
 }
@@ -833,7 +832,8 @@ float shiftAt(vec2 lb, float share, float side, float pxm) {
 
 void main() {
   vec4 L;
-  float d, runLen;
+  vec2 d;
+  float runLen;
   int line;
   // the selected train is drawn last, over the others, with its halo under it (T-242)
   bool chosen = u_sel_trip.x >= 0.0 && abs(a_trip.x - u_sel_trip.x) < 0.5 && abs(a_trip.y - u_sel_trip.y) < 0.01;
@@ -860,18 +860,17 @@ void main() {
   int run = (prof / ${PROFILES_PER_RUN}) % 2;
   g_run = g_own ? 0 : run;
   // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end; a cabin goes on there
-  float centre = trainCentre(d, L.z, g_run, a_bay, cabin ? 0.0 : totalM);
-  d = centre;
+  d = trainCentre(d, L, g_run, a_bay, cabin ? 0.0 : totalM);
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
-  float carD = u_detail ? centre + offsetM : d;
+  vec2 carD = d + vec2(0.0, offsetM);
   vec4 O; int rowL, rowO; bool contStart, contEnd;
   otherRow(line, g_run, a_bay, O, rowL, rowO, contStart, contEnd);
-  vec4 Rc; float dc; int rc;
+  vec4 Rc; vec2 dc; int rc;
   vec3 p = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD, Rc, rc, dc);
   // T-3420: a car on a hidden level is not drawn, one on a ramp toward it fades out
   float lvShown = 1.0;
   if (u_level_hide != 0) {
-    int sl = int(Rc.x + clamp(floor(clamp(dc, 0.0, Rc.z) / max(Rc.w, 1e-6)), 0.0, max(Rc.y - 1.0, 0.0)));
+    int sl = int(Rc.x + min(samplesTo(Rc, dc), Rc.y - 1.0));
     lvShown = levelShown(texelFetch(u_slevel, tc(sl, ${TEX_W}), 0).x);
     if (lvShown <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
@@ -892,9 +891,9 @@ void main() {
   // the sample segment under its centre, which turns in steps on curves (T-047). Its real length, never
   // the minimum drawn one: the timetable keeps the real body off a reversal in its row, a longer chord can fold over it.
   float h = g_round.y < 1.0 || g_round.x > 0.0 ? 5.0 : max(0.5 * (u_detail ? pitchM : totalM), 1.0); // a cabin's way round is its run's last 5 m on
-  vec4 Rb, Rf; float db, df; int rb, rf;
-  vec3 back = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - h, Rb, rb, db);
-  vec3 front = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + h, Rf, rf, df);
+  vec4 Rb, Rf; vec2 db, df; int rb, rf;
+  vec3 back = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - vec2(0.0, h), Rb, rb, db);
+  vec3 front = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + vec2(0.0, h), Rf, rf, df);
   vec4 c = project(p.xy);
   vec4 cb = project(back.xy);
   vec4 cf = project(front.xy);
@@ -970,7 +969,7 @@ void main() {
   v_color = lc * 0.48;
   v_alpha = (selectedLine(line) ? 1.0 : u_dim) * lvShown;
   // How full it is (T-084): the stretch it runs, from the sample ahead of it on its way.
-  float i = floor(clamp(d, 0.0, L.z) / L.w) + (g_run == 0 ? 1.0 : 0.0);
+  float i = samplesTo(L, d) + (g_run == 0 ? 1.0 : 0.0);
   int si = int(L.x + clamp(i, 0.0, L.y - 1.0));
   vec2 f = texelFetch(u_fill, tc(si, ${TEX_W}), 0).xy;
   v_fill = run == 0 ? f.x : f.y;
@@ -1099,16 +1098,17 @@ ${POS_GLSL}
 out vec3 v_pos;
 void main() {
   vec4 L;
-  float d, runLen;
+  vec2 d;
+  float runLen;
   int line;
   if (trainDist(L, d, line, runLen)) {
     int run = (int(a_trip.x + 0.5) / ${PROFILES_PER_RUN}) % 2;
     int gr = g_own ? 0 : run;
-    vec4 O, R; int rowL, rowO, rr; float rd; bool cs, ce;
+    vec4 O, R; int rowL, rowO, rr; vec2 rd; bool cs, ce;
     otherRow(line, gr, a_bay, O, rowL, rowO, cs, ce);
     v_pos = trainRowAt(L, rowL, O, rowO, cs, ce, line, run, gr, runLen, a_bay, d, R, rr, rd);
     if (g_round.x > 0.0) {
-      vec2 way = lineAt(L, d + 5.0).xy - lineAt(L, d - 5.0).xy;
+      vec2 way = lineAt(L, d + vec2(0.0, 5.0)).xy - lineAt(L, d - vec2(0.0, 5.0)).xy;
       v_pos.xy += normalize(way) * (gr == 0 ? g_round.x : -g_round.x) * cosh(u_psi0 - v_pos.y * ${PSI_PER_UNIT.toExponential(9)});
     }
     v_pos.z *= g_round.y;

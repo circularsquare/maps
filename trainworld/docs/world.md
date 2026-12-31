@@ -157,6 +157,8 @@ arrives) changes, and every answer names its anchor. Disc sizes use k at the dis
   measured from the equator and prime meridian (`WORLD_ANCHOR`). Only the post subtracts the draw
   anchor and rounds positions to float32. This covers strokes, train samples, picking geometry,
   stations, marks, buildings and facilities [T-6774, T-6784, T-6785, T-6786].
+  The train shader keeps a train's place as a whole sample of its line plus metres past it, and counts its
+  time from the start of its phase, so neither is rounded more late in a long trip [T-8301].
   A far pan posts the kept network whole at the new anchor. The rows and trips stay in place.
   An edit can still wait for the post and the page's upload. Main-thread caches in view units (demand discs, bubbles,
   the trip view, label positions and station shapes) rebuild on the anchor version.

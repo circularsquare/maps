@@ -395,9 +395,10 @@ export function trainRowAt(
 export const TRAIN_ROW_GLSL = (texW: number, linesW: number) => `
 float bayP(float v) { return v < 0.0 ? -v - 1.0 : v; }
 float endClear(float v, float trainM) { return v < 0.0 ? max(0.0, trainM * 0.5 + v + 1.0) : trainM * 0.5; }
-float trainCentre(float d, float rowLen, int gr, vec4 bay, float trainM) {
-  float cLo = endClear(gr == 0 ? bay.y : bay.w, trainM);
-  return clamp(d, cLo, max(cLo, rowLen - endClear(gr == 0 ? bay.w : bay.y, trainM)));
+vec2 trainCentre(vec2 d, vec4 L, int gr, vec4 bay, float trainM) {
+  float cLo = endClear(gr == 0 ? bay.y : bay.w, trainM), cHi = endClear(gr == 0 ? bay.w : bay.y, trainM);
+  if (cLo >= L.z - cHi || pastM(d, 0.0, L.w) < cLo) return vec2(0.0, cLo);
+  return pastM(d, L.z, L.w) > -cHi ? fromEnd(vec2(0.0, cHi), L.z, L.w) : d;
 }
 void otherRow(int line, int gr, vec4 bay, out vec4 O, out int rowL, out int rowO, out bool cs, out bool ce) {
   cs = gr == 0 && bay.x < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
@@ -412,17 +413,19 @@ void otherRow(int line, int gr, vec4 bay, out vec4 O, out int rowL, out int rowO
   }
 }
 ${waysGlsl(texW)}
-vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, int run, int gr, float runLen, vec4 bay, float d, out vec4 R, out int rr, out float rd) {
-  if (d > L.z && ce) { R = O; rr = rowO; rd = d - L.z; return lineAt(R, rd); }
-  if (d < 0.0 && cs) { R = O; rr = rowO; rd = O.z + d; return lineAt(R, rd); }
+vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, int run, int gr, float runLen, vec4 bay, vec2 d, out vec4 R, out int rr, out vec2 rd) {
+  float past0 = pastM(d, 0.0, L.w), past1 = pastM(d, L.z, L.w);
+  if (past1 > 0.0 && ce) { R = O; rr = rowO; rd = vec2(0.0, past1); return lineAt(R, rd); }
+  if (past0 < 0.0 && cs) { R = O; rr = rowO; rd = fromEnd(vec2(0.0, -past0), O.z, O.w); return lineAt(R, rd); }
   R = L; rr = rowL; rd = d;
   if (line < u_tail_rows) {
-    float s = gr == 0 ? d : runLen - d;
+    vec2 s = gr == 0 ? d : fromEnd(d, runLen, L.w);
+    float sPast0 = pastM(s, 0.0, L.w), sPast1 = pastM(s, runLen, L.w);
     int sc = bay.x < 0.0 ? -1 : int(mod(bay.x, ${BAY_SLOTS.toFixed(1)}) + 0.5);
     int ec = bay.z < 0.0 ? -1 : int(mod(bay.z, ${BAY_SLOTS.toFixed(1)}) + 0.5);
     int h = line * ${WAY_HDR};
-    if (s < 0.0 || s > runLen) {
-      int end = s > runLen ? 1 : 0;
+    if (sPast0 < 0.0 || sPast1 > 0.0) {
+      int end = sPast1 > 0.0 ? 1 : 0;
       int code = end == 1 ? ec : sc;
       vec2 hdr = texelFetch(u_tail, tc(h + 1 + run * 2 + end, ${texW}), 0).xy;
       int at = int(hdr.x + 0.5);
@@ -435,8 +438,8 @@ vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, 
           vec2 win = texelFetch(u_tail, tc(e + 1, ${texW}), 0).xy;
           vec2 cnt = texelFetch(u_tail, tc(e + 2, ${texW}), 0).xy;
           if (cnt.y >= 1.5) {
-            float refD = ((end == 1) == (gr == 0)) ? L.z : 0.0;
-            vec2 off = wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.x, win.y, s);
+            vec2 refD = cutM(((end == 1) == (gr == 0)) ? L.z : 0.0, L.w);
+            vec2 off = wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.y - win.x, pastM(s, win.x, L.w));
             return vec3(lineAt(L, refD).xy + off, 0.0);
           }
           break;
@@ -460,7 +463,7 @@ vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, 
           if (meta.y < 0.5 && int(meta.x + 0.5) == sc) {
             w0 = texelFetch(u_tail, tc(e + 1, ${texW}), 0).xy;
             c0 = texelFetch(u_tail, tc(e + 2, ${texW}), 0).xy;
-            h0 = c0.y >= 1.5 && s >= w0.x && s <= w0.y;
+            h0 = c0.y >= 1.5 && pastM(s, w0.x, L.w) >= 0.0 && pastM(s, w0.y, L.w) <= 0.0;
             break;
           }
         }
@@ -475,17 +478,17 @@ vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, 
           if (meta.y < 0.5 && int(meta.x + 0.5) == ec) {
             w1 = texelFetch(u_tail, tc(e + 1, ${texW}), 0).xy;
             c1 = texelFetch(u_tail, tc(e + 2, ${texW}), 0).xy;
-            h1 = c1.y >= 1.5 && s >= w1.x && s <= w1.y;
+            h1 = c1.y >= 1.5 && pastM(s, w1.x, L.w) >= 0.0 && pastM(s, w1.y, L.w) <= 0.0;
             break;
           }
         }
       }
       if (h0 || h1) {
-        bool pick1 = h1 && (!h0 || s >= runLen - s);
+        bool pick1 = h1 && (!h0 || sPast0 >= -sPast1);
         vec2 win = pick1 ? w1 : w0;
         vec2 cnt = pick1 ? c1 : c0;
-        float refD = (pick1 == (gr == 0)) ? L.z : 0.0;
-        vec2 off = wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.x, win.y, s);
+        vec2 refD = cutM((pick1 == (gr == 0)) ? L.z : 0.0, L.w);
+        vec2 off = wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.y - win.x, pastM(s, win.x, L.w));
         return vec3(lineAt(L, refD).xy + off, 0.0);
       }
     }

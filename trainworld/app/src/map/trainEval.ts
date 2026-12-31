@@ -140,18 +140,38 @@ export function trainFrameInto<T extends { geo: number; gr: number; d: number }>
 
 /** GLSL twin of `roundEnd`, `lineAt`/`bendAt` and `phaseAt`/`profileS`/`trainFrameInto` (`TRAIN_VS` and `PROBE_VS`). */
 export const TRAIN_EVAL_GLSL = (texW: number, linesW: number) => `
-/** The point at distance d (m) along run 0 of a line (L from the line table). */
+// A train's place along a row is a pair: x whole samples, y metres past that sample (more than a step, or under 0, is fine). One
+// float32 of metres is 0.5 m coarse 5,000 km out; neither half of the pair grows with the trip. \`step\`: metres a sample.
+vec2 cutM(float m, float step) {
+  float whole = floor(m / step);
+  return vec2(whole, m - whole * step);
+}
+/** Metres from \`m\` on to a place, exact near \`m\`. */
+float pastM(vec2 d, float m, float step) {
+  vec2 c = cutM(m, step);
+  return (d.x - c.x) * step + (d.y - c.y);
+}
+/** The place as far from the end of \`len\` metres as \`d\` is from their start. */
+vec2 fromEnd(vec2 d, float len, float step) {
+  vec2 c = cutM(len, step);
+  return vec2(c.x - d.x, c.y - d.y);
+}
+/** The samples a place on row L has passed, on the row. */
+float samplesTo(vec4 L, vec2 d) { return clamp(d.x + floor(d.y / L.w), 0.0, floor(L.z / L.w)); }
+/** The interval of row L a place is on, and how far along it, 0-1 (\`sampleSegment\`). */
+vec2 intervalAt(vec4 L, vec2 d) {
+  float i0 = min(samplesTo(L, d), max(L.y - 2.0, 0.0));
+  return vec2(i0, clamp(((d.x - i0) * L.w + d.y) / max(min(L.w, L.z - i0 * L.w), 1e-3), 0.0, 1.0));
+}
 vec3 sampleAt(int i) {
   ivec2 uv = tc(i, ${texW});
   return vec3(texelFetch(u_samples, uv, 0).xy, texelFetch(u_lane_tex, uv, 0).w);
 }
-vec3 lineAt(vec4 L, float d) {
-  float first = L.x, count = L.y, len = L.z, step = L.w;
-  float dd = clamp(d, 0.0, len);
-  float i0 = clamp(floor(dd / step), 0.0, max(count - 2.0, 0.0));
-  float seg = max(min(step, len - i0 * step), 1e-3);
-  float f = clamp((dd - i0 * step) / seg, 0.0, 1.0);
-  int si = int(first + i0);
+/** The point at a place along a row (L from the line table). */
+vec3 lineAt(vec4 L, vec2 d) {
+  vec2 at = intervalAt(L, d);
+  float f = at.y;
+  int si = int(L.x + at.x);
   vec3 p0 = sampleAt(si), p1 = sampleAt(si + 1);
   p1[0] -= ${EARTH_C} * floor((p1[0] - p0[0]) / ${EARTH_C} + 0.5);
   vec3 p = mix(p0, p1, f);
@@ -175,8 +195,8 @@ vec4 roundEnd(float past) {
   return vec4(min(0.0, past) - max(0.0, past - ${WAY_M}), ahead, cos(angle), angle);
 }
 
-/** The train's distance along run 0 of its line now; false if it is not on the track. */
-bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
+/** The train's place along run 0 of its line now; false if it is not on the track. */
+bool trainDist(out vec4 L, out vec2 d, out int line, out float runLen) {
   int prof = int(a_trip.x + 0.5);
   line = prof / ${PROFILES_PER_LINE};
   // its row in the profile table, as profiles.ts metaAt
@@ -191,34 +211,44 @@ bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
   // (profiles.ts shownSeconds)
   float lasts = a_end > a_trip.y ? min(M.z, a_end - a_trip.y) : M.z;
   if (M.y < 0.5 || tau < -eps || (tau > lasts + eps && u_time > a_end + eps)) return false;
+  int run = (prof / ${PROFILES_PER_RUN}) % 2;
+  L = texelFetch(u_lines, tc(line, ${linesW}), 0);
+  if (run == 1 && u_back_base > 0 && line < u_back_base) {
+    vec4 B = texelFetch(u_lines, tc(u_back_base + line, ${linesW}), 0);
+    if (B.y > 1.5) { L = B; g_own = true; }
+  }
+  if (L.y < 1.5) return false;
+  // Late in a long trip a phase's start and the departure are both large and of opposite sign: added first they give the
+  // phase's start on the hour's clock, small and exact.
+  float now = u_time - a_lag;
   int lo = int(M.x), hi = int(M.x + M.y) - 1;
   for (int k = 0; k < 18; k++) {
     if (lo >= hi) break;
     int mid = (lo + hi + 1) / 2;
-    if (texelFetch(u_phases, tc(mid, ${texW}), 0).x <= tau + ${PHASE_EPS_S}) lo = mid; else hi = mid - 1;
+    if (texelFetch(u_phases, tc(mid, ${texW}), 0).x + a_trip.y <= now + ${PHASE_EPS_S}) lo = mid; else hi = mid - 1;
   }
   vec4 p = texelFetch(u_phases, tc(lo, ${texW}), 0);
-  float tt = max(tau - p.x, 0.0);
+  float into = now - (p.x + a_trip.y);
+  float tt = max(into, 0.0);
   if (p.w < 0.0) tt = min(tt, p.z / -p.w);
-  float s = p.y + p.z * tt + 0.5 * p.w * tt * tt;
-  if (texelFetch(u_phases, tc(int(M.x + M.y) - 1, ${texW}), 0).y > M.w) {
-    vec4 way = roundEnd(s - M.w);
-    g_round = way.yzw;
-    s = M.w + way.x;
-  } else s = clamp(s, 0.0, M.w);
+  vec2 s = cutM(p.y, L.w);
+  s.y += p.z * tt + 0.5 * p.w * tt * tt;
+  float over = pastM(s, M.w, L.w);
+  bool rounds = texelFetch(u_phases, tc(int(M.x + M.y) - 1, ${texW}), 0).y > M.w;
+  if (over > 0.0) {
+    s = cutM(M.w, L.w);
+    if (rounds) {
+      vec4 way = roundEnd(over);
+      g_round = way.yzw;
+      s.y += way.x;
+    }
+  } else if (!rounds && pastM(s, 0.0, L.w) < 0.0) s = vec2(0.0);
   if (lo > int(M.x) && lo < int(M.x + M.y) - 1) {
     vec4 p1 = texelFetch(u_phases, tc(lo + 1, ${texW}), 0);
-    if (p.z == 0.0 && p.w == 0.0) g_stand = clamp((tau - p.x) / max(p1.x - p.x, 1e-3), 0.0, 1.0);
+    if (p.z == 0.0 && p.w == 0.0) g_stand = clamp(into / max(p1.x - p.x, 1e-3), 0.0, 1.0);
     // braking into a stand: not there yet, though the stretch ahead may already be the next one
     else if (p.w < 0.0 && p1.z == 0.0 && p1.w == 0.0) g_stand = 0.0;
   }
-  int run = (prof / ${PROFILES_PER_RUN}) % 2;
-  d = run == 0 ? s : M.w - s;
-  L = texelFetch(u_lines, tc(line, ${linesW}), 0);
-  if (run == 1 && u_back_base > 0 && line < u_back_base) {
-    vec4 B = texelFetch(u_lines, tc(u_back_base + line, ${linesW}), 0);
-    if (B.y > 1.5) { L = B; d = s; g_own = true; }
-  }
-  if (L.y < 1.5) return false;
+  d = run == 0 || g_own ? s : fromEnd(s, M.w, L.w);
   return true;
 }`;
