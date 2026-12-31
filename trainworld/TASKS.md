@@ -208,7 +208,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8524 [P2] {L:community} Shared games update themselves once a day (taking, 2026-12-31, agent t8524)
+- T-8524 [P2] {L:community} Shared games update themselves once a day
   - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
   - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
 - T-8557 [P3] {L:community} Newest in Community sorts by first share
@@ -217,6 +217,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8561 [P2] {L:community} Shared maps, server part one, who may open a map
   - Context: First of T-5138's eight tasks (A1 in notes/T-5138-design.md). Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
   - Goal: The server knows a shared map and its people, and nobody else can open it
+- T-8566 [P3] {L:community} Share works with no city chosen on the schematic
+  - Context: From T-8524, read in the code, not tried: with 'no city' chosen and the schematic closed, the clock worker sends no whole-network drawing, so Share waits 5 minutes and fails.
+  - Goal: A share draws the whole network whatever is chosen
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
