@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 22:35 (orchestrator, to t8489):** The wrap is fine: at 390 px in German the row above (the Limit button) wraps too, and the saving above the stepper reads well. The plan's rule for that picture is dropped; no layout change. Finish: one picture in English at desktop width, the line panel with a limit that saves something (crop to the panel, 2x scale), saved as artifacts/trainworld/scratch/t8489/speed-limit-desktop.png, then gates, the full Rust run (its tests with a limited line may change running costs: list each changed expected result, old and new, and ask first if the plan doesn't name it), WASM and edit-work typical, then big. Report with Fate done.
 
+**Call made mid-build, 12-30 22:40 (orchestrator, answering t8489's question 1):** Leave both edit-work counts to the landing: master moves again tonight, and the joint tree gets its own count before it lands. No rebase now. Finish the rest (picture, gates, full Rust run) and report with Fate done, with a line saying the counts are left to the landing. Question: "The first typical count waited on a master WASM rebuild. Master now has sim changes ff69ed6dd and f5e234ff5 after our branch, so edit-work requires a rebase before either count. Worker rules allow continue only. Can you rebase t8489 and tell me when ready, or should I leave both counts to landing? I recommend rebase then rebuild here for a valid comparison."
+
 ## Settled after the check (12-30, notes/T-8489-check.md; this wins over the text below)
 - The new Rust assertions extend `a_piece_limit_is_kept_within_its_kind` in `limits_tests.rs` (rule row R96); no new unmapped test.
 - No saving where a stretch has no speed or length (`free`, the hop length or the total is 0), so no NaN reaches the money.
