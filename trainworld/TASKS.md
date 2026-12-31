@@ -209,7 +209,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened
+- T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened (taking, 2026-12-30, agent t8502)
   - Context: Anita 12-30: trainsfan comes on every new save, and community saves shouldn't notify on opening, 'they should already just have them'. Also the achievement sound 50% quieter. Cause: hours played belong to the browser, not the save, and a community save lacks steps added after it was made.
   - Goal: Opening or starting a game gives no notice for what it already meets; steps earned while playing still do
 
@@ -219,7 +219,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
 - T-4248 [P3] {L:track-drawing} Track across the 180th meridian
-  - Context: Landing 1, the flat map, is in. Plan: notes/T-4248-L2-plan.md. Left is landing 2: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
+  - Context: landing 3, the schematic
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
@@ -359,9 +359,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8474 [P2] {L:real-networks} Monorails and maglevs get their own track in real networks (taking, 2026-12-30, agent t8474)
+- T-8474 [P2] {L:real-networks} Monorails and maglevs get their own track in real networks
   - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
   - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
+- T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
+  - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
+  - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
