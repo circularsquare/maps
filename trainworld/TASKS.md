@@ -86,9 +86,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8527 [P2] {L:small-fixes} Station panel lists lines only where their trains stop
-  - Context: notes/T-8517.md pair 1. An exact line on double track with its crossover past the last station: Edit stops lights one platform, the station panel also lists the line at the platform across, and transfer walking times there can be wrong. May be T-8168.
-  - Goal: One function says where a run first stands; the panel, transfers and stored stops use it
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -225,7 +222,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
-  - Context: The app part of landing 2 is on master, its map hidden until a freeze makes country-arcs.json. Left in tree t8511b: pipeline/country_arcs.py, freeze.py, test_freeze_carry.py and docs/world-run.md, after the world run, then the map's changelog item.
+  - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
 
 ## Track and trains
@@ -328,7 +325,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once (taking, 2026-12-31, agent t8355)
+- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
@@ -359,9 +356,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
-  - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
-  - Goal: Lines in real networks run the service the data gives, or the note says what stops them
 - T-8515 [P1] {L:real-networks} {waits:T-8503 and T-8405 on master, both change realauto.py} Rebuilt real networks are compared with the ones they replace
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
@@ -371,12 +365,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8533 [P3] {L:real-networks} {waits:waits for T-8405 on master} A real line can state its own running side
   - Context: notes/T-8405-lines.md, 12-31: after T-8405, Roma Viterbo and Stockholm 21 run on the wrong side. Seven lines get a stated side in realauto.json, and the build report lists strong lines that measure otherwise. After T-8405 on master, before the 63 are rebuilt. About 45 minutes.
   - Goal: Those seven lines run on their real side, and a new city's odd lines show in its report
+- T-8547 [P2] {L:real-networks} {waits:the diagnosis (notes/T-8547.md)} Rome's tram 19 no longer goes round a block
+  - Context: Found in T-8405's trial (notes/T-8405-trial.md): a rebuilt Rome has a 1,243 m hop for stops 587 m apart, the shipped one 632 m. Already so on master, commit unknown; the corridor model has the loop too, so the build's detour check misses it. Diagnosis running, before the 63 are rebuilt.
+  - Goal: No rebuilt real network has a hop that loops where the shipped one doesn't
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends
-  - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
-  - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those (taking, 2026-12-31, agent t8494b)
   - Context: Landing 1 is on master: Shift+click takes single tracks in and out of the pick, and what changes whole pieces is greyed meanwhile. Landings 2 and 3 are left, in trees of their own.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
@@ -421,8 +415,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8542 [P3] {L:cleanup} One way to start a game in the worker
   - Context: Plan notes/T-8542-plan.md (from notes/code-health-2026-12-31-workers.md). A new game always starts in a fresh page, yet the worker keeps a message and about 30 resets for starting one in place, and five copies of a failed opening. A second open in place stays: a newer account copy and the checks use it. After T-8473 landing 2.
   - Goal: Starting a game and failing to open one are each written once
-- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
-  - Context: Finding 3 of notes/code-health-2026-12-31-workers.md: five fields (city, station name and platform, line name, turnaround) are worked out for every station and line, copied to the trip workers and stored, and nothing reads them.
+- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read (taking, 2026-12-31, agent t8543b)
+  - Context: NetworkSnapshot.version is still sent and stored, and read nowhere: remove it (clockDemand.ts, protocolDemand.ts).
   - Goal: Every field of the snapshot has a reader
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
@@ -560,10 +554,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7568, closed 12-24 as read in code only, needing an edit within the second a copy is worked out. A line copied onto full track can keep a lowered headway.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
   - Other: notes/T-7568-plan.md
-- T-8278 [P3] {L:passing-tracks} Platform picks count lines on their way back
-  - Context: Was T-7420, closed 12-27 as unreported with another platform pickable. Picks count only lines on their way out, so a new line may take a platform a returning train uses while the other is empty. rail_lines_by_station (T-7193) already reads both ways (notes/T-8517.md, pair 2).
-  - Goal: Platform picks count every line at a station, whichever way it runs
-  - Other: notes/T-7404-plan.md; if small: rail_lines_at also reads Network::back_over
 - T-8288 [P4] {L:passing-tracks} New York's A uses the passing track at Fulton St
   - Context: Was T-7416, closed 12-27 as one line, old saves only, platform pickable by hand. On loading, the A stays off the passing track though its own track with the other platform would do.
   - Goal: A local moves to the passing track whenever its own track allows, without going another way
