@@ -92,7 +92,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8510 [P2] {L:small-fixes} Stop time steppers, timetable clicks, isochrone map and stacked buttons
   - Context: Hers, 12-30 23:20, with pictures: stop time boxes look like no other input, their heading is unclear, Click chart to place ignores the timetable, crowding opens on the current hours, Travel time to here becomes isochrone map, pencil and clock stack under search.
   - Goal: Each of her six points is as she asked on 8800
-- T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo (taking, 2026-12-30, agent t8523)
+- T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo
   - Context: Hers, 12-30, two pictures: while the game loads, only the trains world! logo shows. Below it goes is loading... as plain text, the size of the loading card's heading, no card.
   - Goal: The first screen reads trains world! is loading... in every language, day and night
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -184,7 +184,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run
+- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run (taking, 2026-12-31, agent t8506)
   - Context: Anita 12-30: 'okay sure', to $4 becoming $2 a km per train while the $2.50 per car stays. Monorail cost as much to run as a Train with fewer riders per car (New modes planning, 12-30).
   - Goal: A monorail train costs $2 a km plus $2.50 per car, in the game, the wiki and the docs
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -230,7 +230,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8520 [P2] {L:map-look} Single high speed track turns solid half a zoom earlier (taking, 2026-12-30, agent t8520)
+- T-8520 [P2] {L:map-look} Single high speed track turns solid half a zoom earlier
   - Context: Hers, 12-30, two pictures: where a high speed double splits into two singles, each single still has a white middle, so it looks like two doubles. Far out she likes the white.
   - Goal: Zooming in, a single high speed track turns solid half a zoom level further out than today
 - T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots
@@ -386,7 +386,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
   - Goal: Lines in real networks run the service the data gives, or the note says what stops them
-- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
+- T-8515 [P1] {L:real-networks} {waits:T-8503 and T-8405 on master, both change realauto.py} Rebuilt real networks are compared with the ones they replace
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
 - T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks
+- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks (taking, 2026-12-31, agent t8487)
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
 - T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
@@ -419,9 +419,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8509 [P2] {L:station-placement} Station tag says the cars it will place
-  - Context: Hers, 12-30 23:20: with Auto and 12 cars set, hovering a tram track still says 12 cars, though a click places a short tram stop. Also the turning stop's dot has a dotted border, she wants plain white.
-  - Goal: The tag names what a click places, back to 12 off the tram track; turning dots have a plain white border
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server

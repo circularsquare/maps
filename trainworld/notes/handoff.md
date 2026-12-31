@@ -68,3 +68,5 @@ New modes: landings go to master hidden, on for 8800 at their own address once T
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+
+**For the morning message to Anita (she went to bed 12-31 00:1x; send these pictures then, not at night):** review/is-loading.png, high-speed-split-before.png and -after.png, community-cards-version.png, share-drawing.png, t8513's two color ramps; what to try on 8800; questions still open: the downloads (a-2026-12-30-58, needed before she leaves in the afternoon), -62, -63, the two closed borders.
