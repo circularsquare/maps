@@ -57,3 +57,7 @@ One item, area track, a fix: "fixed lines with two stops under about 1 km apart 
 - `trainworld/sim/src/track/wasm/turns.rs#lay_line`, new `#lay_end_turns`
 - `trainworld/sim/src/track/wasm/crossovers.rs#plan_terminal_turns_ops`
 - `trainworld/docs/track-and-service.md`, `trainworld/docs/track-rules.md` (D1, code cell), `trainworld/changelog/next.json` through its tool
+
+## After the check (this wins over the steps)
+1. `lay_end_turns` gives `lay_lit_turns` the view `View::of_built(view.built_only && built)`, as `lit_turns` does. With the raw view, a running line with a blueprint Terminal wouldn't see the blueprint crossover it just laid and would take it up again. Add that case to the test helper.
+2. The held saves are the landing's: the worker doesn't run them.
