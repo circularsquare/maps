@@ -1257,7 +1257,8 @@ each running line must still have the train type in the table. Existing games ke
   more than 2 km longer fails the city's build report.
   At each demand level, lines share room at a bottleneck in proportion to their settled rates,
   aiming for at most 90% use. A reduced rate gets whole trains rounded down at the new round trip,
-  at least one (pairs on a two-way ring), with medium capped at high and low at medium. The report
+  at least one (pairs on a two-way ring), with medium capped at high and low at medium. While a place is still
+  over 90%, the lines there are cut again, up to 5 times in all or until no line's trains change. The report
   lists remaining capacity issues at each level. Lines with a stored symbol keep their names and
   symbols, including rings finished earlier. After colours, other repeated line names without " - "
   gain the first and last station names up to " / " (once for equal ends), keeping their original
@@ -1280,7 +1281,8 @@ each running line must still have the train type in the table. Existing games ke
   pairs, as many as their trains need. Where track leaves a node, the builder takes the first turn of 45° or less
   that keeps the straight cut within 80 m of every mapped point it skips, or the gentlest turn within that distance.
   A line that runs through a junction leaves it by another side than it came in,
-  and reverses only where the real line does: where lines run between all three arms of a junction, each pair of
+  and reverses only where the real line does. A line whose first and last stop are one station runs through it like
+  any other stop, unless it comes back within 25° of the track it left by. Where lines run between all three arms of a junction, each pair of
   arms has its own track and platforms, and double tracks side by side leave it in the order they lie [T-8240]. A station has one stop on a track, midway between the places
   its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
   next node or platform runs on past its stop by what is missing (the two ends of a line of two stops by half each), so trains have

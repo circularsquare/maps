@@ -9,7 +9,8 @@ platform tracks than one (PLAT_LOAD: a terminus fed by one pair, London Bridge, 
 Junction); where more than one end or platform meets on a side, a junction node stands past the
 platforms' end, as the drawing tool puts one (nearer, where the next node that side is closer).
 A line that runs through a junction leaves it by another side than it came in; it reverses only where the real line
-does. Where lines run between a junction's ends in a way two sides can't hold (three ends, a line between each two),
+does. A line whose first and last stop are one station runs through that too, unless it comes back within PARALLEL of the
+track it left by. Where lines run between a junction's ends in a way two sides can't hold (three ends, a line between each two),
 it is built end by end (`arms`, T-8240): a junction node on each end's own track, facing along it, and a track of its
 own between two of them for each pair of ends with a line, with its own platforms halfway where lines stop. Lines that
 end there, or turn back at the stop on one end, get a dead-end track straight on from it. The other groups with a pair
@@ -45,6 +46,8 @@ BRANCH_CLEAR = 20.0
 TURN_CLEAR = BRANCH_CLEAR + 10
 JUNCTION_MIN = 15.0
 LEAD_TURN_COS = math.cos(math.radians(45))
+# two tracks within this angle lie side by side
+PARALLEL = math.radians(25)
 # T-8240: a piece from a junction built arm by arm keeps its points up to its other end, so a lead there that strays off the
 # piece this far ends, at LEAD_MIN or more
 LEAD_STRAY, LEAD_MIN = 4.0, 15.0
@@ -125,6 +128,9 @@ def track_model(doc, polys, net, farther=frozenset()):
     def node_of_end(e):
         return pieces[e[0]]["ends"][e[2]]
 
+    def out_dir(e):
+        return along_dir(pair_poly[e[:2]], e[2] == 1)
+
     # groups: the piece ends lines run between at each node
     parent = {}
 
@@ -137,17 +143,14 @@ def track_model(doc, polys, net, farther=frozenset()):
 
     for (pid, k) in pair_poly:
         find((pid, k, 0)), find((pid, k, 1))
-    # per line: node index j along its path -> (in end, out end); stops matched in order
-    line_ends, line_stops = [], []
-    for L in clines:
+    # per line: node index j along its path -> (in end, out end); stops matched in order; the (arriving, leaving) ends it
+    # runs between at a node. A ring's last piece runs on into its first, so its closing stop is one visit, at index 0
+    line_ends, line_stops, line_moves, rings = [], [], [], set()
+    for li, L in enumerate(clines):
         path = L["path"]
         ends = []
         for i, (pid, d, k) in enumerate(path):
             ends.append(((pid, k, 0 if d == 1 else 1), (pid, k, 1 if d == 1 else 0)))
-        for i in range(len(ends) - 1):
-            a, b = find(ends[i][1]), find(ends[i + 1][0])
-            if a != b:
-                parent[b] = a
         line_ends.append(ends)
         seq = ([node_of_end(ends[0][0])] + [node_of_end(e[1]) for e in ends]) if ends else []
         matched, j = {}, 0
@@ -159,6 +162,20 @@ def track_model(doc, polys, net, farther=frozenset()):
             matched[jj] = k
             j = jj + 1
         line_stops.append(matched)
+        moves = [(p[1], q[0]) for p, q in zip(ends, ends[1:])]
+        stops = lines[li]["stops"]
+        # (two stations close together can share a node)
+        if ends and seq[0] == seq[-1] and stops[0] == stops[-1] and matched.get(0) == 0 and matched.get(len(ends)) == len(stops) - 1:
+            last, first = ends[-1][1], ends[0][0]
+            # back along the track it left by, it turns there
+            if out_dir(last) @ out_dir(first) <= math.cos(PARALLEL):
+                rings.add(li)
+                moves.append((last, first))
+        line_moves.append(moves)
+        for a, b in moves:
+            a, b = find(a), find(b)
+            if a != b:
+                parent[b] = a
 
     def end_at(li, j):
         """The line's piece end at node index j of its path."""
@@ -169,9 +186,8 @@ def track_model(doc, polys, net, farther=frozenset()):
     for e in parent:
         groups[find(e)].append(e)
     through = defaultdict(set)
-    for ends in line_ends:
-        for i in range(len(ends) - 1):
-            a, b = ends[i][1], ends[i + 1][0]
+    for moves in line_moves:
+        for a, b in moves:
             through[a].add(b)
             through[b].add(a)
     gstops = defaultdict(list)  # group -> [(line, stop k)]
@@ -181,10 +197,16 @@ def track_model(doc, polys, net, farther=frozenset()):
     # each line's visit to each group: (line, path node index, arriving end, leaving end, stops)
     visits = defaultdict(list)
     for li, ends in enumerate(line_ends):
-        for j in range(len(ends) + 1 if ends else 0):
-            a = ends[j - 1][1] if j > 0 else None
+        for j in range(len(ends) + (li not in rings) if ends else 0):
+            a = ends[j - 1][1] if j > 0 or li in rings else None
             b = ends[j][0] if j < len(ends) else None
             visits[find(a if a is not None else b)].append((li, j, a, b, j in line_stops[li]))
+
+    def sections(li, j):
+        """The section holds of the pieces either side of a visit."""
+        occ = clines[li]["occ"]
+        before = (j - 1) % len(occ) if li in rings else j - 1
+        return [occ[x] for x in (before, j) if 0 <= x < len(occ)]
 
     def platform_s(a, b, stop, side, dead, tram=False):
         """A train's hold on its platform track (docs 6.2): dwell and margin, a turn on a through
@@ -267,8 +289,7 @@ def track_model(doc, polys, net, farther=frozenset()):
                 mv[(a, b) if side[a] == 0 else (b, a)].append((li, j))
 
         def load(vs):
-            return sum(max(clines[li]["tph"][:2]) * max([PASSING_S] + [clines[li]["occ"][x] for x in (j - 1, j) if 0 <= x < len(clines[li]["occ"])])
-                       for li, j in vs) / 3600
+            return sum(max(clines[li]["tph"][:2]) * max([PASSING_S] + sections(li, j)) for li, j in vs) / 3600
         for G in range(FABRIC_G, 0, -1):
             A, B = chunks(X, math.ceil(len(X) / G)), chunks(Y, math.ceil(len(Y) / G))
             ai = {x: i for i, r in enumerate(A) for x in r}
@@ -360,9 +381,7 @@ def track_model(doc, polys, net, farther=frozenset()):
         def hold_s(m, li, j):
             # the platform track, or the edge to it from the junction, which a train holds as
             # long as a section of its piece (docs 6.2), whichever is longer
-            occ = clines[li]["occ"]
-            sec = max([occ[x] for x in (j - 1, j) if 0 <= x < len(occ)], default=SECTION_S)
-            return max(platform_s(*m, side, dead, tram=tram), sec)
+            return max(platform_s(*m, side, dead, tram=tram), max(sections(li, j), default=SECTION_S))
         mload = {m: sum(max(clines[li]["tph"][:2]) * hold_s(m, li, j) for li, j in v) / 3600 for m, v in moves.items()}
         n = min(max(1, math.ceil(sum(mload.values()) / PLAT_LOAD - 1e-9)), most, len(moves))
         if n > 1:
@@ -475,7 +494,7 @@ def track_model(doc, polys, net, farther=frozenset()):
         if not crosses:
             st["through moves that cannot all be on opposite sides"] += 1
         pts = np.array([pair_poly[e[:2]][0] if e[2] == 0 else pair_poly[e[:2]][-1] for e in ends])
-        us = [along_dir(pair_poly[e[:2]], e[2] == 1) for e in ends]
+        us = [out_dir(e) for e in ends]
         h0 = math.atan2(us[0][1], us[0][0])
         v = sum((1 if math.cos(math.atan2(u[1], u[0]) - h0) >= 0 else -1) * u for u in us)
         h = math.atan2(v[1], v[0])
@@ -556,6 +575,9 @@ def track_model(doc, polys, net, farther=frozenset()):
             fabric(g, ends, side, hv, perp, base, side_off)
             g_chain[g] = ([], [])
         g_side[g] = (hv, side)
+
+    for li in rings:
+        plat_of[(li, len(line_ends[li]))] = plat_of[(li, 0)]
 
     def one_sided(g):
         return len(set(g_side[g][1].values())) == 1
@@ -730,7 +752,7 @@ def track_model(doc, polys, net, farther=frozenset()):
                 else:
                     if not stops or stops[-1] != sid:
                         stops.append(sid)
-            if 0 < j < n_path:
+            if 0 < j < n_path or j == 0 and li in rings:
                 a_end, b_end = ends[j - 1][1], ends[j][0]
                 sd = g_side[find(a_end)][1]
                 if sd[a_end] == sd[b_end]:

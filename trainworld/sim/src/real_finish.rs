@@ -117,9 +117,22 @@ pub fn capacity_rows(api: &TrackApi) -> [Vec<[f64; 8]>; 3] {
     })
 }
 
+const FIT_PASSES: usize = 5;
+
+// Fewer trains change every round trip, so a pass can still leave a place over the target.
 pub fn fit_trains(w: &mut TrackWorld) {
+    for _ in 0..FIT_PASSES {
+        if !fit_once(w) {
+            break;
+        }
+    }
+}
+
+// Returns whether any line's trains changed.
+fn fit_once(w: &mut TrackWorld) -> bool {
     let ids: Vec<_> = (0..w.net.line_count()).filter(|&l| w.net.line_ok(l as u32) && w.svc.lines[l].running).collect();
-    let mut counts: Vec<_> = ids.iter().map(|&l| w.net.line_trains[l].expect("allocate trains before fitting")).collect();
+    let before: Vec<_> = ids.iter().map(|&l| w.net.line_trains[l].expect("allocate trains before fitting")).collect();
+    let mut counts = before.clone();
     let mut rates = vec![[0.0; 3]; ids.len()];
     let mut cut = vec![[false; 3]; ids.len()];
     for (row, slot) in ROW_SLOT.into_iter().enumerate() {
@@ -130,7 +143,7 @@ pub fn fit_trains(w: &mut TrackWorld) {
         }
     }
     if !cut.iter().flatten().any(|&c| c) {
-        return;
+        return false;
     }
     // At the old counts, waits at a full place inflate the round trip and hence the fleet.
     for (i, &l) in ids.iter().enumerate() {
@@ -154,6 +167,7 @@ pub fn fit_trains(w: &mut TrackWorld) {
         w.net.set_auto(l as u32, None, Some(counts[i])).unwrap();
     }
     w.rebuild_service();
+    counts != before
 }
 
 fn ends(net: &Network, line: u32) -> String {
@@ -370,7 +384,19 @@ mod tests {
         assert_eq!(a, b);
         assert!(a[0] < 10 && a[0] >= a[1] && a[1] >= a[2] && a[2] == 1);
         assert_eq!(w.net.line_trains[apart], before);
-        assert!(w.svc.cap.rho.iter().all(|r| ROW_SLOT.iter().all(|&s| r[s] <= TARGET)));
+        let fits = |w: &TrackWorld| w.svc.cap.rho.iter().all(|r| ROW_SLOT.iter().all(|&s| r[s] <= TARGET));
+        assert!(fits(&w));
+
+        // One pass is enough here too: no test covers the repeat in `fit_trains` (notes/T-8551.md).
+        let ring = scenes::double_ring();
+        let mut a = ring.a;
+        let l = line(&mut a, &[ring.st_a, ring.st_b, ring.st_c, ring.st_d, ring.st_a], "Ring");
+        let mut w = a.into_world();
+        w.net.set_auto(l, None, Some([40, 30, 2])).unwrap();
+        w.rebuild_service();
+        assert!(!fits(&w), "more trains than fit");
+        fit_trains(&mut w);
+        assert!(fits(&w));
     }
 
     // docs/architecture.md "Real networks"

@@ -159,6 +159,37 @@ class RealTramTests(unittest.TestCase):
                 if "curve" not in what:
                     self.assertTrue(all(np.all(np.diff(p[:, 0]) > 0) for p in laid))
 
+    def test_a_ring_runs_through_the_stop_that_closes_it(self):
+        """docs/architecture.md, "Real networks": a line whose first and last stop are one station runs through it, unless
+        it comes back along the track it left by."""
+        corner = [[0, 0], [1000, 0], [1000, 1000], [0, 1000]]
+        square = [np.linspace(corner[i], corner[(i + 1) % 4], 21) for i in range(4)]
+        # starting halfway along a side, the ring closes straight on
+        half = [np.array([[500, 0], [1000, 0], [1000, 500]], float), np.array([[1000, 500], [1000, 1000], [500, 1000]], float),
+                np.array([[500, 1000], [0, 1000], [0, 500]], float), np.array([[0, 500], [0, 0], [500, 0]], float)]
+        beside = [np.array([[0, 0], [1000, 0]], float), np.array([[1000, 8], [0, 8]], float)]
+        ring = [[0, 1], [1, 2], [2, 3], [3, 0]]
+        # each route: its path, its stops' nodes and their stations
+        round_trip = ([[i, 1, 0] for i in range(4)], [0, 1, 2, 3, 0], [0, 1, 2, 3, 0])
+        through = ([[3, 1, 0], [0, 1, 0]], [3, 0, 1], [3, 0, 1])
+        for what, polys, ends, routes, tph, closed in [
+            ("a ring", half, ring, [round_trip], 6, True),
+            ("a ring that closes at a corner", square, ring, [round_trip], 6, True),
+            ("with a second pattern through it", half, ring, [round_trip, through], 20, True),
+            ("out and back side by side", beside, [[0, 1], [1, 0]], [([[0, 1, 0], [1, 1, 0]], [0, 1, 0], [0, 1, 0])], 6, False),
+            ("two end stations on one node", half, ring, [(*round_trip[:2], [0, 1, 2, 3, 4])], 6, False),
+        ]:
+            with self.subTest(what):
+                doc = {"pieces": [{"id": i, "pairs": 1, "ends": e} for i, e in enumerate(ends)],
+                       "lines": [{"path": p, "stops": s, "tph": [tph] * 3} for p, s, _ in routes]}
+                net = {"lines": [{"kind": "metro", "cars": 6, "stops": s, "feed": "osm", "name": str(i)} for i, (*_, s) in enumerate(routes)],
+                       "stations": [{"name": c, "key": c} for c in "abcde"]}
+                model = realshared.track_model(doc, polys, net)
+                first, *_, last = model["lines"][0]["stops"]
+                self.assertEqual(first == last, closed)
+                if closed:
+                    self.assertEqual((model["moved_ends"], model["reversals"]), ([], []))
+
 
 if __name__ == "__main__":
     unittest.main()

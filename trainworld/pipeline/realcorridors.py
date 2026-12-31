@@ -57,7 +57,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import realconfig  # noqa: E402
 import realnet  # noqa: E402
 from realroute import length, far_from  # noqa: E402
-from realshared import along_dir, track_model  # noqa: E402
+from realshared import PARALLEL, along_dir, track_model  # noqa: E402
 from reallevels import assign as assign_levels, edge_line  # noqa: E402
 
 STEP = 10.0
@@ -65,7 +65,6 @@ NEAR = 15.0
 # tracks a piece's trains may spread over: OSM's parallel chains this far out (a wide station's
 # platforms, a trunk whose pairs lie apart)
 WIDE = 30.0
-PARALLEL = math.radians(25)
 SNAP = 40.0
 MIN_RUN = 30.0
 CONNECT_M = 2000.0
@@ -675,6 +674,10 @@ def build(city, out_dir, avoid=None):
             for j in range(i + 1, len(ns)):
                 if ns[i][0][1] == ns[j][0][1] or np.hypot(*(ns[i][1] - ns[j][1])) <= 1.5 * SNAP:
                     U.join(ns[i][0], ns[j][0])
+    # a line that ends at the station it started from has one node there, also where one end is off the mapped track
+    for l, sn in zip(lines, stop_node):
+        if l["stops"][0] == l["stops"][-1]:
+            U.join(sn[0], sn[len(l["stops"]) - 1])
     stop_node = [{k: U.find(n) for k, n in sn.items()} for sn in stop_node]
 
     # elementary segments per master
