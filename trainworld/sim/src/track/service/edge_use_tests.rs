@@ -8,7 +8,7 @@ use crate::track::wasm::TrackApi;
 use crate::track::world::Op;
 
 /// `right` and `(platform_id, edges_mask, lines)` for `node`'s first picture group.
-fn picture_rows(a: &TrackApi, node: u32) -> (f64, Vec<(u32, u8, Vec<u32>)>) {
+pub(crate) fn picture_rows(a: &TrackApi, node: u32) -> (f64, Vec<(u32, u8, Vec<u32>)>) {
     let v = a.station_picture(node);
     let mut k = 7;
     let mut out = vec![];
@@ -33,7 +33,7 @@ fn set_plat_use(a: &mut TrackApi, node: u32, pid: PlatformId, use_code: u8) {
 fn mid_run0_platform(a: &TrackApi, line: u32) -> PlatformId {
     let ls = &a.w.svc.lines[line as usize];
     let node_i = ls.runs[0].stop_idx[1] as usize;
-    ls.runs[0].stop_platform(&a.w.net, node_i, ls.running).expect("run 0 stops at a Mid platform")
+    ls.stop_platform(&a.w.net, 0, node_i, ls.running).expect("run 0 stops at a Mid platform")
 }
 
 fn line_span_key(a: &TrackApi, line: u32) -> u64 {
@@ -100,8 +100,8 @@ fn t8157_end_turn_stands_combine_both_platforms() {
     let ls = &a.w.svc.lines[l];
     let r0 = &ls.runs[0];
     let (back_idx, _) = r0.end_back.expect("premise: run 0 has end_back at First");
-    let p_arr = r0.stop_platform(&a.w.net, r0.stop_idx[0] as usize, ls.running).expect("premise: arrival stand platform");
-    let p_dep = r0.stop_platform(&a.w.net, back_idx as usize, ls.running).expect("premise: end_back stand platform");
+    let p_arr = ls.stop_platform(&a.w.net, 0, r0.stop_idx[0] as usize, ls.running).expect("premise: arrival stand platform");
+    let p_dep = ls.stop_platform(&a.w.net, 0, back_idx as usize, ls.running).expect("premise: end_back stand platform");
     assert_ne!(p_arr, p_dep, "premise: the two stands at First are different platforms");
 
     // Station picture lists the line at both platforms.
@@ -190,7 +190,7 @@ fn t7180_asymmetric_return_only_stop_obeys_edge() {
     let key_before = line_span_key(a, line);
 
     let node_i = ls.runs[1].stop_idx[1] as usize;
-    let pid = ls.runs[1].stop_platform(&a.w.net, node_i, ls.running).expect("run 1 stops at a Mid platform");
+    let pid = ls.stop_platform(&a.w.net, 1, node_i, ls.running).expect("run 1 stops at a Mid platform");
 
     // Setting Mid's run 1 platform to disembarking only restricts run 1's return-only stop.
     set_plat_use(a, mid, pid, 3);

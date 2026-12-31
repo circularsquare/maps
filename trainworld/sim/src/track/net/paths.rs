@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::tracks::{BlueprintNode, CutEnds};
+use crate::track::stops::StopPoint;
 
 /// A route search over track ends (T-4033): its states are path entries, held by derived edge (a part of a track,
 /// T-4037) and direction. Ties pop in app entry order (`app_entry`, then the entry), as when an entry named only a
@@ -635,29 +636,42 @@ impl Network {
     }
 
     /// Where a run leaving on `path` stands at its first stop, as every stop's `(side, place)` reads: the side it
-    /// arrived from and, where platforms name their tracks, the platform on the track it arrived on. `prev_last` is
-    /// the hop the train came in on (the other run's last; None on a loop or with no such run). Where that hop
-    /// stops at `path`'s first node, the train stands there as it arrived, whether it then turns at the platform or
-    /// runs on past it to turn (T-5467); else it turned at the platform, so it stands on the side it leaves by, on the
-    /// track a train turning into `path[0]` arrives on (`first_stop_point`).
-    pub fn start_stand(&self, prev_last: Option<PathEntry>, path: &[PathEntry]) -> Option<(u8, Option<u8>)> {
+    /// arrived from and, where platforms name their tracks, the platform on the track it arrived on (`start_point`);
+    /// the side it leaves by where no platform serves it there.
+    pub fn start_stand(&self, came_in: Option<PathEntry>, path: &[PathEntry]) -> Option<(u8, Option<u8>)> {
         let &p0 = path.first()?;
-        let n = self.path_nodes(p0).0;
-        if let Some(arrived) = self.arrive_stand(prev_last, n) {
-            return Some(arrived);
+        match self.start_point(came_in, p0, false) {
+            Some((side, sp)) => Some((side, self.stand_place(self.path_nodes(p0).0, sp))),
+            None => Some((self.leave_side(p0)?, None)),
         }
-        let side = self.leave_side(p0)?;
-        let by_track = self.node_ok(n) && self.by_track(n);
-        let place = if by_track { self.first_stop_point(n, p0).and_then(|sp| self.platform_place(n, sp.platform)) } else { None };
-        Some((side, place))
     }
 
-    /// `start_stand` at stop `n` where the hop `prev_last` stops there as it arrives, else None.
-    pub(crate) fn arrive_stand(&self, prev_last: Option<PathEntry>, n: u32) -> Option<(u8, Option<u8>)> {
-        let p = prev_last.filter(|&p| self.path_nodes(p).1 == n)?;
-        let (side, t) = (self.arrive_side(p)?, self.entry_track(p)?);
-        self.stop_point(n, side, t)?;
-        Some((side, if self.node_ok(n) && self.by_track(n) { self.arrive_place(n, side, t) } else { None }))
+    /// The side and stop point where a run leaving on `p0` stands at its first stop. `came_in` is the hop the train
+    /// came in on (the last of the run before it; None with no such run). Where that hop stops at `p0`'s first node,
+    /// the train stands there as it arrived, whether it then turns at the platform or runs on past it to turn (T-5467);
+    /// else it turned at the platform, so it stands on the side it leaves by, on the track a train turning into `p0`
+    /// arrives on (`first_stop_point_as`). `built_only` skips platforms still in the blueprint.
+    pub(crate) fn start_point(&self, came_in: Option<PathEntry>, p0: PathEntry, built_only: bool) -> Option<(u8, StopPoint)> {
+        let n = self.path_nodes(p0).0;
+        self.arrive_point(came_in, n, built_only)
+            .or_else(|| Some((self.leave_side(p0)?, self.first_stop_point_as(n, p0, built_only)?)))
+    }
+
+    /// `start_point` at stop `n` where the hop `came_in` stops there as it arrives, else None.
+    fn arrive_point(&self, came_in: Option<PathEntry>, n: u32, built_only: bool) -> Option<(u8, StopPoint)> {
+        let p = came_in.filter(|&p| self.path_nodes(p).1 == n)?;
+        let side = self.arrive_side(p)?;
+        Some((side, self.stop_point_as(n, side, self.entry_track(p)?, built_only)?))
+    }
+
+    /// `start_stand` at stop `n` where the hop `came_in` stops there as it arrives, else None.
+    pub(crate) fn arrive_stand(&self, came_in: Option<PathEntry>, n: u32) -> Option<(u8, Option<u8>)> {
+        let (side, sp) = self.arrive_point(came_in, n, false)?;
+        Some((side, self.stand_place(n, sp)))
+    }
+
+    fn stand_place(&self, n: u32, sp: StopPoint) -> Option<u8> {
+        if self.node_ok(n) && self.by_track(n) { self.platform_place(n, sp.platform) } else { None }
     }
 
     /// Whether any track joins two nodes, whatever way a train would have to turn on it (T-2895).

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 
 pub(crate) const PICTURE_ROW: usize = 11;
 
@@ -457,40 +457,31 @@ impl TrackApi {
                 rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), edges: 0, edge_price: 0.0, lines: vec![] });
             }
         }
-        // the lines stopping here, each beside the platform it stops at (its stop point, found as `run_passes` finds
-        // it); in a passing loop, on the loop track its way takes
+        // the lines stopping here, each beside the platforms its trains stand at (`LineSvc::stop_platform`); in a
+        // passing loop, on the loop track its way takes
         for (l, ls) in self.w.svc.lines.iter().enumerate() {
             if !self.svc_live(l as u32, ls) || !net.line_ok(l as u32) {
                 continue;
             }
             let circle = ls.kind == LoopKind::Circle;
-            for run in ls.runs.iter().take(ls.live_runs()) {
+            for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
                 for (_, i) in run.stands() {
                     if run.nodes.get(i) != Some(&n) || run.segs.is_empty() {
                         continue;
                     }
-                    let last = *run.segs.last().unwrap();
-                    let (side, x) = if i > 0 {
-                        (net.d_arrive_side(run.segs[i - 1]), run.segs[i - 1])
-                    } else if circle {
-                        (net.d_arrive_side(last), last)
-                    } else {
-                        let p = net.d_pentry(run.segs[0]);
-                        (net.port_side(path_edge(p), path_dir(p)), run.segs[0])
-                    };
                     let row = if looped {
+                        let x = if i > 0 { run.segs[i - 1] } else if circle { *run.segs.last().unwrap() } else { run.segs[0] };
                         let (_, _, th) = geom::pos_at(net.edge_pieces(e), s);
                         let travel = th + if x.dir() == 1 { PI } else { 0.0 };
                         let way = if (travel - right).cos() > 0.0 { 1 } else { 2 };
                         rows.iter_mut().find(|r| r.way == way)
                     } else {
-                        let side = if net.d_inner_to(x) { Some(0) } else { side };
-                        let sp = if i == 0 && !circle { net.first_stop_point(n, net.d_path_entry(x)) } else { side.and_then(|sd| net.stop_point(n, sd, net.d_track(x.edge()))) };
-                        sp.and_then(|sp| rows.iter_mut().find(|r| r.platform == sp.platform.0 as f64))
+                        let plat = ls.stop_platform(net, r, i, ls.running);
+                        plat.and_then(|p| rows.iter_mut().find(|row| row.platform == p.0 as f64))
                     };
-                    if let Some(r) = row {
-                        if !r.lines.contains(&(l as u32)) {
-                            r.lines.push(l as u32);
+                    if let Some(row) = row {
+                        if !row.lines.contains(&(l as u32)) {
+                            row.lines.push(l as u32);
                         }
                     }
                 }

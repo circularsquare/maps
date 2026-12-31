@@ -702,7 +702,7 @@ mod tests {
                 let dep = if clear_out {
                     let next_run = 1 - run_idx as usize;
                     let nr = &ls_.runs[next_run];
-                    let plat_end = nr.platform_span(&w.net, 0, true).map_or(nr.stop_s[0], |(_, b)| b);
+                    let plat_end = ls_.platform_span(&w.net, next_run, 0, true).map_or(nr.stop_s[0], |(_, b)| b);
                     let throat_end = ls_.ends[run_idx as usize].alts.iter().flat_map(|alt| [&alt.way_in, &alt.way_out])
                         .map(|way| way.entries.iter().map(|&p| w.net.entry_len(p)).sum()).fold(plat_end, f64::max);
                     let clear_s = (plat_end.max(throat_end) + CLEAR_OUT_M).min(nr.len);

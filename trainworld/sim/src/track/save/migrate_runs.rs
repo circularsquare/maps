@@ -299,7 +299,7 @@ impl Network {
                 let stand = self.start_stand(came_in, path);
                 let side = self.one_stop_side(rules.ones, s).or(stand.map(|x| x.0));
                 // (a train that runs on past its end to turn stands where it arrived, though it leaves by the other side)
-                let stands = self.arrive_stand(came_in, s).is_some() || self.first_stop_point(s, path[0]).is_some();
+                let stands = self.start_point(came_in, path[0], false).is_some();
                 if self.by_track(s) {
                     if !stands {
                         continue;

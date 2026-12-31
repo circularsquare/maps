@@ -461,7 +461,7 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
         let dwell = ls.stand.dwell_s;
         for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
             let k_last = run.nodes.len() - 1;
-            let hold_at = |k: usize| run.platform_span(net, k, ls.running).map_or(run.node_s[k], |(f, _)| f) - hold_back(lines, l);
+            let hold_at = |k: usize| ls.platform_span(net, r, k, ls.running).map_or(run.node_s[k], |(f, _)| f) - hold_back(lines, l);
             for k in 1..k_last {
                 let n = run.nodes[k];
                 // at a cut inside a piece only an anchor's platform stands (T-4032, T-4035)

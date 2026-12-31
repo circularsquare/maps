@@ -12,7 +12,7 @@ use super::capacity::Capacity;
 use super::derived::DEntry;
 use super::geom;
 use super::moves::{self, Move, MoveKind, Moves, Pair, Train};
-use super::net::{path_dir, path_edge, LoopKind, Network, PlatformId};
+use super::net::{LoopKind, Network, PlatformId};
 use super::params::*;
 use super::profile::{self, Hold, Phase, Profile};
 use super::timing::GroupKey;
@@ -22,7 +22,7 @@ pub mod tripkey;
 
 mod build;
 #[cfg(test)]
-mod edge_use_tests;
+pub(crate) mod edge_use_tests;
 mod eras;
 #[cfg(test)]
 mod handover_tests;
@@ -183,58 +183,6 @@ impl Run {
     pub fn var_at(&self, lev: usize, place: u32) -> u8 {
         let p = &self.pattern[lev];
         p.binary_search_by_key(&place, |x| x.0).map_or(0, |i| p[i].1)
-    }
-
-    /// T-7180: the platform a train stands at on `self.nodes[k]`, or `None` where this run's track has no platform there.
-    pub fn stop_platform(&self, net: &Network, k: usize, running: bool) -> Option<PlatformId> {
-        if self.segs.is_empty() || k >= self.nodes.len() {
-            return None;
-        }
-        let n = self.nodes[k];
-        let sp = if k > 0 {
-            let p = self.segs[k - 1];
-            if !net.d_live(p.edge()) || (net.d_inner_to(p) && net.anchor_of(n).is_none()) {
-                return None;
-            }
-            let side_in = net.d_arrive_side(p).unwrap_or(0);
-            net.stop_point_as(n, side_in, net.d_track(p.edge()), running)?
-        } else {
-            let q = self.segs[0];
-            if !net.d_live(q.edge()) {
-                return None;
-            }
-            let pe = net.d_pentry(q);
-            let side_in = net.port_side(path_edge(pe), path_dir(pe)).map_or(0, |s| 1 - s);
-            net.stop_point_as(n, side_in, net.d_track(q.edge()), running)?
-        };
-        Some(sp.platform)
-    }
-
-    /// T-5801: where the platform at `self.nodes[k]` lies along this run (`(from, to)`, m from the run's start),
-    /// or `None` where this run's track has no platform there.
-    pub fn platform_span(&self, net: &Network, k: usize, running: bool) -> Option<(f64, f64)> {
-        self.stop_platform(net, k, running)?;
-        let n = self.nodes[k];
-        let plen = net.platform_len(n) as f64;
-        if plen <= 0.0 {
-            return None;
-        }
-        let s = self.node_s[k];
-        let ports = if running { net.built_ports(n) } else { net.port_count(n) as usize };
-        let (from, to) = if ports == 1 {
-            if k == 0 { (s, s + plen) } else { (s - plen, s) }
-        } else {
-            let half = plen / 2.0;
-            (s - half, s + half)
-        };
-        Some((from.max(0.0), to.min(self.len)))
-    }
-
-    /// T-5801: every platform span along this run, sorted ascending by its near end.
-    pub fn platform_spans(&self, net: &Network, running: bool) -> Vec<(f64, f64)> {
-        let mut spans: Vec<(f64, f64)> = (0..self.nodes.len()).filter_map(|k| self.platform_span(net, k, running)).collect();
-        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
-        spans
     }
 }
 
@@ -723,6 +671,57 @@ impl LineSvc {
     pub fn after(&self, r: usize) -> usize {
         crate::track::runs::run_after(self.is_loop(), r)
     }
+    /// T-7180: the platform a train of run `r` stands at on its node `k`, or `None` where its track has no platform there.
+    /// At the run's first stop, where the run before it (`after`) brought the train in (`Network::start_point`).
+    pub fn stop_platform(&self, net: &Network, r: usize, k: usize, running: bool) -> Option<PlatformId> {
+        let run = &self.runs[r];
+        let &n = run.nodes.get(k)?;
+        if k == 0 && self.kind != LoopKind::Circle {
+            let (&first, last) = (run.segs.first()?, self.runs[self.after(r)].segs.last());
+            // an edit can take away the track of one run and not the other's (`d_live`)
+            if !net.d_live(first.edge()) || last.is_some_and(|x| !net.d_live(x.edge())) {
+                return None;
+            }
+            let came_in = last.map(|&x| net.d_path_entry(x));
+            return net.start_point(came_in, net.d_path_entry(first), running).map(|(_, sp)| sp.platform);
+        }
+        // a circle never turns at its first stop: it is its lap's last arrival
+        let &p = if k == 0 { run.segs.last()? } else { run.segs.get(k - 1)? };
+        if !net.d_live(p.edge()) || (net.d_inner_to(p) && net.anchor_of(n).is_none()) {
+            return None;
+        }
+        let side_in = net.d_arrive_side(p).unwrap_or(0);
+        net.stop_point_as(n, side_in, net.d_track(p.edge()), running).map(|sp| sp.platform)
+    }
+
+    /// T-5801: where the platform at node `k` of run `r` lies along that run (`(from, to)`, m from the run's start),
+    /// or `None` where its track has no platform there.
+    pub fn platform_span(&self, net: &Network, r: usize, k: usize, running: bool) -> Option<(f64, f64)> {
+        self.stop_platform(net, r, k, running)?;
+        let run = &self.runs[r];
+        let n = run.nodes[k];
+        let plen = net.platform_len(n) as f64;
+        if plen <= 0.0 {
+            return None;
+        }
+        let s = run.node_s[k];
+        let ports = if running { net.built_ports(n) } else { net.port_count(n) as usize };
+        let (from, to) = if ports == 1 {
+            if k == 0 { (s, s + plen) } else { (s - plen, s) }
+        } else {
+            let half = plen / 2.0;
+            (s - half, s + half)
+        };
+        Some((from.max(0.0), to.min(run.len)))
+    }
+
+    /// T-5801: every platform span along run `r`, sorted ascending by its near end.
+    pub fn platform_spans(&self, net: &Network, r: usize, running: bool) -> Vec<(f64, f64)> {
+        let mut spans: Vec<(f64, f64)> = (0..self.runs[r].nodes.len()).filter_map(|k| self.platform_span(net, r, k, running)).collect();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        spans
+    }
+
     pub fn runs_on(&self, net: &Network, r: usize) -> bool {
         let (from, to) = (&self.runs[r], &self.runs[self.after(r)]);
         match (from.segs.last(), to.segs.first()) {

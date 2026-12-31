@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::building;
 use crate::track::complexes::Complexes;
-use crate::track::net::{face_blueprint, path_dir, path_edge, spread_face_swap, LoopKind, PlatformAt, PlatformId, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, spread_face_swap, PlatformAt, PlatformId, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use std::collections::HashMap;
 
 /// Numbers per row of `demand_stations`.
@@ -171,40 +171,21 @@ impl TrackApi {
                 continue;
             }
             let n0 = ls.run_stop_count(0);
-            let circle = ls.kind == LoopKind::Circle;
             for r in 0..2 {
                 if r == 1 && ls.one_way {
                     continue;
                 }
                 let run = &ls.runs[r];
-                if run.segs.is_empty() {
-                    continue;
-                }
                 let nr = ls.run_stop_count(r);
-                let last = *run.segs.last().unwrap();
                 for (k, &idx) in run.stop_idx.iter().enumerate().take(nr) {
                     if run.passes(k) {
                         continue;
                     }
-                    let i = idx as usize;
-                    let Some(&node) = run.nodes.get(i) else { continue };
-                    let (side, x) = if i > 0 {
-                        (net.d_arrive_side(run.segs[i - 1]), run.segs[i - 1])
-                    } else if circle {
-                        (net.d_arrive_side(last), last)
-                    } else {
-                        let p = net.d_pentry(run.segs[0]);
-                        (net.port_side(path_edge(p), path_dir(p)), run.segs[0])
-                    };
-                    let side = if net.d_inner_to(x) { Some(0) } else { side };
-                    let sp = if i == 0 && !circle {
-                        net.first_stop_point(node, net.d_path_entry(x))
-                    } else {
-                        side.and_then(|sd| net.stop_point(node, sd, net.d_track(x.edge())))
-                    };
-                    if let Some(sp) = sp {
-                        if let Some(side) = [FACE_LEFT, FACE_RIGHT].into_iter().find(|&s| parent.contains_key(&(sp.platform, s))) {
-                            let root = find(&mut parent, (sp.platform, side));
+                    // one platform per stop: where trains stand twice at the first, the one they leave from
+                    let i = run.end_back.filter(|_| k == 0).map_or(idx, |(back, _)| back) as usize;
+                    if let Some(plat) = ls.stop_platform(net, r, i, ls.running) {
+                        if let Some(side) = [FACE_LEFT, FACE_RIGHT].into_iter().find(|&s| parent.contains_key(&(plat, s))) {
+                            let root = find(&mut parent, (plat, side));
                             let isl = *root_id.entry(root).or_insert_with(|| {
                                 let id = next_id;
                                 next_id += 1;

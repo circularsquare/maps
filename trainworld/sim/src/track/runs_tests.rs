@@ -1,5 +1,6 @@
 use super::*;
 use crate::track::save::{decode_read, encode};
+use crate::track::service::edge_use_tests::picture_rows;
 use crate::track::wasm::test_util::{api_rich as api, draw_xo, saved_row, scenes, place_of, via_at};
 use crate::track::wasm::{PlatReach, TrackApi, REACH_STRIDE};
 
@@ -762,12 +763,23 @@ pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi
 
 /// T-5467: at an end station whose track runs on past it to a crossover (Tallinn's Vineeri), the train arrives, stands,
 /// and runs on past to turn: the return run's first stop is where it stands as it arrived, never the platform across
-/// that it leaves by. Removing that stop drops both copies and leaves a route that closes.
+/// that it leaves by. The station panel lists the line at that platform only; with exact off its trains stand again at
+/// the platform across on the way back, so at both. Removing that stop drops both copies and leaves a route that closes.
 #[test]
 fn t5467_run_on_end_stands_where_it_arrives() {
     let (mut t, l, st, back, end) = end_line(200.0, [2580.0, 2650.0], None);
     assert_ne!(t.w.net.leave_side(back[0]), Some(end.side), "the train runs on past C to turn");
     assert_ne!(t.w.net.start_stand(None, &back), Some((end.side, end.place)), "turning at the platform would stand elsewhere");
+
+    let c = st[2];
+    let listed = |t: &TrackApi| -> Vec<u32> {
+        picture_rows(t, c).1.into_iter().filter(|(_, _, lines)| lines.contains(&l)).map(|(plat, ..)| plat).collect()
+    };
+    let stands: Vec<u32> = t.w.net.node_platforms(c).filter(|(_, p)| p.at().map(|at| at.place()) == end.place).map(|(id, _)| id.0).collect();
+    assert_eq!(listed(&t), stands, "the panel lists the line where its trains stand");
+    assert_eq!(t.set_line_exact(l, false), 0, "{}", t.issue_text());
+    assert_eq!(listed(&t).len(), 2, "with exact off its trains stand at both platforms");
+    assert_eq!(t.undo(), 0, "{}", t.issue_text());
 
     assert_eq!(t.take_place(l, place_of(&t, l, 1, 0)), 0, "{}", t.issue_text());
     let runs = t.w.net.line_runs(l);

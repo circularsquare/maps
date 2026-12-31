@@ -1238,13 +1238,13 @@ fn passing_train_holds_before_platform() {
     let run = &ls.runs[0];
     let kb = run.nodes.iter().position(|&n| n == b).expect("express passes B");
     // Dead-end spans at start and end of run
-    let (a0, a1) = run.platform_span(&w.net, 0, ls.running).expect("dead-end start span at A");
+    let (a0, a1) = ls.platform_span(&w.net, 0, 0, ls.running).expect("dead-end start span at A");
     assert!(a0.abs() < 1e-6 && (a1 - 200.0).abs() < 1e-6, "A span ({a0}, {a1})");
     let k_last = run.nodes.len() - 1;
-    let (c0, c1) = run.platform_span(&w.net, k_last, ls.running).expect("dead-end end span at C");
+    let (c0, c1) = ls.platform_span(&w.net, 0, k_last, ls.running).expect("dead-end end span at C");
     assert!((c0 - (run.len - 200.0)).abs() < 1e-6 && (c1 - run.len).abs() < 1e-6, "C span ({c0}, {c1})");
     // Through-station span at B
-    let (from, to) = run.platform_span(&w.net, kb, ls.running).expect("platform span at B");
+    let (from, to) = ls.platform_span(&w.net, 0, kb, ls.running).expect("platform span at B");
     assert!((from - (run.node_s[kb] - 100.0)).abs() < 1e-6, "near end {from} vs {}", run.node_s[kb] - 100.0);
     assert!((to - (run.node_s[kb] + 100.0)).abs() < 1e-6, "far end {to} vs {}", run.node_s[kb] + 100.0);
     let cap = &w.svc.cap;
@@ -1270,7 +1270,7 @@ fn passing_train_holds_before_platform() {
     let cls = &w.svc.lines[circ as usize];
     let crun = &cls.runs[0];
     let ck = crun.nodes.len() - 1;
-    let (cf, ct) = crun.platform_span(&w.net, ck, cls.running).expect("circle end span at p0");
+    let (cf, ct) = cls.platform_span(&w.net, 0, ck, cls.running).expect("circle end span at p0");
     let cu = (0..w.svc.cap.res.len())
         .filter(|&r| w.svc.cap.res[r].kind == ResKind::Platform && w.svc.cap.res[r].node == p0)
         .flat_map(|r| w.svc.cap.users_of(r).iter())

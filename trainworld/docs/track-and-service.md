@@ -1505,7 +1505,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   one, turnaround + 60 s for a short-turn ending at a through station (15 an hour at the default 3 minutes). A
   single-track platform shares both directions. A one-track station on double track (T-3332) has the
   platform on its one track; trains on the other track hold nothing there.
-  A train held for a platform it does not stop at (or a junction move at a station) waits with its front 20 m short of the platform's near end (`Run::platform_span`, T-5801).
+  A train held for a platform it does not stop at (or a junction move at a station) waits with its front 20 m short of the platform's near end (`LineSvc::platform_span`, T-5801).
 - turning at a station (T-3107, Anita 2026-11-10: a dead end and a through station are the same to
   the game; no player text mentions a dead end): a train turning back there or reversing partway
   holds one place for max(turnaround + 60 s, 240 s), pooled over the places it can stand on

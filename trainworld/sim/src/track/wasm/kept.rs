@@ -167,7 +167,7 @@ pub(super) struct Kept {
     node_moves: HashMap<u32, BTreeMap<(PathEntry, PathEntry), u32>>,
     pairs: BTreeMap<u32, Vec<[u32; 5]>>,
     pairs_dirty: Vec<u32>,
-    /// T-5801: per line, its live runs' platform spans (`Run::platform_spans`) for `guard_platforms`
+    /// T-5801: per line, its live runs' platform spans (`LineSvc::platform_spans`) for `guard_platforms`
     plat_spans: Vec<[Vec<(f64, f64)>; 2]>,
     /// the lines whose weight or share units moved in this refresh: their every edge and stop has its share worked out
     /// again
@@ -340,7 +340,7 @@ fn line_plat_spans(w: &TrackWorld, l: usize) -> [Vec<(f64, f64)>; 2] {
         return [vec![], vec![]];
     }
     let live = s.live_runs();
-    std::array::from_fn(|r| if r < live { s.runs[r].platform_spans(n, s.running) } else { vec![] })
+    std::array::from_fn(|r| if r < live { s.platform_spans(n, r, s.running) } else { vec![] })
 }
 
 /// T-4299: an edge's list flags as the clock worker's rows read them (`off_edges`, `hsr_edges`, `oneway_edges`,

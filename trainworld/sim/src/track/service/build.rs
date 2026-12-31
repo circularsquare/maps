@@ -633,7 +633,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                         &[]
                     };
                     let others = alts.iter().filter_map(|x| net.platform_on_as(run.nodes[node_i], x.track, built));
-                    for pid in run.stop_platform(net, node_i, built).into_iter().chain(others) {
+                    for pid in ls.stop_platform(net, r, node_i, built).into_iter().chain(others) {
                         if let Some(crate::track::net::PlatformAt::On { face, .. }) = net.platform(pid).and_then(|p| p.at()) {
                             plat[k] &= crate::track::net::face_only(face);
                         }
