@@ -1,5 +1,7 @@
 # T-8507: the travel time map darkens with time
 
+**Call made mid-build, 12-30 22:34 (orchestrator, answering t8507's question 1):** Yes: use the managed game as provided, 3 cores are fine for the one New York run with nyc.save, and sleep it right after the pictures. Take all three versions in that one run (swap the color table between shots), the pin in Queens as in her picture. Pan or zoom so land without an answer, water and the far end of the scale are all in view. Question: "The hosted game reports 3 cores in play.mjs status, brief requests 2 and reload cannot change cores. May I use the managed game as provided for the one NYC run with data/packs/real/nyc.save to match her screenshot? I would use it and sleep immediately after pictures."
+
 Orchestrator, 2026-12-30. Anita picked color map B on 12-30; it is on 8800 as T-8482. Her words on New York (pin in Queens; her picture: `C:\Users\anita\AppData\Local\Temp\claude\dce1fefcc1d43aef\534ff867-24ec-43dd-9a94-5d1cef45a40b\images\13.webp`): "i think for travel time map the dark yellow orange/yellow color is quie ugly. hm. maybe we make it lighter and mroe gradually darken. also i feel like the gray should be much darker, and the water should maybe be darkened too so that we keep liek dark = inaccessible."
 
 ## Rule
