@@ -242,6 +242,7 @@ function graphicsLostAtStart(reason: string) {
 export function finishPageStart() {
   if (document.getElementById("page-start")) return;
   document.getElementById("page-status")?.remove();
+  document.getElementById("page-line")?.remove();
   document.getElementById("page-loading")?.classList.remove("opening");
 }
 
@@ -250,7 +251,6 @@ export function startLoadingGate() {
   clock.setHeld(true);
   startWatchdog();
   const root = document.getElementById("page-errors")!;
-  document.getElementById("page-status")!.setAttribute("aria-label", t("loadBar.game"));
   render(h(LoadingScreen, null), root);
   const card = document.getElementById("loading-root")!;
   render(h(LoadingCard, null), card);

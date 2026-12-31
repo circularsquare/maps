@@ -1550,7 +1550,7 @@
   "loadBar.data": "Cargando datos de la ciudad",
   "loadBar.demand": "Calculando desplazamientos",
   "loadBar.fewSeconds": "Quedan unos segundos",
-  "loadBar.game": "Cargando...",
+  "loadBar.game": "está cargando...",
   "loadBar.convert": "Convirtiendo partida de v0.4",
   "loadBar.convertStations": "{done}/{of} estaciones",
   "loadBar.convertLines": "{done}/{of} líneas",

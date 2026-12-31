@@ -1550,7 +1550,7 @@
   "loadBar.data": "Carregant les dades de la ciutat",
   "loadBar.demand": "Calculant els desplaçaments",
   "loadBar.fewSeconds": "Queden uns segons",
-  "loadBar.game": "Carregant…",
+  "loadBar.game": "s'està carregant…",
   "loadBar.convert": "Convertint la partida de v0.4",
   "loadBar.convertStations": "{done}/{of} estacions",
   "loadBar.convertLines": "{done}/{of} línies",

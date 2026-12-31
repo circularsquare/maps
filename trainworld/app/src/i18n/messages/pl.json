@@ -1638,7 +1638,7 @@
   "loadBar.data": "Wczytywanie danych miast",
   "loadBar.demand": "Obliczanie podróży",
   "loadBar.fewSeconds": "Zostało kilka sekund",
-  "loadBar.game": "Wczytywanie...",
+  "loadBar.game": "wczytuje się...",
   "loadBar.convert": "Konwertowanie zapisu z v0.4",
   "loadBar.convertStations": "{done}/{of} stacji",
   "loadBar.convertLines": "{done}/{of} linii",

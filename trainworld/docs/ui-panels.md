@@ -1202,7 +1202,8 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert
   never shows it. The map card shows the percentage under the bar on the left (the count instead during conversion)
   and in the bar's hover ("42% loaded"). Until the main menu opens or a game starts loading, the page shows only
-  the menu logo on white in light mode or on the saved dark background. Startup errors appear below it. The window size sets the logo's position
+  the menu logo, "is loading..." under it as plain text, on white in light mode or on the saved dark background. Startup
+  errors take the line's place. The window size sets the logo's position
   on the opening screen and throughout the start menu, so changing sheets leaves the logo in place. The sheet scrolls
   between the logo and the footer. On short screens the whole menu can scroll too, with the footer below the sheet.
   The card has no Cancel (a reload does the same). While

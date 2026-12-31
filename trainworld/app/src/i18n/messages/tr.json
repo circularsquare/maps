@@ -1550,7 +1550,7 @@
   "loadBar.data": "Şehir verisi yükleniyor",
   "loadBar.demand": "Yolculuklar hesaplanıyor",
   "loadBar.fewSeconds": "Birkaç saniye kaldı",
-  "loadBar.game": "Yükleniyor...",
+  "loadBar.game": "yükleniyor...",
   "loadBar.convert": "v0.4 kaydı dönüştürülüyor",
   "loadBar.convertStations": "{done}/{of} istasyon",
   "loadBar.convertLines": "{done}/{of} hat",

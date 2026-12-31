@@ -1550,7 +1550,7 @@
   "loadBar.data": "Chargement de la ville",
   "loadBar.demand": "Calcul des déplacements",
   "loadBar.fewSeconds": "Encore quelques secondes",
-  "loadBar.game": "Chargement…",
+  "loadBar.game": "se charge…",
   "loadBar.convert": "Conversion de la sauvegarde v0.4",
   "loadBar.convertStations": "{done}/{of} stations",
   "loadBar.convertLines": "{done}/{of} lignes",

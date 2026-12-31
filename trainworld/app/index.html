@@ -35,6 +35,9 @@
       :root { --start-top: max(16px, calc((100dvh - 600px) / 2)); }
       #page-status { padding: var(--start-top) 16px 16px; }
       #page-status svg { display: block; margin: auto; max-width: 100%; height: auto; stroke-linecap: butt; }
+      /* The loading card heading's size and weight (.big), here for the first paint; the face is page-start.js's. */
+      #page-line { margin: 0 16px 16px; font: 700 18px/1.45 "Page start",system-ui,sans-serif; }
+      #page-start ~ #page-line, #page-errors:not(:empty) ~ #page-line { display: none; }
       #page-start { padding: 0 24px 24px; font: 18px/1.5 system-ui,sans-serif; }
       #page-start p { max-width: 28em; margin: 0 auto 16px; }
       #page-start button { font: inherit; padding: 8px 20px; border-radius: 8px; background: none; color: inherit; cursor: pointer; border: 2px solid; }
@@ -63,8 +66,9 @@
   </head>
   <body>
     <div id="page-loading" class="opening" data-nosnippet>
-      <div id="page-status" role="status"><!--page-logo--></div>
+      <div id="page-status"><!--page-logo--></div>
       <div id="page-errors"></div>
+      <p id="page-line" role="status"></p>
     </div>
     <div id="game" data-nosnippet>
       <div id="dock-root"></div>

@@ -1636,7 +1636,7 @@
   "loadBar.data": "Caricamento dati città",
   "loadBar.demand": "Calcolo spostamenti",
   "loadBar.fewSeconds": "Pochi secondi rimasti",
-  "loadBar.game": "Caricamento...",
+  "loadBar.game": "si sta caricando...",
   "loadBar.convert": "Conversione salvataggio da v0.4",
   "loadBar.convertStations": "{done}/{of} stazioni",
   "loadBar.convertLines": "{done}/{of} linee",

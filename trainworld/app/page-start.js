@@ -48,13 +48,24 @@
   }
 
   var lang = language(), text = texts[lang];
+  // The line under the logo is in Nunito only if the file is in time for it (`optional`): never a change of font, and
+  // so of width, in view. A name of its own, since game/fonts.ts adds "Nunito" later and that would change it.
+  var font = "fonts/Nunito-" + (lang === "ru" ? "cyrillic" : "latin") + ".woff2";
+  var early = document.head.appendChild(document.createElement("link"));
+  early.rel = "preload";
+  early.as = "font";
+  early.type = "font/woff2";
+  early.crossOrigin = "";
+  early.href = font;
+  document.fonts.add(new FontFace("Page start", 'url("' + font + '")', { weight: "200 1000", display: "optional" }));
+
   // Interactive comes before deferred modules, even while they are still downloading.
   document.addEventListener("readystatechange", function () {
     if (document.readyState !== "interactive") return;
-    var status = document.getElementById("page-status");
-    status.lang = lang;
-    status.dir = text[2];
-    status.setAttribute("aria-label", text[3]);
+    var line = document.getElementById("page-line");
+    line.lang = lang;
+    line.dir = text[2];
+    line.textContent = text[3];
   }, { once: true });
 
   function show() {
@@ -73,7 +84,7 @@
     button.textContent = text[1];
     // set here: the content policy refuses an onclick attribute
     button.onclick = function () { location.reload(); };
-    page.appendChild(box);
+    page.insertBefore(box, document.getElementById("page-line"));
     button.focus();
   }
 

@@ -1706,7 +1706,7 @@
   "loadBar.data": "جارٍ تحميل بيانات المدينة",
   "loadBar.demand": "جارٍ حساب التنقلات",
   "loadBar.fewSeconds": "بضع ثوانٍ متبقية",
-  "loadBar.game": "جارٍ التحميل...",
+  "loadBar.game": "قيد التحميل...",
   "loadBar.convert": "تحويل الحفظ من v0.4",
   "loadBar.convertStations": "{done}/{of} محطة",
   "loadBar.convertLines": "{done}/{of} خط",
