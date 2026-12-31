@@ -277,3 +277,7 @@ cl-ops1.json and cl-ops2.json what was applied, preview2.md the result). Compare
   its note: 104 folded, 54 small, 40 live but rare, 10 only in unreleased work, 7 wording or marks, 3 replaced. 8 highlights. Neon checked the visible lines against
   master and 0.5.2.1 (6 wrong, fixed); two blind reads, neither repeated after the last rewording. To check before the publish: c118, c029, c253 (speed, after the timing);
   c120 (friends, only with the server switch on); c161 (circle lines). Second pass: whatever lands after c340.
+
+12-31, 0.6 second pass (c349 to c359 and the whole list read once more; ops in artifacts/trainworld/scratch/cl2/ops.json): joined c352 into c321, c284 into c359, c358 into c215, c357 into c029; hid c355 (live, rare);
+  c356 into the track fixes. c062 is shown again under the train changes: old games buy trains on opening. New: c360 (6 MB account saves, was 4). c014 and c042 stay folded (c029, c034), c015 shipped in 0.5.2.1.
+  Still open at the publish: c120 needs `trainworldFriends` on and c360 the server deploy; c118, c029, c253 have work counts per task, no timing of 0.6 against 0.5.2.1. Next: whatever lands after c360.

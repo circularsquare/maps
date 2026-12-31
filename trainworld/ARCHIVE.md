@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8577 [P2] {L:real-networks} No real network line is named by an id (2026-12-31): Names come from the route master, its relations, then the two ends; ship refuses an id or an empty name. Close check (Neon): done.
 - T-8512 [P3] {L:steam} Standalone trials before 0.6 ships (2026-12-31): closed without code: Trials A, B and C done (notes/T-8512-BC.md): the game runs as its own Windows program as well as in Chrome, big save too. Not tried: ferries and building on the offline map. Building it waits for after 0.6.
 - T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window (2026-12-31): partsOf in game/realStarts.ts, ui/RealNetworks.tsx; Taipei and Kaohsiung alone no longer ship as networks of their own. Close check (Neon): done.
 - T-8544 [P4] {L:cleanup} Eleven unused track functions leave the game's WASM (2026-12-31): closed without code: The eleven are out (13c84a2f6); three more found by its close check (stop_departures, markers, full_track) go with T-8203 landing 2, notes/T-8203-2-plan.md.

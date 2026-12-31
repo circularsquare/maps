@@ -94,5 +94,21 @@
     "since": "2026-12-31",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-38",
+    "title": "Name lines that stop when an old game opens in 0.6",
+    "text": "Games from the live version: should the card on opening name a line that stopped because of the update? On December 28 you left this out for 0.5 games. Since then new track rules came in, and a test of 286 networks (25,790 lines) saved by the live version found one line that stops on opening; today the player would only see it in Issues. I'd name it, and only lines that ran when the game was saved. Yes?",
+    "since": "2026-12-31",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-39",
+    "title": "nothing new. If she turns down item 4",
+    "text": "Ask Anita: nothing new. If she turns down item 4 of her text list (\"while the game is open\"), c353 should follow her wording. (from r-70fede96 0.6 texts: changelog, new strings, report)",
+    "since": "2026-12-31",
+    "by": "0.6 texts: changelog, new strings",
+    "role": "main"
   }
 ]

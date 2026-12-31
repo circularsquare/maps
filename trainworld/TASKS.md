@@ -86,7 +86,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8578 [P1] {L:small-fixes} Fix what the 0.6 release review found in the app (taking, 2026-12-31, agent fix06)
+- T-8578 [P1] {L:small-fixes} Fix what the 0.6 release review found in the app
   - Context: Release review of 12-31: the notice of trains bought on opening is wiped by Switch to Metro; the Rebuild button can stay off; Demand window numbers never show on phones; the Color button runs off narrow phones.
   - Goal: The six app fixes in the plan are in, seen in one game run.
 - T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
@@ -353,9 +353,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
   - Context: notes/realtrains-2026-12-31.md: a 0.25 m piece near Dalnevostochnyy prospekt, Saint Petersburg, has a 0.1 km/h limit and costs trams 39, A, 23 and 27 about 40 minutes each way in a new build. Merge nodes under about 3 m apart in realshared.track_model, a few lines. Tram 61's detour is not traced.
   - Goal: No real network has a piece of track shorter than 3 m or a limit under 5 km/h
-- T-8577 [P2] {L:real-networks} No real network line is named by an id (taking, 2026-12-31, agent t8577)
-  - Context: Sendai ships a line called m12465878: its route master and both its relations have no name or ref in OSM, and realnet.py falls back to the route's id. realside.py has the same fallback.
-  - Goal: Every line of a real network has a name a player can read
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included

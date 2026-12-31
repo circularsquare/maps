@@ -3,65 +3,49 @@
   "line": "",
   "items": [
     {
-      "id": "c359",
-      "text": "can start a sandbox from the real networks of any mix of cities and regions",
-      "edited": null,
-      "hidden": false,
-      "task": "T-8570",
-      "by": "t8570",
-      "at": "2026-12-31T19:30:18Z",
-      "rev": 1,
-      "area": "other",
-      "fix": false
-    },
-    {
       "id": "c358",
       "text": "trains keep turning back at the terminal platforms you clicked when you change the line later",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-8371",
       "by": "t8371",
       "at": "2026-12-31T19:22:57Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
       "fix": false,
-      "note": "goes with c215 (T-7911, unreleased); T-8371 landing 2 adds the arrow beside the sign"
+      "note": "goes with c215 (T-7911, unreleased); T-8371 landing 2 adds the arrow beside the sign | 0.6 pass 2 12-31: in c215, whose platforms are new in 0.6",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
     },
     {
       "id": "c357",
       "text": "adding a stop to a line that isn't running is faster",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-8498",
       "by": "t8498b",
       "at": "2026-12-31T19:04:17Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
-    },
-    {
-      "id": "c356",
-      "text": "a tram line stays a tram line when you remove its last tram stop",
-      "edited": null,
-      "hidden": false,
-      "task": "T-8203",
-      "by": "t8203",
-      "at": "2026-12-31T19:04:16Z",
-      "rev": 1,
-      "area": "track",
-      "fix": true
+      "fix": true,
+      "note": "0.6 pass 2 12-31: in c029",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
     },
     {
       "id": "c355",
       "text": "fixed sharing a network when no city was ticked on the schematic",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-8566",
       "by": "t8557",
       "at": "2026-12-31T18:57:52Z",
-      "rev": 1,
+      "rev": 2,
       "area": "community",
-      "fix": true
+      "fix": true,
+      "note": "0.6 pass 2 12-31: live fault, but rare: every city had to be unticked",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
     },
     {
       "id": "c354",
@@ -71,58 +55,28 @@
       "task": "T-8569",
       "by": "t8569",
       "at": "2026-12-31T18:26:52Z",
-      "rev": 1,
+      "rev": 2,
       "area": "other",
       "fix": true,
-      "note": "phone: also wider taps on stop crosses, steppers and small destination dots, and build figures over the tutorial card"
-    },
-    {
-      "id": "c353",
-      "text": "a shared network can update itself once a day while you play. new shares have this on; for one you already shared, tick it in the Share network window",
-      "edited": null,
-      "hidden": false,
-      "task": "T-8524",
-      "by": "agent",
-      "at": "2026-12-31T18:26:11Z",
-      "rev": 1,
-      "area": "community",
-      "fix": false
+      "note": "phone: also wider taps on stop crosses, steppers and small destination dots, and build figures over the tutorial card",
+      "reworded": "fixed sliders and tick boxes being tiny on phones and high resolution screens",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
     },
     {
       "id": "c352",
       "text": "rebuild some tracks of a bundle as high speed, or back",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-8494",
       "by": "t8494c",
       "at": "2026-12-31T17:53:23Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": false
-    },
-    {
-      "id": "c351",
-      "text": "If a line lost trains to full track, a button sets its old headway or train count back once there's room",
-      "edited": null,
-      "hidden": false,
-      "task": "T-8484",
-      "by": "t8484c",
-      "at": "2026-12-31T17:53:22Z",
-      "rev": 1,
-      "area": "scheduling",
-      "fix": false
-    },
-    {
-      "id": "c350",
-      "text": "effective time help is now a window with example trips and a chart of modes by distance",
-      "edited": null,
-      "hidden": false,
-      "task": "T-8559",
-      "by": "t8559",
-      "at": "2026-12-31T17:27:37Z",
-      "rev": 1,
-      "area": "demand",
-      "fix": false
+      "fix": false,
+      "note": "0.6 pass 2 12-31: in c321",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
     },
     {
       "id": "c104",
@@ -172,7 +126,7 @@
       "parent": "c104",
       "reworded": "added a Modes window to add modes to your game, compare them and see how full each has to be to break even (the gray plus beside the track buttons)",
       "changed": "2026-12-31T17:00:43Z",
-      "reviewedRev": 3
+      "reviewedRev": 4
     },
     {
       "id": "c107",
@@ -367,6 +321,20 @@
       "parent": "c341"
     },
     {
+      "id": "c349",
+      "text": "pointing at a waypoint draws the route the line would take without it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7781",
+      "by": "neon",
+      "at": "2026-12-31T16:58:13Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "reviewedRev": 1,
+      "parent": "c341"
+    },
+    {
       "id": "c188",
       "text": "shift click a bus stop to make it one way",
       "edited": null,
@@ -462,12 +430,12 @@
       "task": "T-8494",
       "by": "t8494",
       "at": "2026-12-31T09:10:06Z",
-      "rev": 3,
+      "rev": 4,
       "area": "track",
       "fix": false,
-      "reworded": "pick one track of a quad, then Shift+click to pick more, and remove only those",
-      "changed": "2026-12-31T16:58:13Z",
-      "reviewedRev": 3
+      "reworded": "pick one track of a quad, then shift click to pick more. you can remove only those, or rebuild them as high speed",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 4
     },
     {
       "id": "c143",
@@ -497,20 +465,6 @@
       "reworded": "when something can't be constructed, there's now a link to the piece or station that is in the way",
       "changed": "2026-12-31T16:58:13Z",
       "reviewedRev": 3
-    },
-    {
-      "id": "c349",
-      "text": "pointing at a waypoint draws the route the line would take without it",
-      "edited": null,
-      "hidden": false,
-      "task": "T-7781",
-      "by": "neon",
-      "at": "2026-12-31T16:58:13Z",
-      "rev": 1,
-      "area": "track",
-      "fix": false,
-      "reviewedRev": 1,
-      "parent": "c341"
     },
     {
       "id": "c289",
@@ -966,6 +920,21 @@
       "reviewedRev": 3
     },
     {
+      "id": "c350",
+      "text": "effective time help is now a window with example trips and a chart of modes by distance",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8559",
+      "by": "t8559",
+      "at": "2026-12-31T17:27:37Z",
+      "rev": 2,
+      "area": "demand",
+      "fix": false,
+      "reworded": "effective time help is now a window with example trips and a chart comparing modes by distance",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
+    },
+    {
       "id": "c170",
       "text": "fixed calculating trips getting stuck on new lines while the game was paused",
       "edited": null,
@@ -1027,6 +996,23 @@
       "parent": "c095",
       "changed": "2026-12-31T16:58:13Z",
       "reviewedRev": 2
+    },
+    {
+      "id": "c062",
+      "text": "an old save that is short of trains now buys them when you open it, so they can't block your next edit",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8016",
+      "by": "t8016",
+      "at": "2026-12-28T05:15:27Z",
+      "rev": 5,
+      "area": "scheduling",
+      "fix": false,
+      "note": "shown in 0.6 pass 2 12-31: trains are slower in 0.6, so old games buy more on opening (buy_missing, clockSaveOpen.ts). Sandbox gets them free, no notice",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 5,
+      "reworded": "old games may buy some more trains when you open them, since trains are slower now. the game says what they cost",
+      "parent": "c095"
     },
     {
       "id": "c102",
@@ -1097,12 +1083,12 @@
       "task": "T-7866",
       "by": "t7866",
       "at": "2026-12-27T01:10:59Z",
-      "rev": 3,
+      "rev": 4,
       "area": "scheduling",
       "fix": false,
-      "reworded": "bus lines with stops set by hand or far apart are faster outside dense centers",
-      "changed": "2026-12-31T16:58:13Z",
-      "reviewedRev": 3,
+      "reworded": "bus lines with stops placed manually or far apart are faster outside dense centers",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 4,
       "parent": "c095"
     },
     {
@@ -1232,6 +1218,21 @@
       "reworded": "headways and train counts are red when the track can't fit more trains",
       "changed": "2026-12-31T16:58:13Z",
       "reviewedRev": 3
+    },
+    {
+      "id": "c351",
+      "text": "If a line lost trains to full track, a button sets its old headway or train count back once there's room",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8484",
+      "by": "t8484c",
+      "at": "2026-12-31T17:53:22Z",
+      "rev": 2,
+      "area": "scheduling",
+      "fix": false,
+      "reworded": "if a line lost trains because its track was full, a button puts them back once there's room",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
     },
     {
       "id": "c278",
@@ -1661,16 +1662,33 @@
       "id": "c284",
       "text": "real world networks are picked on a map",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-8472",
       "by": "t8472",
       "at": "2026-12-30T22:45:42Z",
-      "rev": 2,
+      "rev": 3,
       "area": "other",
       "fix": false,
       "parent": "c344",
-      "changed": "2026-12-31T16:58:13Z",
-      "reviewedRev": 2
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 3,
+      "note": "0.6 pass 2 12-31: in c359"
+    },
+    {
+      "id": "c359",
+      "text": "can start a sandbox from the real networks of any mix of cities and regions",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8570",
+      "by": "t8570",
+      "at": "2026-12-31T19:30:18Z",
+      "rev": 3,
+      "area": "other",
+      "fix": false,
+      "reworded": "start a sandbox from the real networks of any mix of cities and regions, picked on a map",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 3,
+      "parent": "c344"
     },
     {
       "id": "c210",
@@ -1702,7 +1720,7 @@
       "note": "Only new games started with those cities' real network have it. All 42 rebuilt 12-29 (T-8193, T-8240, T-8248, T-8257; notes/T-8248-rebuild.md). 37 lines still share a name.",
       "reworded": "rebuilt the older networks: missing stations are back, more circle lines run all the way around, and almost every line has its own name",
       "changed": "2026-12-31T18:27:12Z",
-      "reviewedRev": 8,
+      "reviewedRev": 9,
       "parent": "c344"
     },
     {
@@ -1774,12 +1792,12 @@
       "task": "T-5764",
       "by": "t5764",
       "at": "2026-12-30T14:49:16Z",
-      "rev": 4,
+      "rev": 5,
       "area": "other",
       "fix": false,
-      "reworded": "added a world map of the goals each region has reached",
-      "changed": "2026-12-31T16:58:13Z",
-      "reviewedRev": 4,
+      "reworded": "added a world map of each region's achievements",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 5,
       "parent": "c347"
     },
     {
@@ -2261,6 +2279,35 @@
       "note": "0.6 pass 12-31: live fault, but rare",
       "changed": "2026-12-31T16:58:13Z",
       "reviewedRev": 2
+    },
+    {
+      "id": "c353",
+      "text": "a shared network can update itself once a day while you play. new shares have this on; for one you already shared, tick it in the Share network window",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8524",
+      "by": "agent",
+      "at": "2026-12-31T18:26:11Z",
+      "rev": 2,
+      "area": "community",
+      "fix": false,
+      "reworded": "a shared network can update itself once a day while the game is open. new shares have this on. for one you already shared, tick it in the Share network window",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 2
+    },
+    {
+      "id": "c360",
+      "text": "games up to 6 MB can be kept on your account (was 4 MB)",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8270",
+      "by": "clpass2",
+      "at": "2026-12-31T20:27:51Z",
+      "rev": 1,
+      "area": "community",
+      "fix": false,
+      "reviewedRev": 1,
+      "note": "needs the shonei-server deploy with 6 MB saves, which goes out before the page"
     },
     {
       "id": "c313",
@@ -4712,21 +4759,6 @@
       "reviewedRev": 2
     },
     {
-      "id": "c062",
-      "text": "an old save that is short of trains now buys them when you open it, so they can't block your next edit",
-      "edited": null,
-      "hidden": true,
-      "task": "T-8016",
-      "by": "t8016",
-      "at": "2026-12-28T05:15:27Z",
-      "rev": 2,
-      "area": "scheduling",
-      "fix": true,
-      "note": "0.6 pass 12-31: live fault, but rare",
-      "changed": "2026-12-31T16:58:13Z",
-      "reviewedRev": 2
-    },
-    {
       "id": "c061",
       "text": "moving a train no longer makes the train timed with it miss its next trip",
       "edited": null,
@@ -5405,6 +5437,22 @@
       "fix": true,
       "changed": "2026-12-27T22:47:17Z",
       "reviewedRev": 2
+    },
+    {
+      "id": "c356",
+      "text": "a tram line stays a tram line when you remove its last tram stop",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8203",
+      "by": "t8203",
+      "at": "2026-12-31T19:04:16Z",
+      "rev": 3,
+      "area": "track",
+      "fix": true,
+      "reworded": "fixed tram lines turning into train lines when you remove their last tram stop",
+      "changed": "2026-12-31T20:27:51Z",
+      "reviewedRev": 3,
+      "parent": "c345"
     }
   ]
 }
