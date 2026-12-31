@@ -129,8 +129,8 @@ keeps what it had and earns no more.
   muted with its rule in the hover, an earned one's hover says what earned it and when.
 - **Region achievements** opens from the globe button beside the title. Each region has a colour for its highest
   transit share goal in this game. A region with no goal yet keeps the land colour. Higher goals have
-  darker shades in the light theme and lighter shades in the dark theme, on a scale from peach through
-  pink and magenta to purple. A sandbox contributes none. Include other games
+  darker shades in the light theme (pale green through teal and blue to violet) and lighter shades in the
+  dark theme (blue through teal and green to pale yellow). A sandbox contributes none. Include other games
   starts off and appears only when another eligible game saved in this browser has a goal. Tick it for the
   best across games, with the same exclusions as pale medals. Hover or tap for the name and best goal.
   A dot marks a region until its outline loads or while it spans less than four pixels. Drag to pan and

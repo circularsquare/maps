@@ -12,10 +12,10 @@
   --region-land: #3b3d42; --region-water: #455463;
 }
 .region-goals {
-  --goal-0: var(--region-land); --goal-1: #ffc485; --goal-2: #fa856f; --goal-3: #db4b79; --goal-4: #932b80; --goal-5: #461761;
+  --goal-0: var(--region-land); --goal-1: #a9dcae; --goal-2: #4fb9b0; --goal-3: #2b8fbe; --goal-4: #2559a5; --goal-5: #6533a8;
 }
 :root[data-shade="dark"] .region-goals {
-  --goal-1: #763789; --goal-2: #bb4285; --goal-3: #ec6179; --goal-4: #fe9970; --goal-5: #ffe09a;
+  --goal-1: #34569c; --goal-2: #2b8fbe; --goal-3: #4fc0b4; --goal-4: #a6e0a0; --goal-5: #fff3a3;
 }
 :is(.region-goals, .real-networks) .saves-inner { display: flex; flex-direction: column; flex: 1; container-type: inline-size; }
 .region-key, .region-colors, .region-colors span { display: flex; align-items: center; gap: 5px; }
