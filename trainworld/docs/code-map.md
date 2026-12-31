@@ -104,6 +104,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `stations.rs` handles placement. See `station_hover.rs` for the hover boxes and island.
 - `hop_way.rs`: whether trains can get from one station to another the ways the tracks run, and the one-way track that stops them
 - `stop_places.rs`: where a clicked stop goes on a rail line, and the next places when that can't be built
+- `passed_end.rs`: a stop trains turned at as the last one, once an edit puts another past it
 - `stopchip.rs` supplies track choices in the stop list. `vias.rs` places and removes waypoints.
 - `snapshot.rs` exports packed records. `touched.rs` reports dirty ids since the last read.
 - `reach.rs`: distances along directed track from a picked point

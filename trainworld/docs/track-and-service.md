@@ -2005,11 +2005,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   going that way (`move_target`). A platform passed that way without stopping on another pass adds a stop there.
   On an exact line another node also adds a stop (R67). The line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
-  other stops follow where the line then stops); neither reaching it, the stop is added and the line is broken.
+  other stops follow where the line then stops); neither reaching it, the stop is added where it adds the least track
+  (`nearest_runs`) and the line is broken.
   Where a line turns back, every platform on the side its trains arrive by has a button, whichever way its track runs
   (`TurnEnd`): at a Terminal a click adds the platform or takes it off, elsewhere it moves the stop (R93, R67). The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at, turning back at or passing through each platform direction, for a normal line at its own stops only.
+  turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`); a stop trains come in to against its one-way track and turn at shows on that track's own arrow, the platform's one circle (`circle_side`, T-8498), except at a Terminal; clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at, turning back at or passing through each platform direction, for a normal line at its own stops only.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
@@ -2053,8 +2054,26 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one-way stop just past that one. Where two stops come to share a pick up or drop off only setting (the two ways of a new
   end), riders get on if they did at either, and off likewise (`only_after`). Where the
   quickest place can't be built, a click or shift-click on a station, a click on a platform, or Add a stop after, takes the next quickest that
-  can or that a crossover offer can make run (`put_stop`); only where none can does the stop go in without a route and
-  the line stop. **The ends are where trains turn around** (R110): each time a route is stored,
+  can or that a crossover offer can make run (`put_stop`). **Where none can** (`nearest_runs`), the stop goes in where the
+  fewest hops run the wrong way (the shortest track between two stops comes in at a stop's other side, leaves a stop that is no end back the way
+  the train came, or isn't found within twice the straight line plus 2 km), then the fewest come in to a new end that can be turned round (below),
+  then where it adds the least track; level, where
+  the ends are farthest apart, then where they stay as they are. The ends and the 8 places between stops nearest in a
+  straight line are measured. A place where the click would be refused (a stop twice at one platform, or a hop it adds that only runs against
+  one-way track; `unrouted_refusal`) comes after every place where it wouldn't; refused in all, the click gives the reason of the first. An exception to
+  D4: a station no track joins to the line has no track to measure, so it goes in where the straight line grows least, and on a line
+  without exact stops two places level there go by their order in the list, not by how far apart the ends are. Where the place taken is a new end, picked on
+  one-way track that the shortest way in runs against, trains can come in along the track or turned round, against it (`end_turned`).
+  A way with a route goes first, then one on existing track, then along the track, however long each takes: a platform on the way home
+  from a one-way loop keeps the loop. With no route either way, or one that can't be laid, it stays as clicked and the line stops.
+  **Only a line's ends turn its trains**, on any rail line (`turn_passed_ends`, in `settle_edit`, so a place is priced as it is stored): when an
+  edit leaves a station in the middle that was an end, or closes the line into a loop, a stop there picked on one-way track that runs against the trains
+  coming in goes over to the line's other way, at the same platform, which is the way its arrow points. An automatic stop of the
+  station there changes places with it; with none there it only moves (a stop of an open exact line, or on the stem of an end loop). A stop
+  both laps start at always stays in both, and on a loop run one way it turns automatic. It stays as it is where the shortest track to the stops
+  before and after it leaves the station by the same side (a station on a spur), and at a station that was no end. Undo gives the
+  turning end back.
+  **The ends are where trains turn around** (R110): each time a route is stored,
   `LineData::cut_at_turns` puts them at the stops nearest the middle of its turns, whatever order the stops were clicked
   in. No stop, order or way changes. A line saved with a route that holds keeps its ends on opening, until its next edit.
   A click on a circle that shows several numbers takes off the stop with the highest (`exactRows.ts` `lastRowAt`). Zoomed out, a click on a station adds a stop each way, or

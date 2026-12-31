@@ -207,7 +207,7 @@ fn t7618_a_bound_drops_no_winner() {
         let line = places.line(won).unwrap().clone();
         let count = |cands: &[LineData]| {
             Network::take_search_counts();
-            let picked = with_bound(Bound::On, || super::slot_price::choose_runs(net, 1, &d0, cands, true, &[], false));
+            let picked = with_bound(Bound::On, || super::slot_price::choose_runs_in(net, 1, &d0, cands, true, None).map(|c| c.0));
             (picked, Network::take_search_counts().2)
         };
         let (p1, n1) = count(std::slice::from_ref(&line));
@@ -229,7 +229,7 @@ fn t7618_a_bound_drops_no_winner() {
         assert_eq!(on, checked, "{tag}");
     };
     // The runs the platform button gives: both runs stop at the new end, or one run stops there and the other passes.
-    let (end, passed, legs, one_leg) = (["A B C D E", "E D C B A"], ["A B", "B E A"], ["T B C D S", "S D C B T"], ["T B C S D", "D C B T"]);
+    let (end, passed, legs) = (["A B C D E", "E D C B A"], ["A B", "B E A"], ["T B C D S", "S D C B T"]);
     type Scene = (&'static str, fn(bool) -> OneWayStop, [[&'static str; 2]; 3]);
     for right_hand in [true, false] {
         let scenes: [Scene; 6] = [
@@ -237,7 +237,7 @@ fn t7618_a_bound_drops_no_winner() {
             ("one direction only", |rh| pair_past_the_end(rh, 2, false, false), [end; 3]),
             ("four tracks", |rh| pair_past_the_end(rh, 4, true, false), [end; 3]),
             ("another platform not built yet", |rh| pair_past_the_end(rh, 2, true, true), [end; 3]),
-            ("one-way legs", legs_past_the_end, if right_hand { [one_leg, legs, legs] } else { [legs, one_leg, legs] }),
+            ("one-way legs", legs_past_the_end, [legs; 3]),
             ("only the way back passes it", bypassed_pair, [passed; 3]),
         ];
         for (tag, scene, buttons) in scenes {
@@ -376,7 +376,7 @@ fn t7618_a_bound_drops_no_winner() {
         assert_eq!(places.floors(), None, "{tag}: floors come from the runs");
         let from = net.edit_from(s.line);
         for i in 0..places.orders.len() {
-            let floor = super::slot_price::Placed::new(net, s.line, places.line(i).unwrap(), &from).floor(net, s.line, &from);
+            let floor = super::slot_price::Placed::new(net, s.line, super::platforms::settled(net, s.line, places.line(i).unwrap(), false), &from).floor(net, s.line, &from);
             let price = super::slot_price::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i).unwrap()), true, None).map(|c| c.1.cost.secs);
             assert!(floor > 0.0 && price.is_none_or(|p| floor <= p + 0.001), "{tag}: place {i}, floor {floor}, price {price:?}");
         }
@@ -506,7 +506,8 @@ fn t7618_a_bound_drops_no_winner() {
         assert_eq!(s.a.platform_stop(s.line, p, served, 255), 0, "way {way}: {}", s.a.issues());
         assert!(!s.a.line_broken(s.line), "way {way}");
         assert_eq!(s.a.undo(), 0, "way {way}");
-        click_out_of_reach(&mut s, 1 - served, ["A P B", "B A"], &format!("way {way}"));
+        // (no train comes in there, so no order runs: past the end has the fewest hops the wrong way)
+        click_out_of_reach(&mut s, 1 - served, ["A B P", "P B A"], &format!("way {way}"));
     }
 }
 
@@ -1100,6 +1101,7 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
 /// extending an exact line past a shared end (`single_loop`), and stand-in swap, pick and out (`stand_in_tests`).
 #[test]
 fn t5685_click_path_is_the_commit() {
+    super::exact_tests::a_stopped_line_takes_a_stop_by_its_track();
     let check_click = |a: &mut TrackApi, id: u32, s: u32, tag: &str| -> bool {
         let hover = a.click_path(id, s);
         let code = super::order_table::with_order(false, || a.toggle_stop(id, s));

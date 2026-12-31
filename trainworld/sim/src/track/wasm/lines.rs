@@ -64,6 +64,7 @@ pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<Li
         d.circuit.set_runs(net, runs);
     }
     if closing {
+        super::platforms::settle_edit(net, id, &mut d, true);
         close_way(net, id, &mut d);
     }
     Some(d)
@@ -171,6 +172,7 @@ impl TrackApi {
         let [r0, r1] = crate::track::net::made(&d);
         let n = |r: usize, i: usize| d.circuit.number(crate::track::net::At::Stop(r, i)).map_or(-1.0, |n| n as f64);
         let asym_slots = asym.then(|| crate::track::service::back_slots(&d.stops, d.stops.len(), r1.iter().map(|rs| Some(rs.node))).0);
+        let side = |r: usize, k: usize, rs: &RunStop| rs.place.map_or(rs.side, |p| super::platforms::shown_side(&self.w.net, &d, (r, k), p)) as f64;
         let mut out = Vec::with_capacity((r0.len() + r1.len()) * 7);
         for (k, rs) in r0.iter().enumerate() {
             let place = if d.stops.get(k) == Some(&rs.serves) {
@@ -178,7 +180,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().position(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([0.0, place, rs.node as f64, n(0, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(0, k).pin as u8 as f64]);
+            out.extend([0.0, place, rs.node as f64, n(0, k), side(0, k, rs), rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(0, k).pin as u8 as f64]);
         }
         for (k, rs) in r1.iter().enumerate() {
             let place = if crate::track::runs::exact_closed(r0) && d.stops.first() == Some(&rs.serves) {
@@ -190,7 +192,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([1.0, place, rs.node as f64, n(1, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(1, k).pin as u8 as f64]);
+            out.extend([1.0, place, rs.node as f64, n(1, k), side(1, k, rs), rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(1, k).pin as u8 as f64]);
         }
         out
     }
@@ -1127,19 +1129,24 @@ impl TrackApi {
                         self.finish_line_edit(id, d, false, false, crossovers::EditKind::Add, res)
                     }
                     Err(cands) => {
-                        let Some(first) = self.pick_best_runs(id, &d, cands.clone(), &[]) else {
-                            let fallback = (!self.train_kept_off(&d.stops, station, d.pick)).then(|| self.nearest_runs(id, &cands, false)).flatten();
+                        let Some(first) = self.pick_best_runs(id, &d, &cands, false, &[], &RunStop::auto(station)) else {
+                            let fallback = (!self.train_kept_off(&d.stops, station, d.pick)).then(|| self.nearest_runs(id, &cands, false, &RunStop::auto(station))).flatten();
                             return self.refuse_no_insert(id, &d, station, fallback);
                         };
-                        self.put_stop(id, first, false, true, |a, left_out| a.pick_best_runs(id, &d, cands.clone(), left_out))
+                        self.put_stop(id, first, false, true, &RunStop::auto(station), |a, left_out| a.pick_best_runs(id, &d, &cands, false, left_out, &RunStop::auto(station)))
                     }
                 }
             }
         }
     }
 
-    pub(super) fn added_hop_refusal(&self, id: u32, d: &LineData) -> Option<Issue> {
+    /// Why an edit that leaves line `id` as `d`, with no route, is refused: a stop twice at one platform, or a hop it adds that
+    /// `hop` refuses (`hop_refusal`). None where the line is only stopped.
+    pub(super) fn unrouted_refusal(&self, id: u32, d: &LineData, allow_dup: bool, mut hop: impl FnMut(u32, u32, bool) -> Option<Issue>) -> Option<Issue> {
         let net = &self.w.net;
+        if net.new_dup_refused(id, d, allow_dup) {
+            return Some(Issue::PlatformTwice { line: id });
+        }
         let old = net.line_ok(id).then(|| net.line_runs(id));
         let tram = d.circuit.runs().iter().flatten().any(|s| net.run_type([&[s.node], &[]], d.pick) == TrainType::Tram);
         let pair = |w: &[RunStop]| (w[0].node, w[1].node);
@@ -1151,7 +1158,7 @@ impl TrackApi {
                 }
             }
             for (a, b) in run.windows(2).map(pair).filter(|p| added.remove(p)) {
-                if let Some(issue) = self.hop_refusal(id, a, b, tram) {
+                if let Some(issue) = hop(a, b, tram) {
                     return Some(issue);
                 }
             }
@@ -1171,7 +1178,7 @@ impl TrackApi {
         net.node_ok(a) && net.node_ok(b) && !net.joined_by(a, b, false) && net.joined(a, b)
     }
 
-    fn hop_refusal(&self, line: u32, a: u32, b: u32, tram: bool) -> Option<Issue> {
+    pub(super) fn hop_refusal(&self, line: u32, a: u32, b: u32, tram: bool) -> Option<Issue> {
         if !tram && self.tram_only(a, b) {
             return Some(Issue::TramTrack { line });
         }

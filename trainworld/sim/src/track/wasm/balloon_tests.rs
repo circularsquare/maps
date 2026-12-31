@@ -888,6 +888,33 @@ fn clicks_on_an_exact_end_loop() {
     assert_eq!(a.toggle_stop(l, x), 0, "{}", a.issues());
     assert_eq!(runs(a, l), [vec![x, s.k, b, x], vec![x, s.k, b, x]], "X past the end");
     assert_eq!(hop(a), [(0, (x, s.k))]);
+    // T-8498: so it does by the platform whose arrow points back to the loop, where the stem ends just past the station
+    let mut t = teardrop(TeardropShape::default());
+    let a = &mut t.a;
+    let tail = piece_near(a, 200.0, 0.0);
+    assert_eq!(a.delete_pieces(&[tail], &[]), 0, "{}", a.issues());
+    let e = piece_near(a, 435.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 435.0, 0.0, 60, "X".into(), TEMPLATE_SIDE, 2, 435.0, 0.0), 0, "{}", a.issues());
+    let x = station_named(a, "X");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = exact_line(a, &[t.first, t.k, t.first]);
+    let side = (0..2u8).find(|&side| a.w.net.side_heading(x, side).is_some_and(|h| h.cos() > 0.0)).unwrap();
+    let place = a.w.net.side_places(x, side)[0];
+    super::tests::exact_tests::click_as_hovered(a, l, x, side, place);
+    let placed = a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| (s.node, s.side, s.place)).collect::<Vec<_>>());
+    assert!(!a.line_broken(l), "X is {x}, clicked at {side}, {place}: {placed:?}");
+    assert_eq!(runs(a, l), [vec![x, t.k, t.first, x], vec![x, t.k, t.first, x]]);
+    assert!(placed.iter().flatten().filter(|s| s.0 == x).all(|s| s.2 == Some(place)), "{placed:?}");
+    // with the stem longer again, trains stop there on the way out, as the arrow says
+    let joint = super::test_util::node_near(a, 400.0, 0.0);
+    assert_eq!(a.add_route(&super::test_util::ends(super::test_util::at_node(a, joint), super::test_util::free(-1200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = piece_near(a, -600.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, -600.0, 0.0, 60, "Y".into(), TEMPLATE_SIDE, 2, -600.0, 0.0), 0, "{}", a.issues());
+    let y = station_named(a, "Y");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, y), 0, "{}", a.issues());
+    assert_eq!(runs(a, l), [vec![y, x, t.k, t.first, y], vec![y, x, t.k, t.first, y]], "Y past X");
+    assert!(a.w.net.line_runs(l).iter().all(|r| r[1].is_pinned() && r[1].same_plat(&RunStop::pinned(x, side, Some(place)))), "{:?}", a.w.net.line_runs(l));
     // a station on the stem gets a stop on the way out and one on the way home, one in each lap, and a click off takes both;
     // a platform of it gets the one stop
     let past_middle = TeardropShape { stem_len: 1200.0, loop_scale: 4.0, ..Default::default() };

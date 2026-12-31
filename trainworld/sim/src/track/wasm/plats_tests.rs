@@ -1000,6 +1000,7 @@ fn pick_at(a: &TrackApi, l: u32, n: u32, side: u8) -> Option<u8> {
 fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     check_end_move(&[0.0, 1.0, 2.0, 3.0]);
     check_end_move(&[0.0, 1.0]);
+    super::tests::exact_tests::a_moved_end_is_passed_each_way();
 }
 
 fn check_end_move(slots: &[f64]) {

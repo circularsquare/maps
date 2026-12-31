@@ -8,7 +8,7 @@
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::net::{path_dir, LoopKind, Network, PathEntry, PlatformId, StopRules};
-use super::runs::Runs;
+use super::runs::{RunStop, Runs};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The lines at a station's platforms (`Network::plat_uses`). They are kept by id, so the line being routed can be left out.
@@ -128,6 +128,13 @@ impl Network {
             (self.track(t).way == (WAY_AB | WAY_BA) ^ bit).then_some(t)
         });
         self.track_places(n, side, tracks)
+    }
+
+    /// Stop `s` at the same platform for trains that come in the other way. None unless it is picked, on a platform whose
+    /// track runs one way.
+    pub(crate) fn turned_round(&self, s: &RunStop) -> Option<RunStop> {
+        let place = s.place.filter(|_| s.picked() && s.side < 2)?;
+        (0..2).any(|side| self.against_places(s.node, side).contains(&place)).then(|| RunStop { side: 1 - s.side, ..*s })
     }
 
     fn track_places(&self, n: u32, side: u8, tracks: impl IntoIterator<Item = super::compile::TrackId>) -> Vec<u8> {

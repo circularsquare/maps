@@ -340,7 +340,7 @@ fn t6139_one_way_single_refusal_marks_track() {
     assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
 
     // All three tracks run into N, where trains turn and run back to the singles: T's circle on the track trains don't come in
-    // on applies, and the reason given is that one.
+    // on applies, and the reason given is that one. M keeps trains from running against the arrows to T to turn there.
     let mut a = tracks(&[(600.0, &[W, E, E])]);
     assert_eq!(a.add_route(&ends(free(1100.0, 0.0), free(850.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     for (y, x) in [(4.0, 850.0), (0.0, 850.0), (-4.0, 1100.0)] {
@@ -349,6 +349,7 @@ fn t6139_one_way_single_refusal_marks_track() {
         assert_eq!(a.add_route(&e, &[], 1, false), 0, "{}", a.issues());
     }
     lay(&mut a, [1100.0, 0.0], [5115.0, 0.0], &[W, E]);
+    station(&mut a, 4785.0, 0.0, "M");
     let (sn, st) = (island(&mut a, 300.0, 3, "N"), station(&mut a, 5000.0, 0.0, "T"));
     let edge_at = crate::track::wasm::test_util::edge_at;
     let (main, east) = (edge_at(&a, 300.0), edge_at(&a, 5000.0));
@@ -993,10 +994,18 @@ fn joint_past_the_stops() -> Shape {
     (a, id, vec![sw, se])
 }
 
-/// A two-way single opening into a double, the last stop on the track trains don't come in on.
 fn stops_on_two_tracks() -> Shape {
-    // The 15 m past the last platform holds no crossover.
+    past_a_junction(true)
+}
+
+/// A two-way single opening into a double, the last stop on the track trains don't come in on. They run against its arrow to
+/// turn there, unless a station comes first (`between`).
+fn past_a_junction(between: bool) -> Shape {
+    // The 15 m past the last platform holds no crossover, nor does the 15 m between it and M's.
     let mut a = tracks(&[(2000.0, &[BOTH]), (5115.0, &[W, E])]);
+    if between {
+        station(&mut a, 4785.0, 0.0, "M");
+    }
     let [sw, se] = [station(&mut a, 1000.0, 0.0, "W"), station(&mut a, 5000.0, 0.0, "E")];
     let id = line(&mut a, &[]);
     assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
@@ -1096,6 +1105,9 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
         }
     }
     assert!(wrong.is_empty(), "{wrong}");
+    let (a, id, stops) = past_a_junction(false);
+    let end = *a.w.net.line_runs(id)[0].last().unwrap();
+    assert!(!a.line_broken(id) && (end.node, end.side) == (stops[1], 0), "the last stop, clicked for trains from the east, is turned round: {end:?}");
 
     let (mut a, w, b, joint) = detour_trunk();
     let id = line(&mut a, &[w, b]);

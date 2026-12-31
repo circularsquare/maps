@@ -135,6 +135,7 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
         super::lines::single_lap(net, &mut d);
     }
     if closing {
+        super::platforms::settle_edit(net, line, &mut d, true);
         super::lines::close_way(net, line, &mut d);
     }
     Some(d)

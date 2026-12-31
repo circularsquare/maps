@@ -1,7 +1,7 @@
 //! What a stop costs in each place it can go, and which place wins: every one priced as the round trip its commit builds.
 
 use super::crossovers::{detour::DETOUR_TIME_S, CycleInput};
-use super::platforms::{near_limit, on_track_ok, route_base, routing_base, settle_edit, unrouted, RouteMemo, SlotPrice};
+use super::platforms::{near_limit, on_track_ok, route_base, routing_base, settled, unrouted, RouteMemo, SlotPrice};
 use super::*;
 use crate::track::net::{EditFrom, PathEntry};
 use crate::track::runs::Runs;
@@ -65,11 +65,11 @@ pub(super) type Choice = (usize, Price, Option<LineData>, RouteMemo);
 /// The places a stop can go.
 pub(super) struct Slots<'a> {
     pub n: usize,
-    /// The line with the stop in place `i`, asked for only while that place can still win. None where the hover pauses.
+    /// The line with the stop in place `i`, before `settle_edit`, asked for only while that place can still win. None where the hover pauses.
     pub line: &'a dyn Fn(usize) -> Option<&'a LineData>,
     /// Seconds no trip with the stop in each place can beat, where known without its runs; else `Placed::floor`.
     pub floors: Option<Vec<f64>>,
-    /// Places picked before that couldn't be built. Where there are any, a place whose route on existing track isn't
+    /// Places picked before that couldn't be built, by their settled runs. Where there are any, a place whose route on existing track isn't
     /// allowed goes too, since the crossovers it was priced with often can't be laid.
     pub left_out: &'a [Runs],
     /// Whether the stop may be a second one at its platform ("Add a stop after").
@@ -101,7 +101,7 @@ struct SlotPriced {
 #[derive(PartialEq)]
 struct SlotFloorAsk(LineData);
 
-/// Line `id` with a stop in one place: as filled in, and as it is routed where that differs (`routing_base`).
+/// Line `id` with a stop in one place: as settled, and as it is routed where that differs (`routing_base`).
 #[derive(Clone)]
 pub(super) struct Placed {
     ld: LineData,
@@ -109,9 +109,8 @@ pub(super) struct Placed {
 }
 
 impl Placed {
-    pub(super) fn new(net: &Network, id: u32, line: &LineData, from: &EditFrom) -> Placed {
-        let mut ld = line.clone();
-        settle_edit(net, id, &mut ld, false);
+    /// `ld` is settled already.
+    pub(super) fn new(net: &Network, id: u32, ld: LineData, from: &EditFrom) -> Placed {
         let split = match routing_base(net, id, &ld, from.see(net, &ld)) {
             std::borrow::Cow::Owned(split) => Some(split),
             std::borrow::Cow::Borrowed(_) => None,
@@ -211,9 +210,11 @@ fn price_slots(
     // through any stop, and later clicks can't undo it (R49), so its route is picked without them. The commit may still
     // lay one where it saves more than 20 s (D1).
     let off = || crate::track::net::Candidates { not_partway: through.is_some(), ..Default::default() };
+    let lines: Vec<std::cell::OnceCell<LineData>> = vec![Default::default(); slots.n];
+    let line_at = |i: usize| (slots.line)(i).map(|line| lines[i].get_or_init(|| settled(net, id, line, false)));
     // (kept: splitting a loop searches a lap)
     let placed: Vec<std::cell::OnceCell<Placed>> = vec![Default::default(); slots.n];
-    let placed = |i: usize, line: &LineData| placed[i].get_or_init(|| Placed::new(net, id, line, &from));
+    let placed = |i: usize, line: &LineData| placed[i].get_or_init(|| Placed::new(net, id, line.clone(), &from));
     // What the commit of `ld` builds costs, given its route on existing track, and that route where nothing is laid. None
     // too where it can't come to `limit` over new crossovers, or needs them and `limit` is None.
     let price = |ld: &LineData, result: &Result<(LineData, SlotPrice), LineData>, limit: Option<f64>| -> Option<(RouteCost, Option<LineData>)> {
@@ -259,7 +260,7 @@ fn price_slots(
             Some(floors) => floors.clone(),
             None if slots.n < 2 && initial.is_none() => vec![0.0; slots.n],
             None => (0..slots.n).map(|i| {
-                let line = (slots.line)(i)?;
+                let line = line_at(i)?;
                 net.hover.step(|| SlotFloorAsk(line.clone()), || placed(i, line).floor(net, id, &from))
             }).collect::<Option<_>>()?,
         };
@@ -280,13 +281,13 @@ fn price_slots(
                 break;
             }
             let xo_limit = (!on_track_only && floors[i] <= cost_limit + 0.001).then_some(cost_limit);
-            let line = (slots.line)(i)?;
+            let line = line_at(i)?;
             let cand = line.circuit.runs();
             if slots.left_out.contains(cand) {
                 continue;
             }
             if let Some((b, ..)) = &mut best {
-                if (slots.line)(b.0)? == line {
+                if line_at(b.0)? == line {
                     b.0 = b.0.min(i);
                     continue;
                 }
@@ -345,7 +346,7 @@ fn price_slots(
             let wins = match &mut best {
                 None => true,
                 Some((b, ..)) if other_kind(b) => own.on_track,
-                Some((b, least, spread)) => beats_choice(net, id, d0, (b.0, *least, &(slots.line)(b.0)?.circuit.runs(), b.2.as_ref()), spread, (i, cost, cand, routed.as_ref())),
+                Some((b, least, spread)) => beats_choice(net, id, d0, (b.0, *least, line_at(b.0)?.circuit.runs(), b.2.as_ref()), spread, (i, cost, cand, routed.as_ref())),
             };
             if wins {
                 let least = best.as_ref().filter(|(b, ..)| !other_kind(b)).map_or(cost, |b| b.1.min(cost));
@@ -360,7 +361,7 @@ fn price_slots(
 /// Score candidates in one ranking, priced as the cycle its commit builds: existing-track cycles
 /// (`route_on_track` + `on_track_ok` + `line_cycle_cost`) alongside proposer cycles (`propose_cycle`, each new
 /// crossover's price included) where `auto_xo` is on or no candidate so far runs on existing track, keeping only
-/// proposals that lay at least one crossover.
+/// proposals that lay at least one crossover. The winner is given settled.
 pub(super) fn choose_runs(
     net: &Network,
     id: u32,
@@ -369,6 +370,6 @@ pub(super) fn choose_runs(
     auto_xo: bool,
     left_out: &[Runs],
     allow_dup: bool,
-) -> Option<usize> {
-    choose_slots(net, id, d0, &Slots { n: cands.len(), line: &|i| Some(&cands[i]), floors: None, left_out, allow_dup }, auto_xo, None, None).map(|c| c.0)
+) -> Option<Choice> {
+    choose_slots(net, id, d0, &Slots { n: cands.len(), line: &|i| Some(&cands[i]), floors: None, left_out, allow_dup }, auto_xo, None, None)
 }

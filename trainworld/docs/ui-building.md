@@ -1287,8 +1287,9 @@ inside the lap arriving that way, or grows a balloon's stem past its end.
 The map shows a circle per stop point automatically, one per platform for each way its track runs,
 and at the line's end one per platform trains can turn back on ([Platforms at a line's end](#platforms-at-a-lines-end)). Clicking a stop never changes a track's direction. A Spanish station's two
 platform edges on one track share one pair. At through stations, a one-way track running against the
-arrival shows a dim circle for that direction unless a turn makes the platform available. Hovering or
-clicking it says why. Clicking it leaves the line and track unchanged.
+arrival shows a dim circle for that direction. Hovering or
+clicking it says why. Clicking it leaves the line and track unchanged. A stop trains turn at there, coming in against the
+track, is lit on the track's own arrow, and a click on that takes it off.
 
 Platforms other rail lines stop at, turn back at or pass show small gray symbols of those lines, up to three and then how
 many more, with a direction arrow. The opposite-direction circle is grayed out if unchosen (allowed but discouraged). At a
@@ -1413,13 +1414,14 @@ A line's last stop shows turn back signs with Exact stops or at a station with a
 
 Where the signs show, the platforms on the side trains arrive by each get a
 round button with the **turn back sign**: an arrow against a bar, pointing the way trains come in. Every platform has it,
-whichever way its track runs, as trains turn back on one-way track too. Lit ones are in the line's colour, the others white
+whichever way its track runs, as trains turn back on one-way track too. With no Terminal, a platform on track that runs
+the other way has its sign on the track's own arrow, its one circle. Lit ones are in the line's colour, the others white
 with a grey ring, with the blueprint tint as above. The line's buttons on the other side show only where it stops there.
 
 - **At a Terminal** a click on an unlit platform lets the line's trains turn back there too, and a click on a lit one takes
   it away from them. They stay one stop, with one number and one row. A click on the only lit one removes the stop (R93).
 - **With Exact stops and no Terminal** a click moves the stop (R67), and the hover adds that more than one platform needs a terminal. It
-  never buys one. An end the player picked stays, and a click on another platform adds a stop: the lit
+  never buys one. A click on a platform past the last stop makes it the new end, whichever way its arrow points. An end the player picked stays, and a click on another platform adds a stop: the lit
   platform has the sign and the others keep their arrows.
 - A platform trains can't get in to and out of has its crossovers planned with the click, offered at their price where
   automatic crossovers are off. Where none fits, the hover and the click say so.

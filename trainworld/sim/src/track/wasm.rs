@@ -580,6 +580,7 @@ mod demand;
 mod stopchip;
 mod slot_price;
 mod stop_places;
+mod passed_end;
 mod platpic;
 mod join;
 pub use join::NetworkJoin;

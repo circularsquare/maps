@@ -564,17 +564,20 @@ fn t6018_platform_edit_keeps_stub_turn_pinned_stop() {
     assert!(kept.is_pinned() && kept.side == side && kept.place == Some(place), "pinned stop at E kept: {kept:?}");
 
     let route = |a: &TrackApi| (a.w.net.line_path(l).to_vec(), a.w.net.back_path(l));
-    let circle = |rows: Vec<f64>| rows.chunks_exact(7).any(|r| (r[0] as u32, r[1] as u8, r[4] as u8) == (es, side, place));
+    // (the platform's one circle is its track's own arrow)
+    let arrow = 1 - side;
+    let circle = |rows: Vec<f64>, side: u8| rows.chunks_exact(7).any(|r| (r[0] as u32, r[1] as u8, r[4] as u8) == (es, side, place));
     let before = route(&a);
     let at = a.w.net.line_runs(l)[0].iter().position(|s| s.node == es).unwrap();
     assert_eq!(a.take_place(l, place_of(&a, l, 0, at as u32)), 0, "{}", a.issues());
     assert!(a.w.net.line_runs(l).iter().flatten().all(|s| s.node != es), "E taken off");
-    assert!(circle(a.line_platforms(l)) && !circle(a.line_platforms_against(l)), "E's platform still offered");
-    let hover = a.platform_reach_at(l, es, side, place as u32, true);
+    assert!(circle(a.line_platforms(l), arrow) && !circle(a.line_platforms(l), side) && circle(a.line_platforms_against(l), side), "E's platform still offered");
+    let hover = a.platform_reach_at(l, es, arrow, place as u32, true);
     assert_eq!(hover[2], 1.0, "the hover offers it: {hover:?}");
-    assert_eq!(a.platform_stop(l, es, side as u32, place as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, es, arrow as u32, place as u32), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     assert_eq!(route(&a), before);
+    assert!(a.w.net.line_runs(l)[0].iter().any(|s| (s.node, s.side, s.place) == (es, side, Some(place))), "{:?}", a.w.net.line_runs(l));
     a.settle_owed();
     assert_eq!(crate::track::wasm::lines::tail_rows(&hover, 6), a.line_polylines_of(&[l]).as_slice(), "the hover draws the click's route");
 }

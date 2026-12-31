@@ -209,7 +209,7 @@ impl LineData {
     /// `split`, each goes on the side it lies nearer to.
     pub(crate) fn recut(&self, net: &Network, ring: &Ring, edit: &RingEdit, split: Option<usize>) -> LineData {
         let (runs, left) = cut(&edit.stops, edit.ends);
-        let only = self.only.iter().map(|&(st, kinds)| (st, only_after(st, kinds, ring, edit))).filter(|x| x.1 != 0).collect();
+        let only = self.only_as(ring, edit);
         let (n, m) = (ring.stops.len(), edit.stops.len());
         // (from the first of the stops that became one, so theirs come in running order)
         let first = (0..n).find(|&i| edit.to[i].is_some() && (1..=n).find_map(|k| edit.to[(i + n - k) % n]) != edit.to[i]);
@@ -239,6 +239,30 @@ impl LineData {
             }
         };
         LineData { circuit, only, ..self.clone() }
+    }
+
+    fn only_as(&self, ring: &Ring, edit: &RingEdit) -> Vec<(u32, u8)> {
+        self.only.iter().map(|&(st, kinds)| (st, only_after(st, kinds, ring, edit))).filter(|x| x.1 != 0).collect()
+    }
+
+    /// The line with stop `i` of its `ring`, no end, over on the other way: put in after a stop there as `to` has them, or only
+    /// taken off.
+    pub(crate) fn sent_over(&self, net: &Network, ring: &Ring, i: usize, to: Option<(usize, RunStop)>) -> LineData {
+        let mut edit = RingEdit { stops: vec![], ends: ring.ends, to: vec![] };
+        let mut at = None;
+        for (k, s) in ring.stops.iter().enumerate() {
+            edit.to.push((k != i).then_some(edit.stops.len()));
+            edit.stops.extend((k != i).then_some(*s));
+            if let Some((_, stop)) = to.filter(|x| x.0 == k) {
+                at = Some(edit.stops.len());
+                edit.stops.push(stop);
+            }
+        }
+        edit.ends = ring.ends.map(|e| edit.to[e].unwrap());
+        let line = self.recut(net, ring, &edit, None);
+        // (the waypoints beside it stay where they are, its pick up or drop off only setting goes along)
+        edit.to[i] = at;
+        LineData { only: self.only_as(ring, &edit), ..line }
     }
 
     /// Take off every stop `keep(run, index, stop)` refuses, an end asked for by its arriving copy. Returns whether any went.
