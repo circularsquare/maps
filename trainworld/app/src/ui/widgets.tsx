@@ -1,6 +1,6 @@
 // Small shared pieces: line chip, stepper, segmented buttons, checkbox; the icons are map/icons.tsx's.
 
-import type { ComponentChildren, JSX } from "preact";
+import type { ComponentChildren, JSX, TargetedEvent } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
 import { iconInk, inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
@@ -160,37 +160,58 @@ export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]
   );
 }
 
-/** A stepper's value that opens a box on a click (T-626); also alone, a typed value with no steps. */
-export function TypedValue(p: { label: string; type: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; children: ComponentChildren }) {
+/** Gives the focus back to the window a box is in as its typing ends: from the page, the next key
+ * would reach the map. */
+export function focusWindow(box: HTMLElement) {
+  box.closest("dialog")?.focus();
+}
+
+/** A box opened on a value to type it: Enter or leaving it applies the text typed, Escape cancels and
+ * stops there, so the window around it stays open. `box` holds the input's props, null while shut. */
+export function useTyped(apply: (typed: string) => void) {
   const [draft, setDraft] = useState<string | null>(null);
   const done = useRef(false);
   const fresh = useRef(false);
-  // focused as the box appears, so what is typed next goes into it
-  const open = (el: HTMLInputElement | null) => {
-    if (!el || !fresh.current) return;
-    fresh.current = false;
-    el.focus();
-    el.select();
-  };
+  const open = (text: string) => { done.current = false; fresh.current = true; setDraft(text); };
+  if (draft === null) return { open, box: null };
   const commit = () => {
     if (done.current) return;
     done.current = true;
-    const v = p.type.parse ? p.type.parse(draft ?? "") : parseFloat((draft ?? "").replace(/[^0-9.\-]/g, ""));
     setDraft(null);
-    if (v !== null && Number.isFinite(v)) p.type.set(v);
+    apply(draft);
   };
-  if (draft === null) {
-    return <button class="v typed" data-tip={p.type.tip} aria-label={t("widgets.type", { label: p.label })} onClick={() => { done.current = false; fresh.current = true; setDraft(p.type.text); }}>{p.children}</button>;
+  const box = {
+    // focused as the box appears, so what is typed next goes into it
+    ref: (el: HTMLInputElement | null) => {
+      if (!el || !fresh.current) return;
+      fresh.current = false;
+      el.focus();
+      el.select();
+    },
+    value: draft,
+    onInput: (e: TargetedEvent<HTMLInputElement>) => setDraft(e.currentTarget.value),
+    onBlur: commit,
+    onKeyDown: (e: KeyboardEvent) => {
+      if (composing(e) || (e.key !== "Enter" && e.key !== "Escape")) return;
+      e.stopPropagation();
+      if (e.key === "Enter") commit();
+      else { e.preventDefault(); done.current = true; setDraft(null); }
+      focusWindow(e.currentTarget as HTMLElement);
+    },
+  };
+  return { open, box };
+}
+
+/** A stepper's value that opens a box on a click (T-626); also alone, a typed value with no steps. */
+export function TypedValue(p: { label: string; type: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; children: ComponentChildren }) {
+  const typed = useTyped((s) => {
+    const v = p.type.parse ? p.type.parse(s) : parseFloat(s.replace(/[^0-9.\-]/g, ""));
+    if (v !== null && Number.isFinite(v)) p.type.set(v);
+  });
+  if (!typed.box) {
+    return <button class="v typed" data-tip={p.type.tip} aria-label={t("widgets.type", { label: p.label })} onClick={() => typed.open(p.type.text)}>{p.children}</button>;
   }
-  return (
-    <input class="v typing" ref={open} value={draft} inputMode={p.type.parse ? "text" : "decimal"} aria-label={p.label}
-      onInput={(e) => setDraft(e.currentTarget.value)} onBlur={commit}
-      onKeyDown={(e) => {
-        if (composing(e)) return;
-        if (e.key === "Enter") { e.stopPropagation(); commit(); }
-        if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); done.current = true; setDraft(null); }
-      }} />
-  );
+  return <input class="v typing" {...typed.box} inputMode={p.type.parse ? "text" : "decimal"} aria-label={p.label} />;
 }
 
 /** Buttons sharing borders, one of them on. `tips`: a hover for the options that have one;
@@ -345,27 +366,15 @@ function LevelStepper({ value, onPick, tip, lowest }: { value: Level | null; onP
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef(value);
   latest.current = value;
-  const [draft, setDraft] = useState<string | null>(null);
-  const done = useRef(false);
-  const fresh = useRef(false);
-  const open = (el: HTMLInputElement | null) => {
-    if (!el || !fresh.current) return;
-    fresh.current = false;
-    el.focus();
-    el.select();
-  };
-  const commit = () => {
-    if (done.current) return;
-    done.current = true;
-    const n = parseLevel(draft ?? "");
-    setDraft(null);
+  const typed = useTyped((s) => {
+    const n = parseLevel(s);
     if (n === null) return;
     const to = Math.max(lowest, Math.min(LEVEL_CAP, fifths(n))) || 0;
     if (to !== latest.current) {
       latest.current = to;
       onPick(to);
     }
-  };
+  });
   // T-4754: Shift-click moves 0.2 of a level
   const step = (d: number, e: MouseEvent) => {
     const to = fifths((latest.current ?? 0) + (e.shiftKey ? d / 5 : d));
@@ -378,20 +387,14 @@ function LevelStepper({ value, onPick, tip, lowest }: { value: Level | null; onP
   return (
     <div ref={box} class="group levels level-step" onAnimationEnd={() => box.current?.classList.remove("shake")}>
       <button class="btn icon" aria-label={down} data-tip={downTip} onClick={(e) => step(-1, e)}><Icon.arrowDown /></button>
-      {draft === null ? (
+      {!typed.box ? (
         <button class={c ? "btn lv on" : "btn"} style={c ? { "--lc": c, "--lk": inkOn(c) } : undefined} data-tip={value === null ? t("blueprint.levelMixed") : tip(value)}
           aria-label={value === null ? t("widgets.type", { label: levelAria }) : t("widgets.level", { level: levelLabel(value) })}
-          onClick={() => { done.current = false; fresh.current = true; setDraft(value === null ? "" : String(fifths(value))); }}>
+          onClick={() => typed.open(value === null ? "" : String(fifths(value)))}>
           {value === null ? <Icon.autoLevel /> : levelLabel(value)}
         </button>
       ) : (
-        <input class="btn level-input" ref={open} value={draft} inputMode="text" aria-label={levelAria}
-          onInput={(e) => setDraft(e.currentTarget.value)} onBlur={commit}
-          onKeyDown={(e) => {
-            if (composing(e)) return;
-            if (e.key === "Enter") { e.stopPropagation(); commit(); }
-            if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); done.current = true; setDraft(null); }
-          }} />
+        <input class="btn level-input" {...typed.box} inputMode="text" aria-label={levelAria} />
       )}
       <button class="btn icon" aria-label={up} data-tip={upTip} onClick={(e) => step(1, e)}><Icon.arrowUp /></button>
     </div>

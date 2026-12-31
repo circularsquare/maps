@@ -1020,7 +1020,7 @@ and a Repay button that pays off what is left, disabled while the cash is under 
 
 [`ui/AdvancedFares.tsx`, notes/T-3739.md] A centred modal like the schedule panel's, its top
 fixed (rows coming and going under the graph never move the graph under the pointer); closed by its x, Esc or a
-click outside. Esc in a typed value's box cancels the typing and keeps the panel. Top to bottom:
+click outside. Esc in a box cancels only the box (a typed value, or a fare area's changed name). Top to bottom:
 
 - a picker of the listed countries (cities, with fares by city), starting on the Money tab's, with the graph's undo and zoom;
 - the fare graph, by the Money tab's rules but for drags, which may

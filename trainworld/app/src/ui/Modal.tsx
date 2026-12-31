@@ -1,5 +1,5 @@
-// Native modal dialogs: the centred panels (saved games, account, leaderboards) and the yes or no
-// question (ToolNotes.tsx).
+// Native modal dialogs: the centred panels (saved games, account, leaderboards, schedule) and the yes
+// or no question (ToolNotes.tsx).
 
 import type { ComponentChildren, RefObject, TargetedMouseEvent, TargetedPointerEvent } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -45,23 +45,41 @@ export function useModalDialog(ref: RefObject<HTMLDialogElement | null>, open: b
   }, [open, again]);
 }
 
+type ModalProps = {
+  open: boolean;
+  onClose: () => void;
+  cls?: string;
+  head?: ComponentChildren;
+  headCls?: string;
+  onEscape?: () => void;
+  onKey?: (e: KeyboardEvent) => void;
+  children: ComponentChildren;
+} & ({ title: string; label?: string } | { title: ComponentChildren; label: string });
+
 /** A centred modal: Esc, the close button or a click outside its box closes it. Keys stop at the
- * dialog, since the map clears its selection on Esc. `cls` adds to the panel's classes; `head` goes
- * before the close button. */
-export function Modal({ open, onClose, title, cls = "", head, children }: { open: boolean; onClose: () => void; title: string; cls?: string; head?: ComponentChildren; children: ComponentChildren }) {
+ * dialog, since the map clears its selection on Esc. A box being typed in keeps its own Esc, so it
+ * never gets here. `cls` adds to the panel's classes and `headCls` to the heading row's; `head` goes
+ * before the close button; `label` names the dialog for screen readers where `title` is more than
+ * text; `onEscape` is what Esc does in place of closing; `onKey` gets every other key. */
+export function Modal({ open, onClose, title, label, cls = "", head, headCls, onEscape = onClose, onKey, children }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, open);
   const outsideClose = useOutsideClose(onClose);
   if (!open) return null;
-  return <dialog class={"saves-panel " + cls} ref={dialog} aria-label={title}
-    onCancel={(e) => { e.preventDefault(); onClose(); }}
+  return <dialog class={"saves-panel " + cls} ref={dialog} tabIndex={-1} aria-label={label ?? (title as string)}
+    onCancel={(e) => { e.preventDefault(); onEscape(); }}
     {...outsideClose}
-    onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); if (!composing(e)) onClose(); } }}>
+    onKeyDown={(e) => {
+      e.stopPropagation();
+      if (e.key !== "Escape") return onKey?.(e);
+      e.preventDefault();
+      if (!composing(e)) onEscape();
+    }}>
     <div class="saves-inner">
-      <div class="saves-head">
+      <div class={"saves-head" + (headCls ? " " + headCls : "")}>
         <h2>{title}</h2>
         {head}
-        <button class="btn icon" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={onClose}><Icon.cross /></button>
+        <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={onClose}><Icon.cross /></button>
       </div>
       {children}
     </div>

@@ -6,7 +6,7 @@
 
 import { FareLimitNote } from "./MoneyText";
 import { signal } from "@preact/signals";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { brtFare, busFare, fareAt, isCustomCurve, passesLimit, MAX_NODES, NODE_KM, scaleNodes, perStopFare, transferFare, type FareArea, type FareNode, type Fares } from "../game/fareCurve";
 import { chargedPrices, MAX_ZONES } from "../game/fareZones";
 import { newArea, removeArea, renameArea, setAreaOff, setZonePrice, startPainting, topZone } from "../game/fareZonePaint";
@@ -20,13 +20,12 @@ import { ask, selection } from "../game/ui";
 import { setFareByCity, setFareRef, world } from "../game/world";
 import { currencySpec, fromShown, price, priceTyped, toShown, unitMetres, unitShort } from "../game/format";
 import { t, tCountry, tNumber, tRich } from "../i18n";
-import { tipKeys } from "./tip";
 import type { StationInput } from "../game/types";
-import { useModalDialog, useOutsideClose } from "./Modal";
+import { Modal } from "./Modal";
 import { WindowNotice } from "./WindowNotice";
 import { advancedFares, fareAdding, FareButtons, FareGraph, FareNodeRows } from "./FareGraph";
 import { BusFareRow, chargedAt, fareCity, FareEffect, fareKindsInUse, fareRef, FerryFareRows, RailFareRow, placeMultiple, placeName, stepMultiple, TransferFareRow } from "./MoneyTab";
-import { Check, Icon, Segmented, Stepper } from "./widgets";
+import { Check, focusWindow, Icon, Segmented, Stepper } from "./widgets";
 import { composing } from "../game/keys";
 
 /** The panel's own drag preview: its country's scale may differ from the dock's graph's. */
@@ -109,9 +108,16 @@ function FareAreas({ f, scale }: { f: Fares; scale: number }) {
           <>
             <li class="af-area">
               <span class="fr-what">
-                <input class="af-name" value={a.name} aria-label={t("advancedFares.areaLabel")} maxLength={80}
-                  onChange={(e) => renameArea(a.id, e.currentTarget.value)}
-                  onKeyDown={(e) => { if (!composing(e) && e.key === "Enter") e.currentTarget.blur(); }} />
+                {/* named as the box is left, not by onChange: preact/compat fires that per key, and Escape needs the old name */}
+                <input class="af-name" key={a.name} defaultValue={a.name} aria-label={t("advancedFares.areaLabel")} maxLength={80}
+                  onBlur={(e) => { if (!renameArea(a.id, e.currentTarget.value)) e.currentTarget.value = a.name; }}
+                  onKeyDown={(e) => {
+                    if (composing(e)) return;
+                    const el = e.currentTarget;
+                    if (e.key === "Enter") { el.blur(); focusWindow(el); }
+                    // a changed name goes back and the key stops here; unchanged, it closes the window
+                    if (e.key === "Escape" && el.value !== a.name) { e.stopPropagation(); e.preventDefault(); el.value = a.name; }
+                  }} />
               </span>
               <button class="btn text mini" onClick={() => paint(a.id)}><Icon.brush />{t("advancedFares.paint")}</button>
               <span class="group">
@@ -184,11 +190,8 @@ function KindFareRows({ f, scale }: { f: Fares; scale: number }) {
 }
 
 function Panel({ start }: { start: string }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useModalDialog(dialog, true);
   const [picked, setPicked] = useState(start);
   const close = () => (advancedFares.value = null);
-  const outsideClose = useOutsideClose(close);
   const w = world.value, m = moneyState.value;
   useEffect(() => () => { fareAdding.value = false; panelPreview.value = null; }, []);
   if (!w || !m) return null;
@@ -220,22 +223,8 @@ function Panel({ start }: { start: string }) {
     };
   };
   return (
-    <dialog class="saves-panel sched-panel fares-panel" ref={dialog} aria-label={t("advancedFares.title")}
-      onCancel={(e) => { e.preventDefault(); escape(); }}
-      {...outsideClose}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        // Esc in a typed value's box only cancels the typing (the box's own handler)
-        if (e.key === "Escape") { e.preventDefault(); if (!(e.target instanceof HTMLInputElement)) escape(); return; }
-        // the game's undo keys, which stop at the dialog: fare changes and then the track's (T-1130)
-        undoKeys(e);
-      }}>
-      <div class="saves-inner">
-        <div class="saves-head sp-title">
-          <h2>{t("advancedFares.title")}</h2>
-          <WindowNotice />
-          <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={close}><Icon.cross /></button>
-        </div>
+    // the game's undo keys, which stop at the dialog: fare changes and then the track's (T-1130)
+    <Modal open cls="sched-panel fares-panel" title={t("advancedFares.title")} headCls="sp-title" head={<WindowNotice />} onClose={close} onEscape={escape} onKey={undoKeys}>
         <div class="af-tools">
           <span class="af-country">{tRich("advancedFares.faresIn", {
             country: <select aria-label={f.byCity ? t("advancedFares.city") : t("advancedFares.country")} value={place} onChange={(e) => { panelPreview.value = null; setPicked(e.currentTarget.value); }}>
@@ -272,8 +261,7 @@ function Panel({ start }: { start: string }) {
           </li>
           {listed.map((c) => <PlaceRow f={f} place={c} />)}
         </ul>
-      </div>
-    </dialog>
+    </Modal>
   );
 }
 

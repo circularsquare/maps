@@ -28,9 +28,8 @@ import { headwaysFor, lineKind, makeDefaultHeadway, newHeadway, applyDefaultHead
 import { liveMoney, moneyState, type MoneyState } from "../../game/money";
 import { demandView, lineFiguresIn } from "../../game/demand";
 import { autoTrainsFor, nextHeadway, refusedRaise, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, setHours, setRowAuto, setRowCount, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, typeRowHeadway, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
-import { Icon, Row, Segmented, shakeEl, Stepper } from "../widgets";
+import { Icon, Row, Segmented, shakeEl, Stepper, useTyped } from "../widgets";
 import { demandComing } from "../Spinner";
-import { composing } from "../../game/keys";
 import { nudgeKey, nudgesSeen, pendingNudge, stepNudge } from "../../game/nudge";
 import { crowdingShown, type DayChoice, type IntervalChoice } from "./CrowdingPanel";
 import { scheduleShown } from "./SchedulePanel";
@@ -567,39 +566,21 @@ const SHORT_SHOWN_MS = 5000;
 function HoursBox({ l, st, n, r, onShort }: { l: LineInput; st: LineStats; n: number; r: number; onShort: (need: number) => void }) {
   const cuts = hoursOf(st), row = rowsOf(n)[r];
   const text = row ? rowHoursText(cuts, row) : "";
-  const [draft, setDraft] = useState<string | null>(null);
-  const done = useRef(false), fresh = useRef(false);
   const box = useRef<HTMLSpanElement>(null);
-  const open = (el: HTMLInputElement | null) => {
-    if (!el || !fresh.current) return;
-    fresh.current = false;
-    el.focus();
-    el.select();
-  };
-  const commit = () => {
-    if (done.current) return;
-    done.current = true;
-    const d = draft;
-    setDraft(null);
-    if (d === null || d.trim() === text) return;
+  const typed = useTyped((d) => {
+    if (d.trim() === text) return;
     const got = typedHours(cuts, n, r, d);
     if (!got) return;
     if ("short" in got) { knock(); shakeEl(box.current); onShort(got.short); return; }
     onShort(0);
     setHours(got.cuts, st.periodsOwn > 0 ? l.id : undefined);
-  };
+  });
   const label = t("schedule.hoursLabel", { row: rowLabel(n, r) });
   return (
     <span ref={box} class="sched-hours" onAnimationEnd={() => box.current?.classList.remove("shake")}>
-      {draft === null
-        ? <button class="v typed" aria-label={t("widgets.type", { label })} onClick={() => { done.current = false; fresh.current = true; setDraft(text); }}>{text}</button>
-        : <input class="v typing" ref={open} value={draft} aria-label={label}
-          onInput={(e) => setDraft(e.currentTarget.value)} onBlur={commit}
-          onKeyDown={(e) => {
-            if (composing(e)) return;
-            if (e.key === "Enter") commit();
-            if (e.key === "Escape") { done.current = true; setDraft(null); }
-          }} />}
+      {typed.box
+        ? <input class="v typing" {...typed.box} aria-label={label} />
+        : <button class="v typed" aria-label={t("widgets.type", { label })} onClick={() => typed.open(text)}>{text}</button>}
     </span>
   );
 }

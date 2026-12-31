@@ -25,10 +25,9 @@ import { onRails, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
 import { busStopName } from "../../game/stops";
 import { t, tNumber } from "../../i18n";
-import { tipKeys } from "../tip";
 import { live } from "../../map/live";
+import { Modal } from "../Modal";
 import { locateStation } from "../locate";
-import { useModalDialog, useOutsideClose } from "../Modal";
 import { WindowNotice } from "../WindowNotice";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Icon, Segmented } from "../widgets";
@@ -895,54 +894,39 @@ export function CrowdingPanel() {
 }
 
 function CrowdingDialog({ w, l, st, shown }: { w: WorldView; l: LineInput; st: LineStats; shown: CrowdingShown }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useModalDialog(dialog, true);
   const close = () => { crowdingShown.value = null; };
-  const outsideClose = useOutsideClose(close);
   const canSchedule = st.status === "running" && l.stops.length >= 2;
 
   return (
-    <dialog
-      class="saves-panel sched-panel crowd-panel"
-      ref={dialog}
-      aria-label={t("crowdingPanel.label", { line: l.name })}
-      onCancel={(e) => { e.preventDefault(); close(); }}
-      {...outsideClose}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); close(); } else undoKeys(e); }}
-    >
-      <div class="saves-inner">
-        <div class="saves-head sp-title">
-          <h2>
-            <Chip line={l} plain />
-            <span class="sp-name">{l.name}</span>
-            <span class="sp-word">{t("crowdingPanel.word")}</span>
-          </h2>
-          <WindowNotice />
-          {canSchedule && (
-            <button
-              type="button"
-              class="btn icon cp-switch"
-              aria-label={t("schedulePanel.open")}
-              data-tip={t("schedulePanel.open")}
-              onClick={() => { crowdingShown.value = null; scheduleShown.value = { kind: "line", line: l.id }; }}
-            >
-              <Icon.timetable />
-            </button>
-          )}
+    <Modal
+      open
+      cls="sched-panel crowd-panel"
+      label={t("crowdingPanel.label", { line: l.name })}
+      title={<>
+        <Chip line={l} plain />
+        <span class="sp-name">{l.name}</span>
+        <span class="sp-word">{t("crowdingPanel.word")}</span>
+      </>}
+      headCls="sp-title"
+      head={<>
+        <WindowNotice />
+        {canSchedule && (
           <button
             type="button"
-            class="btn icon sp-close"
-            autofocus
-            aria-label={t("modal.close")}
-            data-tip={tipKeys(t("modal.closeTip"))}
-            onClick={close}
+            class="btn icon cp-switch"
+            aria-label={t("schedulePanel.open")}
+            data-tip={t("schedulePanel.open")}
+            onClick={() => { crowdingShown.value = null; scheduleShown.value = { kind: "line", line: l.id }; }}
           >
-            <Icon.cross />
+            <Icon.timetable />
           </button>
-        </div>
-        <CrowdingBody key={l.id} w={w} l={l} st={st} initial={shown} />
-      </div>
-    </dialog>
+        )}
+      </>}
+      onClose={close}
+      onKey={undoKeys}
+    >
+      <CrowdingBody key={l.id} w={w} l={l} st={st} initial={shown} />
+    </Modal>
   );
 }
 

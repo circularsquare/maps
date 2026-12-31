@@ -21,10 +21,9 @@ import { edit, linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwaySho
 import { duration, headwaySet, money } from "../../game/format";
 import { carsCost } from "../../game/money";
 import { t, tList, tNumber, tRich } from "../../i18n";
-import { tipKeys } from "../tip";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
-import { useModalDialog, useOutsideClose } from "../Modal";
+import { Modal } from "../Modal";
 import { WindowNotice } from "../WindowNotice";
 import { useClockQuery, useFirstAsk, useLatestAnswer } from "../useClockQuery";
 import { Chip, Icon, Segmented, Stepper } from "../widgets";
@@ -456,28 +455,14 @@ function GroupBody({ axis, st, others }: { axis: LineInput; st: LineStats; other
 const scheduleModes = (): [string, string][] => [["simple", t("schedulePanel.simple")], ["exact", t("schedulePanel.exact")]];
 
 function Frame({ label, title, mode, actions, word, cls, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; actions?: ComponentChildren; word?: string; cls?: string; children: ComponentChildren }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useModalDialog(dialog, true);
   const close = () => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; };
   // Esc lets a picked train go first (T-4555), then closes
   const escape = () => { if (pickedTrain.value) pickedTrain.value = null; else close(); };
-  const outsideClose = useOutsideClose(close);
   return (
-    <dialog class={"saves-panel sched-panel" + (cls ? " " + cls : "")} ref={dialog} aria-label={label}
-      onCancel={(e) => { e.preventDefault(); escape(); }}
-      {...outsideClose}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); escape(); } else undoKeys(e); }}>
-      <div class="saves-inner">
-        <div class="saves-head sp-title">
-          <h2>{title}<span class="sp-word">{word ?? t("schedulePanel.schedule")}</span></h2>
-          {mode}
-          <WindowNotice />
-          {actions}
-          <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={close}><Icon.cross /></button>
-        </div>
-        {children}
-      </div>
-    </dialog>
+    <Modal open cls={"sched-panel" + (cls ? " " + cls : "")} label={label} title={<>{title}<span class="sp-word">{word ?? t("schedulePanel.schedule")}</span></>}
+      headCls="sp-title" head={<>{mode}<WindowNotice />{actions}</>} onClose={close} onEscape={escape} onKey={undoKeys}>
+      {children}
+    </Modal>
   );
 }
 

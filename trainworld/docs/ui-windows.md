@@ -589,7 +589,7 @@ offer a button to locate the problem. Input errors stay beside the field.
 notes/T-3817.md]
 
 - **A line's**: opened from the bigger icon by a running line's schedule heading (a station timetable); a centred modal in the saved
-  games panel's frame; closed by its close button, Esc or a click outside it. Heading: the
+  games panel's frame; closed by its close button, Esc or a click outside it (Esc in a box cancels only the box). Heading: the
   line's bullet and name, "schedule" in grey, then on a rail or tram line the Simple / Exact choice. On an Exact line
   the line panel has no steppers and no Trains / Headway switch: under its Schedule heading and buttons is
   the count of daily trains for today's kind of day, one number or both counts in timetable tab order if they differ

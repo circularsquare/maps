@@ -94,11 +94,13 @@ export async function newArea(): Promise<number | null> {
   return a.ok ? id : null;
 }
 
-export function renameArea(id: number, name: string) {
+/** False where there is nothing to save: an empty name, or the one it has. */
+export function renameArea(id: number, name: string): boolean {
   const areas = fareAreas();
   const v = name.trim();
-  if (!v || !areas.some((a) => a.id === id && a.name !== v)) return;
+  if (!v || !areas.some((a) => a.id === id && a.name !== v)) return false;
   void sendAreas(areas.map((a) => (a.id === id ? { ...a, name: v } : a)));
+  return true;
 }
 
 /** Area `id`'s price for `k` zones (curve units), the later ones lifted so prices never fall. */

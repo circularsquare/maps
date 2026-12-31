@@ -95,6 +95,8 @@
 .saves-panel { width: min(540px, calc(var(--win-w) - 40px)); max-height: calc(var(--win-h) - 60px); padding: 0; border: 1px solid var(--rule);
   background: var(--bg); color: var(--text); overflow: hidden; }
 .saves-panel[open] { display: flex; flex-direction: column; }
+/* a box gives the focus back to its panel as its typing ends: no ring round the whole panel */
+.saves-panel:focus { outline: none; }
 .saves-panel::backdrop { background: rgb(0 0 0 / 28%); }
 /* T-3132: the panels mounted outside the dock (account, leaderboards, Community, Share, feedback, the start menu's changelog) take the UI scale as the dock's do */
 :is(#account-root, #feedback-root, .start-menu) > .saves-panel { zoom: var(--ui, 1); }
