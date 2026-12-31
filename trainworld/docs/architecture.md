@@ -128,10 +128,12 @@ Web first, so it can be shared as a link.
   behind a waiting edit. If the edit changed the world, the worker answers the outdated check
   without running it. A refused edit still gets the full check. Follow-up timers yield
   to queued edits unless the first edit itself needs that state.
+- **New riders and transfers** leave any pending boarding work to a shared timer. It checks its 8 ms
+  budget after each line so a slow line gives queued edits a turn before the next line.
 - **A service edit's loads can follow**: a count or headway edit takes one step of the boarding account (3 lines)
   first; with lines it changed still to redo (lines out of date for new riders alone never hold an edit), its state, its
   trips without loads and its answer go, the steps go
-  on (8 ms of them a task), and the last sends the hour's trips with loads, which the page waits for. These steps, and
+  on using the same timer, and the last sends the hour's trips with loads, which the page waits for. These steps, and
   any edit's before its state, make only the kind of day this hour and the next read (`boarding_step_hours`);
   the other kinds of day follow in the steps after, whose last sends the hours again; the page waits for the first
   before drawing the staged state (`loadsFollow`; a state a newer one replaced goes in with that one;

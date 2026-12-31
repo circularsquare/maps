@@ -10,7 +10,7 @@ import { allocFailed } from "./deviceMemory";
 import { letGoSlot, saves } from "./slots";
 import { TRAITS } from "./editTraits";
 import { LATE_MAX_S, PROFILE_VARS, SLOTS } from "../map/profiles";
-import { demandState } from "./clockDemand";
+import { demandState, scheduleBoarding } from "./clockDemand";
 import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, forgetTrackGround, groundState, masksIn, openNetwork, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
@@ -365,6 +365,7 @@ async function repair({ old, detail }: { old: TrackApi; detail: string }, notice
       repairs++;
     }
     const lost = await rebuildModel(old, fromKept);
+    scheduleBoarding();
     saves.dirty = !lost;
     send({ kind: "recovered", detail: lost ? `${detail}\n${lost} journalled edits not made again` : detail, notice: lost ? MODEL_RESTORED_LOST : notice }); // i18n-ignore
   } catch (e) {

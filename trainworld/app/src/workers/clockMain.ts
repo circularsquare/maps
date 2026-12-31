@@ -24,7 +24,7 @@ import { publishSlots, saves } from "./slots";
 import { backBaseOf, newLineTable } from "../map/trainEval";
 import { asProfileMeta, metaAt, metaLines, pathLength, profileOf, type ProfileMeta } from "../map/profiles";
 import { startBusNames } from "./clockNames";
-import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
+import { buildSnapshot, busRow, complexOfNodes, demandState, forgetBoarding, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked, upkeepAtLoad } from "./clockWorked";
 import { bookTrains, moneyState } from "./clockMoney";
@@ -923,6 +923,7 @@ export function sendHome() {
 export function restart(t: number, from: "autosave" | "file" | "new", source?: "rebuilt" | "sideSwitched" | "v0.4", ran?: number[]) {
   const sameNumbers = source === "sideSwitched", reason = sameNumbers || source === "rebuilt" ? "rebuilt" : undefined;
   cs.midLoad = false;
+  forgetBoarding();
   forgetKeeps();
   cs.clk = { t, rate: cs.clk.rate, at: wallNow() };
   game++;

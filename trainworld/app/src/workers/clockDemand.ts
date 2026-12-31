@@ -27,6 +27,7 @@ import { stateRows, termEnds, version } from "./clockMain";
 import { gameNow, moneyNow, shapeHour, todayState } from "./clockMoney";
 import { dayEntry, hourEntry, regionEntries } from "./ledgerStore";
 import { quiet } from "./clockPanic";
+import { saves } from "./slots";
 import { postCfg } from "./clockPost";
 import { inactiveAt, inactiveCities } from "../game/inactiveCities";
 import { city, cs, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
@@ -37,9 +38,7 @@ let snapVersion = 0;
 
 export let snapTimer = 0;
 
-/** Lines of the boarding account worked out per step: a few ms on New York's real network, so an
- * edit or the money tick never waits long behind new riders (T-164, notes/T-164.md). */
-export const BOARDING_STEP_LINES = 3;
+const EDIT_STEP_LINES = 3;
 /** owned demand/boarding state: transfers held by the boarding account (T-1810) and last preview time (T-2404) */
 export const demandState = { xferSet: null as Float32Array | null, previewAt: -Infinity };
 let boardingTimer = 0;
@@ -52,18 +51,32 @@ const BOARD_REST_MS = 220;
 const BOARD_HOLD_MS = 3000;
 /** since when the steps have waited, 0 while they do not, -1 once they have waited their most */
 let boardHeldAt = 0;
-export function stepBoarding() {
+/** Timers can run between the awaits that replace the network, before its first state goes out. */
+const boardingApi = () => cs.midLoad || saves.rebuilding ? null : cs.api;
+export function forgetBoarding() {
+  clearTimeout(boardingTimer);
+  clearTimeout(nextHourTimer);
+  clearTimeout(typicalTimer);
+  boardSince = null;
+  boardHeldAt = 0;
+  typicalMade = false;
+  prep = { ms: 0, max: 0 };
+}
+export function scheduleBoarding(delay = 0) {
+  clearTimeout(boardingTimer);
+  boardingTimer = setTimeout(stepBoarding, delay) as unknown as number;
+}
+function stepBoarding() {
   lapped("boarding steps", stepBoardingNow); // i18n-ignore: diagnostics, not shown to players
 }
 function stepBoardingNow() {
-  clearTimeout(boardingTimer);
-  if (!cs.api) return;
+  const api = boardingApi();
+  if (!api) return;
   const now = performance.now();
   if (now - demandState.previewAt < BOARD_REST_MS && boardHeldAt >= 0) {
     if (!boardHeldAt) boardHeldAt = now;
     if (now - boardHeldAt < BOARD_HOLD_MS) {
-      boardingTimer = setTimeout(stepBoarding, BOARD_REST_MS - (now - demandState.previewAt) + 1) as unknown as number;
-      return;
+      return scheduleBoarding(BOARD_REST_MS - (now - demandState.previewAt) + 1);
     }
     boardHeldAt = -1;
   }
@@ -72,18 +85,19 @@ function stepBoardingNow() {
   // T-3550: a service edit's loads first, the hours' kind of day only (the rest of the account after them)
   const loads = boardSince !== null;
   let more: boolean;
-  do more = loads ? stepHours(BOARDING_STEP_LINES) : cs.api.boarding_step(BOARDING_STEP_LINES);
+  // One busy line can use the whole slice. Let queued edits in before starting another.
+  do more = loads ? stepHours(1) : api.boarding_step(1);
   while (more && performance.now() - t0 < STEP_SLICE_MS);
   const ms = performance.now() - t0;
   prep = { ms: prep.ms + ms, max: Math.max(prep.max, ms) };
-  if (more) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
+  if (more) return scheduleBoarding();
   sendTrips(true);
   if (loads) {
     // the lead covers the loads too, so the staged count's trains are drawn with them (T-1071)
     followUpState.serviceEditMs = performance.now() - boardSince!;
     boardSince = null;
     // the rest of the account after, its last step sending the hours again
-    if (cs.api.boarding_step(0)) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
+    if (api.boarding_step(0)) return scheduleBoarding();
   }
   boardHeldAt = 0;
 }
@@ -100,9 +114,10 @@ function typicalLater(ms = TYPICAL_QUIET_MS) {
   typicalTimer = setTimeout(() => lapped("whole days", typicalNow), ms) as unknown as number; // i18n-ignore: diagnostics, not shown to players
 }
 function typicalNow() {
-  if (!cs.api) return;
+  const api = boardingApi();
+  if (!api) return;
   if (followUp || performance.now() - demandState.previewAt < BOARD_REST_MS || accountStale()) return typicalLater();
-  if (cs.api.boarding_typical_step(STEP_SLICE_MS)) {
+  if (api.boarding_typical_step(STEP_SLICE_MS)) {
     typicalMade = true;
     return typicalLater(0);
   }
@@ -143,7 +158,7 @@ export function editSteps(budget: boolean): () => boolean {
   return () => {
     if (budget && n++ >= BOARD_STEPS_BEFORE_STATE) return false;
     todayState.todayGen++;
-    return stepHours(BOARDING_STEP_LINES);
+    return stepHours(EDIT_STEP_LINES);
   };
 }
 
@@ -162,7 +177,7 @@ function nextHourLater() {
   const waits = () => !!followUp;
   if (waits()) return whenNoneWaits(nextHourLater);
   const e = cs.epoch, h = e + 3600;
-  const due = () => !!cs.api && e === cs.epoch && !sentHours.has(h) && !accountStale();
+  const due = () => !!boardingApi() && e === cs.epoch && !sentHours.has(h) && !accountStale();
   nextHourTimer = setTimeout(() => lapped("next hour's trips", () => { // i18n-ignore: diagnostics, not shown to players
     if (waits()) return whenNoneWaits(nextHourLater);
     if (!due() || !tripsPrelude()) return;
@@ -191,8 +206,7 @@ export function turnHour() {
  * (their last one sends both hours anew). */
 function accountStale(): boolean {
   if (!cs.api?.has_riders() || !cs.api.boarding_step(0)) return false;
-  clearTimeout(boardingTimer);
-  boardingTimer = setTimeout(stepBoarding, 0) as unknown as number;
+  scheduleBoarding();
   return true;
 }
 /** The drawn trips and boarding slices of this hour and the next. `split` (T-1810): the next hour

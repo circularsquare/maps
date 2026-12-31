@@ -189,21 +189,26 @@ for (const [i, click] of clicks.entries()) {
   const net = find(/^dm-network$/, click.at - 50);
   const pass = net?.detail.changed === false || (net && net.at - click.at > 20000) ? undefined : passes.find((p) => p.arrived >= (net?.at ?? click.at) - 50);
   const final = pass && finalFor(pass);
+  const end = final?.at;
+  const refused = answer?.detail.issues?.length;
   const head = `#${i + 1} ${op}${line !== undefined ? ' line ' + line : ''}  at ${rel(click.at)} into the session`;
-  if (answer?.detail.issues?.length) {
-    console.log(head + '\n  refused: ' + answer.detail.issues.join(', '));
+  console.log(head + (pass && !refused && next < (end ?? Infinity) ? `   (edit #${i + 2} came ${sec(next - click.at)} later, before this one finished)` : ''));
+  const ms = answer?.detail.ms;
+  if (ms?.queued !== undefined) console.log('  ' + Object.entries(ms)
+    .filter(([key]) => key === 'queued' || key.startsWith('behind:'))
+    .map(([key, value]) => `${key} ${value.toFixed(1)} ms`).join('  '));
+  if (refused) {
+    console.log('  refused: ' + answer.detail.issues.join(', '));
     continue;
   }
   if (!pass) {
     const why = net && net.at - click.at > 20000 ? 'no network reached demand within 20 s (a change demand does not read, or its network came with a later edit)' : net?.detail.changed === false ? `its network reached demand ${sec(net.at - click.at)} later and changed nothing demand reads (no calculating)` : 'no demand pass followed (still waiting, or the recording ends first)';
-    console.log(head + '\n  ' + why);
+    console.log('  ' + why);
     continue;
   }
-  const end = final?.at;
   const total = end ? end - click.at : undefined;
   const pct = (a, b) => (total && a !== undefined && b !== undefined ? ` ${Math.round(((b - a) / total) * 100)}%` : '');
   const seg = (label, a, b) => (a !== undefined && b !== undefined ? `  ${label.padEnd(44)} ${((b - click.at) / 1000).toFixed(1).padStart(7)} s  (+${sec(b - a)}${pct(a, b)})` : `  ${label.padEnd(44)}       -`);
-  console.log(head + (next < Infinity && next < (end ?? Infinity) ? `   (edit #${i + 2} came ${sec(next - click.at)} later, before this one finished)` : ''));
   if (post) console.log(`  clock: edit applied ${applied?.detail.ms !== undefined ? Math.round(applied.detail.ms) + ' ms' : '?'}, answered ${answer ? sec(answer.at - post.at) + ' after sent' : 'never seen'}`);
   let prev = click.at;
   const steps = [['network reached demand (clock, state, page)', pass.arrived], ['pass sent to the workers (queue / packs wait)', pass.sent],

@@ -37,7 +37,7 @@ import { answerAt } from "./clockFollowUpOrder";
 import { TRAITS } from "./editTraits";
 import { applyColours } from "./protocolState";
 import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
-import { bookCharge, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapshotUnchanged, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
+import { bookCharge, demandState, editSteps, nameOnly, scheduleBoarding, scheduleSnapshot, sendTrips, snapshotUnchanged, stationsMoved, turnHour } from "./clockDemand";
 import { apply, copyLineShape, cornersArr, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
@@ -1095,13 +1095,11 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     }
   },
   riders: (msg) => {
-    // a new demand result: the boarding account follows it (T-164), a few lines at a time, one
-    // kind of day's riders a message (T-260)
-    // an empty one clears the kind (an away day's once none is near, T-264)
     if (peakC[msg.day] && msg.packed.length >= PERIODS.length) peakC[msg.day] = strengths(msg.packed.subarray(0, PERIODS.length));
     cs.api!.set_riders(msg.packed, msg.day);
     if (msg.arrive) cs.api!.set_arrivals(msg.arrive, msg.day);
-    stepBoarding();
+    // Even clearing an away day's riders needs the timer to send the updated trips.
+    scheduleBoarding();
   },
   trafficWidths: takeTrafficWidths,
   transfers: (msg) => {
@@ -1112,7 +1110,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (demandState.xferSet && sameNumbers(msg.packed, demandState.xferSet)) return;
     demandState.xferSet = msg.packed;
     cs.api!.set_transfers(msg.packed);
-    if (cs.api!.boarding_step(0)) stepBoarding();
+    if (cs.api!.boarding_step(0)) scheduleBoarding();
     else sendTrips(true);
   },
   flush: (msg) => {

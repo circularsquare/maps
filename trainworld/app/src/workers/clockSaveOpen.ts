@@ -19,6 +19,7 @@ import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
 import { countedSymbols, savedLineRecords } from "./clockEdits";
+import { forgetBoarding, scheduleBoarding } from "./clockDemand";
 import { goneLineFares, loadFares, startFares, tidyStationFares } from "./clockFares";
 import { settleOwedNow } from "./clockFollowUp";
 import { forgetTrackGround, openNetwork } from "./clockGround";
@@ -310,11 +311,14 @@ export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "n
   panicState.lastEdit = "";
   newClipBox(); // T-1447: pastes into the game before, never saved, stay waiting for it
   cs.midLoad = true;
+  forgetBoarding();
   const inactive = inactiveCities();
   try {
     return await openSave(bytes, from, fresh);
   } catch (err) {
     putInactive(inactive);
+    // A refused file leaves the previous game running without a restart.
+    if (!isPanic(err)) scheduleBoarding();
     throw err;
   } finally {
     cs.midLoad = false;
