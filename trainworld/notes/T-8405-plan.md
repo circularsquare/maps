@@ -1,4 +1,19 @@
 
+
+## Settled after the check (12-30 23:00, notes/T-8405-check.md, pass with fixes; this wins over the text below)
+The buses part is on master. T-8473 landing 1 (ff69ed6dd) is too, and does part of this plan. **Left: trams and main trains, sim part and pipeline part, in one tree.**
+- **Step 5 is done by T-8473 landing 1:** drop it, its four app files, the app budget row and the "Smaller version" note. This is a sim and pipeline change only.
+- **Turned track keeps its side under Automatic** (`laid_side`), and so does everything drawn from it or added to it. The text that says "Back to automatic" gives the network's side is wrong now.
+- **Step 1:** `turn_round` resolves `self.ways(right_hand)` first, because `mirror_ways` skips a way of 0.
+- **Step 2:** `turn_pieces` changes a waypoint's key only where its piece was turned (`rekeyed_via` guarded), never on the rest of the network.
+- **Order in realsave:** after `merge_old_stations`, before `store_initial_joins`.
+- **Kinds are named as lines are stored:** `metro`, `commuter`, `tram`, never `train`.
+- **Taiwan is in the rebuild list,** with the Taipei and Kaohsiung metros on the right (T-8473-plan-L4.md).
+- **Tests:** no new `#[test]` in `flip_tests.rs`, a helper called from `t3297_flip_keeps_a_flyover_grade_separated`; the two in `real_finish.rs` cite "Design" in docs/world.md.
+- **Docs:** only the sentence on real networks in world.md, and architecture.md.
+- **Workers can't run realsave or `realauto.py build`:** the report says when the tree is ready and the orchestrator runs Rome, Lisbon and Brussels.
+
+**Production files, in place of the list below:** `trainworld/sim/src/track/tracks.rs`, `trainworld/sim/src/track/world/load.rs`, `trainworld/sim/src/real_finish.rs`, `trainworld/sim/src/bin/realsave.rs`, `trainworld/sim/src/track/wasm/flip_tests.rs`, `trainworld/pipeline/realside.py`, `trainworld/pipeline/realauto.py`, `trainworld/pipeline/test_realauto_places.py`, `trainworld/docs/world.md`, `trainworld/docs/architecture.md`.
 # T-8405: metro, trams, main trains and buses each on their own side
 
 **Anita's yes, 12-30:** "yes, though ideally we support buses too". Real networks only; a new game keeps one side for all (hers, 11-12).
@@ -88,12 +103,9 @@ Anita said yes on 12-30, so nothing here waits for her.
 - trainworld/sim/src/real_finish.rs
 - trainworld/sim/src/bin/realsave.rs
 - trainworld/sim/src/track/wasm/flip_tests.rs
-- trainworld/app/src/map/network.ts
-- trainworld/app/src/map/networkTypes.ts
-- trainworld/app/src/map/platformCrowds.ts
-- trainworld/app/src/map/stationLife.ts
 - trainworld/docs/world.md
 - trainworld/docs/architecture.md
+- trainworld/pipeline/realside.py
 - trainworld/pipeline/realauto.py
 - trainworld/pipeline/test_realauto_places.py
 

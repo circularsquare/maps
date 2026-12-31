@@ -169,9 +169,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper (taking, 2026-12-30, agent t8489)
   - Context: Anita 12-30: 'okay. maybe 10% off at 70% of train's top speed', with a small green money icon, a down arrow and the percent beside the speed limit. Plan, checked: notes/T-8489-plan.md. Facts: notes/line-speed-cost-2026-12-30.md
   - Goal: A limit that slows a line's trains saves up to 10% of its running cost, shown beside the limit
-- T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
-  - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
-  - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
 - T-8506 [P2] {L:other-modes} {waits:T-8489 on master, same running cost code} Monorails cost half as much per train to run
   - Context: Anita 12-30: 'okay sure', to $4 becoming $2 a km per train while the $2.50 per car stays. Monorail cost as much to run as a Train with fewer riders per car (New modes planning, 12-30).
   - Goal: A monorail train costs $2 a km plus $2.50 per car, in the game, the wiki and the docs
@@ -297,7 +294,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
+- T-8405 [P3] {L:real-networks} {waits:T-8503 done, same pipeline files} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 
@@ -341,9 +338,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8399 [P3] {L:passing-tracks} Planning no longer moves a running train to another platform
   - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
   - Goal: Joining a cut piece again never changes a line's platform
-- T-8406 [P3] {L:passing-tracks} A line ending at a station isn't running through it
-  - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
-  - Goal: A line that ends at a station no longer counts as running through it.
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
   - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
   - Goal: While a move waits, crossing marks and towers show where Construct will put them, read from the same set as the lines.
@@ -357,7 +351,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
-  - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
+  - Context: landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often (taking, 2026-12-30, agent t8503)
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
@@ -365,19 +359,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
-  - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
-  - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
-- T-8487 [P3] {L:track-rework} {after:T-8476} Shunts pass a station on the other two tracks
+- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks (taking, 2026-12-30, agent t8487)
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
-- T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
+- T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions (taking, 2026-12-30, agent t8490)
   - Context: Draw a double, add a track on each side, then draw four tracks on from its end: every track meets one running the other way, and no train gets through. On master too, rare. Plan, checked: notes/T-8490-plan.md. The old aim, the side of a double the player reversed, is dropped: none in 36 saves.
   - Goal: Four tracks drawn on from a widened double run the same ways as the track they start from
 - T-8492 [P2] {L:track-rework} {waits:T-8476 on master (stack125)} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
-- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev
+- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-30, agent t8493)
   - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
   - Goal: Selected track can be rebuilt as every kind of track the game has enabled
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
