@@ -20,6 +20,30 @@ def _read_header(path):
     return json.loads(raw[8:8 + n]), raw[8 + n:]
 
 
+class RouteKindTests(unittest.TestCase):
+    """docs/architecture.md "Real networks"."""
+
+    def route(self, city, **tags):
+        src = realnet.auto_city(city, "cn")["sources"][0]
+        src["pack"] = city
+        elements = [dict(type="node", id=i, lon=i / 100, lat=0) for i in (1, 2)]
+        elements.append(dict(type="relation", id=3, tags=dict(type="route", route="monorail", **tags),
+                             members=[dict(type="node", ref=i, role="stop") for i in (1, 2)]))
+        with mock.patch("builtins.open", mock.mock_open(read_data=json.dumps({"elements": elements}))), \
+                mock.patch.object(realnet, "origin", return_value=(0, 0)):
+            trips = realnet.load_osm(src, lambda lon, lat: True)[1]
+        return src["route_kind"]["r3"], src["train_m"]["r3"], trips
+
+    def test_stated_kind_keeps_route_service(self):
+        _, length, trips = self.route("xx", ref="X")
+        self.assertEqual(self.route("sha", name="Shanghai Maglev Line"), ("maglev", length, trips))
+        self.assertEqual(self.route("chs", ref="Maglev"), ("maglev", length, trips))
+
+    def test_missing_route_stops_build(self):
+        with self.assertRaisesRegex(SystemExit, "Shanghai Maglev Line"):
+            self.route("sha", ref="X")
+
+
 class WorldStampTests(unittest.TestCase):
     def test_reads_legacy_city_and_world_not_first_city(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -47,7 +71,7 @@ class WorldStampTests(unittest.TestCase):
             out = Path(tmp) / "out"
             out.mkdir()
             (out / "seo_real.twt2").write_bytes(b"TWT7payload")
-            (out / "seo_real_track.json").write_text(json.dumps({"fleet": 10, "level": 3}), encoding="utf-8")
+            (out / "seo_real_track.json").write_text(json.dumps({"level": 3}), encoding="utf-8")
             cfg = {"save_header": {"city": "bad", "region": "wrong", "mode": "sandbox"}}
             with mock.patch.object(realnet, "OUT", str(out)), \
                     mock.patch.object(realnet, "WORK", str(out)), \

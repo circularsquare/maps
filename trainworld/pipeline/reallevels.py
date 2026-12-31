@@ -1,6 +1,6 @@
 """T-1773: a shared real network's levels from OSM's tags, for `realcorridors.py` (notes/T-1773.md).
 
-Every edge of the track model (`realshared.track_model`) is sampled every STEP m along its line; each
+Monorails and maglevs stay at +1. Every other edge is sampled every STEP m along its line; each
 sample takes the tag level of the nearest real-network chain within NEAR m running the same way:
 OSM's `layer` where set (the graph's flags carry it, `realgraph.layer_of`), else -1 in a tunnel and
 +1 on a bridge, else 0; a tunnel never above -1, a bridge never below +1; clamped to the game's -3..3
@@ -109,7 +109,7 @@ def runs_of(lv):
     return out
 
 
-def assign(model, graph, tram_edges=frozenset()):
+def assign(model, graph, tram_edges=frozenset(), raised=frozenset()):
     nodes, edges = model["nodes"], model["edges"]
     rail_pts = graph_points(graph, False)
     tram_pts = graph_points(graph, True) if tram_edges else None
@@ -122,6 +122,9 @@ def assign(model, graph, tram_edges=frozenset()):
     # so street trams above a subway tunnel stay at ground level and vice versa)
     raw = []
     for ei, (s, q, h, L) in enumerate(samp):
+        if ei in raised:
+            raw.append(np.ones(len(q), np.int16))
+            continue
         lv = np.full(len(q), -99, np.int16)
         pts, tree = (tram_pts, tram_tree) if ei in tram_edges else (rail_pts, rail_tree)
         if tree is None:

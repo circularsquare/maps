@@ -1176,7 +1176,10 @@ each running line must still have the train type in the table. Existing games ke
   train with no line of its own every half hour; a light-rail route on main-line track with 5 or more
   stops at least 1 km apart on average, as OSM maps Berlin's S-Bahn, runs commuter trains at commuter speed on its
   own track), names in Latin letters where OSM has them (Cyrillic
-  transliterated, Chinese in pinyin). In automatic cities a train number of four or more digits gives
+  transliterated, Chinese in pinyin). The `kinds` table in `realauto.json` identifies Shanghai's and
+  Changsha's maglevs by route ref or name when building the network. It keeps the mapped service,
+  train length and speed. An entry without a matching route stops the build.
+  In automatic cities a train number of four or more digits gives
   way to the two end names. A missing label takes the English name, then the ends. Opposite platforms
   can have different names. Equal station keys or stops within 250 m match. With matching ends either
   way round, patterns sharing at least 80% of their combined stops keep the longer pattern and pool
@@ -1255,7 +1258,9 @@ each running line must still have the train type in the table. Existing games ke
   room to turn. If an automatic build still cannot run a line because that end alone lacks room
   for a crossover, it tries once more with that end another 30 m out before dropping the line.
   A hop with no real track near (trams, monorails, people
-  movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Track lies on its
+  movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Trams, monorails and
+  maglevs each have separate track and station nodes. Monorails and maglevs stay at +1 throughout
+  because nearby mapped track often belongs to another line. Other track lies on its
   real level [`pipeline/reallevels.py`]: OSM's `layer` order, else -1 in a tunnel and +1 on a
   bridge, clamped to -3..3, with bridges and cuts under 400 m dropped where no other line crosses, and
   ramps of 200 m a level placed clear of platforms; where a real line climbs faster than that, a
@@ -1264,8 +1269,9 @@ each running line must still have the train type in the table. Existing games ke
   (`EdgeData.sep`, bit 4 of the TWT7 bundle flags): the crossings the levels miss make no
   flat crossing, hold or price, while track the player draws crosses it by the usual rule. Every
   dead-end station has a terminal, as real termini turn trains on all their platforms. A
-  sandbox started from one loads it as a new game: its network, fleet and fares, with the clock,
-  cash, ledgers and stars of a new game. They are built and settled in the game's Mercator frame
+  sandbox started from one loads its network and fares with the clock, cash, ledgers and stars of
+  a new game. On opening, the game supplies the cars each line needs at no charge.
+  Networks are built and settled in the game's Mercator frame
   and saved with their settled rates, so a start loads them without settling again
   (a converted save loses its rates and settles in full).
 

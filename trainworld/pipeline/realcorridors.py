@@ -22,7 +22,7 @@ A piece's lines are packed into double tracks (pairs) by load (docs 6.2), at mos
 and never fewer than the sets of lines that never run on one chain there. Where some lines pass a
 station at its end that others stop at, and OSM shows three or more tracks within NEAR, the
 passing lines (express) and the stopping ones (local) go on pairs of their own; a pair past
-WANT_LOAD is split in two the same way; light rail and trams never share with other kinds. Lines
+WANT_LOAD is split in two the same way. Trams, monorails and maglevs each need their own track. Lines
 of different routes loading one pair past APART_LOAD (more than real service ever puts on one)
 get pairs of their own whatever OSM's count says: the router laid them on one chain. Most loaded
 pieces first, a piece's split carries on to its neighbours where their trains fit it, so lines keep
@@ -885,15 +885,16 @@ def build(city, out_dir, avoid=None):
                 tuple(passes(pid, li, n) for n in pieces[pid]["ends"]))].append(li)
         return sorted(by.values(), key=lambda g: (-load(pid, g), g))
 
+    raised_kinds = {"monorail", "maglev"}
+
     def track_bucket(li):
-        """Three non-mixing track buckets: tram (2, separate track family in the sim), light rail (1), rail/metro (0)."""
         k = lines[li].get("kind")
-        return 2 if k == "tram" else (1 if k == "light_rail" else 0)
+        return k if k in raised_kinds or k in ("tram", "light_rail") else "rail"
 
     def apart(P, ls):
         """Sets of the piece's lines that never run on one graph chain: OSM shows them on tracks of
-        their own, however close (Victoria and Piccadilly at Finsbury Park). Trams and light rail
-        never share with other kinds, even where the router laid them on one chain (the DLR beside c2c)."""
+        their own, however close (Victoria and Piccadilly at Finsbury Park). Different buckets count
+        separately even where the router laid them on one chain (the DLR beside c2c)."""
         u = Union()
         by_chain = {}
         for li in ls:
@@ -940,30 +941,32 @@ def build(city, out_dir, avoid=None):
     # pairs: lines packed into double tracks by load, as many as the trains need and OSM's tracks
     # within WIDE allow; where some lines pass a station others stop at (and OSM shows 3 or more
     # tracks within NEAR), the passing lines (express) and the stopping ones (local) apart
-    def fresh_split(pid, P, ls):
-        """The piece's lines packed into pairs (role, lines) within its cap. Tram lines always get pairs
-        of their own so no edge or station mixes tram and rail track families."""
-        trams = [li for li in ls if track_bucket(li) == 2]
-        rest = [li for li in ls if track_bucket(li) != 2]
-        if trams and rest:
-            cap_t = max(1, min(P["cap"] - 1, round(P["cap"] * len(trams) / len(ls))))
-            cap_r = max(1, P["cap"] - cap_t)
-            return [("", b) for b in pack(pid, trams, cap_t)] + fresh_split(pid, {**P, "cap": cap_r, "split": P["split"] and cap_r >= 2 and 0 < sum(li in P["ex"] for li in rest) < len(rest)}, rest)
-        if P["split"]:
-            exb = pack(pid, [li for li in ls if li in P["ex"]], P["cap"] - 1)
-            lob = pack(pid, [li for li in ls if li not in P["ex"]], P["cap"] - len(exb))
-            return [("express", b) for b in exb] + [("local", b) for b in lob]
+    def fresh_split(pid, P, families):
+        """Reserve a pair for each remaining family. Rail comes last to keep its express and light rail splits."""
+        cap, remaining = P["cap"], len(P["lines"])
+        pairs = []
+        for i, group in enumerate(families[:-1], 1):
+            left = len(families) - i
+            share = max(1, min(cap - left, round(cap * len(group) / remaining)))
+            pairs.extend(("", b) for b in pack(pid, group, share))
+            cap -= share
+            remaining -= len(group)
+        ls = families[-1] if families else P["lines"]
+        if P["split"] and cap >= 2 and 0 < sum(li in P["ex"] for li in ls) < len(ls):
+            exb = pack(pid, [li for li in ls if li in P["ex"]], cap - 1)
+            lob = pack(pid, [li for li in ls if li not in P["ex"]], cap - len(exb))
+            return pairs + [("express", b) for b in exb] + [("local", b) for b in lob]
         else:
-            lt = [li for li in ls if track_bucket(li) == 1]
-            if 0 < len(lt) < len(ls) and P["cap"] >= 2:
-                lb = pack(pid, lt, P["cap"] - 1)
-                bins = lb + pack(pid, [li for li in ls if li not in lt], P["cap"] - len(lb))
+            lt = [li for li in ls if track_bucket(li) == "light_rail"]
+            if 0 < len(lt) < len(ls) and cap >= 2:
+                lb = pack(pid, lt, cap - 1)
+                bins = lb + pack(pid, [li for li in ls if li not in lt], cap - len(lb))
             else:
-                bins = pack(pid, ls, P["cap"])
+                bins = pack(pid, ls, cap)
             if len(bins) == 1 and P["want"] and P["tracks"] >= 3:
                 # past WANT_LOAD on one pair: two, split about evenly
                 bins = pack(pid, ls, 2, P["load1"] / 2)
-            return [("", b) for b in bins]
+            return pairs + [("", b) for b in bins]
 
     for pid, P in enumerate(pieces):
         ls = [li for li in P["lines"] if li in on[pid]]
@@ -977,11 +980,16 @@ def build(city, out_dir, avoid=None):
         P["skip"] = skip
         P["load1"] = load(pid, ls)
         P["want"] = (skip or P["load1"] > WANT_LOAD) and len(ls) >= 2 and not P["off"]
-        fam_min = len({track_bucket(li) == 2 for li in ls}) if ls else 1
+        by_family = defaultdict(list)
+        for li in ls:
+            bucket = track_bucket(li)
+            by_family["rail" if bucket == "light_rail" else bucket].append(li)
+        families = [by_family[k] for k in sorted(by_family, key=lambda k: k == "rail")]
+        fam_min = len(families)
         P["cap"] = max(fam_min, 1 if P["off"] or len(ls) < 2 else max(1, (max(P["tracks"], P["tracks_wide"]) + 1) // 2, apart(P, ls)))
         P["ex"] = {li for li in ls if any(passes(pid, li, n) for n in P["ends"])}
         P["split"] = skip and P["tracks"] >= 3 and P["cap"] >= 2 and 0 < len(P["ex"]) < len(ls) and not P["off"]
-        P["fresh"] = fresh_split(pid, P, ls)
+        P["fresh"] = fresh_split(pid, P, families)
         if not P["off"] and any(load(pid, b) > APART_LOAD and len(units(pid, b)) > 1 for _, b in P["fresh"]):
             # lines of different routes, or between different stations, loading a pair past anything
             # real service does run on tracks of their own, though the router laid them on one chain
@@ -989,7 +997,7 @@ def build(city, out_dir, avoid=None):
             # two branches at Euston, Tokyo station's platforms lying wider than WIDE)
             P["cap"] = max(P["cap"], len(units(pid, ls)))
             P["apart"] = True
-            P["fresh"] = fresh_split(pid, P, ls)
+            P["fresh"] = fresh_split(pid, P, families)
 
     def neighbours(pid, li):
         path = paths[li][0]
@@ -1191,14 +1199,16 @@ def build(city, out_dir, avoid=None):
     stats["model"] = doc["model"]["stats"]
     # T-1773: each node and stretch of edge on its real level from OSM's layer, tunnel and bridge tags
     on_tram = set()
-    on_other = set()
+    raised = set()
     for li, ml in enumerate(doc["model"]["lines"]):
         if ml is None:
             continue
-        dst = on_tram if lines[li].get("kind") == "tram" else on_other
-        for v in ml["path"]:
-            dst.add(v >> 1)
-    stats["levels"] = assign_levels(doc["model"], graph, tram_edges=frozenset(on_tram - on_other))
+        bucket = track_bucket(li)
+        if bucket == "tram":
+            on_tram.update(v >> 1 for v in ml["path"])
+        elif bucket in raised_kinds:
+            raised.update(v >> 1 for v in ml["path"])
+    stats["levels"] = assign_levels(doc["model"], graph, tram_edges=on_tram, raised=raised)
     print_moved_ends(doc["model"])
     os.makedirs(out_dir, exist_ok=True)
     p = os.path.join(out_dir, f"{city}_real_corridors.json")

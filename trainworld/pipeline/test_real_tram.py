@@ -119,6 +119,15 @@ class RealTramTests(unittest.TestCase):
         model = realshared.track_model(doc, [poly], net)
         self.assertEqual([p for edge in model["edges"] for p in edge["line"]], [[220, 0]])
 
+    def test_monorail_above_subway(self):
+        """docs/architecture.md "Real networks"."""
+        points = [[0, 0], [600, 0]]
+        graph = _fake_graph([(points, 0, 1, 1, 4)])
+        model = {"nodes": [{"xy": p} for p in points], "edges": [{"a": 0, "b": 1}]}
+        reallevels.assign(model, graph, raised={0})
+        self.assertEqual([n["level"] for n in model["nodes"]], [1, 1])
+        self.assertEqual(model["edges"][0]["levels"], [[0, 600, 1]])
+
     def test_a_line_end_has_room_to_turn(self):
         """docs/architecture.md, "Real networks": an end short of room runs on by all that is missing, the others stay, and
         the track keeps the real curve's length (T-8135)."""

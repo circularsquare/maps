@@ -564,6 +564,8 @@ def load_osm(src, inside):
     names = {}
     made = []  # (route, direction, stop keys, seconds at each, trains an hour by hour)
     longest = {}  # (route, direction) of a route with stated trains -> the run of `made` with most stops
+    kinds = src.get("kinds", {})
+    unmatched = set(kinds)
     n_rel = Counter(f"m{masters[r['id']]['id']}" if r["id"] in masters else f"r{r['id']}" for r, _, _ in raw)
     for r, kind, pts in raw:
         t = r["tags"]
@@ -601,8 +603,11 @@ def load_osm(src, inside):
                 made.append(run)
             elif len(ks) > len(longest.get((route, dr), (0, 0, ()))[2]):
                 longest[route, dr] = run
-        src.setdefault("route_kind", {})[route] = kind
+        src.setdefault("route_kind", {})[route] = kinds.get(names[route], kind)
+        unmatched.discard(names[route])
         src.setdefault("train_m", {"_": OSM_TRAIN_M["metro"]}).setdefault(route, ov.get("train_m", OSM_TRAIN_M[kind]))
+    if unmatched:
+        raise SystemExit(f"{src['file']}: no route for stated kinds {sorted(unmatched)}")
     trips = []
     for route, dr, ks, at, tph in made + list(longest.values()):
         acc = 0.0
@@ -1512,33 +1517,19 @@ def _game_bytes(header, track, level):
 
 def cmd_gamesave():
     """Wrap the track save (`realsave` bin) as a game file the app's "Load a file" reads (T-029's
-    format: gzip of "TWG1", u32 header length, JSON header, the track save): day 1 07:00, $6B, the fleet the
-    lines need, the starting fares."""
+    format: gzip of "TWG1", u32 header length, JSON header, the track save): day 1 07:00, $6B,
+    the starting fares. The game supplies the fleet on opening."""
     import gzip
     city = sys.argv[2] if len(sys.argv) > 2 else "nyc"
     track = open(out_or_work(f"{city}_real.twt2"), "rb").read()
     tj = json.load(open(out_or_work(f"{city}_real_track.json"), encoding="utf-8"))
     header = {"game": "anitabuilder", "format": 1, "clock": 86400 + 7 * 3600, "cash": 6000.0,
-              "fleet": int(tj["fleet"]), "fares": {"base": 1.5, "perKm": 0.1}, "ledger": []}
-    if int(tj.get("fleet_fast", 0)):
-        header["fleetFast"] = int(tj["fleet_fast"])
-    if int(tj.get("fleet_tram", 0)):
-        header["fleetTram"] = int(tj["fleet_tram"])
+              "fares": {"base": 1.5, "perKm": 0.1}, "ledger": []}
     cfg = CITIES.get(city, {})
     header.update(cfg.get("save_header", {}))
     # Stamp after save_header so per-city overrides cannot replace the world key (`isThisWorld` and older builds).
     header.update(world_stamp())
-    # lines with their whole trains set (T-1625): the cars they need, ordinary, high-speed and tram apart
-    net = json.load(open(cfg["out"], encoding="utf-8")) if cfg.get("out") and os.path.exists(cfg["out"]) else {"lines": []}
-    # A country sets just main-line fleets. The measured totals include metro and high-speed cars.
-    if net["lines"] and all("trains" in l for l in net["lines"]):
-        need = {"rail": 0, "fast": 0, "tram": 0}
-        for l in net["lines"]:
-            k = "tram" if l.get("kind") == "tram" else ("fast" if l.get("fast") or l.get("hsr") else "rail")
-            need[k] += max(l["trains"]) * l["cars"]
-        header["fleet"], header["fleetFast"] = need["rail"], need["fast"]
-        if need["tram"]:
-            header["fleetTram"] = need["tram"]
+    net = json.load(open(cfg["out"], encoding="utf-8")) if cfg.get("out") and os.path.exists(cfg["out"]) else {}
     if net.get("line_ends"):
         header["lineEnds"] = net["line_ends"]  # for `ship`, which takes it out
     raw = _game_bytes(header, track, tj["level"])
@@ -1546,8 +1537,7 @@ def cmd_gamesave():
     p = os.path.join(OUT, f"{city}_real.save")
     with open(p, "wb") as f:
         f.write(gzip.compress(raw, mtime=0))
-    tram_note = f", {header['fleetTram']:,} tram cars" if header.get("fleetTram") else ""
-    print(f"{len(raw):,} bytes raw, {os.path.getsize(p):,} gzipped, fleet {header['fleet']:,} cars{tram_note} -> {p}")
+    print(f"{len(raw):,} bytes raw, {os.path.getsize(p):,} gzipped -> {p}")
 
 
 # T-731: the cities a sandbox can start from their real network (the app's list, game/realNetworks.json,
@@ -1561,7 +1551,7 @@ def auto_city(city, region):
     return {"pack": realconfig.entry(city).get("start", city), "area": city, "region": region, "out": os.path.join(OUT, f"{city}_real.json"),
             "what": f"{city}'s rail network from noritetsu's OSM extract, default frequencies (T-3225, automatic)",
             "sources": [{"name": "osm", "adapter": "osm", "file": os.path.join(OUT, f"osm_{city}.json"), "min_share": 0.05, "min_trips": 4,
-                         "split_tph": True, "near_m": NEAR_M}]}
+                         "split_tph": True, "near_m": NEAR_M, "kinds": realconfig.configuration()["kinds"].get(city, {})}]}
 
 
 def _register_auto():

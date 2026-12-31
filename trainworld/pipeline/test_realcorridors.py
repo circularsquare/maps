@@ -1,10 +1,14 @@
 """Closed corridors on real networks such as Chengdu Metro Line 7."""
 import contextlib
 import io
+import json
 import math
 import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from shapely.geometry import LineString
@@ -26,6 +30,52 @@ def ring(radius):
 def metro_runs(graph, hops):
     cmap, _ = map_chains(graph, {"lines": [{"kind": "metro"}]}, [hops])
     return line_items(hops, cmap, graph)
+
+
+class TrackFamilyTests(unittest.TestCase):
+    """docs/architecture.md "Real networks"."""
+
+    def check_chain(self, kinds, levels):
+        import realcorridors
+        import realnet
+
+        points = [[0, 0], [1000, 0]]
+        graph = _fake_graph([(points, 0, 1, 0, 4)])
+        stations = [dict(x=x, y=y, name=str(x), key=str(x)) for x, y in points]
+        lines = [dict(feed="osm", name=k, kind=k, stops=[0, 1], cars=2, tph=[2, 2, 1]) for k in kinds]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(realnet, "OUT", folder), \
+                mock.patch.object(realnet, "origin", return_value=(0, 0)), \
+                mock.patch.object(realnet, "line_graph", return_value=graph), \
+                mock.patch.object(realcorridors, "picture"), contextlib.redirect_stdout(io.StringIO()):
+            cfg = realnet.auto_city("xx", "xx")
+            Path(cfg["out"]).write_text(json.dumps(dict(stations=stations, lines=lines)))
+            geo = dict(nodes=points, hops=[None])
+            Path(folder, "xx_real_geom.json").write_text(json.dumps({"lines": [geo] * len(lines)}))
+            with mock.patch.dict(realnet.CITIES, xx=cfg):
+                realcorridors.build("xx", folder)
+            doc = json.loads(Path(folder, "xx_real_corridors.json").read_text())
+        self.assertEqual([p["pairs"] for p in doc["pieces"]], [len(kinds)])
+        model = doc["model"]
+        used = set()
+        self.assertEqual(len(model["lines"]), len(levels))
+        for line, level in zip(model["lines"], levels):
+            self.assertTrue(line["path"])
+            nodes = set(line["stops"])
+            for step in line["path"]:
+                edge = model["edges"][step >> 1]
+                nodes.update((edge["a"], edge["b"]))
+                self.assertEqual([span[2] for span in edge["levels"]], [level])
+            self.assertTrue(used.isdisjoint(nodes))
+            used.update(nodes)
+
+    def test_monorail_and_train(self):
+        self.check_chain(["monorail", "commuter"], [1, -1])
+
+    def test_tram_and_train(self):
+        self.check_chain(["tram", "commuter"], [0, -1])
+
+    def test_three_families(self):
+        self.check_chain(["monorail", "maglev", "commuter"], [1, 1, -1])
 
 
 class HighSpeedTests(unittest.TestCase):
