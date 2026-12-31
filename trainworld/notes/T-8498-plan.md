@@ -1,8 +1,10 @@
 # T-8498: a stop added past the last one extends the line
 
-**Settled after the second check (12-30, T-8498-check2.md: PASS WITH FIXES):** no new unnamed test: the new cases extend tests R48 and D4 already list (`t7864_a_click_changes_one_stop`, `t5685_click_path_is_the_commit`; a balloon case goes in the listed balloon test), as helpers called from them. Two stops of one station next to each other: 0 m at a line's end, a wrong-way hop anywhere else. `only_clicked_changed` counting a stop turned round on the same one-way platform as unchanged is approved. The words of D4 and R48 are with Anita (asks.json).
+**Settled after the second check (12-30, T-8498-check2.md: PASS WITH FIXES):** no new unnamed test: the new cases extend tests R48 and D4 already list (`t7864_a_click_changes_one_stop`, `t5685_click_path_is_the_commit`; a balloon case goes in the listed balloon test), as helpers called from them. Two stops of one station next to each other: 0 m at a line's end, a wrong-way hop anywhere else. `only_clicked_changed` counting a stop turned round on the same one-way platform as unchanged is approved. The words of D4 are with Anita; **R48's gained five words after that (section 6)**.
 
-Plan, second text, 2026-12-30. Neon's check (`T-8498-check.md`) and the track lead's answers are worked in, and this text replaces both. Two landings: **the first fixes her case alone.** No code changed, nothing built, no test or game run.
+**Widened, 12-30 late.** Hers: "we should generally like try to avoid having terminal stops in the middle of lines, which currently seem to be like, it's possible to enter this sort of state in many ways". That is point C, now one step for every stop edit and a landing of its own (landing 2). **Landings 1 and 2 go into the same release.**
+
+Plan, third text, 2026-12-30. Neon's check (`T-8498-check.md`) and the track lead's answers are worked in, and this text replaces both. Three landings: **the first fixes her case alone.** No code changed, nothing built, no test or game run.
 Marks: **[R]** read in code, **[C]** counted or replayed on her save, in memory with master's WASM (7795b2793), **[G]** guess.
 
 Hers, 12-30: "it assumes i want to keep stop 11 as the terminus of the line. which is a bit silly. and it breaks the line cuz theres no way to reach the new stop". And: "theres a lot of very silly orderings going on here".
@@ -65,16 +67,52 @@ arriving the way the track comes in. Such an end runs today with Exact stops, at
 **If that has no route either, the stop stays exactly as clicked and the line is stopped, as today. No other platform is ever taken** (R48, R67, goal Track 6).
 An arrow keeps its meaning where trains can do what it says: with track and a place to turn past the station, that route is found first and B isn't asked.
 
-**C. The old last stop, turned back.** Once a stop goes in past an end made by B, trains go on there, so its own arrow counts again: same platform, `1 - side`. Without this her natural way of building (both arrows of each station, outwards) makes a new silly order, quietly, as the line runs [C, `after.mjs`]:
+**C. Only a line's two ends turn trains.** When an edit leaves a turning stop in the middle, it becomes an ordinary one:
 
-| Clicks | Fulin is served | Round trip |
+- **What counts:** a picked stop on a platform whose track runs against arriving trains (`against_places`), at a station that was one of the line's ends before the edit and isn't now, or whose line is now a loop.
+- **What it becomes:** the same platform, `1 - side`, on the line's other way. That is the way its arrow points. On a normal line its old place gets an automatic stop, so trains stop once each way. An automatic stop of the same station already there, as `past_end` adds, takes that place with Exact too.
+- **Different from the brief, for a normal line:** the picked platform stays picked for the way its track runs, and only the other way is automatic. Goal Track 6 says "Anything you pick (a platform, ...) stays as you picked it through later edits". On a double the result is the same as all automatic; on four tracks her pick survives.
+- **Left alone: lines the track itself makes turn in the middle** (12 of 1,520 in the lead's count, all normal lines). Those stops weren't ends before the edit. And if the shortest track from the old end to the stop now next to it leaves back the way trains came in (a station on a spur), the old end keeps turning
+  trains: one short walk says so. No walk found: it is turned. No count exists for Exact lines or the way back.
+
+| On her save [C, `after.mjs`, `ways.mjs`, `power.mjs`] | Master | With C |
 |---|---|---|
-| Fulin's arrow to town, then Faculty | on the way out, over the other track | 2,550 s |
-| what those arrows say | on the way back | 2,373 s |
-| both Fulin arrows, then Faculty | twice on the way out, never on the way back | 2,595 s |
-| what those arrows say | once each way | 2,419 s |
+| Normal, end on the other platform, then Faculty | one platform both ways, 2,597 s | one stop each way, 2,419 s |
+| Exact, Fulin's arrow to town, then Faculty (platform or station click) | way out, over the other track, 2,550 s | way back, 2,373 s |
+| Exact, both Fulin arrows, then Faculty; also with Exact switched off after | twice on the way out, 2,595 s | once each way, 2,419 s |
 
-B and C are one function on a stop, `turned_round` (None unless a pinned place whose track runs against, one way or the other).
+The times under "With C" are of the same stops clicked in the good order, not of code.
+
+**Where: `settle_edit`, as the track lead says; it fits, with four repairs [R].** It already compares the edit with the line as stored (`unset_moved_kind`), and every pricing (`Placed::new`), every commit (`commit_order_with`) and `finish_line_edit` calls it. But:
+1. `commit_line_in` asks `quickest_runs` first, and its hop table reads the old end's picked side. So `settle_edit` goes before it.
+2. `nearest_runs` measures the places as they are and settles only for the duplicate check. It settles first, then measures.
+3. `set_stops_data` calls `close_way`, which looks for a route both ways round before the edit is settled, and could make a new loop one-way for nothing. So it settles first.
+4. `stop_pick` hands back the place unsettled, while its price and route are of the settled line. It hands back the settled one (`RouteMemo::data`), or the commit would search once more.
+
+`autofill_in` (`keep_role`) already has this rule for automatic stops on normal lines: a stop that goes from end to middle forgets its platform. It leaves picked stops alone, which is the fault. That part stays.
+
+### Every edit, and whether it passes C
+
+| Edit | Can leave a turning stop in the middle | Passes |
+|---|---|---|
+| Station click, platform click, several stops at once | yes, seen | yes |
+| Shift-click | yes, past an end (`one_way_slot` has end forms with Exact) | yes |
+| Add a stop after | yes, after the last row | yes |
+| Moving a stop in the list, or any new list (`set_stops`) | yes | yes |
+| The game's own reorder (R77) | yes | yes, after repair 1 |
+| Closing a loop, from its list or round the loop at the end (`turn_end`) | yes: a loop has no ends | yes, after repair 3 |
+| Opening a loop | no: its stops weren't ends, and an end loop's stem end stays the end | yes |
+| Taking a stop off, ending the line at a stop | no: ends only move inwards | yes |
+| Waypoints | no: the stops stay | no, not needed |
+| Removing a station | no: the next stop becomes the end | no, not needed |
+| Removing or laying track, removing a platform | not by the edit. The stops stay; with Exact, the ends may be cut again where trains now turn (R110), and those are turns the track makes | no, left alone |
+| Exact on or off | no: same stops, same ends. It keeps a bad order made before, so with C there is none to keep | no, not needed |
+| Undo, redo, and a stop clicked off and straight back on (R113) | gives back exactly what was stored, turning ends too | no, right as it is |
+| Loading an old save | gives back what was stored: `settle_auto` there fills in platforms and changes no picked side. A bad order from before stays until that stop is taken off or the station is an end again (R48) | no, right as it is |
+
+**T-8476's leftover isn't one of these [R].** There a route runs 17 km against its track because no turn is nearer; no stop is stored as turning in the middle. C doesn't change it. T-8476 and T-8487 own it.
+
+`turned_round` is one function on a stop (None unless picked on a platform whose track runs one way), used by B and C.
 
 ### Walks over track
 
@@ -96,14 +134,17 @@ Counted by reading, for the big save's line 29 (53 stops; with Exact stops a rin
 
 A search is one route over existing track and the crossover plan that goes with it: 46 to 147 ms failed on her stopped line (`diag-slow-stop-clicks-2026-12-30.md`).
 
-| Line, one hover or one click | Master | Landing 1 | Landing 2 |
+| Line, one hover or one click | Master | Landings 1 and 2 | Landing 3 |
 |---|---|---|---|
 | Runs, and some place runs | every place its floor doesn't rule out | same | same |
 | Runs, station cut off (her click 1) | 0 | at most 1 (B) | same |
 | Runs, no place runs | every place | and at most 1 (B) | same |
 | **Stopped** | every place: up to 21 on her line, 104 or more at 53 stops [R] | and at most 1 (B) | **at most 3**: the least-track place, one level with it, then B |
 
-The commit: with a route it is the ordinary one, as on any running line (the same call as T-8460's of 14:44), and a click after its finished hover reuses that. **Without a route it does no search in landing 2**; today it searches once more [R].
+**C adds no search**, on the 53-stop line or any other: it changes what a place is, not how many there are. It costs at most 2 short walks per old end (the two stops it can be next to), only in an edit that moves an end trains turn at that way. All other edits: two comparisons.
+Before and after an old end that is turned back are then the same place, so one of the two is dropped.
+
+The commit: with a route it is the ordinary one, as on any running line (the same call as T-8460's of 14:44), and a click after its finished hover reuses that. **Without a route it does no search in landing 3**; today it searches once more [R].
 
 The paths that could break the 3 on a stopped line, each checked [R]:
 - **`plan_click`, normal line.** It asks `stop_pick`, then `best_or_nearest` over `everywhere`: two rounds. On a stopped line it goes straight to one round over `everywhere`.
@@ -112,16 +153,17 @@ The paths that could break the 3 on a stopped line, each checked [R]:
 - **`unpassed_one_way_places`.** With no stored route it returns nothing and searches nothing (`order_table.rs:692`), so Neon's point doesn't cost anything today. On a stopped line it is skipped by name, so it stays so.
 - **B behind `cut_off_step`.** The turned stop is asked `cut_off_step` first. Cut off too: no search.
 
-**What a stopped line loses in landing 2:** a place further down the list that would run isn't found (click 12 was one: it ran only with a zigzag). Same trade as T-8460, "put it between the nearest two stops". A running line loses nothing.
+**What a stopped line loses in landing 3:** a place further down the list that would run isn't found (click 12 was one: it ran only with a zigzag). Same trade as T-8460, "put it between the nearest two stops". A running line loses nothing.
 
 ## 3. Cases
 
 - **Both ends:** same measure, no preferred end. **No track to the station yet:** straight metres, as today.
 - **End loop (balloon), the stem's end:** `grow_stem` puts the new stop at the start and end of the lap. That is an end: it may be left either way (A), turned round (B, both copies), and the old stem end is turned back (C).
 - **Loop, Exact, stopped:** no end, so no B or C. A platform click has every gap of each lap among its places, so it is measured right. A click on the whole station has only one pairing of the two laps' gaps (`StopPlaces::all`) and keeps that: the stop can be off by a hop in one lap. Left so; nobody has hit it.
-- **Station click past an end (`past_end`):** it also stops at the old end on the way back, at any platform. If the old end is turned back (C), it is the way back's stop and the free one goes on the way out.
+- **Station click past an end (`past_end`):** it also stops at the old end on the way back, at any platform. If C turns the old end, that is the way back's stop and the free one goes on the way out.
+- **A loop closed at a turning end, Exact:** the stop goes to the lap that runs its arrow's way. If it is the lap's first stop, which both laps need, the other lap gets a stop at any platform there.
 - **One-way stops:** a normal line's end is counted on both runs and a middle one-way stop on one, so today the middle looks half as long. Wrong-way hops come first, which settles it.
-- **Taking the last stop off** can leave an end with its arrow to town (row 21). Same question, so B once, in landing 2. If it needs more than about 20 lines of its own, leave it out and say so.
+- **Taking the last stop off** can leave an end with its arrow to town (row 21). Same question, so B once, in landing 3. If it needs more than about 20 lines of its own, leave it out and say so.
 - **Already stopped line:** its order is never re-sorted (R48). Her line in this save stays as it is until she takes stops off.
 - **Both arrows at a last stop** with nothing to turn at between them still stops the line. Signs for that are T-8371's.
 - **Hover** shares `plan_click` and `best_runs`, so both change together. No app change.
@@ -130,32 +172,37 @@ The paths that could break the 3 on a stopped line, each checked [R]:
 
 ## 4. Steps
 
-**Landing 1: her case.** About 110 lines of Rust, 90 of tests [G].
+**Landing 1: her case.** About 90 lines of Rust, 70 of tests [G].
 1. Test first: her click 1 (section 5, 1). `turned_round`, and B behind `best_or_nearest` and `nearest_cut_off`, after the best place is known. `cut_off_step` before the search.
-2. C, where a new stop becomes an end: the ring branch of `plan_click`, `ring_places` with `past_end`, and `grow_stem`.
-3. A in `nearest_runs`: its callers don't change. Remove its `if line.exact` branch.
-4. Docs, changelog, and the two rows' words once she has said yes.
+2. A in `nearest_runs`: its callers don't change. Remove its `if line.exact` branch.
+3. Docs, changelog, D4 and R48.
 
-It should give the "should be" column of section 1 (checked by script for 1, 4, 6, 8, 10 and 24, and by replay for 1, not in a build). A click on a stopped line is as slow as today, plus at most one search.
+It should give the "should be" column of section 1 (checked by script for 1, 4, 6, 8, 10 and 24, not in a build). A click on a stopped line is as slow as today, plus at most one search.
+**It makes ends of the kind C is about more common**, so until landing 2 a stop past such an end gives the 2,550 s line. It runs, but quietly wrong: that is why both go into one release.
 
-**Landing 2: a stopped line answers quickly.** About 85 lines of Rust, 50 of tests [G].
-5. The cap on a stopped line (`net.line_broken[id]`, as T-8460) and the paths listed under "Searches".
-6. B after taking the last stop off.
+**Landing 2: no turning stop in the middle (C).** Right after, about 75 lines of Rust, 70 of tests [G]. With C inside it landing 1 would be about 165, not 110.
+4. C in `settle_edit`, and the four repairs. The ring's part (the stop moves to the line's other way) is a `RingEdit`, so waypoints and pick up settings follow.
+5. `only_clicked_changed` counts a stop turned round on the same platform as unchanged (approved).
 
-Whole: about 195 lines of Rust, against the 120 I said first. Builder: Opus for both. The wrong-way count and C are easy to get quietly wrong.
+**Landing 3: a stopped line answers quickly.** About 85 lines of Rust, 50 of tests [G].
+6. The cap on a stopped line (`net.line_broken[id]`, as T-8460) and the paths listed under "Searches".
+7. B after taking the last stop off.
+
+Whole: about 250 lines of Rust. Builder: Opus for all three. The wrong-way count and C are easy to get quietly wrong.
 Checks: `agent_cargo.py test --full`, `agent_cargo.py wasm`, `edit-work.mjs <tree> --saves typical`, then `--saves big` (running lines must do the same work), `gates.mjs`. No save change, no new string in the game.
 
 ## Production files
 - `trainworld/sim/src/track/runs.rs#pinned`
-- `trainworld/sim/src/track/ring.rs#past_end`
-- `trainworld/sim/src/track/circuit.rs#grow_stem`
+- `trainworld/sim/src/track/ring.rs#RingEdit`
+- `trainworld/sim/src/track/wasm/platforms.rs#settle_edit`
+- `trainworld/sim/src/track/wasm/platforms.rs#commit_line_in`
+- `trainworld/sim/src/track/wasm/lines.rs#set_stops_data`
 - `trainworld/sim/src/track/wasm/platforms.rs#nearest_runs`
 - `trainworld/sim/src/track/wasm/platforms.rs#plan_click`
 - `trainworld/sim/src/track/wasm/platforms.rs#platform_stop_in`
 - `trainworld/sim/src/track/wasm/platforms.rs#commit_order_with`
 - `trainworld/sim/src/track/wasm/stop_places.rs#best_or_nearest`
 - `trainworld/sim/src/track/wasm/stop_places.rs#nearest_cut_off`
-- `trainworld/sim/src/track/wasm/stop_places.rs#ring_places`
 - `trainworld/sim/src/track/wasm/stop_places.rs#fill`
 - `trainworld/sim/src/track/wasm/stop_places.rs#stop_pick`
 - `trainworld/sim/src/track/wasm/stop_places.rs#put_stop`
@@ -177,24 +224,27 @@ track; the track first ends 50 m past D. Line A, B, C on Exact stops. Each row h
 | 1 | 1 | **Her click 1:** D's arrow to town | runs, D last, on the clicked platform; off again: as before | R48 |
 | 2 | 1 | **Her picture:** stopped, both B stops before both C stops; D's arrow away from town | D past C, not between | D4 |
 | 3 | 1 | **Clicks 4 and 6:** stopped, D last; C to town, then B to town | right after D; between C and A on the way back | D4 |
-| 4 | 1 | D to town, then track and E past it | D once, on the way back | R48 |
-| 5 | 1 | both arrows of D, then E | D once each way | R48 |
+| 4 | 2 | D to town, then track and E past it, by platform and by station click | D once, on the way back | R48 |
+| 5 | 2 | both arrows of D, then E, then Exact off | D once each way, both before and after | R48 |
 | 6 | 1 | D where neither side has a route | stopped, D as clicked, platform and side | R48 |
-| 7 | 1 | An end loop's stem lengthened by the arrow to town | runs, on the clicked platform (in `balloon_tests.rs` if it has the scene) | R48 |
-| 8 | 2 | Every click of 2 and 3, Exact and normal, by `take_search_counts` | at most 3 searches and 3 crossover plans; no more for the commit where none runs | D4 |
-| 9 | 2 | E off again after 4 | the line runs as before E | R48 |
+| 7 | 1 | An end loop's stem lengthened by the arrow to town | runs, on the clicked platform (in the balloon test already listed) | R48 |
+| 7a | 2 | Normal line, D's end moved to the other platform, then E | D once each way, the picked platform on the way back | R67 |
+| 7b | 2 | The same, E put past D by the list (`set_stops`); then undo | as 7a; undo gives the turning end back | R67 |
+| 7c | 2 | The same end, then the line closed into a circle | runs both ways round | R67 |
+| 7d | 2 | An end at a station on a spur, a double that ends there, then a stop back on the main line | it keeps turning trains, and the line runs | R48 |
+| 8 | 3 | Every click of 2 and 3, Exact and normal, by `take_search_counts` | at most 3 searches and 3 crossover plans; no more for the commit where none runs | D4 |
+| 9 | 3 | E off again after 4 | the line runs as before E | R48 |
 
 **Stay as they are:** both `(0, 0)` counts in `stop_edit_tests.rs`, in `click_out_of_reach` and at **`:444`**. There the whole station is cut off, so the turned stop is too, and those clicks name no platform (255), so B isn't asked [R]. Also `t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way`,
 `t7165_opposite_side_of_chosen_end_adds` with `broken_line_adds_beside_interior_pick`, `t7618_*`, `t7198_*`, and the order `["A B", "B P A"]` of a station that isn't joined.
 
 **Expected result changed, approved:** `click_out_of_reach` on the bypass with `way = 1`: `["A P B", "B A"]` becomes `["A B", "B P A"]`. The stop is on the way the clicked arrow points. `way = 2` stays.
 
-**Needs the orchestrator's yes, found now:** the test helper `only_clicked_changed` (`exact_tests.rs:1539`), run after every Exact click, fails on C: it compares each stop's arrival side, and the old end's side turns when the new stop goes in [R]. Proposed: a stop at the same platform counts as unchanged when one is
-`turned_round` of the other. The player sees the same platform and the arrow they clicked, so R48 holds.
+**Approved:** the test helper `only_clicked_changed` (`exact_tests.rs:1539`) counts a stop as unchanged when it is `turned_round` of the old one. It allows only the same platform on a one-way track.
 
 Any other changed order is a stop and a question.
 
-By hand after landing 1: her save, Line 2, all four Fulin and South Taipa stops off, then Fulin and Faculty clicked in any arrow. The scripts are in `artifacts/trainworld/scratch/t8498/` and `artifacts/trainworld/scratch/track-lead/t8498/`; delete both when landing 2 is in.
+By hand after landing 2: her save, Line 2, all four Fulin and South Taipa stops off, then Fulin and Faculty clicked in any arrow. The scripts are in `artifacts/trainworld/scratch/t8498/` and `artifacts/trainworld/scratch/track-lead/t8498/`; delete both when landing 3 is in.
 
 ## 6. Docs, wiki, changelog
 
@@ -202,17 +252,20 @@ By hand after landing 1: her save, Line 2, all four Fulin and South Taipa stops 
   - **D4**, old: "Clicking a station adds it where the round trip is quickest; adding one after a station or waypoint puts it right after that station or waypoint."
     New (29 words): "Clicking a station adds it where the round trip is quickest (with no route, where it adds least track); adding one after a station or waypoint puts it next."
   - **R48**, old: "Running an exact line pins all stops, and every click changes just one stop."
-    New (25 words): "Running an exact line pins all stops, and every click changes just one stop; past the last stop, trains turn at the platform you click."
+    New (30 words, the limit): "Running an exact line pins all stops, and every click changes just one stop; past the last stop, trains turn at the platform you click until the line goes on."
+    The text already with Anita lacks "until the line goes on". With C it would be untrue: once a stop is added past it, trains no longer turn there, and the old last stop changes though she clicked another. The five words say both. One sentence, one condition.
+  - **D4 stays true as sent**: C doesn't change where the clicked stop goes.
+  - Normal lines need no words for C: R24 and R67 hold as they are.
   - The facing part of A needs no words: R24 already says a train stops only at a platform serving the direction it arrives on. R67 and R93 stay word for word. T-6334's proposal rewords D4 too: whichever lands second takes the other's words in.
-- `track-and-service.md`: "Platform stops" (about 1998, "neither reaching it, the stop is added and the line is broken") and "Exact stops" (about 2041 to 2046): A, B and C; the cap with landing 2. `ui-building.md` "Platforms at a line's end": one sentence for B.
+- `track-and-service.md`: "Platform stops" (about 1998, "neither reaching it, the stop is added and the line is broken") and "Exact stops" (about 2041 to 2046): A and B, C with landing 2, the cap with landing 3. `ui-building.md` "Platforms at a line's end": one sentence for B.
 - Wiki: none. No page says where a clicked stop goes (grepped).
-- Changelog, area track, fixes. Landing 1: "with exact stops, clicking a platform past the last stop makes it the new last stop, whichever arrow you click"; "a stop added to a line that isn't running goes where the track passes it, not to the nearest station in a straight line". Landing 2: "adding a stop to a line that isn't running is faster".
+- Changelog, area track, fixes. Landing 1: "with exact stops, clicking a platform past the last stop makes it the new last stop, whichever arrow you click"; "a stop added to a line that isn't running goes where the track passes it, not to the nearest station in a straight line". Landing 2: "when you add a stop past a line's last stop, trains no longer keep to the turnback platform at the old one". Landing 3: "adding a stop to a line that isn't running is faster".
 
 ## 7. Order
 
 DECISIONS.md has nothing against this. T-7618 and T-7726 stand: a click is never refused for having no route. R113 (off and straight back on) doesn't cover stopped lines [R]; with A, clicks 5 and 6 come back right by themselves.
 
-- **T-8460, then T-8497, then landing 1, then T-8371 L1.** T-8371 L1 turns the stop B stores into its sign (a list of one), and drops it by C once a stop is past it: `T-8371-plan.md` already says so.
-- **Landing 2** any time after landing 1; before or after T-8371 L1 makes no difference to either.
+- **T-8460, then T-8497, then landings 1 and 2, then T-8371 L1.** T-8371 L1 turns the stop B stores into its sign (a list of one), and drops it by C once a stop is past it: `T-8371-plan.md` already says so.
+- **Landing 3** any time after landing 2; before or after T-8371 L1 makes no difference to either.
 - **T-8495: any order.** App only; shares docs and changelog.
-- The slow clicks have their own diagnosis. Landing 2 takes the stopped line's searches, its second and smaller part.
+- The slow clicks have their own diagnosis. Landing 3 takes the stopped line's searches, its second and smaller part.
