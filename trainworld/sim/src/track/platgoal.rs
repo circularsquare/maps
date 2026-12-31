@@ -137,7 +137,24 @@ impl Network {
         (0..2).any(|side| self.against_places(s.node, side).contains(&place)).then(|| RunStop { side: 1 - s.side, ..*s })
     }
 
-    fn track_places(&self, n: u32, side: u8, tracks: impl IntoIterator<Item = super::compile::TrackId>) -> Vec<u8> {
+    /// The platform a stop picked on `place` of station `n` takes after a running-side switch (`switched_key`). Where
+    /// that track has none, the nearest to it whose track runs that way; where no platform's does, `place`.
+    pub(crate) fn switched_place(&self, n: u32, place: u8) -> u8 {
+        let Some((e, _)) = self.home_of(n).filter(|a| self.edge_ok(a.0)) else { return place };
+        let to = self.switched_key(e, place);
+        let places = self.station_places(n);
+        if to == place || places.contains(&to) {
+            return to;
+        }
+        let way = |key| self.piece_tracks(e).find(|&t| self.track(t).key == key).map_or(0, |t| self.track(t).way);
+        // (by `place`'s own track, which runs one way where its key switched; the partner may run both)
+        let old = (WAY_AB | WAY_BA) ^ way(place);
+        places.into_iter().filter(|&p| way(p) & old != 0)
+            .min_by_key(|&p| (self.place_slot(n, p) - self.place_slot(n, to)).abs())
+            .unwrap_or(place)
+    }
+
+    fn track_places(&self, n: u32, side: u8,tracks: impl IntoIterator<Item = super::compile::TrackId>) -> Vec<u8> {
         let mut out: Vec<u8> = vec![];
         if !self.node_ok(n) || !self.by_track(n) {
             return out;

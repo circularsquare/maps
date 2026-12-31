@@ -1748,6 +1748,200 @@ fn t6488_a_side_switch_keeps_each_waypoint_on_its_run() {
     let v1 = vias.iter().find(|v| v.run == 1).expect("run 1 waypoint kept on run 1");
     assert_eq!(v0.key, fwd_after, "run 0 waypoint rekeyed to run 0's new track");
     assert_eq!(v1.key, back_after, "run 1 waypoint rekeyed to run 1's new track");
+
+    t8528_picks_move_with_the_side();
+}
+
+/// T-8528: a running-side switch moves picked platforms with the waypoints.
+fn t8528_picks_move_with_the_side() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, ends, free, scenes};
+    use crate::track::net::{CycleInput, View};
+    use crate::track::runs::{RunStop, Runs};
+    let runs = |a: &TrackApi, l: u32| -> Runs { a.w.net.line_data(l).unwrap().circuit.runs().clone() };
+    let at = |r: &Runs, n: u32| -> Vec<(u8, Option<u8>)> { r.iter().map(|run| run.iter().find(|s| s.node == n).map(|s| (s.side, s.place)).expect("premise: stop on both runs")).collect() };
+    #[track_caller]
+    fn switch(a: &mut TrackApi, l: u32) {
+        let broken = a.w.flip_right_hand().2;
+        a.w.settle_owed();
+        assert!(broken.is_empty() && !a.line_broken(l), "line runs after the switch: {:?} {:?}", a.w.net.check_line(l), a.w.net.line_runs(l));
+        assert!(a.w.net.line_constructed(l), "trains run: {:?}", a.w.net.line_runs(l));
+    }
+
+    let built = |a: &mut TrackApi, l: u32| {
+        // (refused where the scene is built already)
+        a.construct_all();
+        a.settle_owed();
+        assert!(!a.line_broken(l) && a.w.net.line_constructed(l), "premise: runs");
+    };
+    let exact = |a: &mut TrackApi, l: u32| {
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        built(a, l);
+    };
+    let new_line = |a: &mut TrackApi, stops: &[u32]| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        l
+    };
+    let ends_of = |a: &TrackApi, l: u32| runs(a, l).map(|r| *r.last().unwrap());
+
+    // Double track, exact: Mid's two picks swap platforms, sides and order kept; a Terminal's lists stay.
+    let scenes::DoubleLine { mut a, line: l, mid, .. } = scenes::double_line();
+    exact(&mut a, l);
+    let was = runs(&a, l);
+    let was_ends = ends_of(&a, l);
+    assert!(was_ends.iter().all(|s| s.lit.count_ones() == 2), "premise: lists of two: {was_ends:?}");
+    let before = at(&was, mid);
+    assert_ne!(before[0].1, before[1].1, "premise: a platform each way");
+    switch(&mut a, l);
+    let now = at(&runs(&a, l), mid);
+    assert_eq!(now, vec![(before[0].0, before[1].1), (before[1].0, before[0].1)]);
+    assert_eq!(ends_of(&a, l), was_ends);
+    switch(&mut a, l);
+    assert_eq!(runs(&a, l), was, "switched back");
+
+    // A waypoint and the stop on its run end on the same track.
+    let scenes::DoubleLine { mut a, line: l, mid, main, .. } = scenes::double_line();
+    exact(&mut a, l);
+    let key = at(&runs(&a, l), mid)[0].1.unwrap();
+    let slot = a.w.net.edge_recs[main as usize].slot_of(key).expect("premise: Mid's track under main") as u32;
+    assert_eq!(a.add_line_via(l, main, slot, 0.25), 0, "{}", a.issues());
+    switch(&mut a, l);
+    let now = at(&runs(&a, l), mid)[0].1.unwrap();
+    assert_ne!(now, key);
+    assert_eq!(a.w.net.line_vias(l)[0].key, now);
+
+    // A last stop with one drawn crossover before it: trains turn at one platform only, so the end keeps it.
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    a.set_auto_crossovers(false);
+    draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
+    draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+    let l = new_line(&mut a, &stations);
+    exact(&mut a, l);
+    let was = ends_of(&a, l);
+    assert!(was.iter().all(RunStop::picked), "premise: {was:?}");
+    switch(&mut a, l);
+    assert_eq!(ends_of(&a, l).map(|s| (s.node, s.side, s.place, s.lit)), was.map(|s| (s.node, s.side, s.place, 0)));
+
+    // A Terminal at one end, one crossover at the other: only the second keeps its old platform.
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    a.set_auto_crossovers(false);
+    draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+    assert_eq!(a.set_station_upgrade(&stations[..1], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = new_line(&mut a, &stations);
+    exact(&mut a, l);
+    let mut d = a.w.net.line_data(l).unwrap();
+    let i = d.circuit.runs()[1].len() - 1;
+    d.circuit.change_stop(1, i, |s| s.pin_to(s.node, s.side, s.place));
+    a.w.net.set_line(l, Some(d)).unwrap();
+    built(&mut a, l);
+    let was = ends_of(&a, l);
+    assert!(was.iter().all(RunStop::picked), "premise: {was:?}");
+    switch(&mut a, l);
+    let now = ends_of(&a, l);
+    assert_eq!(now.map(|s| (s.node, s.side, s.lit)), was.map(|s| (s.node, s.side, 0)));
+    assert_eq!(now[0].place, was[0].place, "the crossover's end");
+    assert_ne!(now[1].place, was[1].place, "the Terminal's end");
+
+    // No platform serves a picked stop's direction any more: it stays as picked, and the line broken.
+    let scenes::Straight { mut a, .. } = scenes::straight(2, 4000.0, &[]);
+    let stations = [(800.0, "W", scenes::TEMPLATE_SIDE, 2, 0.0), (2000.0, "M", scenes::TEMPLATE_SINGLE, 0, -10.0), (3200.0, "E", scenes::TEMPLATE_SIDE, 2, 0.0)]
+        .map(|(x, name, template, count, py)| {
+            let e = scenes::piece_near(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), template, count, x, py), 0, "{}", a.issues());
+            scenes::station_named(&a, name)
+        });
+    let l = new_line(&mut a, &stations);
+    exact(&mut a, l);
+    let picks = |a: &TrackApi| runs(a, l).iter().flatten().filter(|s| s.node == stations[1]).map(|s| (s.side, s.place)).collect::<Vec<_>>();
+    let was = picks(&a);
+    assert_eq!(was.len(), 1, "premise: one platform, one way: {was:?}");
+    assert_eq!(a.w.flip_right_hand().2, vec![l]);
+    assert!(a.line_broken(l));
+    assert_eq!(picks(&a), was);
+
+    // A last stop turned round (T-8498).
+    let mut s = super::exact_tests::Corner::new(true);
+    s.click(3, true);
+    let l = s.line;
+    // (the click lays its crossovers in blueprint)
+    built(&mut s.a, l);
+    switch(&mut s.a, l);
+
+    // Four tracks: a local stays on its own pair.
+    let scenes::FourTrack { mut a, local: l, st_b, .. } = scenes::four_track();
+    exact(&mut a, l);
+    let partner = |a: &TrackApi, s: &RunStop| {
+        let e = a.w.net.home_of(s.node).unwrap().0;
+        let t = a.w.net.piece_tracks(e).find(|&t| Some(a.w.net.track(t).key) == s.place).unwrap();
+        Some(a.w.net.track(a.w.net.track(t).partner.expect("premise: a pair")).key)
+    };
+    let pairs: Vec<_> = runs(&a, l).iter().flatten().map(|s| (*s, partner(&a, s))).collect();
+    switch(&mut a, l);
+    for (s, (old, other)) in runs(&a, l).iter().flatten().zip(&pairs) {
+        assert!(s.place == *other || s.node != st_b && s.place == old.place, "{old:?} -> {s:?}");
+    }
+    // (an end kept its platform only because there is no route with every stop moved)
+    let mut moved = a.w.net.line_data(l).unwrap();
+    moved.circuit.each_stop(|s| {
+        let (_, other) = pairs.iter().find(|(old, _)| (old.node, old.side) == (s.node, s.side)).unwrap();
+        s.put(s.node, s.side, *other);
+    });
+    assert!(!CycleInput::on_track(&a.w.net, l, &mut moved, View::of_built(true)));
+
+    // Four tracks with side platforms only: the platform running its way, not a track without one.
+    let scenes::Straight { mut a, .. } = scenes::straight(4, 4000.0, &[]);
+    let stations = [(800.0, "W"), (2000.0, "M"), (3200.0, "E")].map(|(x, name)| {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        scenes::station_named(&a, name)
+    });
+    let l = new_line(&mut a, &stations);
+    exact(&mut a, l);
+    let was = runs(&a, l);
+    switch(&mut a, l);
+    for (s, old) in runs(&a, l).iter().flatten().zip(was.iter().flatten()) {
+        assert!(a.w.net.station_places(s.node).contains(&s.place.unwrap()), "{s:?}");
+        assert!(s.node != stations[1] || s.place != old.place, "{old:?} -> {s:?}");
+    }
+
+    // An ordinary line with one picked platform partway: it runs, the pick moved.
+    let scenes::DoubleLine { mut a, line: l, mid, .. } = scenes::double_line();
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.circuit.change_stop(0, 1, RunStop::hold);
+    a.w.net.set_line(l, Some(d)).unwrap();
+    let was = runs(&a, l)[0][1];
+    assert!(was.node == mid && was.picked(), "premise: {was:?}");
+    switch(&mut a, l);
+    let now = runs(&a, l)[0][1];
+    assert!(now.picked() && now.side == was.side && now.place != was.place, "{was:?} -> {now:?}");
+
+    // Picks on two-way track stay.
+    let scenes::SingleLoop { mut a, line: l, .. } = scenes::single_loop();
+    exact(&mut a, l);
+    let was = ends_of(&a, l);
+    assert!(was.iter().all(RunStop::picked), "premise: {was:?}");
+    switch(&mut a, l);
+    assert_eq!(ends_of(&a, l), was);
+
+    // `turn_pieces` moves the picks on the pieces it turns and nowhere else.
+    let mut a = api_rich();
+    let [(l, mid), (other, other_mid)] = [0.0, 2000.0].map(|y| {
+        assert_eq!(a.add_route(&ends(free(0.0, y), free(3000.0, y)), &[], 2, false), 0, "{}", a.issues());
+        let stations = [(300.0, "W"), (1500.0, "M"), (2700.0, "E")].map(|(x, name)| {
+            let e = scenes::piece_near(&a, x, y);
+            let name = format!("{name}{y}");
+            assert_eq!(a.add_station_as(3, e, x, y, 120, name.clone(), scenes::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+            scenes::station_named(&a, &name)
+        });
+        let l = new_line(&mut a, &stations);
+        exact(&mut a, l);
+        (l, stations[1])
+    });
+    let (was, was_other) = (at(&runs(&a, l), mid), at(&runs(&a, other), other_mid));
+    let turn: Vec<bool> = (0..a.w.net.edge_count()).map(|e| a.w.net.edge_ok(e as u32) && a.w.net.node_y[a.w.net.edge_a[e] as usize] < 1000.0).collect();
+    a.w.turn_pieces(&turn);
+    assert_eq!(at(&runs(&a, l), mid).iter().map(|x| x.1).collect::<Vec<_>>(), [was[1].1, was[0].1]);
+    assert_eq!(at(&runs(&a, other), other_mid), was_other);
 }
 
 /// D1: every edit of a line lays a crossover that saves the round trip more than 20 s, in the middle of the line too:

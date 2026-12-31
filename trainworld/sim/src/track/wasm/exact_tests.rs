@@ -1749,9 +1749,9 @@ fn a_station_off_the_way_is_served_both_ways() {
 /// A double tram track from town with a bend on each side of C, ending 50 m past D, and line A, B, C on exact stops. D is
 /// nearer to B in a straight line than along the track, and no crossover fits past its platform. Not `joined`: D is on a
 /// track of its own, straight on from C.
-struct Corner {
-    a: TrackApi,
-    line: u32,
+pub(super) struct Corner {
+    pub(super) a: TrackApi,
+    pub(super) line: u32,
     stations: Vec<u32>,
 }
 
@@ -1773,7 +1773,7 @@ pub(crate) fn click_as_hovered(a: &mut TrackApi, l: u32, s: u32, side: u8, place
 }
 
 impl Corner {
-    fn new(joined: bool) -> Corner {
+    pub(super) fn new(joined: bool) -> Corner {
         use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near, scenes};
         let mut a = api_rich();
         a.set_route_kind(TrackKind::Tram as u8);
@@ -1817,7 +1817,7 @@ impl Corner {
 
     /// Clicks the platform of `arrow`; its hover shows the line as the click then leaves it.
     #[track_caller]
-    fn click(&mut self, k: usize, town: bool) {
+    pub(super) fn click(&mut self, k: usize, town: bool) {
         let (side, place) = self.arrow(k, town);
         self.click_at(k, side, place);
     }

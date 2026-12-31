@@ -14,6 +14,26 @@ fn resplit_on_track(net: &Network, l: u32, d: &super::net::LineData, base: Optio
     .map(|(_, _, routed)| routed)
 }
 
+/// Line `l` as `d` routed with as few of its ends as can be back on the platform picked there before a running-side
+/// switch (`had`, per run's last stop), each still from its side: a single crossover before a station turns trains at
+/// one platform only.
+fn keep_an_end(net: &Network, l: u32, d: &super::net::LineData, had: [Option<u8>; 2], view: super::net::View) -> Option<super::net::LineData> {
+    if net.line_loop(l) == super::net::LoopKind::Circle {
+        return None;
+    }
+    // (run 1 ends at the line's first stop)
+    [&[1][..], &[0], &[1, 0]].into_iter().find_map(|kept| {
+        let mut routed = d.clone();
+        for &r in kept {
+            let i = routed.circuit.runs()[r].len().checked_sub(1)?;
+            let end = routed.circuit.runs()[r][i];
+            let had = had[r].filter(|&p| end.picked() && end.place != Some(p))?;
+            routed.circuit.change_stop(r, i, |s| s.put(s.node, s.side, Some(had)));
+        }
+        super::net::CycleInput::on_track(net, l, &mut routed, view).then_some(routed)
+    })
+}
+
 impl LineNote {
     pub(crate) fn of(net: &Network, l: u32) -> LineNote {
         if !net.line_ok(l) {
@@ -1122,7 +1142,8 @@ impl TrackWorld {
     /// `Network::flip_reversals` names turned round, every line the flip leaves broken moved through
     /// its same stops where it can be, every line that ran kept on built track where a built way serves
     /// its stops, and everything derived again. Not undoable: the history is dropped, as what it holds was
-    /// drawn for the other side. The pieces turned round, the lines moved, and the lines left broken.
+    /// drawn for the other side. The pieces turned round, the lines moved, and the lines left broken or with no built
+    /// route.
     pub fn flip_right_hand(&mut self) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         let was_broken = self.net.line_broken.clone();
         // Read before the returns are cleared: a line with no return doesn't count as constructed.
@@ -1141,6 +1162,13 @@ impl TrackWorld {
             }
         }
         self.net.right_hand = !self.net.right_hand;
+        // Per line, the platform picked at each run's last stop.
+        let had: Vec<[Option<u8>; 2]> = (0..self.net.line_count() as u32)
+            .map(|l| {
+                let runs = self.net.line_runs(l);
+                [0, 1].map(|r| runs[r].last().filter(|s| s.picked()).and_then(|s| s.place))
+            })
+            .collect();
         self.reload_turned(|_| true);
         self.undo.clear();
         self.redo.clear();
@@ -1156,10 +1184,12 @@ impl TrackWorld {
                 let view = super::net::View::of_built(ran[li]);
                 // The reloads settled a line with no return as planned, so its split may be one for blueprint track.
                 let resplit = if ran[li] { resplit_on_track(net, l, &d, None, view, &cx) } else { None };
-                let routed = resplit.or_else(|| {
-                    let mut routed = d.clone();
-                    super::net::CycleInput::on_track(net, l, &mut routed, view).then_some(routed)
-                });
+                let routed = resplit
+                    .or_else(|| {
+                        let mut routed = d.clone();
+                        super::net::CycleInput::on_track(net, l, &mut routed, view).then_some(routed)
+                    })
+                    .or_else(|| keep_an_end(net, l, &d, had[li], view));
                 if let Some(routed) = routed {
                     if newly_broken || routed != d {
                         ops.push(Op::Line { id: l, data: Some(routed) });
@@ -1168,9 +1198,8 @@ impl TrackWorld {
                     continue;
                 }
             }
-            if newly_broken {
-                broken.push(l);
-            }
+            // (newly broken, or it ran and now has no built route: either way the player is told)
+            broken.push(l);
         }
         if !ops.is_empty() {
             if self.apply_and_derive(Op::Batch(ops)).is_ok() {
@@ -1200,7 +1229,8 @@ impl TrackWorld {
         // junction capacity moves with the side: rates are settled again, not kept from the save
         self.net.rates_from_save = false;
         self.reload();
-        // T-4033: a double's tracks swap ways with the side, so each entry and waypoint takes the track that runs its way now
+        // T-4033: a double's tracks swap ways with the side, so each entry, waypoint and picked platform takes the track
+        // that runs its way now
         let mut rekeyed = false;
         for l in 0..self.net.line_count() as u32 {
             let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
@@ -1208,7 +1238,13 @@ impl TrackWorld {
             let was = d.circuit.clone();
             d.circuit.each_spot(|v| {
                 if turned(v.piece) {
-                    v.key = self.net.rekeyed_via(v);
+                    v.key = self.net.switched_key(v.piece, v.key);
+                }
+            });
+            d.circuit.each_stop(|s| {
+                let its_piece_turned = || self.net.home_of(s.node).is_some_and(|home| turned(home.0));
+                if let Some(place) = s.place.filter(|_| s.picked() && its_piece_turned()) {
+                    s.put(s.node, s.side, Some(self.net.switched_place(s.node, place)));
                 }
             });
             if path != d.path || d.circuit != was {

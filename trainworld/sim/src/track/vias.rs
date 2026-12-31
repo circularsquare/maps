@@ -234,21 +234,22 @@ impl Network {
         if d.exact { Some(via.1 as u32) } else { self.via_row(d, via) }
     }
 
-    /// Key of `v` after a running-side switch: on one-way track, the key `rekeyed` gives an entry on `v`'s track run
-    /// the way it ran before the switch (the opposite of its way now). Two-way and unpaired tracks keep their key.
-    pub(crate) fn rekeyed_via(&self, v: &TrackSpot) -> u8 {
-        if !self.edge_ok(v.piece) {
-            return v.key;
+    /// The key that what sits on track `key` of piece `e` (a waypoint, a picked platform) takes after a running-side
+    /// switch: on one-way track, the key `rekeyed` gives an entry on that track run the way it ran before the switch
+    /// (the opposite of its way now). Two-way track keeps its key, as does one whose old way no track runs.
+    pub(crate) fn switched_key(&self, e: u32, key: u8) -> u8 {
+        if !self.edge_ok(e) {
+            return key;
         }
-        let Some(t) = self.piece_tracks(v.piece).find(|&t| self.track(t).key == v.key) else {
-            return v.key;
+        let Some(t) = self.piece_tracks(e).find(|&t| self.track(t).key == key) else {
+            return key;
         };
         let old_dir = match self.track(t).way {
             WAY_AB => 1,
             WAY_BA => 0,
-            _ => return v.key,
+            _ => return key,
         };
-        // Ignore stub legs (`widened = true`): a waypoint sits on the track's own running direction, not a terminal stub.
-        self.rekeyed_on(self.track_entry(t, old_dir), true).map_or(v.key, path_key)
+        // Ignore stub legs (`widened = true`): it goes by the track's own running direction, not a terminal stub.
+        self.rekeyed_on(self.track_entry(t, old_dir), true).map_or(key, path_key)
     }
 }
