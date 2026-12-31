@@ -358,9 +358,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8533 [P1] {L:real-networks} {waits:T-8405 on master} A real line runs on the side its tracks show
   - Context: notes/T-8533-plan.md, 12-31: after T-8405 each kind has one side, but Roma Viterbo, Stockholm 21 and six more run on the other. Trams, light rail and trains follow their own tracks where these show it clearly, metros never. Chicago and Madrid get a stated side by kind. After T-8518, before the 63 are rebuilt.
   - Goal: Every line in the 63 runs on its real side, and a new city's odd lines show in its report
-- T-8547 [P2] {L:real-networks} Rome's tram 19 no longer goes round a block (taking, 2026-12-31, agent t8547)
-  - Context: Found in T-8405's trial (notes/T-8405-trial.md): a rebuilt Rome has a 1,243 m hop for stops 587 m apart, the shipped one 632 m. Already so on master, commit unknown; the corridor model has the loop too, so the build's detour check misses it. Diagnosis running, before the 63 are rebuilt.
-  - Goal: No rebuilt real network has a hop that loops where the shipped one doesn't
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -373,10 +370,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
+- T-8548 [P2] {L:track-rework} An ordinary line's last stop follows the circle you press
+  - Context: Neon's findings 1 and 2 on T-8498 (notes/T-8498.md, with the presses), on master too, from the code: with Exact off, pressing the last stop's other drawn circle can stop the line, and at four tracks a last stop turned round has no lit circle. One rule for Exact on and off; two old tests press an undrawn circle.
+  - Goal: On any line the last stop's circle is lit, and pressing its other circle moves the stop there without stopping the line
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
+- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are (taking, 2026-12-31, agent t8444)
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
 
