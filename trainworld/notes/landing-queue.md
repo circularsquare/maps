@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 01:00)
+# Trees waiting to land (landing agent, 12-31 02:00)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,9 +16,9 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in: T-8513 (b1810259e, Anita picks between its two gradients in the morning), T-8525 (b7bc1daac), T-8523 (d2a014d16), T-8521 (1f956c40f), T-8520 (a7751f3fa), T-8514 (e2104099e), T-8510 (97225f31f), T-8509 (c996f25a6), T-8519 (31cf884b3); before them T-8497 (705521194), T-8460 (1c8506adb), T-8484 landing 1 (3485290ce, left open), T-8489 (9bc892ccc), T-8507 (5518c663d), T-8502 (47197009d); before them T-8406 (435ab503f), T-8476 (1cc01d375), T-8499 (f5e234ff5), T-8473 landing 1 (ff69ed6dd, left open); the full Rust tests passed on master after them; T-8505 (ef7ce30f9), T-8474 (68252e8f2), T-8395 (a2a075a21), T-8410 (cec6e449a), T-8504 (29687bdf2), T-4248 landing 2 (46d2a941f, level 136, left open), T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65). **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
+Last in: T-8522 (app, 02:00), T-8490 (6ec75e9c0), T-8503's sim part (2e3169e7d, left open), T-8506 (c01b1d0fc), T-8493 (607552a09): full Rust 1,835 passed, held saves 0 failures, trains per hour equal, edit-work loop-waypoint +3 to 9%; before them T-8513 (b1810259e, Anita picks between its two gradients in the morning), T-8525 (b7bc1daac), T-8523 (d2a014d16), T-8521 (1f956c40f), T-8520 (a7751f3fa), T-8514 (e2104099e), T-8510 (97225f31f), T-8509 (c996f25a6), T-8519 (31cf884b3); before them T-8497 (705521194), T-8460 (1c8506adb), T-8484 landing 1 (3485290ce, left open), T-8489 (9bc892ccc), T-8507 (5518c663d), T-8502 (47197009d); before them T-8406 (435ab503f), T-8476 (1cc01d375), T-8499 (f5e234ff5), T-8473 landing 1 (ff69ed6dd, left open); the full Rust tests passed on master after them; T-8505 (ef7ce30f9), T-8474 (68252e8f2), T-8395 (a2a075a21), T-8410 (cec6e449a), T-8504 (29687bdf2), T-4248 landing 2 (46d2a941f, level 136, left open), T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65). **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
 World data's run for Europe goes on since about 22:20: sim/ and app/ land freely, but nothing touches `pipeline/` until the orchestrator passes on its word.
-**Save levels:** t8203b (137) may land before the 63 networks are rebuilt; nothing with a level lands while that rebuild runs (the orchestrator says when). The rebuild waits for T-8503 and T-8405's sim part.
+**Save levels:** t8203b (137) may land before the 63 networks are rebuilt; nothing with a level lands while that rebuild runs (the orchestrator says when). The rebuild waits for the rest of T-8503 and for T-8405.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
 - A `--left` text has at most 60 words. `--task` is refused while the task's newest report says "left", also when that is done since: use `--left T-n "Nothing left, close it."` and close it by hand.
@@ -33,12 +33,11 @@ World data's run for Europe goes on since about 22:20: sim/ and app/ land freely
 
 ## Next, in this order
 
-1. **Sim round: t8490, t8503s, t8506, t8493** (four, the most `finish` takes). Joint tree **stack126** holds the first three on master f0e9f48e5 or just before, without changelog; t8493's change fits on top. Its WASM is still the old one. When t8493's Fate is done: add its diff, rebase, build the WASM, then full Rust, held saves and edit-work typical and big, then `finish`.
-   - t8490 (r-d76a36ee), t8506 (monorail running cost 4 to 2, no changelog item): rebased and read, nothing against them.
-   - t8503s is T-8503's sim part alone (cleared by the orchestrator), read; `--left T-8503`, no changelog item. T-8530 and T-8492 build on it.
-   - t8487 (r-8afc48d1) has a second Opus review to come and doesn't hold the round. Its landing rewords c301 on master to "trains can turn around at a station or just past a crossover even when another station serves the other two tracks".
-2. **After Europe, on the orchestrator's word: t8503, t8405, t8508.** t8503 and t8405 both change realauto.py. Left in t8503 once t8503s is in: pipeline/realauto.py, test_realauto_places.py, one sentence in docs/architecture.md, its note (its rebase drops the sim part). World data must know when it is in. t8405 (r-68a8d24a, Fate done, 1,458 Rust tests pass) waits for a trial of rebuilt cities.
-3. **t8511** starts from T-8513's landing (icons.tsx).
+1. **Round running: t8511 (landing 1, `--left T-8511`, demand WASM too) with t8487** (T-8487, r-8afc48d1, final Opus PASS), in joint tree **stack126** on master with t8522 in, without changelog. Full Rust, both WASMs, held saves, app tests, trains per hour, edit-work typical and big; then `finish t8487 --and t8511`.
+   - T-8511: tell the orchestrator the moment it is in (its landing 2 starts there).
+   - T-8487: reword c301 on master to "trains can turn around at a station or just past a crossover even when another station serves the other two tracks".
+   - Round after: t8399 and t8498 landing 1, when their Fate is done.
+2. **After Europe, on the orchestrator's word: t8503, t8405, t8508.** t8503 and t8405 both change realauto.py. Left in t8503: pipeline/realauto.py, test_realauto_places.py, one sentence in docs/architecture.md, its note (its rebase drops the sim part). World data must know when it is in. t8405 (r-68a8d24a, Fate done, 1,458 Rust tests pass) waits for a trial of rebuilt cities.
 
 **App trees**
 - A city name on a teal region (Nagoya) is hard to read on the region map: for whoever touches it next.
@@ -50,7 +49,7 @@ World data's run for Europe goes on since about 22:20: sim/ and app/ land freely
   After t8418 the two meet in `route_faults`: keep from T-8438 `against`, the gap search over every hop and the one `one_way` answer after the loop; from T-8418 the budget wrapper, `missing_return`, `reach` before "can't turn back", `late` and reason 7; and
   `self.turnbacks_enabled()` becomes `self.w.net.turnbacks_enabled()`. Never T-8418's loop whole. Later here: the ten save tests, held saves, edit-work typical and big, a game run.
 
-Still being built, leave alone: t8399, t8472, t8477, t8478, t8487, t8493, t8498, t8506, t8508, t8511, t8522.
+Still being built, leave alone: t8399, t8472, t8477, t8478, t8498, t8508.
 
 - **claude/t-8414**: don't land it. The new plan of T-8438 replaces it.
 - Tree **t4248** can go: T-4248 landing 2 is on master.
