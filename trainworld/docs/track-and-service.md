@@ -2364,8 +2364,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   headway line's headway divided by it and rounded down to a whole minute, its count from the
   weekday round trip (and under 100% never more than its weekday count), and it keeps that headway
   as the weekdays keep theirs, its trains standing at the ends for the rest; a weekday edit moves the
-  weekends with it. Or **counts set by hand**, kept whatever the weekdays do, the percent kept
-  for the panel, run as a count line's (a headway line's too); picking a percent again drops them.
+  weekends with it. Or **manual weekend rows** independent of weekday settings. A headway set
+  manually takes the trains it needs as the round trip changes. Without a round trip a line
+  keeps its stored trains on both kinds of day. A line in an inactive city keeps its stored
+  manual weekend counts until active again. A count stays fixed. Switching
+  to counts keeps the current weekend trains and clears the manual weekend headways. The panel
+  keeps the percent, and picking a percent again drops the manual settings.
   One edit sets every line's percent (`set_weekend_share_all`). Every line runs at once on weekends
   too, so where any line's weekend counts or headways differ from its weekday ones the weekends are settled on their own after the weekdays'
   (`TrackWorld::settle_weekend`: weekend counts use the weekday round trip that trains run
@@ -2381,12 +2385,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   runs other trains on weekends. The fleet a line needs is its most trains on
   either kind of day (`cars_needed`); running cost is per kind of day (`line_run_rates`). Saved
   in a trailing `LWE1` block (save level 21). A load keeps the exact saved weekend rates unless a
-  line's weekend rate is past what its track carries on weekends by more than 0.01% (T-7499), or a
+  line's weekend rate is past what its track carries on weekends by more than 0.01% (T-7499),
+  a weekend headway runs more than 0.5% slower than set on full track or was set manually
+  and runs that far behind without a matching saved hold, or a
   count line needs more or fewer trains than its weekend fleet on the drawn round trip by more than the
   settle's swing bounds, or a version before T-7654 held the line to another's headway at a merge. A saved hold matching
   the line, slot and exact rate stays valid even
   outside those bounds, since rebuilding end waits can change the trip. A stale line and those
-  sharing its track settle their weekends again. A line on a daily timetable takes its weekend rates from
+  sharing its track settle their weekends again. Saves without end waits use the stored manual
+  weekend counts until the weekday waits are timed, then check the manual headways. A line on a daily timetable takes its weekend rates from
   the timetable at the load. Without the block every line
   runs weekends at 100%. New rail lines start at 0 / 0 / 0 and each level is
   set on its own, so a line given trains at high alone stops at 20:00 (T-2123; the tutorial's last

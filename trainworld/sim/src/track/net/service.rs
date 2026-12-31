@@ -239,8 +239,7 @@ impl<'a> LineSchedule<'a> {
     pub fn weekend_auto(self, l: usize) -> Option<[u32; 5]> {
         let a = self.auto_of(l)?;
         match self.line_weekend.get(l).copied().unwrap_or_default() {
-            // a headway stepped to by hand keeps the cap on the trains set to run it (T-3557); a level
-            // without one runs as a count line
+            // A level without a headway runs as a count line.
             Weekend { counts: Some(_), headways, .. } => {
                 let h = places(headways, self.line_x[l].weekend_headways);
                 (!self.same_places(l, h, [0; 5])).then_some(h)
@@ -800,7 +799,7 @@ impl Network {
         self.rest_solved && l < self.line_count() && (0..SLOTS).any(|lev| self.line_tph_on(l, WEEKEND, lev) != self.line_tph[l][lev])
     }
     /// T-3521, T-3542: line `l`'s whole trains at its five places on weekends (`LineData::weekend`):
-    /// its counts set by hand, or its weekday trains at its percent, a count line's rounded up and a
+    /// a manual headway takes the trains it needs, a manual count stays fixed. At a percent, a count line's rounded up and a
     /// headway line's those its weekend headway takes over each row's slots, `headway_trains(slots,
     /// headway)` (from the service; None rounds them up as a count line's), under 100% never more
     /// than the weekdays'. Its weekday trains at 100%; None while it has none.
@@ -808,7 +807,16 @@ impl Network {
         let t = self.trains_of(l)?;
         let mut c = t;
         match self.line_weekend.get(l).copied().unwrap_or_default() {
-            Weekend { counts: Some(m), .. } => c = places(m, self.line_x[l].weekend_counts),
+            Weekend { counts: Some(m), .. } => {
+                c = places(m, self.line_x[l].weekend_counts);
+                if let Some(h) = self.weekend_auto(l) {
+                    for (k, slots) in self.row_slots(l) {
+                        if c[k] > 0 && h[k] > 0 {
+                            c[k] = headway_trains(&slots, h[k]).unwrap_or(c[k]);
+                        }
+                    }
+                }
+            }
             Weekend { share: 100, .. } => {}
             Weekend { share: p, .. } => {
                 let auto = self.auto_of(l);

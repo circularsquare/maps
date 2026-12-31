@@ -26,7 +26,9 @@ use super::save;
 use super::streets::StreetGrid;
 use super::throat::Fit;
 use super::world::join::{line_beside, line_of, vertices_of, Beside};
-use super::world::{auto_trains, ChargeError, EditResult, KeptTrial, Local, Op, Sketch, TrackWorld};
+#[cfg(test)]
+use super::world::auto_trains;
+use super::world::{ChargeError, EditResult, KeptTrial, Local, Op, Sketch, TrackWorld};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::f64::consts::PI;
 use std::sync::Arc;

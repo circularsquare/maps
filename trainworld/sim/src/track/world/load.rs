@@ -437,16 +437,33 @@ impl TrackWorld {
         if !self.net.rest_solved || self.net.line_phase_rest.is_empty() {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
             self.place_weekend(&all, &[], &[]);
-        } else if !moved.is_empty() {
-            let beside = super::spacing::beside(&self.net, &self.svc, &moved);
-            self.place_weekend(&moved, &[], &beside);
+        } else {
+            self.place_moved_weekends(&moved);
         }
-        let old_load = std::mem::take(&mut self.net.end_k_old);
+        let old_load = self.net.end_k_old;
         if old_load {
             self.end_k_owed = (0..self.net.line_count() as u32).collect();
         }
         self.retime_with(old_load, None);
+        // Sharing the weekday pattern changes which passes are timed together. Keep the old
+        // weekend fleets through that search, including settles started by neighboring lines.
+        if std::mem::take(&mut self.net.end_k_old) {
+            self.store_manual_weekends(0..self.net.line_count() as u32);
+            let manual = self.weekend_repairs(true);
+            if !manual.is_empty() {
+                let moved = self.settle_weekend_for(&manual);
+                self.place_moved_weekends(&moved);
+                if !moved.is_empty() { self.retime(); }
+            }
+        }
         self.first = None;
+    }
+
+    fn place_moved_weekends(&mut self, moved: &[u32]) {
+        if !moved.is_empty() {
+            let beside = super::spacing::beside(&self.net, &self.svc, moved);
+            self.place_weekend(moved, &[], &beside);
+        }
     }
 
     /// Saves below `ENDS_LEVEL` have no stored ends. Preserve the rails they drew at each joint.
@@ -718,10 +735,7 @@ impl TrackWorld {
             };
             if !rest.is_empty() {
                 let w_moved = self.settle_weekend_for(&rest);
-                if !w_moved.is_empty() {
-                    let beside = super::spacing::beside(&self.net, &self.svc, &w_moved);
-                    self.place_weekend(&w_moved, &[], &beside);
-                }
+                self.place_moved_weekends(&w_moved);
             }
         }
         self.settle_scope = outer;

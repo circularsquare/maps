@@ -46,7 +46,7 @@ pub(crate) use remap::{carry_lines, TrackRemap};
 use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, Fault};
 pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};
-pub(crate) use settle::{shown_headway, AUTO_SLACK};
+pub(crate) use settle::{fleet_estimate, shown_headway, AUTO_SLACK};
 use settle::FirstCome;
 #[cfg(test)]
 use settle::{SETTLED,hold_circles, repeat_period, Swing, CYCLE_MAX, SETTLE_ROUNDS, SWING_NEAR, SWING_SHARE};

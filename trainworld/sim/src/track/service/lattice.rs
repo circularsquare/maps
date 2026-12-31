@@ -588,18 +588,21 @@ impl Service {
         if daily.has_weekend() { wk.max(self.daily_fleet_for(net, l, daily, WEEKEND)) } else { wk }
     }
 
-    /// T-4227: line `l`'s weekend fleet: its weekend trains at each place (`Network::weekend_places_by`;
-    /// a headway line at a percent the trains its weekend headway takes over the round trip, not cut
-    /// to what the track lets run, which cuts the slot's rate instead), its weekend headways, and its
-    /// settled weekend rates.
-    pub fn rest_fleet(&self, net: &Network, l: usize) -> Option<DayFleet> {
+    /// A row needs enough trains for its longest slot, in both directions on a paired loop.
+    pub(crate) fn weekend_trains(&self, net: &Network, l: usize) -> Option<[u32; 5]> {
         let ls = self.lines.get(l);
-        let trains = net.weekend_places_by(l, |slots, h| {
+        net.weekend_places_by(l, |slots, h| {
             let ls = ls?;
+            // A neighbor can bring this line into a settle before its saved end waits are timed.
+            // An inactive line reserves its last fleet until the city is active again.
+            if (net.end_k_old || ls.inactive()) && net.line_weekend[l].counts.is_some() { return None; }
             let each = if ls.paired() { 2 } else { 1 };
-            use crate::track::world::{fleet_for, AUTO_SLACK};
-            Some(slots.iter().map(|&s| fleet_for(ls.round_trip[s], each, h, AUTO_SLACK)).max().unwrap_or(0))
-        })?;
+            use crate::track::world::{fleet_estimate, AUTO_SLACK};
+            slots.iter().filter_map(|&s| fleet_estimate(ls.round_trip[s], each, h, AUTO_SLACK)).max()
+        })
+    }
+    pub fn rest_fleet(&self, net: &Network, l: usize) -> Option<DayFleet> {
+        let trains = self.weekend_trains(net, l)?;
         Some(DayFleet { trains, auto: net.weekend_auto(l), tph: std::array::from_fn(|s| net.line_tph_on(l, WEEKEND, s)) })
     }
 

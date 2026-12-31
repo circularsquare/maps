@@ -227,10 +227,16 @@ const MAX_VEHICLES: u32 = include!("../../../../app/src/game/maxVehicles.json");
 /// off the other). A headway under what `MAX_VEHICLES` give, as one kept while the line grew, runs
 /// as that one (`headwayFloor` in the app's game/world.ts).
 pub fn fleet_for(round_trip_s: f64, each: u32, headway_s: u32, slack: f64) -> u32 {
-    if headway_s == 0 || !(round_trip_s > 0.0) { return 0; }
+    fleet_estimate(round_trip_s, each, headway_s, slack).unwrap_or(0)
+}
+
+/// A stopped line has no trip to size its fleet on. Only a zero headway asks for no trains.
+pub(crate) fn fleet_estimate(round_trip_s: f64, each: u32, headway_s: u32, slack: f64) -> Option<u32> {
+    if headway_s == 0 { return Some(0); }
+    if !(round_trip_s > 0.0) { return None; }
     let h = headway_s.max((round_trip_s / MAX_VEHICLES as f64).ceil() as u32);
     let t = round_trip_s / each as f64;
-    each * (t / (h as f64 * slack) - 1e-6).ceil().max(0.0) as u32
+    Some(each * (t / (h as f64 * slack) - 1e-6).ceil().max(0.0) as u32)
 }
 
 /// The fewest whole trains that keep a headway of `headway_s` over a round trip of `trip_s`
@@ -561,10 +567,10 @@ impl TrackWorld {
             let mut counts = old;
             for (k, slots) in self.net.row_slots(l).into_iter().filter(|(k, _)| !keep[*k]) {
                 // T-3542: a row over several slots takes the most any of them needs
-                let want = slots.iter().map(|&lev| {
+                let want = slots.iter().filter_map(|&lev| {
                     let slack = if timed[l][lev] { 1.0 } else { AUTO_SLACK };
-                    fleet_for(trip[lev], each, auto[k], slack)
-                }).max().unwrap_or(0);
+                    fleet_estimate(trip[lev], each, auto[k], slack)
+                }).max().unwrap_or(old[k]);
                 let takes = if want < old[k] { !reserved } else { !last };
                 if takes { counts[k] = want; }
             }
@@ -637,7 +643,7 @@ impl TrackWorld {
                         let (run, k) = ls.trip_parts(&self.net, l, s, trip[s]);
                         run + k * h as f64
                     };
-                    set = slots.iter().map(|&s| fleet_for(trip_at(s), each, h, AUTO_SLACK)).max().unwrap_or(0);
+                    set = slots.iter().filter_map(|&s| fleet_estimate(trip_at(s), each, h, AUTO_SLACK)).max().unwrap_or(n);
                 } else if short.len() == slots.len() && self.svc_week.is_none() {
                     // whole trains to spare at the headway set (weekends run the weekdays' or their percent's)
                     set = short.iter().map(|x| x.1).max().unwrap_or(n);
@@ -674,14 +680,7 @@ impl TrackWorld {
             (Some(a), Some(b)) => !self.net.same_places(l, a, b),
             (a, b) => a.is_some() != b.is_some(),
         };
-        let ls = self.svc.lines.get(l);
-        let c = self.net.weekend_places_by(l, |slots, h| {
-            // a loop's two directions each keep the headway with half its trains (T-798); a row
-            // over several slots takes the most any of them needs (T-3542)
-            let ls = ls?;
-            let each = if ls.paired() { 2 } else { 1 };
-            Some(slots.iter().map(|&lev| fleet_for(ls.round_trip[lev], each, h, AUTO_SLACK)).max().unwrap_or(0))
-        })?;
+        let c = self.svc.weekend_trains(&self.net, l)?;
         (!self.net.same_places(l, c, t) || own_headway).then_some(c)
     }
 
@@ -796,20 +795,26 @@ impl TrackWorld {
         self.put_back_weekdays(week);
     }
 
+    pub(crate) fn stale_weekend_lines(&self) -> Vec<u32> {
+        self.weekend_repairs(false)
+    }
+
     /// The lines whose saved weekends need settling: rates sized on a different round trip from the one drawn or past what
     /// the track carries (older saves), a headway or trains full track can't give them (`snap_once`), or a headway an older
     /// version held them to at a merge (`Network::held_rest_old`), which can be within the bounds here.
-    pub(crate) fn stale_weekend_lines(&self) -> Vec<u32> {
+    pub(super) fn weekend_repairs(&self, manual_only: bool) -> Vec<u32> {
         if !self.net.rest_solved { return vec![]; }
-        let most = self.weekend_limits(true);
+        let most = (!manual_only).then(|| self.weekend_limits(true));
         // A saved cycle can stop outside both swing bounds. End waits are rebuilt on load,
         // so the same held rate can have a different trip before the first edit.
         let kept: std::collections::HashSet<_> = self.net.settle_kept_rest.iter()
             .map(|&(id, lev, rate, _, _)| (id, lev, rate)).collect();
-        (0..self.net.line_count()).filter(|&l| self.settled_line(l)).filter_map(|l| {
-            if self.net.held_rest_old.contains(&(l as u32)) { return Some(l as u32); }
-            if self.net.slots().any(|lev| Self::over_full(self.net.line_tph_on(l, WEEKEND, lev) as f64 / most[l][lev].0)) { return Some(l as u32); }
-            let on_full = |lev: usize| self.net.line_tph_on(l, WEEKEND, lev) as f64 >= most[l][lev].0 * FULL_RHO;
+        (0..self.net.line_count()).filter(|&l| self.settled_line(l) && !self.svc.lines[l].inactive()).filter_map(|l| {
+            let manual = self.net.line_weekend[l].counts.is_some() && !self.net.end_k_old;
+            if let Some(most) = &most {
+                if self.net.held_rest_old.contains(&(l as u32)) { return Some(l as u32); }
+                if self.net.slots().any(|lev| Self::over_full(self.net.line_tph_on(l, WEEKEND, lev) as f64 / most[l][lev].0)) { return Some(l as u32); }
+            } else if !manual { return None; }
             let run_s = |lev: usize| Self::limit_s(self.net.line_tph_on(l, WEEKEND, lev) as f64);
             // each slot is checked by what it runs: a weekend headway, else its trains
             let auto = self.weekend_auto(l);
@@ -821,17 +826,19 @@ impl TrackWorld {
             self.net.slots().filter(|&lev| self.net.mixed(l, lev).is_none()).any(|lev| {
                 let place = self.net.place(l, lev);
                 let h = auto.map_or(0, |a| a[place]);
-                if h > 0 {
-                    return on_full(lev) && run_s(lev) > h as f64 * AUTO_SLACK;
-                }
-                let count = if paired { paired_count(counts[place]) } else { counts[place] } as f64;
                 let rate = self.net.line_tph_on(l, WEEKEND, lev);
+                let full = most.as_ref().is_some_and(|m| rate as f64 >= m[l][lev].0 * FULL_RHO);
+                let held = || kept.contains(&(l as u32, lev, rate.to_bits()));
+                if h > 0 {
+                    return run_s(lev) > h as f64 * AUTO_SLACK && (full || manual && !held());
+                }
+                if manual_only { return false; }
+                let count = if paired { paired_count(counts[place]) } else { counts[place] } as f64;
                 let (near, wide) = Swing::bounds(count, false);
                 let (fit, near) = (rate as f64 * trip[lev] / 3600.0, near.max(wide));
-                let full = on_full(lev);
                 // (on full track the last train may wait, so only a train past the whole ones that fit is too many)
                 full && count > whole_trains(fit, if paired { 2 } else { 1 }, run_s(lev), rate > 0.0) as f64
-                    || (fit - count > near || !full && count - fit > near) && !kept.contains(&(l as u32, lev, rate.to_bits()))
+                    || (fit - count > near || !full && count - fit > near) && !held()
             }).then_some(l as u32)
         }).collect()
     }
@@ -853,6 +860,23 @@ impl TrackWorld {
         self.settle_weekend_with(full, &[])
     }
 
+    fn store_weekend_counts(&mut self, l: usize, counts: [u32; 5]) {
+        let (m, x) = unplace(counts);
+        self.net.line_weekend[l].counts = Some(m);
+        self.net.line_x[l].weekend_counts = x;
+    }
+
+    // Matching rows may need no weekend settle at all. Keep their count for when the line stops.
+    pub(super) fn store_manual_weekends(&mut self, lines: impl Iterator<Item = u32>) {
+        for l in lines.map(|l| l as usize) {
+            if self.net.line_weekend[l].counts.is_some() && self.settled_line(l) && self.weekend_auto(l).is_some() {
+                if let Some(c) = self.svc.weekend_trains(&self.net, l) {
+                    self.store_weekend_counts(l, c);
+                }
+            }
+        }
+    }
+
     /// T-7462: only the lines in scope are read and set. Every line is where the weekend service is made (the first line
     /// with weekends of its own, the first settle after a load) and where the last such line goes.
     pub(super) fn settle_weekend_with(&mut self, full: bool, resolve: &[u32]) -> Vec<u32> {
@@ -862,6 +886,7 @@ impl TrackWorld {
         let scope = self.scope();
         // a line anywhere with weekends of its own keeps them settled apart
         let any = scope.lines.iter().any(|&l| self.sets_weekend(l)) || self.net.rest_solved && every.clone().any(|l| self.sets_weekend(l));
+        if !any || self.weekend_as_saved { self.store_manual_weekends(scope.lines.iter().copied()); }
         if !any && !self.net.rest_solved {
             self.svc_rest = None;
             return vec![];
@@ -931,16 +956,16 @@ impl TrackWorld {
             // weekend doesn't fit keeps what runs as if set by hand, with the headways where the settle moved them
             snapped.sort_unstable();
             snapped.dedup();
-            let own_hand = own.iter().map(|&(l, _)| l).filter(|&l| self.net.line_weekend[l].counts.is_some() && snapped.binary_search(&(l as u32)).is_err());
-            let hand: Vec<(usize, [u32; 5], Option<[u32; 5]>)> = own_hand.map(|l| (l, None))
-                .chain(snapped.iter().map(|&l| (l as usize, Some(self.net.auto_of(l as usize).unwrap_or([0; 5])))))
-                .filter_map(|(l, h)| self.net.trains_of(l).map(|t| (l, t, h))).collect();
+            let hand: Vec<_> = scope.lines.iter().filter_map(|&id| {
+                let l = id as usize;
+                let cut = snapped.binary_search(&id).is_ok();
+                if !cut && !(self.settled_line(l) && self.net.line_weekend[l].counts.is_some()) { return None; }
+                Some((l, self.net.trains_of(l)?, cut.then(|| self.net.auto_of(l).unwrap_or([0; 5]))))
+            }).collect();
             self.net.settle_kept_rest = std::mem::replace(&mut self.net.settle_kept, week_kept);
             self.put_back_weekdays(week);
             for (l, t, h) in hand {
-                let (m, x) = unplace(t);
-                self.net.line_weekend[l].counts = Some(m);
-                self.net.line_x[l].weekend_counts = x;
+                self.store_weekend_counts(l, t);
                 if let Some(h) = h {
                     let (m, x) = unplace(h);
                     self.net.line_weekend[l].headways = m;

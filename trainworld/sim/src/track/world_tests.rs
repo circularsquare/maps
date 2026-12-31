@@ -281,9 +281,34 @@ mod circle_tests {
         assert_eq!(w.net.touch.route_lines, [local]);
     }
 
+    fn old_manual_weekend(neighbor: bool) {
+        let (mut w, local, express) = weekend_express();
+        let l = express as usize;
+        for _ in 0..2 {
+            w.apply(Op::AutoTrains { id: express, auto: Some([900; 3]), trains: Some([12; 3]) }).unwrap();
+        }
+        let weekdays = w.net.line_tph.clone();
+        w.net.end_k_old = true;
+        w.net.line_weekend[l] = Weekend { counts: Some([1; 3]), headways: [if neighbor { 1200 } else { 900 }; 3], ..Weekend::default() };
+        w.net.line_tph_rest[l] = w.svc.lines[l].round_trip.map(|t| (3600.0 / t) as f32);
+        if neighbor {
+            w.net.held_rest_old.insert(local);
+            w.settle_weekend_for(&[local]);
+            assert_eq!(w.net.line_weekend[l].counts, Some([1; 3]), "a neighbor's repair precedes end waits");
+        } else {
+            w.net.line_weekend[local as usize] = Weekend::default();
+            w.weekend_as_saved = true;
+            w.settle_weekend(false);
+            assert!(w.net.rest_solved, "matching headways still have distinct saved weekend rates");
+        }
+        assert_eq!(w.net.line_tph, weekdays);
+    }
+
     #[test]
-    fn a_stale_saved_weekend_rate_is_settled_at_load() {
+    fn a_stale_saved_weekend_rate_is_settled_at_load_t8484() {
         use crate::track::save::{decode, encode};
+        old_manual_weekend(true);
+        old_manual_weekend(false);
         let reload = |w: &TrackWorld| TrackWorld::new(decode(&encode(&w.net)).unwrap());
         let (mut w, local, express) = weekend_express();
         w.apply(Op::AutoTrains { id: express, auto: None, trains: Some([16; 3]) }).unwrap();

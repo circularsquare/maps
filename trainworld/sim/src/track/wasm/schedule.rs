@@ -9,6 +9,11 @@ use crate::track::runs::RunStop;
 /// Numbers per row of `line_rows`; mirrored in `app/src/workers/infoRows.ts`.
 pub(super) const ROW_FIGS_STRIDE: usize = 7;
 
+fn headway_counts<const N: usize>(trip: [f64; N], h: [u32; N], old: Option<[u32; N]>) -> [u32; N] {
+    use crate::track::world::{fleet_estimate, AUTO_SLACK};
+    std::array::from_fn(|k| fleet_estimate(trip[k], 1, h[k], AUTO_SLACK).unwrap_or_else(|| old.map_or(0, |t| t[k])))
+}
+
 pub(super) fn weekend_share(share: u32) -> Weekend {
     Weekend { share: share.clamp(WEEKEND_SHARE_MIN, WEEKEND_SHARE_MAX) as u16, counts: None, headways: [0; 3] }
 }
@@ -50,30 +55,40 @@ impl TrackApi {
     /// Allocate whole trains to the entire line, across both directions.
     /// T-3333: a line run on both pairs takes the whole line's counts, half for each pair.
     pub fn set_train_counts(&mut self, id: u32, high: u32, medium: u32, low: u32) -> u32 {
-        match self.train_counts_op(id, [high, medium, low]) {
-            Ok(op) => self.run(op),
-            Err(issue) => self.refuse(issue),
-        }
+        let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let x = self.high_rows(id, |x| x.trains = [high; 2]);
+        self.run(self.train_counts_op(id, &d, Some([high, medium, low]), x))
     }
-    fn train_counts_op(&self, id: u32, counts: [u32; 3]) -> Result<Op, Issue> {
-        let d = self.w.net.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;
-        let trains = Some(counts);
-        let op = if d.auto.is_some() { Op::AutoTrains { id, auto: None, trains } } else { Op::TrainCounts { id, trains, tph: d.tph } };
-        Ok(self.high_rows(id, op, |x| x.trains = [counts[0]; 2]))
+    fn train_counts_op(&self, id: u32, d: &LineData, trains: Option<[u32; 3]>, mut x: Extra) -> Op {
+        let mut op = if d.auto.is_some() { Op::AutoTrains { id, auto: None, trains } } else { Op::TrainCounts { id, trains, tph: d.tph } };
+        if d.auto.is_some() && d.weekend.counts.is_some() {
+            let mut weekend = Weekend { counts: d.trains, headways: [0; 3], ..d.weekend };
+            x.weekend_counts = d.x.trains;
+            x.weekend_headways = [0; 2];
+            if let Some(c) = self.w.weekend_places(id as usize) {
+                let (m, extra) = unplace(c);
+                weekend.counts = Some(m);
+                x.weekend_counts = extra;
+            }
+            op = Op::Batch(vec![op, Op::Weekend { id, weekend }]);
+        }
+        self.with_extra(id, op, x)
     }
     /// T-3542: an edit of three rows (high, medium, low) on a line of four or five rows sets all
     /// its high periods' rows (`set`: midday's and afternoon's from high's) with it.
-    fn high_rows(&self, id: u32, op: Op, set: impl FnOnce(&mut Extra)) -> Op {
+    fn high_rows(&self, id: u32, set: impl FnOnce(&mut Extra)) -> Extra {
         let net = &self.w.net;
-        if !net.line_ok(id) || net.rows(id as usize) == ROWS_MIN { return op; }
         let mut x = net.line_x[id as usize];
-        set(&mut x);
-        self.with_extra(id, op, x)
+        if net.rows(id as usize) > ROWS_MIN { set(&mut x); }
+        x
     }
     /// T-6267: `main`, with line `id`'s midday and afternoon rows set to `x` in the same edit only where that changes
-    /// them, so an edit that leaves them alone (any edit of a line of three rows) is `main` alone.
+    /// them. A flat batch keeps the mode switch visible to `TrackWorld::ahead`.
     fn with_extra(&self, id: u32, main: Op, x: Extra) -> Op {
-        if self.w.net.line_x.get(id as usize) == Some(&x) { main } else { Op::Batch(vec![main, Op::Extra { id, x }]) }
+        if self.w.net.line_x.get(id as usize) == Some(&x) { return main; }
+        let mut ops = match main { Op::Batch(ops) => ops, op => vec![op] };
+        ops.push(Op::Extra { id, x });
+        Op::Batch(ops)
     }
 
     /// T-3521: a line's weekends: its percent, 1 where its counts are set by hand (else 0), then its
@@ -251,16 +266,17 @@ impl TrackApi {
         let trains = match (self.w.net.line_auto[id as usize], self.w.net.line_trains[id as usize]) {
             (None, Some(t)) => t,
             (None, None) => svc.map_or([0; ROWS], |s| slots_to_rows(s.trains)),
-            _ => std::array::from_fn(|lev| auto_trains(trip[lev], auto[lev])),
+            (_, old) => headway_counts(trip, auto, old),
         };
-        let op = self.high_rows(id, Op::AutoTrains { id, auto: Some(auto), trains: Some(trains) }, |x| (x.auto, x.trains) = ([auto[0]; 2], [trains[0]; 2]));
+        let x = self.high_rows(id, |x| (x.auto, x.trains) = ([auto[0]; 2], [trains[0]; 2]));
+        let op = self.with_extra(id, Op::AutoTrains { id, auto: Some(auto), trains: Some(trains) }, x);
         self.run(op)
     }
 
     /// T-625: back to counts set by hand, as they stand.
     pub fn clear_auto_headway(&mut self, id: u32) -> u32 {
         let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        self.run(Op::AutoTrains { id, auto: None, trains: d.trains })
+        self.run(self.train_counts_op(id, &d, d.trains, d.x))
     }
 
     /// T-3542: the rows (3, 4 or 5) a line following the game's sets its trains in.
@@ -316,9 +332,7 @@ impl TrackApi {
         let mut p = net.trains_of(l).unwrap_or([0; 5]);
         for (&k, &n) in rows.iter().zip(&trains) { p[k] = n; }
         let (m, x) = unplace(p);
-        let main = if d.auto.is_some() { Op::AutoTrains { id, auto: None, trains: Some(m) } } else { Op::TrainCounts { id, trains: Some(m), tph: d.tph } };
-        let op = self.with_extra(id, main, Extra { trains: x, ..d.x });
-        self.run(op)
+        self.run(self.train_counts_op(id, &d, Some(m), Extra { trains: x, ..d.x }))
     }
     /// T-3542: line `id`'s trains follow a headway in seconds per row (`line_row_trains`'s order and
     /// count; 0 no service), as `set_auto_headway` does for three rows.
@@ -341,9 +355,9 @@ impl TrackApi {
         let trains = match (net.auto_of(l), net.trains_of(l)) {
             (None, Some(t)) => t,
             (None, None) => self.w.svc.lines.get(l).map_or([0; 5], |s| net.places_most(l, s.trains)),
-            _ => {
+            (_, old) => {
                 let trip = self.w.svc.lines.get(l).map_or([0.0; 5], |s| net.places_most(l, s.round_trip));
-                std::array::from_fn(|k| auto_trains(trip[k], a[k]))
+                headway_counts(trip, a, old)
             }
         };
         let ((am, ax), (tm, tx)) = (unplace(a), unplace(trains));

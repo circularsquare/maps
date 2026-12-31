@@ -1127,7 +1127,8 @@ fn brt_lane_has_no_weekend_bus_cap() {
     assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let line = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, pts, 50, 50, 50, 0, "B".into()), 0, "{}", a.issues());
+        // Equal headways would share weekday service and leave no separate weekend rates to check.
+        assert_eq!(a.set_bus_line(l, pts, 60, 60, 60, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         l
     };
