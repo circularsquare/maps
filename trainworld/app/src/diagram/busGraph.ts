@@ -3,11 +3,49 @@
 // lay them out, so here they make a graph of their own and are laid out as rail lines are, drawn thin. Its nodes are
 // their stops (a station's stops one node per complex), each line its stops in order.
 
-import { kAtY, makeAnchor, simplifyLine, toLocal, type Anchor } from "../map/geo";
+import { kAtY, simplifyLine, toLocal, toMerc01, worldsEast, type Anchor } from "../map/geo";
+import { boxHolds, lonGap } from "../game/frame";
+import { graphAnchor } from "./regions";
 import { cutOf, type DiagramGraph, type DiagramLine } from "./graph";
 
 /** a bus or ferry stop within this many degrees of a rail region's stations' box goes with that region (thin.ts) */
-export const THIN_BOX_PAD = 0.05;
+const THIN_BOX_PAD = 0.05;
+type LngLat = { lng: number; lat: number };
+/** whether a bus or ferry stop goes with the region whose stations' box (west, south, east, north, degrees) this is */
+export const stopNear = (s: LngLat, b: readonly number[]): boolean =>
+  boxHolds([b[0] - THIN_BOX_PAD, b[1] - THIN_BOX_PAD, b[2] + THIN_BOX_PAD, b[3] + THIN_BOX_PAD], s.lng, s.lat);
+
+/** the index in a route (longitude, latitude pairs) of the point nearest a stop, from index `from` on */
+export function routeVertex(routeLL: readonly number[], s: LngLat, from: number): number {
+  let best = Infinity, bi = from;
+  for (let i = from; i + 1 < routeLL.length; i += 2) {
+    const d = lonGap(s.lng, routeLL[i]) ** 2 + (routeLL[i + 1] - s.lat) ** 2;
+    if (d < best) (best = d), (bi = i);
+  }
+  return bi;
+}
+
+/** A line's route and stops (mercator x, y pairs) beside a region with its middle at longitude `mid`. A ferry can be longer
+ * than half the world, so each point lies the short way from the one before, and the whole line where its stop `home`, the
+ * one in the region, is nearest the middle. */
+export function lineBeside(routeLL: readonly number[], stops: readonly LngLat[], home: number, mid: number): { route: Float64Array; stops: Float64Array } {
+  const route = new Float64Array(routeLL.length), at = new Float64Array(stops.length * 2);
+  let w = Infinity, e = -Infinity;
+  for (let i = 0; i + 1 < route.length; i += 2) {
+    const [x, y] = toMerc01(routeLL[i], routeLL[i + 1]);
+    route[i] = i ? x + worldsEast(route[i - 2], x) : x;
+    route[i + 1] = y;
+    (w = Math.min(w, route[i])), (e = Math.max(e, route[i]));
+  }
+  stops.forEach((s, i) => {
+    const [x, y] = toMerc01(s.lng, s.lat);
+    at[2 * i] = w <= e ? x + worldsEast((w + e) / 2, x) : x;
+    at[2 * i + 1] = y;
+  });
+  const east = worldsEast(toMerc01(mid, 0)[0], at[2 * home]);
+  if (east) for (const a of [route, at]) for (let i = 0; i < a.length; i += 2) a[i] += east;
+  return { route, stops: at };
+}
 
 /** a bus or ferry line as the clock worker has it (protocol.ts `ClockLine` with its `bus` row) */
 export interface BusLineIn {
@@ -24,13 +62,9 @@ const NO_COMPLEX = 0xffffffff;
 /** a hop's route kept to within this of the ground's, metres */
 const HOP_TOL_M = 15;
 
-/** whether any of a line's stops lies within a box (west, south, east, north, degrees) padded by THIN_BOX_PAD */
-export function stopsIn(l: BusLineIn, boxes: readonly number[][]): boolean {
-  for (const s of l.bus?.stops ?? []) for (const b of boxes) {
-    if (s.lng >= b[0] - THIN_BOX_PAD && s.lng <= b[2] + THIN_BOX_PAD && s.lat >= b[1] - THIN_BOX_PAD && s.lat <= b[3] + THIN_BOX_PAD) return true;
-  }
-  return false;
-}
+/** whether any of a line's stops goes with one of the regions whose boxes these are */
+export const stopsIn = (l: BusLineIn, boxes: readonly (readonly number[])[]): boolean =>
+  !!l.bus?.stops.some((s) => boxes.some((b) => stopNear(s, b)));
 
 /** The graph of bus and ferry lines `lines`, places from anchor `at`; `complexOf` each node's complex (stations). */
 export function busGraph(lines: readonly BusLineIn[], complexOf: Uint32Array, at: Anchor): DiagramGraph {
@@ -50,19 +84,14 @@ export function busGraph(lines: readonly BusLineIn[], complexOf: Uint32Array, at
   for (const l of [...lines].sort((a, b) => a.id - b.id)) {
     const b = l.bus;
     if (!b || b.stops.length < 2) continue;
-    // each stop's place along the route (the vertex nearest it, found from the last one's on)
+    // each stop's place along the route, found from the last one's on
     const chain: number[] = [], cuts: number[] = [];
     let from = 0;
     for (const s of b.stops) {
       const g = nodeOf(s);
-      let best = Infinity, bi = from;
-      for (let i = from; i + 1 < b.routeLL.length; i += 2) {
-        const d = (b.routeLL[i] - s.lng) ** 2 + (b.routeLL[i + 1] - s.lat) ** 2;
-        if (d < best) (best = d), (bi = i);
-      }
-      from = bi;
+      from = routeVertex(b.routeLL, s, from);
       if (chain.length && chain[chain.length - 1] === g) continue;
-      chain.push(g), cuts.push(bi);
+      chain.push(g), cuts.push(from);
     }
     if (chain.length >= 2) outs.push({ l, chain, cuts });
   }
@@ -127,7 +156,7 @@ export function mergeBuses(
   busPlaceStations?: readonly (readonly string[])[],
 ): DiagramGraph {
   if (!runs.length) return g;
-  const n0 = g.key.length, at = makeAnchor(g.origin[0], g.origin[1], 0), [mx, my] = g.mid, k = g.k;
+  const n0 = g.key.length, at = graphAnchor(g), [mx, my] = g.mid, k = g.k;
   /** station id -> existing rail node index */
   const stationNode = new Map<string, number>();
   for (let i = 0; i < n0; i++) {
@@ -173,14 +202,9 @@ export function mergeBuses(
     let from = 0;
     for (const s of b.stops) {
       const gi = nodeOf(s);
-      let best = Infinity, bi = from;
-      for (let i = from; i + 1 < b.routeLL.length; i += 2) {
-        const d = (b.routeLL[i] - s.lng) ** 2 + (b.routeLL[i + 1] - s.lat) ** 2;
-        if (d < best) (best = d), (bi = i);
-      }
-      from = bi;
+      from = routeVertex(b.routeLL, s, from);
       if (chain.length && chain[chain.length - 1] === gi) continue;
-      chain.push(gi), cuts.push(bi);
+      chain.push(gi), cuts.push(from);
     }
     if (chain.length >= 2) outs.push({ l, chain, cuts });
   }

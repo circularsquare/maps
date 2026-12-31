@@ -670,7 +670,10 @@ network is split into regions, each laid out on a sheet of its own, so a city ke
   500 km and the joined box stays within 1,200 km on a side (New York and Philadelphia, not New York and Chicago); and
   any two whose boxes overlap join, whatever the distance (a region inside another's box could not be placed apart
   from it where its geography puts it). A rail-connected network across a continent is one region, on one sheet with
-  the coarse grid as before (T-3453 is a finer grid near dense cities).
+  the coarse grid as before (T-3453 is a finer grid near dense cities). Every place in a region is held on the side of
+  the world nearest the region's middle, which is the middle of the narrowest stretch of longitude that holds the region,
+  so a region over 180 is drawn as it would be anywhere else (a thin line longer than half the world runs on from the stop
+  that put it in the region).
 - **Order**: the region with the station nearest the map's centre is laid out first and shown at once; then the
   others, nearest first, each drawn as it comes, until all are. A region the same as last time (its graph and names)
   is not laid out again after an edit elsewhere; while a region is being laid out again its old drawing stays up.

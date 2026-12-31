@@ -2,13 +2,14 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { packMeta } from "../map/profiles";
-import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
+import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, worldsEast, type Anchor } from "../map/geo";
 import { cutEdgeLinks, drawSetSince, localEdges, localNetwork, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
+import { lonMiddle } from "../game/frame";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { bandEdges, diagramGraph, drawsBus, placedOnPieces, type DiagramGraph } from "../diagram/graph";
-import { nodeLngLat, regionGroups } from "../diagram/regions";
+import { regionGroups } from "../diagram/regions";
 import { busGraph, stopsIn } from "../diagram/busGraph";
 import { cutLines } from "../diagram/cut";
 import { StrokeSender, strokesOfPieces, type BendRange, type StrokeKind, type StrokeMode } from "../map/strokePost";
@@ -30,7 +31,7 @@ export const postCfg = { diagramOn: false, diagramWhole: false, patchMode: "1" }
 export type DiagramIn = { lines: ClockLine[]; edges: ClockEdge[]; pts: ReadonlyMap<number, Float64Array> };
 
 /** T-2261: the graph's points are float32 local units, so they are made from the kept float64 world points, from an
- * origin of the network's own (its box's middle on a 1 degree grid), never the draw anchor: the same network gives the
+ * origin of the network's own (its box's middle on a 1 degree grid, over 180 the short way round), never the draw anchor: the same network gives the
  * same graph whatever the camera has done. Each edge's converted points are kept while its world ones and the origin
  * are, so the graph's arc lengths stay cached (per origin: a network of several regions has one each, T-3448). */
 let diagramPts = new Map<number, { m: Float64Array; d: Map<string, Float32Array> }>();
@@ -42,8 +43,10 @@ function diagramFrame(world: ReadonlyMap<number, Float64Array>, keep: Map<number
   for (const m of world.values()) {
     for (let k = 0; k < m.length; k += 3) (x0 = Math.min(x0, m[k])), (x1 = Math.max(x1, m[k])), (y0 = Math.min(y0, m[k + 1])), (y1 = Math.max(y1, m[k + 1]));
   }
-  const [lng, lat] = world.size ? toLngLat((x0 + x1) / 2, (y0 + y1) / 2, WORLD_ANCHOR).map(Math.round) : [a.lng, a.lat];
-  const at = makeAnchor(lng, lat, 0), from = `${lng},${lat}`;
+  // each piece is held whole by its first point, and none crosses 180
+  const x = x1 - x0 > EARTH_C / 2 ? (lonMiddle(Array.from(world.values(), (m) => (m[0] / EARTH_C) * 360)) / 360) * EARTH_C : (x0 + x1) / 2;
+  const [lng, lat] = world.size ? toLngLat(x, (y0 + y1) / 2, WORLD_ANCHOR).map(Math.round) : [a.lng, a.lat];
+  const at = makeAnchor(lng, lat, 0, true), from = `${lng},${lat}`;
   const out = new Map<number, Float32Array>();
   for (const [id, m] of world) {
     const had = diagramPts.get(id);
@@ -73,7 +76,7 @@ export function postDiagram() {
 }
 /** the graphs of the network `diagramIn`, stations by `cx` (T-3409: a cut network's has those outside made no station),
  * `on` the stations placed on pieces (graph.ts `placedOnPieces`) */
-function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, ClockEdge>, keep: typeof diagramPts, on: ReadonlyMap<number, readonly number[]>): DiagramGraph[] {
+export function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, ClockEdge>, keep: typeof diagramPts, on: ReadonlyMap<number, readonly number[]>): DiagramGraph[] {
   const { lines, edges } = diagramIn;
   const build = (ls: ClockLine[], pts0: ReadonlyMap<number, Float64Array>) => {
     const { pts, at } = diagramFrame(pts0, keep);
@@ -84,15 +87,11 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
   if (groups.length >= 1) {
     // each region (a lone one too, so track with no line far away never moves it): its lines, their track, and other track
     // within REGION_TRACK_M of its stations' box (as a network of that region alone has), so its origin is the one it has alone
-    const { lng, lat } = nodeLngLat(whole), pad = REGION_TRACK_M / EARTH_C / Math.cos((whole.origin[1] * Math.PI) / 180);
-    const regionOf = new Int32Array(whole.key.length), boxes = groups.map((nodes, r) => {
-      const b = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const i of nodes) {
-        regionOf[i] = r;
-        const [x, y] = toMerc01(lng[i], lat[i]);
-        (b[0] = Math.min(b[0], x - pad)), (b[1] = Math.min(b[1], y - pad)), (b[2] = Math.max(b[2], x + pad)), (b[3] = Math.max(b[3], y + pad));
-      }
-      return b;
+    const pad = REGION_TRACK_M / EARTH_C / Math.cos((whole.origin[1] * Math.PI) / 180);
+    const regionOf = new Int32Array(whole.key.length), boxes = groups.map(({ nodes, box: [w, s, e, n] }, r) => {
+      for (const i of nodes) regionOf[i] = r;
+      const [x0, y0] = toMerc01(w, n), [x1, y1] = toMerc01(e, s);
+      return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
     });
     const lineRegion = new Map<number | string, number>();
     for (const l of whole.lines) if (l.chain.length) lineRegion.set(runKey(l), regionOf[l.chain[0]]);
@@ -109,7 +108,7 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
     for (const [id, q] of diagramIn.pts) {
       if (q.length < 3) continue;
       const [x, y] = localToMerc(q[0], q[1], WORLD_ANCHOR);
-      boxes.forEach((b, r) => { if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && !pts[r].has(id)) pts[r].set(id, q); });
+      boxes.forEach((b, r) => { const e = x + worldsEast((b[0] + b[2]) / 2, x); if (e >= b[0] && e <= b[2] && y >= b[1] && y <= b[3] && !pts[r].has(id)) pts[r].set(id, q); });
     }
     graphs = groups.map((_, r) => build(ls[r], pts[r]));
   }
@@ -117,22 +116,21 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
   // the rest are drawn thin into the rail layout by the page (diagram/thin.ts) and change no graph
   const buses = lines.filter((l) => l.bus && drawsBus(l.ok, l.bus));
   if (buses.length) {
-    const { lng, lat } = nodeLngLat(whole), boxes = (whole.key.length ? groups : []).map((nodes) => {
-      const b = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const i of nodes) (b[0] = Math.min(b[0], lng[i])), (b[1] = Math.min(b[1], lat[i])), (b[2] = Math.max(b[2], lng[i])), (b[3] = Math.max(b[3], lat[i]));
-      return b;
-    });
-    const lone = buses.filter((l) => !stopsIn(l, boxes));
+    const boxes = groups.map((g) => g.box), lone = buses.filter((l) => !stopsIn(l, boxes));
     if (lone.length) {
       const frameOf = (ls: ClockLine[]) => {
         let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
         for (const l of ls) for (const p of l.bus!.stops) (w = Math.min(w, p.lng)), (e = Math.max(e, p.lng)), (s = Math.min(s, p.lat)), (n = Math.max(n, p.lat));
-        return makeAnchor(Math.round((w + e) / 2), Math.round((s + n) / 2), 0);
+        // only the routes say which way round the world the lines go
+        const lngs = ls.flatMap((l) => l.bus!.routeLL.filter((_, i) => i % 2 === 0));
+        let rw = Infinity, re = -Infinity;
+        for (const v of lngs) (rw = Math.min(rw, v)), (re = Math.max(re, v));
+        return makeAnchor(Math.round(re - rw > 180 ? lonMiddle(lngs) : (w + e) / 2), Math.round((s + n) / 2), 0, true);
       };
       const all = busGraph(lone, cx, frameOf(lone)), byId = new Map(lone.map((l) => [runKey(l), l]));
       const bg = regionGroups(all);
-      for (const nodes of bg.length > 1 ? bg : [null]) {
-        if (!nodes) { graphs.push(all); break; }
+      if (bg.length < 2) graphs.push(all);
+      else for (const { nodes } of bg) {
         const inIt = new Set(nodes), ls = all.lines.filter((l) => l.chain.length && inIt.has(l.chain[0])).map((l) => byId.get(runKey(l))!);
         graphs.push(busGraph(ls, cx, frameOf(ls)));
       }

@@ -5,7 +5,7 @@
 // thinned to centre lines and traced as arcs between the places where rivers meet or end. Each arc's crossings with the
 // hops' tracks say which hops cross it, where. Pure: no DOM, no fetch.
 
-import { EARTH_R } from "../game/frame";
+import { EARTH_R, lonNear } from "../game/frame";
 import type { DiagramGraph } from "./graph";
 import { simplifyLine } from "../map/geo";
 import { diagramWasm } from "./carryWasm";
@@ -16,6 +16,10 @@ import { hyp } from "./fmath";
 export interface WaterMask { cell: number; x0: number; y0: number; w: number; h: number; rows: Uint32Array; runs: Uint16Array; lon: number; lat: number }
 /** the graph's frame in mercator, as diagram.worker.ts' ZoneFrame: graph metres are ((mx - f[0]) f[2], -(my - f[1]) f[2]) */
 export type MercFrame = [number, number, number];
+
+/** the masks on the frame's side of the world, as everything here reads their longitudes against it */
+export const masksBeside = (masks: WaterMask[], f: MercFrame): WaterMask[] =>
+  masks.map((m) => ({ ...m, lon: lonNear(m.lon, 360 * f[0] - 180) }));
 
 /** the fine grid's cell, metres; water three cells across (RIVER_M) or more is a river's */
 const FINE_M = 40;

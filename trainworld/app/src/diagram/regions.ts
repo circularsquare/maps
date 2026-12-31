@@ -9,7 +9,8 @@ import type { DiagramGraph, DiagramLine } from "./graph";
 import type { Drawing } from "./draw";
 import type { NamePlan, LevelNames } from "./names";
 import type { CityNames } from "./cityNames";
-import { EARTH_C, makeAnchor, toLngLat, toMerc01 } from "../map/geo";
+import { EARTH_C, makeAnchor, toLngLat, toMerc01, type Anchor } from "../map/geo";
+import { boxesMeet, lonMiddle, lonNear } from "../game/frame";
 
 /** separate regions whose nearest stations are within this join (km) */
 export const REGION_JOIN_KM = 500;
@@ -21,9 +22,12 @@ export const REGION_GAP_PITCHES = 24;
 export const KM_PER_DEG = 111.195;
 const RAD = Math.PI / 180;
 
-/** each node's lng, lat */
+/** where a graph's places are measured from: each is held on the side of the world nearest the graph's middle */
+export const graphAnchor = (g: DiagramGraph): Anchor => makeAnchor(g.origin[0], g.origin[1], 0, true);
+
+/** each node's lng, lat, from -180 to 180 */
 export function nodeLngLat(g: DiagramGraph): { lng: Float64Array; lat: Float64Array } {
-  const a = makeAnchor(g.origin[0], g.origin[1], 0), n = g.key.length, lng = new Float64Array(n), lat = new Float64Array(n);
+  const a = graphAnchor(g), n = g.key.length, lng = new Float64Array(n), lat = new Float64Array(n);
   for (let i = 0; i < n; i++) [lng[i], lat[i]] = toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, a);
   return { lng, lat };
 }
@@ -34,15 +38,20 @@ const km = (lng1: number, lat1: number, lng2: number, lat2: number): number => {
   const c = Math.cos(((lat1 + lat2) / 2) * RAD);
   return KM_PER_DEG * Math.hypot(dl * c, lat1 - lat2);
 };
+/** west, south, east, north in degrees, held about its middle, so a side may run on past 180 */
 type Box = [number, number, number, number];
-const joined = (A: Box, B: Box): Box => [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])];
-const overlap = (A: Box, B: Box): boolean => A[0] <= B[2] && B[0] <= A[2] && A[1] <= B[3] && B[1] <= A[3];
+const joined = (A: Box, B: Box): Box => {
+  const east = 360 * Math.round((A[0] + A[2] - B[0] - B[2]) / 720);
+  return [Math.min(A[0], B[0] + east), Math.min(A[1], B[1]), Math.max(A[2], B[2] + east), Math.max(A[3], B[3])];
+};
 const sideKm = (b: Box): number =>
   KM_PER_DEG * Math.max(b[3] - b[1], (b[2] - b[0]) * Math.cos(((b[1] + b[3]) / 2) * RAD));
 
-/** The graph's regions: each its nodes, ascending (the clock worker builds each one's graph in a frame of its own, so
+/** a region's nodes, ascending, and their box */
+export interface Region { nodes: Int32Array; box: Box }
+/** The graph's regions (the clock worker builds each one's graph in a frame of its own, so
  * a city far from the rest has the graph it has alone). */
-export function regionGroups(g: DiagramGraph): Int32Array[] {
+export function regionGroups(g: DiagramGraph): Region[] {
   const n = g.key.length;
   if (!n) return [];
   const { lng, lat } = nodeLngLat(g);
@@ -60,19 +69,23 @@ export function regionGroups(g: DiagramGraph): Int32Array[] {
     if (a !== b) up[Math.max(a, b)] = Math.min(a, b);
   }
   // the components: their boxes and points a fifth of a degree apart (distances between them good to about 20 km)
-  const compOf = new Map<number, number>(), comps: { box: [number, number, number, number]; pts: number[] }[] = [], seen: Set<string>[] = [];
+  const compOf = new Map<number, number>(), comps: { box: Box; lngs: number[]; pts: number[] }[] = [], seen: Set<string>[] = [];
   for (let i = 0; i < n; i++) {
     const r = find(i);
     let c = compOf.get(r);
-    if (c === undefined) compOf.set(r, (c = comps.length)), comps.push({ box: [Infinity, Infinity, -Infinity, -Infinity], pts: [] }), seen.push(new Set());
+    if (c === undefined) compOf.set(r, (c = comps.length)), comps.push({ box: [Infinity, Infinity, -Infinity, -Infinity], lngs: [], pts: [] }), seen.push(new Set());
     const C = comps[c], b = C.box;
-    (b[0] = Math.min(b[0], lng[i])), (b[1] = Math.min(b[1], lat[i])), (b[2] = Math.max(b[2], lng[i])), (b[3] = Math.max(b[3], lat[i]));
+    (b[1] = Math.min(b[1], lat[i])), (b[3] = Math.max(b[3], lat[i])), C.lngs.push(lng[i]);
     const cell = Math.round(lng[i] * 5) + "," + Math.round(lat[i] * 5);
     if (!seen[c].has(cell)) seen[c].add(cell), C.pts.push(lng[i], lat[i]);
   }
+  for (const { box: b, lngs } of comps) {
+    const mid = lonMiddle(lngs);
+    for (const v of lngs) (b[0] = Math.min(b[0], lonNear(v, mid))), (b[2] = Math.max(b[2], lonNear(v, mid)));
+  }
   const K = comps.length;
   // nearby components join, nearest first, while the joined box stays within REGION_MAX_KM
-  const joinOf = Int32Array.from({ length: K }, (_, i) => i), boxes = comps.map((c) => [...c.box] as [number, number, number, number]);
+  const joinOf = Int32Array.from({ length: K }, (_, i) => i), boxes = comps.map((c) => c.box);
   const jfind = (i: number): number => {
     while (joinOf[i] !== i) (joinOf[i] = joinOf[joinOf[i]]), (i = joinOf[i]);
     return i;
@@ -85,7 +98,7 @@ export function regionGroups(g: DiagramGraph): Int32Array[] {
     const pairs: [number, number, number][] = [], latGap = REGION_JOIN_KM / KM_PER_DEG;
     for (let a = 0; a < K; a++) for (let b = a + 1; b < K; b++) {
       const A = comps[a], B = comps[b];
-      if (overlap(A.box, B.box)) {
+      if (boxesMeet(A.box, B.box)) {
         pairs.push([0, a, b]);
         continue;
       }
@@ -98,7 +111,7 @@ export function regionGroups(g: DiagramGraph): Int32Array[] {
     for (const [, a0, b0] of pairs) {
       const a = jfind(a0), b = jfind(b0);
       if (a === b) continue;
-      if (sideKm(joined(boxes[a], boxes[b])) > REGION_MAX_KM && !overlap(boxes[a], boxes[b])) continue;
+      if (sideKm(joined(boxes[a], boxes[b])) > REGION_MAX_KM && !boxesMeet(boxes[a], boxes[b])) continue;
       join(a, b);
     }
     // a joined box can come to overlap another region's
@@ -106,7 +119,7 @@ export function regionGroups(g: DiagramGraph): Int32Array[] {
       again = false;
       for (let a = 0; a < K; a++) for (let b = a + 1; b < K; b++) {
         const ra = jfind(a), rb = jfind(b);
-        if (ra !== rb && overlap(boxes[ra], boxes[rb])) join(ra, rb), (again = true);
+        if (ra !== rb && boxesMeet(boxes[ra], boxes[rb])) join(ra, rb), (again = true);
       }
     }
   }
@@ -117,7 +130,7 @@ export function regionGroups(g: DiagramGraph): Int32Array[] {
     if (!v) groups.set(r, (v = []));
     v.push(i);
   }
-  return [...groups.values()].map((v) => Int32Array.from(v));
+  return [...groups].map(([r, v]) => ({ nodes: Int32Array.from(v), box: boxes[r] }));
 }
 
 /** the regions' graphs, the one with the station nearest the camera (lng, lat) first, then by distance from it */
@@ -177,15 +190,16 @@ export function placeParts(parts: Part[], anchor: number): Placed[] {
     const { lng, lat } = nodeLngLat(p.graph);
     let mx = 0, my = 0, lx = 0, ly = 0;
     for (let i = 0; i < lng.length; i++) {
-      const [a, b] = toMerc01(lng[i], lat[i]);
+      const [a, b] = toMerc01(lonNear(lng[i], p.graph.origin[0]), lat[i]);
       (mx += a), (my += b), (lx += p.x[i]), (ly += p.y[i]);
     }
     const n = Math.max(1, lng.length), s = P / p.d.pitch;
     const b = [...p.d.box];
     if (p.d.water?.sea) cmdsBox(p.d.water.sea, b);
     (lx /= n), (ly /= n);
-    // the box about the middle, at the common pitch; y up, as the layout
-    return { mx: (mx / n) * EARTH_C, my: (-my / n) * EARTH_C, lx, ly, s, e: [(b[0] - lx) * s, (b[1] - ly) * s, (b[2] - lx) * s, (b[3] - ly) * s] };
+    mx /= n;
+    // the box about the middle, at the common pitch; y up, as the layout. Regions lie as on the world map, cut at 180
+    return { mx: (mx - Math.floor(mx)) * EARTH_C, my: (-my / n) * EARTH_C, lx, ly, s, e: [(b[0] - lx) * s, (b[1] - ly) * s, (b[2] - lx) * s, (b[3] - ly) * s] };
   });
   // layout units per mercator metre: the smallest that keeps every two boxes apart along x or y
   let G = 0;

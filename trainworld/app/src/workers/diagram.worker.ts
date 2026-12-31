@@ -16,12 +16,13 @@ import { drawing, type Drawing } from "../diagram/draw";
 import { placeNames, type NamePlan } from "../diagram/names";
 import type { DiagramBorders, ZoneShape } from "../diagram/borders";
 import { placeCityNames, type CityNames, type ZoneLabel } from "../diagram/cityNames";
-import { groundSea, realWater, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
+import { groundSea, masksBeside, realWater, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
 import type { DiagramWater } from "../diagram/water";
 import { rubberSheet, sheetWarp, type Sheet } from "../diagram/sheet";
 import { riverCellM, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type SheetLines } from "../diagram/sheetLines";
 import { loadDiagramWasm } from "../diagram/carryWasm";
 import { railMap, thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
+import { worldsEast } from "../map/geo";
 import { fetchRange, packHeader } from "./rangeFetch";
 
 /** per graph node: its name, and its width in CSS px on one line and on two (0 where not split) */
@@ -75,12 +76,12 @@ type Shown = { seq: number; graph: DiagramGraph; layout: DiagramLayout; d: Drawi
  * place lists arrive */
 const shown = new Map<number, Shown>();
 
-/** the zones the page has sent, in the graph's frame */
+/** the zones the page has sent, in the graph's frame, each ring whole on the frame's side of the world */
 function shapesOf(frame: ZoneFrame): ZoneShape[] {
   const [fx, fy, k] = frame, shapes: ZoneShape[] = [];
   for (const [id, rings] of outlines) shapes.push({ id, rings: rings.map((r) => {
-    const out = new Float64Array(r.length);
-    for (let i = 0; i < r.length; i += 2) (out[i] = (r[i] - fx) * k), (out[i + 1] = -(r[i + 1] - fy) * k);
+    const out = new Float64Array(r.length), east = worldsEast(fx, r[0]);
+    for (let i = 0; i < r.length; i += 2) (out[i] = (r[i] + east - fx) * k), (out[i + 1] = -(r[i + 1] - fy) * k);
     return out;
   }) });
   return shapes;
@@ -98,7 +99,7 @@ function borders(d: Drawing, frame: ZoneFrame, sheet: OnSheet): DiagramBorders |
  * graph's metres (on the sheet, its places), for blocks the zone's own name is taken from (T-2447) */
 const cities = (graph: DiagramGraph, layout: DiagramLayout, b: DiagramBorders, fontPx: number, frame: ZoneFrame, sheet: OnSheet): CityNames => {
   const [fx, fy, k] = frame;
-  const at = (x: number, y: number): [number, number] => sheet.toSheet((x - fx) * k, -(y - fy) * k);
+  const at = (x: number, y: number): [number, number] => sheet.toSheet((x + worldsEast(fx, x) - fx) * k, -(y - fy) * k);
   const zones = b.zones.map((id) => {
     const l = labels.get(id), t = towns.get(id);
     return l && t ? { ...l, towns: t.map((p) => { const [x, y] = at(p.x, p.y); return { name: p.name, width: p.width, x, y, big: p.big }; }) } : l;
@@ -154,7 +155,7 @@ async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: st
       (self as unknown as Worker).postMessage({ kind: "progress", seq: m.seq, share } satisfies FromDiagram);
     };
     progress(0);
-    const got = await masksFor(at.packs, at.zones);
+    const got = masksBeside(await masksFor(at.packs, at.zones), frame);
     const t1 = performance.now(), key = groundKey(m.graph, frame, got.length);
     const sea = kept(seaKnown, key, () => groundSea(m.graph, got, frame));
     const t2 = performance.now();

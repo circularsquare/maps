@@ -31,6 +31,16 @@ export function lonNear(lon: number, near: number): number {
   const d = lon - near;
   return d > 180 ? lon - 360 : d < -180 ? lon + 360 : lon;
 }
+/** The middle of the narrowest stretch of longitude that holds all of `lons`. */
+export function lonMiddle(lons: ArrayLike<number>): number {
+  let w = Infinity, e = -Infinity;
+  for (let i = 0; i < lons.length; i++) (w = Math.min(w, lons[i])), (e = Math.max(e, lons[i]));
+  if (!(e - w > 180)) return (w + e) / 2;
+  const v = Float64Array.from(lons).sort();
+  let gap = w + 360 - e, from = w;
+  for (let i = 1; i < v.length; i++) if (v[i] - v[i - 1] > gap) (gap = v[i] - v[i - 1]), (from = v[i]);
+  return lonHome(from + (360 - gap) / 2);
+}
 /** A box in degrees, west, south, east, north; its east side may run on past 180. */
 type LonLatBox = readonly [number, number, number, number] | readonly number[];
 /** The copy of `lon` a box may hold. */

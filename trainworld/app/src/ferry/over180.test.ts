@@ -1,8 +1,8 @@
-// docs/world.md "Clock worker, renderer and pick". The same water half a world away must give the same crossing.
+// docs/world.md "Clock worker, renderer and pick", docs/ui-diagram.md "Regions". The same water half a world away must give the same crossing.
 import "../game/bubbleTestEnv";
-import { lonGap, lonHome, makeFrame, metresBetween } from "../game/frame";
+import { lonGap, lonHome, lonMiddle, makeFrame, metresBetween } from "../game/frame";
 import { groundDist } from "../game/coords";
-import { EARTH_C, makeAnchor, setAnchor, toLocal, tornAt, WORLD_ANCHOR } from "../map/geo";
+import { EARTH_C, makeAnchor, setAnchor, toLocal, toMerc01, tornAt, WORLD_ANCHOR } from "../map/geo";
 import { assembleLine, KIND_PORT, KIND_WAYPOINT, probe, routeLeg, snapPort, type LinePoint, type TileLoad } from "./route";
 import type { WaterTile } from "./waterTiles";
 import { FerryWater } from "./ferryWater";
@@ -139,4 +139,85 @@ for (const side of [-1, 1]) {
     },
   };
   ok(pick(ov as never, 0, 0, true)?.kind === "train" && blocks.mark[0] === 1, "boat picked at either edge");
+}
+
+// the schematic
+type LL = [number, number];
+const { diagramGraphs } = await import("../workers/clockPost");
+const { lineBeside } = await import("../diagram/busGraph");
+const { maskPixel, masksBeside } = await import("../diagram/waterReal");
+type In = Parameters<typeof diagramGraphs>[0];
+const suez: LL[] = [[-74, 40], [-40, 40], [-6, 36], [33, 30], [43, 12], [75, 5], [103, 1], [139.6, 35]];
+const suezLL = suez.flat();
+
+close(lonGap(180, lonMiddle([179.93, -179.88, 179.99])), 0.025, 1e-9, "the middle of Fiji");
+close(lonMiddle(suez.map((p) => p[0])), 32.8, 1e-9, "New York to Yokohama by Suez");
+ok(lonMiddle([12.3, -4.7, 1.1]) === (12.3 + -4.7) / 2, "the plain middle");
+
+const boat = (id: number, pts: LL[], stops = pts) => ({
+  id, colour: "#123456", ok: true, path: [], stops: stops.map((_, i) => id * 10 + i),
+  bus: { ferry: true, routeLL: pts.flat(), stops: stops.map(([lng, lat], i) => ({ id: id * 10 + i, lng, lat, station: -1 })) },
+});
+/** rail lines, each of one piece between two stations; `complex` each station's */
+const draw = (boats: ReturnType<typeof boat>[], rails: [LL, LL][] = [], complex: number[] = []) => {
+  const edges = rails.map((_, i) => ({ id: i, a: 2 * i, b: 2 * i + 1, lengthM: 1000 }));
+  const pts = new Map(rails.map((r, i) => [i, Float64Array.from(r.flatMap(([lng, lat]) => [...toLocal(lng, lat, WORLD_ANCHOR), 0]))]));
+  const lines = [...rails.map((_, i) => ({ id: i, colour: "#654321", ok: true, path: [2 * i], stops: [2 * i, 2 * i + 1] })), ...boats];
+  return diagramGraphs({ lines, edges, pts } as unknown as In, Uint32Array.from(complex), new Map(edges.map((e) => [e.id, e])) as never, new Map(), new Map())
+    .filter((g) => g.key.length); // the rail network's comes first, empty without track
+};
+const wide = (x: ArrayLike<number>) => Math.max(...Array.from(x)) - Math.min(...Array.from(x));
+/** the same drawing at 0 and at 180 */
+const same = (what: string, at: (middle: number) => ReturnType<typeof draw>) => {
+  const [home, over] = [at(0), at(180)];
+  ok(home.length === over.length, `${what}: ${over.length} regions, ${home.length} at 0`);
+  home.forEach((g, r) => {
+    const h = over[r];
+    ok(String(g.key) === String(h.key), `${what}: stations`);
+    for (const k of ["x", "y", "hop"] as const) (g[k] ?? []).forEach((v: number, i: number) => close(h[k]![i], v, 1, `${what}: ${k} ${i}`));
+  });
+  return over;
+};
+const put = (middle: number, pts: LL[]): LL[] => pts.map(([d, lat]) => [lonHome(middle + d), lat]);
+const [taveuni] = same("a ferry", (m) => draw([boat(1, put(m, [[-0.07, -16.8], [0, -16.7], [0.12, -16.75]]))]));
+close(wide(taveuni.x), 20_200, 200, "metres wide");
+same("two ferries far apart", (m) => draw([boat(1, put(m, [[-0.07, -16.8], [0.12, -16.7]])), boat(2, put(m, [[-34, -16.78], [-33.9, -16.75]]))]));
+const [long] = draw([boat(1, suez, [suez[0], suez[7]])]);
+ok(long.origin[0] === 33 && long.x[0] < 0 && long.x[1] > 0, "by Suez, New York to the left");
+// the ports 175 degrees apart, the route between them 185 the other way
+const panama: LL[] = [[175, -37], [-160, -30], [-120, -10], [-80, 9], [-40, 30], [0, 51]];
+const [east] = draw([boat(1, panama, [panama[0], panama[5]])]), hop = Array.from(east.hop!).filter((_, i) => i % 2 === 0);
+ok(east.x[0] < east.x[1] && hop.every((x, i) => !i || x > hop[i - 1]), "Auckland east to London by Panama");
+
+const taveuniRail = (m: number): [LL, LL][] => [put(m, [[-0.1, -16.8], [-0.03, -16.85]]), put(m, [[0.02, -16.8], [0.08, -16.85]])] as [LL, LL][];
+const [rail] = same("track on both sides", (m) => draw([], taveuniRail(m), [0, 1, 2, 3]));
+ok([0, 1, 2, 3].every((i) => !i || rail.x[i] > rail.x[i - 1]), "west to east");
+// stations on either side that share a complex, with a network far away
+same("a complex across it", (m) => draw([], [...taveuniRail(m), put(m, [[100, 40], [100.1, 40]]) as [LL, LL]], [0, 1, 1, 2, 3, 4]));
+const beside = same("a ferry from a place with trains", (m) => draw([boat(9, put(m, [[0.081, -16.85], [0.4, -16.9]]))], taveuniRail(m), [0, 1, 2, 3]));
+ok(beside.length === 1, "drawn thin");
+
+const mx = (lng: number) => toMerc01(lng, 0)[0], at = (pts: LL[]) => pts.map(([lng, lat]) => ({ lng, lat }));
+const ferry: LL[] = [[179.95, -16.8], [-179.99, -16.8], [-179.8, -16.8]];
+for (const [mid, home, first] of [[179.9, 0, 179.95], [-179.7, 2, -180.05]]) {
+  const { route, stops } = lineBeside(ferry.flat(), at([ferry[0], ferry[2]]), home && 1, mid);
+  close(route[0], mx(first), 1e-12, "from the region's side");
+  close(route[4] - route[0], 0.25 / 360, 1e-12, "east by its own length");
+  ok(stops[0] === route[0] && stops[2] === route[4], "its stops with it");
+}
+const whole = lineBeside([-179.9, -16.8, -179.8, -16.8], at([[-179.9, -16.8], [-179.8, -16.8]]), 0, 179.9);
+close(whole.route[0], mx(180.1), 1e-12, "moved whole");
+close(whole.route[2], mx(180.2), 1e-12, "moved whole");
+for (const [home, mid] of [[0, -74], [1, 139.6]]) {
+  const { route, stops } = lineBeside(suezLL, at([suez[0], suez[7]]), home, mid);
+  ok(suez.every((p, i) => route[2 * i] === mx(p[0])) && stops[0] === mx(-74) && stops[2] === mx(139.6), "by Suez as given");
+}
+
+// a mask 40 km wide with its west half water
+for (const lon of [179.9, -179.9]) {
+  const h = 400, mask = { cell: 100, x0: -20_000, y0: -20_000, w: h, h, rows: Uint32Array.from({ length: h + 1 }, (_, i) => 2 * i), runs: Uint16Array.from({ length: 2 * h }, (_, i) => (i % 2 ? h / 2 : 0)), lon, lat: 0 };
+  for (const mid of [179.9, -179.9]) {
+    const f: [number, number, number] = [mx(mid), 0.5, EARTH_C], pixel = maskPixel(masksBeside([mask], f), f), x = (lonGap(mid, lon) / 360) * EARTH_C;
+    ok(pixel(x - 5000, 0) === 1 && pixel(x + 5000, 0) === 0, `the water at ${lon} from ${mid}`);
+  }
 }

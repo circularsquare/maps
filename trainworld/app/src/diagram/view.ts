@@ -21,10 +21,11 @@ import { coarseOutlinesNow, ensureRealmOutlines, onOutlinesUpdate } from "../map
 import { zoneRealm } from "../game/realms";
 import { zonesTouching } from "../game/cities";
 import { sheetZoneBox } from "./sheet";
-import { cameraOrder, KM_PER_DEG, mergeParts, nodeLngLat, placeParts, REGION_JOIN_KM, regionSig, type Part, type Placed } from "./regions";
+import { cameraOrder, graphAnchor, KM_PER_DEG, mergeParts, nodeLngLat, placeParts, REGION_JOIN_KM, regionSig, type Part, type Placed } from "./regions";
 import { cityById, isCity } from "../game/cities";
 import { placesOfZone } from "../game/placeList";
-import { EARTH_C, makeAnchor, toLngLat, toMerc01 } from "../map/geo";
+import { EARTH_C, toLngLat, toMerc01 } from "../map/geo";
+import { lonGap, lonNear } from "../game/frame";
 import { placeNameInk } from "../map/basemap";
 import { encodePngRows } from "../map/canvasRead";
 import { SHADES } from "../game/shadeTable";
@@ -64,7 +65,7 @@ import { ACTION_KEYS, TOOL_KEYS, MAP_KEYS } from "../ui/toolKeys";
 import { hiddenLevels, hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
 import type { ThinIn } from "./thin";
-import { mergeBuses, THIN_BOX_PAD, type BusLineIn } from "./busGraph";
+import { lineBeside, mergeBuses, stopNear, type BusLineIn } from "./busGraph";
 import { busPlaces } from "../game/busLinks";
 import { busRuns } from "./cut";
 import { stationsById, stopsById } from "../game/world";
@@ -161,7 +162,7 @@ export function diagramTheme() {
 /** the node nearest a place on the ground, of `among` if given: each region's nodes measured in its own frame (T-3448) */
 function nearestNode(s: Shown, lng: number, lat: number, among?: Iterable<number>): number {
   const at = s.parts.map(({ graph: g }) => {
-    const [lx, ly] = toLocal(lng, lat, makeAnchor(g.origin[0], g.origin[1], 0));
+    const [lx, ly] = toLocal(lng, lat, graphAnchor(g));
     return [(lx - g.mid[0]) / g.k, -(ly - g.mid[1]) / g.k];
   });
   let best = -1, bd = Infinity;
@@ -249,16 +250,17 @@ function namesOf(g: DiagramGraph): DiagramNames {
 const BORDER_COLOUR = "#73798b";
 
 /** T-2168: the frame from mercator to graph metres, by the stations' own places (so it never depends on the
- * anchor the graph was built at), and the box of their lng, lat; null without stations */
+ * anchor the graph was built at), and the box of their lng, lat, both on the region's side of the world; null without stations */
 function zoneFrame(g: DiagramGraph): { frame: ZoneFrame; box: [number, number, number, number] } | null {
   // T-3360, T-3947: a bus stop is a node of a bus-only network or a bus-included layout (negative key)
   const wv = world.peek(), byId = wv ? stopsById(wv) : new Map<string, { lng: number; lat: number }>();
-  const at = makeAnchor(g.origin[0], g.origin[1], 0), k = g.k / EARTH_C;
+  const at = graphAnchor(g), k = g.k / EARTH_C;
   let fx = 0, fy = 0, c = 0, w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   g.key.forEach((key, i) => {
     const st = key >= 0 ? byId.get(String(key)) : undefined;
-    const [lng, lat] = st ? [st.lng, st.lat] : key < 0 ? toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, at) : [NaN, NaN];
-    if (!Number.isFinite(lng)) return;
+    const [lng0, lat] = st ? [st.lng, st.lat] : key < 0 ? toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, at) : [NaN, NaN];
+    if (!Number.isFinite(lng0)) return;
+    const lng = lonNear(lng0, g.origin[0]);
     const [mx, my] = toMerc01(lng, lat);
     (fx += mx - g.x[i] * k), (fy += my + g.y[i] * k), c++;
     (w = Math.min(w, lng)), (e = Math.max(e, lng)), (s = Math.min(s, lat)), (n = Math.max(n, lat));
@@ -382,32 +384,30 @@ function thinInputs(parts: readonly LaidOut[], inside: Inside | null): ThinIn[][
     const runs = inside ? busRuns(b0, (s) => (s.station >= 0 ? inside.stations.has(s.station) : inside.stops.has(s.id))) : "all";
     for (const r of runs === "all" ? [{ stops: b0.stops, routeLL: b0.routeLL }] : runs) {
       const b = { ...b0, stops: r.stops, routeLL: r.routeLL }, stub = { ...("cutA" in r && r.cutA ? { stubA: r.cutA } : {}), ...("cutB" in r && r.cutB ? { stubB: r.cutB } : {}) };
+      const isAt = (pi: number, s: { station: number }) => s.station >= 0 && nodeOf[pi].has(String(s.station));
       let best = -1, score = 0;
       parts.forEach((p, pi) => {
         let at = 0, inBox = 0;
-        const [x0, y0, x1, y1] = p.box;
         for (const s of b.stops) {
-          if (s.station >= 0 && nodeOf[pi].has(String(s.station))) at++;
-          if (s.lng >= x0 - THIN_BOX_PAD && s.lng <= x1 + THIN_BOX_PAD && s.lat >= y0 - THIN_BOX_PAD && s.lat <= y1 + THIN_BOX_PAD) inBox++;
+          if (isAt(pi, s)) at++;
+          if (stopNear(s, p.box)) inBox++;
         }
         const sc = at * 1e4 + inBox;
         if (sc > score) (score = sc), (best = pi);
       });
       if (best < 0) continue;
-      const [fx, fy, k] = parts[best].frame;
-      const xy = (lng: number, lat: number): [number, number] => { const [mx, my] = toMerc01(lng, lat); return [(mx - fx) * k, -(my - fy) * k]; };
-      const route = new Float64Array(b.routeLL.length);
-      for (let i = 0; i + 1 < b.routeLL.length; i += 2) [route[i], route[i + 1]] = xy(b.routeLL[i], b.routeLL[i + 1]);
-      const stops = new Float64Array(b.stops.length * 2), node = new Int32Array(b.stops.length);
+      const { frame: [fx, fy, k], box, graph } = parts[best];
+      const inIt = b.stops.findIndex((s) => isAt(best, s)), home = inIt < 0 ? b.stops.findIndex((s) => stopNear(s, box)) : inIt;
+      const { route, stops } = lineBeside(b.routeLL, b.stops, home, graph.origin[0]);
+      for (const p of [route, stops]) for (let i = 0; i < p.length; i += 2) (p[i] = (p[i] - fx) * k), (p[i + 1] = -(p[i + 1] - fy) * k);
+      const node = new Int32Array(b.stops.length);
       b.stops.forEach((s, i) => {
-        [stops[2 * i], stops[2 * i + 1]] = xy(s.lng, s.lat);
         node[i] = s.station >= 0 ? nodeOf[best].get(String(s.station)) ?? -1 : -1;
         // a port beside a station drawn here meets its pill (the Staten Island Ferry at South Ferry and St. George)
         if (node[i] < 0 && b.ferry) {
-          const g = parts[best].graph;
           let bd = PORT_STATION_M ** 2;
-          for (let q = 0; q < g.key.length; q++) {
-            const dd = (g.x[q] - stops[2 * i]) ** 2 + (g.y[q] - stops[2 * i + 1]) ** 2;
+          for (let q = 0; q < graph.key.length; q++) {
+            const dd = (graph.x[q] - stops[2 * i]) ** 2 + (graph.y[q] - stops[2 * i + 1]) ** 2;
             if (dd < bd) (bd = dd), (node[i] = q);
           }
         }
@@ -444,7 +444,10 @@ function mergeBusesIntoGraphs(graphs: DiagramGraph[], inside: Inside | null): Di
     if (!isRail[gi]) return [Infinity, Infinity, -Infinity, -Infinity];
     const { lng, lat } = nodeLngLat(g);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < lng.length; i++) (x0 = Math.min(x0, lng[i])), (x1 = Math.max(x1, lng[i])), (y0 = Math.min(y0, lat[i])), (y1 = Math.max(y1, lat[i]));
+    for (let i = 0; i < lng.length; i++) {
+      const x = lonNear(lng[i], g.origin[0]);
+      (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, lat[i])), (y1 = Math.max(y1, lat[i]));
+    }
     return [x0, y0, x1, y1];
   });
   const assigned: BusLineIn[][] = graphs.map(() => []);
@@ -458,10 +461,9 @@ function mergeBusesIntoGraphs(graphs: DiagramGraph[], inside: Inside | null): Di
       graphs.forEach((_, gi) => {
         if (!isRail[gi]) return;
         let at = 0, inBox = 0;
-        const [x0, y0, x1, y1] = boxes[gi];
         for (const s of r.stops) {
           if (s.station >= 0 && nodeOf[gi].has(String(s.station))) at++;
-          if (s.lng >= x0 - THIN_BOX_PAD && s.lng <= x1 + THIN_BOX_PAD && s.lat >= y0 - THIN_BOX_PAD && s.lat <= y1 + THIN_BOX_PAD) inBox++;
+          if (stopNear(s, boxes[gi])) inBox++;
         }
         const sc = at * 1e4 + inBox;
         if (sc > score) (score = sc), (best = gi);
@@ -558,7 +560,7 @@ function ghostsOf(s: Shown, chosen: readonly string[]): Ghost[] {
     for (const p of pts) {
       const cos = Math.cos((p.lat * Math.PI) / 180);
       for (const n of nodes) {
-        const d = ((n.lng - p.lng) * cos) ** 2 + (n.lat - p.lat) ** 2;
+        const d = (lonGap(p.lng, n.lng) * cos) ** 2 + (n.lat - p.lat) ** 2;
         if (d < bd) (bd = d), (best = n.k);
       }
     }
@@ -567,8 +569,8 @@ function ghostsOf(s: Shown, chosen: readonly string[]): Ghost[] {
     let fit = fits.get(part);
     if (!fit) fits.set(part, (fit = similarity(s, part)));
     // the city's middle in the region's ground units, as nearestNode measures
-    const lng = pts.reduce((a, p) => a + p.lng, 0) / pts.length, lat = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
-    const [lx, ly] = toLocal(lng, lat, makeAnchor(g.origin[0], g.origin[1], 0));
+    const lng = pts.reduce((a, p) => a + lonNear(p.lng, pts[0].lng), 0) / pts.length, lat = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
+    const [lx, ly] = toLocal(lng, lat, graphAnchor(g));
     const i = best - s.base[part], ux = (lx - g.mid[0]) / g.k - g.x[i], uy = -(ly - g.mid[1]) / g.k - g.y[i];
     const vy0 = fit.flip ? -uy : uy, dx = fit.c * ux - fit.s * vy0, dy = fit.s * ux + fit.c * vy0, len = Math.hypot(dx, dy);
     if (!(len > 0)) continue;
@@ -1132,7 +1134,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     let lng: number, lat: number;
     if (key < 0) {
       const p = s.parts[s.partOf[k]], g = p.graph, i = k - s.base[s.partOf[k]];
-      [lng, lat] = toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, makeAnchor(g.origin[0], g.origin[1], 0));
+      [lng, lat] = toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, graphAnchor(g));
     } else {
       const st = w && stopsById(w).get(String(key));
       if (!st) return;

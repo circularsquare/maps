@@ -4,7 +4,8 @@
 // stub drawn there. Stations outside are no stations to the graph, so nothing passed or beside outside is drawn. The
 // graph is then built from these runs and their track alone, exactly as a network of only them would be. Pure: no DOM.
 
-import { M_PER_DEG } from "../game/frame";
+import { lonGap, M_PER_DEG } from "../game/frame";
+import { routeVertex } from "./busGraph";
 import { runWindowsOf } from "../map/lineRows";
 import type { RunRows } from "../map/runRows";
 
@@ -172,28 +173,20 @@ type BusStop = { lng: number; lat: number };
 export function busRuns<S extends BusStop>(b: { routeLL: number[]; stops: S[] }, ok: (s: S) => boolean): "all" | { stops: S[]; routeLL: number[]; from: number; cutA?: [number, number]; cutB?: [number, number] }[] {
   const runs = runsOf(b.stops.length, (i) => ok(b.stops[i]));
   if (runs.length === 1 && runs[0][0] === 0 && runs[0][1] === b.stops.length - 1) return "all";
-  // each stop's nearest route point, found from the last one's on (busGraph.ts)
   const at: number[] = [];
   let from = 0;
-  for (const s of b.stops) {
-    let best = Infinity, bi = from;
-    for (let i = from; i + 1 < b.routeLL.length; i += 2) {
-      const d = (b.routeLL[i] - s.lng) ** 2 + (b.routeLL[i + 1] - s.lat) ** 2;
-      if (d < best) (best = d), (bi = i);
-    }
-    at.push((from = bi));
-  }
+  for (const s of b.stops) at.push((from = routeVertex(b.routeLL, s, from)));
   /** the way the route goes from stop i, walking `step` (+2 or -2) up to stop `to` or about PROBE metres */
   const goes = (i: number, step: number, to: number): [number, number] | null => {
     const r = b.routeLL, x0 = b.stops[i].lng, y0 = b.stops[i].lat, c = Math.cos((y0 * Math.PI) / 180), lim = (PROBE / M_PER_DEG) ** 2;
     let q = at[i];
     for (let k = at[i] + step; step > 0 ? k <= at[to] : k >= at[to]; k += step) {
       q = k;
-      if (((r[k] - x0) * c) ** 2 + (r[k + 1] - y0) ** 2 >= lim) break;
+      if ((lonGap(x0, r[k]) * c) ** 2 + (r[k + 1] - y0) ** 2 >= lim) break;
     }
-    let dx = (r[q] - x0) * c, dy = r[q + 1] - y0;
+    let dx = lonGap(x0, r[q]) * c, dy = r[q + 1] - y0;
     // the route ends at the stop: straight at the next stop
-    if (Math.hypot(dx, dy) < 1e-12) (dx = (b.stops[to].lng - x0) * c), (dy = b.stops[to].lat - y0);
+    if (Math.hypot(dx, dy) < 1e-12) (dx = lonGap(x0, b.stops[to].lng) * c), (dy = b.stops[to].lat - y0);
     const d = Math.hypot(dx, dy);
     return d > 1e-12 ? [dx / d, dy / d] : null;
   };
