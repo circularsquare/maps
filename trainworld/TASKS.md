@@ -251,7 +251,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view
   - Context: Hers, 12-31: zoomed far out, the distance curves stay empty and it says 'Calculating trips'. 'we could maybe preload placeholder world histograms that are shown by default. doesnt have to be perfect, just to suggest.' Picture: artifacts/trainworld/scratch/helppanels/demand-now.png.
   - Goal: The Demand window always shows distance curves, the world's until a city's own are ready
-- T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs (taking, 2026-12-31, agent t8562)
+- T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs
   - Context: Hers, 12-31, Demand window: 'click a country to pin it and then mouse over individual arcs to see individual pair counts and border factors in toolltip.' Picture: artifacts/trainworld/scratch/helppanels/country-arcs-now.png. Same file as T-8560 (CountryArcs.tsx beside DemandSheet.tsx).
   - Goal: A player can read the trips and border multiplier of any one pair of countries
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
@@ -260,6 +260,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8568 [P3] {L:help-tutorial} Modes window shows the riders needed to cover running costs
   - Context: Hers, 12-31: 'might be worth adding a column in modes panel for like breakeven average load. roughly.' Fares and running costs scale alike by country (maglev's cost doesn't), so it hangs on trip length: with a new game's fares ($2.50 + 20 cents a km in the US; bus x0.8) a 10-car metro 5% at 10 km, high speed 11% at 200 km, a bus 19% at 5 km.
   - Goal: The Modes window says roughly how full each mode must run to pay for itself
+- T-8569 [P2] {L:help-tutorial} Phone sliders, tick boxes and tutorial card can be used
+  - Context: From the phone check for 0.6, notes/T-8526.md faults 1 to 5, 6 in part and 14: sliders in Settings have no width, sliders and tick boxes are 5 px on sharp screens, the tutorial card covers the build figures, two tutorial steps and the Select tool's hover speak of a mouse. The live game has them too.
+  - Goal: Every slider, tick box and tutorial step works with a thumb on a phone
 - T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter
   - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.
   - Goal: Five steps read as one gradient up to 50%, the last clearly the highest and not near black, with room for darker steps later
