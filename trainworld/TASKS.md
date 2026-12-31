@@ -227,9 +227,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
-- T-8564 [P2] {L:map-look} Planes are orange everywhere in the game
-  - Context: Hers, 12-31: 'lets make the plane color orange instead of gray. in game as well. if we ever itnroduce bikes they can be yellow'. Today a muted grey in game/palette.ts (Mode mix and others); the drawings' plane icon was olive. Check it against the car's red, the attractions' orange and color blind mode.
-  - Goal: Planes read as their own mode in every chart, map and icon
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
@@ -372,7 +369,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
-  - Goal: Of the drawings that pass a line's stops about equally near, the shortest is taken; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
+  - Goal: Of the drawings that pass a line's stops about equally near, the shortest wins; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
