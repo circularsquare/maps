@@ -47,6 +47,12 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
+- T-8514 [P2] {L:code-health} Raw boxes, dropdowns and ticks look like the game's own
+  - Context: notes/code-health-2026-12-30-structure.md item 1, from her words 12-30 23:20. The default style in style.css gives the house border, background and tick; rules that repeat it go. Three dropdowns change: Schedule's station, Advanced fares' country or city, the fare zone bar's area.
+  - Goal: No control a player sees has the browser's own look; pictures to her
+- T-8517 [P3] {L:code-health} List the places that decide where trains stop
+  - Context: notes/code-health-2026-12-30-structure.md: 14 of the last 429 tasks were bugs of this kind, each fixed in its own place. A note only, reading; code changes only where two should agree.
+  - Goal: One table of the places, their rules, and which two disagree
 
 ## Demand
 
@@ -329,7 +335,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8355 [P3] {L:cleanup} {waits:T-7193 on master, same files} Rerouting and station data say each thing once
+- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
@@ -368,6 +374,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
   - Goal: Lines in real networks run the service the data gives, or the note says what stops them
+- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
+  - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
+  - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -380,7 +389,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8492 [P2] {L:track-rework} {waits:T-8476 on master (stack125)} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
-- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev
+- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-30, agent t8493)
   - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
   - Goal: Selected track can be rebuilt as every kind of track the game has enabled
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
@@ -676,3 +685,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md
 
 ### Track and trains
+- T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
+  - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
+  - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code

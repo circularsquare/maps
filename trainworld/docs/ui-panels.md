@@ -44,6 +44,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   jump with no flight [T-182]; the map's own gestures keep MapLibre's easing. A CSS
   transition or animation needs `!important`, since `ui/style.css` turns the rest off. Every motion runs whatever
   the player's reduced-motion setting: nothing reads `prefers-reduced-motion` (Anita 2026-12-11, T-6241).
+- **A new control copies one the game has** (Anita, 12-30): a number is a Stepper, a few choices a Segmented, many choices the
+  purpose dropdown, on or off a Check. A new kind of control is a question for Anita, with a picture.
 - **Panels show what can change** (Anita) [T-253]: labels, numbers and states. No explanatory
   notes or how-it-works sentences; a fact worth keeping goes in the hover of the label it explains.
   Icons with hovers over word labels where the icon is clear.

@@ -143,7 +143,7 @@ trainworld/board/helpers.py add <name> --stage diagnosis|planning|helper [--task
 - **Parallelize UI/TS stages and pre-flip fixtures**: when a UI/TS task depends on a Rust stage whose WASM signatures are already fixed in
   design notes, `{after:<rust-task>}` is a *landing* gate, not a start blocker: launch the pure-TS stage at once. For a global sim
   invariant flip, land non-overlapping test-fixture and helper migrations before flipping the switch when possible.
-- **UI briefs** ask the agent to judge its own screenshots (gaps above and below anything added); look at the one going to her before
+- **UI briefs** ask the agent to judge its own screenshots (gaps above and below anything added; each new control beside the one it copies, and whether they look alike); look at the one going to her before
   saying it is done. A look to change with no numbers: three clearly different versions beside the current one, at map size, on one
   sheet; land your pick, send her the sheet to swap by letter. With numbers, one version. A change to how lines or tracks are
   drawn shows a zoom sweep, every 0.2 zoom from 14 to 18, so a width jump can't hide between frames.
