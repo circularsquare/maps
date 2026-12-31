@@ -415,50 +415,60 @@ fn t5249_remove_platform_with_stopping_lines() {
         assert_eq!(b.save(), before, "undo restores moved platform and exact line");
     }
 
-    // 5. Unroutable/broken line after dropping stop: A and B branch into J -> M -> C (with J-M two-way so
-    //    [A, M, B] reverses at M, and M -> C one-way eastbound so trains cannot turn past M). Removing M's
-    //    eastbound platform drops M, leaving [A, B] unroutable (broken) instead of refusing; undo restores it.
-    //    (J - M is shorter than a shunt's reach, so [A, B] cannot reverse right past J either: T-5543.)
+    // 5. [A, M, B] reverses at M. Removing its eastbound platform drops M and leaves [A, B] broken:
+    //    N serves both tracks beyond M, so the line cannot turn at the far end. N is not a stop.
+    //    T-8487 must revisit this setup if shunts can pass M: N starts 310 m from J, beyond a 240 m shunt.
     {
+        use crate::track::net::{PlatformAt, PlatformsAt, Where};
         let mut w = world();
         let a = node(&mut w, 0.0, 0.0, 0);
         let j = node(&mut w, 1500.0, 0.0, 0);
         let b = node(&mut w, 0.0, 1200.0, 0);
         let m = node(&mut w, 1700.0, 0.0, 0);
+        let n = node(&mut w, 1910.0, 0.0, 0);
         let c = node(&mut w, 3500.0, 0.0, 0);
         edge(&mut w, a, j, &[], 0).unwrap();
         edge(&mut w, b, j, &[(800.0, 1200.0), (800.0, 0.0)], 0).unwrap();
         let ejm = edge(&mut w, j, m, &[], 0).unwrap();
-        let emc = edge(&mut w, m, c, &[], 0).unwrap();
-        for st in [a, b, m] {
+        let emn = edge(&mut w, m, n, &[], 0).unwrap();
+        let enc = edge(&mut w, n, c, &[], 0).unwrap();
+        for st in [a, b, m, n] {
             station(&mut w, st, 200);
         }
-        let mut sm = w.net.station_data(m).unwrap();
-        sm.at = crate::track::net::PlatformsAt::from(vec![
-            crate::track::net::PlatformAt::On { piece: ejm, key: 0, along: crate::track::net::Where::End(1), face: 0 },
-            crate::track::net::PlatformAt::On { piece: ejm, key: 1, along: crate::track::net::Where::End(1), face: 0 },
-        ]);
-        w.apply(Op::Station { node: m, data: Some(sm) }).unwrap();
+        for (node, piece) in [(m, ejm), (n, emn)] {
+            let mut d = w.net.station_data(node).unwrap();
+            d.at = PlatformsAt([0, 1].map(|key| PlatformAt::On { piece, key, along: Where::End(1), face: 0 }).to_vec());
+            w.apply(Op::Station { node, data: Some(d) }).unwrap();
+        }
         let rh = w.net.right_hand;
         let mut djm = w.net.edge_data(ejm).unwrap();
         djm.tracks.set_slot_way(0, 2, rh);
         djm.tracks.set_slot_way(1, 3, rh);
         w.apply(lay_piece(&w.net, ejm, djm)).unwrap();
-        let mut dmc = w.net.edge_data(emc).unwrap();
-        dmc.tracks.set_slot_way(0, 1, rh);
-        dmc.tracks.set_slot_way(1, 1, rh);
-        w.apply(lay_piece(&w.net, emc, dmc)).unwrap();
+        for e in [emn, enc] {
+            let mut d = w.net.edge_data(e).unwrap();
+            d.tracks.set_slot_way(0, 1, rh);
+            d.tracks.set_slot_way(1, 1, rh);
+            w.apply(lay_piece(&w.net, e, d)).unwrap();
+        }
+        let span = |s: u32| {
+            let x = w.net.node_x[s as usize];
+            let reach = w.net.platform_reach(s);
+            (x - reach, x + reach)
+        };
+        assert_eq!([span(m), span(n)], [(1600.0, 1800.0), (1810.0, 2010.0)]);
         let mut t = api();
         t.set_cash(1e9);
         t.w = w;
         let l = t.new_line_id();
         assert_eq!(t.set_line_with_trains(l, &[a, m, b], 6, 4, 2, 0, 0, "Rev".into()), 0, "{}", t.issues());
+        assert!(!t.line_broken(l), "{}", t.line_issue(l));
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
         let before = t.save();
         // M is a reversal stop arriving eastbound: keep westbound platform (PI), removing eastbound platform.
         assert_eq!(t.set_station_way(m, std::f64::consts::PI), 0, "platform removal succeeds even if line becomes broken: {}", t.issue_kinds());
         assert_eq!(t.line_stops(l), vec![a, b], "M dropped from stops");
-        assert!(t.line_broken(l), "no route A->B without reversing at M: line left broken");
+        assert!(t.line_broken(l), "no route A->B without reversing at M: line left broken, path {:?}, back {:?}", t.line_path(l), t.line_back_path(l));
         assert_eq!(t.undo(), 0);
         assert_eq!(t.save(), before, "undo restores platform and unbroken line");
         assert!(!t.line_broken(l));

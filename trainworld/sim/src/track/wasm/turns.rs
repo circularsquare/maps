@@ -1539,7 +1539,16 @@ impl TrackApi {
         ends
     }
 
-    /// The blueprint crossovers running line `l` needs once the unbuilt stations and single track its turns pass are
+    pub(in crate::track::wasm) fn waited_crossovers(&self, mut lines: Vec<u32>) -> Vec<u32> {
+        lines.sort_unstable();
+        lines.dedup();
+        let mut waited: Vec<_> = lines.into_iter().flat_map(|l| self.waits_for(l)).collect();
+        waited.sort_unstable();
+        waited.dedup();
+        waited
+    }
+
+    /// The blueprint crossovers running line `l` needs once the unbuilt platforms and single track its turns pass are
     /// constructed.
     pub(in crate::track::wasm) fn waits_for(&self, l: u32) -> Vec<u32> {
         if !self.w.net.edit_from(l).running {

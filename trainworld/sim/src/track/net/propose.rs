@@ -306,12 +306,6 @@ impl<'a> Pass<'a> {
         let k1 = net.track(t1).key;
         let (w0, w1, _) = net.d_window(d);
         let (u, v_node) = net.path_nodes(p);
-        let bounded = |n: u32| net.platform_len(n) > 0 || net.turn_end(n);
-        let room = if bounded(u) && bounded(v_node) {
-            (w1 - w0 - net.platform_reach(u) - net.platform_reach(v_node)).max(0.0)
-        } else {
-            *self.room.borrow_mut().entry(e).or_insert_with(|| net.corridor_run(e).len)
-        };
         let m = if turn { 1 - dir } else { dir };
         let mut out = vec![];
         for t2 in net.piece_tracks(e).filter(|&t| t != t1) {
@@ -322,6 +316,12 @@ impl<'a> Pass<'a> {
             let time = (turn && net.entry_d(q).is_some()).then(|| net.entry_time(q));
             let k2 = net.track(t2).key;
             let slots = recs.slot_of(k1).zip(recs.slot_of(k2)).map(|(a, b)| [a as usize, b as usize]);
+            let bounded = |n| net.turn_end(n) || slots.is_some_and(|pair| pair.into_iter().any(|s| net.slot_has_platform(n, e, s, false)));
+            let room = if bounded(u) && bounded(v_node) {
+                (w1 - w0 - net.platform_reach(u) - net.platform_reach(v_node)).max(0.0)
+            } else {
+                *self.room.borrow_mut().entry(e).or_insert_with(|| net.corridor_run(e).len)
+            };
             let gap = slots.map_or(TRACK_PITCH_M, |[a, b]| a.abs_diff(b) as f64 * TRACK_PITCH_M);
             // (the fastest S the corridor holds, down to the kind's tightest; it spans only the tightest S, all the
             // placer is sure to need, so two turns in one short part do not collide where the placer fits both)

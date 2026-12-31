@@ -955,15 +955,7 @@ impl TrackApi {
         }
         touched.sort_unstable();
         touched.dedup();
-        let mut lines = self.w.net.lines_over(&touched);
-        lines.sort_unstable();
-        lines.dedup();
-        let mut waited = vec![];
-        for l in lines {
-            waited.extend(self.waits_for(l));
-        }
-        waited.sort_unstable();
-        waited.dedup();
+        let waited = self.waited_crossovers(self.w.net.lines_over(&touched));
         self.commit_station_relay(vec![op], &touched, &waited, &[], |a, o| a.run(o))
     }
 

@@ -4,8 +4,8 @@
 //!
 //! **The rule.** A crossover single branches off a continuing track at each end or crosses a host bundle.
 //! X is also where a two-way single meets one-way track; W starts at its first wrong-way leg and follows a track,
-//! including a one-way single, from X to the first station
-//! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
+//! including a one-way single, from X to the first station with a platform on that track
+//! or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
 //! A single that joins the track on the way (a crossover or a branch) is passed straight ahead, and the walk past it
 //! ends `THROAT_MAX_M` from X too. So the steps of two turns can join into a run against the track's way from one crossover
@@ -490,26 +490,28 @@ impl Network {
         }
     }
 
-    /// Whether entry `p` ends at a station that ends a stub walk along it: any built one, and for planned track a planned one.
-    pub(in crate::track) fn at_station(&self, p: PathEntry) -> bool {
+    fn stub_platform(&self, p: PathEntry) -> Option<(u8, TrackId)> {
         let n = self.path_nodes(p).1;
-        self.platform_len(n) > 0 && (self.station_built(n) || !self.entry_built(p))
+        // entry_track would read the very turns this walk is compiling.
+        (self.platform_len(n) > 0).then(|| self.arrive_side(p).zip(self.key_track(p))).flatten()
+            .filter(|&(side, t)| self.stop_point(n, side, t).is_some())
+    }
+
+    fn station_ends_walk(&self, p: PathEntry, arrival: (u8, TrackId)) -> bool {
+        !self.entry_built(p) || !self.stop_needs_construction(self.path_nodes(p).1, || Some(arrival))
+    }
+
+    pub(in crate::track) fn at_station(&self, p: PathEntry) -> bool {
+        self.stub_platform(p).is_some_and(|arrival| self.station_ends_walk(p, arrival))
     }
 
     /// Whether a stub walk can turn at the end of entry `p`, and whether it goes on from there.
-    fn stub_end(&self, p: PathEntry) -> (bool, bool) {
+    fn stub_end(&self, p: PathEntry, platform: Option<(u8, TrackId)>) -> (bool, bool) {
         let n = self.path_nodes(p).1;
         // (an anchor's cut is always a station's; an unbuilt station still offers its own turn for planned lines
         // while letting the walk continue past it so running lines keep their turn until Construct)
-        if self.platform_len(n) > 0 {
-            let stops = self.arrive_side(p).zip(self.key_track(p)).is_some_and(|(side, t)| self.stop_point(n, side, t).is_some());
-            if self.at_station(p) {
-                return (stops, false);
-            }
-            if !self.at_cut(p) && self.turn_end(n) {
-                return (true, false);
-            }
-            return (stops, true);
+        if let Some(arrival) = platform {
+            return (true, !self.station_ends_walk(p, arrival) && (self.at_cut(p) || !self.turn_end(n)));
         }
         let end = self.turn_end(n);
         (end, !end || self.port_count(n) != 1)
@@ -592,7 +594,8 @@ impl Network {
                 singles.extend(super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot))).map(Passed::Single));
             }
             out.push(p);
-            let (turns, on) = self.stub_end(p);
+            let platform = self.stub_platform(p);
+            let (turns, on) = self.stub_end(p, platform);
             if turns {
                 // (an unbuilt single ends the walk at `THROAT` once it is built)
                 let in_way = if m > THROAT { &singles[..] } else { &[] };
@@ -602,7 +605,7 @@ impl Network {
                 continue;
             }
             let n = self.path_nodes(p).1;
-            if self.platform_len(n) > 0 {
+            if platform.is_some() {
                 stations.push(Passed::Station(n));
             } else if turns {
                 // (blueprint goes on past the end of built track, for planned lines. From built track only inside the

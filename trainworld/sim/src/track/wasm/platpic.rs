@@ -203,7 +203,7 @@ impl TrackApi {
                 net.lay_blueprint_platforms(node, &mut at, i..i + 1);
             }
             let op = Op::Station { node, data: Some(StationData { at, one: 0, ..old }) };
-            return if matches!(w, Where::End(_)) && old.built { self.commit(op, EditMode::charged()) } else { self.run(op) };
+            return self.commit_platform_edit(node, vec![op], matches!(w, Where::End(_)) && old.built);
         }
         self.refuse(Issue::NoSuchNode { node })
     }

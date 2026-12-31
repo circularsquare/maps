@@ -1815,20 +1815,12 @@ impl Network {
 
     /// Whether stopping at the end of `entry` waits on an unbuilt station or blueprint platform under `view`.
     pub(in crate::track) fn waits_on_stop(&self, view: View, entry: PathEntry) -> bool {
-        if !view.built_only {
-            return false;
-        }
-        let n = self.path_nodes(entry).1;
-        if !self.station_built(n) {
-            return true;
-        }
-        if !self.has_blueprint_platforms(n) {
-            return false;
-        }
-        let (Some(side), Some(t)) = (self.arrive_side(entry), self.entry_track(entry)) else {
-            return false;
-        };
-        self.stop_point_as(n, side, t, true).is_none()
+        view.built_only && self.stop_needs_construction(self.path_nodes(entry).1, || self.arrive_side(entry).zip(self.entry_track(entry)))
+    }
+
+    pub(in crate::track) fn stop_needs_construction(&self, n: u32, arrival: impl FnOnce() -> Option<(u8, TrackId)>) -> bool {
+        !self.station_built(n) || self.has_blueprint_platforms(n)
+            && arrival().is_some_and(|(side, t)| self.stop_point_as(n, side, t, true).is_none())
     }
 
     /// Whether stored cycle `runs` takes any `past` step in `c.view`.

@@ -166,15 +166,20 @@ impl TrackApi {
     pub(super) fn run_station_platform_edit(&mut self, node: u32, d: StationData, charged: bool) -> u32 {
         let station_op = Op::Station { node, data: Some(d) };
         let line_ops = self.adjust_lines_for_platform_change(node, &station_op);
-        let op = if line_ops.is_empty() {
-            station_op
+        let mut ops = vec![station_op];
+        ops.extend(line_ops);
+        self.commit_platform_edit(node, ops, charged)
+    }
+
+    pub(super) fn commit_platform_edit(&mut self, node: u32, ops: Vec<Op>, charged: bool) -> u32 {
+        let commit = |a: &mut Self, op| if charged { a.commit(op, EditMode::charged()) } else { a.run(op) };
+        if self.turnbacks_enabled() {
+            let home = self.w.net.home_of(node).map(|(piece, _)| piece);
+            let waited = self.waited_crossovers(self.w.net.lines_over(home.as_slice()));
+            self.commit_station_relay(ops, home.as_slice(), &waited, &[], commit)
         } else {
-            let mut batch = Vec::with_capacity(1 + line_ops.len());
-            batch.push(station_op);
-            batch.extend(line_ops);
-            Op::Batch(batch)
-        };
-        if charged { self.commit(op, EditMode::charged()) } else { self.run(op) }
+            commit(self, Op::Batch(ops))
+        }
     }
 
     /// T-5249: sketch `station_op` on `node` and compute ops for affected rail lines: re-assigning to

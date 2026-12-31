@@ -211,7 +211,16 @@ impl TrackApi {
     pub(super) fn turned_past(&self, ops: &[Op]) -> Vec<(u32, Vec<u32>)> {
         let net = &self.w.net;
         let built: Vec<Passed> = ops.iter().filter_map(|o| match o {
-            Op::Station { node, data: Some(d) } if d.built && net.is_station(*node) && !net.station_built(*node) => Some(Passed::Station(*node)),
+            Op::Station { node, data: Some(d) } if d.built && net.is_station(*node) => {
+                let lays = !net.station_built(*node) || net.node_platforms(*node).filter_map(|(_, p)| p.at()).any(|at| {
+                    let PlatformAt::On { piece, key, face, .. } = at;
+                    face_blueprint(face) && d.at.all().any(|&new| {
+                        let PlatformAt::On { piece: e, key: k, face: f, .. } = new;
+                        (piece, key) == (e, k) && !face_blueprint(f)
+                    })
+                });
+                lays.then_some(Passed::Station(*node))
+            }
             Op::Edge { id, data: Some(d) } if d.built && net.edge_ok(*id) && !net.edge_built[*id as usize] && net.edge_tracks[*id as usize] == 1 => Some(Passed::Single(*id)),
             _ => None,
         }).collect();
@@ -1016,7 +1025,7 @@ impl TrackApi {
             let mut waited = vec![];
             let net = &self.w.net;
             if self.turnbacks_enabled() {
-                let mut lines: Vec<u32> = if st.iter().any(|&s| net.node_ok(s) && !net.station_built(s)) {
+                let lines = if st.iter().any(|&s| net.node_ok(s) && (!net.station_built(s) || net.has_blueprint_platforms(s))) {
                     self.rail_lines().collect()
                 } else {
                     let planned_single = |&e: &u32| net.edge_ok(e) && !net.edge_built[e as usize] && net.edge_tracks[e as usize] == 1;
@@ -1024,13 +1033,7 @@ impl TrackApi {
                     hosts.sort_unstable();
                     net.lines_over(&hosts)
                 };
-                lines.sort_unstable();
-                lines.dedup();
-                for l in lines {
-                    waited.extend(self.waits_for(l));
-                }
-                waited.sort_unstable();
-                waited.dedup();
+                waited = self.waited_crossovers(lines);
             }
             let ops = if pre.is_empty() { plan.ops } else { [pre.clone(), plan.ops].concat() };
             let r = self.run_and_clean(Op::Batch(ops), &waited);

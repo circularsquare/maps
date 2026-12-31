@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, Candidate, Candidates, Cycle, CycleRuns, Network, PathEntry, Proposal, TurnCosts};
 pub(crate) use crate::track::wasm::test_util::{api_no_auto as api, draw_xo, edge_at};
-use crate::track::wasm::test_util::{scenes, place_of};
+use crate::track::wasm::test_util::{auto_off, scenes, place_of};
 
 pub(crate) fn node_near(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;
@@ -80,6 +80,162 @@ pub(crate) fn wrong_way(net: &Network, p: PathEntry) -> bool {
 pub(super) fn all_ways(a: &TrackApi) -> Vec<(u32, Vec<u8>)> {
     let n = &a.w.net;
     (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).map(|e| (e, n.slot_ways(e))).collect()
+}
+
+#[test]
+fn t8476_turn_beside_another_pair() {
+    fn place(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
+        assert_eq!(a.add_station_as(3, edge_at(a, x), x, 0.0, 300, name.into(), scenes::TEMPLATE_SIDE, 2, x, y), 0, "{name}: {}", a.issues());
+        a.last_stations()[0]
+    }
+    fn quad(other: Option<f64>, first: bool) -> (TrackApi, [u32; 2]) {
+        let mut a = scenes::straight(4, 20000.0, &[]).a;
+        a.set_cash(1e12);
+        if let Some(x) = other.filter(|_| first) {
+            place(&mut a, x, 14.0, "West");
+        }
+        let end = place(&mut a, 153.0, -14.0, "East");
+        if let Some(x) = other.filter(|_| !first) {
+            place(&mut a, x, 14.0, "West");
+        }
+        let start = place(&mut a, 19000.0, -14.0, "North");
+        (a, [start, end])
+    }
+    #[track_caller]
+    fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, stops, 6, 6, 6, 8, 255, "L".into()), 0, "{}", a.issues());
+        assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
+        assert!(!a.w.net.line_path(l).is_empty() && a.w.net.back_path(l).is_some_and(|back| !back.is_empty()));
+        l
+    }
+    let planned = |other, first| {
+        let (mut a, stops) = quad(other, first);
+        a.set_auto_crossovers(true);
+        line(&mut a, &stops);
+        let net = &a.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.is_crossover_single(e)).count()
+    };
+    let base = planned(None, false);
+    assert!(base > 0);
+    for x in [153.0, 203.0, 303.0] {
+        for first in [false, true] {
+            assert_eq!(planned(Some(x), first), base, "West at {x}, first {first}");
+        }
+    }
+
+    fn manual(other: Option<f64>) -> (TrackApi, [u32; 2], u32) {
+        let (mut a, stops) = quad(other, false);
+        auto_off(&mut a);
+        let xo = draw_xo(&mut a, 1100.0, -2.0, 1250.0, -6.0);
+        draw_xo(&mut a, 1450.0, 6.0, 1600.0, 2.0);
+        draw_xo(&mut a, 18750.0, -6.0, 18600.0, -2.0);
+        (a, stops, xo)
+    }
+    let (mut a, stops, _) = manual(Some(153.0));
+    line(&mut a, &stops);
+
+    let (mut a, stops, _) = manual(None);
+    let l = line(&mut a, &stops);
+    place(&mut a, 203.0, 14.0, "West");
+    for built in [false, true] {
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        assert!(a.w.net.line_constructed(l) && !a.line_broken(l) && a.w.net.check_line(l).is_ok());
+    }
+
+    let (mut a, stops, _) = manual(None);
+    place(&mut a, 600.0, -14.0, "Between");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(cycle(&a, &stops).is_none());
+
+    let (mut a, stops, xo) = manual(Some(203.0));
+    place(&mut a, 600.0, 14.0, "West 2");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(cycle(&a, &stops).is_some());
+    assert_eq!(a.remove_station(stops[1]), 0, "{}", a.issues());
+    assert_eq!(a.delete_edge(xo), 0, "{}", a.issues());
+
+    let planned_xos = |net: &Network| {
+        (0..net.edge_count() as u32).filter(|&e| net.is_crossover_single(e) && !net.edge_built[e as usize]).collect::<Vec<_>>()
+    };
+    for (panel, auto) in [(false, true), (true, true), (false, false)] {
+        let (mut a, stops, _) = manual(Some(750.0));
+        let l = line(&mut a, &stops);
+        let west = scenes::station_named(&a, "West");
+        let running = |a: &TrackApi| {
+            assert!(a.w.net.line_constructed(l) && !a.line_broken(l) && a.w.net.check_line(l).is_ok(), "panel {panel}, auto {auto}: {:?}", a.w.net.check_line(l));
+        };
+        a.set_auto_crossovers(auto);
+        a.auto_turnbacks = auto;
+        if panel {
+            for slot in [2, 3] {
+                let e = a.w.net.home_of(west).unwrap().0;
+                let key = a.w.net.edge_recs[e as usize].recs()[slot].key;
+                let right = a.station_picture(west)[0];
+                assert_eq!(a.add_station_platform(west, key, right, u8::from(slot == 2), u8::from(slot == 3)), 0, "{}", a.issues());
+            }
+        } else {
+            assert_eq!(place(&mut a, 750.0, -14.0, "West"), west);
+        }
+        assert!(a.w.net.has_blueprint_platforms(west));
+        running(&a);
+        if auto {
+            let net = &a.w.net;
+            let planned = planned_xos(net);
+            assert_eq!(planned.len(), 1, "panel {panel}");
+            let xo = planned[0] as usize;
+            for n in [net.edge_a[xo], net.edge_b[xo]] {
+                assert!((153.0..750.0).contains(&net.node_x[n as usize]));
+            }
+            assert_eq!(a.construct(&[], &[west]), 0, "{}", a.issues());
+            running(&a);
+            assert!(a.w.net.edge_built[xo]);
+            assert_eq!(a.remove_station(west), 0, "{}", a.issues());
+            running(&a);
+        }
+    }
+
+    let mut left = vec![];
+    for edit in ["panel", "station", "drag"] {
+        let (mut a, stops, _) = manual(Some(750.0));
+        let l = line(&mut a, &stops);
+        let west = scenes::station_named(&a, "West");
+        a.set_auto_crossovers(true);
+        a.auto_turnbacks = true;
+        assert_eq!(place(&mut a, 750.0, -14.0, "West"), west);
+        assert_eq!(planned_xos(&a.w.net).len(), 1);
+        let key = |a: &TrackApi, slot: usize| {
+            let e = a.w.net.home_of(west).unwrap().0;
+            a.w.net.edge_recs[e as usize].recs()[slot].key
+        };
+        let platform = |a: &TrackApi, slot| {
+            let k = key(a, slot);
+            a.w.net.node_platforms(west).find(|(_, p)| matches!(p.at(), Some(crate::track::net::PlatformAt::On { key, .. }) if key == k)).unwrap().0.0
+        };
+        let remove = |a: &mut TrackApi, slot| {
+            assert_eq!(a.set_platform_edges(west, platform(a, slot), a.station_picture(west)[0], 0, 0), 0, "{}", a.issues());
+        };
+        if edit == "station" {
+            assert_eq!(a.remove_station(west), 0, "{}", a.issues());
+        } else {
+            remove(&mut a, 3);
+            if edit == "drag" {
+                remove(&mut a, 1);
+                assert_eq!(planned_xos(&a.w.net).len(), 1);
+                assert_eq!(a.move_platform(west, platform(&a, 2), key(&a, 1), a.station_picture(west)[0], 0, 1), 0, "{}", a.issues());
+            } else {
+                remove(&mut a, 2);
+            }
+        }
+        assert!(a.w.net.line_constructed(l) && !a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{edit}");
+        if !planned_xos(&a.w.net).is_empty() {
+            left.push(edit);
+        }
+    }
+    assert!(left.is_empty(), "unused planned crossover after {left:?}");
 }
 
 #[test]

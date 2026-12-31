@@ -194,7 +194,8 @@ impl Network {
     }
 
     /// The pieces whose stub turn can read one of nodes `starts` or a piece there. A stub walk ends at the first built
-    /// station, but at each node it asks whether a single beside it meets a passing loop, which reads the loop's
+    /// station serving its track. Searching back, only a station serving every track on the reached piece counts.
+    /// At each node the walk asks whether a single beside it meets a passing loop, which reads the loop's
     /// stations and the track past its far end. So the way back from there can hold one built station more, and any
     /// number along the loop: this stops at the second, counting none on a run that could be a loop. A station
     /// that reads a start (`beside_nodes`) is one too.
@@ -214,8 +215,8 @@ impl Network {
                     continue;
                 }
                 for e in self.pieces_of(n).filter(|&e| self.edge_ok(e)) {
-                    let mut reach = |m: u32, between: usize| {
-                        let here = usize::from(self.platform_len(m) > 0 && self.station_built(m));
+                    let mut reach = |piece, m, between: usize| {
+                        let here = usize::from(self.stops_all_stubs(piece, m));
                         if let Some(next) = todo.get_mut(passed + between + here) {
                             next.push(m);
                         }
@@ -233,12 +234,12 @@ impl Network {
                         on_loop |= fits;
                         for p in run.into_iter().filter(|_| fits) {
                             pieces.insert(p);
-                            self.piece_nodes(p).for_each(|m| reach(m, 0));
+                            self.piece_nodes(p).for_each(|m| reach(p, m, 0));
                         }
                     }
                     if !on_loop {
                         for m in self.piece_nodes(e) {
-                            reach(m, self.stations_between(e, n, m));
+                            reach(e, m, self.stations_between(e, n, m));
                         }
                     }
                 }
@@ -247,7 +248,11 @@ impl Network {
         pieces.into_iter().collect()
     }
 
-    /// The built stations along piece `e` between nodes `n` and `m` on it.
+    fn stops_all_stubs(&self, e: u32, n: u32) -> bool {
+        self.station_built(n) && (0..self.edge_tracks[e as usize] as usize).all(|slot| self.slot_has_platform(n, e, slot, true))
+    }
+
+    /// Built stations serving every track between nodes `n` and `m` on piece `e`.
     fn stations_between(&self, e: u32, n: u32, m: u32) -> usize {
         let cuts = self.cuts_of(e);
         let place = |k: u32| {
@@ -258,7 +263,7 @@ impl Network {
             cut.or_else(|| self.host_at(k, e).map(|b| b.chainage())).unwrap_or(self.edge_len[e as usize])
         };
         let (a, b) = (place(n), place(m));
-        cuts.iter().filter(|c| a.min(b) < c.1 && c.1 < a.max(b) && self.station_built(c.2)).count()
+        cuts.iter().filter(|c| a.min(b) < c.1 && c.1 < a.max(b) && self.stops_all_stubs(e, c.2)).count()
     }
 
     pub fn bus_busways(&self, l: u32, ways: impl FnOnce() -> std::sync::Arc<bus::busway::Busways>) -> bus::BuswayUse {

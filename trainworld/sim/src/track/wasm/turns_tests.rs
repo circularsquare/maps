@@ -2049,8 +2049,8 @@ fn t7359_ordinary_move_shared_with_a_past_walk() {
     assert!(!RouteCost::new(false, rank.secs + 60.0).better_than(rank, 0.0), "a slower detour does not beat it");
 }
 
-/// Cases B and D: a line turns past E in a shunt that reverses before unbuilt U, whose platform stands on the other
-/// track only, so the walk on past U is what offers the shunt's first leg as a stub move.
+/// Cases B and D: the shunt reverses before the planned crossover, but every stub walk to or past U
+/// on that track depends on the crossover remaining unbuilt because U is beyond the throat.
 fn t7359_shunt_before_an_unbuilt_station() {
     use crate::track::net::LapMode;
     let mut a = jointed_double(&[0.0, 6000.0], &[]);
@@ -2060,7 +2060,8 @@ fn t7359_shunt_before_an_unbuilt_station() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     add_line(&mut a, 0, w, es);
     assert!(a.w.svc.lines[0].running, "{}", a.issues());
-    let u = stand(&mut a, 4450.0, true);
+    let u = stand(&mut a, 4900.0, false);
+    draw_xo(&mut a, 4500.0, 2.0, 4610.0, -2.0);
     assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
     let input = CycleInput::line(&a.w.net, 0, View::Planned).unwrap();
     let cy = a.w.net.route_cycle(&input.runs()).expect("W - E routes");
