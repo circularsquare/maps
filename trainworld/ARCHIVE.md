@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8467 [P4] {L:track-drawing} Terrain shading works at the 180th meridian (2026-12-31): closed without code: Not worth code: the shading misses one repaint only when the view's center is within a few pixels of 180 degrees, and the next pan mends it; no zone lies there (12-31, by reading)
+- T-8547 [P2] {L:real-networks} Rome's tram 19 no longer goes round a block (2026-12-31): In realstops Walk._linked, a stop's tie to track over ORDER_NEAR_M costs as a link does; only Rome's trams 14 and 19 change noticeably. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8419 [P2] {L:track-rework} A Terminal where two double tracks meet reaches every platform (2026-12-31): closed without code: On master since 12a0b3576 (12-30) with T-8420: a Terminal where two double tracks meet reaches every platform.
 - T-8183 [P3] {L:track-rework} {goal:T8} Planned moves of track draw lines and stations there too (2026-12-31): closed without code: On master since bf4336d7f (12-30): lines and stations planned on moved track are drawn where Construct builds them; crossing marks and towers are T-8408.
 - T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends (2026-12-31): A broken line that a drawing gives a way has new ends, with automatic crossovers off too. Close check (Neon): done.

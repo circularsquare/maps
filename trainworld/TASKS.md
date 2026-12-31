@@ -349,13 +349,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8515 [P1] {L:real-networks} {waits:T-8503 and T-8405 on master, both change realauto.py} Rebuilt real networks are compared with the ones they replace
+- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
-- T-8518 [P3] {L:real-networks} {waits:T-8405 on master (same two Rust files); planned and checked, 35 min, before the 63} A Terminal at real line ends another line passes
+- T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
   - Context: notes/T-8508-plan.md, 12-30: 26 lines in the 63 real networks turn on one platform because another line runs on past their end, 13.5 trains an hour at most, 90 an hour short in all. Needs the sim's finishing step, untried. Barcelona L8, Shanghai 1.
   - Goal: Those lines turn on two platforms and run the service the data gives
-- T-8533 [P1] {L:real-networks} {waits:T-8405 on master} A real line runs on the side its tracks show
+- T-8533 [P1] {L:real-networks} A real line runs on the side its tracks show
   - Context: notes/T-8533-plan.md, 12-31: after T-8405 each kind has one side, but Roma Viterbo, Stockholm 21 and six more run on the other. Trams, light rail and trains follow their own tracks where these show it clearly, metros never. Chicago and Madrid get a stated side by kind. After T-8518, before the 63 are rebuilt.
   - Goal: Every line in the 63 runs on its real side, and a new city's odd lines show in its report
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
@@ -376,7 +376,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are (taking, 2026-12-31, agent t8444)
+- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
 
@@ -579,9 +579,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7855, closed 12-27 as one place, 7 px. Boston Blue Line east of Washington draws too thick near zoom 16.3. A fix changes how bundles are found and could move other lines.
   - Goal: The line keeps one width there at every zoom
   - Other: notes/T-7855-plan.md
-- T-8467 [P4] {L:track-drawing} Terrain shading works at the 180th meridian
-  - Context: From T-4248's builder, 12-30: in build view the shaded terrain asks for a map square past the edge of the world and the map refuses it. Seen at Taveuni, Fiji.
-  - Goal: Terrain shading shows on both sides of 180 degrees while building
 - T-8299 [P4] {L:schematic-rivers} {after:v0.6} Diagram water time
   - Context: Was T-2498, closed 12-24 as speed of an experimental, off-by-default diagram. Water took 4.9 s for all Japan, redone after every rebuild that moves a station. Remeasure first.
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles
