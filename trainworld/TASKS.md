@@ -427,6 +427,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
+- T-8537 [P2] {L:cleanup} The speed limit box keeps up on street tram track
+  - Context: Stepping a selection with street tram track to 60 or 70 km/h leaves the box stuck: the box clamps to 60, the game keeps up to 75. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 2. About 20 minutes, Sonnet.
+  - Goal: The box and the preview clamp a track's limit by one function that matches the sim
+- T-8538 [P3] {L:cleanup} The number of tracks to draw is stored once
+  - Context: Single, quad and the picked count are three stored values that four functions keep in step by hand. No player change. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 4. About 15 minutes, Sonnet.
+  - Goal: Only the picked count is stored, single and quad are worked out from it
+- T-8539 [P3] {L:cleanup} The world transit bar counts only active cities
+  - Context: The bar's split by mode includes inactive cities, the total beside it doesn't. The name box in lists is also copied three times without the Escape guard the other has, and one export is unused. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 5. About 25 minutes, Sonnet.
+  - Goal: One list of active cities for the world figures, one rename box for lists
+- T-8540 [P2] {L:cleanup} City, country and world views count lines alike
+  - Context: A city with only buses says Lines: 0 in its own view and the right number in the country view, whose Top lines then go missing; a line that isn't built yet counts in one view and not in the others. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 1. About 30 minutes, Opus.
+  - Goal: One rule for which lines a city has (built stops, both ways, bus stops too), one summary list and one boardings header for the three views
+- T-8541 [P3] {L:cleanup} Fares, schedule and crowding use the shared window
+  - Context: Three windows and two number boxes are built by hand beside Modal and TypedValue. In the schedule window, Escape while typing hours closes the whole window. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 3. About 40 minutes, Opus.
+  - Goal: One window component and one typed number box; Escape in a box cancels only the box
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
@@ -563,7 +578,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7568, closed 12-24 as read in code only, needing an edit within the second a copy is worked out. A line copied onto full track can keep a lowered headway.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
   - Other: notes/T-7568-plan.md
-- T-8278 [P3] {L:passing-tracks} Platform picks count lines on their way back
+- T-8278 [P3] {L:passing-tracks} Platform picks count lines on their way back (taking, 2026-12-31, agent t8278)
   - Context: Was T-7420, closed 12-27 as unreported with another platform pickable. Picks count only lines on their way out, so a new line may take a platform a returning train uses while the other is empty. rail_lines_by_station (T-7193) already reads both ways (notes/T-8517.md, pair 2).
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md; if small: rail_lines_at also reads Network::back_over
