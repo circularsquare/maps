@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together (2026-12-31): TurnEnd::past and TurnEnd::kind in wasm/platforms.rs, buttonsFor in map/stopMarkers.ts; Exact stops past a Terminal is T-8580. Rest: T-8580. Close check (Neon): done.
+- T-8578 [P1] {L:small-fixes} Fix what the 0.6 release review found in the app (2026-12-31): pointedTip in ui/tip.ts, quoteTick in game/quotes.ts, ShareAsk in ui/Community.tsx, the type question in ui/ToolNotes.tsx. Close check (Neon): done.
 - T-8577 [P2] {L:real-networks} No real network line is named by an id (2026-12-31): Names come from the route master, its relations, then the two ends; ship refuses an id or an empty name. Close check (Neon): done.
 - T-8512 [P3] {L:steam} Standalone trials before 0.6 ships (2026-12-31): closed without code: Trials A, B and C done (notes/T-8512-BC.md): the game runs as its own Windows program as well as in Chrome, big save too. Not tried: ferries and building on the offline map. Building it waits for after 0.6.
 - T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window (2026-12-31): partsOf in game/realStarts.ts, ui/RealNetworks.tsx; Taipei and Kaohsiung alone no longer ship as networks of their own. Close check (Neon): done.

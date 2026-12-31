@@ -34,3 +34,22 @@ Ways to break it, by reading:
 **Possible fixes:** (a) in `route_broken_lines`, when no way is found or it is much longer, lay the crossover an edit would lay, free, as opening does for older saves; it keeps this line
 running, but at 52 min. (b) Let a stored way that breaks only R121 stand until the line is next edited; it keeps 26 min, but the check needs a mark per line, a small old model beside the new one.
 (c) Let R121 pass a short stretch between two single tracks (here 49 m); no save step at all, but it changes a rule Anita approved. Whichever: give 0.5 saves the list of lines that ran.
+
+## Fix proposal: the opening card names a line that stopped, for 0.5 saves too
+
+- **Can the file tell which lines ran?** Not from the track: it stores no broken mark (`load_changes` says so), and a line's stored way is judged by today's rules, so L50 looks
+  like a line the player broke. The header's `lineDays` (fares and running cost per line per day) can, to a day: a line that runs has an entry for the save's own day.
+  A line the player broke earlier has none. One broken on the save's last day or the day before would still be named.
+- **Files:** `workers/clockSaveOpen.ts` `openSave`: `h.running ?? (legacy ? ranInV04(..) : [])` becomes the same call for every save without `running`. `workers/ranInV04.ts`: an entry
+  from the save's newest day or the day before for a 0.5 save (0.4 keeps its 7 days), and with no record, no lines (0.4 keeps its guess). Its name and `ranInV04.test.ts` follow.
+  `load_changes`, `clockMain.ts` `restart`, the card (`ui/ToolNotes.tsx` `changeRows`) and its strings stay. Files saved by 0.6 carry `running`.
+- **Counts** (`ran.mjs`, `rs2.py`; every save opened at level 118 with its own day record): today 0 cards.
+  | saves | lines | 7 days as for 0.4: named | 1 day: named | of those, ran in 0.5.2.1 |
+  |---|---|---|---|---|
+  | 6 really saved at level 118 | 693 | 3 in 1 save, all wrong (na-875, last ran 4 days before) | 0 | 0 |
+  | 79 from levels 42-117 | 5,682 | 45 in 16 | 45 in 16 | 0; 44 already broken once 0.5.2.1 opened them |
+  | 163 from 0.4 and older | 19,946 | 35 in 22 | 35 in 22 | 1 (L50); 31 already broken once 0.5.2.1 opened them |
+- **Reading it:** the last two rows overstate it. Their day record is from before 0.5.2.1 opened them, so it still says "ran today" of lines 0.5.2.1 itself can't run. Once played in 0.5.2.1 those
+  lines get no new entries and drop out. In a save that skipped 0.5.2 they'd be named, rightly if they ran until then (22 are in `her-1354`, level 110); I can't tell that from a line broken that day.
+- **Limits:** a weekday-only line saved on a Sunday isn't named. `asianita-day-678` (0.5.1.1) has no entry after day 663 for 265 lines that ran, cause unknown: such a file names too few, never too many.
+- No save showed the card's other two rows (over half its trains lost, a longer route).

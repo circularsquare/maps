@@ -86,9 +86,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8578 [P1] {L:small-fixes} Fix what the 0.6 release review found in the app
-  - Context: Release review of 12-31: the notice of trains bought on opening is wiped by Switch to Metro; the Rebuild button can stay off; Demand window numbers never show on phones; the Color button runs off narrow phones.
-  - Goal: The six app fixes in the plan are in, seen in one game run.
 - T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
   - Context: notes/release-review-0.6.md 'Can wait': items 4, 5, 7 to 12, 14, 15 and 17, most old or rare. Item 12: the question before deleting a station never names a bus line that loses its stop.
   - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
@@ -329,9 +326,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together
-  - Context: Landing 2 is next: the arrows beside the signs. The turn back signs hold trains (RunStop::turns_here).
-  - Goal: A click on the turn back sign always turns trains there
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again

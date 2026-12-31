@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c361",
+      "text": "at a terminal, an arrow shows beside the turn back signs. click it and trains go past the station, turn farther out and stop on the way back",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8371",
+      "by": "t8371b",
+      "at": "2026-12-31T20:50:03Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c358",
       "text": "trains keep turning back at the terminal platforms you clicked when you change the line later",
       "edited": null,
