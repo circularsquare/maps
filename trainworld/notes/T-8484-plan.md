@@ -133,7 +133,7 @@ They become the Production files when landing 1 is in.
 - `trainworld/wiki/read/line-capacity.md`
 
 ## Production files
-Landing 3 only (landings 1 and 2 are on master: 3485290ce, 35f6c9db9). Landing 4 adds TroubleList.tsx and docs/ui-panels.md.
+Landing 3 only (landings 1 and 2 are on master: 3485290ce, 35f6c9db9). Landing 4 adds the Issues list.
 - `trainworld/sim/src/track/net/service.rs#weekend_places_by#ask_of#put_ask`
 - `trainworld/sim/src/track/world/settle.rs#stale_weekend_lines#snap_once#settle_weekend_with`
 - `trainworld/sim/src/track/world/ops.rs#collect_set_rates`
