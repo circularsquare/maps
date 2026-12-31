@@ -92,6 +92,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
   - Context: Second phone look of 12-31 (notes/T-8526.md, last section): the real networks map is a thin band, boxes overlap while drawing, a hover covers the line title, plus and minus are 13 px, the select bar runs off, Modes scrolls sideways.
   - Goal: Each is fixed or closed with a reason, seen at 390 px.
+- T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped
+  - Context: Anita 12-31: yes, also for 0.5 saves. A line that ran on the save's newest day or the day before and doesn't run now is named. notes/live-saves-0.6.md, Fix proposal. For 0.6.
+  - Goal: Opening a 0.5 save whose line stops names it; no other save names one.
+- T-8587 [P1] {L:small-fixes} Phone texts say hold and tap (taking, 2026-12-31, agent t8587)
+  - Context: Anita 12-31: yes to three wordings, on touch only: 'Hold, then drag to select track and stations.', 'Tap the red and green bar at the top of the screen to see how people travel', 'Tap the dot by High to see if there are enough trains'. For 0.6.
+  - Goal: No text on touch says Hover or a plain Drag for these three.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -177,6 +183,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
+- T-8586 [P1] {L:other-modes} Half of maglev's running cost follows local income
+  - Context: Anita 12-31: 'maybe partly scale it? but have roughly half be fixed? idk'. Today it is the same worldwide while fares follow income, so a maglev can't pay in India at the starting fare. For 0.6.
+  - Goal: Half fixed, half scaled as other trains; docs, Modes window and wiki say so.
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -356,10 +365,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off
   - Context: With Exact stops at a Terminal, a waypoint past the last stop can't be reached because the turn back sign holds the trains; the refusal wrongly blames one-way track. Without a Terminal it works. Found by T-8371 landing 2.
   - Goal: Trains stop on the way out and turn at the waypoint; one undo brings the sign back.
-- T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it
+- T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it (taking, 2026-12-31, agent t8583)
   - Context: The arrow is refused when a station stands farther along the track, 1.3 km of free track or not: a new crossover is only offered where trains arrive at a stop or a track end, never just past a stop they pass. Older than the arrow. notes/T-8371.md.
   - Goal: The arrow lays a crossover within 450 m past the station and trains turn there; no detour warning for a way the player chose.
-- T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off
+- T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off (taking, 2026-12-31, agent t8584)
   - Context: With exact stops on, the arrow at a terminal clicked on and off, then exact stops off: one sign lit, was two, and the line fits fewer trains. The platform list is lost at the arrow click and nothing gives it back. notes/T-8371.md, plan in its own notes.
   - Goal: Turning exact stops off lights a terminal's platforms again when none was chosen; a chosen single sign stays.
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order

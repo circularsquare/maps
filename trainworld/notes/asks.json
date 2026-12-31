@@ -8,22 +8,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-31-23",
-    "title": "Run the big regions script once",
-    "text": "May I run the new script that picks the regions giving double and triple achievement points (pipeline/big_regions.py --dry in the t8558 copy)? It only reads and prints. The builder's permissions refused it, so it has never run; expected: nothing changed, 120 double, 40 triple.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-25",
-    "title": "Three phone wordings",
-    "text": "On phones only, are these good? 'Hold, then drag to select track and stations.' (was: Drag to select track and stations.) 'Tap the red and green bar at the top of the screen to see how people travel' (was: Hover the...) 'Tap the dot by High to see if there are enough trains' (was: Hover the...)",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-31-28",
     "title": "The new text of 0.6",
     "text": "Which of the 18 suggested changes in artifacts/trainworld/new-text-0.6.txt are OK (I'd make all), and is there anything in the rest (19 to 102) you'd change?",
@@ -48,14 +32,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-31-32",
-    "title": "two of the owner's friends who aren't friends",
-    "text": "Ask Anita: two of the owner's friends who aren't friends with each other: do they see each other's names on the map? My pick: no, it says \"another player\". A1 doesn't depend on this. (from r-46cbddd6 T-5138, report)",
-    "since": "2026-12-31",
-    "by": "Plan shared maps' first server part",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-31-33",
     "title": "Bus update: the road sets how fast a bus goes?",
     "text": "For the bus update after 0.6. New rule: a bus goes as fast as its road, and each stop costs time. Streets 25 km/h in town, up to 50 outside; motorways 35 in town, up to the bus's top speed outside. Today speed also depends on how far the bus is from a stop, which nothing shows. 88% of 632 lines stay within 5%. Pick: yes. Page: C:/Users/anita/projects/maps/artifacts/trainworld/scratch/busdesign/index.html",
@@ -75,30 +51,6 @@
     "id": "a-2026-12-31-35",
     "title": "Bus update: figures for the double decker and the coach",
     "text": "For the bus update after 0.6. Double decker: 135 riders, 40 s a stop, $1.1M, $7/km. Coach: 55 seats and nobody stands, 60 s a stop, $0.7M, $6/km. Pick: take them, tune after a playtest. Page: C:/Users/anita/projects/maps/artifacts/trainworld/scratch/busdesign/index.html",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-36",
-    "title": "Download 75 map files (17.5 GB) for the last data runs",
-    "text": "May world data download 75 map files from Geofabrik, 17.5 GB in all, for the last four data runs after 0.6 (India and its neighbours 1.8 GB, Russia, the Caucasus and Central Asia 4.9, Turkey, the Middle East and Africa 2.2, Canada, Latin America and Australia 8.6)? They fix zones whose borders or coast are wrong. Fetched run by run and deleted after, so never more than about 9 GB at once. List with sizes: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\map-files-batches-5-8.txt. World data's pick: yes, since fixing them later means calculating those commutes twice. Europe's 83 files (18 GB) wait until Europe is run again for another reason.",
-    "since": "2026-12-31",
-    "by": "world",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-31-37",
-    "title": "Turning past a terminal with exact stops",
-    "text": "When you chose one arrow you counted on exact stops plus a waypoint for the other way round: stop on the way out, then turn farther along. That works at a station without a terminal. With one, the turn back sign holds the trains and the waypoint is refused. My plan: putting a waypoint past the terminal turns the sign off by itself, right after 0.6. Okay to wait until then?",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-38",
-    "title": "Name lines that stop when an old game opens in 0.6",
-    "text": "Games from the live version: should the card on opening name a line that stopped because of the update? On December 28 you left this out for 0.5 games. Since then new track rules came in, and a test of 286 networks (25,790 lines) saved by the live version found one line that stops on opening; today the player would only see it in Issues. I'd name it, and only lines that ran when the game was saved. Yes?",
     "since": "2026-12-31",
     "by": "orch14",
     "role": "main"
