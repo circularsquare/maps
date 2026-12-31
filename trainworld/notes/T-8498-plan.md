@@ -290,3 +290,9 @@ at there shows on that arrow, though it is stored as arriving against it. This i
 **Tests, by the click the player makes:** row 1 again with the same circle pressed twice (the stop is gone, the line as before); the circle that lights is the one pressed; the same with Exact off if a normal line can store such an end.
 Every row of section 7 that says "off again" presses the same circle.
 **In the game:** her clicks once more, a picture after the first press and after the second.
+**Answered after the builder's question (9b):** today a circle against one-way track is also pressable where trains could turn into the platform (`reachable_places`, T-6827). That goes: one-way track always has one pressable circle, its own
+arrow. Anita's decision of 12-17 (DECISIONS.md, T-6827) is "stop circles follow each track's way, plus turning platforms where a line ends", and at an end the turning platform now shows on its own arrow.
+- **Changed expected result, approved:** `t6018_platform_edit_keeps_stub_turn_pinned_stop` looks for E on the track's own arrow and presses it there; the stop, the route and the round trip after it stay as the test has them.
+- docs/track-and-service.md (T-5140, T-6827) loses "plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there", and says where a turned end shows.
+- **Lost, accepted:** picking, in the middle of an exact line, a platform against its track where trains turn partway. No exact line in the 1,520 counted has one (section 2, C: all 12 are normal lines). Stops stored so keep working and can be
+  taken off. At a line's end every platform trains can turn at stays pickable, also to move the end there (R67, R93), each on its one circle.
