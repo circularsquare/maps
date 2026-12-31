@@ -829,6 +829,17 @@ input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: def
 .ds-when { grid-area: when; align-self: center; }
 .ds-num { grid-area: num; align-self: center; text-align: end; font-variant-numeric: tabular-nums; }
 .ds-narrow { display: none; }
+.ds-between { --arc-mid: #b5a89c; margin-top: 14px; }
+:root[data-shade="dark"] .ds-between { --arc-mid: #a79a92; }
+.ds-between-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 14px; }
+.ds-map { display: block; margin: 8px 0; overflow: hidden; stroke: none; }
+.ds-coast { fill: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+.ds-arc { fill: none; stroke-linecap: round; }
+.ds-dot { fill: color-mix(in srgb, var(--text) 75%, var(--bg)); }
+.ds-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-inline-end: 28px; }
+.ds-key > span { display: inline-flex; align-items: center; gap: 5px; }
+.ds-key-line { width: 26px; background: var(--arc-mid); }
+.ds-key-swatch { width: 10px; height: 10px; }
 @container (max-width: 720px) {
   :is(.modes-panel, .demand-panel) .saves-head { flex-wrap: wrap; }
   :is(.modes-key, .demand-panel .saves-head .group) { order: 1; flex-basis: 100%; }

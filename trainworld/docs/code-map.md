@@ -203,10 +203,11 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `purposes.ts`, `transitModes.ts`, `splitTip.ts`: purpose/mode labels and split hover
 - `purposeTable.ts`: generated from `sim/src/demand/purpose.rs` (`write_purpose_table`): purpose keys, crossing kinds, day rates and period shares
 - `demandSheet.ts`: the Demand window's rows: a city's trips by type and length, and each type's hours
+- `countryArcs.ts`: the trips between countries on that window's map (`country-arcs.json`, `pipeline/country_arcs.py`)
 - `trip.ts`: trip explorer state, averaging, period merge
 - `farChunks.ts` groups small far ends for display (`FAR_CHUNK` is 10 trips a day). This leaves the demand figures alone.
 - `stationUse.ts` supplies circles and panels. `riderSample.ts` samples one rider on a train. `today.ts` covers the past 24 hours.
-- `corridorFigures.ts` and `corridorShares.ts` read corridor rows and 16-bit non-rail shares. `marketRule.ts` covers off-station car and plane trips.
+- `corridorFigures.ts` and `corridorShares.ts` read corridor rows and 16-bit non-rail shares; `placeCorridors` gives one city's, solved or not. `marketRule.ts` covers off-station car and plane trips.
 - `money.ts` estimates fares and shares for the page. `demandFeed.ts` sends demand facts through `app/src/workers/protocolWorked.ts` to `app/src/workers/clockWorked.ts`.
   The worker works out and pays fares, splits upkeep and computes points, stars and goals. `demandFeed.ts` compares the answer's stamps with the latest inputs to compute `moneyCaughtUp`.
 - Keep rules a worker needs free of page signals. See `moneyRules.ts`, `pointsRules.ts`, `regionRules.ts`, `zonePlace.ts` (`placeAt`, `stationZone`) and `stops.ts` (`stopsById`).
@@ -368,7 +369,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
   In `saveRun.tsx` storage writes wait for each other so a slow read can leave other choices open.
 - Account, community and feedback start at `AccountPanel.tsx`, `Community.tsx` and `FeedbackPanel.tsx`.
 - For a loading problem check `app/page-start.js` before `LoadingScreen.tsx`. See `map/pageLogo.ts` for the inline logo, `loading-card.css` for the map card and `style.css`, `style-inspector.css`, `style-main.css` and `style-screens.css` for UI styles.
-- `HelpPanel.tsx` opens the explainers: `ModesSheet.tsx`, `DemandSheet.tsx` (drawings in `demandScenes.tsx`) and its own `HelpTopicPanel`.
+- `HelpPanel.tsx` opens the explainers: `ModesSheet.tsx`, `DemandSheet.tsx` (drawings in `demandScenes.tsx`, its map in `CountryArcs.tsx`) and its own `HelpTopicPanel`.
 - `Modal.tsx`, `widgets.tsx`, `tip.ts` and `scroller.ts` are shared. Keys, SVG bullets and focus holds live under `game/` (`app/src/game/keys.ts`, `app/src/game/bullet.ts`, `app/src/game/blurHold.ts`).
 
 #### inspector/

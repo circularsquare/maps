@@ -612,11 +612,22 @@ in view on the day shown, which its Day buttons change as the Settings row does 
   then the holidays. Work holds the commutes to other cities. A longer trip is far as far as the rule's far term draws it
   (`farawayShare`), so one pair of cities can be part near and part far. The holidays are a part of the four
   rows above, so they have a figure and no share.
-- **Figures** are the ones the city view's By purpose graph adds up: the city's trips by length and its corridors.
+- **Figures** are the ones the city view's By purpose graph adds up: the city's trips by length and its corridors. Where
+  nothing can carry a trip between cities (no station in the game, or its load over and no solve with a market on its way, as with
+  stations near no city), they and the city view's To other places come from the market rows, the same as a solve's (`placeCorridors`).
+  Otherwise all three wait for a solve, also while a save loads or when a city's data failed to load.
 - **Curves** share one distance axis (log, 400 m to 18,000 km), and each is drawn to its own height, so only shapes compare.
 - **Hours** come from the purpose table; a longer trip's two ways share one set.
 - **With no figures**: "Calculating trips" stands in for the city's name while they are worked out, "No city open" while the map
-  shows no city. The rows, lines and hours stay either way. With the long trips off, their rows are left out.
+  shows no city. The rows, lines and hours stay either way. With the long trips off, their rows and the map are left out.
+- **The map of trips between countries** (`ui/CountryArcs.tsx`, its figures in `game/countryArcs.ts`) draws `country-arcs.json`, which
+  each freeze makes and which downloads when the window opens; a build with no such file has no map. An arc is as thick as the
+  pair's trips on the day shown (the country view's sum) and colored by its border multiplier, a sandbox player's own included.
+  It opens on the world, on a phone on Europe, with the pairs of 20,000+ trips and each country's biggest of 300+.
+- **Pointing at a country** shows its arcs of 300+ trips, 40 at most and at least its 8 biggest, and fades the rest. Its land is found on
+  a half degree grid, else the nearest dot in reach; right on its dot, a country too small for the grid (Singapore) comes first. A tap
+  picks a country until a tap on the sea or another one.
+- **Pairs never shown** are `NO_ARC` in `pipeline/country_arcs.py`; their trips are left out of the totals too.
 
 **Hiding the interface** (`ui/hideUi.ts`): F2 (`HIDE_UI_KEY`, any panel or field, with no
 modifier) puts `ui-hidden` on the page, whose rule in `style.css` hides every panel and control over the map,

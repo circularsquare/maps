@@ -4,7 +4,8 @@
 import { signal } from "@preact/signals";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { activeCity, cityById, viewedZone, type City } from "../game/cities";
-import { demandAskTurn, demandView, intercityDemand, marketDue, rowsOf } from "../game/demand";
+import { placeCorridors } from "../game/corridorFigures";
+import { demandAskTurn, demandView } from "../game/demand";
 import { AXIS_KM, hourShares, rowColour, rowName, rowTotals, sheetLayers, sheetRows, type SheetRow } from "../game/demandSheet";
 import { bigDistance, count, metresFromShown, shortDistance, wholeDistance } from "../game/format";
 import { noTrips } from "../game/loading";
@@ -18,6 +19,7 @@ import { worldView } from "../game/worldTotals";
 import { farTrips, lengthsOf, wantLengths } from "../game/zoneLengths";
 import { t, type MessageKey } from "../i18n";
 import { tPlace } from "../i18n/places";
+import { CountryArcs } from "./CountryArcs";
 import { DayChoice } from "./DayChoice";
 import { Landscape, SceneTile } from "./demandScenes";
 import { Timing } from "./inspector/PurposeBreakdown";
@@ -53,15 +55,11 @@ function useLayers(city: City | null): Layers | null {
   const dv = demandView.value, day = shownDay.value;
   useEffect(() => { if (city) wantLengths(city.id); }, [city?.id, dv?.version, dv?.round, day, demandAskTurn.value]);
   useEffect(() => { if (!marketOff()) void loadMarketRows(); }, []);
-  const local = city && lengthsOf(city.id), market = intercityDemand.value;
-  const known = marketOff() || (!marketDue.value && marketRowsReady.value);
-  // asked of the workers; the figures wait for them (T-2136)
-  const rows = market && city ? rowsOf(market.corridors, city.place) : null;
-  return useMemo(() => {
-    if (!city || !local || !known) return null;
-    const far = market && !marketOff() ? farTrips(city.place, market.corridors) : [];
-    return far && sheetLayers(city.place, local, far);
-  }, [city?.place, local, market, rows, known]);
+  const local = city && lengthsOf(city.id), market = city && placeCorridors(city.place);
+  // the holidays and near or far need the market rows
+  const known = marketOff() || marketRowsReady.value;
+  return useMemo(() => (city && local && market && known ? sheetLayers(city.place, local, farTrips(city.place, market)) : null),
+    [city?.place, local, market?.c, market?.r, known]);
 }
 
 function Curve({ row, layers, line }: { row: SheetRow; layers: Layers | null; line: number[] | null }) {
@@ -126,6 +124,7 @@ function Sheet() {
         <div class="ds-num">{totals && <><b>{count(trips)}</b>{row !== "holidays" && <div class="muted">{share >= 0.1 ? pctWhole(share) : pct1(share)}</div>}</>}</div>
       </div>;
     })}
+    {!marketOff() && <CountryArcs />}
   </>;
 }
 

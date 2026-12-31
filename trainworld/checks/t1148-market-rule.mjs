@@ -2,10 +2,12 @@
 // against the sim's (sim/src/demand/intercity.rs) on the world's rows: for a few thousand pairs of
 // places (near ones, far ones by road, across the Channel, to and from Hokkaido, across seas), the
 // distance, the car's minutes to the far place, the reference minutes, the corridor's plane and car
-// shares, the trips a day and the share of them that are holidays; and the longer trips' period shares on every kind of day. Run after
+// shares, the trips a day and the share of them that are holidays; and the longer trips' period shares on every kind of day; and
+// Norway's pairs in the Demand window's table (pipeline/country_arcs.py), where the tree has one; and Toronto's whole corridor
+// table, which the city's views read from the rows before anything is solved. Run after
 // any change to the market's rule on either side.
 //   node trainworld/checks/t1148-market-rule.mjs
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { PURPOSE_DAYS } from '../app/src/game/purposeTable.ts';
 import { loadApp, marketDrives, marketRows, registry } from './lib.mjs';
 import init, { MarketPacks, NetIn, day_factors } from '../app/src/wasm/demand/sim.js';
@@ -92,7 +94,22 @@ for (const [a, b] of pairs) {
 const nRouted = pairs.filter(([a, b]) => rule.driveOf(a, b) !== rule.RULE_DRIVE).length;
 console.log(`${fails > before ? 'FAIL' : 'PASS'} t1148 place pairs${what}: ${pairs.length} (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')}; ${nRouted} routed, of ${routed} in the drives table), worst car ${worst.car.toFixed(4)} min, reference ${worst.ref.toFixed(4)} min, plane share ${worst.air.toExponential(1)}, trips ${worst.trips.toExponential(1)} of theirs, holiday share ${worst.holiday.toExponential(1)}`);
 }
+/** Every corridor of `name`, as the workers send them to the page against `placeTable`. */
+function compareTable(name, what) {
+  const own = named(name), before = fails, v = api.place_rows(new Uint32Array([own])), sim = new Map();
+  for (let i = 0; i < v.length; i += 7) if (v[i + 1] !== v[i + 2]) sim.set(v[i + 1] === own ? v[i + 2] : v[i + 1], v.subarray(i + 3, i + 7));
+  const mine = rule.placeTable(own), sums = [0, 0];
+  if (mine.length !== sim.size) fail(`${name}: ${mine.length} corridors against the sim's ${sim.size}`);
+  for (const { other, longer, commute, air, car } of mine) {
+    const s = sim.get(other);
+    sums[0] += longer; sums[1] += commute;
+    if (!s) fail(`${name} - ${reg.market.places[other].name}: not in the sim's table`);
+    else [longer, commute, air, car].forEach((x, i) => { if (!near(x, s[i], i < 2 ? 1e-6 : 1e-4, 1e-5) && !(x !== x && s[i] !== s[i])) fail(`${name} - ${reg.market.places[other].name}: ${['longer trips', 'commute legs', 'plane share', 'car share'][i]} ${x} against the sim's ${s[i]}`); });
+  }
+  console.log(`${fails > before ? 'FAIL' : 'PASS'} t1148 ${name}'s table${what}: ${mine.length} corridors, ${sums[0].toFixed(0)} longer trips and ${sums[1].toFixed(0)} commute legs`);
+}
 compare('');
+compareTable('Toronto', '');
 // countrySums loads its own rows and drives. Give it the same files as the sim.
 const fetchBefore = globalThis.fetch;
 globalThis.fetch = async (url) => String(url).endsWith('market-drives.bin')
@@ -115,17 +132,34 @@ for (const [cc, total] of totals) {
   const long = sum ? rule.borderLong(['NO', cc].sort().join('|'), sum, 1) : 0;
   if (!near(long, total, 1e-6)) fail('NO-' + cc + ': country ' + long + ' vs places ' + total);
 }
+// within what the table's three figures leave out
+const table = new URL('../app/src/game/country-arcs.json', import.meta.url);
+if (existsSync(table)) {
+  const held = JSON.parse(readFileSync(table, 'utf8')).pairs.filter(([key]) => key.split('|').includes('NO')), before = fails;
+  if (!held.length) fail('no pairs for Norway in country-arcs.json');
+  let off = 0;
+  for (const [key, long, commuters, multiplier] of held) {
+    const sum = norway.get(key.split('|').find((c) => c !== 'NO'));
+    const want = sum ? [rule.borderLong(key, sum, 1), sum.commuters, rule.borderShare(key, sum)] : [0, 0, 0];
+    [long, commuters, multiplier].forEach((v, i) => {
+      if (!near(v, want[i], 0, 0.01)) fail(`${key} in country-arcs.json: ${v} against the country view's ${want[i]}`);
+      if (want[i]) off = Math.max(off, Math.abs(v / want[i] - 1));
+    });
+  }
+  console.log(`${fails > before ? 'FAIL' : 'PASS'} t1148 country-arcs.json: Norway's ${held.length} pairs, at most ${(100 * off).toFixed(2)}% off`);
+}
 const sandbox = {};
-for (const [key, value] of [['FR|GB', 5], ['DE|FR', 0.2]]) {
+for (const [key, value, commutes = 1] of [['FR|GB', 5], ['DE|FR', 0.2], ['CA|US', 3, 0.5]]) {
   const [a, b] = key.split('|');
   const sums = await rule.pairSums(a, b);
-  sandbox[key] = [value / rule.borderShare(key, sums), 1];
+  sandbox[key] = [value / rule.borderShare(key, sums), commutes];
   const place = (cc) => places.find((p) => row.get(p).country === cc);
   pairs.push([place(a), place(b)]);
 }
 rule.borderRatios.value = sandbox;
 open(rows);
-compare(' with FR|GB at 5 and DE|FR at 0.2');
+compare(' with FR|GB at 5, DE|FR at 0.2 and CA|US at 3');
+compareTable('Toronto', ' with CA|US at 3 and its commuters halved');
 // the longer trips' period shares (days.rs share_out = SHARES x load factor for them)
 // day_factors is [7 days][purposes][5 periods] then [7 days][purposes] rates (weekday, Saturday, Sunday, away, going out, coming back, average: days.rs DAY_KINDS),
 // then [7 days] the longer trips' lean sign and touristy tilt (T-5958); the longer trips are the last purpose

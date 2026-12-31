@@ -13,7 +13,7 @@ import { dataUrl } from "./dataBase";
 import { EARTH_R } from "./frame";
 import { invariants } from "./invariants";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
-import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
+import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY } from "./days";
 import { PERIODS } from "./periods";
 import { LONG_LEGS } from "./purposes";
 import { HOLIDAY_B, LONGER_WEEK, PURPOSE_DAYS } from "./purposeTable";
@@ -178,6 +178,10 @@ export function longerShare(day: number, q: number): number {
   if (day === BACK_DAY) return RUSH_LONGER * WEEKEND_SHARES[1][q];
   return WEEKDAY_RATE * (day === 0 ? SHARES[q] : day === AVERAGE_DAY ? (5 * SHARES[q] + on(0) + on(1)) / 7 : on(Math.min(day, 2) - 1));
 }
+/** Longer trips and commutes on demand day `day` per weekday's (their rows' day rates in purposeTable.ts) */
+export const longDay = (day: number) => PERIODS.reduce((s, _, q) => s + longerShare(day, q), 0);
+const WORK_RATE = PURPOSE_DAYS.work.dayRate;
+export const workDay = (day: number) => (day === 0 || day === OUT_DAY ? 1 : day === AVERAGE_DAY ? 5 / 7 + (WORK_RATE[0] + WORK_RATE[1]) / 7 : day === AWAY_DAY || day === BACK_DAY ? WORK_RATE[1] : WORK_RATE[day - 1]);
 /** days.rs `RUSH_LONGER` */
 const RUSH_LONGER = 2;
 /** days.rs `lean_sign` */
@@ -507,6 +511,28 @@ export function farawayShare(a: number, b: number): number {
   const both = (gr: number) => directed(p, q, out, gr, tl) + directed(q, p, back, gr, tl);
   const all = both(ground(km));
   return all > 0 ? both(0) / all : 0;
+}
+
+/** T-8511: place `a`'s corridors as the sim's table has them (`place_rows`), from the market rows alone: with each other place
+ * the stored longer trips both ways, the commute legs, and the shares of the longer trips not by rail that fly and that drive. */
+export function placeTable(a: number): { other: number; longer: number; commute: number; air: number; car: number }[] {
+  const p = marketRow(a);
+  if (!p || !rows) return [];
+  const out = [], own = new Map(p.commute);
+  for (const q of rows.values()) {
+    const b = q.place;
+    if (b === a) continue;
+    const longer = 2 * placeTrips(a, b);
+    let commute = 2 * ((own.get(b) ?? 0) + (q.commute?.find((x) => x[0] === a)?.[1] ?? 0));
+    if (commute && p.country !== q.country) {
+      const [c, d] = [p.country, q.country].sort(), r = borderRatios.value[`${c}|${d}`], named = r?.[2] && namedKey(a, b);
+      commute *= (named ? r[2]![named] : undefined) ?? r?.[1] ?? 1;
+    }
+    if (!(longer + commute > 0)) continue;
+    const there = corridorOf(a, b)!, air = 0.5 * (there.air + corridorOf(b, a)!.air);
+    out.push({ other: b, longer, commute, air, car: there.road ? 1 - air : 0 });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- T-4617: trips across a border

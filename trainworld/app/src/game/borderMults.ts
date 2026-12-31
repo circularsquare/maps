@@ -3,11 +3,8 @@
 import { batch, computed, effect } from "@preact/signals";
 import { moneyState } from "./money";
 import { borderRatios, bordersPending, type BorderRatio, type BorderRatios } from "./borderTable";
-import { borderLong, borderShare, borderX, countrySums, longerShare, namedAcross, pairSums, type BorderSums } from "./marketRule";
+import { borderLong, borderShare, borderX, countrySums, longDay, namedAcross, pairSums, workDay, type BorderSums } from "./marketRule";
 import { CITIES, REGISTRY, zoneCountry } from "./cities";
-import { PERIODS } from "./periods";
-import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY } from "./days";
-import { PURPOSE_DAYS } from "./purposeTable";
 import { allPackedOutlines } from "../map/coarseOutlines";
 import { nearCountries, type NearAsk, type NearCountries } from "./countryNear";
 import { tNumber } from "../i18n";
@@ -67,18 +64,18 @@ export function startBorderMults() {
   });
 }
 
-/** Longer trips and commutes on demand day `day` per weekday's (their rows' day rates in purposeTable.ts) */
-const longDay = (day: number) => PERIODS.reduce((s, _, q) => s + longerShare(day, q), 0);
-const WORK_RATE = PURPOSE_DAYS.work.dayRate;
-const workDay = (day: number) => (day === 0 || day === OUT_DAY ? 1 : day === AVERAGE_DAY ? 5 / 7 + (WORK_RATE[0] + WORK_RATE[1]) / 7 : day === AWAY_DAY || day === BACK_DAY ? WORK_RATE[1] : WORK_RATE[day - 1]);
+/** Trips a day both ways across a border on demand day `day`: the longer trips, and two a commuter. */
+export const acrossTrips = (long: number, commuters: number, day: number) => long * longDay(day) + 2 * commuters * workDay(day);
+/** A pair's commuters now per its own; pairs of cities set apart (`namedAcross`) left out */
+export const commuteX = (key: string) => borderRatios.value[key]?.[1] ?? 1;
 /** Trips a day both ways between the pair's two countries on demand day `day`, as the rows hold them: the long trips at
  * the factor now (the table's) and two a commuter, at the table's commute ratio. Everyday outings across are not in
  * the rows. */
 export function borderTrips(key: string, s: BorderSums, day: number): number {
-  const [a, b] = key.split("|"), r = borderRatios.value[key], kc = r?.[1] ?? 1;
+  const [a, b] = key.split("|"), named = borderRatios.value[key]?.[2], kc = commuteX(key);
   let held = s.commuters * kc;
-  for (const [pair, c] of s.named) held += c * ((r?.[2]?.[pair] ?? kc) - kc);
-  return borderLong(key, s, borderX(a, b)) * longDay(day) + 2 * held * workDay(day);
+  for (const [pair, c] of s.named) held += c * ((named?.[pair] ?? kc) - kc);
+  return acrossTrips(borderLong(key, s, borderX(a, b)), held, day);
 }
 
 const nearOf = new Map<string, Promise<NearCountries>>();

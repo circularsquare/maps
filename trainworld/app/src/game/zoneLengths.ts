@@ -4,7 +4,8 @@
 import { signal } from "@preact/signals";
 import { CITIES, type City, type CityId } from "./cities";
 import { greatCircleM } from "./frame";
-import { demandAskTurn, demandView, eachCorridor, rowsOf, zoneTripLengths, type Corridors } from "./demand";
+import type { PlaceCorridors } from "./corridorFigures";
+import { demandAskTurn, demandView, eachCorridor, zoneTripLengths } from "./demand";
 import type { FarTrips, TripLengths } from "./tripLengths";
 import { holidayShare } from "./marketRule";
 import { shownDay } from "./ui";
@@ -55,11 +56,8 @@ const placeCity = (place: number) => {
 const km = ([lon1, lat1]: [number, number], [lon2, lat2]: [number, number]): number => greatCircleM(lon1, lat1, lon2, lat2) / 1000;
 
 /** The trips between `place` and every other place, as the city view's To other places counts
- * them, each at the distance between the two places' centres; null while the place's rows are
- * asked of the workers (T-2136). */
-export function farTrips(place: number, c: Corridors): FarTrips[] | null {
-  const r = rowsOf(c, place);
-  if (!r) return null;
+ * them, each at the distance between the two places' centres. */
+export function farTrips(place: number, { c, r }: PlaceCorridors): FarTrips[] {
   const out: FarTrips[] = [];
   const here = placeCity(place)?.center;
   eachCorridor(c, r, (from, to) => from !== to && (from === place || to === place), (from, to, v) => {

@@ -4,8 +4,13 @@
 
 import { computed } from "@preact/signals";
 import { CITIES } from "./cities";
-import { shareOf } from "./corridorShares";
-import { askEverydayPartners, eachCorridor, intercityDemand, INTERCITY_PLACES, rowsLanded, rowsOf, type CorridorRows, type Corridors } from "./demand";
+import { shareCode, shareOf } from "./corridorShares";
+import { askEverydayPartners, demandByDay, eachCorridor, intercityDemand, INTERCITY_PLACES, marketComing, marketIn, NO_CORRIDORS, rowsLanded, rowsOf, type CorridorRows, type Corridors } from "./demand";
+import { borderRatios } from "./borderTable";
+import { gameReady, noTrips, zoneFailures } from "./loading";
+import { loadMarketRows, longDay, marketRowsReady, placeTable, workDay } from "./marketRule";
+import { marketOff, shownDay } from "./ui";
+import { world } from "./world";
 import type { marketKinds } from "./trip";
 
 const PLACES = INTERCITY_PLACES.length;
@@ -129,12 +134,49 @@ export async function pairKindsNow(a: number, b: number): Promise<ReturnType<typ
 /** `zoneRowOf` for a place, from the corridors alone (checks). */
 export const zoneRow = (c: Corridors, place: number): Float64Array | null => zoneRowOf(marketPairs(c), zoneOf(place));
 
+/** A place's rows and the day's corridors they are read by. */
+export interface PlaceCorridors { c: Corridors; r: CorridorRows }
+/** the newest `unsolved`, kept for the views that ask again as they draw */
+let kept: { place: number; day: number; borders: unknown; got: PlaceCorridors } | null = null;
+/** `place`'s corridors where no market is solved, as a solve with no rail gives them (checks/t1148-market-rule.mjs). */
+function unsolved(place: number, day: number): PlaceCorridors {
+  const borders = borderRatios.value;
+  if (kept?.place === place && kept.day === day && kept.borders === borders) return kept.got;
+  const t = placeTable(place), n = t.length;
+  const r: CorridorRows = {
+    key: "", n, at: Uint32Array.from(t.keys()), from: new Uint32Array(n).fill(place), to: Uint32Array.from(t, (x) => x.other),
+    longer: Float32Array.from(t, (x) => x.longer), commute: Float64Array.from(t, (x) => x.commute),
+    air: Uint16Array.from(t, (x) => shareCode(x.air)), car: Uint16Array.from(t, (x) => shareCode(x.car)),
+  };
+  const got = { c: { ...NO_CORRIDORS, longerScale: longDay(day), commuteScale: workDay(day) }, r };
+  kept = { place, day, borders, got };
+  return got;
+}
+/** Nothing can carry a trip between places: the game has no station, or its load is over, no solve with a market is on its
+ * way (its stations are near no city) and no city's data failed to load. */
+function nothingCarries(solved: boolean): boolean {
+  const s = world.value?.save;
+  if (s && !s.stations.length && !s.lines.length) return true;
+  return !solved && gameReady.value && !noTrips.value && !marketComing.value && !zoneFailures.value.size;
+}
+/** `place`'s corridors on the day shown, for every view of one city: the solve's, or the market rows' own where nothing
+ * carries them. Null while they are calculated or asked. */
+export function placeCorridors(place: number): PlaceCorridors | null {
+  const day = shownDay.value, d = demandByDay.value[day], c = d?.intercity?.corridors ?? NO_CORRIDORS;
+  const solved = marketIn(d), r = solved || marketOff() ? rowsOf(c, place) : null;
+  if (r) return { c, r };
+  if (!nothingCarries(solved)) return null;
+  if (marketRowsReady.value) return unsolved(place, day);
+  void loadMarketRows();
+  return null;
+}
+
 export interface PlaceTrips { all: number; rail: number; air: number; none: number }
 /** The city view's To other places: `place`'s trips with each other place, both ways, biggest first. */
-export function placeFigures(c: Corridors, place: number): [number, PlaceTrips][] | null {
-  const r = rowsOf(c, place);
-  if (!r) return null;
-  const byPlace = new Map<number, PlaceTrips>();
+export function placeFigures(place: number): [number, PlaceTrips][] | null {
+  const got = placeCorridors(place);
+  if (!got) return null;
+  const { c, r } = got, byPlace = new Map<number, PlaceTrips>();
   eachCorridor(c, r, (from, to) => from !== to && (from === place || to === place), (from, to, v) => {
     const other = from === place ? to : from;
     const p = byPlace.get(other) ?? { all: 0, rail: 0, air: 0, none: 0 };
