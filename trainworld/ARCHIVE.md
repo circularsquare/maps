@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back (2026-12-31): closed without code: Landed in c9e9eb9f8: a real ring line is one closed line and trains run round; the 45 networks are built on it 12-31.
+- T-8564 [P2] {L:map-look} Planes are orange everywhere in the game (2026-12-31): MODE_COLOURS.other is the orange for planes everywhere; ZoneTrips has air. Close check (Neon): done.
 - T-8526 [P1] {L:releases} Check the phone version and show Anita screenshots before 0.6 (2026-12-31): closed without code: Checked 12-31: 0.6 can be played on a phone; faults to fix are T-8569, pictures sent to Anita. notes/T-8526.md.
 - T-8567 [P2] {L:other-modes} Maglev's starting fare matches high speed's (2026-12-31): MAGLEV_FARE in fareCurve.ts is 1.25. Close check (Neon): done.
 - T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs (2026-12-31): CountryArcs.tsx pins a country; its arcs have tags; Esc unpins first. Close check (Neon): done.

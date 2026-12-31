@@ -364,9 +364,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back
-  - Context: T-8518's trial (notes/T-8518-trial.md): Berlin S41 and S42, Shanghai 4 (two patterns), Moscow metro 5 and 11 are stored as open lines whose two ends are stations of the same name 9 to 64 m apart, so trains turn there. Older than that change; look through all 63 for more.
-  - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
   - Goal: Of the drawings that pass a line's stops about equally near, the shortest wins; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
@@ -376,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Landing 3: buttons and look, the wiki pages, the changelog item and the game run. A planned track stays ordinary when its whole piece is rebuilt: settle it there.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
-- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (taking, 2026-12-31, agent t8498b)
+- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
   - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
