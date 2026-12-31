@@ -2087,10 +2087,138 @@ fn t7359_shunt_before_an_unbuilt_station() {
     assert_eq!(a.w.net.frozen_past(), [false]);
 }
 
+fn t8487_shunt_past_another_pair() {
+    use crate::track::net::{path_edge, View};
+    use crate::track::shunt::FarTurn;
+    use crate::track::wasm::test_util::{auto_off, place};
+
+    fn line(y0: f64, y1: f64, west: Option<(f64, f64)>) -> (TrackApi, u32) {
+        let mut a = scenes::straight(4, 20000.0, &[]).a;
+        a.set_cash(1e12);
+        auto_off(&mut a);
+        let east = place(&mut a, 2000.0, -14.0, 300, "East");
+        let north = place(&mut a, 19000.0, -14.0, 300, "North");
+        draw_xo(&mut a, 1800.0, y0, 1690.0, y1);
+        draw_xo(&mut a, 18750.0, -6.0, 18600.0, -2.0);
+        if let Some((x, y)) = west {
+            place(&mut a, x, y, 80, "West");
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[north, east], 6, 6, 6, 8, 255, "L".into()), 0, "{}", a.issues());
+        (a, l)
+    }
+
+    #[track_caller]
+    fn check(a: &TrackApi, l: u32, shunts: usize, waiting: bool) -> Vec<u32> {
+        let net = &a.w.net;
+        assert!(a.w.svc.lines[l as usize].running);
+        assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+        let stops = net.line_run_stops(l);
+        let back = net.back_path(l).unwrap();
+        assert_eq!(net.shunt_spans(net.shunt_m(&stops), &stops[1], &back).len(), shunts);
+        assert_eq!(net.paths_past([&stops[0], &stops[1]], [net.line_path(l), &back], View::Planned), waiting);
+        let mut pieces: Vec<_> = back.into_iter().map(path_edge).collect();
+        pieces.dedup();
+        pieces
+    }
+
+    fn room(a: &TrackApi, l: u32) -> f64 {
+        let net = &a.w.net;
+        let e = edge_at(a, 1600.0);
+        let turn = FarTurn { shunt_m: net.shunt_m(&net.line_run_stops(l)), tram: false, mirror: &[] };
+        net.far_turn_run(e, net.edge_len[e as usize], 0, [2, 3], turn).unwrap()
+    }
+
+    for (y0, y1) in [(-2.0, -6.0), (-6.0, -2.0)] {
+        let (mut a, l) = line(y0, y1, None);
+        let pieces = check(&a, l, 1, false);
+        let seconds = a.w.svc.lines[l as usize].round_trip[0];
+        let distance = room(&a, l);
+        for x in [1600.0, 1450.0] {
+            let (b, id) = line(y0, y1, Some((x, 14.0)));
+            assert_eq!(check(&b, id, 1, false), pieces);
+            assert!((b.w.svc.lines[id as usize].round_trip[0] - seconds).abs() <= 1.0);
+            assert_eq!(room(&b, id), distance);
+        }
+
+        let west = place(&mut a, 1600.0, 14.0, 80, "West");
+        for built in [false, true] {
+            if built {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            assert_eq!(check(&a, l, 1, false), pieces);
+            assert!(a.waited_ends(l, None).unwrap_or_default().is_empty());
+        }
+        assert_eq!(place(&mut a, 1600.0, -14.0, 80, "West"), west);
+        assert!(a.w.net.has_blueprint_platforms(west));
+        assert_eq!(check(&a, l, 1, true), pieces);
+        assert_eq!(a.waited_ends(l, Some(&[Passed::Station(west)])).unwrap_or_default(), [scenes::station_named(&a, "East")]);
+
+        let (b, id) = line(y0, y1, Some((1600.0, -14.0)));
+        check(&b, id, 0, false);
+    }
+}
+
+fn t8487_lent_turn_inside_shunt_length() {
+    use crate::track::shunt::Reversal;
+    use crate::track::wasm::{balloon_tests::tallinn, test_util::place};
+
+    for beside in [false, true] {
+        let (mut a, [p, pu, _, _]) = tallinn(true, None, 5000.0);
+        let trunk = edge_at(&a, 200.0);
+        for _ in 0..2 {
+            assert_eq!(a.add_track(&[trunk], 1), 0, "{}", a.issues());
+        }
+        let r = place(&mut a, 200.0, -14.0, 80, "R");
+        let west = beside.then(|| {
+            assert_eq!(a.add_station_as(3, trunk, 180.0, 0.0, 80, "West".into(), scenes::TEMPLATE_SINGLE, 1, 180.0, 14.0), 0, "{}", a.issues());
+            a.last_stations()[0]
+        });
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        add_line(&mut a, l, p, pu);
+        let net = &a.w.net;
+        let d = net.line_data(l).unwrap();
+        let back = &d.back.as_ref().unwrap().path;
+        let stops = net.line_run_stops(l);
+        let e = net.shunt_m(&stops);
+        let &[k] = net.path_reversals(back).as_slice() else { panic!("{back:?}") };
+        let x = net.edge_a[trunk as usize];
+        if let Some(w) = west {
+            let slots = a.station_slots(w);
+            assert!(!slots.is_empty() && slots.iter().all(|&s| s < 2), "{slots:?}");
+            assert_eq!(a.station_slots(r), [2, 3]);
+            assert_eq!(net.path_nodes(back[k - 2]), (x, w));
+        }
+        assert_eq!(net.path_nodes(back[k - 1]), (west.unwrap_or(x), r));
+        assert_eq!(net.reversal(e, &stops[1], back, k), Reversal::ShortShunt);
+        assert!(!net.shunt_at(e, &stops[1], back, k) && !net.free_turn(e, &stops[1], back, k));
+        assert!(net.turnless(pu) && net.turn_point(back[k - 1]));
+        assert!(net.check_line(l).is_ok(), "beside {beside}: {:?}", net.check_line(l));
+        assert!(a.w.svc.lines[l as usize].running, "service, beside {beside}");
+
+        // Changing the loop's direction reroutes the line, so check the original path against the new ends.
+        let legs = singles(&a);
+        assert_eq!(a.set_edges_oneway(&legs, &vec![3; legs.len()]), 0, "{}", a.issues());
+        let net = &a.w.net;
+        assert!(!net.turnless(pu) && !net.turnless(p));
+        assert!(net.path_runs(back, &stops));
+        a.w.net.set_line(l, Some(d)).unwrap();
+        let net = &a.w.net;
+        let checked = net.check_line(l);
+        assert!(matches!(checked, Err(crate::track::net::Issue::LinePath { .. })), "{checked:?}");
+        assert!(!net.line_broken[l as usize], "service must check the path itself");
+        assert!(!crate::track::service::build_line(net, l).ok);
+    }
+}
+
 /// R27: a two-way double with W and A on the north track, M and B on the south. A train from B crosses to A only by
 /// shunting onto the piece that ends at M, where that run doesn't stop: its reversal is a shunt, whichever run it is.
 #[test]
 fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
+    t8487_shunt_past_another_pair();
+    t8487_lent_turn_inside_shunt_length();
     let mut a = jointed_double(&[0.0, 4000.0], &[0]);
     let mut stop = |x: f64, y: f64| {
         let e = edge_at(&a, x);
@@ -2129,8 +2257,8 @@ fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
 /// A line W - M - E whose 80 m platform at M is on the westbound track alone. Past E its trains turn 120 m beyond the
 /// crossover, which is 150 m before a joint, whether or not a station stands on the track beyond.
 fn t7438_only_the_way_back_stops_at_the_shortest_platform() {
-    let turned = [true, false].map(|station_beyond| {
-        let mut a = jointed_double(&[0.0, 4320.0, 6000.0], &[]);
+    let line = |joint, station_beyond| {
+        let mut a = jointed_double(&[0.0, joint, 6000.0], &[]);
         let mut stop = |x: f64, len: u16, template: u8, count: u8, y: f64| {
             let e = edge_at(&a, x);
             assert_eq!(a.add_station_as(3, e, x, 0.0, len, format!("S{x}"), template, count, x, y), 0, "{x}: {}", a.issues());
@@ -2150,6 +2278,11 @@ fn t7438_only_the_way_back_stops_at_the_shortest_platform() {
         }
         let net = &a.w.net;
         assert_eq!(net.line_run_stops(0), [vec![w, es], vec![es, m, w]], "premise: only the way back stops at M");
+        Some(a)
+    };
+    let turned = [true, false].map(|station_beyond| {
+        let a = line(4320.0, station_beyond)?;
+        let net = &a.w.net;
         let back = net.back_path(0).unwrap();
         let &[k] = net.path_reversals(&back).as_slice() else { panic!("the way back turns once: {back:?}") };
         let (x, _) = a.w.svc.position(net, 0, 1, a.w.svc.lines[0].runs[1].node_s[k]);
@@ -2158,6 +2291,20 @@ fn t7438_only_the_way_back_stops_at_the_shortest_platform() {
         Some([x, drawn, searched - route_secs(&a, 0)].map(f64::round))
     });
     assert_eq!(turned, [Some([4290.0, 4290.0, 0.0]); 2], "where trains turn, where that is drawn, and the search's cost over the stored route's");
+
+    // Past W the first leg fits the line's 120 m shunt but not the 240 m its outward stops alone would give.
+    let a = line(1680.0, false).unwrap();
+    let net = &a.w.net;
+    let input = CycleInput::line(net, 0, View::Planned).unwrap();
+    let c = input.runs();
+    let paths = a.stored_paths(0);
+    let &[k] = net.path_reversals(paths[0]).as_slice() else { panic!("one turn past W") };
+    assert!((net.entry_len(paths[0][k - 1]) - 150.0).abs() < 1.0);
+    assert_eq!(net.shunt_m(&c.runs), 120.0);
+    let visits = [0, 1].map(|r| crate::track::runs::run_visits(net, &c, r, paths[r]));
+    let (turns, _) = net.own_turns(&c, paths, visits.each_ref());
+    assert_eq!(turns[0], [k]);
+    assert!((net.route_cycle(&c).unwrap().cost_s - route_secs(&a, 0)).abs() < 1e-6);
 }
 
 /// R27: past W the track runs on to a dead end. A train turns a train length plus 40 m past the crossover there, however
@@ -2450,7 +2597,7 @@ fn t7443_a_track_end_is_a_turn_of_its_own() {
         assert!(net.path_runs(&path, &[vec![], vec![]]));
         assert_eq!(net.reversal(e, &[], &path, k), want, "{e} m, {legs:?}");
         assert_eq!(net.shunts(e, &[], &path) == [k], matches!(want, Reversal::Shunt { .. }));
-        assert_eq!(net.shunt_short(e, &[], &path), (want == Reversal::ShortShunt).then_some(k));
+        assert_eq!((2..path.len()).find(|&i| net.reversal(e, &[], &path, i) == Reversal::ShortShunt), (want == Reversal::ShortShunt).then_some(k));
     }
 }
 

@@ -106,7 +106,7 @@ impl Network {
                     total += self.entry_time(h) + self.entry_time(self.shunt_back(h)?);
                 }
                 let there_and_back: Vec<_> = legs.iter().copied().chain(legs.iter().rev().filter_map(|&h| self.shunt_back(h))).collect();
-                let past = legs[..legs.len() - 1].iter().any(|&h| self.at_cut(h));
+                let past = legs[..legs.len() - 1].iter().any(|&h| self.shunt_waits_at(h).is_some());
                 let waits = legs.iter().any(|&h| self.waits_on(rules.view, h) || self.shunt_back(h).is_some_and(|b| self.waits_on(rules.view, b)));
                 Some((exit_over(back0, &there_and_back)?, total, past, waits))
             }).collect());

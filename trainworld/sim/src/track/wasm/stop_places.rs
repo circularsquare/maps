@@ -357,10 +357,10 @@ fn lap_passes(net: &Network, d: &LineData, r: usize, station: u32) -> Vec<LapPas
         return vec![];
     }
     let sn = net.stop_nodes_for(path, own);
+    let shunt = net.shunt_m(&laps);
     let stands = crate::track::runs::both_stands(d.circuit.runs(), d.one_way);
     let rules = crate::track::net::StopRules { vias: Some(&d.circuit), run: r as u8, ..crate::track::net::StopRules::NONE };
-    let Some((at, _)) = net.match_rows(&sn.nodes, own, &stands, &net.stop_turns(&sn, path), rules, &sn.arr) else { return vec![] };
-    let shunt = net.shunt_m(&laps);
+    let Some((at, _)) = net.match_rows(&sn.nodes, own, &stands, &net.stop_turns(shunt, &sn, path), rules, &sn.arr) else { return vec![] };
     let mut out = vec![];
     // (entry `j` arrives at node `j + 1`)
     for hop in (0..own.len() - 1).filter(|&g| !own[g..=g + 1].contains(&station)) {

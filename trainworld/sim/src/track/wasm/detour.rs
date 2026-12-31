@@ -24,12 +24,12 @@ pub(in crate::track::wasm) fn cycle_len_m(net: &Network, cycle: &CycleRuns, runs
         .sum()
 }
 
-fn split_run_hops(net: &Network, stops: &[u32], own: &[u32], stands: &[Vec<Stand>; 2], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
+fn split_run_hops(net: &Network, e: f64, stops: &[u32], own: &[u32], stands: &[Vec<Stand>; 2], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
     if stops.len() < 2 || path.is_empty() {
         return vec![];
     }
     let sn = net.stop_nodes_for(path, own);
-    let turns = net.stop_turns(&sn, path);
+    let turns = net.stop_turns(e, &sn, path);
     let Some((at, stopped)) = net.match_rows(&sn.nodes, stops, stands, &turns, rules, path) else {
         return vec![];
     };
@@ -145,10 +145,11 @@ impl TrackApi {
         let rules = net.line_rules(id);
         let [fwd, ret] = [0, 1].map(|r| crate::track::runs::way_rows(d.circuit.runs(), &d.stops, r).nodes);
         let (own, stands) = (net.line_run_stops(id), net.line_stands(id));
-        out.extend(split_run_hops(net, &fwd, &own[0], &stands, &d.path, rules));
+        let e = net.shunt_m(&own);
+        out.extend(split_run_hops(net, e, &fwd, &own[0], &stands, &d.path, rules));
         if !(closed(&d.stops) && d.one_way) {
             if let Some(back_path) = net.back_path(id) {
-                out.extend(split_run_hops(net, &ret, &own[1], &stands, &back_path, rules.for_run(1)));
+                out.extend(split_run_hops(net, e, &ret, &own[1], &stands, &back_path, rules.for_run(1)));
             }
         }
         out

@@ -60,10 +60,9 @@ impl Turn {
     }
 }
 
-/// The reversals of `turns` that stand no turnaround of their own, and which of them are lent.
-fn covered_turns(turns: &[(usize, Turn)]) -> (Vec<usize>, Vec<usize>) {
-    let at = |keep: fn(Turn) -> bool| turns.iter().filter(|x| keep(x.1)).map(|x| x.0).collect();
-    (at(Turn::covered), at(|t| t == Turn::Lent))
+/// The reversals of `turns` that stand no turnaround of their own.
+fn covered_turns(turns: &[(usize, Turn)]) -> Vec<usize> {
+    turns.iter().filter(|x| x.1.covered()).map(|x| x.0).collect()
 }
 
 const FRESH: u8 = 1;
@@ -772,16 +771,13 @@ impl Network {
             return Err(Issue::TramTrack { line: l });
         }
         let own = &own[usize::from(rules.run)];
-        if self.shunt_short(shunt_m, own, path).is_some() {
-            return Err(Issue::LinePath { line: l });
-        }
         let mut nodes = Vec::with_capacity(path.len() + 1);
         nodes.push(self.path_nodes(path[0]).0);
         nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
-        let turns = self.stop_reversals(own, path);
+        let turns = self.stop_reversals(shunt_m, own, path);
         let Some(at) = self.match_rows(&nodes, stops, stands, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
@@ -944,8 +940,8 @@ impl Network {
 
     /// `path_reversals` of a run over `stops` that must fall on a stop: all but `free_turn` reversals (at a track end, by a stub move, or a
     /// shunt right past a switch on two-way track).
-    pub fn stop_reversals(&self, stops: &[u32], path: &[PathEntry]) -> Vec<usize> {
-        self.path_reversals(path).into_iter().filter(|&k| !self.free_turn(stops, path, k)).collect()
+    pub fn stop_reversals(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> Vec<usize> {
+        self.path_reversals(path).into_iter().filter(|&k| !self.free_turn(e, stops, path, k)).collect()
     }
 
     /// L2: a lap over loop stops `stops` is a balloon lap when it turns back from its last
@@ -1001,18 +997,18 @@ impl Network {
     }
 
     /// Internal turns covered by the terminus stands, without platform or waypoint constraints.
-    pub fn end_turns(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
+    pub fn end_turns(&self, e: f64, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
         let visits = serve_walk(self, &stand_list(stops, &[]), &[], 0.0, path);
-        self.end_turns_on(stops, path, &visits, kind, came_in).0
+        self.end_turns_on(e, stops, path, &visits, kind, came_in)
     }
 
     /// The sim stands no extra turnaround for a reversal covered by `TurnState`.
-    pub(crate) fn end_turns_on(&self, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>) -> (Vec<usize>, Vec<usize>) {
-        covered_turns(&self.run_turns(stops, path, visits, kind, came_in, &mut [false; 2]))
+    pub(crate) fn end_turns_on(&self, e: f64, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
+        covered_turns(&self.run_turns(e, stops, path, visits, kind, came_in, &mut [false; 2]))
     }
 
     /// Only stops this run serves bound a stretch or end a fresh departure.
-    pub(super) fn run_turns(&self, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>, lent: &mut [bool; 2]) -> Vec<(usize, Turn)> {
+    pub(super) fn run_turns(&self, e: f64, stops: &[u32], path: &[PathEntry], visits: &Visits, kind: LoopKind, came_in: Option<PathEntry>, lent: &mut [bool; 2]) -> Vec<(usize, Turn)> {
         if stops.len() < 2 || path.len() < 2 {
             return vec![];
         }
@@ -1035,7 +1031,7 @@ impl Network {
                 state = state.stopped(false, rev);
                 next += 1;
             } else if rev {
-                let (turn, after) = state.reverse(self, p, own, self.shunt_at(stops, path, k), stretch, false);
+                let (turn, after) = state.reverse(self, p, own, self.shunt_at(e, stops, path, k), stretch, false);
                 out.push((k, turn));
                 state = after;
             } else {
@@ -1077,8 +1073,9 @@ impl Network {
     /// `open_end_turns`, and per run whether the end it arrives at has lent its turnaround.
     fn open_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> ([Vec<(usize, Turn)>; 2], [bool; 2]) {
         let mut lent = [false; 2];
+        let e = self.shunt_m(&c.runs);
         let turns = std::array::from_fn(|r| {
-            let turns = self.run_turns(c.runs[r], paths[r], visits[r], LoopKind::None, paths[1 - r].last().copied(), &mut lent);
+            let turns = self.run_turns(e, c.runs[r], paths[r], visits[r], LoopKind::None, paths[1 - r].last().copied(), &mut lent);
             lent.swap(0, 1);
             turns
         });
@@ -1099,7 +1096,7 @@ impl Network {
     /// trains stop there before or after it (R28). An end has one, so where it comes before the stop, the first reversal
     /// after the stop is a turn partway. Route choice charges a turn before the stop all the same (`open_end_turns`):
     /// free, it would make passing the platform on the way in the cheaper route.
-    pub(crate) fn own_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> ([(Vec<usize>, Vec<usize>); 2], [bool; 2]) {
+    pub(crate) fn own_turns(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], visits: [&Visits; 2]) -> ([Vec<usize>; 2], [bool; 2]) {
         let (mut turns, mut turned) = self.open_turns(c, paths, visits);
         let first = turns.each_ref().map(|t| t.iter().position(|x| x.1 == Turn::RunEnd));
         for r in 0..2 {

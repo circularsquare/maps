@@ -828,7 +828,7 @@ fn t7319_unbuilt_station_turnless_and_load_reroute() {
     let leave_bp = with_part(entry(tail_e, key, 1), 1);
     bad_out.extend([into_bp, leave_bp]);
     bad_out.extend_from_slice(&cy.runs[0][rev..]);
-    let bp_rev = a.w.net.stop_reversals(&[na, nb], &bad_out);
+    let bp_rev = a.w.net.stop_reversals(a.w.net.shunt_m(&cr.runs), &[na, nb], &bad_out);
     assert!(bp_rev.iter().any(|&k| a.w.net.path_nodes(bad_out[k - 1]).1 == bp), "bad_out must have a stop_reversal at bp");
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 1, 0, 0, "Loop".into()), 0, "{}", a.issues());

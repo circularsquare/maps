@@ -621,7 +621,7 @@ fn run_seg_times(net: &Network, d: &LineData, r: usize, path: &[PathEntry]) -> V
     }
     let nodes: Vec<u32> = run.iter().map(|s| s.node).collect();
     let sn = net.stop_nodes_for(path, &nodes);
-    let turns = net.stop_turns(&sn, path);
+    let turns = net.stop_turns(net.shunt_m(&crate::track::net::run_stop_nodes(d)), &sn, path);
     let rules = crate::track::net::StopRules { vias: Some(&d.circuit), run: r as u8, ..crate::track::net::StopRules::NONE };
     let Some((at, _)) = net.match_rows(&sn.nodes, &nodes, &crate::track::runs::both_stands(d.circuit.runs(), d.one_way), &turns, rules, &sn.arr) else {
         return vec![0.0; run.len() - 1];

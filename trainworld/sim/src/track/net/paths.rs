@@ -441,11 +441,12 @@ impl Network {
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
         let [fwd, ret] = [0, 1].map(|r| crate::track::runs::way_rows(self.line_runs(l), stops, r));
         let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
-        let turns = self.stop_reversals(&own[0], path);
+        let e = self.shunt_m(&own);
+        let turns = self.stop_reversals(e, &own[0], path);
         let Some(at) = self.match_rows(&nodes, &fwd.nodes, &stands, &turns, rules, path) else { return true };
         let back = self.back_path(l).filter(|b| !b.is_empty()).and_then(|b| {
             let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-            let at = self.match_rows(&rnodes, &ret.nodes, &stands, &self.stop_reversals(&own[1], &b), rules.for_run(1), &b)?;
+            let at = self.match_rows(&rnodes, &ret.nodes, &stands, &self.stop_reversals(e, &own[1], &b), rules.for_run(1), &b)?;
             Some((b, at))
         });
         let back = back.as_ref().map(|(b, at)| (&ret.stations[..], &b[..], at));
@@ -474,8 +475,9 @@ impl Network {
     /// using `match_rows` with run `r`'s stop rules.
     pub(crate) fn stop_places(&self, l: u32, r: u8, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<usize>)> {
         let rules = self.line_rules(l).for_run(r);
-        let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[r as usize]);
-        let (at, _) = self.match_rows(&sn.nodes, stops, &self.line_stands(l), &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        let own = self.line_run_stops(l);
+        let sn = self.stop_nodes_for(path, &own[r as usize]);
+        let (at, _) = self.match_rows(&sn.nodes, stops, &self.line_stands(l), &self.stop_turns(self.shunt_m(&own), &sn, path), rules, &sn.arr)?;
         let pos = at.iter().map(|&k| sn.path_from(k)).collect();
         let end_of = at.iter().map(|&k| sn.path_to(k)).collect();
         Some((pos, end_of))

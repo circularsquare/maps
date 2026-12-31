@@ -1754,7 +1754,7 @@ impl Network {
     }
 
     /// Visits each `past` step of the round trip `paths` (`[run0, run1]`, calling at `run_stops`) until `visit` returns
-    /// true: a stub move past an unbuilt station or crossover, or a shunt across an unbuilt station's cut. A shunt's own
+    /// true: a stub move past an unbuilt station or crossover, or a shunt past a planned platform on its track. A shunt's own
     /// moves are the shunt's, whichever stub walk offers them too, as `train_steps` runs them. A step is visited once for
     /// each thing it passes, none standing for a station on another branch.
     pub(in crate::track) fn for_each_past_step(
@@ -1765,7 +1765,6 @@ impl Network {
             Passed::Station(n) => paths.iter().any(|path| path.iter().any(|&p| self.path_nodes(p).1 == n)),
             Passed::Single(_) => true,
         };
-        let cut = |p: PathEntry| Some(self.path_nodes(p).1).filter(|&n| self.at_cut(p) && self.station(n).is_some_and(|s| !s.built));
         for (r, path) in paths.into_iter().enumerate() {
             // Each lap of a loop closes onto itself; an open line's runs close onto each other.
             let onto = if is_loop { r } else { 1 - r };
@@ -1775,7 +1774,7 @@ impl Network {
             let stubs: Vec<_> = (0..path.len())
                 .filter_map(|i| step(i).filter(|&(_, q)| self.stub_move_past(path[i], q)).map(|(to, q)| (i, to, q)))
                 .collect();
-            if stubs.is_empty() && !path.iter().any(|&p| cut(p).is_some()) {
+            if stubs.is_empty() && !path.iter().any(|&p| self.shunt_waits_at(p).is_some()) {
                 continue;
             }
             let spans = if path.windows(2).any(|w| self.turns_back(w[0], w[1])) {
@@ -1784,7 +1783,7 @@ impl Network {
                 vec![]
             };
             for &(k, m, _) in &spans {
-                for u in path[k - m..k - 1].iter().filter_map(|&h| cut(h)) {
+                for u in path[k - m..k - 1].iter().filter_map(|&h| self.shunt_waits_at(h)) {
                     if visit(Some(Passed::Station(u)), PastStep::Shunt { at: (r, k - m) }) {
                         return;
                     }
@@ -1932,7 +1931,7 @@ impl Network {
         let visits = run_visits(self, c, r, paths[r]);
         let (turns, kind) = if c.one_way || stops_closed(c.runs[0]) {
             let kind = self.priced_lap_kind(c, r, paths[r]);
-            (self.run_turns(c.runs[r], paths[r], &visits, kind, paths[r].last().copied(), &mut [false; 2]), kind)
+            (self.run_turns(self.shunt_m(&c.runs), c.runs[r], paths[r], &visits, kind, paths[r].last().copied(), &mut [false; 2]), kind)
         } else {
             let other = run_visits(self, c, 1 - r, paths[1 - r]);
             let mut pair = [&visits, &other];
@@ -1954,7 +1953,7 @@ impl Network {
     fn lap_price(&self, c: &CycleRuns, r: usize, lap: &[PathEntry], balloon: bool, e: f64) -> f64 {
         let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
         let visits = run_visits(self, c, r, lap);
-        let turns = self.run_turns(c.runs[r], lap, &visits, kind, lap.last().copied(), &mut [false; 2]);
+        let turns = self.run_turns(e, c.runs[r], lap, &visits, kind, lap.last().copied(), &mut [false; 2]);
         let mut cost = self.run_price(c, lap, &visits, &turns, kind, e);
         if balloon {
             cost += c.turn_s.terminus_s;

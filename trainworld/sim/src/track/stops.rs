@@ -93,8 +93,8 @@ impl Network {
     }
 
     /// `stop_reversals` of `path` as places in its stop nodes `sn` (`stop_nodes_for`).
-    pub fn stop_turns(&self, sn: &StopNodes, path: &[PathEntry]) -> Vec<usize> {
-        self.stop_reversals(&sn.own, path).into_iter().map(|k| sn.at[k]).collect()
+    pub fn stop_turns(&self, e: f64, sn: &StopNodes, path: &[PathEntry]) -> Vec<usize> {
+        self.stop_reversals(e, &sn.own, path).into_iter().map(|k| sn.at[k]).collect()
     }
 
     /// `path_reversals` of `path` as places in its stop nodes `sn`.

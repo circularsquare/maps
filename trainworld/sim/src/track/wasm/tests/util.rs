@@ -203,6 +203,12 @@ pub(crate) fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
     a.iter().chain(b.iter()).copied().collect()
 }
 
+#[track_caller]
+pub(crate) fn place(a: &mut TrackApi, x: f64, y: f64, len: u16, name: &str) -> u32 {
+    assert_eq!(a.add_station_as(3, edge_at(a, x), x, 0.0, len, name.into(), scenes::TEMPLATE_SIDE, 2, x, y), 0, "{name}: {}", a.issues());
+    a.last_stations()[0]
+}
+
 /// The piece of 2+ tracks under (x, 0).
 pub(crate) fn edge_at(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;

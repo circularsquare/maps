@@ -410,12 +410,6 @@ pub(crate) fn serve_walk(net: &Network, stands: &[Stand], vias: &[(usize, HopVia
     visits
 }
 
-pub(crate) fn reversals_ok(net: &Network, stops: &[u32], path: &[PathEntry], visits: &Visits, borrowed: &[usize]) -> bool {
-    net.path_reversals(path).into_iter().all(|k| {
-        visits.entries().any(|i| i as usize == k) || net.free_turn(stops, path, k) || borrowed.contains(&k)
-    })
-}
-
 /// Per-run stop lists: 0 out, 1 back; run 1 empty on a one-way line or closed loop.
 pub type Runs = [Vec<RunStop>; 2];
 
@@ -879,11 +873,18 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         let rules = crate::track::net::StopRules { ones: &old_ones, ..crate::track::net::StopRules::NONE };
         let legs = net.legs(order, &old_ones);
         let passable: Vec<bool> = (0..order.len()).map(|j| !new_closed && j > 0 && j + 1 < order.len() && (legs[j] || (net.node_ok(order[j]) && net.way_limited(order[j])))).collect();
-        // `own` is the stops `path0` was routed through, which its reversals are found with (`run_stop_nodes`).
-        let (path0, path1_hint, use_run0, own) = match path_hint {
-            PathHint::Run0(p, b) => (Some(p), b, true, if old0.is_empty() { order.to_vec() } else { old0.iter().map(|s| s.node).collect() }),
-            PathHint::Stops(p) => (Some(p), None, false, order.to_vec()),
-            PathHint::NoRoute => (None, None, false, vec![]),
+        // The path was routed with these runs, before the edit assigns the new stops.
+        let (path0, path1_hint, use_run0, nodes) = match path_hint {
+            PathHint::Run0(p, b) => {
+                let nodes = if old.iter().all(Vec::is_empty) {
+                    [order.to_vec(), order.to_vec()]
+                } else {
+                    [old0, old1].map(|run| run.iter().map(|s| s.node).collect())
+                };
+                (Some(p), b, true, nodes)
+            }
+            PathHint::Stops(p) => (Some(p), None, false, [order.to_vec(), vec![]]),
+            PathHint::NoRoute => (None, None, false, Default::default()),
             PathHint::Search(view) => {
                 let mut keep: [Vec<bool>; 2] = [
                     (0..order.len()).map(|j| !passable[j] || player_one(old0, old1, order[j])).collect(),
@@ -895,8 +896,9 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                     s.dedup();
                     s
                 };
+                let lists = |k: &[Vec<bool>; 2]| [list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) }];
                 let route_keep = |k: &[Vec<bool>; 2]| {
-                    let (r0, r1) = (list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) });
+                    let [r0, r1] = lists(k);
                     net.plain_cycle([&r0, &r1], None, None, view)
                 };
                 let mut cy = route_keep(&keep);
@@ -918,13 +920,13 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                     }
                 }
                 routed_p = cy.map(|c| { let [r0, r1] = c.runs; routed_r1 = r1; r0 });
-                (routed_p.as_deref(), None, false, list(&keep[0], false))
+                (routed_p.as_deref(), None, false, lists(&keep))
             }
         };
         let path1 = path1_hint.unwrap_or(&routed_r1);
         let match_path = |p0: &[PathEntry], ms: &[u32]| {
-            let sn = net.stop_nodes_for(p0, &own);
-            let turns = net.stop_turns(&sn, p0);
+            let sn = net.stop_nodes_for(p0, &nodes[0]);
+            let turns = net.stop_turns(net.shunt_m(&nodes), &sn, p0);
             let (at, stopped) = if ms == order { net.match_run_passable(&sn.nodes, ms, &turns, rules, &sn.arr, &passable)? } else { net.match_run(&sn.nodes, ms, &turns, rules, &sn.arr)? };
             let rev_turns = net.path_turns(&sn, p0);
             Some((sn, at, stopped, legs.clone(), rev_turns, ms.to_vec(), path1))
@@ -1497,12 +1499,12 @@ impl LineData {
             let own_or_back = |st: &u32| stops.contains(st) || back_only.contains(st);
             let mut back: Vec<u32> = self.circuit.runs()[1].iter().rev().map(|s| s.serves).filter(own_or_back).collect();
             back.dedup();
-            let [own, _] = crate::track::net::run_stop_nodes(self);
-            let sn = net.stop_nodes_for(&self.path, &own);
+            let own = crate::track::net::run_stop_nodes(self);
+            let sn = net.stop_nodes_for(&self.path, &own[0]);
             let ones = ones_of(net, self.circuit.runs());
             let rules = crate::track::net::StopRules { ones: &ones, ..crate::track::net::StopRules::NONE };
             let fwd = service_rows(&self.circuit.runs()[0], &stops, false).0;
-            let matched = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, &self.path), rules, &sn.arr);
+            let matched = net.match_run(&sn.nodes, &fwd, &net.stop_turns(net.shunt_m(&own), &sn, &self.path), rules, &sn.arr);
             // Whether the list as it stands has these stops, in both runs' order.
             let in_order = |run: &[u32]| {
                 let mut list = self.stops.iter();

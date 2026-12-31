@@ -127,9 +127,9 @@ fn her_r3_reverse_right_past_a_switch() {
     let k = revs[0];
     assert_eq!(net.path_nodes(path[k - 1]).0, sw, "Spur - East runs in from the switch to reverse");
     let stops = net.line_stops(l_east);
-    assert!(net.shunt_at(stops, path, k) && net.free_turn(stops, path, k), "a shunt, needing no stop");
-    let ls = a.w.svc.lines[l_east as usize].clone();
     let e = net.shunt_m(&net.line_run_stops(l_east));
+    assert!(net.shunt_at(e, stops, path, k) && net.free_turn(e, stops, path, k), "a shunt, needing no stop");
+    let ls = a.w.svc.lines[l_east as usize].clone();
     let run = &ls.runs[0];
     let at = run.shunts.first().map(|&k| k as usize).expect("the run reverses in a shunt");
     assert!((run.seg_len(at - 1) - e).abs() < 1e-6 && (run.seg_len(at) - e).abs() < 1e-6, "both legs run E = {e} m");
@@ -218,7 +218,7 @@ fn her_t5348_turn_past_crossover() {
             let revs = net.path_reversals(&paths[r]);
             assert_eq!(revs.len(), 1, "{label} run {r}: one reversal ({revs:?})");
             let k = revs[0];
-            assert!(net.shunt_at(&stops[r], &paths[r], k), "{label} run {r}: reversal is a shunt");
+            assert!(net.shunt_at(e, &stops[r], &paths[r], k), "{label} run {r}: reversal is a shunt");
             let run = &ls.runs[r];
             let at = run.shunts.first().map(|&x| x as usize).expect("run shunts");
             assert!((run.seg_len(at - 1) - e).abs() < 1e-6 && (run.seg_len(at) - e).abs() < 1e-6, "{label} run {r}: both legs E={e}");

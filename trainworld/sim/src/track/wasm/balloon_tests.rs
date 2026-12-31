@@ -188,7 +188,7 @@ fn t5426_lent_reversal_only_from_turnless_end() {
     let matched = |a: &TrackApi| {
         let net = &a.w.net;
         let sn = net.stop_nodes_for(back, &[t23, t4]);
-        net.match_run(&sn.nodes, &[t23, t4], &net.stop_turns(&sn, back), StopRules::NONE, back)
+        net.match_run(&sn.nodes, &[t23, t4], &net.stop_turns(net.shunt_m(&[[t4, t23], [t23, t4]]), &sn, back), StopRules::NONE, back)
     };
     let reversals: Vec<u32> = a.w.net.path_reversals(back).into_iter().map(|k| a.w.net.path_nodes(back[k - 1]).1).collect();
     assert_eq!(reversals, [hc], "one reversal off the stops, at HC");
@@ -232,7 +232,7 @@ fn t5695_run_end_turnaround_counted_once() {
     let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], back: None };
     a.w.net.set_line(id, Some(d)).unwrap();
     a.w.reload();
-    assert_eq!(a.w.net.end_turns(&stops, &lap, LoopKind::Balloon, lap.last().copied()).len(), 1);
+    assert_eq!(a.w.net.end_turns(a.w.net.shunt_m(&a.w.net.line_run_stops(id)), &stops, &lap, LoopKind::Balloon, lap.last().copied()).len(), 1);
     assert_eq!(a.w.net.turn_count(id, &stops, &lap), 1, "tail turn counted once");
     let split = a.line_dwell_split(id);
     assert!((split[1] - 180.0).abs() < 1e-6, "one turnaround in dwell split: {split:?}");
@@ -344,7 +344,7 @@ fn t5695_run_end_turnaround_counted_once() {
     };
     let cy = a.w.net.route_cycle(&cr_neg).expect("cycle reversing at tail_end after First");
     assert!(cy.runs[0].iter().any(|&p| a.w.net.path_nodes(p).1 == s.tail_end), "run 0 reverses at tail_end after First");
-    assert!(a.w.net.end_turns(&stops, &cy.runs[0], LoopKind::None, None).is_empty(), "passing First clears fresh: tail_end is partway");
+    assert!(a.w.net.end_turns(a.w.net.shunt_m(&cr_neg.runs), &stops, &cy.runs[0], LoopKind::None, None).is_empty(), "passing First clears fresh: tail_end is partway");
     assert!((a.w.net.cycle_cost(&cr_neg, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "negative-case cycle_cost matches router");
 }
 

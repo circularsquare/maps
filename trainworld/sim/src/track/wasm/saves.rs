@@ -86,13 +86,14 @@ fn reroute_against_ways(w: &mut TrackWorld, changed: &mut Vec<u32>) {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
             continue;
         }
+        let own = net.line_run_stops(l);
+        let e = net.shunt_m(&own);
         let unbuilt_turn = |run_stops: &[u32], path: &[crate::track::net::PathEntry]| {
-            net.stop_reversals(run_stops, path).into_iter().any(|k| {
+            net.stop_reversals(e, run_stops, path).into_iter().any(|k| {
                 let p = path[k - 1];
                 !run_stops.contains(&net.path_nodes(p).1) && net.platform_turn(p) && !net.turn_point(p)
             })
         };
-        let own = net.line_run_stops(l);
         let path_ok = net.line_path(l).iter().all(|&p| net.dir_ok(p)) && !unbuilt_turn(&own[0], net.line_path(l));
         let back_ok = net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_none_or(|b| {
             b.path.iter().all(|&p| net.dir_ok(p)) && !unbuilt_turn(&own[1], &b.path)

@@ -188,12 +188,12 @@ impl Network {
     }
 
     /// Where run `rules.run`'s own stops `st` are on its path `p` (`match_rows`), its trains standing at `stands`.
-    fn rows_at(&self, st: &[u32], stands: &[Vec<Stand>; 2], p: &[PathEntry], rules: StopRules) -> Option<Vec<usize>> {
+    fn rows_at(&self, e: f64, st: &[u32], stands: &[Vec<Stand>; 2], p: &[PathEntry], rules: StopRules) -> Option<Vec<usize>> {
         if st.len() < 2 || p.is_empty() {
             return None;
         }
         let sn = self.stop_nodes_for(p, st);
-        self.match_rows(&sn.nodes, st, stands, &self.stop_turns(&sn, p), rules, &sn.arr).map(|m| m.0)
+        self.match_rows(&sn.nodes, st, stands, &self.stop_turns(e, &sn, p), rules, &sn.arr).map(|m| m.0)
     }
 
     /// Load conversion for old saves: on a two-run line, move any waypoint whose own run's stored path does not pass
@@ -211,8 +211,8 @@ impl Network {
             let once = self.line_runs_once(l);
             let (own, stands) = (run_stop_nodes(&d), self.line_stands(l));
             let paths = [d.path.clone(), self.back_path(l).unwrap_or_default()];
-            let at = [0, 1].map(|r| self.rows_at(&own[r], &stands, &paths[r], self.line_rules(l).for_run(r as u8)));
             let e = self.shunt_m(&own);
+            let at = [0, 1].map(|r| self.rows_at(e, &own[r], &stands, &paths[r], self.line_rules(l).for_run(r as u8)));
             let mut moved = false;
             // (run, entry it is passed on, hop, spot)
             let mut out: Vec<(usize, usize, usize, TrackSpot)> = vec![];
@@ -252,7 +252,7 @@ impl Network {
 impl Network {
     /// Derive stored `RunStop` entries for one run from its routed `stops` and `path`
     /// (load-only helper moved from `net/paths.rs`); `came_in` the hop its train came in on at its first stop.
-    pub(crate) fn derive_run_exact_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, pin: Pin, picks: &[(u32, u32)], came_in: Option<PathEntry>) -> Vec<RunStop> {
+    pub(crate) fn derive_run_exact_stops(&self, e: f64, stops: &[u32], path: &[PathEntry], rules: StopRules, pin: Pin, picks: &[(u32, u32)], came_in: Option<PathEntry>) -> Vec<RunStop> {
         let serves_of = |node: u32| picks.iter().find(|x| x.1 == node).map_or(node, |x| x.0);
         if stops.is_empty() {
             return vec![];
@@ -276,7 +276,7 @@ impl Network {
                 .collect();
         }
         let sn = self.stop_nodes_for(path, stops);
-        let Some((at, stopped)) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr) else {
+        let Some((at, stopped)) = self.match_run(&sn.nodes, stops, &self.stop_turns(e, &sn, path), rules, &sn.arr) else {
             return stops
                 .iter()
                 .copied()
@@ -383,8 +383,9 @@ impl Network {
         });
         let rules = StopRules { ones: &saved.ones, plats: &saved.plats, vias: circuit.as_ref(), line: Some(l), run: 0 };
         let picks = saved.picks.as_slice();
+        let e = self.shunt_m(&[stops, saved.back.as_deref().unwrap_or(stops)]);
         if path.is_empty() {
-            let mut r0 = self.derive_run_exact_stops(stops, path, rules.for_run(0), pin, picks, None);
+            let mut r0 = self.derive_run_exact_stops(e, stops, path, rules.for_run(0), pin, picks, None);
             let once = stops_closed(stops) || stops.len() < 2;
             let mut r1 = if once {
                 vec![]
@@ -426,7 +427,7 @@ impl Network {
             }
             return ([r0, r1], None);
         }
-        let way = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks)).flatten();
+        let way = (!picks.is_empty()).then(|| self.way_stops(e, stops, path, rules, picks)).flatten();
         let fwd_nodes: &[u32] = way.as_ref().map_or(stops, |(f, _)| f.as_slice());
         let bwd_nodes: Vec<u32> = way.as_ref().map_or_else(|| stops.iter().rev().copied().collect(), |(_, b)| b.iter().rev().copied().collect());
         let (back, from_partner) = if self.runs_once(l, stops, path) {
@@ -438,8 +439,9 @@ impl Network {
         } else {
             (None, false)
         };
-        let run0 = self.derive_run_exact_stops(fwd_nodes, path, rules.for_run(0), pin, picks, back.as_ref().and_then(|(_, b)| b.path.last().copied()));
-        let run1 = back.as_ref().map_or_else(Vec::new, |(s, b)| self.derive_run_exact_stops(s, &b.path, rules.for_run(1), pin, picks, path.last().copied()));
+        let e = self.shunt_m(&[fwd_nodes, back.as_ref().map_or(&[][..], |(s, _)| s.as_slice())]);
+        let run0 = self.derive_run_exact_stops(e, fwd_nodes, path, rules.for_run(0), pin, picks, back.as_ref().and_then(|(_, b)| b.path.last().copied()));
+        let run1 = back.as_ref().map_or_else(Vec::new, |(s, b)| self.derive_run_exact_stops(e, s, &b.path, rules.for_run(1), pin, picks, path.last().copied()));
         ([run0, run1], back.filter(|_| from_partner).map(|(_, b)| b))
     }
 

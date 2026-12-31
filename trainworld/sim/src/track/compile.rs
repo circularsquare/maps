@@ -1683,9 +1683,14 @@ impl Network {
     }
 
     /// Whether the reversal of a run over `stops` along `path` between `path[k - 1]` and `path[k]` needs no stop: at a
-    /// track end, by a stub move, or a shunt past a switch (`shunt_at`).
-    pub fn free_turn(&self, stops: &[u32], path: &[PathEntry], k: usize) -> bool {
-        self.turn_end(self.path_nodes(path[k]).0) || self.stub_move_ok(path[k - 1], path[k]) || self.shunt_at(stops, path, k)
+    /// track end, by a stub move, or a shunt past a switch. A stub move alone cannot lend a short reversal a turn.
+    pub fn free_turn(&self, e: f64, stops: &[u32], path: &[PathEntry], k: usize) -> bool {
+        use super::shunt::Reversal;
+        self.turn_end(self.path_nodes(path[k]).0) || match self.reversal(e, stops, path, k) {
+            Reversal::Shunt { .. } => true,
+            Reversal::ShortShunt => false,
+            Reversal::Other => self.stub_move_ok(path[k - 1], path[k]),
+        }
     }
 
     /// Whether any track of node `n` runs through it from its piece end `i` to its piece end `j`.

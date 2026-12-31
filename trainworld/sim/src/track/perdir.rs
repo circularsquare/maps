@@ -367,7 +367,9 @@ impl Network {
 
     /// `match_run` treating `passable` stops (the skeleton's dropped set in `autofill_in`) as skippable on this run.
     pub(crate) fn match_run_passable(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry], passable: &[bool]) -> Option<(Vec<usize>, Vec<bool>)> {
-        let (at, mut stopped) = self.match_kept(nodes, stops, must, rules, path, passable).or_else(|| self.match_lent(nodes, stops, must, rules, path, passable))?;
+        let (at, mut stopped) = self.match_reversals(stops, must, path,
+            |keep| self.match_kept(nodes, stops, keep, rules, path, passable),
+            |(at, _), j| at[j])?;
         self.apply_end_once(stops, rules.ones, path, &at, &mut stopped);
         Some((at, stopped))
     }
@@ -381,11 +383,16 @@ impl Network {
         }
     }
 
-    /// T-5426 (notes/T-5424-T-5426.md sections 3.3-3.4): `match_kept` where a run end that cannot turn a train
+    /// Validation places the stops, while service already knows their positions. In both, a run end that cannot turn a train
     /// (`turnless`) lends its turnaround to a reversal off the stops: the run's first reversal at a turn point before
     /// its second stop, lent by its first stop, or its last one after its second-to-last stop, lent by its last stop;
     /// both only where they lie on different stretches. Never on a loop, whose ends are one stop.
-    fn match_lent(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry], passable: &[bool]) -> Option<(Vec<usize>, Vec<bool>)> {
+    pub(super) fn match_reversals<T>(&self, stops: &[u32], must: &[usize], path: &[PathEntry],
+        keep: impl Fn(&[usize]) -> Option<T>, at: impl Fn(&T, usize) -> usize,
+    ) -> Option<T> {
+        if let Some(placed) = keep(must) {
+            return Some(placed);
+        }
         let n = stops.len();
         let (&first, &last) = (must.first()?, must.last()?);
         if n < 2 || stops[0] == stops[n - 1] {
@@ -396,8 +403,8 @@ impl Network {
         let tries = [(head, vec![first]), (tail, vec![last]), (head && tail && first != last && n > 2, vec![first, last])];
         tries.into_iter().filter(|t| t.0).find_map(|(_, drop)| {
             let rest: Vec<usize> = must.iter().copied().filter(|k| !drop.contains(k)).collect();
-            let (at, stopped) = self.match_kept(nodes, stops, &rest, rules, path, passable)?;
-            drop.iter().all(|&k| (k == first && head && k < at[1]) || (k == last && tail && k > at[n - 2])).then_some((at, stopped))
+            let placed = keep(&rest)?;
+            drop.iter().all(|&k| (k == first && head && k < at(&placed, 1)) || (k == last && tail && k > at(&placed, n - 2))).then_some(placed)
         })
     }
 
@@ -483,8 +490,8 @@ impl Network {
     /// overrides the stop's own node even when the own node also serves that way; run 0's only where
     /// the forward path passes it. Ends, and stops where trains turn back, keep theirs. None when the
     /// stops do not match the path.
-    pub fn way_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Option<(Vec<u32>, Vec<u32>)> {
-        self.way_runs(stops, path, rules, picks, |s, th| self.pick_for(picks, s, th).filter(|m| !stops.contains(m)))
+    pub fn way_stops(&self, e: f64, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Option<(Vec<u32>, Vec<u32>)> {
+        self.way_runs(e, stops, path, rules, picks, |s, th| self.pick_for(picks, s, th).filter(|m| !stops.contains(m)))
     }
 
     /// T-4938: whether `m` is another stop node of `s`'s own station.
@@ -506,13 +513,13 @@ impl Network {
     /// `way_stops` with `pick(stop, heading)` naming the station a run heading `heading` (radians, world frame)
     /// stops at in place of `stop`; a one-way station's other run asks only where `pick` may name one for it.
     /// `sister`: stored picks whose sister-node entries override even a stop whose own node serves that way (T-4938).
-    fn way_runs(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, sister: &[(u32, u32)], mut pick: impl FnMut(u32, f64) -> Option<u32>) -> Option<(Vec<u32>, Vec<u32>)> {
+    fn way_runs(&self, e: f64, stops: &[u32], path: &[PathEntry], rules: StopRules, sister: &[(u32, u32)], mut pick: impl FnMut(u32, f64) -> Option<u32>) -> Option<(Vec<u32>, Vec<u32>)> {
         if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || self.has_sister_pick(sister, stops, s))) {
             return Some((stops.to_vec(), stops.to_vec()));
         }
         // T-4036: on the stop nodes, so a stop may be an anchor
         let sn = self.stop_nodes_for(path, stops);
-        let turns = self.stop_turns(&sn, path);
+        let turns = self.stop_turns(e, &sn, path);
         let (at, stopped) = self.match_run(&sn.nodes, stops, &turns, rules, &sn.arr)?;
         let rev = self.path_turns(&sn, path);
         let legs = self.legs(stops, rules.ones);
@@ -575,8 +582,10 @@ impl Network {
         let fwd_opt = crate::track::runs::run_nodes_opt(runs, stops, 0);
         let back_opt = crate::track::runs::run_nodes_opt(runs, stops, 1);
         let fwd: Vec<u32> = fwd_opt.iter().zip(stops).map(|(&m, &s)| m.unwrap_or(s)).collect();
-        let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
-        let turns = self.stop_turns(&sn, path);
+        let own = self.line_run_stops(l);
+        let e = self.shunt_m(&own);
+        let sn = self.stop_nodes_for(path, &own[0]);
+        let turns = self.stop_turns(e, &sn, path);
         let Some((at, stopped)) = self.match_rows(&sn.nodes, &fwd, &self.line_stands(l), &turns, rules, &sn.arr) else { return vec![] };
         let rev = self.path_turns(&sn, path);
         let legs = self.legs(stops, rules.ones);
@@ -619,8 +628,10 @@ impl Network {
             return None;
         }
         let fwd = crate::track::runs::run_nodes(runs, stops, 0);
-        let sn = self.stop_nodes_for(path, &self.line_run_stops(l)[0]);
-        let (at, stopped) = self.match_rows(&sn.nodes, &fwd, &self.line_stands(l), &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        let own = self.line_run_stops(l);
+        let e = self.shunt_m(&own);
+        let sn = self.stop_nodes_for(path, &own[0]);
+        let (at, stopped) = self.match_rows(&sn.nodes, &fwd, &self.line_stands(l), &self.stop_turns(e, &sn, path), rules, &sn.arr)?;
         if !stopped[j] || at[j] == 0 || at[j] + 1 >= sn.nodes.len() || self.path_turns(&sn, path).contains(&at[j]) {
             return None;
         }
@@ -652,19 +663,20 @@ impl Network {
             b.windows(2).all(|w| path_edge(w[0]) == path_edge(w[1]) || !(loose(w[0]) || loose(w[1])) || self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1]))
         });
         if let Some(back) = back.filter(|_| self.serves_legs(stops, path, rules.ones)) {
+            let e = self.shunt_m(&nodes);
             let fits = (own.len() == fwd_nodes.len() && own.iter().zip(fwd_nodes.iter().rev()).all(|(a, b)| a == b)) || {
                 let sn = self.stop_nodes_for(&back, own);
-                self.match_run(&sn.nodes, own, &self.stop_turns(&sn, &back), rules, &sn.arr).is_some()
+                self.match_run(&sn.nodes, own, &self.stop_turns(e, &sn, &back), rules, &sn.arr).is_some()
             };
             // T-4772: and it stops at run 1's platform picks, else it is routed to them; T-4776: and on a platform wherever
             // one serves its way, but where run 0 passes too (the line is refused then, `missed_stops`)
             let on_platforms = || {
-                let missed = self.platform_misses(own, &back, rules);
-                missed.is_empty() || { let fwd = self.platform_misses(fwd_nodes, path, rules); missed.iter().all(|s| fwd.contains(s)) }
+                let missed = self.platform_misses(e, own, &back, rules);
+                missed.is_empty() || { let fwd = self.platform_misses(e, fwd_nodes, path, rules); missed.iter().all(|s| fwd.contains(s)) }
             };
             // T-5175: explicit return-run waypoints (`run == 1`) must be passed in their own hops, else route run 1.
-            let back_vias_ok = || self.path_hits_vias_in_hop(self.shunt_m(&nodes), own, &back, rules.for_run(1), &self.cycle_vias(own, rules.vias, 1));
-            if fits && self.run_at_picks(own, &back, rules) && on_platforms() && back_vias_ok() {
+            let back_vias_ok = || self.path_hits_vias_in_hop(e, own, &back, rules.for_run(1), &self.cycle_vias(own, rules.vias, 1));
+            if fits && self.run_at_picks(e, own, &back, rules) && on_platforms() && back_vias_ok() {
                 return Ok((own.to_vec(), back));
             }
         }
@@ -738,7 +750,7 @@ impl Network {
                     }
                     if has_pin {
                         let picks = crate::track::runs::picks_of(self.line_circuit[i].runs());
-                        let derived = self.derive_run_exact_stops(&own, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, &picks, path.last().copied());
+                        let derived = self.derive_run_exact_stops(self.shunt_m(&[&fwd, &own]), &own, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, &picks, path.last().copied());
                         if derived.len() != ex1.len() || !derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
                             return None;
                         }

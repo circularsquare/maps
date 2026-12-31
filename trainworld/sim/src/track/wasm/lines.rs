@@ -497,8 +497,10 @@ impl TrackApi {
             return vec![];
         }
         let fwd = crate::track::runs::run_nodes(d.circuit.runs(), stops, 0);
-        let sn = net.stop_nodes_for(path, &net.line_run_stops(line)[0]);
-        let must = net.stop_turns(&sn, path);
+        let own = net.line_run_stops(line);
+        let e = net.shunt_m(&own);
+        let sn = net.stop_nodes_for(path, &own[0]);
+        let must = net.stop_turns(e, &sn, path);
         let stands = net.line_stands(line);
         let Some((at, _)) = net.match_rows(&sn.nodes, &fwd, &stands, &must, net.line_rules(line), &sn.arr) else {
             return vec![];
@@ -521,8 +523,8 @@ impl TrackApi {
             if let Some(bp) = net.back_path(line).filter(|p| !p.is_empty()) {
                 let mut bwd = crate::track::runs::run_nodes(d.circuit.runs(), stops, 1);
                 bwd.reverse();
-                let bsn = net.stop_nodes_for(&bp, &net.line_run_stops(line)[1]);
-                let bmust = net.stop_turns(&bsn, &bp);
+                let bsn = net.stop_nodes_for(&bp, &own[1]);
+                let bmust = net.stop_turns(e, &bsn, &bp);
                 if let Some((bat, _)) = net.match_rows(&bsn.nodes, &bwd, &stands, &bmust, net.line_rules(line).for_run(1), &bsn.arr) {
                     for j in 0..stops.len() - 1 {
                         let gap = stops.len() - 2 - j;
@@ -1240,7 +1242,9 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, left: Option
     } else {
         None
     };
-    let [lap, _] = net.plain_cycle([&stops, &[]], line, vias, view)?.runs;
+    let runs = [stops.as_slice(), &[]];
+    let [lap, _] = net.plain_cycle(runs, line, vias, view)?.runs;
+    let e = net.shunt_m(&runs);
     let n = lap.len();
     let exact = line.is_some_and(|l| net.line_ok(l) && net.line_exact[l as usize]);
     // (past a crossover it may come back on another piece between the same two nodes, as the two halves of a circle are, but a
@@ -1248,10 +1252,10 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, left: Option
     let out_and_back = n > 0 && n % 2 == 0 && net.turns_back(lap[n / 2 - 1], lap[n / 2])
         && (0..n / 2).all(|i| net.path_nodes(lap[i]) == { let (a, b) = net.path_nodes(lap[n - 1 - i]); (b, a) });
     if !out_and_back {
-        return Some(if exact { stops } else { every_pass(net, &stops, &lap) });
+        return Some(if exact { stops } else { every_pass(net, e, &stops, &lap) });
     }
     let sn = net.stop_nodes_for(&lap, &stops);
-    let at = super::super::net::match_stops(&sn.nodes, &stops, &net.stop_turns(&sn, &lap))?;
+    let at = super::super::net::match_stops(&sn.nodes, &stops, &net.stop_turns(e, &sn, &lap))?;
     let kept: Vec<u32> = stops.iter().zip(&at).filter(|x| sn.path_from(*x.1) <= n / 2).map(|x| *x.0).collect();
     Some(distinct_stops(&kept))
 }
@@ -1382,9 +1386,10 @@ pub(super) fn pass_slots(net: &Network, id: u32, r: usize, path: &[PathEntry], n
     if path.is_empty() || nodes.len() < 2 {
         return vec![];
     }
-    let own: Vec<u32> = stands[r].iter().map(|s| s.node).collect();
-    let sn = net.stop_nodes_for(path, &own);
-    let must = net.stop_turns(&sn, path);
+    let runs = stands.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
+    let own = &runs[r];
+    let sn = net.stop_nodes_for(path, own);
+    let must = net.stop_turns(net.shunt_m(&runs), &sn, path);
     let rules = net.line_rules(id).for_run(r as u8);
     let Some((at, _)) = net.match_rows(&sn.nodes, nodes, stands, &must, rules, &sn.arr) else {
         return vec![];

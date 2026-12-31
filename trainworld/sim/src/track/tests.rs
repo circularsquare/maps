@@ -1559,7 +1559,7 @@ fn a_line_reversing_at_a_mid_stop_runs() {
     let path = w.net.line_path(l).to_vec();
     let stops = w.net.line_stops(l).to_vec();
     assert_eq!(w.net.shunts(w.net.shunt_m(&w.net.line_run_stops(l)), &stops, &path).len(), 1, "{path:?}");
-    assert!(w.net.path_reversals(&path).iter().all(|&k| w.net.shunt_at(&stops, &path, k)), "{path:?}");
+    assert!(w.net.path_reversals(&path).iter().all(|&k| w.net.shunt_at(w.net.shunt_m(&w.net.line_run_stops(l)), &stops, &path, k)), "{path:?}");
 }
 
 #[test]
@@ -1675,7 +1675,7 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     assert!(w.net.check_line(l).is_ok());
     let path = w.net.line_path(l).to_vec();
     assert_eq!(w.net.path_reversals(&path).len(), 1);
-    assert!(w.net.stop_reversals(w.net.line_stops(l), &path).is_empty());
+    assert!(w.net.stop_reversals(w.net.shunt_m(&w.net.line_run_stops(l)), w.net.line_stops(l), &path).is_empty());
     assert_eq!(w.net.turn_count(l, w.net.line_stops(l), &path), 2, "a reroute may not add one");
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && ls.running);

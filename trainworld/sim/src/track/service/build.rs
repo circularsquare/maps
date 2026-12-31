@@ -9,7 +9,7 @@ use crate::track::geom;
 use crate::track::net::{CycleInput, CycleRuns, LoopKind, Network, PathEntry, TurnCosts};
 use crate::track::params::*;
 use crate::track::profile::{self, Hold, Profile};
-use crate::track::runs::{reversals_ok, run_visits, service_rows, RunStop, Visits};
+use crate::track::runs::{run_visits, service_rows, RunStop, Visits};
 use crate::track::shunt::{shunt_leg, shunt_window};
 
 /// T-4281: how far apart two offsets of the same entry past a change may be and still count as moved by the run's
@@ -62,8 +62,8 @@ struct Served<'a> {
     rows: [&'a [Range<usize>]; 2],
     path: &'a [PathEntry],
     visits: [Visits; 2],
-    /// Per run, the reversals standing no turnaround of their own and which of them are lent (`Network::own_turns`).
-    turns: [(Vec<usize>, Vec<usize>); 2],
+    /// Per run, the reversals standing no turnaround of their own (`Network::own_turns`).
+    turns: [Vec<usize>; 2],
     built: bool,
     kind: LoopKind,
     detail: RailDetail,
@@ -241,12 +241,13 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         let after = marks.get(i + 1).map_or(f64::INFINITY, |&m| m - at);
         before.min(after) / 2.0
     };
-    let (end_turns, borrowed) = &on.turns[r];
+    let end_turns = &on.turns[r];
     #[cfg(test)]
     check_visits(net, c, l, r, [path, back_path], &run, rows, visits, end_turns, &bare);
-    if !reversals_ok(net, &served_nodes, &psegs, visits, borrowed) {
-        return None;
-    }
+    let must = net.stop_reversals(shunt_m, &served_nodes, &psegs);
+    net.match_reversals(&served_nodes, &must, &psegs,
+        |keep| keep.iter().all(|&k| visits.entries().any(|i| i as usize == k)).then_some(visits),
+        |v, j| v.entries().nth(j).unwrap() as usize)?;
     for &k in &bare {
         let at = run.node_s[k];
         let d = (train_len / 2.0 + BARE_END_CLEAR_M).min(room(at));
@@ -455,7 +456,7 @@ fn check_visits(net: &Network, c: &CycleRuns, l: u32, r: usize, paths: [&[PathEn
     if !c.one_way && !crate::track::runs::stops_closed(c.runs[0]) {
         // the price charges a turn made before an end's stop, which the service stands as that end's own
         let visits = [0, 1].map(|r| run_visits(net, c, r, paths[r]));
-        priced = net.own_turns(c, paths, visits.each_ref()).0[r].0.clone();
+        priced = net.own_turns(c, paths, visits.each_ref()).0[r].clone();
     }
     let mut stood: Vec<_> = bare
         .iter()
@@ -580,7 +581,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     let (turns, turned) = match ls.kind {
         _ if detail == RailDetail::Stops => Default::default(),
         LoopKind::None => net.own_turns(&cycle, paths, visits.each_ref()),
-        kind => ([0, 1].map(|r| net.end_turns_on(cycle.runs[r], paths[r], &visits[r], kind, None)), [false; 2]),
+        kind => ([0, 1].map(|r| net.end_turns_on(net.shunt_m(&cycle.runs), cycle.runs[r], paths[r], &visits[r], kind, None)), [false; 2]),
     };
     let on = Served { detail, cycle, fwd_stops: &fwd_stops, rows: [&fwd_rows, &back_rows], path, visits, turns, built, kind: ls.kind };
     let first = build_run(net, l, &on, back.as_ref(), false, ls.train_len);

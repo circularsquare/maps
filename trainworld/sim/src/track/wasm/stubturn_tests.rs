@@ -84,21 +84,18 @@ pub(super) fn all_ways(a: &TrackApi) -> Vec<(u32, Vec<u8>)> {
 
 #[test]
 fn t8476_turn_beside_another_pair() {
-    fn place(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
-        assert_eq!(a.add_station_as(3, edge_at(a, x), x, 0.0, 300, name.into(), scenes::TEMPLATE_SIDE, 2, x, y), 0, "{name}: {}", a.issues());
-        a.last_stations()[0]
-    }
+    use crate::track::wasm::test_util::place;
     fn quad(other: Option<f64>, first: bool) -> (TrackApi, [u32; 2]) {
         let mut a = scenes::straight(4, 20000.0, &[]).a;
         a.set_cash(1e12);
         if let Some(x) = other.filter(|_| first) {
-            place(&mut a, x, 14.0, "West");
+            place(&mut a, x, 14.0, 300, "West");
         }
-        let end = place(&mut a, 153.0, -14.0, "East");
+        let end = place(&mut a, 153.0, -14.0, 300, "East");
         if let Some(x) = other.filter(|_| !first) {
-            place(&mut a, x, 14.0, "West");
+            place(&mut a, x, 14.0, 300, "West");
         }
-        let start = place(&mut a, 19000.0, -14.0, "North");
+        let start = place(&mut a, 19000.0, -14.0, 300, "North");
         (a, [start, end])
     }
     #[track_caller]
@@ -138,7 +135,7 @@ fn t8476_turn_beside_another_pair() {
 
     let (mut a, stops, _) = manual(None);
     let l = line(&mut a, &stops);
-    place(&mut a, 203.0, 14.0, "West");
+    place(&mut a, 203.0, 14.0, 300, "West");
     for built in [false, true] {
         if built {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -147,12 +144,12 @@ fn t8476_turn_beside_another_pair() {
     }
 
     let (mut a, stops, _) = manual(None);
-    place(&mut a, 600.0, -14.0, "Between");
+    place(&mut a, 600.0, -14.0, 300, "Between");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(cycle(&a, &stops).is_none());
 
     let (mut a, stops, xo) = manual(Some(203.0));
-    place(&mut a, 600.0, 14.0, "West 2");
+    place(&mut a, 600.0, 14.0, 300, "West 2");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(cycle(&a, &stops).is_some());
     assert_eq!(a.remove_station(stops[1]), 0, "{}", a.issues());
@@ -178,7 +175,7 @@ fn t8476_turn_beside_another_pair() {
                 assert_eq!(a.add_station_platform(west, key, right, u8::from(slot == 2), u8::from(slot == 3)), 0, "{}", a.issues());
             }
         } else {
-            assert_eq!(place(&mut a, 750.0, -14.0, "West"), west);
+            assert_eq!(place(&mut a, 750.0, -14.0, 300, "West"), west);
         }
         assert!(a.w.net.has_blueprint_platforms(west));
         running(&a);
@@ -205,7 +202,7 @@ fn t8476_turn_beside_another_pair() {
         let west = scenes::station_named(&a, "West");
         a.set_auto_crossovers(true);
         a.auto_turnbacks = true;
-        assert_eq!(place(&mut a, 750.0, -14.0, "West"), west);
+        assert_eq!(place(&mut a, 750.0, -14.0, 300, "West"), west);
         assert_eq!(planned_xos(&a.w.net).len(), 1);
         let key = |a: &TrackApi, slot: usize| {
             let e = a.w.net.home_of(west).unwrap().0;

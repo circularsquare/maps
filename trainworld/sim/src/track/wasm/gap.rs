@@ -844,6 +844,7 @@ impl TrackApi {
             vec![]
         };
         let run_paths: [&[PathEntry]; 2] = [path0, &back_owned];
+        let mut shunt_m = None;
 
         for (r, &path) in run_paths.iter().enumerate() {
             if path.len() < 2 || runs[r].len() < 2 {
@@ -862,7 +863,7 @@ impl TrackApi {
                 let rev = !enter_xo && !leave_xo && net.turns_back(p0, p1) && {
                     let sn = stop_nodes.get_or_insert_with(|| runs[r].iter().map(|s| s.node).collect());
                     let turn_n = net.path_nodes(p1).0;
-                    !sn.contains(&turn_n) && net.free_turn(sn, path, q)
+                    !sn.contains(&turn_n) && net.free_turn(*shunt_m.get_or_insert_with(|| net.shunt_m(&net.line_run_stops(line))), sn, path, q)
                 };
                 if !enter_xo && !leave_xo && !rev {
                     continue;

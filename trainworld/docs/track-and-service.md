@@ -2200,8 +2200,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   the no-way proof and the line check all step a train by this rule (`ways_along`). A station only drawn on built track counts as
   built for the lines that stop there, both ways, since they don't run before it is; lines that only pass it are routed again at Construct (`starts_anew`)), at a lent turn point (built
   stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right
-  past a non-station switch (`shunt.rs`, also walking past unbuilt stations' cuts on built track when unbuilt
-  stations are ignored, marked `past` under `View::Planned`). A shunt can follow built two-way track across several single-track pieces.
+  past a non-station switch (`shunt.rs`). A shunt passes stations with no platform on its track. On built track
+  it also passes planned platforms on its track until construction, marked `past` under `View::Planned`. A shunt can follow built two-way track across several single-track pieces.
   A proposed turnback past a platform and a shunt against a track's way both require at least two tracks
   on each piece. One-way entries and exits use `StubTurns::shunt_in` and `shunt_out`.
   The train takes the first usable continuation at each joint or switch, avoiding busways and staying
@@ -2213,14 +2213,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   remaining stretch, drawn, timed and booked on those tracks. The first reversal after a run end's stop
   is that stop's turn and costs nothing more (including a fresh shunt); a shunt runs against a track's
   way only between that reversal and the crossover next to it (`wrong_cost` skips every move in the shunt).
-  None where the stretch before a station or track end is shorter than E, or ends at a stop of
-  the run; nowhere else. A track end nearer than E is itself where the train turns. A station at a track end that is no stop of the
+  A reversal short of E follows the ordinary turn rules. It needs a stop, a track end or a turn point
+  lent by an end stop that cannot turn trains. A station at a track end that is no stop of the
   line is turned at the same way, without stopping (T-3595: so building on from a loose end a line turns
   at, to a station, never leaves it nowhere to turn; Network::turn_end). An edit that builds past a
   line's track end routes the line again through its same stops in the same edit, never with more turns
   back.
   Nothing stores it: a reversal is two path entries arriving at and leaving a node on the same
-  side, and stops are matched to the path so every reversal that is not a `free_turn` falls on one. A line's
+  side, and stops are matched to the path so every reversal that is not a `free_turn` falls on a stop or a lent turn point. A line's
   partway reversals are its changes of ends per round trip beyond its line ends (open line 2, balloon lap 1,
   circle 0; `Network::partway`), wherever they happen. The
   route search may reverse at a hop's first stop for the line's turnaround less its dwell (`TurnCosts::change_ends(true)`), or at

@@ -490,14 +490,23 @@ impl Network {
         }
     }
 
-    fn stub_platform(&self, p: PathEntry) -> Option<(u8, TrackId)> {
+    pub(super) fn stub_platform(&self, p: PathEntry) -> Option<(u8, TrackId)> {
         let n = self.path_nodes(p).1;
         // entry_track would read the very turns this walk is compiling.
         (self.platform_len(n) > 0).then(|| self.arrive_side(p).zip(self.key_track(p))).flatten()
             .filter(|&(side, t)| self.stop_point(n, side, t).is_some())
     }
 
-    fn station_ends_walk(&self, p: PathEntry, arrival: (u8, TrackId)) -> bool {
+    pub(super) fn shunt_waits_at(&self, p: PathEntry) -> Option<u32> {
+        if !self.at_cut(p) {
+            return None;
+        }
+        let arrival = self.stub_platform(p)?;
+        let n = self.path_nodes(p).1;
+        self.stop_needs_construction(n, || Some(arrival)).then_some(n)
+    }
+
+    pub(super) fn station_ends_walk(&self, p: PathEntry, arrival: (u8, TrackId)) -> bool {
         !self.entry_built(p) || !self.stop_needs_construction(self.path_nodes(p).1, || Some(arrival))
     }
 
