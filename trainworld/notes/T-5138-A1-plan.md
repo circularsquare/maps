@@ -135,3 +135,14 @@ None in the maps repo, so the builder is started by hand, with writing in that f
 About 20 minutes for an Opus agent (a wrong access rule is quiet), then 10 for the review. Basis: Friends' server part, three times this size, is logged at 17 minutes.
 
 VERDICT: simplest
+
+## After the check (orchestrator, 12-31; overrides the text above)
+
+From `T-5138-A-check.md`:
+- **Locks:** never settle, look up a name or build an answer while holding `gamesMu`: `accountGone` and `friendFacts` take `nori.mu`, and an account delete holds that while it
+  waits for `gamesMu`, so everyone's sign-in would hang. No `defer gamesMu.Unlock()` in `handleSharedPut`, `handleSharedLeave`, `settleShared` or `sharedView`: unlock, then
+  settle and answer. The facts for the 20-map check are read before the lock.
+- Both delete hooks do nothing on a nil store (as T-8561 step 1 said).
+- The friend's row leaves out `facts.origin`: it is often the owner's own game id.
+- `friendCaller` changes outside the switch, so the Friends tests must pass unchanged.
+- **Done when, added:** the whole suite also passes once with the switch on, attached in `frFixture`.

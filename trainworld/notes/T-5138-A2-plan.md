@@ -147,3 +147,18 @@ None in the maps repo; started by hand, as A1. Deletes: none.
 About 30 minutes for an Opus agent, the one that built A1 if it is still there, then 15 for the review by another model. Basis: Friends' server part is logged at 17 minutes; this is smaller, but its tests are harder.
 
 VERDICT: simplest
+
+## After the check (orchestrator, 12-31; overrides the text above)
+
+From `T-5138-A-check.md`:
+- **A turn has a random id, not a number.** With a number, stopping and sharing again starts at 1, and a page that still says turn 1 could overwrite the friend's version (a restored
+  `shared.json` does the same). Test: share, save, stop, share, stale save is refused.
+- **Row added, shared to not shared:** stopping sets `writer` to a word no device matches, so the owner's old pages can't send again blindly. Test it. A5 settles a formerly shared
+  slot by version, never by two computers' clocks.
+- **Rows added, no loss:** a friend deleting their account mid-turn loses place and turn in one change; a save refused as `full`, `daily`, `too-big` or `newer` ends as an own copy;
+  after a reload before the answer, compare `rec.sent` as today, so no needless copy.
+- The old-tab row is partly wrong: a forced write that gets `elsewhere` in `openOnAccount` or `settleSlot` tells the player nothing. The game half (A5) mends it before the switch goes on.
+- `handleSharedCheck` follows A1's lock rule; the plan's in-memory turn state is guarded by `shared.mu` (say so in the code).
+- `by` and `turn` are `omitempty`: with the switch off every player's list and index stay byte for byte as today.
+- A friend's damaged upload stores no device id in the owner's quarantine record.
+- **Done when, added:** the whole suite also passes once with the switch on.
