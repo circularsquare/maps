@@ -213,7 +213,7 @@ impl TurnEnd {
 
     /// Whether a click on `place` takes one of several platforms off.
     fn takes_one_off(&self, d: &LineData, place: u32) -> bool {
-        self.click == EndClick::Adds && self.visits.iter().any(|&(r, i)| place < NO_PLACE as u32 && d.circuit.runs()[r][i].lights(place as u8))
+        self.click == EndClick::Adds && self.visits.iter().map(|&(r, i)| &d.circuit.runs()[r][i]).any(|s| place < NO_PLACE as u32 && s.lit.count_ones() > 1 && s.lights(place as u8))
     }
 }
 

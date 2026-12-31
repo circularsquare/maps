@@ -483,13 +483,14 @@ pub struct CycleRuns<'a> {
     pub own: [&'a [u32]; 2],
 }
 
-fn append_layers(net: &Network, c: &CycleRuns, r: usize, prefs: bool, layers: &mut Vec<Layer>) {
+fn append_layers(net: &Network, c: &CycleRuns, r: usize, prefs: bool, circle: bool, layers: &mut Vec<Layer>) {
+    let turning = c.runs[r].len().checked_sub(1).filter(|_| !circle && !net.ends_old);
     for (i, stand) in run_stands(c, r).into_iter().enumerate().skip(1) {
         layers.extend(hop_targets(net, c.vias[r], i - 1).map(Layer::Via));
         let at = RunStop::arrival(c.exact[r], i).filter(|rs| rs.node == stand.node);
         let stand = at.map_or(stand, RunStop::lit_stand);
         let pref = at.filter(|rs| prefs && !rs.picked() && rs.side < 2).map(|rs| (rs.side, rs.place));
-        layers.push(Layer::Stop { stand, pref });
+        layers.push(Layer::Stop { stand, pref, turns: turning == Some(i) && at.is_some_and(RunStop::turns_here) });
     }
 }
 
@@ -682,10 +683,12 @@ impl CycleRuns<'_> {
 #[derive(Clone, Copy, PartialEq)]
 enum Layer {
     /// A stop: target `node`, optional stand-in `serves` (for Auto stand-ins), the side and platforms it is held to if
-    /// Pinned or with a list, and soft preferred `(side, place)` where that leaves a choice.
+    /// Pinned or with a list, and soft preferred `(side, place)` where that leaves a choice. Trains leave one that `turns`
+    /// only by reversing at it (`RunStop::turns_here`).
     Stop {
         stand: Stand,
         pref: Option<(u8, Option<u8>)>,
+        turns: bool,
     },
     Via(HopVia),
 }
@@ -1110,7 +1113,7 @@ impl<'a> Pass<'a> {
     /// lines run through than another. Which one fewest stop at counts only where the stop has no platform yet, or
     /// lines would swap as others come and go.
     fn stops(&self, st: PathEntry, layer: Layer) -> Option<f64> {
-        let Layer::Stop { stand, pref } = layer else { return None };
+        let Layer::Stop { stand, pref, .. } = layer else { return None };
         let (arr, side, place) = stand_at(self.net, &stand, st)?;
         let Stand { node, serves, .. } = stand;
         if stand.fixed() {
@@ -1285,6 +1288,9 @@ impl<'a> Pass<'a> {
                 .into_iter()
                 .map(|x| (ku + usize::from(at_stop), Onward { extra_s: stand + x.extra_s, ..x }))
                 .collect();
+            if at_stop && matches!(self.layers[ku], Layer::Stop { turns: true, .. }) {
+                steps.retain(|(_, x)| x.leaves == Leaves::Back);
+            }
             let over = |q, way, leaves, run_s, extra_s, c| Onward { q, way, leaves, run_s, extra_s, cand: Some(c), past: net.waits_on(self.c.line_view(), q) };
             // (a candidate crossover on `st`'s piece, crossed before it arrives: still in its layer, its entry run already)
             if let Some(off) = with {

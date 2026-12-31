@@ -18,6 +18,16 @@ pub struct SavedVia {
     pub spot: TrackSpot,
 }
 
+/// Give an old save's end `s` the platforms `keys` for its list. One the player picked gets none for a single platform,
+/// which would make its trains turn there (`RunStop::turns_here`) where they may have turned past it.
+fn relight(s: &mut RunStop, keys: u16) {
+    s.lit = 0;
+    s.light(keys);
+    if s.picked() {
+        s.lit = 0;
+    }
+}
+
 /// Waypoints of saves, until each has its place in the line's own lists.
 impl Network {
     /// Give the ends of lines from saves below `LIT_LEVEL` the platforms their trains used: an end open to any platform,
@@ -49,10 +59,7 @@ impl Network {
                 let s = line.runs()[r][k];
                 // (E30: a list needs a Terminal)
                 let keys = if terminal(s.node) { self.end_pair(&RunStop { place: s.place.filter(|_| !broken), ..s }) } else { 0 };
-                line.change_stop(r, k, |s| {
-                    s.lit = 0;
-                    s.light(keys);
-                });
+                line.change_stop(r, k, |s| relight(s, keys));
             }
             self.line_circuit[i] = line;
             if broken { continue; }
@@ -62,14 +69,32 @@ impl Network {
                 if used[r].station.is_none() || used[r].why.is_some() {
                     let cut_off = matches!(used[r].why, Some(EndWhy::MissingCrossover | EndWhy::NoRoom));
                     let near = if cut_off && relaid.contains(&l) { self.nearest_open(l, r) } else { None };
-                    self.line_circuit[i].change_stop(r, k, |s| {
-                        s.lit = 0;
-                        s.light(near.unwrap_or(0));
-                    });
+                    self.line_circuit[i].change_stop(r, k, |s| relight(s, near.unwrap_or(0)));
                 }
             }
         }
         self.refresh_line_views();
+    }
+
+    /// Take the player's list off each last stop whose stored way goes on past the station. A list turns trains there on every
+    /// later route (`RunStop::turns_here`), and in a save from before that rule it didn't.
+    pub(crate) fn drop_passed_lists(&mut self) {
+        let mut dropped = false;
+        for l in 0..self.line_count() as u32 {
+            if !self.line_ok(l) || !self.line_runs(l).iter().any(|run| run.last().is_some_and(RunStop::turns_here)) { continue; }
+            let paths = [self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()];
+            for r in 0..2 {
+                let Some(end) = self.line_runs(l)[r].last().copied().filter(RunStop::turns_here) else { continue };
+                if crate::track::runs::passes_end(self, &paths, self.line_loop(l) != LoopKind::None, r, end.node) {
+                    let last = self.line_runs(l)[r].len() - 1;
+                    self.line_circuit[l as usize].change_stop(r, last, |s| s.lit = 0);
+                    dropped = true;
+                }
+            }
+        }
+        if dropped {
+            self.refresh_line_views();
+        }
     }
 
     /// The platform nearest the one run `r` of line `l` ends on that its trains can get in and out of too, as its bit.

@@ -180,9 +180,12 @@ impl Pass<'_> {
                 }
                 continue;
             }
-            let steps = self.next(parts, At { from_shunt: false, ..at }, stands.then_some(0.0), None, None);
+            let mut steps = self.next(parts, At { from_shunt: false, ..at }, stands.then_some(0.0), None, None);
             drop(successors);
-            if steps.iter().all(|x| x.leaves == Leaves::Back) {
+            // (the arrows ahead aren't what stops a train that must turn back at its stop)
+            if self.must_turn(at, stops[h]) {
+                steps.retain(|x| x.leaves == Leaves::Back);
+            } else if steps.iter().all(|x| x.leaves == Leaves::Back) {
                 for (on, (joints, m, first)) in self.opposed(p).into_iter().map(run_on) {
                     push(&mut best, &mut open, on, (joints + 1, m, first.or(Some((net.path_nodes(p).1, p)))));
                 }

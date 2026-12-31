@@ -129,7 +129,7 @@ impl TrackApi {
         self.w.net.line_ok(id) && self.w.net.line_exact[id as usize]
     }
     /// Switching off keeps the runs but may change ridership when both ways now share one stop list. An end's list of
-    /// platforms stays either way.
+    /// platforms stays either way, but for one whose trains turn past the station: on, it would turn them there.
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if !self.w.net.line_holds_track(id) {

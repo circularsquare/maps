@@ -217,7 +217,7 @@ impl TrackApi {
             }
             // Q1 (notes/T-5416.md §2.3): a stop whose run's arrival side has no platform left leaves that run, Auto or
             // Pinned; a Pinned stop also goes with its own platform, while an Auto one is settled again (stale place cleared).
-            // A listed stop goes when trains can come to none of its platforms from either side.
+            // One with a list to choose from goes when trains can come to none of its platforms from either side.
             let stop_valid = |rs: &crate::track::runs::RunStop| -> bool {
                 if rs.node != node {
                     return true;
@@ -225,7 +225,7 @@ impl TrackApi {
                 if !net.node_ok(node) || !net.is_station(node) {
                     return false;
                 }
-                if rs.lit != 0 && net.by_track(node) {
+                if rs.listed().is_some() && net.by_track(node) {
                     return (0..2).any(|side| net.reachable_places(node, side).into_iter().any(|p| rs.lights(p)));
                 }
                 if rs.side >= 2 {

@@ -252,7 +252,7 @@ impl Trip {
     pub(super) fn new(net: &Network, c: &CycleRuns, prefs: bool, circle: bool, bounds: &mut HopBounds) -> Option<Trip> {
         let (mut layers, mut laps) = (vec![], vec![]);
         for r in 0..if c.one_way { 1 } else { 2 } {
-            append_layers(net, c, r, prefs, &mut layers);
+            append_layers(net, c, r, prefs, circle, &mut layers);
             laps.push(layers.len().checked_sub(1)?);
         }
         let first = *c.runs[0].first()?;

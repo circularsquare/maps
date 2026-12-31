@@ -325,6 +325,27 @@ fn a_removed_platform_leaves_the_list() {
     take_off(&mut a, own);
     assert!(end(&a).picked() && !a.line_broken(l), "{:?}", end(&a));
     assert_eq!(end(&a).place, Some(far));
+    assert!(end(&a).turns_here() && end(&a).side < 2, "{:?}", end(&a));
+    // The side its trains come in by goes: the stop does what the same one picked without a list does.
+    let snap = a.save();
+    let ends = [true, false].map(|listed| {
+        let mut b = api();
+        assert!(b.load(&snap));
+        b.set_cash(1e9);
+        let from = end(&b).side;
+        if !listed {
+            b.w.net.each_line_stop(l, |s| if s.picked() { s.lit = 0 });
+        }
+        let (e, slot, _) = b.w.net.place_track(t, from, far).unwrap();
+        let only_other = |b: &TrackApi| [from, 1 - from].map(|side| b.w.net.reachable_places(t, side).contains(&far)) == [false, true];
+        assert!([1, 2].into_iter().any(|way| {
+            assert_eq!(b.set_tracks_way(&[e], &[slot as u8], &[way]), 0, "{}", b.issues());
+            only_other(&b) || b.undo() != 0
+        }), "premise: only the other side is left");
+        b.w.settle_owed();
+        (b.line_broken(l), b.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| s.plat_key()).collect::<Vec<_>>()))
+    });
+    assert_eq!(ends[0], ends[1]);
     assert_eq!((a.undo(), a.undo()), (0, 0));
     assert_eq!(end(&a), was);
 }
@@ -523,6 +544,18 @@ fn a_double_s_dead_end_shows_both_platforms() {
     assert!(circles(&a).iter().all(|p| p.2));
 }
 
+/// A waypoint on the track along y = 0 that run `r` of line `l` uses at `x`.
+#[track_caller]
+fn add_via_on(a: &mut TrackApi, l: u32, r: usize, x: f64) {
+    use crate::track::net::{path_edge, path_key};
+    let net = &a.w.net;
+    let e = scenes::piece_near(a, x, 0.0);
+    let key = path_key(*a.stored_paths(l)[r].iter().find(|&&p| path_edge(p) == e).unwrap());
+    let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as u32;
+    let at = net.project(e, x, 0.0).0 / net.edge_len[e as usize];
+    assert_eq!(a.add_line_via(l, e, slot, at), 0, "{}", a.issues());
+}
+
 /// A click on one of several platforms takes that one off where trains turn past the station too, never the whole stop.
 fn an_end_turned_past_keeps_its_other_platforms() {
     let mut a = api();
@@ -557,6 +590,36 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     let own = end.place.unwrap();
     assert_eq!(on, [(end.side, own), (end.side, other as u8), (1 - end.side, other as u8)].into());
     a.load(&before);
+    // Where the list would be the player's, the end keeps its platform without it, and the line its way, after an edit too:
+    // with Exact stops turned on, and in a save from before a player's list turned trains.
+    let ways = a.stored_paths(l).map(|p| p.to_vec());
+    let runs_on = |a: &mut TrackApi, what: &str| {
+        a.w.settle_owed();
+        let stop = *a.w.net.line_runs(l)[0].last().unwrap();
+        assert!(stop.is_pinned() && (stop.side, stop.place, stop.lit) == (end.side, end.place, 0) && !a.line_broken(l), "{what}: {stop:?}");
+        assert_eq!(a.stored_paths(l).map(|p| p.to_vec()), ways, "{what}");
+        add_via_on(a, l, 0, 1500.0);
+        a.w.settle_owed();
+        let [out, back] = a.stored_paths(l);
+        assert!(!a.line_broken(l) && !a.w.net.turns_back(*out.last().unwrap(), back[0]), "{what}, after an edit: {}", a.issues());
+    };
+    a.w.net.line_circuit[l as usize] = with_end(&a, l, |s| s.pin = crate::track::runs::Pin::Pinned).circuit;
+    assert!(a.w.net.line_runs(l)[0].last().unwrap().turns_here(), "premise");
+    let old = a.save();
+    let mut b = api();
+    auto_off(&mut b);
+    assert!(b.load(&old));
+    b.set_cash(1e9);
+    runs_on(&mut b, "an older save");
+    a.load(&before);
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    runs_on(&mut a, "Exact stops on");
+    a.load(&before);
+    // The last sign turns trains at the station, and there is no crossover for it yet.
+    let was = a.w.net.line_runs(l).clone();
+    assert_eq!(a.platform_stop(l, t, end.side as u32, other as u32), 1);
+    assert!(a.issue_text().contains("NeedCrossovers") && *a.w.net.line_runs(l) == was && !a.line_broken(l), "{}", a.issues());
+    (a.auto_crossovers, a.auto_turnbacks) = (true, true);
     assert_eq!(a.platform_stop(l, t, end.side as u32, other as u32), 0, "{}", a.issues());
     let left = a.w.net.line_runs(l)[0].last().map(|s| (s.node, s.place));
     assert_eq!(left, Some((t, end.place)));
@@ -678,6 +741,8 @@ fn older_saves_keep_the_platforms_ends_used() {
     t.w.settle_owed();
     assert_eq!(look(&old(&t, LIT_LEVEL - 1), l), look(&t, l), "exact stops, open ends");
     set_end(&mut t, l);
+    // (a save that old holds no list of one)
+    t.w.net.each_line_stop(l, |s| if s.picked() { s.lit = 0 });
     t.w.settle_owed();
     let picked = look(&t, l);
     assert_eq!(picked.0.each_ref().map(|r| r.last().unwrap().lit != 0), [false, true]);
@@ -787,6 +852,73 @@ fn t6543_exact_end_uses_all_turning_room() {
     b.w.settle_owed();
     assert_eq!(lit_at(&b, l, east), [(side, 1 - p)]);
     assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 1);
+    // (only the platform on the track trains arrive on has a way on past the station)
+    let past = [0, 1].map(the_last_sign_holds_trains);
+    assert_eq!(past.iter().filter(|&&p| p).count(), 1, "only a sign keeps trains from turning past East: {past:?}");
+}
+
+/// With one turn back sign left of the two, trains turn back at that platform and never past the station, where they could,
+/// after any later edit. Without the crossover they need for it, the line stops. Whether it would then run without the sign.
+fn the_last_sign_holds_trains(left: usize) -> bool {
+    let scenes::DoubleLine { mut a, line: l, east, mid, .. } = scenes::double_line();
+    lay_tail_crossover(&mut a);
+    let lit = lit_at(&a, l, east);
+    let (sign, (side, off)) = (lit[left], lit[1 - left]);
+    assert_eq!(a.platform_stop(l, east, side, off), 0, "{}", a.issues());
+    let turns = |a: &mut TrackApi, l: u32, after: &str| {
+        a.w.settle_owed();
+        let [out, back] = a.stored_paths(l);
+        assert!(!a.line_broken(l) && a.w.net.turns_back(*out.last().unwrap(), back[0]), "{sign:?} after {after}: {}", a.issues());
+        assert_eq!(lit_at(a, l, east), [sign], "after {after}");
+        assert_eq!(signs_at(a, l, east).len(), 2, "after {after}");
+    };
+    turns(&mut a, l, "the click");
+    assert_eq!(a.take_stop(l, mid), 0, "{}", a.issues());
+    turns(&mut a, l, "a stop off");
+    assert_eq!(a.toggle_stop(l, mid), 0, "{}", a.issues());
+    turns(&mut a, l, "a stop on");
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    turns(&mut b, l, "save and open");
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    turns(&mut a, l, "Exact stops on");
+    assert_eq!(a.undo(), 0);
+
+    // A waypoint between East and the next stop on the way back.
+    add_via_on(&mut a, l, 1, 2000.0);
+    assert_eq!(a.w.net.line_vias(l).iter().map(|v| v.hop).collect::<Vec<_>>(), [(east, mid)], "premise: right after East");
+    turns(&mut a, l, "a waypoint");
+    assert_eq!(a.undo(), 0);
+
+    auto_off(&mut a);
+    let near = |a: &TrackApi| a.line_crossovers(l).into_iter().find(|&x| (2000.0..2700.0).contains(&a.w.net.node_x[a.w.net.edge_a[x as usize] as usize]));
+    let mut gone = vec![];
+    while let Some(x) = near(&a) {
+        gone.push([a.w.net.edge_a[x as usize], a.w.net.edge_b[x as usize]].map(|n| a.w.net.node_x[n as usize]));
+        assert_eq!(a.delete_edge(x), 0, "{}", a.issues());
+    }
+    a.w.settle_owed();
+    assert!(a.line_broken(l), "{sign:?}: {:?}", a.w.net.line_runs(l));
+    let routes = |keep: bool| {
+        let mut d = with_end(&a, l, |s| if !keep { s.lit = 0 });
+        crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned)
+    };
+    assert!(!routes(true), "{sign:?}");
+    let without = routes(false);
+    // (the other platform can't be reached at all without a crossover)
+    let fault = a.route_faults(&[l], &[u32::MAX]);
+    let [turn, no_route] = [3.0, 6.0];
+    assert_eq!(fault[1], if without { turn } else { no_route }, "{sign:?}: {fault:?}");
+    if without {
+        assert_eq!(fault[3], east as f64, "{fault:?}");
+    }
+    let [[p, q]] = gone[..] else { panic!("one crossover: {gone:?}") };
+    // (drawn again off the track trains arrive on, or onto it from the other, which they leave by)
+    let arrive = if a.w.net.right_hand { -2.0 } else { 2.0 };
+    let from = if without { -arrive } else { arrive };
+    crate::track::wasm::test_util::draw_xo(&mut a, p.min(q), from, p.max(q), -from);
+    turns(&mut a, l, "the crossover put back");
+    without
 }
 
 /// T-7908 (R48): a line whose trains fill two platforms at its ends keeps them all when it is switched to exact stops and
@@ -813,7 +945,7 @@ fn t7908_a_switch_leaves_ends_open() {
     let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
     set_end(&mut a, l);
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
-    let ends = a.w.net.line_runs(l).each_ref().map(|r| (r.last().unwrap().pin, r.last().unwrap().lit != 0));
+    let ends = a.w.net.line_runs(l).each_ref().map(|r| (r.last().unwrap().pin, r.last().unwrap().lit.count_ones() > 1));
     assert_eq!(ends, [(Pin::Pinned, false), (Pin::Pinned, true)]);
 }
 

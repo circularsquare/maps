@@ -1754,7 +1754,7 @@ fn t6488_a_side_switch_keeps_each_waypoint_on_its_run() {
 
 /// T-8528: a running-side switch moves picked platforms with the waypoints.
 fn t8528_picks_move_with_the_side() {
-    use crate::track::wasm::test_util::{api_rich, draw_xo, ends, free, scenes};
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, ends, free, scenes, set_end};
     use crate::track::net::{CycleInput, View};
     use crate::track::runs::{RunStop, Runs};
     let runs = |a: &TrackApi, l: u32| -> Runs { a.w.net.line_data(l).unwrap().circuit.runs().clone() };
@@ -1841,6 +1841,36 @@ fn t8528_picks_move_with_the_side() {
     assert_eq!(now.map(|s| (s.node, s.side, s.lit)), was.map(|s| (s.node, s.side, 0)));
     assert_eq!(now[0].place, was[0].place, "the crossover's end");
     assert_ne!(now[1].place, was[1].place, "the Terminal's end");
+
+    // One turn back sign left at a Terminal: still one platform after the switch, and trains turn there. With one crossover
+    // before it, it is the same platform.
+    let one_sign = |a: &TrackApi, l: u32| {
+        let end = ends_of(a, l)[0];
+        let [out, back] = a.stored_paths(l);
+        assert!(end.turns_here() && end.picked() && a.w.net.turns_back(*out.last().unwrap(), back[0]), "{end:?}");
+        end.place.unwrap()
+    };
+    let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
+    set_end(&mut a, l);
+    built(&mut a, l);
+    let was = one_sign(&a, l);
+    switch(&mut a, l);
+    assert_ne!(one_sign(&a, l), was);
+
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    auto_off(&mut a);
+    draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
+    draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+    assert_eq!(a.set_station_upgrade(&stations[1..], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = new_line(&mut a, &stations);
+    let mut d = a.w.net.line_data(l).unwrap();
+    let i = d.circuit.runs()[0].len() - 1;
+    d.circuit.change_stop(0, i, |s| s.pick(1 << s.place.unwrap()));
+    a.w.net.set_line(l, Some(d)).unwrap();
+    built(&mut a, l);
+    let was = one_sign(&a, l);
+    switch(&mut a, l);
+    assert_eq!(one_sign(&a, l), was);
 
     // No platform serves a picked stop's direction any more: it stays as picked, and the line broken.
     let scenes::Straight { mut a, .. } = scenes::straight(2, 4000.0, &[]);

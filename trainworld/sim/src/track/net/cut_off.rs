@@ -101,12 +101,23 @@ impl<'a> Pass<'a> {
         self.hop_onward(parts, at, k, with).iter().map(Onward::at).collect()
     }
 
+    /// Whether a train on its way to layer `k` still stands at the stop before it, waypoints between them or not, and must
+    /// turn back there (`RunStop::turns_here`).
+    pub(super) fn must_turn(&self, at: At, k: usize) -> bool {
+        let left = self.hop_start[k].checked_sub(1).unwrap_or(self.layers.len() - 1);
+        at.stands && matches!(self.layers[left], Layer::Stop { turns: true, .. })
+    }
+
     fn hop_onward(&self, parts: &mut Successors, at: At, k: usize, with: Option<(bool, &Candidates)>) -> Vec<Onward> {
         let locked = self.circle && (k <= self.first_stop || k >= self.last_stretch);
         let At { p, stands, .. } = at;
         let turns = stands || (!locked && (self.net.turn_end(self.net.path_nodes(p).1) || (self.lends[k] != 0 && self.net.turn_point(p))));
         let shunt = (!stands && !locked).then_some((self.run(k), 0.0));
-        self.next(parts, at, turns.then_some(0.0), with, shunt)
+        let mut steps = self.next(parts, at, turns.then_some(0.0), with, shunt);
+        if self.must_turn(at, k) {
+            steps.retain(|x| x.leaves == Leaves::Back);
+        }
+        steps
     }
 
     /// Even the fastest arrival from any platform must be late. Ignoring stands, turns and dependencies
@@ -229,7 +240,10 @@ impl<'a> Pass<'a> {
                     let parts = successors.entry(p).or_default();
                     let mut next = self.hop_steps(parts, at, k, turn_with);
                     if let Some(off) = with {
-                        next.extend(self.over_cands(parts, at, off));
+                        // (one crossed before the stop would take the train on past it)
+                        if !self.must_turn(at, k) {
+                            next.extend(self.over_cands(parts, at, off));
+                        }
                         if !stands && !self.circle && at.way.single().is_some() && !self.into_cands(parts, p, k, off).is_empty() {
                             hit = Some(at);
                             break;

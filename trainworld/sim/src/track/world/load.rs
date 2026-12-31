@@ -28,7 +28,7 @@ fn keep_an_end(net: &Network, l: u32, d: &super::net::LineData, had: [Option<u8>
             let i = routed.circuit.runs()[r].len().checked_sub(1)?;
             let end = routed.circuit.runs()[r][i];
             let had = had[r].filter(|&p| end.picked() && end.place != Some(p))?;
-            routed.circuit.change_stop(r, i, |s| s.put(s.node, s.side, Some(had)));
+            routed.circuit.change_stop(r, i, |s| s.repick(had));
         }
         super::net::CycleInput::on_track(net, l, &mut routed, view).then_some(routed)
     })
@@ -180,6 +180,10 @@ impl TrackWorld {
         // `keep_backs` judges stored returns against the real runs and before `merge_old_stations` emits `Op::Line`.
         let migrated = self.net.migrate_runs();
         self.net.own_vias();
+        if load {
+            // (before anything below gives a line another way)
+            self.net.drop_passed_lists();
+        }
         let mut fill_ops = !migrated.is_empty();
         // Old saves: keep every stop a line's stored route makes by recording passed complex neighbors as stand-ins
         // before `keep_backs`, fills and `settle_lines`.
@@ -1283,7 +1287,7 @@ impl TrackWorld {
             d.circuit.each_stop(|s| {
                 let its_piece_turned = || self.net.home_of(s.node).is_some_and(|home| turned(home.0));
                 if let Some(place) = s.place.filter(|_| s.picked() && its_piece_turned()) {
-                    s.put(s.node, s.side, Some(self.net.switched_place(s.node, place)));
+                    s.repick(self.net.switched_place(s.node, place));
                 }
             });
             if path != d.path || d.circuit != was {

@@ -1620,6 +1620,7 @@ fn t7864_a_click_changes_one_stop() {
     a_station_off_the_way_is_served_both_ways();
     a_platform_past_the_end_ends_the_line();
     a_passed_end_is_an_ordinary_stop();
+    a_stop_past_the_end_takes_its_sign_off();
     closed_one_way_at_a_turning_end();
     use crate::track::wasm::test_util::scenes::{piece_near, station_named, teardrop, TeardropShape, TEMPLATE_SIDE};
     let mut s = teardrop(TeardropShape { loop_tracks: 1, ..Default::default() });
@@ -1687,6 +1688,29 @@ fn t7864_a_click_changes_one_stop() {
         let got = ring(&s.a);
         assert!(got.len() == want.len() && (0..got.len()).any(|k| (0..got.len()).all(|i| got[(i + k) % got.len()] == want[i])), "{got:?}, want {want:?}");
     }
+}
+
+/// The last stop with one turn back sign left, and then a stop past it: trains no longer turn back there, and stop at its
+/// platform the way that track runs.
+fn a_stop_past_the_end_takes_its_sign_off() {
+    use crate::track::{runs::RunStop, wasm::test_util::{light_all_ends, scenes, set_end}};
+    let mut s = scenes::straight(2, 6000.0, &[(300.0, "A"), (2700.0, "B"), (5700.0, "C")]);
+    let [first, b, c] = s.stations[..] else { panic!() };
+    let a = &mut s.a;
+    assert_eq!(a.set_station_upgrade(&[b], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, b], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    light_all_ends(a);
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    set_end(a, l);
+    let end = *a.w.net.line_runs(l)[0].last().unwrap();
+    assert!(end.node == b && end.turns_here() && end.picked(), "premise: one sign left, {end:?}");
+    assert_eq!(a.toggle_stop(l, c), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(!a.line_broken(l), "{}", a.issues());
+    let at_b: Vec<RunStop> = a.w.net.line_runs(l).iter().flatten().filter(|x| x.node == b).copied().collect();
+    let [stop] = at_b[..] else { panic!("one stop at B: {at_b:?}") };
+    assert!(stop.lit == 0 && stop.place == end.place && a.w.net.side_places(b, stop.side).contains(&stop.place.unwrap()), "{stop:?}");
 }
 
 /// T-7864: a stop taken off from between two waypoints leaves them in the order trains pass them.

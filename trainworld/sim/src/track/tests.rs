@@ -238,7 +238,7 @@ fn line_with(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3], headway: bool) ->
 fn end_lists(net: &Network, line: &LineData) -> [Option<u16>; 2] {
     let terminal = |n: u32| net.station_upgrades(n) & super::upgrades::TERMINAL != 0;
     line.circuit.runs().each_ref().map(|run| {
-        let s = run.last().filter(|s| !s.is_pinned() && (s.lit == 0 || !terminal(s.node)))?;
+        let s = run.last().filter(|s| !s.is_pinned() && (s.lit.count_ones() < 2 || !terminal(s.node)))?;
         Some(if terminal(s.node) { net.end_pair(s) } else { 0 })
     })
 }
