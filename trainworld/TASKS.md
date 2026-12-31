@@ -212,9 +212,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8507 [P2] {L:map-look} Travel time map darkens with time (taking, 2026-12-30, agent t8507)
   - Context: Anita 12-30, New York on 8800: 'the dark yellow orange/yellow color is quie ugly. maybe we make it lighter and mroe gradually darken. gray should be much darker, and the water should maybe be darkened too so that we keep dark = inaccessible.'
   - Goal: Colors darken evenly with time, and water and places without an answer are darkest
-- T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened
-  - Context: Anita 12-30: trainsfan comes on every new save, and community saves shouldn't notify on opening, 'they should already just have them'. Also the achievement sound 50% quieter. Cause: hours played belong to the browser, not the save, and a community save lacks steps added after it was made.
-  - Goal: Opening or starting a game gives no notice for what it already meets; steps earned while playing still do
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -353,9 +350,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often (taking, 2026-12-30, agent t8503)
+- T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
+- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
+  - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
+  - Goal: Lines in real networks run the service the data gives, or the note says what stops them
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
