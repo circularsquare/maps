@@ -135,7 +135,7 @@ shared list. Docs: `docs/ui-panels.md` "Help" and a "Demand sheet" paragraph aft
 **Check**: typecheck, the Rust tests (they write and hold `purposeTable.ts`), and one game run on the typical save: each row's trips equal the city
 view's By purpose graph (Work + the greens together, since commutes to other places move). Screenshots: the sheet, and the help panel at 390 px.
 
-### Production files
+### Files of landing 1
 - `trainworld/app/src/ui/HelpPanel.tsx#HelpPanel`
 - `trainworld/app/src/ui/DemandSheet.tsx` (new)
 - `trainworld/app/src/game/demandSheet.ts` (new)
@@ -171,7 +171,7 @@ trainworld/app/src/game/country-arcs.json` removes it: a landing with it is refu
 **Check**: typecheck, one screenshot with Japan pointed at, and `t1148-market-rule.mjs`, which already works out Norway's `countrySums` and now also
 compares Norway's pairs in the file with `borderTrips` (within 1%; skipped while the file is missing). Run it before the file is removed.
 
-### Files of landing 2
+### Production files
 - `trainworld/pipeline/country_arcs.py` (new)
 - `trainworld/pipeline/freeze.py#GAME#_freeze`
 - `trainworld/app/src/ui/CountryArcs.tsx` (new)
