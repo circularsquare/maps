@@ -14,7 +14,7 @@ A line over the joint [run, `artifacts/trainworld/scratch/track-lead/sides/on3.m
 | The same with the directions matched by hand | runs, 669 s | asks for crossovers, as any double does |
 
 With one track added and three drawn on, 121 meets a default triple: one of the three tracks is head-on. That line still runs.
-In the saves: 30,648 joints between pieces with the same number of tracks, one like this with nothing set by the player, a triple (`ho2.mjs`; it finds both known scenes). So it is rare, but a player can see it: with four tracks no train gets through, on track that looks right, and nothing says why. (An earlier message of mine gave about 1,100 joints: that count left out pieces on default directions.)
+In the saves: 30,648 joints between pieces with the same number of tracks, one like this with nothing set by the player, a triple (`ho2.mjs`; it finds both known scenes). So it is rare, but a player can see it: with four tracks no train gets through, on track that looks right. (An earlier message of mine gave about 1,100 joints: that count left out pieces on default directions.)
 
 **Cause [read]:** `lay_joins` (`world/reroute.rs`) works in this order: store the drawn joins; `end_ops`, which copies directions; then clear the loose ends that meet the new track and join them (`meet_pairs_skip`).
 An added track's end stays loose until something meets it. So when `end_ops` asks, `carried_partner` finds nothing for the outer slots, and `carried_ways` gives up for the whole piece, as it should for a real partial fork. A drawn quad has no loose ends and copies today [run].
