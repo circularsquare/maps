@@ -184,10 +184,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
-  - Context: Anita 12-30: 'okay. maybe 10% off at 70% of train's top speed', with a small green money icon, a down arrow and the percent beside the speed limit. Plan, checked: notes/T-8489-plan.md. Facts: notes/line-speed-cost-2026-12-30.md
-  - Goal: A limit that slows a line's trains saves up to 10% of its running cost, shown beside the limit
-- T-8506 [P2] {L:other-modes} {waits:T-8489 on master, same running cost code} Monorails cost half as much per train to run
+- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run
   - Context: Anita 12-30: 'okay sure', to $4 becoming $2 a km per train while the $2.50 per car stays. Monorail cost as much to run as a Train with fewer riders per car (New modes planning, 12-30).
   - Goal: A monorail train costs $2 a km plus $2.50 per car, in the game, the wiki and the docs
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -220,7 +217,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8524 [P2] {L:community} {waits:Anita's word on the default, a-2026-12-30-62} Shared games update themselves once a day
   - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
   - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
-- T-8525 [P2] {L:community} Community cards show the version and sharing survives closing (taking, 2026-12-30, agent t8525)
+- T-8525 [P2] {L:community} Community cards show the version and sharing survives closing
   - Context: Hers, 12-30, pictures. The version (v0.4) shows only on the opened save, never on the card. The Share window says Drawing diagram, but shareGame already carries on when it closes; its result or error is then lost.
   - Goal: Cards show the version in plain gray; the wait reads Drawing diagram... (you can leave this panel) and its outcome still reaches the player
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -242,7 +239,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
-- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color
+- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color (taking, 2026-12-31, agent t8513)
   - Context: Hers, 12-30 23:40, two pictures: 10% and 20% look like the water, the water has two colors (region fills cover it at 65%), the button's icon is unreadable, it touches the shop button and has another size. She wants the name Region achievements.
   - Goal: Every step is easy to tell from water and land, water has one color, the two buttons match
 
@@ -324,7 +321,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks (taking, 2026-12-30, agent t8405)
+- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 
@@ -386,7 +383,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service (taking, 2026-12-31, agent t8508)
+- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
   - Goal: Lines in real networks run the service the data gives, or the note says what stops them
 - T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
@@ -398,10 +395,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks (taking, 2026-12-30, agent t8487)
+- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
-- T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions (taking, 2026-12-30, agent t8490)
+- T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
   - Context: Draw a double, add a track on each side, then draw four tracks on from its end: every track meets one running the other way, and no train gets through. On master too, rare. Plan, checked: notes/T-8490-plan.md. The old aim, the side of a double the player reversed, is dropped: none in 36 saves.
   - Goal: Four tracks drawn on from a widened double run the same ways as the track they start from
 - T-8492 [P2] {L:track-rework} {waits:T-8476 on master (stack125)} A mended line takes the free platform at its ends
@@ -413,10 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Anita 12-30: rebuild one or two tracks of a bundle as another kind, e.g. 2 of a quad as high speed; it may split the bundle if one can't hold several kinds. Shift clicking on the map should add tracks of the same bundle to the selection; today 2 parallel tracks of a quad can't be selected.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
-- T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters
-  - Context: Anita 12-30: the last stop sign looks odd beside normal stop buttons in Simple. 'i kinda wanna just see a normal station dot there'. The sign only in Exact, or where a Terminal is built and the line ends there. Closing a loop by right click must work on the normal dot. Changes T-8371's plan.
-  - Goal: In Simple without a Terminal, a last stop shows the normal button, and right click closes a loop
-- T-8498 [P2] {L:track-rework} {waits:t8460 and t8497 on master} A stop added past the last one extends the line
+- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (taking, 2026-12-31, agent t8498)
   - Context: Anita 12-30, tram Line 2 in Macau on 8800: she clicked a station on track beyond the last stop, Fulin Rd. It went in before Fulin Rd as stop 9, and the line broke: 'No route near South Taipa Old Village'. Picture: artifacts/trainworld/review/t8498-stop-before-terminus.png.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -447,9 +441,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8519 [P2] {L:checks} A panel task's hosted game asks for one core
-  - Context: 12-30 night: four panel builds queued 15 minutes for 3 cores each, to click a panel in a game whose trips nobody needed; the first in line held up everyone behind it with 2 cores free. The launcher hosts the game, workers can't change it.
-  - Goal: UI builds get a one core game unless the brief asks for trips
 - T-8521 [P3] {L:checks} Held saves verdicts are remembered per row layout
   - Context: Landing agent, 12-30: checks/held-saves.mjs keys a saved verdict by build, reference and script, not by the line row layout, so a false verdict from a run with the wrong copy was reused and finish could have used it.
   - Goal: A verdict made with another row layout is never reused
@@ -460,14 +451,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
-  - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
-  - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
-  - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
+  - Context: landings 2 to 4: the red number, the clock button and the memory behind it
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
 ## Waits on a rebuild
