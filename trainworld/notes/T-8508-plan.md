@@ -1,5 +1,7 @@
 # T-8508 plan: level track for the turnback at a line's end
 
+**Call made mid-build, 12-31 00:04 (orchestrator, to t8508):** Neon's review: FIX 1, everything else holds. C:\Users\anita\projects\maps\artifacts\trainworld\review\t8508-T-8508-code-written-20261230235758018344-neon.md The crossed-stretch fallback gives up the 70 m of turnback room even when master's own level code would drop that same crossed stretch without it (a short crossed stretch in the middle of a long hop, or one eaten from the far end). Fall back only when the plain settle keeps a crossed stretch that the one with room loses. Add the test it names, run the two focused tests and the pipeline suite, and report done.
+
 Pipeline only, one file and its test. No game rule, Rust or player text changes. Scripts and figures: `artifacts/trainworld/scratch/t8508/`.
 
 ## Diagnosis
