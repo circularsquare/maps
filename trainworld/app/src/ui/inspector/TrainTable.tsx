@@ -510,7 +510,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const lo = plotW > 0 ? plotW / SPAN_MAX : 0, hi = plotW > 0 ? plotW / SPAN_MIN : Infinity;
   // opening no closer than an hour across: trains leaving seconds apart (a quad twin's) never all fit
   const scale = Math.min(hi, Math.max(lo, chosen?.for === lineKey ? chosen.scale : Math.min(openingScale(levels, cols), plotW > 0 ? plotW / HOUR : Infinity)));
-  const opens = chosen?.for !== lineKey && plotW > 0 && cols.some((c) => c.rank === 0);
+  // the opening zoom and scroll both wait for these: a line with none yet has nothing to open on
+  const hasOwn = cols.some((c) => c.rank === 0);
+  const opens = chosen?.for !== lineKey && plotW > 0 && hasOwn;
   useLayoutEffect(() => { if (opens) setChosen({ for: lineKey, scale }); }, [opens, lineKey]);
   const level = levelOf(scale);
   const drawn = levels[level] ?? new Uint8Array(0);
@@ -594,16 +596,25 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   };
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
-  // a new line or direction: the time now a quarter of the way in
+  // a new line or direction: the time now a quarter of the way in, or the next of the line's trains
+  // where none of them would be in that view
+  const placeKey = `${axis.num}:${dir}:${otherKey}:${viewing ?? ""}`;
   const placedFor = useRef("");
   useLayoutEffect(() => {
-    const el = scroller.current, k = `${axis.num}:${dir}:${otherKey}:${viewing ?? ""}`;
+    const el = scroller.current;
     if (!el || !both || !vw) return;
-    if (placedFor.current !== k) {
-      placedFor.current = k;
+    if (placedFor.current !== placeKey) {
+      // empty while waiting, so a view placed before this one is placed again on return
+      placedFor.current = hasOwn ? placeKey : "";
       // T-4555: a picked train out of view (the table turned round to it) a quarter of the way in instead
       const pt = pickedAt === undefined ? null : cols[pickedAt].t, px = pt === null ? 0 : (pt - leftT.current) * scale;
-      if (pt === null || px < COL || px > plotW - COL) leftT.current = (pt ?? (viewing === null ? now : day0 + 6 * HOUR)) - (0.25 * plotW) / scale;
+      if (pt === null || px < COL || px > plotW - COL) {
+        const span = plotW / scale, anchor = viewing === null ? now : day0 + 6 * HOUR;
+        const own = cols.filter((c) => c.rank === 0);
+        const seen = own.some((c) => c.t >= anchor - 0.25 * span && c.t <= anchor + 0.75 * span);
+        const next = seen ? undefined : own.find((c) => c.t >= anchor) ?? own[0];
+        leftT.current = (pt ?? next?.t ?? anchor) - 0.25 * span;
+      }
     }
     const x = xFor(leftT.current, scale);
     if (Math.abs(setX.current - x) > 0.5) { el.scrollLeft = x; setX.current = x; }
@@ -623,6 +634,8 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     if (DEBUG) zoomT.current = performance.now();
     const tAt = day0 + (setX.current + cx - GUTTER) / s0;
     leftT.current = tAt - (cx - GUTTER) / s1;
+    // the player's view now, kept when the first trains arrive
+    placedFor.current = placeKey;
     // the scale and the scroll it brings in one render, so a zoom frame lays the page out once
     setChosen({ for: lineKey, scale: s1 });
     setLeft(xFor(leftT.current, s1));

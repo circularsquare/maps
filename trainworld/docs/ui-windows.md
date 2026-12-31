@@ -678,7 +678,9 @@ notes/T-3817.md]
   strip of the line's colour), times in the line's colour (`legibleOn`), the
   departure at each stop and the arrival at the last, "|" where a group's train runs through a station; a rule every
   5 rows, time marks along the top, a past train faded, the time now an accent line. It covers the hour before this
-  one and the day after, opening with now a quarter of the way in. Each column stands at its train's first time.
+  one and the day after, opening with now (6:00 on the other kind of day) a quarter of the way in, or the next of the
+  line's own trains there where none would be in that view (the first, if none is later). A line with no trains in the
+  direction shown is placed, and zoomed, when its first ones come, unless the player has zoomed. Each column stands at its train's first time.
   Where the trains of the direction shown carry on into the other direction without turning back, a muted line under the
   table says where they go; a loop, whose trains carry on into the same direction, and a group have none.
 - **Zoom**: the wheel over the table or chart zooms both about the pointer (1.25 times a notch, coalesced to
