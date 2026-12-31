@@ -181,7 +181,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run (taking, 2026-12-31, agent t8506)
+- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run
   - Context: Anita 12-30: 'okay sure', to $4 becoming $2 a km per train while the $2.50 per car stays. Monorail cost as much to run as a Train with fewer riders per car (New modes planning, 12-30).
   - Goal: A monorail train costs $2 a km plus $2.50 per car, in the game, the wiki and the docs
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -446,7 +446,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
-  - Context: landings 2 to 4: the red number, the clock button and the memory behind it
+  - Context: landings 3 and 4: the clock button and the memory behind it, then the Issues rows
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
 ## Waits on a rebuild

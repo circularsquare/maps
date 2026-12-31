@@ -133,10 +133,26 @@ They become the Production files when landing 1 is in.
 - `trainworld/wiki/read/line-capacity.md`
 
 ## Production files
-Landing 2 only (landing 1 is in tree t8484).
+Landing 3 only (landings 1 and 2 are on master: 3485290ce, 35f6c9db9). Landing 4 adds TroubleList.tsx and docs/ui-panels.md.
+- `trainworld/sim/src/track/net/service.rs#weekend_places_by#ask_of#put_ask`
+- `trainworld/sim/src/track/world/settle.rs#stale_weekend_lines#snap_once#settle_weekend_with`
+- `trainworld/sim/src/track/world/ops.rs#collect_set_rates`
+- `trainworld/sim/src/track/net.rs`
+- `trainworld/sim/src/track/save.rs`
+- `trainworld/sim/src/track/save/blocks/late.rs#read_lwt1#write_lwt1`
+- `trainworld/sim/src/track/wasm/schedule.rs#line_rows_lost`
+- `trainworld/sim/src/track/wasm/touched.rs#line_stamp`
+- `trainworld/sim/src/track/wasm/t1071_tests.rs`
+- `trainworld/app/src/workers/protocolState.ts`
+- `trainworld/app/src/workers/stateRowsParts.ts#periodsOf`
+- `trainworld/app/src/workers/stateRows.ts`
+- `trainworld/app/src/workers/clockSnapshot.ts`
+- `trainworld/app/src/game/types.ts`
+- `trainworld/app/src/game/world.ts#setRowBack`
 - `trainworld/app/src/ui/inspector/schedule.tsx#rowLimit#ScheduleCells`
-- `trainworld/app/src/ui/widgets.tsx#Stepper`
 - `trainworld/app/src/ui/style-inspector.css`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/docs/track-and-service.md`
 - `trainworld/docs/ui-inspectors.md`
-- `trainworld/DECISIONS.md`
-- `trainworld/changelog/next.json`
+- `trainworld/wiki/line-capacity.md`
