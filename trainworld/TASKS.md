@@ -47,7 +47,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8514 [P2] {L:code-health} Raw boxes, dropdowns and ticks look like the game's own (taking, 2026-12-30, agent t8514)
+- T-8514 [P2] {L:code-health} Raw boxes, dropdowns and ticks look like the game's own
   - Context: notes/code-health-2026-12-30-structure.md item 1, from her words 12-30 23:20. The default style in style.css gives the house border, background and tick; rules that repeat it go. Three dropdowns change: Schedule's station, Advanced fares' country or city, the fare zone bar's area.
   - Goal: No control a player sees has the browser's own look; pictures to her
 - T-8517 [P3] {L:code-health} List the places that decide where trains stop
@@ -86,7 +86,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8510 [P2] {L:small-fixes} Stop time steppers, timetable clicks, isochrone map and stacked buttons (taking, 2026-12-30, agent t8510)
+- T-8510 [P2] {L:small-fixes} Stop time steppers, timetable clicks, isochrone map and stacked buttons
   - Context: Hers, 12-30 23:20, with pictures: stop time boxes look like no other input, their heading is unclear, Click chart to place ignores the timetable, crowding opens on the current hours, Travel time to here becomes isochrone map, pencil and clock stack under search.
   - Goal: Each of her six points is as she asked on 8800
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -224,6 +224,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8507 [P2] {L:map-look} Travel time map darkens with time
   - Context: Anita 12-30, New York on 8800: 'the dark yellow orange/yellow color is quie ugly. maybe we make it lighter and mroe gradually darken. gray should be much darker, and the water should maybe be darkened too so that we keep dark = inaccessible.'
   - Goal: Colors darken evenly with time, and water and places without an answer are darkest
+- T-8520 [P2] {L:map-look} Single high speed track turns solid half a zoom earlier (taking, 2026-12-30, agent t8520)
+  - Context: Hers, 12-30, two pictures: where a high speed double splits into two singles, each single still has a white middle, so it looks like two doubles. Far out she likes the white.
+  - Goal: Zooming in, a single high speed track turns solid half a zoom level further out than today
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
@@ -371,7 +374,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
+- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service (taking, 2026-12-30, agent t8508)
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
   - Goal: Lines in real networks run the service the data gives, or the note says what stops them
 - T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
@@ -432,9 +435,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8519 [P2] {L:checks} A panel task's hosted game asks for one core
+- T-8519 [P2] {L:checks} A panel task's hosted game asks for one core (taking, 2026-12-30, agent t8519)
   - Context: 12-30 night: four panel builds queued 15 minutes for 3 cores each, to click a panel in a game whose trips nobody needed; the first in line held up everyone behind it with 2 cores free. The launcher hosts the game, workers can't change it.
   - Goal: UI builds get a one core game unless the brief asks for trips
+- T-8521 [P3] {L:checks} Held saves verdicts are remembered per row layout
+  - Context: Landing agent, 12-30: checks/held-saves.mjs keys a saved verdict by build, reference and script, not by the line row layout, so a false verdict from a run with the wrong copy was reused and finish could have used it.
+  - Goal: A verdict made with another row layout is never reused
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working

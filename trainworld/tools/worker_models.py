@@ -12,7 +12,7 @@ MODELS = {
 }
 
 # Who builds when the launch names no model: docs/orchestrator.md "Which model does what".
-CODE_MODEL = "astra"
+CODE_MODEL = "opus"
 
 # Anita, 12-22: "lets do everything on medium since we do have fallbacks / reviews". A flag on the run overrides it.
 CLAUDE_EFFORT = {"opus": "medium"}
