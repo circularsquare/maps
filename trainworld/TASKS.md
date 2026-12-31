@@ -328,7 +328,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
+- T-8355 [P3] {L:cleanup} {waits:T-8399 on master (reroute.rs, ops.rs, history.rs)} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
@@ -377,7 +377,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends
+- T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends (taking, 2026-12-31, agent t8492)
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
@@ -421,18 +421,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8538 [P3] {L:cleanup} The number of tracks to draw is stored once
-  - Context: Single, quad and the picked count are three stored values that four functions keep in step by hand. No player change. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 4. About 15 minutes, Sonnet.
-  - Goal: Only the picked count is stored, single and quad are worked out from it
 - T-8539 [P3] {L:cleanup} The world transit bar counts only active cities
   - Context: The bar's split by mode includes inactive cities, the total beside it doesn't. The name box in lists is also copied three times without the Escape guard the other has, and one export is unused. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 5. About 25 minutes, Sonnet.
   - Goal: One list of active cities for the world figures, one rename box for lists
-- T-8540 [P2] {L:cleanup} City, country and world views count lines alike
-  - Context: A city with only buses says Lines: 0 in its own view and the right number in the country view, whose Top lines then go missing; a line that isn't built yet counts in one view and not in the others. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 1. About 30 minutes, Opus.
-  - Goal: One rule for which lines a city has (built stops, both ways, bus stops too), one summary list and one boardings header for the three views
-- T-8541 [P3] {L:cleanup} Fares, schedule and crowding use the shared window (taking, 2026-12-31, agent t8541)
+- T-8541 [P3] {L:cleanup} Fares, schedule and crowding use the shared window
   - Context: Three windows and two number boxes are built by hand beside Modal and TypedValue. In the schedule window, Escape while typing hours closes the whole window. Found by Neon's read of the app side, notes/code-health-2026-12-31-app.md, finding 3. About 40 minutes, Opus.
   - Goal: One window component and one typed number box; Escape in a box cancels only the box
+- T-8542 [P3] {L:cleanup} The game worker opens one game in its life
+  - Context: Findings 1, 2 and 5 of notes/code-health-2026-12-31-workers.md: switching games reloads the page (T-1196), yet the worker keeps messages nobody sends (import, newGame, slot open), two hand-written resets of about 25 fields with different gaps, and four copies of the open failure.
+  - Goal: One way to open a game in a worker, nothing left to reset by hand but for a recovery
+- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
+  - Context: Finding 3 of notes/code-health-2026-12-31-workers.md: five fields (city, station name and platform, line name, turnaround) are worked out for every station and line, copied to the trip workers and stored, and nothing reads them.
+  - Goal: Every field of the snapshot has a reader
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
@@ -569,7 +569,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7568, closed 12-24 as read in code only, needing an edit within the second a copy is worked out. A line copied onto full track can keep a lowered headway.
   - Goal: The copied line runs the headway it was copied with, wherever it fits
   - Other: notes/T-7568-plan.md
-- T-8278 [P3] {L:passing-tracks} Platform picks count lines on their way back (taking, 2026-12-31, agent t8278)
+- T-8278 [P3] {L:passing-tracks} Platform picks count lines on their way back
   - Context: Was T-7420, closed 12-27 as unreported with another platform pickable. Picks count only lines on their way out, so a new line may take a platform a returning train uses while the other is empty. rail_lines_by_station (T-7193) already reads both ways (notes/T-8517.md, pair 2).
   - Goal: Platform picks count every line at a station, whichever way it runs
   - Other: notes/T-7404-plan.md; if small: rail_lines_at also reads Network::back_over
@@ -682,3 +682,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
+- T-8544 [P4] {L:cleanup} Eleven unused track functions leave the game's WASM
+  - Context: Finding 4 of notes/code-health-2026-12-31-workers.md: replaced by newer ones, no call from the app, checks or tools. After T-8492 and T-8527 (draw.rs, service.rs).
+  - Goal: Every function the track WASM offers is called by the app or a tool
