@@ -82,8 +82,10 @@ export function queuePlaces() {
 
 /** A claim of `n` cores that is taken and given back without blocking the process. */
 function lease(name, n, hosted) {
+  let claimant;
   const ledger = (args) => new Promise((done) => {
     const p = spawn('python', [TREE + 'cores.py', ...args], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+    if (args[0] === 'claim') claimant = p;
     let out = '';
     p.stdout.on('data', (d) => { out += d; });
     p.on('error', () => done({ code: -1, out }));
@@ -92,15 +94,33 @@ function lease(name, n, hosted) {
   let held = false, pending = null, giving = Promise.resolve();
   return {
     name,
+    get n() { return n; },
+    resize(count) {
+      if (count === n) return;
+      this.drop();
+      n = count;
+      claimant?.kill();
+    },
     get held() { return held; },
     /** resolves once the claim is held; rejects when the ledger gave none (timeout); a call while one is waiting joins it */
     take() {
       if (held) return Promise.resolve();
-      pending ??= giving.then(() => ledger(['claim', String(n), name, '--pid', String(process.pid), '--timeout', hosted ? 'owner' : String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check']))
-        .then(({ code, out }) => {
+      pending ??= giving.then(async () => {
+        for (;;) {
+          const requested = n;
+          const { code, out } = await ledger(['claim', String(requested), name, '--pid', String(process.pid), '--timeout', hosted ? 'owner' : String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check']);
+          const replaced = claimant.killed || requested !== n;
+          claimant = null;
+          if (replaced) {
+            // A grant can race the kill. Clear it before rejoining under the same name.
+            await ledger(['release', name]);
+            continue;
+          }
           if (code !== 0 || !(Number(out.trim().split('\n').at(-1)) >= 1)) throw new Error('no core from the ledger (see above)');
           held = true;
-        }).finally(() => { pending = null; });
+          return;
+        }
+      }).finally(() => { pending = null; });
       return pending;
     },
     /** gives the claim back; a later take() starts after this release ends */
@@ -108,6 +128,7 @@ function lease(name, n, hosted) {
       if (!held) return;
       held = false;
       giving = ledger(['release', name]);
+      return giving;
     },
   };
 }
@@ -135,7 +156,11 @@ export function corePlan({ lazy = false, hosted = false } = {}) {
   }
   const asked = Number(process.env.TW_CORE_MASK) || null;
   const mask = pinSelf({ mask: asked }).mask ?? asked;
-  PLAN = { n, mask, workers: Math.max(1, n - 1), lease: lazyLease };
+  PLAN = {
+    get n() { return lazyLease?.n ?? n; },
+    get workers() { return Math.max(1, this.n - 1); },
+    mask, lease: lazyLease,
+  };
   process.on('exit', () => {
     const mine = claimed ?? (lazyLease?.held ? lazyLease.name : null);
     if (mine) spawnSync('python', [TREE + 'cores.py', 'release', mine], { stdio: 'ignore', windowsHide: true });

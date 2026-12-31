@@ -279,9 +279,9 @@ class HostedGameTests(unittest.TestCase):
             mock.patch.object(gemini_agent, "sh") as start,
             mock.patch.object(gemini_agent, "close_game") as close,
         ):
-            def launch(code, output, banner_task=None):
+            def launch(code, output, banner_task=None, brief="Kind: App logic."):
                 start.return_value = code, output
-                return gemini_agent.open_game(tree, "nyc", 30, tree, lambda _m: None, banner_task=banner_task)
+                return gemini_agent.open_game(tree, "nyc", 30, tree, lambda _m: None, banner_task=banner_task, brief=brief)
 
             game, prompt = launch(0, slow)
             self.assertNotIn("--cores", start.call_args.args[0])
@@ -289,10 +289,11 @@ class HostedGameTests(unittest.TestCase):
             self.assertEqual(game["port"], 6150)
             self.assertIn("still loading", prompt)
             self.assertIn("first play.mjs do or reload call waits", prompt)
-            ready, prompt = launch(0, "ready: nyc", banner_task="T-1")
+            ready, prompt = launch(0, "ready: nyc", banner_task="T-1", brief="Kind: UI, text, CSS. Budget: one screenshot.")
             self.assertEqual(ready, game)
             self.assertNotIn("still loading", prompt)
             cmd = start.call_args.args[0]
+            self.assertEqual(cmd[cmd.index("--cores") + 1], "1")
             self.assertIn("--banner-task", cmd)
             self.assertEqual(cmd[cmd.index("--banner-task") + 1], "T-1")
             self.assertIn("Its opening banners are covered by T-1.", prompt)

@@ -7,7 +7,8 @@
 //   node trainworld/checks/play.mjs do '<calls>' [--timeout 60] [--full]      or  do --file probe.js
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
 //   node trainworld/checks/play.mjs edits <file.json>
-//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] [--fresh] (restart hosted Vite)
+//   node trainworld/checks/play.mjs reload [<city|file.save>] [--cores 1|2|3] [--banner-task T-####] [--fresh] (restart hosted Vite)
+// Hosted UI games start at 1 core, others at 3. Reload keeps the count unless changed. Changing it while queued rejoins at the back.
 //   node trainworld/checks/play.mjs status | sleep | stop
 //
 // `--port` is your Vite's; leave it out when this tree has one game open. Quoting: from Git Bash the calls in
@@ -307,6 +308,10 @@ async function client(cmd, { pos, opt }) {
     const bannerTask = checkBannerTask(opt);
     body = what ? { what, save: /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null, bannerTask }
       : ('banner-task' in opt ? { bannerTask } : {});
+    if ('cores' in opt) {
+      if (!/^[123]$/.test(opt.cores)) fail('reload wants --cores 1, 2 or 3');
+      body.cores = Number(opt.cores);
+    }
     if (opt.fresh) {
       if (s.tree !== TREE || s.port === 8800) fail('--fresh requires this tree’s hosted game');
       body.fresh = true;
@@ -375,7 +380,7 @@ export async function loadPage(page, reload) {
   }
 }
 
-export function playControl({ state, coreWait, execute, sleep, shutdown, saveFaults, isBusy }) {
+export function playControl({ state, coreWait, execute, sleep, shutdown, saveFaults, isBusy, resize }) {
   let pending;
   async function command(what, body) {
     if (what === 'stop') {
@@ -390,15 +395,33 @@ export function playControl({ state, coreWait, execute, sleep, shutdown, saveFau
     if (what !== 'reload') return execute(what, body);
 
     // The deadline belongs to this caller. Keep the queue position and the full reply for retries.
-    const { timeout = 60, ...options } = body;
+    const { timeout = 60, cores, ...options } = body;
     const key = JSON.stringify(options);
-    if (pending && pending.key !== key) return { ok: false, error: 'a different reload is still running; check play.mjs status' };
-    pending ??= { key, result: execute(what, body).finally(() => { pending = null; }) };
+    const queued = state.phase === 'waiting-core';
+    const changing = cores !== undefined && cores !== state.cores;
+    if (changing && !resize) return { ok: false, error: 'this game has no core claim to resize' };
+    if (pending) {
+      const coresOnly = cores !== undefined && !Object.keys(options).length;
+      const sameLoad = pending.key === key || coresOnly;
+      const sameCount = cores === undefined || cores === (pending.body.cores ?? state.cores);
+      if (!sameLoad || (!queued && !sameCount)) {
+        return { ok: false, error: 'a different reload is still running; check play.mjs status' };
+      }
+    }
+    // The initial load can be waiting ahead of execute(), or the reload itself can be waiting.
+    if (queued && changing) {
+      resize(cores);
+      if (pending) pending.body.cores = cores;
+    }
+    pending ??= { key, body, result: execute(what, body).finally(() => { pending = null; }) };
     let timer;
     const wait = new Promise(resolve => {
-      timer = setTimeout(() => resolve({ ok: true, waiting: state.phase === 'waiting-core' ? coreWait : 'the game to load' }), timeout * 1000);
+      timer = setTimeout(() => resolve({ ok: true, waiting: state.phase === 'waiting-core' ? coreWait() : 'the game to load' }), timeout * 1000);
     });
-    try { return await Promise.race([pending.result, wait]); }
+    try {
+      const reply = await Promise.race([pending.result, wait]);
+      return queued && changing ? { note: 'Changed core count. Rejoined the back of the queue.', ...reply } : reply;
+    }
     finally { clearTimeout(timer); }
   }
   command.reloading = () => !!pending;
@@ -415,7 +438,11 @@ async function serve(conf) {
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   save({ claim: lease?.name });
 
-  const coreWait = `${state.cores} free cores from the ledger (cores.py list shows the queue)`;
+  const coreWait = () => `${state.cores} free cores from the ledger (cores.py list shows the queue)`;
+  function resize(cores) {
+    lease.resize(cores);
+    save({ cores: plan.n });
+  }
   let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded;
   const calls = { sim, editedAfter: null };
   const saveFaults = new Set();
@@ -457,7 +484,7 @@ async function serve(conf) {
   }
 
   const command = playControl({
-    state, coreWait, execute, sleep, shutdown, saveFaults,
+    state, coreWait, resize: lease && resize, execute, sleep, shutdown, saveFaults,
     isBusy: () => busy || closing || !['ready', 'failed', 'sleeping'].includes(state.phase),
   });
   // the control port opens at once, so a command sent while loading waits for the load
@@ -484,7 +511,7 @@ async function serve(conf) {
         const before = ready;
         const wait = busy?.p ?? before;
         if (what === 'reload') await wait;
-        else await Promise.race([wait, timeoutAt(deadline, () => state.phase === 'waiting-core' ? coreWait : busy ? `the ${busy.what} call` : 'the game to load')]);
+        else await Promise.race([wait, timeoutAt(deadline, () => state.phase === 'waiting-core' ? coreWait() : busy ? `the ${busy.what} call` : 'the game to load')]);
         if (!busy && before === ready) break;
       }
     } catch (e) {
@@ -560,6 +587,11 @@ async function serve(conf) {
     if (what === 'sim') return sim(body.read, body.arg);
     if (what === 'edits') return runEdits(g, body.items, deadline, calls);
     if (what === 'reload') {
+      if (body.cores && body.cores !== state.cores) {
+        // Chrome installs the worker count on its context at launch.
+        await closeBrowser();
+        resize(body.cores);
+      }
       const target = body.what ?? state.what, savePath = body.what ? body.save : conf.save;
       const nextTask = 'bannerTask' in body ? body.bannerTask : state.bannerTask;
       const loadS = await load(target, savePath, nextTask, body);

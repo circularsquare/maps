@@ -124,7 +124,8 @@ def runs_dir():
     return twpaths.maps() / "artifacts" / "trainworld" / "gemini" / "agents"
 
 
-GAME_DEFAULT_KINDS = ("UI, text, CSS", "App logic", "Edit speed")
+UI_KIND = "UI, text, CSS"
+GAME_DEFAULT_KINDS = (UI_KIND, "App logic", "Edit speed")
 MARK = "END OF REPORT"
 AGENT = "trainworld-coder"
 TOOLS = ["view_file", "write_to_file", "replace_file_content", "run_command", "command_status"]
@@ -283,7 +284,7 @@ def summary(sess, tree, minutes, undelivered=0, questions=None):
     return ", ".join(parts)
 
 
-GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status | sleep, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, or to pick up your latest edits, use play.mjs reload [<city|file.save>].\n  Use play.mjs sleep to give cores back until reload. Unsaved edits are lost.\n  A full queue keeps your place. Check play.mjs status. For stale code or a failed load, restart your Vite and page with\n  node trainworld/checks/play.mjs reload --fresh. If the game fails, keep working and report what you could not check."""
+GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status | sleep, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, or to pick up your latest edits, use play.mjs reload [<city|file.save>].\n  Use play.mjs sleep to give cores back until reload. Unsaved edits are lost.\n  UI games start with 1 core, others with 3. Use play.mjs reload --cores 1 to wait for less or --cores 3 for trips. Changing a queued count goes to the back.\n  Check play.mjs status. For stale code or a failed load, restart your Vite and page with\n  node trainworld/checks/play.mjs reload --fresh. If the game fails, keep working and report what you could not check."""
 GAME_NONE = "- No game is open for you. A process you start in a tool call ends with the call, so play.mjs can't keep a game here."
 GAME_FAILED = "- A game could not be opened for you (" + "{err}" + "). Work without one and say so in your report."
 
@@ -345,7 +346,7 @@ def _resolve_game(tree, what):
     return what
 
 
-def open_game(tree, what, timeout_min, run_dir, say, banner_task=None):
+def open_game(tree, what, timeout_min, run_dir, say, banner_task=None, *, brief=""):
     """T-4261: agy's job object ends everything a tool call starts, so the harness (outside that job) starts the agent's Vite
     and its play.mjs game, and close_game stops them. Returns the cleanup record and worker instructions."""
     target = _resolve_game(tree, what)
@@ -371,6 +372,8 @@ def open_game(tree, what, timeout_min, run_dir, say, banner_task=None):
                 time.sleep(1)
         cmd = ["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port),
                "--idle", str(timeout_min), "--timeout", "150", "--vite-pid", str(vite.pid)]
+        if agent_tokens.kind_of(brief) == UI_KIND:
+            cmd += ["--cores", "1"]
         if banner_task:
             cmd += ["--banner-task", banner_task]
         code, out = sh(cmd, cwd=tree, timeout=240)
@@ -562,7 +565,7 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     if a.game:
         try:
             state["game"], game_text = open_game(
-                tree, a.game, a.timeout, run_dir, say, banner_task=getattr(a, "banner_task", None)
+                tree, a.game, a.timeout, run_dir, say, banner_task=getattr(a, "banner_task", None), brief=brief
             )
             save_json(state_path, state)
         except Exception as ex:   # the run goes on without a game, and the agent is told

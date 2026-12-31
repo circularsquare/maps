@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { loadPage, playControl, refreshDevServer, releaseGame, runDo, stopReason } from './play.mjs';
-import { othersWaiting, pythonExe } from './cores.mjs';
+import { corePlan, othersWaiting, pythonExe } from './cores.mjs';
 import { freshMiddleware, restartHosted } from './dev-nowatch.mjs';
 import { ARTIFACTS } from './lib.mjs';
 import { actions } from './lib/actions.mjs';
@@ -429,7 +429,7 @@ test('a timed-out reload keeps its core queue position and a retry joins the sam
   };
   const coreWait = '3 free cores from the ledger';
   const command = playControl({
-    state, coreWait,
+    state, coreWait: () => coreWait,
     async execute(what, body) {
       assert.equal(what, 'reload');
       return { ok: true, result: await loadPage(page, body) };
@@ -443,6 +443,47 @@ test('a timed-out reload keeps its core queue position and a retry joins the sam
   assert.deepEqual(await retry, { ok: true, result: 'nyc' });
   assert.equal(command.reloading(), false);
   assert.deepEqual(events, ['claim', 'open']);
+});
+
+test('reload can shrink a queued game into the last free core and raise it again', async t => {
+  const dir = tempDir(t);
+  const env = process.env;
+  process.env = { ...env, TW_TEST_ROOT: dir, TW_CORES: '', TW_NOPIN: '', TW_CORES_WANT: '3', TW_CORES_TIMEOUT: '15' };
+  t.after(() => { process.env = env; });
+  const ledger = resolve(dir, 'cores.json');
+  const occupied = { name: 'other', cores: 2, t: Date.now() / 1000 };
+  writeFileSync(ledger, JSON.stringify({ cap: 3, claims: [occupied] }));
+  const plan = corePlan({ lazy: true });
+  const { lease } = plan;
+  t.after(() => lease.drop());
+  const state = { phase: 'waiting-core', cores: plan.n };
+  const command = playControl({
+    state, coreWait: () => 'waiting',
+    resize(n) { lease.resize(n); state.cores = plan.n; },
+    async execute() { await lease.take(); return { ok: true }; },
+  });
+  const waiting = new Promise(resolve => {
+    const watcher = watch(dir, (_, file) => {
+      if (file === 'cores-waiting.json') resolve();
+    });
+    t.after(() => watcher.close());
+  });
+  const first = command('reload', { what: 'nyc' });
+  await Promise.race([waiting, first]);
+  assert.equal(JSON.parse(readFileSync(resolve(dir, 'cores-waiting.json')))[0].cores, 3);
+  const retry = await command('reload', { cores: 1 });
+  assert.match(retry.note, /back of the queue/);
+  assert.deepEqual(await first, { ok: true });
+  const mine = () => JSON.parse(readFileSync(ledger)).claims.find(c => c.name === lease.name);
+  assert.equal(mine().cores, 1);
+  assert.equal(plan.workers, 1);
+  writeFileSync(ledger, JSON.stringify({ cap: 3, claims: [mine()] }));
+  lease.resize(3);
+  await lease.take();
+  assert.equal(mine().cores, 3);
+  assert.equal(plan.workers, 2);
+  await lease.drop();
+  assert.equal(mine(), undefined);
 });
 
 test('fresh reload restarts only the hosted Vite between pages with the same claim', async () => {
