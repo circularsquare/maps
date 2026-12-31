@@ -230,6 +230,18 @@ fn t7193_passing_stations_on_separate_one_way_legs() {
             assert_eq!(place(express), key, "reverse={reverse} at {n}");
             assert_ne!(place(local), key, "reverse={reverse} at {n}");
         }
+        // A line that stops at neither leg counts as running through both, the one on its way back too.
+        let mut stops = [west, east];
+        if reverse { stops.reverse(); }
+        let nonstop = new_line(&mut a, &stops);
+        let net = &a.w.net;
+        let back = net.back_path(nonstop).unwrap();
+        for n in legs {
+            let p = net.line_path(nonstop).iter().chain(&back).copied().find(|&p| net.path_nodes(p).1 == n).unwrap();
+            let uses = net.plat_uses(&[n]);
+            let aim = net.aimed_platform(&uses[0].1, n, net.arrive_side(p).unwrap(), p, None);
+            assert_eq!(aim, crate::track::platgoal::Aim::RunThrough, "reverse={reverse} at {n}, way back: {}", back.contains(&p));
+        }
     }
 }
 

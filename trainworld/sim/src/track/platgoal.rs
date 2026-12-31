@@ -227,7 +227,6 @@ impl Network {
     }
 
     /// How lines use the platforms of each of `stations`, for `aimed_platform`; empty where no way in has a choice.
-    /// Only lines whose way out runs on the station's pieces count (`rail_lines_at`), not one there on its return alone.
     /// A line ending here stops here wherever it turns back, so its return does not count as running through.
     pub(crate) fn plat_uses(&self, stations: &[u32]) -> Vec<(u32, PlatUses)> {
         let mut out: Vec<(u32, PlatUses)> = stations.iter().map(|&n| {
@@ -235,11 +234,11 @@ impl Network {
             let choice = ways.iter().any(|w| w.iter().any(|x| x.0 != w[0].0));
             (n, if choice { PlatUses { ways, ..Default::default() } } else { PlatUses::default() })
         }).collect();
-        let at: Vec<(u32, Vec<u32>)> = out.iter().map(|(n, uses)| {
-            (*n, if uses.ways.iter().all(Vec::is_empty) { vec![] } else { super::passing::rail_lines_at(self, *n) })
-        }).collect();
+        let has_choice = |uses: &PlatUses| uses.ways.iter().any(|w| !w.is_empty());
+        let asked: Vec<u32> = out.iter().filter(|x| has_choice(&x.1)).map(|x| x.0).collect();
+        let at = super::passing::rail_lines_at(self, &asked);
         let mut through = self.through_places(&at);
-        for ((n, uses), (_, lines)) in out.iter_mut().zip(&at) {
+        for ((n, uses), (_, lines)) in out.iter_mut().filter(|x| has_choice(&x.1)).zip(&at) {
             for &l in lines {
                 uses.stops.extend(self.line_plats(l).iter().filter(|x| x.0 == *n).map(|x| (l, x.1, x.2)));
             }
@@ -255,13 +254,14 @@ impl Network {
     /// How many lines but `but` use each platform of station `n`, by key: stop there, turn back there or run past it, on
     /// either way.
     pub(crate) fn place_users(&self, n: u32, but: u32) -> [usize; 16] {
-        let lines: Vec<u32> = super::passing::rail_lines_at_both_ways(self, &[n]).into_iter().filter(|&l| l != but).collect();
-        let mut keys: Vec<(u32, u16)> = lines.iter().map(|&l| {
+        let mut at = super::passing::rail_lines_at(self, &[n]);
+        at[0].1.retain(|&l| l != but);
+        let mut keys: Vec<(u32, u16)> = at[0].1.iter().map(|&l| {
             let stops = self.line_plats(l).iter().filter(|x| x.0 == n).fold(0, |keys, x| keys | 1u16 << x.2);
             let lists = self.line_runs(l).iter().filter_map(|run| run.last()).filter(|s| s.node == n).fold(0, |keys, s| keys | s.lit);
             (l, stops | lists)
         }).collect();
-        for (l, _, place) in self.through_places(&[(n, lines)]).remove(&n).unwrap_or_default() {
+        for (l, _, place) in self.through_places(&at).remove(&n).unwrap_or_default() {
             if let (Some(place), Some(x)) = (place, keys.iter_mut().find(|x| x.0 == l)) {
                 x.1 |= 1 << place;
             }

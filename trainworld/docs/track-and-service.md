@@ -2020,8 +2020,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   wherever it turns back). A stop with no platform yet leans by 1.5 s toward the
   one fewest stop at too (`aimed_platform`, track-rules.md). While crossovers are laid, the lean
   off platforms others run through only decides between equal plans (`RUN_THROUGH_LAYING_S`), so it never moves a
-  crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s (gap: a line at the station only on its way back isn't
-  counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end with a list of platforms (`RunStop::lit`, `LRS1` flag 32), which takes any of them from either side (R24); an automatic end keeps to its list too, unless that leaves no route. A loop's closing hop arrives on the platform it
+  crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s, and exact stops require their pinned platform track except at an end with a list of platforms (`RunStop::lit`, `LRS1` flag 32), which takes any of them from either side (R24); an automatic end keeps to its list too, unless that leaves no route. A loop's closing hop arrives on the platform it
   leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). **Free platforms for a new end**
   (`pick_free_platforms`, T-7911): an edit that makes a line turn back at a station where it didn't (both ends, when it gives a line without a way its first one) gives that end, unless the
   player picked its platform, two platforms side by side at a terminal, else one. Best first: fewest other lines stopping, turning or passing there (`place_users`),

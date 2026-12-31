@@ -294,7 +294,7 @@ impl TrackWorld {
     /// or a line that left may have made room for it.
     pub(crate) fn outer_plat_ops(&self, stations: &[u32], before: &Before) -> Vec<Op> {
         let net = &self.net;
-        let stations: Vec<u32> = stations.iter().chain(&before.stations).copied().collect::<BTreeSet<_>>().into_iter().collect();
+        let stations: Vec<u32> = stations.iter().chain(&before.stations).copied().filter(|&n| net.by_track(n)).collect::<BTreeSet<_>>().into_iter().collect();
         let platforms = |n: u32, side: u8| -> Option<(u8, Vec<u8>)> {
             let (e, dir, bit) = match net.anchor_of(n) {
                 Some((e, _)) => (e, side as u32, if side == 0 { WAY_AB } else { WAY_BA }),
@@ -329,7 +329,7 @@ impl TrackWorld {
             Some((outer, inside))
         };
         let mut paces = HashMap::new();
-        let mut at = rail_lines_by_station(net, &stations);
+        let mut at = rail_lines_at(net, &stations);
         for (_, lines) in &mut at {
             lines.retain(|&l| paces.entry(l).or_insert_with(|| self.pace(l)).is_some());
         }
@@ -553,13 +553,13 @@ impl TrackWorld {
         let (mut ops, mut took, mut invs) = (vec![], vec![], vec![]);
         for (k, &n) in stations.iter().enumerate() {
             crate::progress::step_of("passing tracks", crate::progress::Unit::Stations, k, stations.len());
-            let lines = rail_lines_at(&self.net, n);
+            let at = rail_lines_at(&self.net, &[n]);
             let Ok((o, fresh)) = self.passing_ops(n, true) else { continue };
             match self.apply_plan(Op::Batch(o.clone()), true) {
                 Ok(inv) => {
                     invs.push(inv);
                     ops.push(Op::Batch(o));
-                    took.push((n, lines));
+                    took.extend(at);
                 }
                 Err(_) => {
                     fresh.0.iter().for_each(|&x| self.net.release_node(x));
@@ -595,18 +595,12 @@ fn pieces_at(net: &Network, n: u32) -> Vec<u32> {
     }
 }
 
-/// The rail lines whose way out runs on the pieces station `n` stands on.
-pub(super) fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
-    let lines = pieces_at(net, n).into_iter().filter(|&e| net.edge_ok(e)).flat_map(|e| net.lines_on_edge(e).iter().copied());
-    only_rail(net, lines.collect())
-}
-
-/// The forward index omits return-only users. Read the stored returns once across all stations.
-fn rail_lines_by_station(net: &Network, stations: &[u32]) -> Vec<(u32, Vec<u32>)> {
+/// Each of `stations`, in order, with the rail lines that run on the pieces it stands on, on their way out or back.
+/// The index of lines on a piece leaves out returns, and finding those reads every line's: ask for all stations at once.
+pub(super) fn rail_lines_at(net: &Network, stations: &[u32]) -> Vec<(u32, Vec<u32>)> {
     let mut at = vec![];
-    let mut on: HashMap<u32, Vec<usize>> = HashMap::new();
+    let mut on: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     for &n in stations {
-        if !net.by_track(n) { continue; }
         let mut lines = vec![];
         for e in pieces_at(net, n).into_iter().filter(|&e| net.edge_ok(e)) {
             on.entry(e).or_default().push(at.len());
@@ -614,32 +608,18 @@ fn rail_lines_by_station(net: &Network, stations: &[u32]) -> Vec<(u32, Vec<u32>)
         }
         at.push((n, lines));
     }
-    if !on.is_empty() {
-        for (l, back) in net.line_back.iter().enumerate() {
-            let Some(back) = back else { continue };
-            for &p in &back.path {
-                if let Some(indices) = on.get(&path_edge(p)) {
-                    for &i in indices { at[i].1.push(l as u32); }
-                }
-            }
+    let pieces: Vec<u32> = on.keys().copied().collect();
+    for l in net.back_over(&pieces) {
+        for &p in net.line_back[l as usize].iter().flat_map(|back| &back.path) {
+            for &i in on.get(&path_edge(p)).into_iter().flatten() { at[i].1.push(l); }
         }
     }
-    at.into_iter().map(|(n, lines)| (n, only_rail(net, lines))).collect()
-}
-
-/// `rail_lines_at` for stations `at` together, and the lines there only on their way back.
-pub(super) fn rail_lines_at_both_ways(net: &Network, at: &[u32]) -> Vec<u32> {
-    let mut pieces: Vec<u32> = at.iter().flat_map(|&n| pieces_at(net, n)).collect();
-    pieces.sort_unstable();
-    pieces.dedup();
-    only_rail(net, net.lines_over(&pieces))
-}
-
-fn only_rail(net: &Network, mut lines: Vec<u32>) -> Vec<u32> {
-    lines.retain(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l));
-    lines.sort_unstable();
-    lines.dedup();
-    lines
+    for (_, lines) in &mut at {
+        lines.retain(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l));
+        lines.sort_unstable();
+        lines.dedup();
+    }
+    at
 }
 
 #[cfg(test)]

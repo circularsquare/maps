@@ -444,7 +444,12 @@ impl TrackApi {
         });
         let asked = |n: u32| stops.as_ref().is_none_or(|at| at.binary_search(&n).is_ok());
         let others = match &stops {
-            Some(at) => crate::track::passing::rail_lines_at_both_ways(net, at),
+            Some(at) => {
+                let mut lines: Vec<u32> = crate::track::passing::rail_lines_at(net, at).into_iter().flat_map(|x| x.1).collect();
+                lines.sort_unstable();
+                lines.dedup();
+                lines
+            }
             None => (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)).collect(),
         };
         let mut seen: std::collections::HashSet<(u32, u8, u8, u32)> = Default::default();
