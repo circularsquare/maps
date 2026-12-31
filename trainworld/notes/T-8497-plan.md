@@ -1,5 +1,7 @@
 # T-8497: last stops look like normal stops unless it matters
 
+**Call made mid-build, 12-30 21:10 (orchestrator, to t8497):** Good, go straight on, the review comes after. Now: the other tests the plan names (t6901, t6543, the one in mend_tests.rs and every stop, sign and end filter) in one call; WASM once; typecheck; gates. T4773's new setup with two arriving tracks is fine if every assertion about the click stays; keep the old four two-way tracks as one extra scene if it costs only a few lines, since players do have such stations. Then the one game run on her Macau save (a copy in your scratch folder): the last stop of a tram line is a normal dot; right click on the station's box, away from the dot, closes the loop; a Terminal there brings the signs. Two pictures in your scratch folder: the last stop beside a middle stop, zoomed in enough to compare them, and the same stop with a Terminal. Fate done if all pass.
+
 Track lead, 2026-12-30. Read on master (4 files, all [R]); counted on 36 held saves; no game run. One small landing, before T-8371 L1. Checked (`T-8497-check.md`), its points are in.
 
 Hers, 12-30: "i guess i feel like the last stop icon looks a bit unconcordant with the normal stop buttons, especially in simple mode. like i kinda wanna just see a normal station
