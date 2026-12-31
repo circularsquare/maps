@@ -39,8 +39,9 @@ const blueprintPrice = lastAnswers<BlueprintQuote>();
 const constructPrices = lastAnswers<ConstructQuote>();
 /** one answer per world version, shared by every panel asking */
 let blueprint: { v: number; now: boolean; p: Promise<BlueprintQuote | null>; got?: BlueprintQuote } | null = null;
-const quoteTick = signal(0);
-const refreshPrices = () => quoteTick.value++;
+/** Moves when a price question called off by a save or a tab switch is due again (`retryPrice`). */
+export const quoteTick = signal(0);
+export const refreshPrices = () => quoteTick.value++;
 /** T-5159: world version known by StationInspector/PlatformPicture to have a held platform-face plan, so Build's
  * Construct blueprints button enables in lockstep with Construct station before the quote round-trip finishes. */
 export const heldPlatformVersion = signal(-1);

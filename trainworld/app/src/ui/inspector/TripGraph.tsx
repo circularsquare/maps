@@ -16,7 +16,7 @@ import { axisSpan, bandAt, binSums, LAYERS, layerCurves, lengthLayers, purposeLa
 import { shownDay } from "../../game/ui";
 import { farTrips, lengthsOf, wantLengths } from "../../game/zoneLengths";
 import { loadMarketRows, marketRowsReady } from "../../game/marketRule";
-import { tipBullet, tipGrid } from "../tip";
+import { pointedTip, tipBullet, tipGrid } from "../tip";
 import { Segmented } from "../widgets";
 import { pct1 } from "../../game/tripText";
 
@@ -197,8 +197,7 @@ export function TripGraph({ city }: { city: City }) {
       <svg class="trip-graph" viewBox={`0 0 ${W} ${H}`}>
         {drawn}
         {hb && <rect class="tg-band" x={hx(hb.lo)} y={T} width={Math.max(1, hx(hb.hi) - hx(hb.lo))} height={S1 - T} />}
-        <rect class="tg-hover" x={L} y={T} width={R - L} height={S1 - T} data-tip={hoverKm === null ? undefined : tip(hoverKm)}
-          onPointerMove={pointer} onPointerDown={pointer} onPointerLeave={leave} />
+        <rect class="tg-hover" x={L} y={T} width={R - L} height={S1 - T} {...pointedTip(hoverKm === null ? undefined : tip(hoverKm), pointer, leave)} />
       </svg>
     </>
   );

@@ -4,7 +4,7 @@
 import { batch, signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { ask, type AskRow, dismissAsk, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loopTap, selection, tool, trackGhostRefusal, typesPromptPending, viaTap, VIDEO } from "../game/ui";
-import { edit, linesByNum, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
+import { edit, linesByNum, refusalText, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, loadingCardShown, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
 import { InvariantPill } from "./InvariantPill";
@@ -237,6 +237,9 @@ function Notice() {
   );
 }
 
+/** A clock question's figures; false where it was called off or failed. */
+const answered = (d: Float64Array | null): d is Float64Array => !!d && d !== SKIPPED_QUERY && d !== FAILED_QUERY;
+
 const legacyCount = () => world.peek()?.save.stations.filter((s) => s.legacy).length ?? 0;
 const legacyRedrawing = signal(false);
 
@@ -333,7 +336,7 @@ export function ToolNotes() {
       ]);
       if (gameStamp.peek() !== stamp) return;
       if (!stillReady()) { typesQueryGame.current = null; return; }
-      if (!hsrRes || !metroRes || hsrRes === SKIPPED_QUERY || metroRes === SKIPPED_QUERY || hsrRes === FAILED_QUERY || metroRes === FAILED_QUERY) {
+      if (!answered(hsrRes) || !answered(metroRes)) {
         typesPromptPending.value = false;
         return;
       }
@@ -342,6 +345,11 @@ export function ToolNotes() {
       const carsRes = metro.length ? await queryClock({ what: "lineTypesCars", lines: metro, type: "metro" }) : null;
       if (gameStamp.peek() !== stamp) return;
       if (!stillReady()) { typesQueryGame.current = null; return; }
+      // without the cars' answer the question would leave out what the switch costs
+      if (metro.length && !answered(carsRes)) {
+        typesPromptPending.value = false;
+        return;
+      }
       if (!hsr.length && !metro.length) {
         typesPromptPending.value = false;
         markTypesAsked(true);
@@ -352,7 +360,7 @@ export function ToolNotes() {
         rows.push({ icon: "highSpeed", text: t("toolNotes.typesHsr", { count: hsr.length }), lines: hsr, limit: MAX_REMOVAL_LINES });
       }
       if (metro.length) {
-        const cars = carsRes ? (carsRes[TRAIN_TYPES.metro.fleet] ?? 0) : 0;
+        const cars = carsRes?.[TRAIN_TYPES.metro.fleet] ?? 0;
         const buys = cars > 0 ? " " + t("schedule.buys", { unit: t("inspector.cars", { count: cars }), price: money(cars * TRAIN_TYPES.metro.carPrice * 1e6) }) : "";
         rows.push({ icon: "metro", text: t("toolNotes.typesMetro", { count: metro.length }) + buys, lines: metro, limit: MAX_REMOVAL_LINES });
       }
@@ -369,10 +377,16 @@ export function ToolNotes() {
                 safe: true,
                 stay: markTypesAsked,
                 run: () => {
-                  void edit({ op: "lineTypes", lines: metro, type: "metro" }).then((a) => {
-                    if (!a.ok) return;
-                    markTypesAsked();
-                    say(t("toolNotes.typesDone", { count: metro.length }));
+                  // the trains bought on opening are still to be told, and the switch's notice would take their place
+                  const bought = loadBought.peek();
+                  loadBought.value = null;
+                  const op = { op: "lineTypes", lines: metro, type: "metro" } as const;
+                  void edit(op, true).then((a) => {
+                    if (a.ok) markTypesAsked();
+                    const switched = a.ok ? t("toolNotes.typesDone", { count: metro.length })
+                      : a.issues.length ? refusalText(op, a.issues) : "";
+                    const said = [switched, bought ? purchaseText(bought) : ""].filter(Boolean).join("\n");
+                    if (said) say(said, !a.ok && !!a.issues.length, a.issueNodes);
                   });
                 },
               }

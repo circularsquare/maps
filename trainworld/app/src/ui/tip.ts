@@ -229,6 +229,18 @@ export function LazyTip({ class: cls, make, children }: { class?: string; make: 
   return h("span", { ref, class: cls, onPointerEnter: sync }, children);
 }
 
+/** A drawing's hover whose number follows the pointer: `point` picks it, `leave` drops it. A finger's tap leaves it up
+ * after the finger lifts. The empty `data-tip` marks the shape before there is a number, as a tap looks for one at the
+ * press. */
+export const pointedTip = (text: string | undefined, point: (e: PointerEvent) => void, leave: () => void) => ({
+  "data-tip": text ?? "",
+  onPointerMove: point,
+  onPointerDown: point,
+  onPointerLeave: (e: PointerEvent) => { if (e.pointerType !== "touch") leave(); },
+  // a press that became a scroll
+  onPointerCancel: leave,
+});
+
 // A modal dialog sits above any z-index, so put each new hover above it when the browser can.
 export function showTag(tag: HTMLElement) {
   if (typeof tag.showPopover !== "function" || tag.matches(":popover-open")) return;

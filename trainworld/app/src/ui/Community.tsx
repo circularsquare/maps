@@ -451,9 +451,12 @@ function ShareAsk() {
   const [name, setName] = useState(typed?.name ?? "");
   const setting = boardSetting.value;
   const row = currentShare(), left = sharesLeft.value;
+  // until the player's shares are in, whether this game is one of them is unknown: its tick and Share wait
+  const [listed, setListed] = useState(false);
+  const waiting = !row && !listed;
   useEffect(() => {
     void loadBoardSetting();
-    void refreshMyShares();
+    void refreshMyShares().finally(() => setListed(true));
     return () => { if (shareJob.peek()?.end) shareJob.value = null; };
   }, []);
   const needName = end?.code === "need-name" || end?.code === "bad-name" || (setting !== null && !setting.name);
@@ -467,7 +470,7 @@ function ShareAsk() {
   const title = titlePick ?? row?.title ?? gameName;
   // T-8524: the daily update's tick: on for a new share; for a shared game it is this browser's, and a change is kept at once
   const [dailyPick, setDailyPick] = useState<boolean | null>(typed?.daily ?? null);
-  const daily = row?.game ? dailyOn(row.game, row.id) : dailyPick ?? true;
+  const daily = row?.game ? dailyOn(row.game, row.id) : dailyPick ?? !waiting;
   const tickDaily = (on: boolean) => {
     // what was last sent is unknown, so it goes at the next chance
     if (row?.game) setDaily(row.game, on ? { share: row.id, edit: 0 } : null);
@@ -485,11 +488,11 @@ function ShareAsk() {
       <span>{t("community.letCopy")}</span>
     </label>
     <label class="check cm-copy-tick">
-      <input type="checkbox" checked={daily} disabled={busy} onChange={(e) => tickDaily((e.target as HTMLInputElement).checked)} />
+      <input type="checkbox" checked={daily} disabled={busy || waiting} onChange={(e) => tickDaily((e.target as HTMLInputElement).checked)} />
       <span>{t("community.daily")}</span>
     </label>
     <div class="cm-ask-foot">
-      <button type="button" class={"btn text" + (row ? "" : " save-open")} disabled={busy || (needName && !name.trim())} onClick={() => void shareGame({ name: needName ? name.trim() : "", copy, title, daily })}>{row ? t("community.again") : t("community.share")}</button>
+      <button type="button" class={"btn text" + (row ? "" : " save-open")} disabled={busy || waiting || (needName && !name.trim())} onClick={() => void shareGame({ name: needName ? name.trim() : "", copy, title, daily })}>{row ? t("community.again") : t("community.share")}</button>
       {row && <button type="button" class="btn text danger" disabled={busy} onClick={() => void stopSharing(row.id)}>{t("community.stop")}</button>}
       {row && !row.hidden && !busy && <CopyLink id={row.id} text />}
       {!busy && <button type="button" class="btn icon cm-ask-browse" data-tip={t("community.title")} aria-label={t("community.title")} onClick={() => { shareAsk.value = false; communityOpen.value = true; }}><Icon.people /></button>}

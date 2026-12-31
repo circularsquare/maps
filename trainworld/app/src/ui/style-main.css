@@ -571,6 +571,7 @@ button.save-add:hover { color: var(--text); }
 #tool-notes .bus-acts { display: flex; gap: 4px; }
 .pane .price { margin-top: 4px; }
 #tool-notes { max-width: 640px; padding: 6px 10px; background: var(--bg); width: max-content; border: 1px solid var(--rule); }
+#tool-notes p { white-space: pre-line; }
 #tool-notes p + p { margin-top: 4px; }
 .map-scale { position: relative; min-width: 280px; margin-top: 6px; padding-bottom: 13px; font-size: 10px; line-height: 12px; }
 .map-scale i { display: block; height: 8px; border: 1px solid var(--rule); }

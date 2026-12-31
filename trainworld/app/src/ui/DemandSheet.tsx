@@ -25,7 +25,7 @@ import { Landscape, SceneTile } from "./demandScenes";
 import { Timing } from "./inspector/PurposeBreakdown";
 import { bandTitle } from "./inspector/TripGraph";
 import { Modal } from "./Modal";
-import { tipBullet, tipGrid } from "./tip";
+import { pointedTip, tipBullet, tipGrid } from "./tip";
 
 const demandOpen = signal(false);
 export const openDemand = () => { demandOpen.value = true; };
@@ -83,8 +83,9 @@ function Curve({ row, layers, line }: { row: SheetRow; layers: Layers | null; li
       <path class="tg-edge" style={{ stroke: colour }} d={path} />
       {layers && <>
         {band && <rect class="tg-band" x={x0!} y={0} width={Math.max(1, x1! - x0!)} height={H} />}
-        <rect class="tg-hover" x={0} y={0} width={W} height={H} onPointerMove={(e) => pointer(layers, e)} onPointerDown={(e) => pointer(layers, e)} onPointerLeave={() => setBand(null)}
-          data-tip={band ? `${bandTitle(band.lo, band.hi)}\n${tipGrid([[tipBullet("", colour) + rowName(row), count(binSums(layers, band.from, band.to)[row])]])}` : undefined} />
+        <rect class="tg-hover" x={0} y={0} width={W} height={H} {...pointedTip(
+          band ? `${bandTitle(band.lo, band.hi)}\n${tipGrid([[tipBullet("", colour) + rowName(row), count(binSums(layers, band.from, band.to)[row])]])}` : undefined,
+          (e) => pointer(layers, e), () => setBand(null))} />
       </>}
     </>}
   </svg>;

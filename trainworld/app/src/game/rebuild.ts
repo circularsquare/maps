@@ -5,7 +5,8 @@
 // on the map (map/blueprintBox.ts) before anything is spent. Main thread only, not saved.
 
 import { computed, effect, signal, untracked } from "@preact/signals";
-import { queryClock } from "../workers/clockClient";
+import { queryClock, retryPrice, SKIPPED_QUERY } from "../workers/clockClient";
+import { quoteTick, refreshPrices } from "./quotes";
 import { hasRebuildQuote } from "../workers/protocolEdits";
 import { distance, levelLabel, money } from "./format";
 import { bpPicked, partlyPicked, pickedState, trackMasks, typeFits } from "./blueprintPick";
@@ -78,6 +79,7 @@ function onPicked(looks: Map<number, EdgeLook>, { edges, kind, tracks }: ReturnT
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live?: () => boolean): Promise<RebuildQuote | null> {
   const v = world.peek()?.version ?? -1, op = opOf(p, c);
   const answer = await queryClock({ what: "rebuildQuote", ...op, asker: rebuildQuote }, false, live);
+  if (answer === SKIPPED_QUERY) retryPrice(refreshPrices);
   if (!hasRebuildQuote(answer)) return null;
   const d = answer.subarray(1, 1 + answer[0]);
   const nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
@@ -140,6 +142,7 @@ let seq = 0;
 effect(() => {
   const p = bpPicked.value, level = rebuildLevel.value, kind = rebuildKind.value;
   version.value;
+  quoteTick.value;
   const mine = ++seq;
   rebuildQuote.value = null;
   // (a choice made before the pick narrowed to part of a piece, which the pick no longer takes, is dropped with its
