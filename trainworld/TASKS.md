@@ -166,7 +166,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
   - Other: notes/T-4334.md
 - T-8203 [P2] {L:other-modes} {waits:t8530, t8498, t8399 and t8487 on master (same files); then the branch in tree t8203b is rebased, brief text in the shell history: bring it onto master, do not rewrite} Each line stores its own mode
-  - Context: 1b and later: lines store tram; waits for Anita's answer.
+  - Context: Landing 2 is next: clockEdits.ts addLine still asks stops_tram for a new line's cars. The stored mode is in, save level 138.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
@@ -198,15 +198,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8557 [P3] {L:community} Newest in Community sorts by first share
-  - Context: From T-8524's plan: Newest sorts by last upload, so daily updates would push new shares down. Small shonei-server change (about 30 minutes): an automatic update keeps the place; one shared again with the button moves up. Also refuses an update for a share taken down meanwhile. Goes out with 0.6's server deploy, on Anita's word.
-  - Goal: First-time shares stay visible in Newest while shared games update daily
 - T-8561 [P2] {L:community} {waits:the server deploy for 0.6 (deploy.ps1 sends the whole folder, so no half-built work in shonei-server before it)} Shared maps, server part one, who may open a map
   - Context: First of T-5138's eight tasks. Plan: notes/T-5138-A1-plan.md (replaces T-8561-plan.md), next notes/T-5138-A2-plan.md. Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
   - Goal: The server knows a shared map and its people, and nobody else can open it
-- T-8566 [P3] {L:community} Share works with no city chosen on the schematic
-  - Context: From T-8524, read in the code, not tried: with 'no city' chosen and the schematic closed, the clock worker sends no whole-network drawing, so Share waits 5 minutes and fails.
-  - Goal: A share draws the whole network whatever is chosen
 - T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share
   - Context: From T-8557: dailyShare.ts deletes a share the server made under another id (DailyDeps.remove, its line in lookDaily, its test). Since shonei-server 6c9e89f the server refuses such an update instead. After 0.6's server deploy. Players see no difference.
   - Goal: One rule for which share a daily update replaces, held by the server
@@ -362,9 +356,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
-  - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
-  - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -384,6 +375,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left: track-and-service, cut and split (notes/T-7697-track-plan.md), once T-8203, T-8498 and T-8371 landing 1 are on master.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
+- T-8576 [P3] {L:cleanup} The old saves check watches every running line
+  - Context: notes/heldsaves-2026-12-31.md: the reference lacks lines that were stopped when it was made and run now (Polska L29, Helsinki 75 and 77 L23, New York day 1 L1), so held-saves didn't see Polska L29 stop. It names such lines, and a pin adds them.
+  - Goal: No line in an old save can stop on opening without the check saying so
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
