@@ -1,5 +1,7 @@
 # T-8502: no notices for achievements a game already meets when it opens
 
+**Call made mid-build, 12-30 21:23 (orchestrator, to t8502):** Right on both counts, thank you for stopping. Build it with your readiness: opening ends when the world has come since the load, trips aren't being calculated, the demand figures cover the network or no line of ANY mode is running (buses and ferries too), and the profit answer is in, or isn't coming because every profit step is already held. Mend metNow.ready itself that way, so there is one readiness, and the old case of a save without a list uses it as well. Region goals keep their own suppression in clockWorked.ts: leave them, one line in the report. The rest as the plan says, sound included (RISING_PEAK 0.048, the goal half of it). Tests: a save holding all four profit steps ends its opening and later toasts a new step; a bus-only game doesn't end its opening before its figures are in. Then typecheck, gates and the one game run.
+
 Orchestrator, 2026-12-30, read in the code on master, nothing run. Anita, 12-30: "lets make achievement sound another 50% quieter, and also i get the "trainsfan" achievement whenever i open a new save, and also we probably shouldnt get achievement notifications on opening community saves. like they should already jus thave them i guess".
 
 ## Cause
