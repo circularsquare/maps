@@ -4,7 +4,8 @@ Checked twice: failed first (`T-8580-check.md`), then pass with fixes (`T-8580-c
 
 Plan, 2026-12-31, by the track lead. [R] = read in the code of tree `t8371b` (T-8371 landing 2, on 97e7de87b), [T] = tried on that tree's WASM, [I] = inferred, check it first. Rust paths are under `trainworld/sim/src/track/`.
 
-**Not built before 0.6 is cut.** Needs T-8371 landing 2 on master, and Anita's yes to a-2026-12-31-37 (asked, not answered).
+**This is landing 2 of `T-8583-plan.md`**, which goes first and makes trains turn close behind the last thing they pass. After it the round trips below that turn at the end of the track (964 s) get shorter: about 860 to 895 s with the waypoint within 500 m. The tests here compare with the same line without a Terminal, so they hold either way; compare the pictures with a round trip taken after landing 1.
+**Not built before 0.6 is cut.** T-8371 landing 2 is on master (4f559c7d7). Needs Anita's yes to a-2026-12-31-37 (asked, not answered); landing 1 doesn't.
 
 **What her yes has to cover.** GOALS.md Track 6: "Anything you pick (a platform, a track, a station's size and side, a waypoint) stays as you picked it through later edits." The stop stays, on a platform she lit. What goes is its sign, and
 where two signs were lit the stop keeps one of the two platforms: trains that go on past a station stop at one. The version that keeps the goal to the letter refuses the waypoint until the sign is off. It can't work: clicking the last lit sign takes the stop off the line (R93), so there is no way to turn it off by hand.
@@ -128,6 +129,6 @@ Nothing: no path is replaced. The list is taken off by one step in place of none
 - `trainworld/docs/track-and-service.md` ("Only a line's ends turn its trains"; "Waypoints")
 - `trainworld/changelog/next.json`
 
-Builder: Astra, with an Opus review. One landing, about 90 minutes.
+Builder: Astra, with an Opus review. One landing, about 90 minutes, after T-8583's.
 
 VERDICT: simplest
