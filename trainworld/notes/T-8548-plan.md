@@ -130,7 +130,7 @@ Goals: none gets less true and no refusal is added.
 - `trainworld/sim/src/track/wasm/exact_tests.rs#a_moved_end_is_passed_each_way`
 - `trainworld/docs/track-and-service.md` (the paragraph "Where a line turns back, every platform on the side its trains arrive by has a button": say the rule of section 1)
 - `trainworld/docs/ui-building.md` ("Platforms at a line's end", first paragraph: circles with Exact off and no Terminal)
-- `trainworld/changelog/next.json` (one raw item through `tools/changelog.py add`: "a line's last stop shows which platform its trains use on wide stations, also where they turn on a track that runs the other way")
+- `trainworld/changelog/next.json` (one raw item with the changelog tool: "a line's last stop shows which platform its trains use on wide stations, also where they turn on a track that runs the other way")
 
 ## 9. Estimate
 

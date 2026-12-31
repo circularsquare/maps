@@ -127,7 +127,7 @@ Expected results changed in existing tests: none.
 - `trainworld/sim/src/track/world/load.rs#flip_right_hand#reload_turned`
 - `trainworld/sim/src/track/wasm/vias_tests.rs#t6488_a_side_switch_keeps_each_waypoint_on_its_run#t8528_picks_move_with_the_side` (helper new)
 - `trainworld/docs/world.md`
-- `trainworld/changelog/next.json` (through `tools/changelog.py`)
+- `trainworld/changelog/next.json` (one raw item)
 
 ## Estimate
 
