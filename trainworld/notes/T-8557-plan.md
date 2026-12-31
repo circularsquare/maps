@@ -107,3 +107,13 @@ All in `C:/Users/anita/projects/shonei-server/`. They are not under the next hea
 - These are estimates. T-8173, the last large server task, was planned at 50 minutes with ten test groups.
 
 VERDICT: simplest
+
+## After the check (orchestrator, 12-31; overrides the text above)
+
+From `T-8557-check.md` (it could not read the server's code, so the server half gets its own review):
+- With `replaces`, a **hidden** share is refused too: 409 `gone`, nothing changes. The game never updates a hidden share (dailyShare.ts `!row.hidden`), so this only closes the
+  gap when it is hidden during the upload. One more test case. ("a hidden share stays hidden" above falls away.)
+- A `replaces` with an empty id or a rev of 0 or less is 400 `bad-upload`.
+- The share is found by account and game as today, never by `replaces.id`; missing, other id, other rev and hidden give the same answer.
+- Anita's Keep is cleared by a daily update as by any upload: the drawing is new.
+- Game half: the test command is `npm run test:ts --prefix trainworld/app -- src/game/dailyShare.test.ts`; the game run copies setup.js into its own scratch folder and logs `meta.replaces`.
