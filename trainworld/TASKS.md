@@ -169,9 +169,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
   - Context: {waits:her talk about it} Anita 12-30: 'if we lower the speed limit of a line it reduces the costs slightly up to a point? we can discuss later'. Facts for the talk: notes/line-speed-cost-2026-12-30.md
   - Goal: Agreed with Anita what a lower speed limit saves, and where it stops saving
-- T-8495 [P2] {L:other-modes} Only offer stops the line's trains can reach (taking, 2026-12-30, agent t8495)
-  - Context: Anita 12-30: while assigning a tram line's stops she could click cable car stops. Once a line has a stop, hide incompatible ones: with a high speed stop, assume high speed; no tram, cable car or ferry stops, but normal train stops stay, as high speed trains can go there.
-  - Goal: Once a line has a stop, only stops its kind of train can go to show and can be clicked
 - T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute (taking, 2026-12-30, agent t8499)
   - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
   - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
@@ -362,7 +359,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
   - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
   - Goal: In a real network each line has the mode the map data gives it, and every line still runs
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-30, agent t8473)
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
@@ -374,7 +371,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
 - T-8487 [P3] {L:track-rework} {after:T-8476} Shunts pass a station on the other two tracks
@@ -423,9 +420,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8500 [P2] {L:checks} Six app tests fail on master in today.ts
-  - Context: Found 12-30 by the landing agent, on master without its round: blueprintPick, lineFigures, modes, money, points and clickMap tests all stop with 'Cannot read properties of undefined (reading held)' at today.ts. It looks like an import circle: clock isn't there yet when today.ts first reads it.
-  - Goal: All app tests pass on master again, and the circle that broke them is gone
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
@@ -439,18 +433,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8501 [P2] {L:edit-speed} Clicks no longer wait while new riders are loaded (taking, 2026-12-30, agent t8501)
+- T-8501 [P2] {L:edit-speed} Clicks no longer wait while new riders are loaded
   - Context: Anita 12-30, her small Macau save: 'quite slow to respond'. A click in the second after trips finish waits up to 1.2 s (33 of 184 edits): the clock worker works out three lines' train loads before it lets go, per kind of day and result. Healthy lines too. notes/diag-slow-stop-clicks-2026-12-30.md
   - Goal: An edit made right after trips finish waits for at most one line's loads, and the loads come out the same
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484)
   - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back
-- T-8496 [P3] {L:timetables} Exact's schedule window opens on the second stop
-  - Context: Anita's yes, 12-30 (a-2026-12-30-37). It opens on the first stop, where trains turn around and there is no Stop time box, so players don't find the box. Lines with only two stops keep opening on the first.
-  - Goal: In Exact, on a line with stops in between, the Stop time boxes show as the window opens
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -691,6 +682,3 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md
 
 ### Track and trains
-- T-8471 [P4] {L:timetables} A loop's schedule names directions the same way everywhere
-  - Context: From T-8464's plan: on a loop, the Exact tabs name a direction by one stop, while the departures columns and stop time boxes at other stations name it by the next stop. Use the tabs' names at every station, end loops too: on D E F G C B A B C D the first box says "via E" and its tab "via D".
-  - Goal: On a loop, a direction has one name in the whole schedule window
