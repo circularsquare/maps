@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 00:45)
+# Trees waiting to land (landing agent, 12-31 01:00)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -33,8 +33,11 @@ World data's run for Europe goes on since about 22:20: sim/ and app/ land freely
 
 ## Next, in this order
 
-1. **Sim round: t8490, t8487, t8493** in one joint tree. t8490 (r-d76a36ee) is ready: Fate done, Neon PASS, held saves pass at its old base. t8487 (r-8afc48d1) is back with its builder: the Opus review found a legal turn it refused. Its landing rewords c301 on master to "trains can turn around at a station or just past a crossover even when another station serves the other two tracks". t8493 is still in building. In the joint tree: full Rust, held saves, both edit-work counts.
-2. **After Europe, on the orchestrator's word: t8503, t8405, t8508.** t8503 and t8405 both change realauto.py. t8503 (r-e4c2cf75, Shanghai's extra lap) waits for a trial on three short lines as well; it has no changelog item, by plan, and World data must know when it is in. t8405 (r-68a8d24a, Fate done, 1,458 Rust tests pass) waits for a trial of rebuilt cities.
+1. **Sim round: t8490, t8503s, t8506, t8493** (four, the most `finish` takes). Joint tree **stack126** holds the first three on master f0e9f48e5 or just before, without changelog; t8493's change fits on top. Its WASM is still the old one. When t8493's Fate is done: add its diff, rebase, build the WASM, then full Rust, held saves and edit-work typical and big, then `finish`.
+   - t8490 (r-d76a36ee), t8506 (monorail running cost 4 to 2, no changelog item): rebased and read, nothing against them.
+   - t8503s is T-8503's sim part alone (cleared by the orchestrator), read; `--left T-8503`, no changelog item. T-8530 and T-8492 build on it.
+   - t8487 (r-8afc48d1) has a second Opus review to come and doesn't hold the round. Its landing rewords c301 on master to "trains can turn around at a station or just past a crossover even when another station serves the other two tracks".
+2. **After Europe, on the orchestrator's word: t8503, t8405, t8508.** t8503 and t8405 both change realauto.py. Left in t8503 once t8503s is in: pipeline/realauto.py, test_realauto_places.py, one sentence in docs/architecture.md, its note (its rebase drops the sim part). World data must know when it is in. t8405 (r-68a8d24a, Fate done, 1,458 Rust tests pass) waits for a trial of rebuilt cities.
 3. **t8511** starts from T-8513's landing (icons.tsx).
 
 **App trees**
