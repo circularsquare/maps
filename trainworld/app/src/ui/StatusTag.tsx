@@ -6,7 +6,7 @@ import { activeCity, cityById, viewedZone, type CityId } from "../game/cities";
 import { barPlace, leftOf, leftText, STAGE_TEXT, tickWait, type Wait } from "../game/loadBar";
 import { tripsWait } from "../game/tripsWait";
 import { loadFailText } from "../game/loadText";
-import { cityNames, demandIdle, demandStopped, loadFailure, loadingCardShown, loadLines, loadProgress, memoryResolve, oldestDownload, tripsOff, zoneFailures, zoneLoads, zoneSteps } from "../game/loading";
+import { cityNames, demandIdle, demandStopped, loadFailure, loadingCardShown, loadLines, loadProgress, memoryResolve, oldestDownload, tripsOff, zoneFailures, zoneLoads, zoneSteps, type ZoneFailure } from "../game/loading";
 import { selection } from "../game/ui";
 import { tripView } from "../game/trip";
 import { LoadBar } from "../map/LoadBar";
@@ -14,6 +14,7 @@ import { bubblesWaiting, farWaiting } from "../map/commuterView";
 import { inactiveInView } from "../map/intercityView";
 import { groundNet, shadeDownloads } from "../game/terrain";
 import { retryGround } from "../workers/clockClient";
+import { retryPackDownloads } from "../workers/demandClient";
 import { basemapSlow } from "../map/basemap";
 import { t } from "../i18n";
 import { tPlace } from "../i18n/places";
@@ -83,6 +84,14 @@ function waitOn(kind: string | null): Wait | null {
   goneAt = 0;
   return (tagWait ??= { kind, since: now, best: 0 });
 }
+/** the one city the failure tag names, or null: the one in view if it failed, else one a click can try again.
+ * Only the one in view goes ahead of the waits running where the player looks. */
+function failedCity(): { id: CityId; inView: boolean } | null {
+  const failures = zoneFailures.value;
+  if (!failures.size) return null;
+  if (viewedZone.value && failures.has(activeCity.value)) return { id: activeCity.value, inView: true };
+  return { id: ([...failures].find(([, f]) => f.retry) ?? [...failures][0])[0], inView: false };
+}
 /** a quarter second's tick while a bar moves with the clock */
 const barTick = signal(0);
 let barTimer = 0;
@@ -119,22 +128,34 @@ export function StatusTag() {
   const trips = !card && !stopped ? tripsWait.value : null;
   const load = !card && !stopped ? loadProgress.value : null;
   const failure = !stopped && loadFailure.value;
-  const zoneFailure = !stopped && viewedZone.value && zoneFailures.value.get(activeCity.value);
+  const city = stopped ? null : failedCity();
   const click = !stopped && clickWait.value;
-  const terrainFailed = !failure && !zoneFailure && groundNet.value.failed && Date.now() >= retryHoldUntil;
-  const failed = !!failure || !!zoneFailure || terrainFailed;
+  const terrainFailed = !failure && !city?.inView && groundNet.value.failed && Date.now() >= retryHoldUntil;
   const inactive = !stopped && !tripsOff.value ? inactiveInView.value : null;
   let kind = "", busy = "", base = "";
   let placed: number | null = null, timed: number | null = null, counted: number | null = null;
   let note: { text: string; tip: string } | null = null;
+  /** the failed city the tag is saying, once it is the one saying it */
+  let said: ZoneFailure | undefined;
+  const sayCity = (id: CityId) => {
+    said = zoneFailures.value.get(id)!;
+    const name = tPlace(id, cityById(id).name);
+    if (said.trying) {
+      kind = "retry";
+      busy = t("statusTag.loadingPlace", { name });
+      placed = zoneLoads.value.get(id) ?? null;
+    } else {
+      kind = "failure";
+      busy = t("statusTag.placeFailed", { name });
+      base = t("statusTag.placeFailTip", { retry: said.retry });
+    }
+  };
   if (failure) {
     kind = "failure";
     busy = t("statusTag.demandFailed");
     base = loadFailText(failure);
-  } else if (zoneFailure) {
-    kind = "failure";
-    busy = t("statusTag.placeFailed", { name: tPlace(activeCity.value, cityById(activeCity.value).name) });
-    base = zoneFailure;
+  } else if (city?.inView) {
+    sayCity(city.id);
   } else if (terrainFailed) {
     kind = "terrain";
     busy = t("statusTag.terrainFailed");
@@ -168,10 +189,12 @@ export function StatusTag() {
     if (!demandView.value) base = busy;
   } else if (click) {
     kind = "click";
-    const zone = zoneSteps.value.get(click);
-    busy = zone?.step === STAGE_TEXT.data ? t("statusTag.loadingPlace", { name: tPlace(click, cityById(click).name) }) : t("statusTag.loadingDataDots");
+    const step = zoneSteps.value.get(click);
+    busy = step?.step === STAGE_TEXT.data ? t("statusTag.loadingPlace", { name: tPlace(click, cityById(click).name) }) : t("statusTag.loadingDataDots");
     placed = zoneLoads.value.get(click) ?? null;
-    base = loadLines(zone && { leftMs: zone.leftMs, at: zone.at }).join("\n");
+    base = loadLines(step && { leftMs: step.leftMs, at: step.at }).join("\n");
+  } else if (city) {
+    sayCity(city.id);
   } else if (inactive) {
     note = deactivatedCity(inactive);
   }
@@ -179,6 +202,9 @@ export function StatusTag() {
     waitOn(null); tickBar(false); tickSlow(false);
     return note && <div class="status-tag" role="status" data-tip={note.tip}><span class="demand-busy">{note.text}</span></div>;
   }
+  // (through a variable: tsc does not see `sayCity` set it)
+  const cityFailure = said as ZoneFailure | undefined;
+  const failed = !!failure || terrainFailed || (!!cityFailure && !cityFailure.trying);
   const tip = [base, kind !== "terrain" && !card && clock.capped.value ? t("statusTag.capped", { cap: DEMAND_CAP }) : ""].filter(Boolean).join("\n");
   const wait = waitOn(failed || placed !== null ? null : kind);
   // (the downloads counted bound the terrain's bar; with none counted, the tag's own wait)
@@ -192,8 +218,9 @@ export function StatusTag() {
   tickSlow(!failed);
   const slow = failed ? null : slowLine(kind);
   const tipAll = [tip, slow].filter(Boolean).join("\n") || undefined;
-  // T-3479: terrain that failed is tried again on a click
-  if (terrainFailed) return <button type="button" class="status-tag" aria-live="polite" data-tip={tipAll} onClick={retryTerrain}>
+  // T-3479: terrain or a city that failed is tried again on a click
+  const retry = terrainFailed ? retryTerrain : cityFailure?.retry && !cityFailure.trying ? retryPackDownloads : null;
+  if (retry) return <button type="button" class="status-tag" aria-live="polite" data-tip={tipAll} onClick={retry}>
     <span class="demand-busy">{busy}</span>
   </button>;
   return <div class="status-tag" role="status" data-tip={tipAll}>

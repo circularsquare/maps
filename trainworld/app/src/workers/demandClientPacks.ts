@@ -1,7 +1,6 @@
 // Pack downloading, opening, closing, reach calculation and failure retry (T-2374).
 
 import { untracked } from "@preact/signals";
-import { t } from "../i18n";
 import { activeCity, CITIES, cityById, getWorldFrame, viewedZone, type CityId } from "../game/cities";
 import { focusFirst } from "../game/cityBubbles";
 import { invariants, invariantsOn } from "../game/invariants";
@@ -161,6 +160,8 @@ export class DemandClientPacks {
   openFails = new Map<string, number>();
   /** Cities whose own pack failed, until it is in and a final takes it, or nothing wants it (`noteMissing`) */
   private failedCities = new Set<CityId>();
+  /** failed zones the player has looked at: each is asked for until it arrives (`again`) */
+  private looked = new Set<CityId>();
   /** T-3628: each flagged zone's raw reason, for a feedback report */
   failWhy = new Map<CityId, string>();
   /** T-4051: the last market batch's time from its download to open in every worker, after the load (none before) */
@@ -345,10 +346,14 @@ export class DemandClientPacks {
    * the one to open, else nothing is needed, the client sits idle and its market (the trips to other places) is
    * never opened nor calculated. */
   viewedSet(): Set<CityId> {
-    if (this.viewHeld) return new Set();
-    const inView = viewedZone.peek() && zonesLoadForView.peek();
-    const picked = inView ? null : this.pickedZone();
-    return this.withoutBroken(new Set(inView ? [activeCity.peek()] : picked ? [picked] : []));
+    return this.withoutBroken(new Set(this.lookingAt()));
+  }
+  /** the zone the player is looking at, by view or by pick, whether or not it can be had */
+  private lookingAt(): CityId[] {
+    if (this.viewHeld) return [];
+    if (viewedZone.peek() && zonesLoadForView.peek()) return [activeCity.peek()];
+    const picked = this.pickedZone();
+    return picked ? [picked] : [];
   }
 
   /** The zone the selection is about: a city, the commuters of the zone in view, or a trip with an end in another
@@ -551,6 +556,7 @@ export class DemandClientPacks {
   /** Fetch whatever the newest service and the view need, the viewed city first; then solve if all is open. */
   ensure() {
     if (this.h.failed) return;
+    for (const id of this.lookingAt()) if (zoneFailures.peek().has(id)) this.looked.add(id);
     const known = this.needed(this.h.latest());
     const need = known ?? this.viewedSet();
     // T-318; T-889: not while a loaded game's network is on its way (the camera moving to its view
@@ -1340,9 +1346,7 @@ export class DemandClientPacks {
     const wait = spread(retryDelay(tries));
     this.broken.set(item, retry ? setTimeout(() => this.again([item]), wait) as unknown as number : 0);
     this.settleWaiters(); // (as in `bareMissed`)
-    const failures = new Map(zoneFailures.peek());
-    failures.set(zone, t("demandClient.zoneFailed", { why, retry }));
-    zoneFailures.value = failures;
+    this.syncFailure(zone);
     this.failWhy.set(zone, why);
     this.ensure();
     // a game load's hold may have been waiting for this zone alone
@@ -1369,22 +1373,44 @@ export class DemandClientPacks {
     this.unreachable(item, r.id, `${r.market ? "market pack" : "city pack"} ${r.id} would not open: ${r.error}`, fails < 2); // i18n-ignore
   }
 
-  /** The zone's city or market pack could not be had, or did not open, and is not in yet */
-  private failing(zone: CityId): boolean {
-    return [zone, marketItem(zone)].some((item) => this.misses.has(item) || this.openFails.has(item));
+  /** `zone`'s entry in `zoneFailures`, from its city and market packs: none once neither is failing (could not be
+   * had, or did not open, and is not in yet) */
+  private syncFailure(zone: CityId) {
+    const failing = [zone, marketItem(zone)].filter((item) => this.misses.has(item) || this.openFails.has(item));
+    const failures = new Map(zoneFailures.peek());
+    if (failing.length) failures.set(zone, {
+      retry: failing.some((item) => this.broken.get(item) !== 0),
+      trying: failing.some((item) => this.fetching.has(item) || this.fetchingBare.has(item as CityId) || this.fetchingUndecided.has(item as CityId)),
+    });
+    else {
+      failures.delete(zone);
+      this.failWhy.delete(zone);
+      this.looked.delete(zone);
+    }
+    zoneFailures.value = failures;
   }
 
-  /** `item` downloaded, or nothing wants it any more: the zone's message goes unless its packs are still `failing`. */
+  /** Drop what is known of failed downloads, of the zones `of` picks: another save's, or a city made inactive */
+  forgetFailures(of: (zone: CityId) => boolean = () => true) {
+    for (const item of [...this.broken.keys(), ...this.openFails.keys()]) {
+      if (!of((isMarket(item) ? marketZone(item) : item) as CityId)) continue;
+      clearTimeout(this.broken.get(item));
+      this.broken.delete(item);
+      this.misses.delete(item);
+      this.openFails.delete(item);
+    }
+    for (const zone of zoneFailures.peek().keys()) if (of(zone)) this.syncFailure(zone);
+    for (const id of this.failedCities) if (of(id)) this.failedCities.delete(id);
+    this.noteMissing();
+  }
+
+  /** `item` downloaded, or nothing wants it any more: its zone's message goes unless a pack of it is still failing. */
   private recovered(item: string) {
     clearTimeout(this.broken.get(item));
     this.broken.delete(item);
     this.misses.delete(item);
     const zone = (isMarket(item) ? marketZone(item) : item) as CityId;
-    if (!zoneFailures.peek().has(zone) || this.failing(zone)) return;
-    const failures = new Map(zoneFailures.peek());
-    failures.delete(zone);
-    zoneFailures.value = failures;
-    this.failWhy.delete(zone);
+    if (zoneFailures.peek().has(zone)) this.syncFailure(zone);
   }
 
   /** T-3628: the page came back to the foreground or the browser went online: every pack waiting out its
@@ -1393,7 +1419,7 @@ export class DemandClientPacks {
     this.again([...this.broken].filter(([, timer]) => timer).map(([item]) => item)); // (a pack that would not open twice is final)
   }
 
-  /** Try `items` again now, those still wanted. */
+  /** Try `items` again now: those still wanted, and the city packs of failed zones the player has looked at. */
   private again(items: string[]) {
     if (!items.length || this.h.failed) return;
     for (const item of items) {
@@ -1403,7 +1429,12 @@ export class DemandClientPacks {
     this.ensure();
     for (const item of items) {
       const id = item as CityId;
-      if (this.fetching.has(item) || this.fetchingBare.has(id) || this.fetchingUndecided.has(id) || this.broken.has(item)) continue;
+      if (this.broken.has(item)) continue;
+      if (!isMarket(item) && this.looked.has(id)) this.want(id, false);
+      if (this.fetching.has(item) || this.fetchingBare.has(id) || this.fetchingUndecided.has(id)) {
+        this.syncFailure((isMarket(item) ? marketZone(item) : item) as CityId);
+        continue;
+      }
       this.openFails.delete(item);
       this.recovered(item);
     }

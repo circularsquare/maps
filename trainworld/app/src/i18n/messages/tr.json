@@ -789,7 +789,6 @@
   "deleteHint.selectTouch": "Çok şeyi bir kerede silmek için Seç aracını kullan.",
   "deleteHint.title": "İpucu",
   "demand.otherPlaces": "Diğer yerler ({name})",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Bir dakika içinde yeniden denenir.} other {Sayfa yenilenene kadar yüklenmez.}}",
   "demandSelector.allPurposes": "Tüm amaçlar",
   "demandSelector.calculating": "Yolculuklar hesaplanıyor",
   "demandSelector.destinations": "Varışlar",

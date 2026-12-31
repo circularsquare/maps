@@ -854,7 +854,6 @@
   "deleteHint.selectTouch": "Per eliminare molti elementi insieme, usa lo strumento Selezione.",
   "deleteHint.title": "Suggerimento",
   "demand.otherPlaces": "Altre località di {name}",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Verrà riprovato entro un minuto.} other {Resterà esclusa finché non ricarichi la pagina.}}",
   "demandSelector.allPurposes": "Tutti i motivi",
   "demandSelector.calculating": "Calcolo spostamenti",
   "demandSelector.destinations": "Destinazioni",

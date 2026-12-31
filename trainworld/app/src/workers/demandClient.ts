@@ -24,7 +24,8 @@
 //   boundary; game/demand.ts keeps the last finished result until every period of the new one
 //   has landed, then swaps it in whole (free flow first, again after each crowding round).
 
-import { effect } from "@preact/signals";
+import { effect, untracked } from "@preact/signals";
+import { inactiveCities, isInactive } from "../game/inactiveCities";
 import { activeCity, HOME_CITY, viewedZone, type CityId } from "../game/cities";
 import { rushRun } from "../game/days";
 import { display, marketOff, selection, shownDay, tool } from "../game/ui";
@@ -268,6 +269,7 @@ export class DemandClient {
       loadSeen = gameLoadSeq.peek();
       this.asides.endFocus();
       this.packs.endKeeping(); // A game without stations sends no stationsAhead.
+      untracked(() => this.packs.forgetFailures()); // another save asks for its own
       if (this.packs.stateHold) return;
       this.packs.stateHold = true;
       this.packs.held ??= [];
@@ -275,6 +277,8 @@ export class DemandClient {
       onFirstState(openRest);
       setTimeout(openRest, STATE_HOLD_MS);
     });
+    // (the list of inactive cities arrives after the load has begun)
+    effect(() => { inactiveCities(); untracked(() => this.packs.forgetFailures(isInactive)); });
     // the viewed city loads when it changes (a pan, the city buttons)
     effect(() => { activeCity.value; viewedZone.value; zonesLoadForView.value; this.packs.ensure(); });
     // and the zones beside it with bubbles on screen (T-276), once nothing waits on them

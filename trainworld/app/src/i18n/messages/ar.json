@@ -898,7 +898,6 @@
   "deleteHint.selectTouch": "لحذف عدة أشياء دفعة واحدة، استخدم أداة التحديد.",
   "deleteHint.title": "تلميح",
   "demand.otherPlaces": "أماكن أخرى في {name}",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {تُعاد المحاولة خلال دقيقة.} other {تبقى معطّلة حتى تُعاد تحميل الصفحة.}}",
   "demandSelector.allPurposes": "جميع الأغراض",
   "demandSelector.calculating": "جارٍ حساب التنقلات",
   "demandSelector.destinations": "الوجهات",

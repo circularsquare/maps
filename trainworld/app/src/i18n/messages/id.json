@@ -789,7 +789,6 @@
   "deleteHint.selectTouch": "Untuk menghapus banyak hal sekaligus, pakai alat Pilih.",
   "deleteHint.title": "Tips",
   "demand.otherPlaces": "Tempat lain di {name}",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Dicoba lagi dalam satu menit.} other {Tidak dimuat sampai halaman dimuat ulang.}}",
   "demandSelector.allPurposes": "Semua tujuan",
   "demandSelector.calculating": "Menghitung perjalanan",
   "demandSelector.destinations": "Destinasi",

@@ -789,7 +789,6 @@
   "deleteHint.selectTouch": "要一次刪除很多東西，可以用選取工具。",
   "deleteHint.title": "提示",
   "demand.otherPlaces": "{name}的其他地方",
-  "demandClient.zoneFailed": "{why}。{retry, select, true {一分鐘內會再試一次。} other {重新載入頁面之前，這個區域都不會加入。}}",
   "demandSelector.allPurposes": "所有目的",
   "demandSelector.calculating": "正在計算旅次",
   "demandSelector.destinations": "目的地",

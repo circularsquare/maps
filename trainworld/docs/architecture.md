@@ -763,8 +763,9 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   (shortened by up to a quarter), and a city pack's header is
   read again after its .bin and both fetched again if it changed (a pack rewritten mid-load). A
   zone whose pack still cannot be downloaded is left out (not needed, waited for or held for),
-  its failure shows on the status tag while it is in view, and it is tried again after 10, 30 and
-  then every 60 s until it arrives or nothing needs it (each wait shortened by up to a quarter, so packs that failed together come back
+  its failure shows on the status tag wherever the player looks, and it is tried again after 10, 30 and
+  then every 60 s until it arrives, or, for a city the player has not looked at while it was failing, until nothing needs
+  it; another save opening, or the city made inactive, forgets the failure (each wait shortened by up to a quarter, so packs that failed together come back
   apart; at once, but counted on, when the page is shown again or goes online); demand everywhere else carries on, and
   what runs or stands in the zone neither pays nor earns meanwhile ([track-and-service.md](track-and-service.md) "Fares and the ledgers"). A zone boundary that cannot be
   fetched counts as failed (a station near the zone counts as reaching it; the view is placed by
@@ -777,7 +778,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   left out on its own. The other packs in the batch still open.
   The worker answers its `open` naming the failed pack
   in `rejected`, every worker drops it, the zone is left out and flagged, and it is tried again
-  once after up to 10 s. A second failure is final until the page is reloaded. A separate aux copy or a bare copy
+  once after up to 10 s. A second failure is final until the page is reloaded or another save opens. A separate aux copy or a bare copy
   alongside a full download can fail on its own (`openRejected`), retried after 10, 30 and then every 60 s.
 - Only an error outside opening a pack, other than a panic (below), stops the pool ("Demand could not load" at startup, the
   "Demand stopped" alert later, the figures shown kept). A clock worker that fails

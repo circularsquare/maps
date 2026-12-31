@@ -854,7 +854,6 @@
   "deleteHint.selectTouch": "Aby usunąć wiele rzeczy naraz, użyj narzędzia Zaznacz.",
   "deleteHint.title": "Wskazówka",
   "demand.otherPlaces": "Inne miejsca ({name})",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Ponowna próba nastąpi w ciągu minuty.} other {Pozostanie wyłączone do odświeżenia strony.}}",
   "demandSelector.allPurposes": "Wszystkie cele",
   "demandSelector.calculating": "Obliczanie podróży",
   "demandSelector.destinations": "Cele",

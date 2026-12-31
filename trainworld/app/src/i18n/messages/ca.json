@@ -789,7 +789,6 @@
   "deleteHint.selectTouch": "Per eliminar moltes coses de cop, fes servir l’eina Selecciona.",
   "deleteHint.title": "Consell",
   "demand.otherPlaces": "Altres llocs a {name}",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Es tornarà a provar d’aquí a un minut com a molt.} other {Queda fora fins que tornis a carregar la pàgina.}}",
   "demandSelector.allPurposes": "Tots els motius",
   "demandSelector.calculating": "Calculant els desplaçaments",
   "demandSelector.destinations": "Destinacions",

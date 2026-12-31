@@ -508,7 +508,7 @@ for (const finish of ["drawn", "selected", "none", "outside", "failed", "inactiv
   if (!await within(view, 500) || asked.join() !== VIEW) fail(`Nearby work started before the first drawing (${finish})`);
   if (finish === "none") display.value = { ...display.peek(), commuters: false };
   if (finish === "outside") viewedZone.value = null;
-  if (finish === "failed") zoneFailures.value = new Map([[VIEW, "failed"]]);
+  if (finish === "failed") zoneFailures.value = new Map([[VIEW, { retry: true, trying: false }]]);
   if (finish === "inactive") setInactive([VIEW]);
   if (finish === "empty" || finish === "unbuilt") {
     const b = new CityBubbles(VIEW, { ...map().host, draw: async () => false });

@@ -854,7 +854,6 @@
   "deleteHint.selectTouch": "To delete lots of things at once, use the Select tool.",
   "deleteHint.title": "Hint",
   "demand.otherPlaces": "Other {name} places",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {It is tried again within a minute.} other {It stays out until the page is reloaded.}}",
   "demandSelector.allPurposes": "All purposes",
   "demandSelector.calculating": "Calculating trips",
   "demandSelector.destinations": "Destinations",

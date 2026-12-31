@@ -108,9 +108,12 @@ const failure = signal<{ shown: string; report: string } | null>(null);
 export const loadFailure = computed(() => failure.value?.shown ?? null);
 /** T-7172: English failure line for crash counts (same write as `loadFailure`, never translated). */
 export const loadFailureReport = computed(() => failure.value?.report ?? null);
-/** T-484, T-492: zones whose pack could not be downloaded or opened, with why and whether it is tried
- * again. Demand carries on without them (workers/demandClient.ts); a zone leaves once its pack opens. */
-export const zoneFailures = signal<ReadonlyMap<CityId, string>>(new Map());
+/** `retry`: it is tried again (a pack that would not open twice is not). `trying`: a try is under way. The reason goes
+ * to the console and `DemandClientPacks.failWhy`, never to the player. */
+export interface ZoneFailure { retry: boolean; trying: boolean }
+/** T-484, T-492: zones whose pack could not be downloaded or opened. Demand carries on without them
+ * (workers/demandClient.ts); a zone leaves once its pack opens. */
+export const zoneFailures = signal<ReadonlyMap<CityId, ZoneFailure>>(new Map());
 
 /** True while a loaded game's clock waits for its demand (T-180), whether the card is up or closed (T-4346). */
 export function loadingHeld(): boolean {

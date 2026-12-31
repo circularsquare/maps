@@ -38,7 +38,7 @@ tool.value = "station";
 if (!here()?.coming) throw new Error("No waiting row before the first drawing");
 if (!await first || !here()?.coming) throw new Error("Need the focus count while the neighbor loads");
 const before = legsRevision();
-zoneFailures.value = new Map([[beside, "failed"]]);
+zoneFailures.value = new Map([[beside, { retry: true, trying: false }]]);
 if (legsRevision() === before || here()?.coming) throw new Error("Waiting after the neighbor failed");
 zoneFailures.value = new Map();
 const both = count(16);

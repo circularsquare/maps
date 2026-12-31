@@ -789,7 +789,6 @@
   "deleteHint.selectTouch": "Para excluir muitas coisas de uma vez, use a ferramenta Selecionar.",
   "deleteHint.title": "Dica",
   "demand.otherPlaces": "Outros lugares de {name}",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Uma nova tentativa acontece em até um minuto.} other {Fica de fora até a página ser recarregada.}}",
   "demandSelector.allPurposes": "Todos os motivos",
   "demandSelector.calculating": "Calculando deslocamentos",
   "demandSelector.destinations": "Destinos",

@@ -789,7 +789,6 @@
   "deleteHint.selectTouch": "Um viele Dinge auf einmal zu löschen, nutze das Werkzeug Auswählen.",
   "deleteHint.title": "Tipp",
   "demand.otherPlaces": "Andere Orte in {name}",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Es wird innerhalb einer Minute erneut versucht.} other {Die Zone fehlt, bis die Seite neu geladen wird.}}",
   "demandSelector.allPurposes": "Alle Zwecke",
   "demandSelector.calculating": "Berechne Reisen",
   "demandSelector.destinations": "Ziele",

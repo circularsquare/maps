@@ -789,7 +789,6 @@
   "deleteHint.selectTouch": "Pour supprimer beaucoup d'éléments d'un coup, utilise l'outil Sélectionner.",
   "deleteHint.title": "Astuce",
   "demand.otherPlaces": "Autres lieux : {name}",
-  "demandClient.zoneFailed": "{why}. {retry, select, true {Nouvel essai dans moins d’une minute.} other {La zone reste exclue jusqu’au rechargement de la page.}}",
   "demandSelector.allPurposes": "Tous les motifs",
   "demandSelector.calculating": "Calcul des déplacements",
   "demandSelector.destinations": "Destinations",

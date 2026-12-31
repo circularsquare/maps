@@ -205,7 +205,10 @@ date moves nothing.
 
   **"Calculating trips…"** stays until all cities and all queued changes have their figures. Moving the map, clicking a
   city or finishing the city in view leaves the tag and bar in place. The idle refresh stays quiet unless an edit waits
-  for it. Failures take priority, then "Trips recalculate when you unpause" for held edits with "Recalculate trips while
+  for it. A city that could not load is said wherever the player looks, until it loads: one tag, naming the city in view
+  if it failed and another failed one if not. A failed city that is not in view gives way to the waits below and to a
+  click's, and shows again when they end. A click tries every failed city again (hover as the terrain's, with no reason
+  given), and the tag says "Loading {name}…" while a try is under way. Failures take priority, then "Trips recalculate when you unpause" for held edits with "Recalculate trips while
   paused" off, then a slow terrain download (Loading, below). City data, map tiles, bubbles and clicks have their own
   status only outside this wait. With no calculation, missing map tiles show "Loading map…" after 3 s. Last of all, when
   zoomed in on a deactivated city with trip bubbles on (never at overview zoom, even with a trip purpose or bubble
