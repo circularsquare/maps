@@ -56,7 +56,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu
+- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu (taking, 2026-12-31, agent t8581b)
   - Context: start the slow drawing programs together, after 0.6, with a look on a phone
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -92,7 +92,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
   - Context: Second phone look of 12-31 (notes/T-8526.md, last section): the real networks map is a thin band, boxes overlap while drawing, a hover covers the line title, plus and minus are 13 px, the select bar runs off, Modes scrolls sideways.
   - Goal: Each is fixed or closed with a reason, seen at 390 px.
-- T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped
+- T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped (taking, 2026-12-31, agent t8585)
   - Context: Anita 12-31: yes, also for 0.5 saves. A line that ran on the save's newest day or the day before and doesn't run now is named. notes/live-saves-0.6.md, Fix proposal. For 0.6.
   - Goal: Opening a 0.5 save whose line stops names it; no other save names one.
 - T-8587 [P1] {L:small-fixes} Phone texts say hold and tap (taking, 2026-12-31, agent t8587)

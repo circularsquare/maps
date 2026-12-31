@@ -28,19 +28,32 @@ out but at a high level start thinking". What misses it is decided when release 
 - Achievements, the hat shop, mods, name settings, Taiwan as one real network, 61 real cities rebuilt with right names and stop order.
 - Friends: game and server parts written, off (T-3850).
 
-## Where it stands (12-31 16:50)
+## Where it stands (12-31 17:55)
 
-Everything meant for 0.6 is on master except T-8581 part 1 (the first visit's freeze, 15.8 to 6.6 s), landing now. Data: **freeze 20261231-152131**, kept, publishable. 8800 = 4f559c7d7 on it; one more build with T-8581.
-Done today: the release review (notes/release-review-0.6.md) and its fixes (T-8578), all 42 held saves twice with 0 failures, full Rust on the final sim/, riders of six cities on the new rows, games saved by the live version
-(notes/live-saves-0.6.md: 1 of 27,637 lines stops, companies still earn), the changelog's second pass, the phone pictures.
-**Waits on Anita:** the arrow as it is (-40), the opening card naming stopped lines (-38, about 30 minutes to build), the new texts and phone wordings (-28, -25), maglev's cost (-22); the changelog and the start-menu line on the board; her playtest.
-**After 0.6:** T-8583 and T-8580 (arrow and waypoint past a terminal), T-8579, T-8582, T-8438, T-8203 landing 2, T-8581 part 2, T-7697's split, T-8561.
+**No feature freeze** (Anita, 12-31 17:50: "dont hold back on putting things into 0.6, we did not feature freeze. if its an improvement (and not like a completely independent new feature) thheres no reason to not put it"; 17:40: "we still have like ~30 hrs til release"). What is finished and tested at the cut goes in.
+On master: everything planned before today, T-8581 part 1 (first visit 15.8 to 6.6 s). Data: **freeze 20261231-152131**, kept, publishable. 8800 = d168fd135 on it. Trial release build of that: artifacts/trainworld/publish/20261231-152131-trial (61 starts, 2,226 of 2,226 lines run; leaks pass).
+**Speed against 0.5.2.1** (typical, 3 pairs, scratch/bench06/compare.txt): every wait and memory the same within the range; processor time while loading 12% more (range 7%).
+The 12 terminal steps of the playtest list were played on 8800: one fault (T-8584).
+
+| Task | For players | State |
+|---|---|---|
+| T-8584 | Both signs come back when exact stops go off | building, sim |
+| T-8583, then T-8580 | Trains sent past a last stop turn close behind it; a waypoint past a Terminal turns its sign off (her yes) | T-8583 building, sim; T-8580 after it |
+| T-8585 | The opening card names a line the update stopped (her yes) | building |
+| T-8586 | About half of maglev's running cost follows local income (her idea) | being planned |
+| T-8587 | Phone texts say Hold and Tap (her yes) | building |
+| T-8558 | Stars in the region hover, more for big regions (her yes) | landing |
+| T-8581 part 2 | First visit faster still | building |
+| T-8579, T-8582 | The review's smaller faults, phone leftovers | being planned |
+| T-8438 | Planned crossovers go with their line | code in tree t8438; after T-8583, same area |
+
+**Waits on Anita:** the arrow as it is (moot if T-8583 lands), the 18 text changes, the rows in Issues, buses, snap sound; the changelog and start-menu line on the board; her playtest.
 
 ### The order
 
-1. **Tonight:** T-8581 lands, 8800 built. A trial release build of that commit (`freeze.py build`) and, overnight on a quiet computer, `perf_bench compare v0.5.2.1 <build>` (typical), the first-edit pair on the big save, edit_bench, memory on both saves, riders on the big save (T-7193). The playtest list is written.
-2. **January 1, morning:** Anita plays terminals and goes over texts, changelog and pictures. Her answers built in (small ones only). Cut at about midday on a release branch, its game json set to the freeze.
-3. **Afternoon:** 15 languages (new strings and the 20 whose English changed: scratch/newtext06/changed-english.md), smoke on the release build, memory and leaks, new zones image, zones that moved, real network starts, the privacy page's date.
+1. **Tonight:** the sim trees share one round of full Rust, held saves and riders; app trees land as they come; 8800 rebuilt once the round is in, before she plays.
+2. **January 1:** she plays; what she finds and the last landings go in; cut in the late afternoon or evening on a release branch, its game json set to the freeze.
+3. **After the cut:** 15 languages (new strings and the 20 whose English changed: scratch/newtext06/changed-english.md), release build, smoke, leaks, the speed comparison again if loading or the sim changed, new zones image, zones that moved, the privacy page's date.
 4. **Her yeses, together:** the server deploy first (6 MB saves, Friends with SHONEI_FRIENDS=1, daily updates of shares, modded scores hidden, Newest by first share), then the publish, then the website push with the sources list. The server is never rolled back alone after that, and the page never goes back to 0.5.2.1: mend forward.
 
 ## What decides when it is ready
