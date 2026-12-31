@@ -1,0 +1,4 @@
+# T-8519 plan
+
+**Call made mid-build, 12-30 23:51 (orchestrator, answering t8519's question 1):** Check it with a mocked launch and the real lease tests only; I'll see it live on the next panel task. Leave root cores.py alone: every session uses it. Simplest that works: reload --cores n applies when the game holds its claim, and while it still waits it replaces the claim and goes to the back, saying so in one line. The 1 core default for ui briefs is the part that matters. Question: "The hosted server is already running old JS and workers cannot start or stop. Can you run the live start and reload --cores 1 on updated code, or should I verify with mocked launch and real lease tests only? For queue preservation I propose an optional resize input to cores.py for lazy claims only, retaining the same waiting PID and timestamp, since killing the current claimant loses its place. Is editing root cores.py OK given its shared-copy bridge, or prefer another approach?"
+
