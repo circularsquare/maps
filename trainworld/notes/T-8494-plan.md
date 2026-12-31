@@ -1,200 +1,121 @@
-# T-8494: select some tracks of a bundle and change only those
+# T-8494: select some tracks of a bundle and make only those high speed
 
-Track lead's planner, 2026-12-30, with the track lead's two changes (78fcb8f8f) and the right gaps of `T-8494-check.md` in the text. **Read** = from the code on master, **counted** = grep,
-**run** = the track lead's game runs, **guess** = neither. First half (more types to rebuild as): `T-8493-plan.md`.
+Track lead, 2026-12-30. Replaces the six landings that split a bundle (`git show 013de5da3:trainworld/notes/T-8494-plan.md`). **Read** = from the code on master, **run** = a WASM run, **guess** = neither. Checked (`T-8494-check.md`), its points are in: it found about 25 more readers, so the size went from 700 to 950 lines.
+First half (more types to rebuild as): `T-8493-plan.md`.
 
-Her words, 12-30: "ideally we should be able to rebuild like just one track as a different rail type out of a bunde, or just two. this can split the bundle
-into separate bundles if we can't handle bundles with multiple track types." "currently theres no way to lik select 2 parallel tracks of a quad track
-for instance. ideally by shift clicking in the map we should be able to expand the selection of tracks in a bundle so that we can like rebuild 2 tracks of
-a quad as high speed, for instnace."
+Her words, 12-30: "ideally we should be able to rebuild like just one track as a different rail type out of a bunde, or just two. this can split the bundle into separate bundles if we can't handle bundles with multiple track types."
+"currently theres no way to lik select 2 parallel tracks of a quad track for instance. ideally by shift clicking in the map we should be able to expand the selection of tracks in a bundle so that we can like rebuild 2 tracks of a quad as high speed, for instnace."
 
-## What the player sees
-- Click track: all tracks there. Click again: the one under the pointer. As today.
-- **With one or more tracks picked, Shift+click another track of the same bundle: it is added. Shift+click a picked one: it goes.** Along a longer selection
-  this follows that track through all the selected track, as clicking an arrow in the panel's picture does.
-- Shift+click further along the line: every picked track is extended to there (today only one can be).
-- With all tracks picked, Shift+click works as today: it adds or takes out the whole place. Adding the last missing track makes the selection "all tracks" again.
-- The panel's picture shows every picked track bold. Its own Shift-click keeps meaning one-way/two-way, so tracks are added on the map only.
-- Type, level, speed limit, Construct, Enable/Disable, Copy, direction and Remove act on the picked tracks only. The rest stays exactly where and how it is.
-- The bundle still looks and selects as one: a click picks all of it. When its tracks are alike again, it is one piece again and costs what it did.
-- **One track of a double** works like two of a quad once landings 1 to 4 are in. Until then the buttons that would change the whole double are greyed, with the hover
-  "Select all tracks to change this". Nothing is refused after a click.
+## 1. The judgement
 
-## What is there now
-- **Selecting two of a quad isn't possible (read).** A selection holds one track per piece (`blueprintPick.ts#unionPicked`), and Shift+click on a piece already selected takes the
-  whole piece out (`blueprintBox.ts#shiftAdd`, `toggle`).
-- **Only direction and Remove act on one track (read).** The other buttons take the whole piece even when one track is picked.
-- **A piece holds one type**, one level profile, one speed limit and one enabled state, shared by its tracks. Built or not is already kept per track on a built piece (`TrackRec::planned`).
-- **A bundle can already be several pieces side by side**, of different types, with one station across them (R14; `t6318_tram_beside_train_joins_one_station_and_shared_strip`).
-- **But two pieces don't run like one yet, against R1 (run).** The same two one-way tracks, as one double and as two single pieces of one bundle, a line between two stations:
+**There is a smaller model: one piece can hold ordinary and high-speed tracks together.** Three landings, about 950 lines (guess), in place of six and about 2,100. It gives two tracks of a quad and one track of a double by the same rule. Splitting was only
+for "if we can't handle bundles with multiple track types", and for these two types we can.
 
-| | One double | Two singles |
-|---|---|---|
-| Automatic crossovers on | laid, 15 trains/h | none laid, line refused (`OneWayReach`) |
-| Crossovers by hand before the stations | 15/h | not read as crossovers, line refused |
-| Crossovers by hand past the stations | 15/h | not read as crossovers, 3/h |
+**Why it is cheap (read).** Ordinary and high-speed track are the same kind of track in all but five numbers: top speed (160 or 320 km/h), price, upkeep (both 1.5 times), what ground and water add to the price, and the tightest curve (`params.rs` `REGULAR`, `HIGH_SPEED_TRACK`). They carry the same trains, join each other, and have the same
+stations, platforms, levels, ramps and time between trains. So a mixed piece needs one more fact per track, read where speed, price and looks are worked out, about 45 places in sim and app. Stations, turns, crossovers, joints, directions and stops don't ask.
+- **Speed limits per track exist:** a train's run already asks `track_limits(piece, track)`, and the route search asks for one track's time (`entry_d_time`).
+- **No rail moves (run):** 1,265 pieces of two or more ordinary tracks made high speed in one rebuild each, in 5 saves: no rail and no height changed by more than 0.1 mm. `artifacts/trainworld/scratch/track-lead/t8494/hsr.mjs`.
+- Splits, joins, copies and reversals of a piece carry each track's record along already.
 
-  Two doubles beside each other gave 15/h, as the quad did. Those pieces had their own end nodes; the split's share them, so the numbers can differ, but the cause is the same: the code asks how
-  many tracks the *piece* has. Scripts: `artifacts/trainworld/scratch/track-lead/t8494/` `pair2.mjs`, `pair3.mjs`, `xo.mjs`.
-
-## Mixed types in one piece, or split: split
-| | Mixed types in one piece | **Split into two pieces of one bundle** |
-|---|---|---|
-| Size | Type is read in about 257 places in the sim and 167 in the app (counted); level, limit and enabled would each need the same | One new operation and its opposite; every existing action then works on the new piece |
-| Level | One piece can't have two level profiles without a second model | Each piece has its own |
-| Saves | New level, 63 real networks rebuilt | **No change** (bundle and each track's distance are saved already, read) |
-| Stations | Two types on one platform row in one piece: new | Exists: one station across pieces |
-| Crossovers and turns | New rules inside a piece | Landing 2, which R1 wants anyway |
-
-**Main reason:** type, level, speed limit and price belong to a piece, so splitting gives them all at once and mixing gives one of them.
-
-**Not taken from the check: splitting for type only.** Its reasons were the lasting upkeep, which goes now that the parts join again, and levels, which get their own landing. Leaving the others out would
-have a button that changes two tracks beside one that changes four.
-
-## Landing 1: selecting
-App only, about 200 lines (guess), Sonnet. A selection can hold several tracks of a piece; Shift+click, extending, drawing. Direction and Remove act on all of them.
-The other buttons are greyed while a piece is only partly picked, with the hover above. Today they change the whole piece, so with one track of a double picked a player now clicks once more to select all before using them.
-Rebuild chooses nothing in that state. If this landing is published alone, that is what players see.
-
-## Landing 2: side-by-side pieces run as one
-Sim, about 500 lines (guess), Opus. The largest unknown of the six. No split yet and nothing new to click.
-
-**One read: "the tracks side by side here"**: a piece and the pieces of its bundle that share its line and both end nodes, their tracks in order. Built from `Network::across`, so nothing new is stored. For a
-piece that shares nothing it is the piece itself, so today's networks give today's answers. These ask it instead of the piece's own count (read):
-- **Crossovers**: `merges_tail`, `host_run`, `crossovers_between` and `crossed_slots` in `compile.rs`, `crossover_pair_exempt` in `net/derive.rs`. `merges_tail` matters most: between a split and an unsplit double it takes a
-  crossover for two tracks merging into one. A crossover may have its two ends on two such pieces.
-- **Turns**: `net/propose.rs#build_cands`, `shunt.rs` (144, 263, 289), `stubturn.rs` (`stub_track`, 388), `throat.rs` (152, 179), `net/xo_room.rs` (1082). Automatic crossovers only between types that may join (R109).
-- **Joints**: where a bundle splits, the node has three or four piece ends though every track carries straight on. 94 tests on `port_count` and 34 on a node's own count (counted) would see a junction there, or
-  no loose end. So `port_count` itself counts side-by-side pieces as one end: no new place to turn (R27), and a loose end stays one. It looks past the plain count only at a node with bundled pieces, so other nodes cost nothing. The 34, and the places that then take "the other piece",
-  are gone through one by one: `plain_joint_other` (8 callers) gives the piece this one's tracks carry on to, and ramps and the running side (`side_near`, T-8473's) read through it. `edit-work.mjs` counts this step before the rest is built.
-  *Not taken:* own end nodes for each part. Joints would read right by themselves, but dragging one would pull the bundle apart and a crossover between the parts would lose its shared ends. Only a change of level needs them (landing 5).
-- **Passing tracks (R82)**: `station_passing_state` and `fed_by` compare the station's own piece with the track feeding it; a 4-track station split 2 + 2 would count 2.
-- `is_quad_twin` is left alone: it pairs old side-by-side doubles, which have their own nodes.
-
-**Planned junctions**: a planned branch or crossover on built track belongs to one piece (`bp_hosts`). When it touches tracks of both parts, the piece holding the track it joins keeps it, and the read above finds the other.
-
-If this landing is late, 3 and 4 can go out first where **both parts can still turn trains by themselves**: two or more tracks each, running both ways between them, with no crossover from one part to the other. A default quad's outer two and
-middle two qualify; its first and third track, which run the same way, don't. The rest stays greyed with the same hover. She asked for one track alone, so it should be in the same release.
-
-## Landing 3: the split and the join
-Sim, about 600 lines (guess), Opus. For type, speed limit and Enable/Disable, for blueprint and built track. The app's buttons stay greyed until landing 4, so no temporary refusal is ever seen.
-
-**The split.** "Take these tracks into their own piece": same line, same two end nodes. Each track keeps its key, distance, end ids and joins, so **no rail moves** (R3, R7). Both pieces get one bundle id and different slots. The picked tracks are one piece and the
-rest the other, inner tracks too: with the middle two taken, the outer two are one piece with a gap, as when the middle two are removed today. It is part of the edit that needs it: if that is refused, nothing was split.
-- **Everything that names a track by piece and key follows**: line paths, stops, waypoints, platforms, station pushes, planned moves (`move_plan`), planned junctions. `TrackRemap` gets this case and its opposite. Eight files besides `world/remap.rs` read only its `Split` case today and
-  skip the rest silently: `ends.rs`, `invariants.rs`, `net/propose.rs`, `net/spread.rs`, `world/impact.rs`, `world/ops.rs`, `world/reroute.rs`, `world/history.rs` (counted). They get one shared method, "where did this track go", instead of a second case each, so a missed one can't happen quietly.
-- **Station pushes** can belong to a station further along (R59, R85). One pass over the stored pushes per edit, for all split pieces together with a set lookup; never one pass per piece.
-- **Directions.** Unset directions are read from a track's place in its piece (`tracks.rs#way`), so the middle two of a default quad would turn round. Each part keeps the directions it ran: where they aren't the new piece's defaults they are stored, by T-8473's rule (top of
-  `T-8473-plan-L1.md`), each part compared with the piece it came from. A single track always stores its direction, or it may turn two-way. Marks the split added go when the parts join; marks the player set stay.
-- **The selection** moves to the new pieces, whose ids the edit returns. After an undo that removes them it is empty.
-
-**The join.** After an edit, two pieces of one bundle with the same line and both end nodes, and the same type, level, speed limit, built and enabled state, become one piece again. Only pieces the edit touched are looked at. Where only one end node is still
-shared, because a branch was laid on one part since, they stay apart. Loading joins nothing, and old side-by-side doubles have their own nodes, so old saves come out as before.
-
-**Construct needs no split.** The picked tracks become built and the others stay blueprint on the same piece, as after Add a track. Two of four and then the other two cost what four cost at once.
-
-**What it costs the player**, only while the parts differ (`tracks_share`: 0.2 per piece plus 0.4 per track, read):
-
-| Split | Upkeep on that stretch |
-|---|---|
-| Double 1 + 1 | 1.2 for 1.0: 20% more |
-| Quad 2 + 2 or 3 + 1 | 2.0 for 1.8: 11% more |
-
-This is what two pieces beside each other cost today, before the new type's own rate. Set back to the same type and limit, it is gone.
-
-**Check first:** two pieces with one line and the same nodes pass every check. `lies_on` and `find_crossings` compare rails, so they do by reading (the check agrees). One test before the rest is built.
-
-## Landing 4: stations with platforms on both parts, and the buttons open
-Sim and app, about 350 lines (guess), Opus. Most quad stations are like this (guess), so her example needs it.
-- The station gets a second stop node on the new piece, as a station across two pieces has, in the same station with the same name and upgrades. When the parts join, the two become one again.
-- **Every line stopping on moved platforms names the new node**: `RunStop.node`, `LineData::stops`, circuits, one-way stops, exact stops and terminals, in both directions. This goes with the split's own remap, so a stop is never carried twice.
-- The type, speed limit, Construct and Enable/Disable buttons open for some tracks. `blueprint.wholeOnly` stays on the level buttons until landing 5, and on Copy until landing 6.
-
-**With this in, two tracks of a quad can become high speed, and one track of a double too.**
-
-## Landing 5: level
-Sim, about 300 lines (guess), Opus. The split alone isn't enough: a joint moves only when all its track does (`rebuild.rs#movable`), and the parts share every joint, so the picked tracks would dip back at each one.
-- At each joint where picked tracks carry on only to picked tracks, the picked part gets its own node at the new level. It keeps the shared node where a track joins one that stays, and ramps to it inside its own piece, as today at the end of a selection.
-- A station's stop node on the picked part takes the new level. A platform that serves tracks of both parts can't be on two levels, so that piece is refused, in red, as one side of a station is today.
-- Back on the same level, two such nodes at one place become one again, and then the parts join.
-- **Check first:** two nodes at one place on different levels, and one station with stop nodes on two levels. Neither is confirmed by reading.
-
-## Landing 6: types that join only their own, and Copy
-Sim and app, about 200 lines (guess), Opus. Needs T-8493.
-- `check_node_with` judges joins track by track instead of node by node, so two of a quad can be monorail beside two train tracks when no branch or crossover connects them. R109's wording stays.
-- `node_kind` then has two answers at one node. Its readers are in 11 files (counted): the speed bound in `aims.rs`, `conflict_s` and platform margin in `net/edit.rs` (150 s for monorail, 120 s for train), `stop_family`, platform limits in `net/stations.rs`, station price in `net/store.rs`, `net/costs.rs` and
-  `wasm/money.rs`, `passing.rs`, `perdir.rs`, `wasm/layout.rs`, `wasm/onetrack.rs`, `wasm/upgrades.rs`. A station's readers ask the piece its platforms are on; the others ask the track.
-- Copy splits inside the temporary copy (`copy.rs#clip`), never in the game.
-
-## Production files
-- `trainworld/app/src/game/blueprintPick.ts#unionPicked`
-- `trainworld/app/src/game/blueprintPick.ts#withoutPicked`
-- `trainworld/app/src/game/blueprintPick.ts#pickedTracks`
-- `trainworld/app/src/game/blueprintPick.ts#trackPathTo`
-- `trainworld/app/src/map/blueprintBox.ts#shiftAdd`
-- `trainworld/app/src/map/blueprintBox.ts#refreshHighlight`
-- `trainworld/app/src/map/trackPick.ts#clickTracks`
-- `trainworld/app/src/ui/TrackPicture.tsx`
-- `trainworld/app/src/ui/Blueprint.tsx#BlueprintBar`
-- `trainworld/app/src/i18n/messages/en.json`
-- `trainworld/docs/ui-building.md`
-
-## Files of the later landings
-**Landing 2:** in `sim/src/track/`: `compile.rs` (`merges_tail`, `host_run`, `crossovers_between`, `crossed_slots`, `station_passing_state`, `fed_by`), `net/derive.rs` (`crossover_pair_exempt`), `net/conns.rs` (`plain_joint_other`), `net/propose.rs` (`build_cands`), `net/store.rs` (beside `across`), `shunt.rs`, `stubturn.rs`,
-`throat.rs`, `net/xo_room.rs`, and the `port_count` tests that mean "loose end" or "plain joint".
-
-**Landing 3:** `wasm/carve.rs` (new), `world/remap.rs`, the eight readers named above, `net/spread/push.rs`, `net/move_plan.rs`, `wasm/rebuild.rs` (`plan_edges`, `rebuild_pick`), `wasm/links.rs` (`set_edges_kind`, `change_blueprint`, `construct_ops_with_moves`), `wasm/limits.rs` (`set_edges_limit`); in the app `workers/protocolEdits.ts`,
-`workers/clockEdits.ts`, `game/rebuild.ts`, `game/blueprintPick.ts` (`kindPicked`, `switchPicked`, `runOf`); `docs/track-and-service.md`.
-
-**Landing 4:** `wasm/carve.rs`, `wasm/across.rs`, `world/remap.rs`, `runs.rs`, `net/stations.rs`, `app/src/ui/Blueprint.tsx`.
-
-**Landing 5:** `wasm/carve.rs`, `wasm/rebuild.rs` (`movable`, `beyond`), `wasm/links.rs` (`set_edges_level`), `app/src/game/blueprintPick.ts` (`levelPicked`), `app/src/ui/Blueprint.tsx`.
-
-**Landing 6:** `net/validate.rs` (`check_node_with`), `net/edit.rs` (`node_kind`) and its readers above, `wasm/copy.rs` (`clip`), `app/src/game/clips.ts` (`copyPickTo`).
-
-## Tests
-A rule row holds five tests. R3, R7, R14, R27, R82 and R92 are full; R1 and R55 have one free place each and R34 has three (counted). So there are three new tests, and the rest are rows in them or in tests that exist.
-
-**1. R1, `edit_table_tests.rs` `tracks_in_two_pieces_run_as_one`** (new, landing 2, a table each landing adds rows to):
-- Landing 2, pieces laid by the test: a double as 1 + 1, a quad as 3 + 1 and 2 + 2, with crossovers automatic, by hand before the stations and by hand past them. The line, its turns and its trains per hour are those of the unsplit track. A 4-track station split 2 + 2 keeps its passing tracks.
-- Landing 3: the same shapes, and the middle two, split by a type change. No rail moves (`snapshot_rails`), paths, stops and waypoints are the same, and save and load give the same network. There and back: a type change and back, a speed limit set and taken off, two of four constructed and then the other two; each gives the network from before,
-  saved bytes included. A branch laid on one part in between keeps them apart.
-- Landing 4: a quad station with four platforms, two tracks high speed: one station, same name, every line still stops, exact and one-way stops too. And back.
-- Landing 5: two of a quad up one level over three pieces: flat through the joints. And back.
-- Landing 6: two of a quad monorail with nothing connecting them; its neighbor, with a crossover between them, still refused (`JoinsOwnOnly`).
-
-**2. R55, `split_tracks_keep_their_direction`** (new, landing 3): the middle two of a default quad, one track of a double, and a track the player set; after the join, only the player's mark is left.
-
-**3. R34, `a_refused_part_leaves_the_bundle_whole`** (new, landing 3): a rebuild that is refused, and undo of one that isn't: nothing split, same lines.
-
-`r3_track_count_edits_keep_placed_rails` gets a split row. Edit speed: the count of edit work once for landings 2 and 3 (`edit-work.mjs`, typical, then big), since landing 2 is read by every line.
-Landing 1: typecheck and one game run: a quad, two tracks picked with Shift+click, Remove leaves the other two. Landing 4: one game run of her example. On master neither can be done, so there is no master figure to compare.
-
-## Player text
-| Key | Where | Old | New |
+| | Mixed piece | Six landings | Ordinary split with junctions at both ends |
 |---|---|---|---|
-| `trackInspector.shiftTip` | hover of the track's name in the panel | Shift+click to add to selection. | unchanged, and now true for single tracks too |
-| `blueprint.wholeOnly` | hover of a greyed button while some tracks are picked | none | Select all tracks to change this |
+| Two of a quad high speed | yes | yes | yes |
+| One of a double | yes | yes, after four landings | no: two singles in a bundle don't turn trains (run, 3 trains/h or refused) |
+| Crossovers between the parts | as today | landing 2, the largest unknown | none, or by hand |
+| Stations | untouched | a second stop node, every line's stops renamed | the same work |
+| New places to turn | none | hidden in 94 tests of a joint | one at each end of every stretch |
+| Upkeep | each track its own | 11 to 20% more while apart | the same, for good |
+| Lines (guess) | 950 | 2,100 | 1,000 or more |
 
-`blueprint.wholeOnly` goes when landing 6 is in.
-Changelog, area track. Landing 1: "Shift+click to select more tracks of a bundle". Landing 4: "Rebuild some tracks of a bundle".
+**What it doesn't give**, and what a player does instead:
+- **Tram, monorail, rubber-tired metro or maglev on some tracks of a bundle.** Those have other trains, stations and platforms. Remove the tracks and draw the new ones beside: that works today, one station across both (R14). Whole track to those types is T-8493.
+- **Level, speed limit, Construct, Enable/Disable and Copy for some tracks.** She didn't ask for them. The buttons are greyed while only some tracks are picked. A speed limit per track could follow in the same way as the type; level could not.
 
-## Left out
-- Dragging only the picked tracks: a drag moves the whole place.
-- Adding tracks from the panel's picture. Shift is taken there and nobody asked.
-- \+ and - along a long selection of a bundle while its parts differ: single places only, as for any two pieces side by side today.
+If she wants those too, the six landings are the honest price. I wouldn't build them for this.
 
-## Checked by a person
-- Shift+click on a dense quad at the zoom she plays at: does it hit the track she meant.
-- A quad with two high-speed tracks: the map and the panel's picture still read as one bundle.
-- A built quad station after landing 4.
+## 2. The model
 
-## Order
-- Landing 1 after T-8473 landing 1, which changes `blueprintPick.ts` and `oneTrack.ts`.
-- Landing 2 after T-8473 landing 1 (`compile.rs`, `conns.rs`, `stations.rs`, `side_near`), T-8476 (`stubturn.rs`, `propose.rs`, `turns.rs`, `paths.rs`) and T-8460 (`propose.rs`). T-8487 also changes `shunt.rs`.
-- Landing 3 after 2 and after T-8493, whose planner it uses. T-8484 shares only docs.
-- T-8438 changes `links.rs`, `net.rs` and `save.rs`: if it comes back first, landing 3 starts from it.
-- **Release:** 1 to 4 together give her example. 5 belongs in the same release, or the level buttons are the only grey ones. 6 can follow.
+**A piece is high speed if any of its tracks is. In a high-speed piece a track can be marked ordinary.** `TrackRec.ordinary: bool`.
+- So everything about the piece as a whole keeps its one answer, the stricter: tightest curve 50 m, station upgrade prices, the search's fastest-possible bounds.
+- **One form for each network:** all tracks ordinary makes the piece ordinary with no marks. All high speed has no marks. Set in one place, where a piece is stored (`net/edit.rs#set_edge`), so no edit, undo or load can leave the two out of step.
+- `Network::track_kind(piece, track)` is the one reader. `edge_kind` stays for what the piece shares.
+- A single track never has the mark. R2 (one to the limit), R55 (directions) and R109 (what joins what) are untouched.
 
-## For Anita
-Nothing. She allowed splitting herself, and no rule or goal changes.
+**Money: each track pays its share at its own type's rate.** A quad costs 1.8 of a double (`tracks_share`), so a track is 0.45. Two of four high speed: 0.9 x 1.5 + 0.9 = 2.25, against 1.8 and 2.7. Rebuilding pays for the changed tracks only: two and then the other two cost what four cost at once.
+A station on the piece pays when the piece itself turns high speed or back, as today, so not again for the second pair.
+
+## 3. Landing 1: selecting (app, about 200 lines, guess; Sonnet)
+
+- Click track: all tracks there. Click again: the one under the pointer. As today.
+- **With one or more tracks picked, Shift+click another track of the same bundle: it is added. Shift+click a picked one: it goes.** Along a longer selection this follows that track through all the selected track, as clicking an arrow in the panel's picture does.
+- Shift+click further along the line: every picked track is extended to there (today only one can be).
+- With all tracks picked, Shift+click works as today: it adds or takes out the whole place. Adding the last missing track makes it "all tracks" again.
+- The panel's picture shows every picked track bold. Its own Shift+click keeps meaning one-way or two-way.
+- Direction and Remove act on all picked tracks. **The other buttons are greyed while a piece is only partly picked**, with the hover "Select all tracks to change this". Today they change the whole piece without saying so.
+
+Today a selection holds one track per piece (`blueprintPick.ts#unionPicked`), and Shift+click on a selected piece takes the whole piece out (`blueprintBox.ts#shiftAdd`).
+
+## 4. Landing 2: ordinary and high-speed tracks in one piece (sim, about 500 lines, guess; Opus)
+
+1. `tracks.rs`: the mark; the one form in `set_edge`. `corridor.rs` (423): two pieces become one only where the marks match, track by track. **Add a track** gives the new track the type of the one it is laid beside.
+2. **Speed:** a track's cap is its type's. `service/build.rs` (186), `spread.rs#track_limits`, `d_time`, `entry_d_time`, `entry_time` (`derived.rs`), `paths.rs#piece_time`, `derive.rs` (149, 245), `stubturn.rs` (456), `wasm/money.rs` (388-403, why a train is held to its speed), and the speed labels: `wasm/snapshot.rs` (229, 753), `wasm/draw.rs` (1016), `wasm/move_plan.rs` (698).
+   - `edge_time` stays the high-speed time. The ordinary time is kept beside it only for pieces with a mark, written and cleared where `edge_time` is, so other networks do the same work as today.
+   - **A piece cut by a station has a time per part** (`derived.rs` `window_parts` 201, `derive_parts` 272, `check_blueprint_nodes`), one for all its tracks. On a mixed piece each track's part gets its own.
+   - A mixed double draws its two tracks apart (`draw.rs#per_track`), so each has its own label and look.
+3. **Reroute:** `world/impact.rs` (168) asks whether a piece got faster by its type. It asks each track, else making the second pair high speed would leave lines where they are.
+4. **Crossovers** inside a mixed piece (`wasm/manual_crossover.rs` 72, `wasm/crossovers.rs` 203) take the slower type of the two tracks they join (`TrackKind::slower`), so one between two ordinary tracks is laid and priced as ordinary.
+5. **Money:** one function gives a piece's built and planned share by type. It is used by `price_at`, `edge_price` and `price_of_fit` (`net/edit.rs`), `built_edge_cost`, the Construct and quote rows (`net/costs.rs`), upkeep (`wasm/money.rs` 689), `rebuild.rs#stretch_price`, `addtrack.rs` (531), `compile.rs` (583) and `spread.rs` (1914).
+   A quote row per type, as for two pieces.
+6. **The edit:** `set_edges_kind` and `rebuild_pieces` take the tracks of each piece (none: all). Some tracks only between ordinary and high speed, else refused; the app doesn't offer it. In `rebuild.rs`, `retyped` (1035) compares tracks, and `full_price` charges the changed tracks' shares where today it takes the whole piece.
+   A planned track on built track keeps its type until Construct. A line stays on the platforms the player picked; automatic stops take the quickest route, as after any edit.
+7. **To the app:** one flag per track row (`polylines.rs#rail_rows`) and one mask of ordinary tracks per piece beside `hsr_edges` (`wasm/kept.rs`, `workers/stateRows.ts`, `stateRowsParts.ts`, `protocolState.ts`).
+8. **Save:** a new optional block in `BLOCKS` (`save.rs`, `save/blocks/late.rs`) that writes nothing where no track is marked. **Not in the piece's own record** (`encode.rs#body_at`), which would raise the body level and change every save. Old saves convert to nothing new. `save-levels/T-8494.level` names the block, as an older game can't read it.
+
+**First step, before the rest:** the mark, `track_kind` and the speed readers, on a quad with a line on each pair. Stop and ask if a route, stop or direction differs from the same quad all high speed other than by time.
+
+## 5. Landing 3: the buttons and the look (app, about 250 lines, guess; Sonnet)
+
+- With some tracks picked, Train and High speed are live. Tram and T-8493's types are greyed with the same hover.
+- The map and the panel's picture draw each track in its own type's look (`networkEdges.ts`; `isApart` true for a mixed double, else it draws as one high-speed stroke). A high-speed line's white middle shows only on its high-speed tracks (`networkLines.ts#hsrEdge`).
+- **A new line on the ordinary tracks doesn't get high-speed trains:** `clockEdits.ts#hsrShare` counts the line's own tracks.
+- **Hiding High speed in Modes** leaves a mixed bundle on the map while Train shows, and the other way round (`visibility.ts`, `lineVisibility.ts`, `modesHeld.ts`).
+- The panel with two of four tracks picked (`TrackInspector.tsx#OneTrackPanel` takes one track today): the same panel, its title with the tracks' count, direction for all of them. Speed and limit rows (`PieceLimit.tsx`) show the picked tracks' own type.
+- Upkeep and price by the same shares: `regionRules.ts#edgeUpkeepAt`, `trackPrice.ts#trackUpkeepLines`, `regionMoney.ts`, `clockWordPieces.ts`. What the map shows before the sim answers (`pieceAhead.ts`) recolors only the picked tracks.
+
+2 and 3 land in the same round.
+
+## 6. Tests
+
+- R1 has one free place: `wasm/edit_table_tests.rs` `tracks_of_two_types_in_one_piece` (new). Rows: a double with one track high speed, a quad with the middle two, a quad with one. Each: rails, heights, directions, stops and crossovers as before; trains on the high-speed track are timed as on an all high-speed piece and on the ordinary
+  one as before; price and upkeep are the shares above; two and then the other two equal four at once, saved bytes included; and back again gives the network from before; save and load; the piece split by a station and joined again.
+- The route search takes the high-speed pair where both lead there and no platform is picked.
+- After the second pair changes, a line on it is timed at the new speed without another edit. A crossover between two ordinary tracks costs what it did. A station pays once.
+- Real saves: every one loads and saves to the same bytes as on master.
+- `edit-work.mjs` typical, then big, once: no more work on networks without marks.
+- One game run for landing 1 (a quad, two tracks picked, Remove leaves the other two), one for landings 2 and 3 (her example on a built quad with a station, laid with `play.mjs`; if two runs don't give that shape, stop and say which). Two pictures.
+
+## 7. Player text
+
+| Key | Where | New |
+|---|---|---|
+| `trackInspector.shiftTip` | hover of the track's name | unchanged: "Shift+click to add to selection.", now true for single tracks too |
+| `blueprint.wholeOnly` | hover of a greyed button while some tracks are picked | Select all tracks to change this |
+| `trackInspector.mixedTrain` | panel title of a piece with both types | Train and high-speed track |
+
+Changelog, area track: "Shift+click to select more tracks of a bundle"; "rebuild some tracks of a bundle as high speed, or back".
+Wiki: `levels-and-tunnels.md` (price of a mixed bundle), `train-speed.md` (the cap is each track's own). Docs: `track-and-service.md` "High-speed track", `ui-building.md`.
+
+## 8. Production files
+
+- Landing 1: `trainworld/app/src/game/blueprintPick.ts#unionPicked#withoutPicked#pickedTracks#trackPathTo`, `trainworld/app/src/map/blueprintBox.ts#shiftAdd#refreshHighlight`, `trainworld/app/src/map/trackPick.ts#clickTracks`, `trainworld/app/src/ui/TrackPicture.tsx`, `trainworld/app/src/ui/Blueprint.tsx#BlueprintBar`, `trainworld/app/src/i18n/messages/en.json`, `trainworld/docs/ui-building.md`
+- Landing 2, in `trainworld/sim/src/track/`: `tracks.rs`, `derived.rs`, `addtrack.rs`, `compile.rs`, `cost.rs`, `stubturn.rs`, `service/build.rs`, `net/edit.rs`, `net/corridor.rs`, `net/costs.rs`, `net/derive.rs`, `net/paths.rs`, `net/spread.rs`, `save.rs`, `save/blocks/late.rs`, `world/impact.rs`, `wasm/crossovers.rs`, `wasm/manual_crossover.rs`, `wasm/move_plan.rs`, `wasm/polylines.rs`, `wasm/kept.rs`, `wasm/links.rs#set_edges_kind`, `wasm/rebuild.rs`, `wasm/money.rs`,
+  `wasm/snapshot.rs`, `wasm/draw.rs`; `trainworld/sim/save-levels/T-8494.level` (new)
+- Landing 3: `trainworld/app/src/map/networkEdges.ts`, `networkLines.ts`, `game/rebuild.ts`, `game/blueprintPick.ts#kindPicked`, `game/regionRules.ts#edgeUpkeepAt`, `ui/Blueprint.tsx`, `ui/TrackPicture.tsx`, `ui/inspector/TrackInspector.tsx`, `ui/inspector/PieceLimit.tsx`, `workers/clockSnapshot.ts`, `workers/clockEdits.ts#hsrShare`, `workers/stateRows.ts`, `workers/stateRowsParts.ts`, `workers/protocolState.ts`, and the readers named in section 5
+
+## 9. Order
+
+Landing 1 after T-8473 landing 1 (`blueprintPick.ts`, `oneTrack.ts`). Landing 2 after T-8473 landing 1 and T-8493, which changes the numbers of `set_edges_kind` and `rebuild_pieces`. No waiting for T-8476, T-8460 or T-8487: the six landings needed them.
+
+Goals: none further away. Track rules: none new, none changed.
+
+VERDICT: simplest

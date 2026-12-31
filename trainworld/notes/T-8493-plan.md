@@ -38,7 +38,7 @@ monorail (if those modes are enabled)."
    differs from that of a track joined to the group that stays, the whole group is refused with that joint's `JoinsOwnOnly`. One pass, no rounds.
    - Why whole: a line left half converted runs nowhere, and the player would pay for it.
    - Why not cut the joint for them: it breaks lines without being asked, and needs two separate track ends at one place.
-   - "Joined" here is by node, as `check_node_with` judges today. T-8494 landing 6 makes it by track.
+   - "Joined" here is by node, as `check_node_with` judges today. A change to only some tracks never reaches this: T-8494 allows it only between ordinary and high speed.
 4. **Crossovers** whose host pieces all change go along (selections leave crossovers out today). They join the selection before planning (`rebuild_pick`, and `set_edges_kind` for blueprint), so the price, the preview and the refusals, which are read from the plan's ops, have them too.
 5. **Stations:** `family_after` returns the target type instead of tram or regular. Platforms are clamped to its limits (monorail 40-120 m, rubber-tired
    40-200, maglev 40-320, tram 20-80, read). A station with platforms on both changing and staying track refuses the group, as train to tram does today.
@@ -108,7 +108,7 @@ Changelog, area track: "Rebuild track as monorail, rubber-tired metro or maglev"
 ## Order
 - After T-8476 (shares `links.rs`) and T-8473 landing 1 (shares `blueprintPick.ts`). T-8460 and T-8484 share only docs.
 - T-8438 also changes `links.rs`, `protocolEdits.ts` and `clockEdits.ts`; whichever lands second rebases.
-- Before T-8494 landing 3, which uses the same planner.
+- Before T-8494 landing 2, which changes the same functions.
 
 ## For Anita
 Nothing. Real rubber-tired networks stay normal metro, as she said on 12-30.
