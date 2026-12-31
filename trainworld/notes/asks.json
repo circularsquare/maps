@@ -14,5 +14,13 @@
     "since": "2026-12-30",
     "by": "Plan compatible stops and Exact's second",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-51",
+    "title": "R48 becomes \"Running an exact line pins all",
+    "text": "Ask Anita: R48 becomes \"Running an exact line pins all stops, and every click changes just one stop; past the last stop, trains turn at the platform you click.\" OK? (from r-43fc585e T-8498, report)",
+    "since": "2026-12-30",
+    "by": "Diagnose and plan stop past the last sto",
+    "role": "main"
   }
 ]
