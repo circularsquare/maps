@@ -56,8 +56,13 @@ One item, area track, a fix: "fixed lines with two stops under about 1 km apart 
 ## Production files
 - `trainworld/sim/src/track/wasm/turns.rs#lay_line`, new `#lay_end_turns`
 - `trainworld/sim/src/track/wasm/crossovers.rs#plan_terminal_turns_ops`
+- `trainworld/sim/src/track/wasm/platforms.rs#turn_stop` (added 12-31, below)
 - `trainworld/docs/track-and-service.md`, `trainworld/docs/track-rules.md` (D1, code cell), `trainworld/changelog/next.json` through its tool
 
 ## After the check (this wins over the steps)
 1. `lay_end_turns` gives `lay_lit_turns` the view `View::of_built(view.built_only && built)`, as `lit_turns` does. With the raw view, a running line with a blueprint Terminal wouldn't see the blueprint crossover it just laid and would take it up again. Add that case to the test helper.
 2. The held saves are the landing's: the worker doesn't run them.
+
+## Added while it was built (the orchestrator, 12-31; Neon reviews both on the final code)
+1. A loop has no end to pick a platform for: `turn_stop` in `platforms.rs` says so once, for all its callers. A waypoint on a loop does 9% less work for it.
+2. A running line waits for a new crossover only when the player edits that line's own stops. An edit to a station or to another line never moves it onto something unbuilt (`Laid::lent` in `turns.rs`).
