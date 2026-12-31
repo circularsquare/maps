@@ -183,7 +183,7 @@ class Places(unittest.TestCase):
         self.assertIs(left(0.0001), False)
         self.assertIs(left(-0.0001), True)
         # one shared track, one direction ending 11 m sooner: no side
-        self.assertEqual(realside.line_side([shape(0.0, (0.0, 0.00045)), shape(0.0, (0.00035, 0.0))]), 0)
+        self.assertEqual(realside.line_side([shape(0.0, (0.0, 0.00045)), shape(0.0, (0.00035, 0.0))]), (0, 0))
 
     def test_each_kind_has_its_own_side(self):
         osm = {"elements": [], "shapes": {}}
@@ -207,6 +207,34 @@ class Places(unittest.TestCase):
                 sides = realside.side("x", osm)
                 self.assertIs(sides["left"], stated)
                 self.assertEqual(sides["other"], [])
+
+    # docs/architecture.md "Running side and track kinds"
+    def test_a_line_with_clear_tracks_keeps_its_own_side(self):
+        osm = {"elements": [], "shapes": {}}
+        for i, (route, left, km) in enumerate([("subway", False, 3), ("subway", False, 3), ("subway", True, 3), ("tram", False, 3),
+                                               ("tram", False, 3), ("tram", False, 3), ("light_rail", True, 3), ("light_rail", True, 1.5),
+                                               ("monorail", True, 3)]):
+            osm["elements"].append({"type": "relation", "id": i, "tags": {"route": route, "ref": f"L{i}"}})
+            y, x = -0.0001 if left else 0.0001, km / 111.195
+            osm["shapes"][f"r{i}"] = [[[0, 0], [x, 0]], [[x, y], [0, y]]]
+
+        def odd(sides):
+            return {o["route"]: o["follows"] for o in sides["odd"]}
+        with mock.patch.object(realside, "entry", return_value={}) as entry:
+            sides = realside.side("x", osm)
+            self.assertIs(sides["left"], False)
+            self.assertEqual(sides["other"], ["r6"])
+            self.assertEqual(odd(sides), {"r2": False, "r6": True, "r8": False})
+            self.assertEqual({k: sides["odd"][1][k] for k in ("name", "left", "samples")}, {"name": "L6", "left": True, "samples": [60, 60]})
+            for stated in ({"light_rail": False}, False):
+                entry.return_value = {"left": stated}
+                sides = realside.side("x", osm)
+                self.assertEqual(sides["other"], [])
+                self.assertEqual(odd(sides), {"r2": False, "r6": False, "r8": False})
+            entry.return_value = {"left": True}
+            sides = realside.side("x", osm)
+            self.assertEqual(sides["other"], [])
+            self.assertEqual(odd(sides), {"r0": False, "r1": False, "r3": False, "r4": False, "r5": False})
 
     def test_worded_endings(self):
         for was, now in (("Central, Platform 9", "Central"), ("Epping Station, Platform 1", "Epping"),

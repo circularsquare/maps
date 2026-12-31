@@ -1,7 +1,8 @@
 //! docs/architecture.md "Real networks"
 
-use crate::track::net::Network;
+use crate::track::net::{LoopKind, Network};
 use crate::track::params::ROW_SLOT;
+use crate::track::upgrades::TERMINAL;
 use crate::track::wasm::TrackApi;
 use crate::track::world::TrackWorld;
 
@@ -25,8 +26,38 @@ pub fn reroute_lines(api: &mut TrackApi) {
     }
 }
 
+// Which side of its first stop a closed line comes in and leaves by is known only on a derived network, and the lines are
+// laid before that.
+pub fn loop_kinds(net: &mut Network) {
+    net.balloons_old = true;
+    net.touch_all();
+    let t = net.take_touch();
+    net.derive(&t);
+}
+
+// Real termini turn trains on all their platforms, also where another line runs on. Returns how many were given.
+pub fn give_terminals(net: &mut Network) -> usize {
+    let mut given = 0;
+    for l in 0..net.line_count() as u32 {
+        if !net.line_ok(l) || net.line_loop(l) == LoopKind::Circle {
+            continue;
+        }
+        let &[first, .., last] = net.line_stops(l) else { continue };
+        for n in [first, last] {
+            let mut d = net.station_data(n).unwrap();
+            if d.upgrades & TERMINAL == 0 {
+                d.upgrades |= TERMINAL;
+                net.set_station(n, Some(d)).unwrap();
+                given += 1;
+            }
+        }
+    }
+    given
+}
+
 // Each real line has a continuous path, so its first piece identifies the whole group it votes in.
-pub fn keep_sides(w: &mut TrackWorld, lines: &[(u32, &str, f64)], other_side: &[&str]) {
+// Each line gives its id, route, whether it runs opposite to the network, and trains an hour.
+pub fn keep_sides(w: &mut TrackWorld, lines: &[(u32, &str, bool, f64)]) {
     let net = &w.net;
     let mut group = vec![None; net.edge_count()];
     let mut votes = vec![];
@@ -51,12 +82,11 @@ pub fn keep_sides(w: &mut TrackWorld, lines: &[(u32, &str, f64)], other_side: &[
         }
     }
     let mut voters = vec![];
-    for &(l, kind, tph) in lines {
+    for &(l, route, other, tph) in lines {
         if let Some(&p) = net.line_path(l).first() {
             let id = group[crate::track::net::path_edge(p) as usize].unwrap();
-            let other = other_side.contains(&kind);
             votes[id][usize::from(other)] += tph;
-            voters.push((l, kind, id, other));
+            voters.push((l, route, id, other));
         }
     }
     let turn = |id: usize| votes[id][1] > votes[id][0];
@@ -65,9 +95,9 @@ pub fn keep_sides(w: &mut TrackWorld, lines: &[(u32, &str, f64)], other_side: &[
             eprintln!("turning group {id}: {other} against {home} trains per hour");
         }
     }
-    for (l, kind, id, other) in voters {
+    for (l, route, id, other) in voters {
         if turn(id) != other {
-            eprintln!("group {id}: {kind} line {l} ({}) runs opposite to its kind", net.line_name[l as usize]);
+            eprintln!("{route} line {l} ({}) in group {id} runs opposite to its side", net.line_name[l as usize]);
         }
     }
     let pieces: Vec<_> = group.into_iter().map(|id| id.is_some_and(turn)).collect();
@@ -189,17 +219,17 @@ mod tests {
     }
 
     // Real saves choose sides before the return paths and their crossovers exist.
-    fn real_lines<'a>(mut a: TrackApi, routes: &[([u32; 2], &'a str, f64)]) -> (TrackWorld, Vec<(u32, &'a str, f64)>) {
+    fn real_lines<'a>(mut a: TrackApi, routes: &[([u32; 2], &'a str, bool, f64)]) -> (TrackWorld, Vec<(u32, &'a str, bool, f64)>) {
         assert_eq!(a.construct_all(), 0);
         let mut w = a.into_world();
         crate::track::tests::terminals_at_dead_ends(&mut w);
         let mut lines = vec![];
-        for &(stops, kind, tph) in routes {
+        for &(stops, kind, other, tph) in routes {
             let id = w.net.alloc_line();
             let mut d = crate::track::tests::line_data(&w, &stops, id, None);
             d.tph[0] = tph as f32;
             w.net.set_line(id, Some(d)).unwrap();
-            lines.push((id, kind, tph));
+            lines.push((id, kind, other, tph));
         }
         w.reload();
         if w.merge_old_stations().0 > 0 {
@@ -223,18 +253,18 @@ mod tests {
                 let n = node_near(&a, x, y);
                 tool_station(&mut a, n, 60, &format!("{kind} {x}"))
             });
-            routes.push((stops, kind, 6.0));
+            routes.push((stops, kind, kind == "tram", 6.0));
         }
         let (mut w, lines) = real_lines(a, &routes);
-        keep_sides(&mut w, &lines, &["tram"]);
-        for &(l, kind, _) in &lines {
+        keep_sides(&mut w, &lines);
+        for &(l, kind, ..) in &lines {
             assert!(!w.net.line_path(l).is_empty());
             for &p in w.net.line_path(l) {
                 assert_eq!(w.net.side_of(crate::track::net::path_edge(p)), w.net.right_hand == (kind == "metro"));
             }
         }
         w.store_initial_joins().unwrap();
-        for &(id, _, _) in &lines {
+        for &(id, ..) in &lines {
             let d = w.net.line_data(id).unwrap();
             let (op, left) = crate::track::wasm::cycle_new_line(&mut w, id, d);
             assert!(left.is_none(), "{left:?}");
@@ -243,7 +273,7 @@ mod tests {
         w = reroute(w);
         w.allocate_unallocated();
         fit_trains(&mut w);
-        for (l, kind, _) in lines {
+        for (l, kind, ..) in lines {
             let svc = &w.svc.lines[l as usize];
             assert!(svc.running, "{kind}");
             assert_eq!(svc.ends.each_ref().map(|end| end.station), [Some(svc.stops[1]), Some(svc.stops[0])], "{kind}");
@@ -265,9 +295,9 @@ mod tests {
                 let n = node_near(&a, x, y);
                 tool_station(&mut a, n, 120, &format!("S{x}"))
             });
-            let (mut w, lines) = real_lines(a, &[([trunk, main], "metro", 6.0), ([trunk, branch], "commuter", tph)]);
-            keep_sides(&mut w, &lines, &["commuter"]);
-            for (l, _, _) in lines {
+            let (mut w, lines) = real_lines(a, &[([trunk, main], "metro", false, 6.0), ([trunk, branch], "commuter", true, tph)]);
+            keep_sides(&mut w, &lines);
+            for (l, ..) in lines {
                 assert!(!w.net.line_path(l).is_empty());
                 for &p in w.net.line_path(l) {
                     assert_eq!(w.net.side_of(crate::track::net::path_edge(p)), w.net.right_hand == (tph == 6.0));
@@ -346,20 +376,22 @@ mod tests {
     // docs/architecture.md "Real networks"
     #[test]
     fn new_lines_turn_on_both_platforms_of_a_terminal() {
-        use crate::track::{upgrades::TERMINAL, wasm::cycle_new_line};
-        for east in [7000.0, 1777.0] {
-            let scene = scenes::straight(2, 8000.0, &[(1000.0, "West"), (east, "East")]);
+        use crate::track::wasm::cycle_new_line;
+        for middle in [4000.0, 1777.0] {
+            let scene = scenes::straight(2, 8000.0, &[(1000.0, "West"), (middle, "Middle"), (7000.0, "East")]);
             let mut a = scene.a;
             assert_eq!(a.construct_all(), 0);
-            assert_eq!(a.set_station_upgrade(&scene.stations, TERMINAL, true), 0);
             let mut w = a.into_world();
             // (all stored before the first is laid, as realsave does: the second then has a way over the first one's crossovers)
-            let ids = [0, 1].map(|_| {
+            let s = &scene.stations;
+            let ids = [[s[0], s[2]], [s[0], s[1]], [s[0], s[1]]].map(|stops| {
                 let id = w.net.alloc_line();
-                let d = crate::track::tests::line_data(&w, &scene.stations, id, Some([2, 1, 1]));
+                let d = crate::track::tests::line_data(&w, &stops, id, Some([2, 1, 1]));
                 w.net.set_line(id, Some(d)).unwrap();
                 id
             });
+            assert_eq!(give_terminals(&mut w.net), 3);
+            w.reload();
             for id in ids {
                 let d = w.net.line_data(id).unwrap();
                 let (op, left) = cycle_new_line(&mut w, id, d);
@@ -369,8 +401,47 @@ mod tests {
             w.rebuild_service();
             for id in ids {
                 let places: Vec<_> = w.svc.lines[id as usize].ends.iter().map(|e| e.places()).collect();
-                assert_eq!(places, [2, 2], "east {east}, line {id}");
+                assert_eq!(places, [2, 2], "middle {middle}, line {id}");
             }
+        }
+    }
+
+    // docs/architecture.md "Real networks"
+    #[test]
+    fn t8518_a_ring_laid_before_the_network_is_derived_is_a_circle() {
+        use crate::track::{net::EdgeData, tests::{balloon_fixture, line_data, ring_fixture}, tracks::Tracks};
+        let (ring, mut round) = ring_fixture();
+        round.push(round[0]);
+        let (balloon, [a, m, _, k]) = balloon_fixture();
+        for (w, stops, kind, given) in [(ring, round, LoopKind::Circle, 0), (balloon, vec![a, m, k, m, a], LoopKind::Balloon, 1)] {
+            let from = &w.net;
+            let mut net = Network::new(0.0, 0.0, true);
+            for n in 0..from.node_count() as u32 {
+                assert_eq!(net.alloc_node(), n);
+                net.set_node(n, from.node_data(n)).unwrap();
+                net.set_station(n, from.station_data(n).map(|mut d| { d.upgrades = 0; d })).unwrap();
+            }
+            for e in 0..from.edge_count() as u32 {
+                assert_eq!(net.alloc_edge(), e);
+                // (the fixture's track ends are joined already; a real network's aren't yet)
+                net.set_edge(e, from.edge_data(e).map(|d| EdgeData { tracks: Tracks::new(2), ..d })).unwrap();
+            }
+            let l = net.alloc_line();
+            let mut d = line_data(&w, &stops, l, None);
+            (d.loop_kind, d.one_way) = (LoopKind::None, false);
+            net.set_line(l, Some(d)).unwrap();
+            assert_eq!(net.lap_kind(&stops, net.line_path(l)), LoopKind::Balloon, "no side is known yet");
+            loop_kinds(&mut net);
+            assert_eq!(net.line_loop(l), kind);
+            assert_eq!(give_terminals(&mut net), given, "{kind:?}");
+            let mut w = TrackWorld::new(net);
+            w.store_initial_joins().unwrap();
+            let d = w.net.line_data(l).unwrap();
+            let (op, left) = crate::track::wasm::cycle_new_line(&mut w, l, d);
+            assert!(left.is_none(), "{kind:?}: {left:?}");
+            w.apply(op).unwrap();
+            let svc = &w.svc.lines[l as usize];
+            assert_eq!((svc.kind, svc.running), (kind, true), "broken: {}", w.net.line_broken[l as usize]);
         }
     }
 
@@ -394,6 +465,7 @@ mod tests {
             line(&mut a, &stops, "JC");
         }
         let net = &mut a.world_mut().net;
+        assert_eq!(give_terminals(net), 0);
         for _ in 0..2 {
             name_lines(net);
             assert_eq!(net.line_name, ["JC Central", "JC Central"]);

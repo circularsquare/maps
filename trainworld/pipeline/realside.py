@@ -1,6 +1,5 @@
 """Choose the running side from the network's settings or the spacing of opposing tracks."""
 import math
-from collections import Counter
 
 from realconfig import entry
 
@@ -9,14 +8,18 @@ SIDE_M = (2.0, 25.0)
 SIDE_STEP_M = 100.0
 # the metro's side is the city's; a city without one goes by its trams, then its trains
 SIDE_KINDS = (("metro",), ("tram", "light_rail"), ("commuter",))
+# A metro's own tracks don't decide its side: in a tunnel nobody can trace the two apart.
+OWN_KINDS = ("tram", "light_rail", "commuter")
+# a line's own measure is clear from about 2 km of double track, counted both ways
+OWN_SAMPLES, OWN_SHARE = 40, 0.9
 
 
 def line_side(polys):
-    """1 when a line's opposite direction runs to the right of its travel (trains keep left), -1 to the left, 0 no
-    answer. `polys` are the line's relation shapes, each in its direction of travel."""
+    """How many samples along a line have its trains keeping left and right: the opposite direction to the right of its
+    travel, or to the left. `polys` are the line's relation shapes, each in its direction of travel."""
     import numpy as np
     if len(polys) < 2:
-        return 0
+        return 0, 0
     k = math.cos(math.radians(polys[0][0][1]))
     P = [np.array(q, float) * (k * 111195.0, 111195.0) for q in polys]
     a = np.concatenate([p[:-1] for p in P])
@@ -28,7 +31,7 @@ def line_side(polys):
     start = np.cumsum(L) - L
     at = np.arange(SIDE_STEP_M / 2, L.sum(), SIDE_STEP_M)
     on = np.searchsorted(start, at, side="right") - 1
-    vote = 0
+    left = right = 0
     for i, s in zip(on, a[on] + u[on] * (at - start[on])[:, None]):
         other = np.flatnonzero((shape != shape[i]) & (u @ u[i] < -0.9))
         if not len(other):
@@ -39,31 +42,42 @@ def line_side(polys):
         j = np.argmin(dist)
         across = u[i][0] * off[j][1] - u[i][1] * off[j][0]  # sideways only: past the other shape's end it lies straight behind
         if dist[j] <= SIDE_M[1] and abs(across) >= SIDE_M[0]:
-            vote += -1 if across > 0 else 1
-    return (vote > 0) - (vote < 0)
+            if across > 0:
+                right += 1
+            else:
+                left += 1
+    return left, right
 
 
 def running_side(osm):
-    """Network majority and [left, right] line counts by stored kind, in network priority order."""
+    """Network majority, [left, right] line counts by stored kind, in network priority order, and each route's kind, name
+    and own (left, right) samples."""
     from realnet import OSM_KIND
     rel = {e["id"]: e for e in osm["elements"] if e["type"] == "relation"}
-    kind = {}
+    kind, name = {}, {}
     for i, e in rel.items():
         if e["tags"].get("type") == "route_master":
-            kind[f"m{i}"] = next((rel[m["ref"]]["tags"].get("route") for m in e["members"] if m["ref"] in rel), None)
+            key = f"m{i}"
+            kind[key] = next((rel[m["ref"]]["tags"].get("route") for m in e["members"] if m["ref"] in rel), None)
         else:
-            kind[f"r{i}"] = e["tags"].get("route")
-    counts = {k: Counter() for group in SIDE_KINDS for k in group}
+            key = f"r{i}"
+            kind[key] = e["tags"].get("route")
+        name[key] = e["tags"].get("ref") or e["tags"].get("name") or key
+    votes = {k: [0, 0] for group in SIDE_KINDS for k in group}
+    routes = {}
     for key, shapes in osm["shapes"].items():
         k = OSM_KIND.get(kind.get(key))
-        if k in counts:
-            counts[k][line_side(shapes)] += 1
-    votes = {k: [c[1], c[-1]] for k, c in counts.items()}
+        if not k:
+            continue
+        n_left, n_right = line_side(shapes)
+        routes[key] = k, name[key], n_left, n_right
+        if k in votes and n_left != n_right:
+            votes[k][n_left < n_right] += 1
     for group in SIDE_KINDS:
         left, right = totals(votes, group)
         if left or right:
-            return (None if left == right else left > right), votes
-    return None, votes
+            return (None if left == right else left > right), votes, routes
+    return None, votes, routes
 
 
 def totals(votes, group):
@@ -71,12 +85,14 @@ def totals(votes, group):
 
 
 def side(city, osm):
-    """A stated boolean sets every kind. A mapping overrides only its named kinds."""
-    measured, votes = running_side(osm)
+    """A stated boolean sets every kind. A mapping overrides only its named kinds. `other` names the kinds that run
+    opposite to `left` and the routes that run opposite to their kind; `odd` is every route clearly drawn on the other
+    side than its kind's, and whether it follows its tracks."""
+    measured, votes, routes = running_side(osm)
     stated = entry(city).get("left")
     other = []
     if isinstance(stated, bool):
-        left = stated
+        left, overrides = stated, votes
     else:
         overrides = stated or {}
         for kind in overrides:
@@ -89,4 +105,13 @@ def side(city, osm):
             # A lone line or a narrow majority cannot overrule the network.
             choice = n_left > n_right if count >= 2 and 3 * max(n_left, n_right) >= 2 * count else left
             other.extend(k for k in group if overrides.get(k, choice) != left)
-    return {"left": left, "measured": measured, "votes": votes, "other": other}
+    odd = []
+    for key, (kind, name, n_left, n_right) in routes.items():
+        most, count = max(n_left, n_right), n_left + n_right
+        drawn = n_left > n_right
+        if count < OWN_SAMPLES or most < OWN_SHARE * count or drawn == (left != (kind in other)):
+            continue
+        odd.append({"route": key, "name": name, "left": drawn, "samples": [most, count],
+                    "follows": kind in OWN_KINDS and kind not in overrides})
+    other.extend(o["route"] for o in odd if o["follows"])
+    return {"left": left, "measured": measured, "votes": votes, "other": other, "odd": odd}

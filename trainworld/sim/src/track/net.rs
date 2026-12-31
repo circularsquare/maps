@@ -1638,8 +1638,8 @@ pub struct Network {
     /// T-5656: whether its platform faces are stored against the compass, as a save below `save::FACE_LEVEL` did,
     /// until `faces_onto_pieces` turns them once. Never saved.
     pub faces_old: bool,
-    /// T-5729: whether an older save below `save::BALLOON_LEVEL` still needs `line_balloon` filled once from
-    /// `lap_kind` on its first derive. Never saved.
+    /// T-5729: whether `line_balloon` still needs filling once from `lap_kind` on the next derive: an older save below
+    /// `save::BALLOON_LEVEL`, or lines laid before the first derive (`real_finish::loop_kinds`). Never saved.
     pub balloons_old: bool,
     pub single_balloons_old: bool,
     pub legacy_old: bool,

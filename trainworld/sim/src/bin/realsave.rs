@@ -1,9 +1,10 @@
 //! T-007: New York's real network as a track-model save, and the snapshot demand would get from it.
 //!
-//!   cargo run --release --features demand --bin realsave -- [--dir data/work/realnet] [--city nyc] [--out DIR] [--shared] [--left] [--other-side tram,light_rail]
+//!   cargo run --release --features demand --bin realsave -- [--dir data/work/realnet] [--city nyc] [--out DIR] [--shared] [--left] [--other-side tram,light_rail,m123]
 //!
 //! `--left` (T-3297): the network keeps left (a city whose metro runs on the left; `pipeline/realauto.py`'s `side`
-//! says which of its cities do). --other-side lists stored line kinds running opposite to that default.
+//! says which of its cities do). --other-side lists stored line kinds running opposite to
+//! that default and routes running opposite to their kind.
 //!
 //! `--shared` (T-1305) builds instead the network `pipeline/realcorridors.py` laid out in
 //! `<city>_real_corridors.json` ("model": lines sharing track, one or two pairs a piece, junctions
@@ -37,12 +38,11 @@ use trainworld_sim::track::geom::{self, Lv, Pi};
 use trainworld_sim::{joined_names, real_finish};
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
-use trainworld_sim::track::net::{EdgeData, Issue, LineData, Network, NodeData, PathEntry, StationData};
+use trainworld_sim::track::net::{EdgeData, Issue, LineData, LoopKind, Network, NodeData, PathEntry, StationData};
 use trainworld_sim::track::params::*;
 use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::save;
 use trainworld_sim::track::trace;
-use trainworld_sim::track::upgrades;
 use trainworld_sim::track::world::TrackWorld;
 
 /// The fit's tolerance: well under the 6 m between lines set side by side (`realnet.py spread`),
@@ -253,11 +253,10 @@ fn main() {
         let id = net.alloc_line();
         let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
         let name = names::tidy_line(&name, "").unwrap_or(name);
-        let loop_kind = net.lap_kind(&stops, &path);
-        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
+        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
         if r.is_ok() {
             n_lines_ok += 1;
-            side_votes.push((id, l["kind"].as_str().unwrap(), tph[0].max(tph[1]) as f64));
+            side_votes.push((id, l["kind"].as_str().unwrap(), l["route"].as_str().unwrap_or(""), tph[0].max(tph[1]) as f64));
         }
         line_ids.push((li, id));
     };
@@ -571,19 +570,8 @@ fn main() {
         }
         lay_line(&mut net, li, nodes, path, &l["tph"]);
     }
-    // T-3233: a real terminus has the tracks to turn trains on both its platforms, so every dead-end
-    // station is given a terminal (without one it turns one train at a time, T-2986)
-    let mut terminals = 0;
-    for n in 0..net.node_count() as u32 {
-        if net.node_ok(n) && net.is_station(n) && net.built_ports(n) <= 1 {
-            let mut d = net.station_data(n).unwrap();
-            if d.upgrades & upgrades::TERMINAL == 0 {
-                d.upgrades |= upgrades::TERMINAL;
-                net.set_station(n, Some(d)).unwrap();
-                terminals += 1;
-            }
-        }
-    }
+    real_finish::loop_kinds(&mut net);
+    let terminals = real_finish::give_terminals(&mut net);
     // Outputs keep the pack's local frame for calibration/diagnostics.
     let local = |x: f64, y: f64| {
         let (lon, lat) = merc_frame.to_lonlat(x, y);
@@ -611,8 +599,10 @@ fn main() {
         w.reload();
     }
     eprintln!("stations made anchors: {merged}");
-    if let Some(kinds) = get("--other-side") {
-        real_finish::keep_sides(&mut w, &side_votes, &kinds.split(',').collect::<Vec<_>>());
+    if let Some(names) = get("--other-side") {
+        let names: Vec<_> = names.split(',').collect();
+        let sides: Vec<_> = side_votes.iter().map(|&(id, kind, route, tph)| (id, route, names.contains(&kind) != names.contains(&route), tph)).collect();
+        real_finish::keep_sides(&mut w, &sides);
     }
     w.store_initial_joins().unwrap_or_else(|issues| panic!("{city}: cannot store initial joins: {issues:?}"));
     let line_kinds: Vec<_> = line_ids.iter().map(|&(li, id)| (id, lines[li]["kind"].as_str().unwrap_or(""))).collect();
@@ -679,7 +669,7 @@ fn main() {
     let check_active = check_live.iter().filter(|&&l| check.world().svc.lines[l as usize].running).count();
     let check_mended = check.load_mended().len();
     eprintln!("reload check: {check_active}/{} active, {check_mended} mended", check_live.len());
-    eprintln!("terminals given to {terminals} dead-end stations");
+    eprintln!("terminals given to {terminals} line ends");
     eprintln!("save: {} bytes, {} nodes, {} lines set ({} ok); load + derive {:.0} ms", bytes.len(), node_key.len(), lines.len(), n_lines_ok, t0.elapsed().as_secs_f64() * 1000.0);
     eprintln!(
         "hops traced on real track {} (fit within {:.1} m, shortened up to {:.1} m / {:.1}%, {} refused), from a shape or straight {}; traced in {:.0} ms",

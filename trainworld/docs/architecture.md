@@ -1141,7 +1141,10 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
 using the first group with votes. Without a majority or a stated default the build stops.
 A kind differs only with at least two votes and at least two thirds in agreement.
 In `realauto.json`, `left` sets all kinds as a boolean or individual stored kinds as a map. The metro setting sets
-the default. `realauto` passes the default to `realsave` with `--left` for left and names exceptions with `--other-side`.
+the default. A tram, light rail or commuter line whose kind isn't stated runs on the side its own tracks show, with at
+least 40 samples and 90% of them on one side. Metros don't, since in a tunnel nobody can trace the two tracks apart.
+`realauto` passes the default to `realsave` with `--left` for left. `--other-side` names the kinds that run opposite to
+the default and the routes that run opposite to their kind. The report lists each line drawn on the other side than its kind's.
 After station merging and before initial joins, every line votes once on the track connected through shared nodes,
 weighted by its higher peak or midday frequency. A tie keeps the default. The builder stores opposite directions
 as laid track so Automatic and extensions keep them. Switching sides turns both groups.
@@ -1285,8 +1288,8 @@ each running line must still have the train type in the table. Existing games ke
   underground). Imported track is grade-separated from other imported track whatever the levels
   (`EdgeData.sep`, bit 4 of the TWT7 bundle flags): the crossings the levels miss make no
   flat crossing, hold or price, while track the player draws crosses it by the usual rule. Every
-  dead-end station has a terminal, as real termini turn trains on all their platforms. A
-  sandbox started from one loads its network and fares with the clock, cash, ledgers and stars of
+  station where a line ends has a terminal, also where another line runs on, as real termini turn
+  trains on all their platforms. A sandbox started from one loads its network and fares with the clock, cash, ledgers and stars of
   a new game. On opening, the game supplies the cars each line needs at no charge.
   Networks are built and settled in the game's Mercator frame
   and saved with their settled rates, so a start loads them without settling again

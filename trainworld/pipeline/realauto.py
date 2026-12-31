@@ -151,12 +151,17 @@ def cmd_drop(city):
     os.replace(p + ".part", p)
 
 
+def last_realsave(city):
+    """The log from the last realsave on: the finished build's, not the one before a drop."""
+    log = open(os.path.join(OUT, f"auto_{city}.log"), encoding="utf-8", errors="replace").read()
+    return log[log.rfind("== realsave"):]
+
+
 def not_running(city):
     """{line key: its name, end stations, why and any refused turnback} of the network's lines that the last
     realsave's `<city>_real_track.json` does not run. Why is the log's; realsave passes over a line `corridors`
     left out of its model without a word."""
-    log = open(os.path.join(OUT, f"auto_{city}.log"), encoding="utf-8", errors="replace").read()
-    log = log[log.rfind("== realsave"):]  # this build's, not the one before a drop
+    log = last_realsave(city)
     net = json.load(open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8"))
     with open(os.path.join(OUT, f"{city}_real_track.json"), encoding="utf-8") as f:
         ran = {l["index"] for l in json.load(f)["lines"]}
@@ -343,11 +348,13 @@ def report(city, times=None, failed=None):
         old = json.load(open(os.path.join(OUT, f"auto_{city}.json"), encoding="utf-8"))
         times, failed = old.get("seconds"), old.get("failed")
     r = {"city": city, "failed": failed, "seconds": times or {}}
+    odd = []
     p = os.path.join(OUT, f"osm_{city}.json")
     if os.path.exists(p):
         osm = json.load(open(p, encoding="utf-8"))
         r["extract"] = osm["realauto"]
         r["side"] = side(city, osm)
+        odd = r["side"].pop("odd")
     p = os.path.join(OUT, f"{city}_real.json")
     if os.path.exists(p):
         net = json.load(open(p, encoding="utf-8"))
@@ -365,6 +372,9 @@ def report(city, times=None, failed=None):
             running = {l["name"] for l in net["lines"] if line_key(net, l) not in bad}
             r["running"], r["not_running"] = len(net["lines"]) - len(bad), len(bad)
             r["routes_lost"] = sorted({l["name"] for l in first["lines"]} - running)
+            built = {l["route"] for l in net["lines"]}
+            outvoted = set(re.findall(r"^(\S+) line \d+ .* runs opposite to its side$", last_realsave(city), re.M))
+            r["odd"] = [{**o, "outvoted": o["route"] in outvoted} for o in odd if o["route"] in built]
     p = os.path.join(OUT, f"{city}_real_corridors.json")
     if os.path.exists(p):
         pcs = json.load(open(p, encoding="utf-8"))["pieces"]
@@ -398,10 +408,23 @@ def report(city, times=None, failed=None):
     return r
 
 
+def side_note(odd):
+    """The lines drawn on the other side than their kind's: those on the side drawn, then those that are not."""
+    own, otherwise = [], []
+    for o in odd:
+        drawn, away = ("left", "right") if o["left"] else ("right", "left")
+        samples = f"({o['samples'][0]} of {o['samples'][1]})" + (", outvoted on shared track" if o["outvoted"] else "")
+        if o["follows"] != o["outvoted"]:
+            own.append(f"{o['name']} {drawn} {samples}")
+        else:
+            otherwise.append(f"{o['name']} runs {away}, drawn {drawn} {samples}")
+    return f"own side: {'; '.join(own) or 'none'}" + (f". Drawn otherwise: {'; '.join(otherwise)}" if otherwise else "")
+
+
 def table(rows):
     """One row per city: stations, lines, lines running, share of station names in Latin letters,
     share of track km off the real-network graph, high-demand holds against the free run, the
-    network's price, the save's size, build seconds."""
+    network's price, the save's size, build seconds; under it, its lines drawn on the other side than their kind's."""
     print(f"{'city':5} {'pass':5} {'stations':>8} {'lines':>5} {'run':>4} {'latin':>6} {'off':>6} {'held':>6} {'US$B':>6} {'KB':>5}  seconds / failed")
     for r in rows:
         s = r.get("side") or {}
@@ -412,6 +435,8 @@ def table(rows):
         print(f"{r['city']:5} {str(r['pass']):5} {r.get('stations', '-'):>8} {r.get('lines', '-'):>5} {r.get('running', '-'):>4} "
               f"{r.get('latin_names', '-'):>6} {r.get('off_graph_km', '-'):>6} {r.get('held_high', '-'):>6} "
               f"{r.get('cost_busd', '-'):>6} {round((r.get('save_bytes') or 0) / 1e3):>5}  {sum((r['seconds'] or {}).values()):.0f} {r['failed'] or ''}{'lost ' + ', '.join(r['routes_lost']) if r.get('routes_lost') else ''}{note}")
+        if r.get("odd"):
+            print(f"      {side_note(r['odd'])}")
 
 
 def cmd_build(ids, jobs):
