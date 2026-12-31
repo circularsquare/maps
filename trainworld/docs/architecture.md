@@ -1418,7 +1418,8 @@ checks that every id each save stores moves.
   written; `openFailed`), a viewed network saved or left, or the player gone elsewhere. Until then the
   page keeps the address that opens it again (clockSaves.ts `opening`), which `reloadIntoGame` reloads
   to. Each tab touches only its own id; a pending a closed tab left is swept a day later, as
-  the next is written. Loads posted straight to the worker still replace the game in place.
+  the next is written. Two loads stay in the worker and replace the game in place: a newer copy of the
+  game from the account, and the checks' and tools' `import`.
 - **Named browser slots**: save the current game as a new copy, open another, rename,
   delete an inactive slot after confirmation. The selected slot is remembered; the original autosave
   stays at its key ("Original game"). Each slot write stores a `SlotSummary` beside the bytes: when available, a 480

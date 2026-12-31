@@ -78,7 +78,6 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   saveSlot: "flush",
   import: "flush",
   export: "flush",
-  newGame: "flush",
   copyTo: "flush",
   anchor: "flush",
   flipSide: "flush",

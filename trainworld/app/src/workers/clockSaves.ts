@@ -120,9 +120,12 @@ export function endOpening(go: () => void) {
   afterDrops(go);
 }
 
-export function manageSaveSlot(action: Extract<ToClock, { kind: "saveSlot" }>["action"], key?: string, name?: string) {
-  // T-1196: a game opened reloads the page into it, T-1197: if it fits
-  if (action === "open" && key && key !== saveSlotsState.peek().active) return void ifItFits({ key }, () => switchGame({ slot: key }));
+export function manageSaveSlot(action: Extract<ToClock, { kind: "saveSlot" }>["action"] | "open", key?: string, name?: string) {
+  // T-1196: a game opened reloads the page into it, T-1197: if it fits; the one being played is open already
+  if (action === "open") {
+    if (key && key !== saveSlotsState.peek().active) void ifItFits({ key }, () => switchGame({ slot: key }));
+    return;
+  }
   // T-1852: deleting the game being played ends it; the page then goes back to the start menu
   if (action === "delete" && key && key === saveSlotsState.peek().active && host?.running) {
     return host.leave({ go: () => endOpening(toStartMenu), instead: { kind: "saveSlot", action, key } });

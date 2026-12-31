@@ -14,7 +14,7 @@ import { SHADES } from "../game/shadeTable";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
-import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, earnedOf, decodeSave, encodeSave, savedBorders, encodeSaveParts, isOldTrackModel, newGameId, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, newGameHeader, WHOLE_PANEL, type NewGameSpec, type RealNames, type RealPart, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, earnedOf, decodeSave, encodeSave, savedBorders, encodeSaveParts, isOldTrackModel, newGameId, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, NO_CITIES, newGameHeader, WHOLE_PANEL, type NewGameSpec, type RealNames, type RealPart, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
@@ -26,7 +26,7 @@ import { forgetTrackGround, openNetwork } from "./clockGround";
 import { openInactive, putInactive } from "./clockInactive";
 import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
-import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
+import { ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
 import { afterRebuild, isPanic, kept, savedLines, MODEL_RESTORED, openFailReason, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { ranInV04 } from "./ranInV04";
 import { checkOpens, openReal, type ReadSave } from "./realJoin";
@@ -450,65 +450,31 @@ export function startClock(spec?: NewGameSpec): number {
   return START_CLOCK + (((-ahead % 86400) + 86400) % 86400);
 }
 
-export function setNewGame(spec?: NewGameSpec) {
-  const g = newGameHeader(spec);
-  cs.currency = undefined;
-  setMode(g.mode);
-  setStartZone(g.start);
-  cs.opened = g.opened;
-  cs.demandFine = undefined;
-  cs.demandBuilt = undefined;
-  cs.demandCosts = undefined;
-  cs.guide = cs.guideWanted && !saves.testPage ? { done: 0, ...(g.start ? {} : { zoom: true as const }) } : undefined;
-  cs.home = undefined;
-  cs.legacyAsked = false;
-  cs.typesAsked = true;
-  putLineage({ origin: newGameId() });
-  cs.busesOpposite = undefined;
-  cs.modded = withModded(g.modded);
-  cs.newLineHeadway = cleanNewHeadways(g.newHeadway);
-  cs.borders = {};
-  cs.fares = startFares(spec);
-  goneLineFares.clear();
-}
-
-/** A new game: empty, or from `spec.real`'s networks (T-731). */
+/** A new game: empty, or from `spec.real`'s networks (T-731). It starts in a worker that has held no game (every later
+ * one comes through `loadGame`), so only what the player's choice decides is set here. */
 export async function newGame(spec?: NewGameSpec) {
   if (spec?.real) {
     await loadGame(spec.real, "new", spec);
     return;
   }
-  panicState.lastEdit = "";
-  putInactive([]);
-  setNewGame(spec);
-  cs.loan = null;
+  const g = newGameHeader(spec);
+  setMode(g.mode);
+  setStartZone(g.start);
+  cs.opened = g.opened;
+  cs.guide = cs.guideWanted && !saves.testPage ? { done: 0, ...(g.start ? {} : { zoom: true as const }) } : undefined;
+  putLineage({ origin: newGameId() });
+  cs.modded = withModded(g.modded);
+  cs.newLineHeadway = cleanNewHeadways(g.newHeadway);
+  cs.fares = startFares(spec);
   const a = cs.api!;
   a.load(cs.emptyTrack!);
   forgetTrackGround();
   a.set_right_hand(spec?.rightHand ?? true);
-  a.set_cash(START_CASH);
-  a.set_fleets(new Uint32Array(0));
-  clearLedgers();
-  heldCharges.clear();
-  loadLineDays(undefined, 0);
-  cs.stars = new Map();
-  cs.goals = new Map();
-  cs.bought.clear();
-  cs.achievements = new Map();
-  cs.lineNotes = new Map();
-  cs.lineShapes = new Map();
-  cs.madeSymbols = new Map();
-  cs.hiddenLines = new Set();
-  cs.drawings = [];
-  cs.diagramCities = [];
-  cs.diagramInside = { stations: new Set(), stops: new Set() };
-  cs.newLineCars = NEW_LINE_CARS;
-  cs.newLineWeekendShare = null;
   restart(startClock(spec), "new");
 }
 
 /** Messages that replace or copy the whole game. */
-export async function whole(msg: Extract<ToClock, { kind: "import" | "export" | "newGame" }>) {
+export async function whole(msg: Extract<ToClock, { kind: "import" | "export" }>) {
   if (msg.kind === "export") {
     const day = Math.floor(gameNow() / 86400), share = msg.share ? { share: true as const } : {};
     try {
@@ -528,16 +494,10 @@ export async function whole(msg: Extract<ToClock, { kind: "import" | "export" | 
     }
   } else {
     try {
-      const name = msg.name?.trim();
-      // i18n-ignore: a stored name or a developer diagnostic
-      if (msg.kind === "import") await intoNewSlot(name || "Loaded game", () => loadGame(new Uint8Array(msg.bytes), "file"), true);
-      else {
-        const spec = msg.game;
-        await intoNewSlot(name || newGameName(await listSlots().catch(() => []), spec ?? { mode: "normal" }), () => newGame(spec), !!spec?.real);
-      }
+      // i18n-ignore: a stored name
+      await intoNewSlot(msg.name?.trim() || "Loaded game", () => loadGame(new Uint8Array(msg.bytes), "file"));
     } catch (err) {
       if (isPanic(err)) {
-        if (msg.kind !== "import") throw err;
         // T-2820: rebuilt on the game the player had (or stopped, out of memory), then the reason this file did not open
         await recover(err, msg.kind, MODEL_RESTORED, true);
         send({ kind: "loaded", from: "file", clock: gameNow(), ...openFailReason(err, panicWhy(err), SAVE_PANIC), game });

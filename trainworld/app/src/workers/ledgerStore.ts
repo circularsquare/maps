@@ -138,14 +138,6 @@ export function loadLedgers(saved: Pick<SaveHeader, "ledger" | "hours" | "region
   markWhole();
 }
 
-/** Clear all ledgers for a new game. */
-export function clearLedgers() {
-  netDays = [];
-  netHours = [];
-  regions = new Map();
-  markWhole();
-}
-
 /** Replace all ledgers (e.g. after `unsettleAfter` trims future entries on load). */
 export function replaceLedgers(days: DayLedger[], hours: HourLedger[], nextRegions: Map<string, { days: DayLedger[]; hours: HourLedger[] }>) {
   netDays = days;

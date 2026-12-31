@@ -26,7 +26,7 @@ import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
-import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips } from "./saveFile";
+import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, StorageReadError, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips } from "./saveFile";
 import type { EditOp, PreviewBox, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
@@ -47,7 +47,7 @@ import { forget, game, mainState, planeToLocal, planStands, previewMarkRows, red
 import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, moneyState, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
-import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
+import { afterLoadPanic, EDIT_UNDONE, failOpen, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
@@ -65,7 +65,9 @@ function queueError(err: unknown, what: string) {
 }
 
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
-bindSlots({ api: () => cs.api, drawings: () => cs.drawings, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(() => cs.api ? f() : undefined).catch((err) => queueError(err, "slot"))), isPanic, panicLater, openFailed: failInPlace });
+bindSlots({ api: () => cs.api, drawings: () => cs.drawings, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(() => cs.api ? f() : undefined).catch((err) => queueError(err, "slot"))), isPanic, panicLater, openFailed: (err, name) => {
+  if (failOpen(err, "slot", name, { slot: saves.activeSlot }) === null) console.error("account copy did not load:", err);
+} });
 
 addEventListener("error", (e) => {
   if (!isPanic(e.error)) return;
@@ -349,13 +351,11 @@ async function dispatch(msg: ToClock) {
         const name = pendingName(picked), view = picked.kind === "import" && picked.view;
         try {
           const g = await pendingGame(picked), load = () => loadGame(g.bytes, "file");
-          await (view ? intoView(name, load) : intoNewSlot(name, load, true, g.version));
+          await (view ? intoView(name, load) : intoNewSlot(name, load, g.version));
         } catch (err) {
-          // T-3773: to the start menu, the game the player came from left as it is in storage
-          const panicked = isPanic(err) ? afterLoadPanic(err) : null;
-          letGoSlot();
+          // T-3773: the game the player came from is left as it is in storage
           const from = view ? "view" : picked.kind === "restore" ? "restore" : "file";
-          send({ kind: "openFailed", from, slot: picked.kind === "restore" ? backupSlot(picked.key) : undefined, name, ...openFailReason(err, panicked, (err as Error).message) });
+          failOpen(err, from, name, { slot: picked.kind === "restore" ? backupSlot(picked.key) : undefined, otherwise: (err as Error).message });
         }
         return;
       }
@@ -378,10 +378,8 @@ async function dispatch(msg: ToClock) {
           // T-3395: a damaged slot is marked so (never uploaded) and its last good copy found
           const damaged = isDamagedError(err);
           if (damaged && saves.activeLease) { await markDamaged(key, stored.at).catch(() => {}); await rescueGood(key).catch(() => {}); }
-          // T-3773: no game of its own takes over (an empty one read as the save lost): the page goes to the start
-          // menu, holding no slot meanwhile
-          letGoSlot();
-          send({ kind: "openFailed", from: "slot", slot: key, name: slotName(key, stored), ...openFailReason(err, panicked, damaged ? SAVE_DAMAGED : loadFailKey(String(err))) });
+          // T-3773: no game of its own takes over (an empty one read as the save lost)
+          failOpen(err, "slot", slotName(key, stored), { slot: key, otherwise: damaged ? SAVE_DAMAGED : loadFailKey(String(err)), panicked });
           if (panicked === null && !isNewerError(err)) console.error("last game did not load:", err);
           return;
         }
@@ -396,30 +394,19 @@ async function dispatch(msg: ToClock) {
           void autosave();
           return;
         } catch (err) {
-          if (msg.newSlot) {
-            // T-3788: a start from the menu that fails leaves no empty slot behind: back to the start menu, as an open that failed
-            const panicked = isPanic(err) ? afterLoadPanic(err) : null;
-            letGoSlot();
-            send({ kind: "openFailed", from: "new", name: msg.newSlot, ...openFailReason(err, panicked, loadFailKey(String(err))) });
-            if (panicked === null) console.error("real network did not load:", err);
-            return;
-          }
-          if (isPanic(err)) {
-            const why = afterLoadPanic(err);
-            if (!cs.api) throw err; // out of memory: no empty game goes on in its place
-            send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why, game });
-          } else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
+          // (a real network comes only from the menu, with a new slot's name; T-3788: no empty slot is left behind)
+          if (failOpen(err, "new", msg.newSlot!) === null) console.error("real network did not load:", err);
+          return;
         }
       }
-      const empty = msg.game && { ...msg.game, real: undefined };
-      await newGame(empty);
+      await newGame(msg.game);
     })().then(() => send({ kind: "openEnded" }), (err) => {
-      // T-2703: a start that failed writes no slot
       const slot = saves.activeSlot;
-      letGoSlot();
       // T-6420: the saved game being opened is the only record whose failed read gets here: to the start menu, as any
       // game that does not open, where its copies are
-      if (err instanceof StorageReadError) return send({ kind: "openFailed", from: "slot", slot, name: slotName(slot), ...openFailReason(err, null, err.message) });
+      if (err instanceof StorageReadError) return void failOpen(err, "slot", slotName(slot), { slot });
+      // T-2703: a start that failed writes no slot
+      letGoSlot();
       // T-2820: after a panic nothing more is asked of the model, and the error is the first one
       const panic = isPanic(err);
       const error = panic ? panicWhy(err) : String(err);
@@ -458,7 +445,7 @@ async function dispatch(msg: ToClock) {
   }
   if (msg.kind === "stay") return await stay();
   if (panicState.modelDown) {
-    if (msg.kind === "import" || msg.kind === "newGame") return send({ kind: "loaded", from: "file", clock: gameNow(), error: MODEL_DOWN, game });
+    if (msg.kind === "import") return send({ kind: "loaded", from: "file", clock: gameNow(), error: MODEL_DOWN, game });
     if (msg.kind === "saveSlot") {
       if (msg.action === "save") send({ kind: "savedByHand", error: MODEL_DOWN });
       if (msg.action === "delete" && msg.key === saves.activeSlot) send({ kind: "left", error: MODEL_DOWN });
@@ -485,7 +472,7 @@ async function dispatch(msg: ToClock) {
   try {
     if (msg.kind === "edit") panicState.lastEdit = msg.op.op;
     if (msg.kind === "saveSlot") return await manageSlot(msg);
-    if (msg.kind === "import" || msg.kind === "export" || msg.kind === "newGame") return await whole(msg);
+    if (msg.kind === "import" || msg.kind === "export") return await whole(msg);
     await handle(msg);
     // T-1407: an edit's follow-up after the previews asked so far
     // (one still stepping goes on in its own tasks)
@@ -499,7 +486,7 @@ async function dispatch(msg: ToClock) {
       startNow(followUp);
     }
     if (changes) todayState.todayGen++;
-    if (msg.kind === "edit" || (msg.kind === "saveSlot" && msg.action !== "save") || msg.kind === "import" || msg.kind === "newGame" || msg.kind === "flipSide") cs.trackVersion++;
+    if (msg.kind === "edit" || msg.kind === "import" || msg.kind === "flipSide") cs.trackVersion++;
   }
 };
 

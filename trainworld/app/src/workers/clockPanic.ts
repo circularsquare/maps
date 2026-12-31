@@ -17,7 +17,7 @@ import { restart } from "./clockMain";
 import { renumberLineRecords } from "./clockEdits";
 import { bindCashSync, cs, gameNow, mode, send, setMode, wasmMB } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
-import type { EditOp } from "./protocol";
+import type { EditOp, FromClock } from "./protocol";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 
 // ---------------------------------------------------------------- Rust panics (T-1007)
@@ -391,11 +391,12 @@ export function panicLater(err: unknown, what: string) {
   cs.messages = cs.messages.then(repairPending)
     .catch((error) => send({ kind: "error", message: String(error) }));
 }
-/** T-3788: a load into the running game failed (the slot is untouched): the same ending as an open that failed */
-export function failInPlace(err: unknown, name: string) {
-  const panicked = isPanic(err) ? afterLoadPanic(err) : null;
-  const slot = saves.activeSlot;
+/** A game that did not open: no slot is held and the page goes to the start menu with the reason (T-3773, T-3788).
+ * `slot` is read by the caller, since letting go clears the active one; `panicked` is passed by a caller that has already
+ * dealt with its panic. Returns the panic's message, null for an ordinary error (which the caller may log). */
+export function failOpen(err: unknown, from: Extract<FromClock, { kind: "openFailed" }>["from"], name: string,
+  { slot, otherwise = loadFailKey(String(err)), panicked = isPanic(err) ? afterLoadPanic(err) : null }: { slot?: string; otherwise?: string; panicked?: string | null } = {}): string | null {
   letGoSlot();
-  send({ kind: "openFailed", from: "slot", slot, name, ...openFailReason(err, panicked, loadFailKey(String(err))) });
-  if (panicked === null) console.error("account copy did not load:", err);
+  send({ kind: "openFailed", from, slot, name, ...openFailReason(err, panicked, otherwise) });
+  return panicked;
 }

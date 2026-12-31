@@ -71,6 +71,8 @@ const post = async (m: ToClock) => {
 await post({ kind: "init", fresh: true, patch: "check", pack: "http://localhost/packs/", terrain: "http://localhost/terrain/", data: "http://localhost/data/", files: { postMessage() {} } } as unknown as ToClock);
 for (let i = 0; i < 200 && !sent.some((m) => m.kind === "openEnded"); i++) await new Promise((r) => realTimeout(r, 20));
 assert(cs.api && !atStart, "the worker opens a game");
+/** the empty game as a file, to open another later (before the timers are replaced) */
+const emptyGame = await (await import("./clockSaveOpen")).saveBytes();
 
 const timers = new Map<number, { at: number; run: () => void }>();
 let clock = 0, ids = 0;
@@ -620,7 +622,8 @@ await order("8. another game opens while the ground's state is owed", async () =
   await unpriced(-60, 53);
   await edit(trains(2));
   await land(-60, 53);
-  await post({ kind: "newGame", name: "second" } as ToClock);
+  await post({ kind: "import", bytes: new Uint8Array(emptyGame).buffer, name: "second" });
+  for (let i = 0; i < 200 && !sent.some((m) => m.kind === "loaded"); i++) await new Promise((r) => realTimeout(r, 20));
   await idle();
   const opened = seen();
   assert(opened.msgs.some((m) => m.kind === "loaded"), `the game opens: ${opened.msgs.map((m) => m.kind)}`);

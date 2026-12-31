@@ -557,11 +557,9 @@ export type ToClock =
   | { kind: "copyTo"; seq: number; origin: string; from: string; edges: EdgeId[]; stations: NodeId[] }
   /** the game as a file: answered with "exported" */
   | { kind: "export"; /** T-3115: for a Community share, not a download */ share?: true }
-  /** load a save file (T-029); answered with "loaded". It and "newGame" start a slot named `name`
-   * (T-743): no slot is ever written over with another game */
+  /** load a save file (T-029) into the running worker, sent by checks and tools only (a player's file reloads the
+   * page); answered with "loaded". It starts a slot named `name` (T-743): no slot is ever written over with another game */
   | { kind: "import"; bytes: ArrayBuffer; name?: string }
-  /** start again: empty city (or `game.real`'s network), `START_CASH`, day 1 07:00; answered with "loaded" */
-  | { kind: "newGame"; name?: string; game?: NewGameSpec }
   /** T-728: make this normal game a sandbox, for good */
   | { kind: "sandbox" }
   /** T-3707: this page is not the published game, or runs a mod (game/modded.ts): the game in hand and every game
@@ -591,7 +589,7 @@ export type ToClock =
   | { kind: "clearCrossoverOffer" }
   /** T-3420: the line ids the player hid on the map; outside the undo history */
   | { kind: "hideLines"; lines: string[] }
-  | { kind: "saveSlot"; action: "refresh" | "earned" | "save" | "create" | "open" | "rename" | "delete"; key?: string; name?: string }
+  | { kind: "saveSlot"; action: "refresh" | "earned" | "save" | "create" | "rename" | "delete"; key?: string; name?: string }
   /** inspector queries (T-031), answered with "answer": a junction's moves
    * (`TrackApi.junction_info`), where a line waits at a demand level (`line_delays`), a blueprint
    * stretch's PIs with their curves (`edge_pis`, T-064), a flyover's price (`[US$M]`, T-080), or

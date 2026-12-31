@@ -70,7 +70,7 @@ function clickOf(q: Question | null, op: EditOp): boolean {
   return q?.what === "platformReach" && op.op === "platformStop" && op.line === q.line && op.station === q.station && op.side === q.side && op.place === q.place;
 }
 
-const GOES_FIRST = new Set<ToClock["kind"]>(["edit", "leave", "saveSlot", "import", "newGame", "flush", "export", "flipSide"]);
+const GOES_FIRST = new Set<ToClock["kind"]>(["edit", "leave", "saveSlot", "import", "flush", "export", "flipSide"]);
 
 /** Before `msg` is posted: calls off what it would wait behind. */
 export function callOffFor(msg: ToClock) {

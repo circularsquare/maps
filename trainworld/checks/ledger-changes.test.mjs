@@ -11,7 +11,6 @@ const {
   HISTORY_COLS,
   LEDGER_HOURS,
   applyLedgerChanges,
-  clearLedgers,
   dayEntry,
   entryIn,
   foldLedger,
@@ -32,7 +31,7 @@ const {
   applyPatch,
 } = await loadApp(`
   export {
-    LEDGER_HOURS, applyLedgerChanges, clearLedgers, dayEntry, entryIn, hourEntry,
+    LEDGER_HOURS, applyLedgerChanges, dayEntry, entryIn, hourEntry,
     ledgerDays, ledgerHours, ledgerRegions, loadLedgers, regionEntries, replaceLedgers,
     snapshotLedgers, takeLedgerChanges, withLedgers,
   } from '@app/src/workers/ledgerStore.ts';
@@ -51,7 +50,6 @@ function assertSame(page, label) {
 }
 
 // 1. Fresh game + first post drains marks whole
-clearLedgers();
 let ch = takeLedgerChanges(true);
 assert.ok(ch && 'whole' in ch, 'first post is whole');
 let page = structuredClone(ch.whole);
