@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8546 [P3] {L:track-rework} The route search prices a route as it is stored (2026-12-31): closed without code: closed without code: none of 1,787 lines on 42 held saves has the turn, and T-8498 no longer prices it; the rules (R27, R121) allow the short turn, so the search is the wrong side, not the timetable (notes/T-8546-plan.md has the one-line change if it is ever met)
+- T-8399 [P3] {L:passing-tracks} Planning no longer moves a running train to another platform (2026-12-31): A cut or a join by itself changes no track; every cut carries its own track end ids from one planner. Old saves' passing tracks join on load as before. Close check (Neon): done.
 - T-8545 [P3] {L:track-rework} Free platforms count lines at two-track stations (2026-12-31): closed without code: closed without code: at two-track stations new ends get both platforms or share the one turning place anyway, and counting would cost up to 60 s a round trip for no more trains; 25 places in 36 held saves, the 16 checked all two-track (notes/T-8545-plan.md)
 - T-8541 [P3] {L:cleanup} Fares, schedule and crowding use the shared window (2026-12-31): Modal owns each centred window's frame and keys; typed boxes share useTyped and hand focus back to their window. Close check (Neon): done.
 - T-8539 [P3] {L:cleanup} The world transit bar counts only active cities (2026-12-31): One name box for list rows (ListNameEdit); the top bar's transit share leaves inactive cities out, as its other figures do. Close check (Neon): done.

@@ -357,7 +357,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
   - Plan: notes/T-8473-plan-L3.md
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
-  - Context: The sim part is on master: the pick before laying only counts near the routing floor, and a spare crossover stays while its platforms work. Left in tree t8503: pipeline/realauto.py, its test and the architecture sentence, after the Europe run.
+  - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
 - T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
@@ -386,9 +386,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
-- T-8546 [P3] {L:track-rework} The route search prices a route as it is stored
-  - Context: Cause found (notes/T-8546.md): where trains run past a platform, turn and come back on the same track, the search has them run to the end of the track, the stored route turns them 240 m on. Master has it too. Plan first: which side the track rules back, and which players' lines change.
-  - Goal: The search and the stored route agree on a line's round trip
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -421,7 +418,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8542 [P3] {L:cleanup} One way to start a game in the worker (taking, 2026-12-31, agent t8542)
+- T-8542 [P3] {L:cleanup} One way to start a game in the worker
   - Context: Plan notes/T-8542-plan.md (from notes/code-health-2026-12-31-workers.md). A new game always starts in a fresh page, yet the worker keeps a message and about 30 resets for starting one in place, and five copies of a failed opening. A second open in place stays: a newer account copy and the checks use it. After T-8473 landing 2.
   - Goal: Starting a game and failing to open one are each written once
 - T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
