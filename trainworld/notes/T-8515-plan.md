@@ -54,3 +54,6 @@ sha   trains/h 358 > 355 -1%   trains 637 > 607   lines 30 > 30   STOP
 - `trainworld/pipeline/realauto.py`
 - `trainworld/pipeline/realnet.py#cmd_ship`
 - `trainworld/docs/architecture.md`
+
+## Added by the orchestrator (12-31 07:00, from notes/T-8547.md)
+Round trips alone miss a loop on one hop (Rome's tram 19 rose only 4%). The comparison also takes each hop's length: a hop over 1.5 times the shipped one, over 1.5 times the straight way and over 300 m longer stops the city when it runs on track that isn't mapped (`off_graph`), and is only named in the report on mapped track (London's Elizabeth line at Heathrow, Southeastern Wateringbury - Aylesford). `--rates` prints the hop lengths for it. About 20 minutes more.

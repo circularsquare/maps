@@ -349,7 +349,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-31, agent t8473c)
   - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Left: landing 3 (cutting lines at region edges) and 4 (picking several regions in a sandbox).
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
   - Plan: notes/T-8473-plan-L3.md
@@ -365,7 +365,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8533 [P1] {L:real-networks} {waits:T-8405 on master} A real line runs on the side its tracks show
   - Context: notes/T-8533-plan.md, 12-31: after T-8405 each kind has one side, but Roma Viterbo, Stockholm 21 and six more run on the other. Trams, light rail and trains follow their own tracks where these show it clearly, metros never. Chicago and Madrid get a stated side by kind. After T-8518, before the 63 are rebuilt.
   - Goal: Every line in the 63 runs on its real side, and a new city's odd lines show in its report
-- T-8547 [P2] {L:real-networks} {waits:the diagnosis (notes/T-8547.md)} Rome's tram 19 no longer goes round a block
+- T-8547 [P2] {L:real-networks} Rome's tram 19 no longer goes round a block (taking, 2026-12-31, agent t8547)
   - Context: Found in T-8405's trial (notes/T-8405-trial.md): a rebuilt Rome has a 1,243 m hop for stops 587 m apart, the shipped one 632 m. Already so on master, commit unknown; the corridor model has the loop too, so the build's detour check misses it. Diagnosis running, before the 63 are rebuilt.
   - Goal: No rebuilt real network has a hop that loops where the shipped one doesn't
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
@@ -374,7 +374,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those (taking, 2026-12-31, agent t8494b)
   - Context: Landing 1 is on master: Shift+click takes single tracks in and out of the pick, and what changes whole pieces is greyed meanwhile. Landings 2 and 3 are left, in trees of their own.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
-- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (taking, 2026-12-31, agent t8498)
+- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
   - Context: Anita 12-30, tram Line 2 in Macau on 8800: she clicked a station on track beyond the last stop, Fulin Rd. It went in before Fulin Rd as stop 9, and the line broke: 'No route near South Taipa Old Village'. Picture: artifacts/trainworld/review/t8498-stop-before-terminus.png.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
