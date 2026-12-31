@@ -292,12 +292,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8347 [P3] {L:real-networks} {after:T-8486} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
+- T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
 - T-8395 [P3] {L:real-networks} Split realauto.py before its next change
   - Context: pipeline/realauto.py is at 1,997 lines and the gate stops at 2,000, so no real-network fix fits. Fukuoka's wrong line grouping (route master 12103631 names the Kagoshima line Nagasaki) needs one, and so does a list per city in realauto.json of lines to leave out (T-8073's hand drops). Seam: names, lines and routes, writing the save. Start after T-8215's landing B is on master.
-  - Goal: The file is split along that seam with every city's save the same to the byte, Fukuoka's lines are named right at its next build, and a line dropped by hand stays out.
+  - Goal: Fukuoka's lines are named right at its next build, a line dropped by hand stays out, and every other city's save is the same to the byte.
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
@@ -345,7 +345,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8399 [P3] {L:passing-tracks} Planning no longer moves a running train to another platform
   - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
   - Goal: Joining a cut piece again never changes a line's platform
-- T-8406 [P3] {L:passing-tracks} A line ending at a station isn't running through it (taking, 2026-12-30, agent t8406)
+- T-8406 [P3] {L:passing-tracks} A line ending at a station isn't running through it
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
@@ -366,12 +366,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-30, agent t8473)
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
+- T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks (taking, 2026-12-30, agent t8474)
   - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
   - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
-- T-8486 [P1] {L:real-networks} Real networks turn back on both platforms again
-  - Context: World data 12-30: cities built with today's code run about 28% fewer trains (Mexico City 232 to 169, Tokyo 2,346 to 1,693). Since T-7911 a Terminal's trains use only the platforms listed for the line, and the network builder never lists the second one (track lead: 0 of 28 ends in Mexico City, 28 of 28 as shipped). notes/diag-trains-line-ends-2026-12-30.md.
-  - Goal: A rebuilt city runs about as many trains as the shipped one, both platforms used at every end; the rebuild of 62 cities can go
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -387,7 +384,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8490 [P2] {L:track-rework} {after:T-8473} A track's side is read from its directions alone
   - Context: Track lead and Opus review of T-8473, 12-30: a double the player reversed still counts as running on the game's side, so a flyover off it fails; app and sim give different sides where a track has none. Text: notes/T-8473-plan-L1.md, the separate landing. Before landing 4 of T-8473 ships.
   - Goal: Flyovers and platforms follow the way a double really runs, in one-side games too, and app and sim agree
-- T-8492 [P2] {L:track-rework} {after:T-8486} A mended line takes the free platform at its ends
+- T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -422,7 +419,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds (taking, 2026-12-30, agent t8460)
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
