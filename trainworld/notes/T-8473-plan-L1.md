@@ -4,13 +4,24 @@
 The feeders aren't the cause. The quad there is a double with a track added on each side, which runs [1, 2, 1, 2] in a right-hand game (run on master). `laid_side` looks at the outermost two only and calls that
 left-hand; `side_near` takes the piece's own side before any neighbour's, so Automatic gives [1, 1, 2, 2]. A player gets this from a double, Add a track on each side and Automatic, with nothing reversed:
 master turns it to the game's side, this code leaves it (or turns it to [1, 1, 2, 2] with quads by direction). `station_sides` reads the same wrong side there. 11 of 36 held saves have such a piece, 22 in all.
-- **The rule, in `laid_side` (`tracks.rs` 282):** the side is read from partners in neighbouring slots that run opposite ways: left one `WAY_BA` and right one `WAY_AB` is right-hand, the other way round left-hand. All
-  such pairs agree: that side. They disagree: None. There is no such pair: the outermost two, as now. Any track `set`, or all ways implicit: as now. The double in the middle keeps its partners when tracks are added
-  round it (`pairs`), so it still says right; a quad drawn A B A B pairs 0-1 and 2-3 and keeps its own side, also in a network of the other side. Nothing else changes: `side_of`, `side_near` and `without` read this.
-- **Test**, in one of the t8473 tests, both sides: a double, Add a track on each side, nothing reversed: `side_near` is the game's; Automatic gives the game's side with quads by direction on and off. And the outer two
-  deleted again: the game's side, no mark. The first two fail on the code as it is.
-- **Check on your WASM:** `node artifacts/trainworld/scratch/track-lead/sides/autoq.mjs 0 1` with `WASM=<your track WASM folder>`: every line ends in 2121, as in `autoq-master.txt` beside it (22 lines). One that
-  doesn't: stop and send it to me. Then `widen.mjs` there: the AUTOMATIC column as on master.
+- **How a piece's own side is read, in `laid_side` (`tracks.rs` 282), second version, 19:17: from its innermost pairs.** Take `self.pairs(&self.ways(game))`, the pairs of two different slots, and leave out each
+  pair with another pair inside it. Left track `WAY_BA` and right track `WAY_AB` is right-hand, the other way round left-hand. All agree: that side. They disagree, or there is no pair: None. Any track `set`, or
+  all ways implicit: as now. The outermost two are no longer read. (The first version said partners in *neighbouring* slots: wrong for a triple, whose pair has the two-way track inside.)
+  Why it holds: tracks added round a pair go outside it, and `pairs` keeps stored partners. A quad drawn A B A B pairs 0-1 and 2-3 and keeps its own side, also in a network of the other side.
+- **Add a track marks what it turns.** Where `added_track_way` chose the way (`segment_ops` and `platform_track_plan` in `wasm/crossings.rs`): if the widened piece then reads another side than the `near` it was
+  given, all its tracks get `set`. It is the rule of point 1: an unmarked pair the wrong way round is a network's own, and one an edit of the player's made carries the mark. `without` does the same for
+  removals: one helper for both. Not for a station's loop or passing tracks, whose side is given.
+- **Do single, double and wide pieces differ? One rule for all; only a single needs the mark.** From a double or wider the first bullet is enough: the piece still has the pair it started with. A single has none, so the
+  first pair can really be the wrong way round: a two-way single with two tracks added on its left runs [1, 2, 3], a one-way one [1, 1, 2] or [1, 2, 2] (run on master, `single.mjs`). In a copy of these functions
+  (`pairs2.py`, 1,143 sequences of up to six added tracks, networks of either side) nothing unmarked reads wrong. No held save has one of these three. The player sees such a triple's arrows as set by
+  the player: name it in the report.
+- **T-8490 doesn't settle it and doesn't come first.** [1, 2, 1, 2] drawn in a left-hand network and [1, 2, 1, 2] from a widened right-hand double have the same directions; only the pairs tell them apart.
+  T-8490 drops the mark from one reader, `side_of`, and will read the side by the same innermost pairs.
+- **Test**, both sides, in a function called from a t8473 test. Add a track, nothing reversed: a double, left then right; a triple, left then right; a two-way single, left twice; a single one way a to b, right twice.
+  Each time `side_near` is the game's and Automatic on the whole piece gives the game's side, with quads by direction on and off. The double's two added tracks deleted again: the game's side, no mark. A network of
+  the other side, a double widened the same way: `side_near` stays that side, no mark.
+- **Check on your WASM**, `WASM=<your track WASM folder>`, in `artifacts/trainworld/scratch/track-lead/sides/`: `node autoq.mjs 0 1`, sorted, is `autoq-master.txt` (22 lines, each ends in 2121). `widen.mjs` and
+  `single.mjs`: the Automatic column as in `widen-master.txt` and `single-master.txt`; only the marks column may differ. Anything else: stop and send it to me.
 - **Left as it is:** four tracks drawn on from such a widened double pair 0-1 and 2-3, so they read as the other side, and Automatic leaves them running as the track they continue.
 - **The other three tests** (`t6080_carried`, `t6080_t6108_wider`, `t6188`): the marks turned round are right. Every one copies a direction the player set; the picks off an unmarked quad stay unmarked.
 
