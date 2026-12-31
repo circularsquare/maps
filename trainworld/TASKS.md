@@ -172,6 +172,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8495 [P2] {L:other-modes} Only offer stops the line's trains can reach
   - Context: Anita 12-30: while assigning a tram line's stops she could click cable car stops. Once a line has a stop, hide incompatible ones: with a high speed stop, assume high speed; no tram, cable car or ferry stops, but normal train stops stay, as high speed trains can go there.
   - Goal: Once a line has a stop, only stops its kind of train can go to show and can be clicked
+- T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
+  - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
+  - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -297,7 +300,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
-- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track (taking, 2026-12-30, agent t8410)
+- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
   - Context: Jakarta's CB (Taman Mini - Cawang) and Hamburg's A3 (Henstedt-Ulzburg - Alveslohe) are drawn straight for 3.5 and 4.4 km where the track bends. Trimming at realshared.py:627 drops the bends (T-8215.md). Jakarta A and Sydney BMT are mended by T-8215.
   - Goal: No line in Jakarta, Hamburg or Sydney runs straight over 3 km where its mapped track bends, and all three are ready to ship.
 
@@ -682,6 +685,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md
 
 ### Track and trains
-- T-8471 [P4] {L:timetables} A loop's schedule names directions the same way everywhere
+- T-8471 [P4] {L:timetables} A loop's schedule names directions the same way everywhere (taking, 2026-12-30, agent t8471)
   - Context: From T-8464's plan: on a loop, the Exact tabs name a direction by one stop, while the departures columns and stop time boxes at other stations name it by the next stop. Use the tabs' names at every station, end loops too: on D E F G C B A B C D the first box says "via E" and its tab "via D".
   - Goal: On a loop, a direction has one name in the whole schedule window

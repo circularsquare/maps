@@ -6,5 +6,21 @@
     "since": "2026-12-30",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-49",
+    "title": "on a line begun at a plain train",
+    "text": "Ask Anita: on a line begun at a plain train station, should tram stops hide too? Today adding one turns it into a tram line that also uses train stations. The plan hides them, as her words suggest, so such a line must start at a tram stop, and an existing train line can't become one without taking its stops off. I'd go with hiding. (from r-3410b35f T-8495, report)",
+    "since": "2026-12-30",
+    "by": "Plan compatible stops and Exact's second",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-50",
+    "title": "Cable cars: a minute on, and a minute off too",
+    "text": "Getting on a cable car costs riders nothing extra today, while a train costs 2 minutes on and 2 minutes off. You suggested 1 minute for boarding. Should getting off cost 1 minute too, so a cable car is half a train both ways? I'd say yes: the platform is just as high up when you leave.",
+    "since": "2026-12-30",
+    "by": "orch14",
+    "role": "main"
   }
 ]
