@@ -154,8 +154,8 @@ export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySel
     for (let z = 0; z < nz; z++) {
       const r = r0 + w * z, l = r + 4 + 2 * dir, c = r + 8 + 2 * dir, hz = r + SEL_Z + 2 * dir;
       const e = cz.get(z);
-      const a = long(l, hz) + (commute ? v[c] : 0) + (e?.[0] ?? 0);
-      if (a > 0) zones.push({ ...marketToWorld(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: long(l + 1, hz + 1) + (commute ? v[c + 1] : 0) + (e?.[1] ?? 0), ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
+      const lo = long(l, hz), lr = long(l + 1, hz + 1), a = lo + (commute ? v[c] : 0) + (e?.[0] ?? 0);
+      if (a > 0) zones.push({ ...marketToWorld(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: lr + (commute ? v[c + 1] : 0) + (e?.[1] ?? 0), air: split(v[r + 3], lo - lr)[0], ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
     }
     return { all, rail, air, car, ...(walk > 0 ? { walk } : {}), places: places.sort((a, b) => b.all - a.all), zones: zones.sort((a, b) => b.all - a.all) };
   };
@@ -198,7 +198,7 @@ export function stationFlows(answers: (Float64Array | null)[], ctx: SumsCtx): Pi
     const zones: ZoneTrips[] = [];
     for (let z = 0; z < nz; z++) {
       const r = r0 + w * z, c = v![r + 4 + dir];
-      if (c > 0) zones.push({ ...marketToWorld(v![r + 1], v![r + 2]), place: v![r + 3], gid: v![r], all: c, rail: c });
+      if (c > 0) zones.push({ ...marketToWorld(v![r + 1], v![r + 2]), place: v![r + 3], gid: v![r], all: c, rail: c, air: 0 });
     }
     return { all: rail, rail, air: 0, car: 0, places: places.sort((a, b) => b.all - a.all), zones: zones.sort((a, b) => b.all - a.all) };
   };

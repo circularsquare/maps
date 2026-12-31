@@ -32,7 +32,7 @@ under 10 trips a day (`MIN_PAIR_TRIPS`, `map/intercityView.ts`) has no bubble or
   hover, losses red) and **Goals reached** (each goal reached, a small star before the star's, hover when it was reached;
   "None" before the first).
 - **Trips within** the city, with the goal ticks over its mode bar (a grey Not traveling part where some trips have no
-  way), and **To other places** (transit, car, and planes in the muted grey) ([ui-demand-views.md](ui-demand-views.md)).
+  way), and **To other places** (transit, car, and planes in orange) ([ui-demand-views.md](ui-demand-views.md)).
 - **By trip length** (`TripGraph.tsx`), for a zone with its own split: both rows' trips together by straight-line
   length, on a log axis from 0.125 km to the farthest trips (at least 100 km). Each mode is stacked as trips a day per
   decade of length, so a colour's area is its trips: transit at the bottom, then walking, driving, Not traveling, planes.

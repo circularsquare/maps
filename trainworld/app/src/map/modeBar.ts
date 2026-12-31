@@ -1,6 +1,5 @@
-// A thin mode bar for the demand hover tags (T-494): train blue, walking green (yellow under Train
-// share bubbles, T-833), driving red from the bubbles' own colours (`modeColours`), and Not traveling grey
-// (T-2215), widths by share, no numbers. A tag line is HTML (map/demandHover.ts), so this returns
+// A thin mode bar for the demand hover tags (T-494), in `modeColours`: train, walking, driving, planes and
+// Not traveling (T-2215), widths by share, no numbers. A tag line is HTML (map/demandHover.ts), so this returns
 // one; "" when nobody travels, which the tag leaves out.
 
 import type { DemandView } from "../game/demand";
@@ -9,12 +8,12 @@ import { transitParts, type TransitShares } from "../game/transitModes";
 import { t, tNumber } from "../i18n";
 
 /** `width`: the bar's share of the tag's width (T-2271: a bubble's bar by its count, `logShare`); `shares`: the
- * transit part by kind of line (T-3695). */
-export function modeBar(train: number, walk: number, drive: number, none = 0, width = 1, shares: TransitShares | null = null): string {
+ * transit part by kind of line (T-3695). `plane`: trips between places only. */
+export function modeBar(train: number, walk: number, drive: number, none = 0, width = 1, shares: TransitShares | null = null, plane = 0): string {
   const part = (v: number, colour: string) => (v > 0 ? `<i style="flex-grow:${v};background:${colour}"></i>` : "");
   const c = modeColours();
   const transit = shares ? transitParts(train, shares).map((p) => part(p.n, p.colour)).join("") : part(train, c.train);
-  const inner = transit + part(walk, c.walk) + part(drive, c.drive) + part(none, c.none);
+  const inner = transit + part(walk, c.walk) + part(drive, c.drive) + part(plane, c.other) + part(none, c.none);
   return inner ? `<div class="mode-bar"${width < 1 ? ` style="width:${(100 * width).toFixed(1)}%"` : ""}>${inner}</div>` : "";
 }
 

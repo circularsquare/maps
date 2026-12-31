@@ -76,7 +76,7 @@ function mergePlaces(a: PlaceFlows, b: PlaceFlows): PlaceFlows {
   const zones = new Map<number, PlaceFlows["zones"][number]>();
   for (const z of [...a.zones, ...b.zones]) {
     const q = zones.get(z.gid);
-    zones.set(z.gid, !q ? { ...z } : { ...q, all: q.all + z.all, rail: q.rail + z.rail, walk: opt(q.walk, z.walk) });
+    zones.set(z.gid, !q ? { ...z } : { ...q, all: q.all + z.all, rail: q.rail + z.rail, air: q.air + z.air, walk: opt(q.walk, z.walk) });
   }
   return { all: a.all + b.all, rail: a.rail + b.rail, air: a.air + b.air, car: a.car + b.car, walk: opt(a.walk, b.walk),
     places: [...places.values()].sort((p, q) => q.all - p.all), zones: [...zones.values()].sort((p, q) => q.all - p.all) };
@@ -428,7 +428,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
                 : tr("intercityView.kind", { kind, amount: count(amount) });
           });
         const between = tr("intercityView.between", { count: count(k.total), when: day, a: tPlace(a.id, a.name), b: tPlace(b.id, b.name) });
-        return [between, modeBar(k.rail, k.walk, Math.max(0, k.total - k.rail - k.walk - k.none), k.none, 1, null), tSeries(kinds), tr("intercityView.explore")];
+        return [between, modeBar(k.rail, k.walk, Math.max(0, k.total - k.rail - k.walk - k.air - k.none), k.none, 1, null, k.air), tSeries(kinds), tr("intercityView.explore")];
       };
       const tag = () => {
         if (own && !isOwn) return pairTag(own, c);
@@ -440,7 +440,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
         const inter = total(c.place);
         const interLine = tr("intercityView.interCity", { count: count(inter.all), when: day, name: tPlace(c.id, c.name) });
         const iw = interWalk(c.place);
-        const interBar = modeBar(inter.rail, iw, Math.max(0, inter.all - inter.rail - iw), 0, 1, zoneTransit(demandView.peek(), c.id, true));
+        const interBar = modeBar(inter.rail, iw, Math.max(0, inter.all - inter.rail - iw - inter.air), 0, 1, zoneTransit(demandView.peek(), c.id, true), inter.air);
         // T-3074: before any market result the inter-city figure is unknown, not 0: leave its row out
         // T-3658: a 0 just means it is not calculated yet: leave the row out then too
         const known = pairsIn && Math.round(inter.all) > 0;
@@ -587,7 +587,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       const r = FAR_RADIUS * Math.sqrt((perTrip * z.all) / Math.PI) * kAtLat(lat);
       discs.set([x, y, r, c[0] / 255, c[1] / 255, c[2] / 255, BUBBLE_ALPHA, 0], i * DISC);
       const place = z.name || tr("intercityView.here");
-      const split = byPurpose ? purposeLines({ work: w, other: z.all - w - e, errands: e }) : [modeBar(z.rail, walk, rest)];
+      const split = byPurpose ? purposeLines({ work: w, other: z.all - w - e, errands: e }) : [modeBar(z.rail, walk, Math.max(0, rest - z.air), 0, 1, null, z.air)];
       tags.push([tr("intercityView.farTag", { verb, count: count(z.all), trips, when: shownDayPhrase.peek(), place }), ...split, tr("intercityView.explore")]);
       if (regional) label(tr("intercityView.label", { name: z.name, count: count(z.all) }));
     });

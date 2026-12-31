@@ -653,9 +653,10 @@ export interface ZoneTrips {
   /** the zone's own position, pack metres (as `PlaceTrips.x`) */
   x: number;
   y: number;
-  /** all modes, and by rail (a station's: both the riders); T-1229: and walking */
+  /** all modes, and by rail (a station's: both the riders); by plane (a station's: 0); T-1229: and walking */
   all: number;
   rail: number;
+  air: number;
   walk?: number;
 }
 

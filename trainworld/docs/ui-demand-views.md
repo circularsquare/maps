@@ -32,9 +32,10 @@ blue, half and half magenta). A bubble's mix is pulled towards a grey (190, 190,
 mode share rises to a third (`modeMix`; fully grey at a third each, unchanged when a mode has none), so an
 even three-way mix is not white [T-653, T-1450]. Bars and swatches by mode follow the bubble colours chosen
 (the Colours setting, "Local trip bubbles"; `modeColours()` in `game/palette.ts`, the CSS
-variables `--mode-*`): under 3-color (the default, T-1724) they are the colours above with planes muted grey, under 2-color
+variables `--mode-*`): under 3-color (the default, T-1724) they are the colours above, under 2-color
 car is #ff4d4d and train #4d4dff (the default ramp's ends, lighter than the mode colours,
-T-1138), walking the same green #1eaa3c as under 3-color and planes orange #f07a14 [T-833, T-1724]. Planes are the longer-trip tables' plane column icon.
+T-1138), walking the same green #1eaa3c as under 3-color [T-833, T-1724]. Planes are orange #f07a14 under every
+colour setting [T-8564].
 The local layers' modes are train, walk and car; "car" stands for every way of getting about but
 those two (T-854, [demand-rules.md](demand-rules.md) M55).
 
@@ -326,7 +327,7 @@ hover and clicks. They do not enlarge the station's click target.
   Drawn over the network and capacity tags, under station names.
 - **Hover** [T-323, T-494]: "422 trips per day from here" (Homes; "to here" for
   Destinations, "to and from here" for Total and a Total selection's far end [T-1903], a purpose's name before "trips" under a filter), then a thin **mode bar**
-  (`map/modeBar.ts`): train blue, walking green, driving red, Not traveling grey (T-2215), widths by share, no numbers; the count is the four together.
+  (`map/modeBar.ts`): train blue, walking green, driving red, planes orange (trips between places), Not traveling grey (T-2215), widths by share, no numbers; the count is all of them together.
   While trips are calculated, bubbles keep the last colours and hover figures drawn for that city and purpose filter
   in this game. The day in the hover is the day of those figures.
   With no previous figures available and transit share unknown, they are gray, with "Transit share still calculating" in the bar's place
@@ -533,8 +534,8 @@ inspector lists no commuters or inter-city riders [T-1812].
   drawn, or when it has none, the busiest far zone takes the size of its hexagon at the level on
   screen. One colour by the bubble colouring (train against the rest), no outline. A count under
   half a trip, which its label would show as 0, has no bubble. They lie under the local discs;
-  hover names the place and the direction, with a mode bar (train blue, the rest red, plane
-  included).
+  hover names the place and the direction, with a mode bar (train blue, walking green, planes
+  orange, the rest red).
 - A selection survives a pan to another zone.
 
 ## Zoomed far out: one bubble per zone
@@ -560,7 +561,7 @@ has no walk split, so its walking counts in the red; of the regional trips only 
 "Philadelphia · 187k trips" (plain text on the map with a halo, no box [T-824]; at most eight labels on screen, the biggest first [T-493], spaced as above [T-1050]). The hover
 has two lines, each with a mode bar [T-494]: "1.6m trips per day within Yamanashi" (bar from
 the zone's modelled split with its Not traveling part [T-2215], none for a zone not loaded) and "120k trips per day between Yamanashi
-and other places" (every kind: long trips, commutes and everyday trips across its edge; T-4720) (train blue, walking green, the rest red). One scale that depends on the zoom
+and other places" (every kind: long trips, commutes and everyday trips across its edge; T-4720) (train blue, walking green, planes orange, the rest red). One scale that depends on the zoom
 alone, never on what is on screen [T-525, T-530]: 60,000 trips a day per px² of bubble area at
 zoom 6.5 (`TRIPS_PER_PX2`, `SCALE_ZOOM`), before the size slider, the radius times
 2^(0.35 x (zoom - 6.5)) (`ZOOM_GROWTH`), so bubbles shrink somewhat as the map zooms out.
@@ -595,5 +596,5 @@ own rows ([ui-inspectors.md](ui-inspectors.md#the-city-view), T-1438), then two 
 under it (the game's mode colours; every segment and number has a hover with its count and share):
 "Trips within Philadelphia" [T-2365] (the zone's local trips and the market's trips between its own far-apart parts, T-3509: train, walking, car and, where there are any, Not traveling, the
 last part's hover adding "No road joins their two ends" [T-2215]; the count alone for a zone not loaded) and "To other places" (the inter-city trips, both directions, with the everyday outings across its
-lines [T-3503], train blue, walking green, car red and planes in the muted grey), then both by trip length as a graph ([ui-inspectors.md](ui-inspectors.md#the-city-view)), then the three places with the most trips, name and trips a day. No table of every place.
+lines [T-3503], train blue, walking green, car red and planes orange), then both by trip length as a graph ([ui-inspectors.md](ui-inspectors.md#the-city-view)), then the three places with the most trips, name and trips a day. No table of every place.
 For a zone with stations the city view goes on with its boardings by purpose and its top lines and stations.

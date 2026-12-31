@@ -120,8 +120,8 @@ export function zoneRowOf(p: MarketPairs, za: number): Float64Array | null {
 /** A row's entry for zone place index `z` as the trip explorer's kinds of trips (game/trip.ts `marketKinds`): the pair's
  * figures wherever the workers have none (`workedOut`). The rows don't carry the trips no mode takes, so `none` is 0. */
 export function rowKinds(row: Float64Array, z: number): Omit<ReturnType<typeof marketKinds>, "holidays"> {
-  const [total, rail, , walk, commute, everyday] = row.subarray(ROW * z, ROW * (z + 1));
-  return { long: Math.max(0, total - commute - everyday), commute, everyday, total, rail, walk, none: 0 };
+  const [total, rail, air, walk, commute, everyday] = row.subarray(ROW * z, ROW * (z + 1));
+  return { long: Math.max(0, total - commute - everyday), commute, everyday, total, rail, walk, air, none: 0 };
 }
 /** `rowKinds` between two places on the shown day, once its rows and everyday partners are in (never the last result's
  * standing in); null where the map has no such pair. */

@@ -366,7 +366,7 @@ export function readMarketPeriod(v: Float64Array, at: RouteNodes): MarketPeriod 
 export const longerNone = (p: MarketPeriod): number => Math.max(0, p.trips - p.rail - p.air - p.car);
 
 /** The three kinds of trips between two ends over a day's periods, legs a day: the longer trips (`LONG_LEGS`),
- * the commutes and the everyday outings (already legs), with their rail and walking parts and those no mode carries. The
+ * the commutes and the everyday outings (already legs), with their rail, walking and plane parts and those no mode carries. The
  * trip explorer's total and the zone hover's are this one sum (T-4606). */
 export function marketKinds(periods: readonly (MarketPeriod | null)[]) {
   const sum = (f: (p: MarketPeriod) => number) => periods.reduce((s, p) => s + (p ? f(p) : 0), 0);
@@ -376,6 +376,7 @@ export function marketKinds(periods: readonly (MarketPeriod | null)[]) {
     holidays: LONG_LEGS * sum((p) => p.holidays),
     rail: LONG_LEGS * sum((p) => p.rail) + sum((p) => p.everyday.rail) + sum((p) => p.commute.rail),
     walk: sum((p) => p.everyday.walk),
+    air: LONG_LEGS * sum((p) => p.air),
     none: LONG_LEGS * sum(longerNone) + sum((p) => p.everyday.none) + sum((p) => p.commute.none),
   };
 }

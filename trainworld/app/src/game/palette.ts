@@ -95,19 +95,20 @@ export const NET_INK = "#2b2b2b";
  * How commuters travel (T-097, Anita: red car, blue train, green walk):
  * the commuter bubbles and the mode-split bar in the top bar use these, whatever the
  * theme. Hand-tunable. Near-pure primaries, so a bubble's mix (`modeMix`) reads as RGB: all car
- * red, all train blue, half and half magenta.
+ * red, all train blue, half and half magenta. `other` is planes, the one mode that is not car, walk or
+ * train: orange under every bubble scheme (T-8564). Bubbles mix the first three only.
  */
 export const MODE_COLOURS = {
   train: "#1e3ce6",
   walk: "#1eaa3c",
   drive: "#e61e1e",
+  other: "#f07a14",
 } as const;
 
 /** T-833: the colours bars and swatches show modes in under Train share bubbles. Car red and train
- * blue are the default ramp's ends, lighter than the mode colours (Anita, T-1138); walking is the mode green in both schemes (T-1724) and "other" (planes: the one mode that is not car, walk or train) orange, a step from
- * both the yellow and the red. Under Mode mix, planes stay the muted grey. */
-const SHARE_MODE_COLOURS = { train: "#4d4dff", walk: MODE_COLOURS.walk, drive: "#ff4d4d", other: "#f07a14", none: "var(--none-grey)" } as const;
-const MIX_MODE_COLOURS = { ...MODE_COLOURS, other: "var(--muted)", none: "var(--none-grey)" } as const;
+ * blue are the default ramp's ends, lighter than the mode colours (Anita, T-1138). */
+const SHARE_MODE_COLOURS = { ...MODE_COLOURS, train: "#4d4dff", drive: "#ff4d4d", none: "var(--none-grey)" } as const;
+const MIX_MODE_COLOURS = { ...MODE_COLOURS, none: "var(--none-grey)" } as const;
 /** Vehicles owned that no line needs (the Money tab's bars), beside the kinds' own colours (`TRANSIT_COLOURS`). */
 export const SPARE_TAN = "#bdae9b";
 /** The scheme in force; a signal, so panels that read `modeColours()` follow a change. */
