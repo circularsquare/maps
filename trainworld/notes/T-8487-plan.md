@@ -1,5 +1,7 @@
 # T-8487: a station on other tracks doesn't stop trains turning just past a switch
 
+**Settled after the Opus review (12-31), wins over the text below:** a reversal without room for a shunt is not a shunt. It is judged like any other reversal: legal at a stop, a track end or a turn point lent to an end stop that can't turn trains (R27), refused elsewhere. So the router and `check_line` agree again on a lent station just past a switch, with or without a station of the other pair in between. `free_turn` stops counting a too-short shunt as free, through `shunt_at` and `stub_move_ok`. No exception for West in `shunt_starts`. Tests, in the listed regression test: the review's scene is accepted; the same scene whose end stop turns trains itself is refused.
+
 **Call made mid-build, 12-30 23:04 (orchestrator, to t8487):** The failure is your own test setup, not the code: with nothing left to build, construct_all() has nothing to do. Drop that call, or place it before the line where something is still planned; a setup mend like this needs no question. Run the filtered test again. If the regression then passes, report Code written again for the review, with the mend named; if a planned result differs, stop and give expected and got. No full run yet.
 
 **Call made mid-build, 12-30 23:29 (orchestrator, to t8487):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8487-T-8487-code-written-20261230232625409733-neon.md). Finish the tests, notes and changelog.
