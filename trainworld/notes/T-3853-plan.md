@@ -4,6 +4,7 @@ Written 2026-12-30 by a planning agent. Nothing built, no game run. It builds on
 first question Anita has answered: one release, with offline places in it, no rush.
 Marks: **[read]** in code or docs, **[measured]** from files on this PC, **[web]** from the page linked, **[guess]** worked out or remembered.
 Scripts and outputs: `../artifacts/trainworld/scratch/standalone/` (`sizes`, `units`, `layers`, `churn`: a .py and a .txt each).
+12-31: trials D and E are done. Sizes in sections 2, 3 and 6 are now from `place_sizes.py` there; credits are in [T-3853-credits.md](T-3853-credits.md).
 
 Settled already, not reopened: T-3853, T-3988 (itch.io, $0 or donate, $5 suggested), T-3729 (Steam, free) in [TASKS.md](../TASKS.md); no
 offline cache on the web version (T-3815, [DECISIONS.md](../DECISIONS.md)); after 0.6 ([plan-0.6.md](plan-0.6.md)).
@@ -27,8 +28,8 @@ World sizes are raw files on disk [measured] unless marked. "Published" means co
 |---|---|---|---|---|---|---|
 | Game: code, trip rows, 15 languages, fonts, flags | anita.garden | 64 MB | same | same | nothing starts | in the app |
 | Sounds (6 short files; there is no music) | anita.garden | 0.25 MB | same | same | silence | in the app |
-| City data, 5 files a zone, 4,950 zones | data.anita.garden | 6.58 GB, about 3.0 GB published [guess] | 10.8 MB, 4.9 published | 89.7 MB, 39 published | the city can't open | per place |
-| Same with the neighbours it needs (section 6) | same | - | 44.8 MB, 16 zones | 95.4 MB, 47 zones | border trips missing | per place |
+| City data, 5 files a zone, 4,950 zones | data.anita.garden | 6.58 GB, 3.17 GB published [measured] | 10.8 MB, 4.9 published | 89.7 MB, 38 published | the city can't open | per place |
+| Same with the neighbours it needs (section 6) | same | - | 34.8 MB, 13 zones, 14.6 published | 90.9 MB, 44 zones, 39 published | border trips missing | per place |
 | Long-trip tables (market-drives, market-zones, corridors) | same | 12.8 MB | same | same | no trips between cities | in the app |
 | Zone outlines, coarse sea | same | 17.6 MB | same | same | no outlines; sea counts as land | in the app |
 | Ground for building costs | same | 751 MB | 1.2 MB | 2.9 MB | Construct is refused | per place |
@@ -49,20 +50,37 @@ ferry water (`ferry/`) [read]. A plain background would be a different game.
 
 ## 3. How big a download is
 
-- **The app itself**: about 300 MB [guess]. Electron 45.8.3 is 159 MB zipped for Windows, 124 for Linux, 121 for new Macs
-  [[web](https://github.com/electron/electron/releases)]; then the game, the shared tables and a zoomed-out map of the world.
+- **The app itself**: about 205 MB as a Windows download, plus a zoomed-out map of the world (size unknown until trial C). Electron
+  45.8.3 is 159 MB zipped for Windows, 124 for Linux, 121 for new Macs [[web](https://github.com/electron/electron/releases)]. The game and the
+  data every place shares are 46 MB compressed, 97 MB unpacked [measured]: the game 28, long-trip tables 11, zone outlines 6.7.
 - **The street map can shrink a lot.** In the 12 city-centre map pieces on disk, the layers the game reads are 19% of the bytes at the
   closest zoom and 63% one zoom out [measured, `layers.txt`]. Shops and other points of interest alone are 58% at the closest zoom, and the
   game never draws them. Buildings are 19% (Anita is already asking whether to drop them, [basemap-buildings](basemap-buildings-2026-12-30.md)).
   A centre has more shops than a suburb, so I assume 40% is left overall [guess].
 
-| Place | Trip data and ground, published | Street map, slimmed [guess] | Total |
-|---|---:|---:|---:|
-| Singapore | about 3 MB | 5-15 MB | 10-20 MB |
-| Toronto | about 14 MB | 50-150 MB | 60-160 MB |
-| New York and around | about 21 MB | 100-300 MB | 120-320 MB |
-| Japan | about 45 MB | 0.8-1.5 GB | about 1-1.5 GB |
-| Whole world | about 3.8 GB | about 40 GB | about 45 GB |
+Game data for each place, compressed as published, on top of that shared part [measured on freeze 20261230-214916]. "Neighbours" is what
+the place needs from zones just outside it. **Street map tiles are left out of every measured column**: unknown until trial C.
+
+| Place | Trips inside zones | Trips between zones | Outlines, names, headers | Neighbours | Ground | **Game data** | Street map, slimmed [guess] | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Singapore | 0.2 | 0.1 | 0.0 | 0.8 | 0.0 | **1.1 MB** | 5-15 MB | 6-16 MB |
+| Lagos | 1.1 | 0.1 | 0.0 | 0 | 0.2 | **1.5 MB** | unknown | - |
+| Tokyo | 3.5 | 0.6 | 0.6 | 5.0 | 0.3 | **10 MB** | unknown | - |
+| Toronto | 1.2 | 0.2 | 0.0 | 9.8 | 0.2 | **12 MB** | 50-150 MB | 60-160 MB |
+| New York | 4.0 | 0.8 | 0.1 | 9.7 | 1.2 | **16 MB** | 100-300 MB | 115-315 MB |
+| Netherlands | 5.5 | 1.5 | 0.4 | 7.6 | 0.2 | **15 MB** | unknown | - |
+| Netherlands, Belgium, Luxembourg | 9.5 | 2.6 | 0.8 | 11 | 0.7 | **25 MB** | unknown | - |
+| Japan | 28 | 4.7 | 5.9 | 0.4 | 2.9 | **42 MB** | 0.8-1.5 GB | 0.85-1.55 GB |
+| Germany | 33 | 8.0 | 3.1 | 23 | 3.9 | **71 MB** | unknown | - |
+| US | 194 | 36 | 7.1 | 52 | 56 | **345 MB** | unknown | - |
+| India | 312 | 73 | 15 | 41 | 11 | **451 MB** | unknown | - |
+| Europe without Russia | 381 | 62 | 36 | 22 | 53 | **554 MB** | unknown | - |
+| Whole world | 2,558 | 444 | 164 | 0 | 450 | **3.6 GB** | about 40 GB | about 44 GB |
+
+Unpacked, the game data is about twice as big (New York 36 MB, Japan 94, US 696, whole world 7.0 GB). Also left out: real track for snapping,
+a file per country (US 28 MB, Germany 12, Japan 4.7, India 5.0, world 153), hill shading, satellite, the real railway overlay and the world name index.
+The guesses this replaces were a little high: New York 21, Toronto 14, Singapore 3, Japan 45 MB, world 3.8 GB. They counted every
+neighbour whole (section 6). Neighbours can be most of a city's download: 9.7 of New York's 16 MB.
 
 Map guess: whole map 104 GB from 90 GB of OpenStreetMap ([web](https://planet.openstreetmap.org/pbf/)), so 1.15 times the regional
 extract (Japan 2.4 GB, [web](https://download.geofabrik.de/asia.html)), times 40%.
@@ -108,17 +126,19 @@ page headers; no WebGPU.
 
 Yes, as it is, and the smallest sensible piece is **one zone** (a city with its surroundings; median 1.1 MB, largest 13.2 MB raw).
 
-- A zone's trips need the zones within 30 km of any station (`MARKET_REACH_M`, [demandClusters.ts](../app/src/workers/demandClusters.ts))
-  [read]. New York needs 15 more zones, Toronto 9, London 23, Tokyo 7. Across 150 random zones: median 12 with itself, 14.5 MB raw [measured].
+- A place needs two kinds of neighbour [read]. Zones within 4.5 km of its own land come whole, because a station near the edge serves
+  people there (`REACH_M`, [cityReach.ts](../app/src/workers/cityReach.ts)). Zones within 30 km need only their file of trips between zones, with
+  the small outline and names (`MARKET_REACH_M`, [demandClusters.ts](../app/src/workers/demandClusters.ts)). New York needs 9 whole and 3 in part,
+  Toronto 5 and 4, London 15 and 4, Tokyo 6 and 1. Across 150 random zones: median 11 with itself, 9.8 MB raw, 4.1 published [measured].
 - So the player picks a city, and its neighbours' trip data comes along unseen. Their street map does not.
 - The world's long-trip tables are 13 MB for everyone, so a downloaded city still has its trips to far cities.
-- Countries are lists of zones: Japan's 41 pull in 6 more, France's 59 pull in 51.
+- Countries are lists of zones: Japan's 41 pull in 3 more in part, France's 59 pull in 27 whole and 15 in part.
 
 Everything is a file with a size. A place is a list of files. Two places sharing a file count it once.
 
 **A constraint I didn't expect:** the trip data changes with every release. Between the 12-25 and 12-30 copies all 4,950 long-trip files
 changed, and 2,173 of the main ones [measured, `churn.txt`]. The game's own rows and those files must come from the same copy (T-7995's
-lesson in plan-0.6). So each game update means fetching the trip data again, about 20 MB for New York. The street map doesn't change with
+lesson in plan-0.6). So each game update means fetching the trip data again, about 15 MB for New York. The street map doesn't change with
 a release and is kept.
 
 ## 7. What the player sees
@@ -156,12 +176,12 @@ All go to Anita with pictures before the window is built.
 
 ## 9. Licences: what may be shipped
 
-Full table: [lic-assets.md](licences-before-money/lic-assets.md); per country: [data-register.md](../docs/data-register.md). Not legal advice.
+What blocks a paid download, and every credit line: [T-3853-credits.md](T-3853-credits.md). Full table: [lic-assets.md](licences-before-money/lic-assets.md); per country: [data-register.md](../docs/data-register.md). Not legal advice.
 
 - **Stream only, don't ship**: EOX 2024 satellite (non-commercial), Japan's GSI pictures (copying may need an application).
 - **Fine to ship with credit**: OpenStreetMap, the slimmed street map, the map style, ground heights, population from GHSL, all fonts, flags.
 - **Settle before shipping**: China's population grid (716 zones, no licence stated); Nepal, Kyrgyzstan and Turkmenistan shapes (about 20
-  zones); City Population figures (about 235 zones, uncredited); Sao Paulo's survey; the real London, New York and Paris starts; `snap.wav`.
+  zones); City Population figures (377 zones, uncredited); Sao Paulo's survey; the real London, New York and Paris starts; `snap.wav`.
   The website serves all of these already. The difference is that a download can't be taken back.
 - **The app must carry its own credits**: Settings only links to a web page today. It also needs the libraries' licence texts, the map
   style's missing credit, no copy protection, and public source (AGPL), the shell included.
@@ -190,7 +210,7 @@ Full table: [lic-assets.md](licences-before-money/lic-assets.md); per country: [
 - **An update leaves a place half new.** Hence sets.
 - **Two more places to publish to** for every release, and old app versions that stay in use. Each old version needs its trip data
   kept online (about 3 GB a release).
-- **Disk**: whole-world players would need about 45 GB. Offer cities and countries only.
+- **Disk**: whole-world players would need about 44 GB. Offer cities and countries only.
 
 ## 12. Useful now, before 0.6 ships
 
@@ -202,8 +222,8 @@ the scratch folder. Sizes are my guesses.
 | **A** | Run that build in Chrome with every outside address blocked: open the typical save, lay track, a bus, a ferry. Log each request and what breaks | The true list for section 2, and which failures need a message | small | yes, needs nothing |
 | **B** | Throwaway Electron shell around that build, window hidden, city data from disk. Open the typical and big saves; compare load time and memory with Chrome. Close, reopen, is the save there | Whether Electron holds up, and that saves last | small to medium | yes, after a yes to download Electron (159 MB) |
 | **C** | Ask the map tool for sizes without downloading the map (`pmtiles extract --dry-run`, [web](https://docs.protomaps.com/pmtiles/cli)) for Singapore, Toronto, New York, London and Japan. Then cut Singapore for real, drop the layers and measure what is left | **The biggest unknown**: how big a city is | small | yes, after a yes to download the tool and Singapore's map (tens of MB) |
-| **D** | Turn `units.py` into the tool that lists every place's files and total | The sizes the Places window shows, for any later data | small | yes, needs nothing |
-| **E** | One credits and licence file from the libraries, fonts and data list, with the missing ones added | Needed for any download, and the website lacks it too | small | yes; Anita reads the credits later |
+| **D** | Turn `units.py` into the tool that lists every place's files and total | The sizes the Places window shows, for any later data | small | done 12-31: `place_sizes.py`, section 3 |
+| **E** | One credits and licence file from the libraries, fonts and data list, with the missing ones added | Needed for any download, and the website lacks it too | small | done 12-31: [T-3853-credits.md](T-3853-credits.md) |
 
 Order: C, B, A, then D and E. With C's Singapore map in B's shell and the network off, that is the whole idea working for one city.
 If the plan changes to Tauri or to whole countries, A, C, D and E still hold; only B is thrown away. A and B claim cores like any game
