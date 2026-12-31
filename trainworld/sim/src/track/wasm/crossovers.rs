@@ -211,7 +211,7 @@ impl TrackApi {
             ramp: 0,
             shift: Default::default(),
         };
-        let mut cuts = XoCuts::new(net, XoCut::Real);
+        let mut cuts = XoCuts::new(XoCut::Real);
         let meets = self.cut_end(&mut cuts, a_edge, a_s, (at_a, ma), 0, a_fwd)
             .and_then(|m| Ok([m, self.cut_end(&mut cuts, b_edge, b_s, (at_b, mb), 0, !b_fwd)?]));
         match meets {

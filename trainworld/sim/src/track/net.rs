@@ -1258,8 +1258,8 @@ pub struct Touch {
     pub(crate) cuts: Vec<crate::track::world::TrackRemap>,
     /// The splits in the op itself, made before those: for a note that hasn't counted them by reading the op.
     pub(crate) op_cuts: Vec<crate::track::world::TrackRemap>,
-    /// The pieces this edit joined into one, each with the pieces that went into it (`Op::JoinSpread`).
-    pub(crate) joins: Vec<(u32, Vec<u32>)>,
+    /// The joins this edit made (`Op::JoinSpread`).
+    pub(crate) joins: Vec<crate::track::world::TrackRemap>,
 }
 
 /// What `derive` rebuilt.

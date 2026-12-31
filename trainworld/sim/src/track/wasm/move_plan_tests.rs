@@ -385,7 +385,7 @@ fn waiting_line_to_sliding_station() {
         (at, a.move_plan_cost())
     };
     let whole = read(&mut a);
-    let cut = Op::Split { edge: main, s: 2500.0, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
+    let (_, _, cut) = a.w.net.split_op(main, 2500.0);
     a.w.apply(cut).unwrap();
     assert!(a.w.net.move_plan.edges.is_empty() && a.w.net.move_plan.nodes.is_empty(), "{:?}", a.w.net.move_plan);
     assert_eq!(read(&mut a), whole);
@@ -517,7 +517,7 @@ fn t7546_a_branch_follows_its_moved_track() {
     assert!((was.0 - now.0).abs() > 0.5, "the frames differ: {was:?} {now:?}");
     assert!((was.1 - now.1).abs() < 1e-6 && (was.2 - now.2).abs() < 1e-6, "{was:?} {now:?}");
 
-    let cut = Op::Split { edge: e, s: 900.0, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
+    let (_, _, cut) = a.w.net.split_op(e, 900.0);
     let whole = a.w.net.move_plan.clone();
     let host = a.w.net.fit_line(&a.w.net.planned_line(&whole, e));
     let arm = a.w.net.fit_line(&a.w.net.planned_line(&whole, branch));
@@ -891,7 +891,7 @@ fn t7546_an_edit_that_ends_a_move_is_a_discard() {
     }
     // The moved track cut short of the joint. The second cut's rounding shifts the joint a millimetre.
     for s in [700.0, 885.35] {
-        let cut = Op::Split { edge: e, s, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
+        let (_, _, cut) = a.w.net.split_op(e, s);
         a.w.apply(cut).unwrap();
         assert!(a.w.net.move_plan.edges.contains_key(&e) && a.w.net.move_plan.edges.contains_key(&drawn), "cut at {s}");
         assert_eq!(a.undo(), 0);
@@ -997,9 +997,7 @@ fn t7546_a_dragged_joint_follows_a_cut_of_its_track() {
         let shift = (2000.0 - from).signum() * 150.0;
         let (edge, at) = a.w.net.place_on_piece(j).unwrap();
         assert_eq!(a.move_node(j, from + shift, 0.0), 0, "{}", a.issues());
-        let node = a.w.net.alloc_node();
-        let s = at + shift + shift.signum() * 2.0;
-        let cut = Op::Split { edge, s, node, new_edge: a.w.net.alloc_edge() };
+        let (node, _, cut) = a.w.net.split_op(edge, at + shift + shift.signum() * 2.0);
         a.w.apply(cut).unwrap();
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert!((a.w.net.node_x[j as usize] - from - shift).abs() < 0.02);
@@ -1012,8 +1010,7 @@ fn t7546_drawn_track_cut_keeps_its_planned_shape() {
     let whole = a.save();
     let near = |a: (f64, f64, f64), b: (f64, f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) < 0.05 && geom::wrap(a.2 - b.2).abs() < 1e-3;
     let was = [100.0, 1000.0].map(|s| planned_spot(&mut a, drawn, s, 0.0));
-    let new_edge = a.w.net.alloc_edge();
-    let cut = Op::Split { edge: drawn, s: 600.0, node: a.w.net.alloc_node(), new_edge };
+    let (_, new_edge, cut) = a.w.net.split_op(drawn, 600.0);
     a.w.apply(cut).unwrap();
     let first = a.try_with_planned_view(false, |this| Ok(this.w.net.edge_len[drawn as usize])).unwrap();
     assert!(near(planned_spot(&mut a, drawn, 100.0, 0.0), was[0]) && near(planned_spot(&mut a, new_edge, 1000.0 - first, 0.0), was[1]));
@@ -1533,7 +1530,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         let ec = edge_at(&c, 1500.0);
         assert_eq!(c.add_station_as(3, ec, 1500.0, 0.0, 120, "Mid".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", c.issues());
         assert_eq!(c.construct_all(), 0, "{}", c.issues());
-        let cut = Op::Split { edge: ec, s: 1380.0, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
+        let (_, _, cut) = c.w.net.split_op(ec, 1380.0);
         assert_eq!(c.run(cut), 0, "{}", c.issues());
         let st = station_named(&c, "Mid");
         let (right, rows) = pic_rows(&c, st);
@@ -1735,7 +1732,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         let mut c = straight(2, 3000.0, &[]).a;
         assert_eq!(c.construct_all(), 0, "{}", c.issues());
         for (x, s) in [(1500.0, 1190.0), (1500.0, 160.0)] {
-            let cut = Op::Split { edge: edge_at(&c, x), s, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
+            let (_, _, cut) = c.w.net.split_op(edge_at(&c, x), s);
             assert_eq!(c.run(cut), 0, "{}", c.issues());
         }
         island(&mut c, 1060.0, 0.0, "Near");
@@ -1799,7 +1796,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
             let what = format!("joint at {cut:?}, built {built}, {tracks} tracks from {at}, toward the station {toward}, way {way}");
             let mut c = straight(2, 1110.0, &[]).a;
             if let Some(x) = cut {
-                let op = Op::Split { edge: edge_at(&c, 900.0), s: x, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
+                let (_, _, op) = c.w.net.split_op(edge_at(&c, 900.0), x);
                 assert_eq!(c.run(op), 0, "{}", c.issues());
             }
             let host = edge_at(&c, 900.0);

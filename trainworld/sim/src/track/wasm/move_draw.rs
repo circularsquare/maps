@@ -287,7 +287,7 @@ impl TrackApi {
         let mut spread: BTreeSet<u32> = BTreeSet::new();
         for o in &all {
             match o {
-                Op::Split { edge, s, node, new_edge } => {
+                Op::Split { edge, s, node, new_edge, ends } => {
                     let (whole, from, laid_from) = starts.get(edge).copied().unwrap_or((*edge, 0.0, 0.0));
                     let Some((b, n)) = moved(whole) else {
                         ops.push((*o).clone());
@@ -297,7 +297,7 @@ impl TrackApi {
                     let earlier = starts.values().filter_map(|&(e, _, pos)| (e == whole).then_some(pos));
                     let laid_at = carried_cut(b, n, at, earlier);
                     starts.insert(*new_edge, (whole, at, laid_at));
-                    ops.push(Op::Split { edge: *edge, s: laid_at - laid_from, node: *node, new_edge: *new_edge });
+                    ops.push(Op::Split { edge: *edge, s: laid_at - laid_from, node: *node, new_edge: *new_edge, ends: ends.clone() });
                     let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|v| v[0].clone())?;
                     parts.extend([*edge, *new_edge].into_iter().filter_map(|e| Some((e, self.w.net.edge_data(e)?))));
                     self.w.unsketch(inv);

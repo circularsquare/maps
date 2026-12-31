@@ -12,7 +12,7 @@ impl Network {
         }
         cuts.into_iter().zip(self.spare_edge_ids()).map(|((edge, _, node), new_edge)| {
             let s = self.blueprint_host(node).unwrap().2.chainage();
-            Op::Split { edge, s, node, new_edge }
+            Op::Split { edge, s, node, new_edge, ends: vec![] }
         }).collect()
     }
 }
@@ -645,19 +645,7 @@ impl TrackWorld {
         self.net.touch.op_cuts = std::mem::take(&mut self.net.touch.cuts);
         let splits = self.net.planned_splits(nodes);
         if !splits.is_empty() {
-            // Forced cuts only renumber the host. Both halves inherit any actual edit to it.
-            let t = &self.net.touch;
-            let (edges, nodes) = (t.built_edges.len(), t.built_nodes.len());
             undo.apply(self, Op::Batch(splits))?;
-            let t = &mut self.net.touch;
-            t.built_edges.truncate(edges);
-            t.built_nodes.truncate(nodes);
-            let changed: std::collections::HashSet<_> = t.built_edges.iter().copied().collect();
-            for cut in &t.cuts {
-                if let TrackRemap::Split { edge, new_edge, .. } = cut {
-                    if changed.contains(edge) { t.built_edges.push(*new_edge); }
-                }
-            }
         }
         Ok(undo.into_op())
     }
@@ -932,7 +920,7 @@ impl TrackWorld {
             }
             Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
             Op::JoinSpread { target, parts } => {
-                n.touch.joins.push((target, parts.iter().map(|p| p.piece).collect()));
+                let edges = n.touch.built_edges.len();
                 let mut changes: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = vec![];
                 for st in n.stations.iter().flatten() {
                     if !st.spread.iter().any(|p| parts.iter().any(|x| x.piece == p.piece)) {
@@ -999,6 +987,14 @@ impl TrackWorld {
                     n.set_station_spread(leader, next);
                     back.push(Op::Spread { node: leader, pushes: was });
                 }
+                if n.edge_built[target as usize] {
+                    // A join by itself changes no track: the joined piece is changed only if one of its parts was.
+                    let built = &mut n.touch.built_edges;
+                    built.truncate(edges);
+                    if let Some(own) = built.iter().rposition(|&e| e == target) { built.remove(own); }
+                    if parts.iter().any(|p| built.contains(&p.piece)) { built.push(target); }
+                }
+                n.touch.joins.push(TrackRemap::Join { onto: target, parts });
                 Op::Batch(back)
             }
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },
@@ -1017,7 +1013,7 @@ impl TrackWorld {
             Op::Rows { line, rows } => Op::Rows { line, rows: n.set_rows(line, rows)? },
             Op::Extra { id, x } => Op::Extra { id, x: n.set_extra(id, x)? },
             Op::Hours { line, cuts } => Op::Hours { line, cuts: n.set_hours(line, cuts)? },
-            Op::Split { edge, s, node, new_edge } => {
+            Op::Split { edge, s, node, new_edge, ends: cut_ends } => {
                 let (mut nd, mut first, mut second) = n.split_plan(edge, s)?;
                 if first.b != if n.node_ok(node) { node } else { u32::MAX } {
                     return Err(Issue::NoSuchNode { node });
@@ -1047,21 +1043,25 @@ impl TrackWorld {
                 if bp.is_some() {
                     nd.flying = n.node_flying[node as usize];
                 }
-                let mut junction = vec![Op::Node { id: node, data: Some(nd) }];
-                let (bp, len1) = match bp {
-                    Some((_, ix, b)) => {
-                        let mut conns = n.conns_at(node).to_vec();
-                        conns.extend(first.tracks.recs().iter().zip(second.tracks.recs()).map(|(a, z)| (a.end[1], z.end[0])));
-                        junction.push(Op::Conns { node, conns });
-                        (ix, b.chainage())
+                let halves = first.tracks.recs_mut().iter_mut().zip(second.tracks.recs_mut());
+                let cut_ends = if bp.is_some() {
+                    halves.map(|(a, z)| (a.key, [a.end[1], z.end[0]])).collect()
+                } else {
+                    for (a, z) in halves {
+                        if let Some(&(_, ids)) = cut_ends.iter().find(|x| x.0 == a.key) { [a.end[1], z.end[0]] = ids; }
                     }
-                    None => (0, len1),
+                    cut_ends
                 };
+                let mut conns = n.conns_at(node).to_vec();
+                conns.extend(cut_ends.iter().map(|&(_, [a, z])| (a, z)));
+                let mut junction = vec![Op::Node { id: node, data: Some(nd) }, Op::Conns { node, conns }];
+                let (bp, len1) = bp.map_or((0, len1), |(_, ix, b)| (ix, b.chainage()));
                 // T-5401, T-5418b: the drawn profile and the stations' pushes sliced onto both halves, no rail moving
                 let ([first_eases, second_eases], spread_ops) = n.slice_lateral(edge, [edge, new_edge], len1, orig_len, [0.0; 2]);
                 first_eases.apply(&mut first.tracks);
                 second_eases.apply(&mut second.tracks);
                 junction.extend([Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]);
+                let (edges, nodes) = (n.touch.built_edges.len(), n.touch.built_nodes.len());
                 let mut undo = UndoLog::default();
                 undo.apply(self, Op::Batch(junction))?;
                 let n = &self.net;
@@ -1074,8 +1074,13 @@ impl TrackWorld {
                 ops.extend(spread_ops);
                 carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));
                 undo.apply(self, Op::Batch(ops))?;
-                self.net.touch.laid.follow_cut(&remap);
-                self.net.touch.cuts.push(remap);
+                // A cut by itself changes no track: the new half is changed only if the piece already was.
+                let t = &mut self.net.touch;
+                t.built_edges.truncate(edges);
+                t.built_nodes.truncate(nodes);
+                if t.built_edges.contains(&edge) { t.built_edges.push(new_edge); }
+                t.laid.follow_cut(&remap);
+                t.cuts.push(remap);
                 undo.into_op()
             }
             Op::DeleteEdge { id } => {

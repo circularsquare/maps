@@ -6,6 +6,7 @@ use super::*;
 use crate::track::geom::render_chainages;
 use crate::track::lateral::LineOff;
 use crate::track::net::rail_end::move_seen;
+use crate::track::tracks::{BlueprintNode, CutEnds};
 
 use super::move_draw::Drawing;
 
@@ -75,9 +76,8 @@ pub(super) enum PriorCut<'a> {
     Split { edge: u32, s: f64, new_edge: u32 },
 }
 
-fn blueprint_node_ops(e: u32, mut host: EdgeData, s: f64, node: u32, nd: NodeData, ids: &mut u32) -> Vec<Op> {
-    use crate::track::{lateral::q64, tracks::BlueprintNode};
-    let ends = host.tracks.recs().iter().map(|r| (r.key, BlueprintNode::fresh_ends(ids))).collect();
+fn blueprint_node_ops(e: u32, mut host: EdgeData, s: f64, node: u32, nd: NodeData, ends: CutEnds) -> Vec<Op> {
+    use crate::track::lateral::q64;
     let mut cuts = host.tracks.blueprint_nodes().to_vec();
     cuts.push(BlueprintNode { s: q64(s), node, ends });
     host.tracks.set_blueprint_nodes(cuts);
@@ -102,7 +102,6 @@ impl TrackApi {
         nd: NodeData,
         at: f64,
         prior: Option<PriorCut<'_>>,
-        ids: &mut u32,
         nodes: &mut Vec<u32>,
         edges: &mut Vec<u32>,
     ) -> Result<Cut, Issue> {
@@ -126,7 +125,7 @@ impl TrackApi {
             let host = planned.map_or_else(|| net.edge_data(e).unwrap(), |(_, h)| h.clone());
             let node = self.w.net.alloc_node();
             nodes.push(node);
-            let ops = blueprint_node_ops(e, host, at, node, nd, ids);
+            let ops = blueprint_node_ops(e, host, at, node, nd, self.w.net.cut_ends(e));
             let Some(Op::Edge { data: Some(updated), .. }) = ops.last() else { unreachable!() };
             let i = updated.tracks.blueprint_nodes().iter().position(|b| b.node == node).unwrap() as u32 + 1;
             let host = updated.clone();
@@ -136,8 +135,8 @@ impl TrackApi {
     }
 
     /// Cut piece `e` at chainage `s` by a real split, in the half a prior split in the same edit left it.
-    pub(super) fn split_at(&mut self, e: u32, mut s: f64, prior: Option<PriorCut<'_>>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Cut, Issue> {
-        let mut target = e;
+    pub(super) fn split_at(&mut self, e: u32, whole_s: f64, prior: Option<PriorCut<'_>>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Cut, Issue> {
+        let (mut target, mut s) = (e, whole_s);
         if let Some(PriorCut::Split { edge: oe, s: os, new_edge }) = prior {
             if oe == e {
                 // The first split keeps `e` for 0..os; anything beyond is in its new half, which starts at the node as
@@ -150,14 +149,11 @@ impl TrackApi {
                 }
             }
         }
-        let node = self.w.net.alloc_node();
-        let new_edge = self.w.net.alloc_edge();
-        nodes.push(node);
-        edges.push(new_edge);
-        Ok(Cut::Split { node, new_edge, op: Op::Split { edge: target, s, node, new_edge } })
+        let (node, new_edge, ends) = self.w.net.plan_cut(e, whole_s, nodes, edges);
+        Ok(Cut::Split { node, new_edge, op: Op::Split { edge: target, s, node, new_edge, ends } })
     }
 
-    pub(super) fn resolve(&mut self, end: End, pick: Option<TrackPick>, prior: Option<&Resolved>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
+    pub(super) fn resolve(&mut self, end: End, pick: Option<TrackPick>, prior: Option<&Resolved>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
         let net = &self.w.net;
         match end {
             End::Free { x, y, level } => {
@@ -204,12 +200,12 @@ impl TrackApi {
                     }
                 }
                 let (x, y, level) = (nd.x, nd.y, nd.level);
-                match self.cut_at(e, s, nd, at, prior_cut, ids, nodes, edges).map_err(|i| i.placing(Placing::Branch))? {
+                match self.cut_at(e, s, nd, at, prior_cut, nodes, edges).map_err(|i| i.placing(Placing::Branch))? {
                     Cut::Reuse(b_node) => {
                         if prior.is_some_and(|r| r.node == b_node) {
                             return Err(Issue::EdgeLoop { edge: u32::MAX });
                         }
-                        self.resolve(End::Node(b_node), pick, prior, ids, nodes, edges)
+                        self.resolve(End::Node(b_node), pick, prior, nodes, edges)
                     }
                     Cut::Plan { node, ops, .. } => Ok(Resolved { node, x, y, level, dirs: vec![forward, backward], new_junction: true, ops }),
                     Cut::Split { node, op, .. } => Ok(Resolved { node, x, y, level, dirs: vec![forward, backward], new_junction: true, ops: vec![op] }),

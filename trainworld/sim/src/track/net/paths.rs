@@ -1,6 +1,7 @@
 //! Line paths, stretches, routes and path search.
 
 use super::*;
+use crate::track::tracks::{BlueprintNode, CutEnds};
 
 /// A route search over track ends (T-4033): its states are path entries, held by derived edge (a part of a track,
 /// T-4037) and direction. Ties pop in app entry order (`app_entry`, then the entry), as when an entry named only a
@@ -1050,7 +1051,7 @@ impl Network {
             let mut next = self.next_end;
             for (left, right) in a.tracks.recs_mut().iter_mut().zip(b.tracks.recs_mut()) {
                 let ids = bp.ends.iter().find(|r| r.0 == left.key).map_or_else(
-                    || crate::track::tracks::BlueprintNode::fresh_ends(&mut next), |r| r.1);
+                    || BlueprintNode::fresh_ends(&mut next), |r| r.1);
                 left.end[1] = ids[0];
                 right.end[0] = ids[1];
                 if linked {
@@ -1069,13 +1070,34 @@ impl Network {
         if fwd { nodes.find(|b| b.1 > s) } else { nodes.rfind(|b| b.1 < s) }
     }
 
-    /// The node for a cut of piece `e` at `s`: the blueprint node there, or a fresh one.
-    pub(crate) fn pick_split_node(&mut self, e: u32, s: f64, fresh: &mut Vec<u32>) -> u32 {
-        if let Some(b) = self.edge_recs[e as usize].blueprint_nodes().iter().find(|b| b.chainage() == s) {
-            return b.node;
-        }
-        let n = self.alloc_node();
-        fresh.push(n);
-        n
+    /// Ids for the ends a cut of piece `e` makes, its own from here on: an edit counting on from `next_end` does so after its cuts.
+    pub(crate) fn cut_ends(&mut self, e: u32) -> CutEnds {
+        let next = &mut self.next_end;
+        self.edge_recs[e as usize].recs().iter().map(|r| (r.key, BlueprintNode::fresh_ends(next))).collect()
+    }
+
+    /// The `node`, `new_edge` and `ends` of an `Op::Split` of piece `e` at `s`, at the blueprint node there or a fresh one.
+    /// What it allocated goes on `nodes` and `edges`.
+    pub(crate) fn plan_cut(&mut self, e: u32, s: f64, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> (u32, u32, CutEnds) {
+        let planned = self.edge_recs[e as usize].blueprint_nodes().iter().find(|b| b.chainage() == s).map(|b| b.node);
+        let (node, ends) = match planned {
+            Some(node) => (node, vec![]),
+            None => {
+                nodes.push(self.alloc_node());
+                // While an old save's joins are converted, a cut's ends have no ids: Auto joins none of the passing
+                // tracks laid between them beside a pair already stored, and the load's mends need those old joins.
+                (nodes[nodes.len() - 1], if self.conns_old { vec![] } else { self.cut_ends(e) })
+            }
+        };
+        let new_edge = self.alloc_edge();
+        edges.push(new_edge);
+        (node, new_edge, ends)
+    }
+
+    /// The cut of piece `edge` at `s` as an op, with its node and its new piece.
+    #[cfg(test)]
+    pub(crate) fn split_op(&mut self, edge: u32, s: f64) -> (u32, u32, crate::track::world::Op) {
+        let (node, new_edge, ends) = self.plan_cut(edge, s, &mut vec![], &mut vec![]);
+        (node, new_edge, crate::track::world::Op::Split { edge, s, node, new_edge, ends })
     }
 }

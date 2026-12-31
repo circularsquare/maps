@@ -686,9 +686,8 @@ fn t5399_spread_double_to_spread_double_invariant() {
             );
             // Splitting the short piece mid-span must preserve all rail coordinates.
             let snap_split = snapshot_rails(&a.w.net, 2.0);
-            let sn = a.w.net.alloc_node();
-            let se = a.w.net.alloc_edge();
-            assert!(a.w.apply(crate::track::world::Op::Split { edge: conn, s: conn_len * 0.5, node: sn, new_edge: se }).is_ok());
+            let (_, _, cut) = a.w.net.split_op(conn, conn_len * 0.5);
+            assert!(a.w.apply(cut).is_ok());
             assert_rails_kept(&format!("{label} (split)"), &a.w.net, &snap_split, 1.0);
         } else {
             // Long piece tapers smoothly to selected spacing in the flat middle.

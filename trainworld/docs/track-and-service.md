@@ -1191,7 +1191,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     stopping there again once on load). A passing track has another track the same way beside it, parting before and meeting
     after, up to 4 nodes each way (`Network::passes_beside`). A change to built track or station platforms sorts the running lines there in each direction.
     Changing a running line's stops, platform choices, route or train type, or bringing a line into service, sorts the
-    built passing stations along both runs. Planning never sorts. If a new line runs as soon as it is drawn, the same edit can move an earlier line's
+    built passing stations along both runs. Planning never sorts. Cutting a piece or joining two is no change of track. If a new line runs as soon as it is drawn, the same edit can move an earlier line's
     stop and Ctrl+Z puts it back. If the new line needs its own crossovers, the earlier stop moves only when
     those crossovers are constructed. Construct clears undo, so Ctrl+Z cannot reverse that move.
     Where all lines end, nothing overtakes

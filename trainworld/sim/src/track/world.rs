@@ -85,8 +85,10 @@ pub enum Op {
     /// T-4080: set a kept bus stop (`None` removes it).
     Keep { id: u32, data: Option<super::bus::keep::KeptStop> },
     /// Split `edge` at chainage `s` with a new node `node`; the far part becomes `new_edge`.
-    /// Line paths through it are rewritten. Geometry does not change.
-    Split { edge: u32, s: f64, node: u32, new_edge: u32 },
+    /// Line paths through it are rewritten. Geometry does not change. All ids come from `Network::plan_cut`, so a sketch and
+    /// its edit name the same ends; `ends` is empty at a blueprint node, whose host has them (an edit can widen it first), and
+    /// while `conns_old`.
+    Split { edge: u32, s: f64, node: u32, new_edge: u32, ends: super::tracks::CutEnds },
     /// Remove an edge; each line using it is rerouted by the fastest path or left broken.
     DeleteEdge { id: u32 },
     /// T-4048: set whether two stations are linked by a passage (`Network::links`).

@@ -274,9 +274,8 @@ mod tests {
     fn t7290_anchor_across_a_joint() {
         let (mut a, n) = curved_anchor();
         let (edge, mid) = a.w.net.anchor_of(n).unwrap();
-        let node = a.w.net.alloc_node();
-        let new_edge = a.w.net.alloc_edge();
-        a.w.apply(Op::Split { edge, s: mid + 40.0, node, new_edge }).unwrap();
+        let (_, new_edge, cut) = a.w.net.split_op(edge, mid + 40.0);
+        a.w.apply(cut).unwrap();
         let net = &a.w.net;
         let (piece, mid) = net.anchor_of(n).unwrap();
         assert_eq!(piece, edge);

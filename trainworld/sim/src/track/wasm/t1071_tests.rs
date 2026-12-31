@@ -1118,8 +1118,8 @@ fn t7517_one_weekend_train_too_many_comes_off_a_big_fleet() {
 fn t7517_joining_full_track_keeps_a_lines_trains() {
     let (mut a, x, _) = long_line();
     let edge = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_len[e as usize] > 10000.0).unwrap();
-    let (node, new_edge) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
-    assert_eq!(a.run(Op::Split { edge, s: 8000.0, node, new_edge }), 0, "{}", a.issues());
+    let (_, new_edge, cut) = a.w.net.split_op(edge, 8000.0);
+    assert_eq!(a.run(cut), 0, "{}", a.issues());
     run_every(&mut a, x, vec![480; 3]);
     let b = second_line(&mut a, x);
     run_every(&mut a, b, vec![900; 3]);

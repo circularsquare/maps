@@ -234,7 +234,14 @@ impl TrackWorld {
                 Op::Batch(v) => todo.extend(v),
                 Op::Station { node, data } if t.built_nodes.binary_search(node).is_ok() => {
                     let Some(now) = net.station_data(*node).filter(|s| s.built) else { continue };
-                    if data.as_ref().is_none_or(|old| !old.built || old.one != now.one || platforms(old).ne(platforms(&now))) {
+                    // Pieces drawn apart can have other track keys or run the other way, so a join renames platforms.
+                    let same = data.clone().is_some_and(|mut old| {
+                        for join in &t.joins {
+                            old.at.all_mut().for_each(|p| { join.platform(p); });
+                        }
+                        old.built && old.one == now.one && platforms(&old).eq(platforms(&now))
+                    });
+                    if !same {
                         stations.push(*node);
                     }
                 }

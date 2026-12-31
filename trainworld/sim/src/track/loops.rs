@@ -617,10 +617,8 @@ impl TrackWorld {
         let (mut ops, mut fresh) = (vec![], (vec![], vec![]));
         let mut ids = vec![e; bounds.len() - 1];
         for (i, &s) in cuts.iter().enumerate().rev() {
-            let node = self.net.pick_split_node(e, s, &mut fresh.0);
-            let new_edge = self.net.alloc_edge();
-            fresh.1.push(new_edge);
-            ops.push(Op::Split { edge: e, s, node, new_edge });
+            let (node, new_edge, ends) = self.net.plan_cut(e, s, &mut fresh.0, &mut fresh.1);
+            ops.push(Op::Split { edge: e, s, node, new_edge, ends });
             ids[i + 1] = new_edge;
         }
         let parts = ids.into_iter().zip(inside).filter(|x| x.1).map(|x| x.0).collect();

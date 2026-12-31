@@ -252,8 +252,7 @@ mod circle_tests {
         let (mut w, local, express) = weekend_express();
         let edge = w.net.line_path(express).iter().map(|&p| crate::track::net::path_edge(p)).max_by(|&a, &b| w.net.edge_len[a as usize].total_cmp(&w.net.edge_len[b as usize])).unwrap();
         let s = w.net.edge_len[edge as usize] / 2.0;
-        let (node, new_edge) = (w.net.alloc_node(), w.net.alloc_edge());
-        let split = Op::Split { edge, s, node, new_edge };
+        let (_, new_edge, split) = w.net.split_op(edge, s);
         let mut cut = weekend_express().0;
         let two_way = cut.net.alloc_line();
         let mut data = cut.net.line_data(express).unwrap();
@@ -264,11 +263,13 @@ mod circle_tests {
         cut.allow_invariant_breaks();
         cut.net.touch.route_lines.clear();
         cut.net.touch.backs.clear();
+        cut.net.touch.built_edges.clear();
         cut.apply_raw(split.clone()).unwrap();
+        assert_eq!(cut.net.touch.built_edges, [0; 0], "a cut alone changes no track");
         assert_eq!(cut.net.touch.route_lines, [0; 0]);
         assert!(cut.net.back_path(two_way).unwrap().iter().any(|&p| crate::track::net::path_edge(p) == new_edge));
         assert!(cut.net.touch.backs.is_empty());
-        w.apply(split).unwrap();
+        w.apply(split.clone()).unwrap();
         assert!(w.net.line_path(express).iter().any(|&p| crate::track::net::path_edge(p) == new_edge));
         let (mut ops, _) = w.unjoin_near(edge, s - 1.0, 2.0).expect("the halves join");
         let mut slower = crate::track::world::ops::last_line(&ops, local).cloned().flatten().expect("the join carries both lines");
@@ -276,9 +277,29 @@ mod circle_tests {
         ops.push(Op::Line { id: local, data: Some(slower) });
         w.allow_invariant_breaks();
         w.net.touch.route_lines.clear();
+        w.net.touch.built_edges.clear();
         w.apply_raw(Op::Batch(ops)).unwrap();
         assert!(!w.net.edge_ok(new_edge));
         assert_eq!(w.net.touch.route_lines, [local]);
+        assert!(w.net.edge_built[edge as usize] && !w.net.touch.built_edges.contains(&edge), "a join alone changes no track");
+
+        let limit = |w: &TrackWorld, id: u32| Op::Edge { id, data: w.net.edge_data(id).map(|d| crate::track::net::EdgeData { limit: 100, ..d }) };
+        let mut limited = weekend_express().0;
+        limited.allow_invariant_breaks();
+        limited.net.touch.built_edges.clear();
+        limited.apply_raw(Op::Batch(vec![limit(&limited, edge), split.clone()])).unwrap();
+        assert_eq!(limited.net.touch.built_edges, [edge, new_edge], "a piece changed before it is cut in the same edit");
+
+        let mut limited = weekend_express().0;
+        limited.apply(split).unwrap();
+        limited.allow_invariant_breaks();
+        limited.net.touch.built_edges.clear();
+        for id in [edge, new_edge] {
+            limited.apply_raw(limit(&limited, id)).unwrap();
+        }
+        let (ops, _) = limited.unjoin_near(edge, s - 1.0, 2.0).expect("the halves join");
+        limited.apply_raw(Op::Batch(ops)).unwrap();
+        assert!(limited.net.touch.built_edges.contains(&edge), "a part changed in the same edit");
     }
 
     fn old_manual_weekend(neighbor: bool) {

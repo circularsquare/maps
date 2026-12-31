@@ -813,7 +813,7 @@ impl TrackWorld {
     /// `issues` of the edit now in place, `t` what it touched. Half a cut piece brings along the faults of the piece it was
     /// cut from, and a joined piece the crossings of those joined; track that is new (a crossover's own) brings none.
     pub(super) fn faults(&self, issues: Vec<Issue>, t: &super::net::Touch) -> Vec<Fault> {
-        let made_of = |e: u32, joins: &[(u32, Vec<u32>)]| {
+        let made_of = |e: u32, joins: &[super::TrackRemap]| {
             let mut was = vec![e];
             let mut i = 0;
             while let Some(&p) = was.get(i) {
@@ -821,7 +821,10 @@ impl TrackWorld {
                     super::TrackRemap::Split { edge, new_edge, .. } if new_edge == p => Some(edge),
                     _ => None,
                 });
-                let joined = joins.iter().filter(|j| j.0 == p).flat_map(|j| &j.1).copied();
+                let joined = joins.iter().filter_map(|j| match j {
+                    super::TrackRemap::Join { onto, parts } if *onto == p => Some(parts),
+                    _ => None,
+                }).flatten().map(|part| part.piece);
                 for q in cut.chain(joined) {
                     if !was.contains(&q) {
                         was.push(q);

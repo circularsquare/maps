@@ -1353,10 +1353,8 @@ impl TrackApi {
             let mut cut_nodes = vec![0u32; k.saturating_sub(1)];
             // Split from far end so every cut chainage stays on `e`
             for i in (1..k).rev() {
-                let node = self.w.net.pick_split_node(e, subs[i].s0, &mut nn);
-                let new_edge = self.w.net.alloc_edge();
-                ne.push(new_edge);
-                splits.push(Op::Split { edge: e, s: subs[i].s0, node, new_edge });
+                let (node, new_edge, ends) = self.w.net.plan_cut(e, subs[i].s0, &mut nn, &mut ne);
+                splits.push(Op::Split { edge: e, s: subs[i].s0, node, new_edge, ends });
                 ids[i] = new_edge;
                 cut_nodes[i - 1] = node;
             }

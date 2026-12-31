@@ -387,8 +387,7 @@ mod placed_rails {
         check(&mut a, e, n, &op, op.clone());
 
         let (mut a, e, n) = island();
-        let new_edge = a.w.net.alloc_edge();
-        let split = Op::Split { edge: e, s: 1000.0, node: a.w.net.alloc_node(), new_edge };
+        let (_, new_edge, split) = a.w.net.split_op(e, 1000.0);
         a.w.apply(split.clone()).unwrap();
         let op = Op::Batch(vec![split, props(&a, n, 200), shift(&a, n, new_edge)]);
         assert_eq!(a.undo(), 0);
@@ -4632,7 +4631,7 @@ fn t8103_a_cut_keeps_an_old_tight_curve() {
         a.w.net.validate(&all, &[], &[])
     };
     assert!(matches!(faults(&a)[..], [Issue::Geom { edge, .. }] if edge == e), "{:?}", faults(&a));
-    let split = Op::Split { edge: e, s: 1000.0, node: a.w.net.alloc_node(), new_edge: a.w.net.alloc_edge() };
+    let (_, _, split) = a.w.net.split_op(e, 1000.0);
     a.w.apply(split).unwrap();
     assert!(matches!(faults(&a)[..], [Issue::Geom { edge, .. }] if edge != e), "{:?}", faults(&a));
     a.w.undo().unwrap().unwrap();

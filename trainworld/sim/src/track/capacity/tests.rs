@@ -525,9 +525,7 @@ fn random_op(w: &mut TrackWorld, rng: &mut Rng) -> Option<Op> {
         3 => {
             let e = pick_edge(rng);
             let s = n.edge_len[e as usize] * (0.2 + 0.6 * rng.unit());
-            let node = w.net.alloc_node();
-            let new_edge = w.net.alloc_edge();
-            Op::Split { edge: e, s, node, new_edge }
+            w.net.split_op(e, s).2
         }
         4 => Op::DeleteEdge { id: pick_edge(rng) },
         5 => {

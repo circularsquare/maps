@@ -13,7 +13,7 @@ impl TrackApi {
     fn split_twin(&mut self, e: u32, s: f64) {
         let node = self.w.net.edge_recs[e as usize].blueprint_nodes()[0].node;
         let new_edge = self.w.net.alloc_edge();
-        assert_eq!(self.run_answered(Op::Split { edge: e, s, node, new_edge }), 0, "{}", self.issues());
+        assert_eq!(self.run_answered(Op::Split { edge: e, s, node, new_edge, ends: vec![] }), 0, "{}", self.issues());
     }
 }
 
@@ -660,10 +660,11 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     assert_eq!((half_lo.from, &half_lo.ramps), (c.w.net.edge_line(ec).from, &first_hi.ramps), "first half heights");
     assert_eq!((half_hi.from, &half_hi.ramps), (cut.level, &second_edge.ramps), "second half heights");
 
-    let (n1, e1, n2, e2) = (c.w.net.alloc_node(), c.w.net.alloc_edge(), c.w.net.alloc_node(), c.w.net.alloc_edge());
+    let (_, e1, first) = c.w.net.split_op(ec, lo_c);
+    let (n2, e2, ends) = (c.w.net.alloc_node(), c.w.net.alloc_edge(), c.w.net.cut_ends(ec));
     assert_eq!(c.run(Op::Batch(vec![
-        Op::Split { edge: ec, s: lo_c, node: n1, new_edge: e1 },
-        Op::Split { edge: e1, s: hi_c - s_lo, node: n2, new_edge: e2 },
+        first,
+        Op::Split { edge: e1, s: hi_c - s_lo, node: n2, new_edge: e2, ends },
     ])), 0, "{}", c.issues());
     let split = c.w.net.edge_line(e1);
     assert_same_pis(&c, &stretch_curved.v, &split.v, "stretch_plan curved");

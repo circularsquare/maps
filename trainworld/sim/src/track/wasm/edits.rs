@@ -529,11 +529,11 @@ impl TrackApi {
         if let Err(i) = self.w.net.split_joint(id, s) {
             return self.refuse(i.placing(Placing::Point));
         }
-        let node = self.w.net.alloc_node();
-        let new_edge = self.w.net.alloc_edge();
-        let r = self.run(Op::Split { edge: id, s, node, new_edge });
+        let (mut nodes, mut edges) = (vec![], vec![]);
+        let (node, new_edge, ends) = self.w.net.plan_cut(id, s, &mut nodes, &mut edges);
+        let r = self.run(Op::Split { edge: id, s, node, new_edge, ends });
         if r != 0 {
-            self.release(&[node], &[new_edge]);
+            self.release(&nodes, &edges);
         }
         r
     }

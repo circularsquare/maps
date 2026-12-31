@@ -485,9 +485,8 @@ fn split_keeps_geometry_and_times_and_undoes_exactly() {
     let times = w.svc.lines[l as usize].cumulative(0, HIGH).to_vec();
     let arc = w.net.edge_pieces(e1).iter().find(|p| p.k != 0.0).copied().unwrap();
     let s = arc.s0 + arc.len * 0.4;
-    let n = w.net.alloc_node();
-    let e2 = w.net.alloc_edge();
-    let r = w.apply(Op::Split { edge: e1, s, node: n, new_edge: e2 }).unwrap();
+    let (n, e2, cut) = w.net.split_op(e1, s);
+    let r = w.apply(cut).unwrap();
     assert!(r.dirty.service.demand.is_empty(), "a split must not wake demand");
     assert_eq!(w.net.node_ports[n as usize].n, 2);
     let (l1, l2) = (w.net.edge_len[e1 as usize], w.net.edge_len[e2 as usize]);
@@ -568,20 +567,17 @@ fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
         }
     };
 
-    let n1 = w.net.alloc_node();
-    let e2 = w.net.alloc_edge();
-    w.apply(Op::Split { edge: e1, s: 20.1, node: n1, new_edge: e2 }).unwrap();
+    let (n1, e2, cut) = w.net.split_op(e1, 20.1);
+    w.apply(cut).unwrap();
     check_parts(&w, &[e1, e2], "after first arc split");
 
-    let n2 = w.net.alloc_node();
-    let e3 = w.net.alloc_edge();
-    w.apply(Op::Split { edge: e2, s: 58.1, node: n2, new_edge: e3 }).unwrap();
+    let (n2, e3, cut) = w.net.split_op(e2, 58.1);
+    w.apply(cut).unwrap();
     check_parts(&w, &[e1, e2, e3], "after second arc split");
 
     let straight = w.net.edge_pieces(e3).iter().rfind(|p| p.k == 0.0).copied().unwrap();
-    let n3 = w.net.alloc_node();
-    let e4 = w.net.alloc_edge();
-    w.apply(Op::Split { edge: e3, s: straight.s0 + straight.len * 0.5, node: n3, new_edge: e4 }).unwrap();
+    let (n3, e4, cut) = w.net.split_op(e3,straight.s0 + straight.len * 0.5);
+    w.apply(cut).unwrap();
     check_parts(&w, &[e1, e2, e3, e4], "after straight split");
 
     for _ in 0..3 {
@@ -609,9 +605,10 @@ pub(super) fn cuts_gone_wrong(world: impl Fn() -> TrackWorld, corners: &[Corner]
         let mut from = 0.0;
         let mut say = |what: String| wrong.push(format!("{at} m from the end: {what}"));
         for s in lead.map(|l| want - l).into_iter().chain([want]) {
-            let (edge, node, new_edge) = (parts[parts.len() - 1], w.net.alloc_node(), w.net.alloc_edge());
+            let edge = parts[parts.len() - 1];
             let cut = w.net.split_plan_at(edge, s - from).map(|p| p.3);
-            let Err(issues) = w.apply(Op::Split { edge, s: s - from, node, new_edge }) else {
+            let (_, new_edge, split) = w.net.split_op(edge, s - from);
+            let Err(issues) = w.apply(split) else {
                 from += cut.unwrap();
                 parts.push(new_edge);
                 continue;
@@ -706,10 +703,9 @@ fn t6145_a_crossover_split_on_a_curve_keeps_every_corner() {
         })
         .collect();
 
-    let (n1, e2) = (w.net.alloc_node(), w.net.alloc_edge());
+    let (_, e2, s1) = w.net.split_op(e1, 240.0);
     let (n2, e3) = (w.net.alloc_node(), w.net.alloc_edge());
-    let s1 = Op::Split { edge: e1, s: 240.0, node: n1, new_edge: e2 };
-    let s2 = Op::Split { edge: e2, s: 58.1, node: n2, new_edge: e3 };
+    let s2 = Op::Split { edge: e2, s: 58.1, node: n2, new_edge: e3, ends: w.net.cut_ends(e1) };
     let batch = Op::Batch(vec![s1.clone(), s2.clone()]);
     let _ = crate::track::invariants::take_noted();
     let probe = crate::track::invariants::EditProbe::before(&w.net, &batch, false, (0, 0), 0).unwrap();

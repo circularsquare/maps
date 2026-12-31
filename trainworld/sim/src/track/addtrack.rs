@@ -755,13 +755,9 @@ impl Network {
         let net = self;
         let mut ops = vec![];
         let part_ids: Vec<u32> = parts.iter().map(|&(e, _)| e).collect();
-        // Preserve the running tracks:
-        // - existing joint with stored joins: pair each new passing track with the tracks across that its adjacent
-        //   placed track joins, crossovers aside (skipped when `loose_new` leaves new ends to R90). With more than one
-        //   piece across it needs room to bend onto them, else the edit is refused (an old save's stays loose);
-        // - fresh cut (ids 0 on both sides): pair original tracks by track key (never shifting the line on one-way
-        //   double track) and, unless `loose_new`, pair each new passing track with its adjacent placed track's partner
-        //   on the outer piece. When `loose_new`, new slots keep end id 0 so `store_joins` decides their outer ends.
+        // Each new passing track pairs with the tracks across that its adjacent placed track joins, crossovers aside
+        // (`loose_new` leaves new ends to R90). With more than one piece across it needs room to bend onto them, else the
+        // edit is refused (an old save's stays loose).
         let mut next_end = net.next_end;
         // A planned junction on a piece left whole knows the ends of every track through it, the new ones too.
         for (_, d, keys, _) in built_parts.iter_mut().filter(|p| !p.1.tracks.blueprint_nodes().is_empty()) {
@@ -772,12 +768,10 @@ impl Network {
             d.tracks.set_blueprint_nodes(nodes);
         }
         let mut node_conns: std::collections::BTreeMap<u32, Vec<(u32, u32)>> = std::collections::BTreeMap::new();
-        let mut outer_edits: std::collections::BTreeMap<u32, EdgeData> = std::collections::BTreeMap::new();
         // Legacy passing stations are laid in a single batch. Auto must see the final widths
         // on both sides before the load stores their joins.
-        for (e, d, keys, _) in built_parts.iter_mut().filter(|_| !(free && net.conns_old)) {
+        for (e, d, keys, _) in built_parts.iter_mut().filter(|_| !loose_new && !(free && net.conns_old)) {
             let m = d.tracks.n() as usize;
-            let new_slots: Vec<usize> = keys.iter().map(|&(_, s)| s).collect();
             for w in 0..2usize {
                 let node = if w == 0 { d.a } else { d.b };
                 if !net.node_ok(node) || net.port_count(node) < 2 {
@@ -791,103 +785,49 @@ impl Network {
                         .collect()
                 };
                 let onto = outside(&net.line_ports(node));
+                if onto.is_empty() {
+                    continue;
+                }
                 let ends = net.node_ends(node);
-                let on = |c: u32| ends.iter().filter(move |x| x.edge << 1 | x.w as u32 == c && x.at.id != 0);
+                let on = |c: u32| ends.iter().filter(move |x| x.edge << 1 | x.w as u32 == c);
                 let cur_conns = net.conns_at(node);
-                if onto.iter().any(|&c| on(c).next().is_some()) {
-                    if loose_new {
+                let len = net.edge_len[*e as usize];
+                let room = (outside(&net.ports_at(node)).len() > 1).then(|| {
+                    // The edit cuts the piece at its planned junctions, and a ramp cannot span one.
+                    let clear = net.next_blueprint_node(*e, [0.0, len][w], w == 0).map_or(len, |(_, s)| (s - [0.0, len][w]).abs());
+                    net.end_room(*e).0[w].min(clear)
+                });
+                for &(_, slot) in keys.iter() {
+                    let beside_slot = if slot == 0 { 1 } else if slot + 1 == m { m - 2 } else { continue };
+                    let beside_id = d.tracks.recs()[beside_slot].end[w];
+                    if beside_id == 0 {
                         continue;
                     }
-                    let len = net.edge_len[*e as usize];
-                    let room = (outside(&net.ports_at(node)).len() > 1).then(|| {
-                        // The edit cuts the piece at its planned junctions, and a ramp cannot span one.
-                        let clear = net.next_blueprint_node(*e, [0.0, len][w], w == 0).map_or(len, |(_, s)| (s - [0.0, len][w]).abs());
-                        net.end_room(*e).0[w].min(clear)
-                    });
-                    for &(_, slot) in keys.iter() {
-                        let beside_slot = if slot == 0 { 1 } else if slot + 1 == m { m - 2 } else { continue };
-                        let beside_id = d.tracks.recs()[beside_slot].end[w];
-                        if beside_id == 0 {
+                    if room.is_some_and(|r| !Self::bend_fits(d, slot, r)) {
+                        if free {
                             continue;
                         }
-                        if room.is_some_and(|r| !Self::bend_fits(d, slot, r)) {
-                            if free {
-                                continue;
-                            }
-                            return Err(Issue::PassingHere { node: n });
-                        }
-                        // The neighbour can fan out. A passing rail meets only the outermost partner on
-                        // its side of each piece, since the fan's rails can carry different platform pushes.
-                        let targets: Vec<u32> = onto.iter().filter_map(|&c| {
-                            let partners = on(c).filter(|x| {
-                                let id = x.at.id;
-                                cur_conns.contains(&(beside_id.min(id), beside_id.max(id)))
-                            });
-                            let reversed = w == (c & 1) as usize;
-                            let target = if (slot == 0) != reversed { partners.min_by_key(|x| x.slot) } else { partners.max_by_key(|x| x.slot) };
-                            target.map(|x| x.at.id)
-                        }).collect();
-                        if targets.is_empty() {
-                            continue;
-                        }
-                        let new_id = next_end;
-                        next_end += 1;
-                        d.tracks.recs_mut()[slot].end[w] = new_id;
-                        let entry = node_conns.entry(node).or_insert_with(|| cur_conns.to_vec());
-                        entry.extend(targets.into_iter().map(|tid| (new_id.min(tid), new_id.max(tid))));
+                        return Err(Issue::PassingHere { node: n });
                     }
-                } else {
-                    let &[opposite] = onto.as_slice() else { continue };
-                    let (oe, ow) = (opposite >> 1, (opposite & 1) as usize);
-                    if !net.edge_ok(oe) {
+                    // The neighbour can fan out. A passing rail meets only the outermost partner on
+                    // its side of each piece, since the fan's rails can carry different platform pushes.
+                    let targets: Vec<u32> = onto.iter().filter_map(|&c| {
+                        let partners = on(c).filter(|x| {
+                            let id = x.at.id;
+                            cur_conns.contains(&(beside_id.min(id), beside_id.max(id)))
+                        });
+                        let reversed = w == (c & 1) as usize;
+                        let target = if (slot == 0) != reversed { partners.min_by_key(|x| x.slot) } else { partners.max_by_key(|x| x.slot) };
+                        target.map(|x| x.at.id)
+                    }).collect();
+                    if targets.is_empty() {
                         continue;
                     }
-                    let od = match outer_edits.entry(oe) {
-                        std::collections::btree_map::Entry::Occupied(o) => o.into_mut(),
-                        std::collections::btree_map::Entry::Vacant(v) => {
-                            let Some(ed) = net.edge_data(oe) else { continue };
-                            v.insert(ed)
-                        }
-                    };
-                    if !od.tracks.recs().iter().all(|r| r.end[ow] == 0) || !d.tracks.recs().iter().all(|r| r.end[w] == 0) {
-                        continue;
-                    }
-                    // Verify every original track key on `e` exists on `oe` (fresh split halves share keys).
-                    let orig_match = (0..m)
-                        .filter(|s| !new_slots.contains(s))
-                        .all(|s| od.tracks.slot_of(d.tracks.recs()[s].key).is_some());
-                    if !orig_match {
-                        continue;
-                    }
-                    let mut opp_key_id: Vec<(u8, u32)> = Vec::with_capacity(od.tracks.n() as usize);
-                    for r in od.tracks.recs_mut() {
-                        r.end[ow] = next_end;
-                        opp_key_id.push((r.key, next_end));
-                        next_end += 1;
-                    }
-                    for (s, r) in d.tracks.recs_mut().iter_mut().enumerate() {
-                        if loose_new && new_slots.contains(&s) {
-                            continue;
-                        }
-                        r.end[w] = next_end;
-                        next_end += 1;
-                    }
+                    let new_id = next_end;
+                    next_end += 1;
+                    d.tracks.recs_mut()[slot].end[w] = new_id;
                     let entry = node_conns.entry(node).or_insert_with(|| cur_conns.to_vec());
-                    for s in 0..m {
-                        if loose_new && new_slots.contains(&s) {
-                            continue;
-                        }
-                        let my_id = d.tracks.recs()[s].end[w];
-                        let match_key = if new_slots.contains(&s) {
-                            let beside = if s == 0 { 1 } else if s + 1 == m { m - 2 } else { continue };
-                            d.tracks.recs()[beside].key
-                        } else {
-                            d.tracks.recs()[s].key
-                        };
-                        if let Some(&(_, oid)) = opp_key_id.iter().find(|&&(k, _)| k == match_key) {
-                            entry.push((my_id.min(oid), my_id.max(oid)));
-                        }
-                    }
+                    entry.extend(targets.into_iter().map(|tid| (new_id.min(tid), new_id.max(tid))));
                 }
             }
         }
@@ -895,9 +835,6 @@ impl Network {
         for (e, d, keys, _) in built_parts {
             laid.push((e, keys));
             ops.push(Op::Edge { id: e, data: Some(d) });
-        }
-        for (oe, od) in outer_edits {
-            ops.push(Op::Edge { id: oe, data: Some(od) });
         }
         for (node, mut conns) in node_conns {
             conns.sort_unstable();

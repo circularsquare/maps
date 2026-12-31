@@ -156,12 +156,11 @@ pub(super) struct XoCuts {
     hosts: std::collections::BTreeMap<u32, EdgeData>,
     /// The last real split, as `PriorCut::Split`.
     split: Option<(u32, f64, u32)>,
-    next_id: u32,
 }
 
 impl XoCuts {
-    pub fn new(net: &Network, how: XoCut) -> Self {
-        Self { how, nodes: vec![], edges: vec![], ops: vec![], plans: vec![], hosts: Default::default(), split: None, next_id: net.next_end }
+    pub fn new(how: XoCut) -> Self {
+        Self { how, nodes: vec![], edges: vec![], ops: vec![], plans: vec![], hosts: Default::default(), split: None }
     }
 }
 
@@ -411,7 +410,7 @@ impl TrackApi {
                 own.moved(if k == 0 { 0.0 } else { -asides[asides.len() - 1] })
             }),
         };
-        let mut cuts = XoCuts::new(net, how);
+        let mut cuts = XoCuts::new(how);
         let meets = self.cut_ends(&mut cuts, req, snapped).and_then(|m| {
             if m[0].node == m[1].node { Err(Issue::EdgeLoop { edge: e_first }) } else { Ok(m) }
         });
@@ -474,7 +473,7 @@ impl TrackApi {
         let whole = |node, at| XoMeet { node, bp: true, outer: (e, outer_w, slot), host: (e, host_w), slot_map, at };
         let cut = match cuts.how {
             XoCut::Real => self.split_at(e, s, prior, &mut cuts.nodes, &mut cuts.edges)?,
-            XoCut::Planned | XoCut::Merge => self.cut_at(e, s, nd, at, prior, &mut cuts.next_id, &mut cuts.nodes, &mut cuts.edges)?,
+            XoCut::Planned | XoCut::Merge => self.cut_at(e, s, nd, at, prior, &mut cuts.nodes, &mut cuts.edges)?,
         };
         Ok(match cut {
             Cut::Reuse(node) => whole(node, [self.w.net.node_x[node as usize], self.w.net.node_y[node as usize]]),
@@ -513,8 +512,6 @@ impl TrackApi {
             Some((q, (d, false)))
         }).collect();
         let mut conns = meets.each_ref().map(|m| if net.node_ok(m.node) { net.conns_at(m.node).to_vec() } else { vec![] });
-        // Past the ids the sketch gave out, which the pieces and pairs read from it carry.
-        cuts.next_id = cuts.next_id.max(net.next_end);
         if let Some(inv) = inv {
             self.w.unsketch(inv);
         }
@@ -524,10 +521,10 @@ impl TrackApi {
         };
 
         let net = &self.w.net;
-        let end0 = cuts.next_id;
-        cuts.next_id += 2;
+        let end0 = net.next_end;
+        let mut next_id = end0 + 2;
         for ((m, conns), end) in meets.iter().zip(&mut conns).zip([end0, end0 + 1]) {
-            wire_crossover_end(net, cuts.how, &cuts.hosts, &mut pieces, conns, &mut cuts.next_id, m, end);
+            wire_crossover_end(net, cuts.how, &cuts.hosts, &mut pieces, conns, &mut next_id, m, end);
         }
         let nodes = meets.each_ref().map(|m| m.node);
         let data = crossover_single_data(nodes[0], nodes[1], s.line, end0, s.offs[0], s.offs[1], s.way, s.built, s.kind, s.ramp, s.shift);

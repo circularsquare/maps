@@ -980,8 +980,7 @@ impl TrackApi {
         let (a, from_a, pick0) = branch_end(net, a, toward_a, self.pick_at[0], tracks)?;
         let a = split_room(net, a, toward_a);
         on_ramp_end(net, a)?;
-        let mut ids = self.w.net.next_end;
-        let mut ra = self.resolve(a, pick0, None, &mut ids, &mut new_nodes, &mut new_edges)?;
+        let mut ra = self.resolve(a, pick0, None, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut ra, from_a);
         let toward_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
         let (b, from_b, pick1) = match branch_end(&self.w.net, b, toward_b, self.pick_at[1], tracks) {
@@ -998,7 +997,7 @@ impl TrackApi {
         }
         let existing = [matches!(a, End::Node(_)), matches!(b, End::Node(_))];
         at_station = [at_station[0] || from_a.is_some(), at_station[1] || from_b.is_some()];
-        let mut rb = self.resolve(b, pick1, Some(&ra), &mut ids, &mut new_nodes, &mut new_edges)
+        let mut rb = self.resolve(b, pick1, Some(&ra), &mut new_nodes, &mut new_edges)
             .inspect_err(|_| self.release(&new_nodes, &new_edges))?;
         leave_away(&mut rb, from_b);
         let picks = [pick0, pick1];
@@ -1240,6 +1239,7 @@ impl TrackApi {
             express = Some(ex);
         }
         let ends = [&ra, &rb];
+        let mut ids = self.w.net.next_end;
         if !quad {
             self.bundle_ends(&mut ops, ends, &joins, &shifted, end_lens, &mut ids);
         }
@@ -1380,12 +1380,8 @@ impl TrackApi {
                         fresh.push((*e, *slot, *w, x.id, None));
                     }
                 }
-                // T-5145: resolve the two split halves from the sketched node (w == 1 and w == 0, non-drawn)
-                // rather than pre-second-split edge ids, so a dual split with s2 < s1 still pairs the halves at n1.
-                if split && net.blueprint_host(node).is_none() {
-                    for (x, _, slot, _) in at.iter().filter(|t| !t.0.drawn && t.3 == 1) {
-                        pairs.extend(at.iter().filter(|t| !t.0.drawn && t.3 == 0 && t.2 == *slot && t.0.side != x.side).map(|t| (x.id.min(t.0.id), x.id.max(t.0.id))));
-                    }
+                if split {
+                    pairs.extend(net.conns_at(node));
                 }
                 for &(x, e, slot, w) in at.iter().filter(|t| t.0.drawn) {
                     let k = net.edge_recs[e as usize].n() as usize;

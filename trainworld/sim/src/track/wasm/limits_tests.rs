@@ -129,9 +129,8 @@ fn a_piece_limit_is_kept_within_its_kind() {
 fn a_split_keeps_the_limit_on_both_halves_and_unlike_pieces_never_join() {
     let (mut a, _l, e) = two_pieces();
     assert_eq!(a.set_edges_limit(&[e[1]], 60), 0);
-    let node = a.w.net.alloc_node();
-    let new_edge = a.w.net.alloc_edge();
-    a.w.apply(Op::Split { edge: e[1], s: 20000.0, node, new_edge }).unwrap();
+    let (_, new_edge, cut) = a.w.net.split_op(e[1], 20000.0);
+    a.w.apply(cut).unwrap();
     assert_eq!((a.w.net.edge_limit[e[1] as usize], a.w.net.edge_limit[new_edge as usize]), (60, 60));
     // the joint between the two halves joins (same limit); the joint between e0 and e1 does not
     let (ops, _) = a.w.unjoin_near(e[1], 1000.0, 30000.0).expect("the halves join");

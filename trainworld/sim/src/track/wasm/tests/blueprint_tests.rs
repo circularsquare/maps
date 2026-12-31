@@ -541,8 +541,7 @@ fn t6362_station_over_built_and_planned_track() {
             }
             let dragged = a.save();
             if !built {
-                let new_edge = a.w.net.alloc_edge();
-                let cut = Op::Split { edge: e, s: 400.0, node: a.w.net.alloc_node(), new_edge };
+                let (_, new_edge, cut) = a.w.net.split_op(e, 400.0);
                 a.w.apply(cut).unwrap();
                 let parts = a.try_with_planned_view(false, |this| Ok([e, new_edge].map(|e| this.w.net.edge_kind[e as usize]))).unwrap();
                 assert_eq!(parts, [TrackKind::Tram; 2], "{case}: cut");

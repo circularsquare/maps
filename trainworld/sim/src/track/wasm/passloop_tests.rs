@@ -176,6 +176,8 @@ fn t7193_slower_line_takes_the_passing_track() {
 fn t7193_which_stops_move_at_passing_stations() {
     cosmetic_and_blueprint_edits_leave_a_lone_express_inside();
     planned_crossover_cut_keeps_the_express_inside();
+    removing_a_joint_station_keeps_the_express_inside();
+    a_change_at_a_cut_moves_the_express_out();
     crate::track::passing::passing_platform_over_a_slower_approach();
     a_turnback_at_the_next_station_does_not_move_an_unaimed_stop();
     waypoint_blocks_only_its_own_platform();
@@ -188,6 +190,33 @@ fn t7193_which_stops_move_at_passing_stations() {
     an_edit_sorts_only_where_it_changed_something();
     an_express_that_leaves_makes_room();
     a_longer_far_piece_makes_its_line_the_fastest();
+    old_passing_tracks_are_joined_on_load();
+}
+
+/// T-8399: a save from before passing tracks were track has them laid on load, joined at both ends, and the slower
+/// line stops on them.
+fn old_passing_tracks_are_joined_on_load() {
+    let (mut a, s) = passing_scene(5, &[]);
+    let b = s[2];
+    let local = line(&mut a, &s);
+    let express = line(&mut a, &[s[0], b, s[4]]);
+    construct_if_planned(&mut a, express);
+    let mut d = a.w.net.station_data(b).unwrap();
+    d.upgrades |= upgrades::PASSING;
+    assert_eq!(a.run(Op::Station { node: b, data: Some(d) }), 0, "{}", a.issues());
+    let mut old = test_util::api_rich_side(true);
+    old.set_load_level(crate::track::save::STORED_JOINS_LEVEL - 1);
+    assert!(old.load(&a.save()));
+
+    let net = &old.w.net;
+    let (e, _) = net.anchor_of(b).unwrap();
+    assert_eq!(net.edge_tracks[e as usize], 4);
+    let unjoined: Vec<_> = [0, 1].into_iter().flat_map(|w| [0, 3].map(|slot| (w, slot)))
+        .filter(|&(w, slot)| net.linked_ends(e << 1 | w, slot).is_empty())
+        .collect();
+    assert!(unjoined.is_empty(), "passing track ends with no join (end, slot): {unjoined:?}");
+    assert!(passing_slots(&old, local, b).iter().all(|x| [0, 3].contains(x)));
+    assert!(passing_slots(&old, express, b).iter().all(|x| [1, 2].contains(x)));
 }
 
 fn passing_scene(count: usize, passing: &[usize]) -> (TrackApi, Vec<u32>) {
@@ -198,7 +227,9 @@ fn passing_scene(count: usize, passing: &[usize]) -> (TrackApi, Vec<u32>) {
     for &i in passing {
         assert_eq!(s.a.set_station_upgrade(&[s.stations[i]], upgrades::PASSING, true), 0, "{}", s.a.issues());
     }
-    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    if !passing.is_empty() {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
     (s.a, s.stations)
 }
 
@@ -266,15 +297,21 @@ fn four_track_middle() -> (TrackApi, [u32; 3]) {
     (a, [west, b, east])
 }
 
+/// A line alone on the inner platforms at `b`, which any sort there would move out, and its slots.
+fn lone_inside(a: &mut TrackApi, stops: [u32; 3]) -> (u32, [i32; 2]) {
+    let first = line(a, &stops);
+    construct_if_planned(a, first);
+    let fast = line(a, &stops);
+    construct_if_planned(a, fast);
+    assert_eq!(a.remove_line(first), 0);
+    let inside = passing_slots(a, fast, stops[1]);
+    assert!(inside.iter().all(|x| [1, 2].contains(x)));
+    (fast, inside)
+}
+
 fn planned_crossover_cut_keeps_the_express_inside() {
     let (mut a, [west, b, east]) = four_track_middle();
-    let first = line(&mut a, &[west, b, east]);
-    construct_if_planned(&mut a, first);
-    let fast = line(&mut a, &[west, b, east]);
-    construct_if_planned(&mut a, fast);
-    assert_eq!(a.remove_line(first), 0);
-    let inside = passing_slots(&a, fast, b);
-    assert!(inside.iter().all(|x| [1, 2].contains(x)));
+    let (fast, inside) = lone_inside(&mut a, [west, b, east]);
     let host = piece_at(&a, 2900.0);
     assert_eq!(a.w.net.anchor_of(b).unwrap().0, host);
     test_util::draw_xo(&mut a, 2350.0, 2.0, 2500.0, -2.0);
@@ -283,6 +320,105 @@ fn planned_crossover_cut_keeps_the_express_inside() {
     assert_ne!(a.w.net.anchor_of(b).unwrap().0, host);
     assert_eq!(a.w.net.station_passing_state(b), 2);
     assert_eq!(passing_slots(&a, fast, b), inside);
+
+    // An automatic crossover goes with the last line that wants it, and the cut pieces join again.
+    let (mut a, [west, b, east]) = four_track_middle();
+    let (fast, inside) = lone_inside(&mut a, [west, b, east]);
+    let whole = a.w.net.anchor_of(b).unwrap().0;
+    let len = a.w.net.edge_len[whole as usize];
+    let ending = line(&mut a, &[b, east]);
+    let joined = |a: &TrackApi| (a.w.net.edge_len[a.w.net.anchor_of(b).unwrap().0 as usize] - len).abs() < 0.01;
+    assert!(!a.w.net.line_constructed(ending) && !joined(&a), "its planned crossover cuts the piece");
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.remove_line(ending), 0, "{}", a.issues());
+    assert!(joined(&a));
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.undo(), 0);
+    assert!(!joined(&a));
+    assert_eq!(passing_slots(&a, fast, b), inside);
+    assert_eq!(a.redo(), 0);
+    assert!(joined(&a));
+    assert_eq!(passing_slots(&a, fast, b), inside);
+
+    assert_eq!(a.undo(), 0);
+    construct_if_planned(&mut a, ending);
+    assert!(a.w.net.line_constructed(ending));
+    assert!(passing_slots(&a, fast, b).iter().all(|x| [0, 3].contains(x)), "Construct moves it");
+}
+
+/// Real changes at the node of a cut in the same edit, with no line routed anew.
+fn a_change_at_a_cut_moves_the_express_out() {
+    for change in ["none", "connection", "move"] {
+        let (mut a, [west, b, east]) = four_track_middle();
+        let (fast, inside) = lone_inside(&mut a, [west, b, east]);
+        let host = a.w.net.anchor_of(b).unwrap().0;
+        let s = a.w.net.project(host, 2500.0, 0.0).0;
+        let mut data = a.w.net.split_plan(host, s).unwrap().0;
+        let (node, _, cut) = a.w.net.split_op(host, s);
+        let Op::Split { ends, .. } = &cut else { unreachable!() };
+        let mut ops = vec![cut.clone()];
+        match change {
+            "connection" => {
+                let conns = ends.iter().map(|x| (x.1[0], x.1[1])).chain([(ends[0].1[0], ends[1].1[1])]).collect();
+                ops.push(Op::Conns { node, conns });
+            }
+            "move" => {
+                // (a raw move drags built rail, which the rule checks refuse)
+                a.allow_invariant_breaks();
+                data.y += 0.5;
+                ops.push(Op::Node { id: node, data: Some(data) });
+            }
+            _ => {}
+        }
+        assert_eq!(a.run(Op::Batch(ops)), 0, "{change}: {}", a.issues());
+        let now = passing_slots(&a, fast, b);
+        if change == "none" {
+            assert_eq!(now, inside);
+        } else {
+            assert!(now.iter().all(|x| [0, 3].contains(x)), "{change}: {now:?}");
+        }
+    }
+}
+
+/// The passing station's piece can be the one renamed onto the other, which runs the other way.
+fn removing_a_joint_station_keeps_the_express_inside() {
+    use test_util::{api_rich, at_node, ends, free, node_near, old_node_station, scenes::TEMPLATE_ISLAND, tool_station};
+    for renamed in [false, true] {
+        let mut a = api_rich();
+        a.set_quad_by_direction(true);
+        let mut lay = |from: f64, to: f64, tracks: u8| {
+            let end = |a: &TrackApi, x: f64| {
+                let there = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 1.0);
+                there.map_or(free(x, 0.0), |n| at_node(a, n))
+            };
+            let route = ends(end(&a, from), end(&a, to));
+            assert_eq!(a.add_route(&route, &[], tracks, false), 0, "renamed={renamed}: {}", a.issues());
+        };
+        lay(0.0, 2000.0, 2);
+        lay(6000.0, 8000.0, 2);
+        if renamed {
+            lay(6000.0, 4000.0, 4);
+            lay(2000.0, 4000.0, 4);
+        } else {
+            lay(2000.0, 4000.0, 4);
+            lay(6000.0, 4000.0, 4);
+        }
+        let [n_west, joint, n_east] = [0.0, 4000.0, 8000.0].map(|x| node_near(&a, x, 0.0));
+        let [west, east] = [(n_west, "West"), (n_east, "East")].map(|(n, name)| tool_station(&mut a, n, 200, name));
+        let host = piece_at(&a, 3500.0);
+        assert_eq!(a.add_station_as(3, host, 3500.0, 0.0, 120, "Middle".into(), TEMPLATE_ISLAND, 4, 3500.0, 0.0), 0, "{}", a.issues());
+        let b = station_near(&a, 3500.0);
+        old_node_station(&mut a, joint, 120, "Joint");
+        assert_eq!(a.construct_all(), 0, "renamed={renamed}: {}", a.issues());
+        assert!(a.w.net.station_built(joint) && a.w.net.anchor_of(joint).is_none());
+        let (fast, _) = lone_inside(&mut a, [west, b, east]);
+        assert_eq!(a.remove_station(joint), 0, "renamed={renamed}: {}", a.issues());
+        let onto = a.w.net.anchor_of(b).unwrap().0;
+        assert!((a.w.net.edge_len[onto as usize] - 4000.0).abs() < 1.0, "renamed={renamed}: the pieces join");
+        assert_eq!(onto != host, renamed);
+        assert_eq!(a.w.net.station_passing_state(b), 2);
+        assert!(passing_slots(&a, fast, b).iter().all(|x| [1, 2].contains(x)), "renamed={renamed}: {:?}", passing_slots(&a, fast, b));
+    }
 }
 
 // Set up old automatic assignments that the forward edit would now sort immediately.

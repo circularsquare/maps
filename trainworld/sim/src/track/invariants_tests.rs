@@ -309,7 +309,7 @@ fn i3_catches_moved_rails() {
     // cut twice, the far cut first: the parts' ramps put end to end are the piece's
     let mut cut = high(Some([500.0, 800.0]), 1);
     let splits: Vec<Op> = [900.0, 400.0]
-        .map(|s| Op::Split { edge: e, s, node: cut.w.net.alloc_node(), new_edge: cut.w.net.alloc_edge() })
+        .map(|s| cut.w.net.split_op(e, s).2)
         .into();
     let p = EditProbe::before(&cut.w.net, &Op::Batch(splits.clone()), false, (0, 0), 0).unwrap();
     cut.unchecked(|t| splits.into_iter().for_each(|op| {
@@ -445,9 +445,7 @@ fn i3_on_split_then_delete_or_downgrade() {
         let mut t = api();
         assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
         let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
-        let (node, new_edge) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
-        let split = Op::Split { edge: e, s: t.w.net.edge_len[e as usize] / 2.0, node, new_edge };
-        let (cut_node, half) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
+        let (_, new_edge, split) = t.w.net.split_op(e, t.w.net.edge_len[e as usize] / 2.0);
         // (the part's data as one track, from the piece it is cut from before the split, from itself after)
         let then = |net: &super::net::Network, from: u32, part: u32| match (arm, net.edge_data(from)) {
             ("keep one", Some(mut d)) => {
@@ -463,11 +461,13 @@ fn i3_on_split_then_delete_or_downgrade() {
         let mut p = EditProbe::before(&t.w.net, &Op::Batch(vec![split.clone(), then(&t.w.net, e, new_edge)]), false, (0, 0), 0).unwrap();
         t.unchecked(|t| {
             t.w.apply(split).unwrap();
-            let part = if on_half { half } else { new_edge };
+            let mut part = new_edge;
             if on_half {
                 let len1 = t.w.net.edge_len[new_edge as usize] / 2.0;
-                t.w.apply(Op::Split { edge: new_edge, s: len1, node: cut_node, new_edge: half }).unwrap();
+                let (_, half, cut) = t.w.net.split_op(new_edge, len1);
+                t.w.apply(cut).unwrap();
                 p.follow_cuts(&[super::world::TrackRemap::Split { edge: new_edge, new_edge: half, len1, c: 0, before: 0, shift: 0 }]);
+                part = half;
             }
             let op = then(&t.w.net, part, part);
             t.w.apply(op).unwrap();
@@ -489,7 +489,8 @@ fn i3_on_split_then_delete_or_downgrade() {
         let mut p = EditProbe::before(&t.w.net, &op, false, (0, 0), 0).unwrap();
         t.unchecked(|t| {
             t.w.apply(op).unwrap();
-            t.w.apply(Op::Split { edge: e, s: len1, node, new_edge }).unwrap();
+            let ends = t.w.net.cut_ends(e);
+            t.w.apply(Op::Split { edge: e, s: len1, node, new_edge, ends }).unwrap();
         });
         p.follow_cuts(&[super::world::TrackRemap::Split { edge: e, new_edge, len1, c: 0, before: 0, shift: 0 }]);
         p.after(&t.w.net, &Ok::<(), Vec<Issue>>(()), &[e, new_edge]);
@@ -506,10 +507,8 @@ fn i3_quiet_on_middle_window_split() {
     assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
     let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
     let len = t.w.net.edge_len[e as usize];
-    let (n1, e1) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
-    let (n2, e2) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
-    let s1 = Op::Split { edge: e, s: len / 2.0, node: n1, new_edge: e1 };
-    let s2 = Op::Split { edge: e, s: len / 4.0, node: n2, new_edge: e2 };
+    let (_, _, s1) = t.w.net.split_op(e, len / 2.0);
+    let (_, e2, s2) = t.w.net.split_op(e, len / 4.0);
     let batch = Op::Batch(vec![s1.clone(), s2.clone(), Op::DeleteEdge { id: e2 }]);
     let p = EditProbe::before(&t.w.net, &batch, false, (0, 0), 0).unwrap();
     t.unchecked(|t| {

@@ -107,12 +107,15 @@ pub use super::lateral::{LineOff, TrackEase, EASE_SCALE};
 // A path window has four bits per endpoint, with zero reserved for the part's own end.
 pub const MAX_BLUEPRINT_NODES: usize = 15;
 
+/// By track key, the ids of the ends a cut makes there: the first half's, then the second's.
+pub type CutEnds = Vec<(u8, [u32; 2])>;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlueprintNode {
     /// Same fixed point as TrackEase so a split has one boundary.
     pub s: i64,
     pub node: u32,
-    pub ends: Vec<(u8, [u32; 2])>,
+    pub ends: CutEnds,
 }
 
 impl TrackRec {
