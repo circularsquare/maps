@@ -150,3 +150,7 @@ Nothing.
 About 120 lines removed, 55 added. 45 minutes: T-8538 (21 added, 35 removed) took 29 from launch to landing, T-8540 (78 added, 99 removed) took 25; this adds a check with a server build. Builder: Sonnet, as every choice is made here.
 
 VERDICT: simplest that changes nothing a player sees
+
+## After the check (this wins over the steps)
+1. In `init`'s outer catch, `letGoSlot()` stays on the branch that isn't a `StorageReadError` when that one goes to `failOpen`.
+2. `t3395-saves.mjs`: only if it fails in your tree, run it once on master too, and count only what master doesn't have.
