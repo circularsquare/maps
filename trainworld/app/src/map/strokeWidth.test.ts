@@ -699,7 +699,7 @@ for (let i = 180; i <= 400; i++) {
 for (const [look, width, line] of [
   [0, 1, 0], [F_HSR, 1, 0], [F_MONORAIL, 1, F_MONORAIL], [F_RUBBER, 1, F_RUBBER], [F_MAGLEV, 1, F_MAGLEV], [F_TRAM, TRAM_WIDTH, F_TRAM], [BUSWAY_LOOK, TRAM_WIDTH, F_TRAM], [F_CABLE, CABLE_WIDTH, F_CABLE],
 ]) assert(lookWidth(look | F_BLUEPRINT) === width && lineLook(look | F_BLUEPRINT) === line, `look ${look}: width ${lookWidth(look)}, on its lines ${lineLook(look)}`);
-// A line on rubber-tired track has a black middle an eighth of its width, one on monorail track white dots a third of it:
+// A line on rubber-tired track has a black middle a twelfth of its width, one on monorail track white dots a third of it:
 // one down a double while it is one stroke, one down each track once the gap between them opens.
 {
   const looks = [{ name: "rubber-tired", share: RUBBER_LINE, on: { rubber: true } }, { name: "monorail", share: DOT_SHARE, on: { monorail: true } }];
