@@ -208,28 +208,30 @@ mod tests {
     #[test]
     fn new_lines_turn_on_both_platforms_of_a_terminal() {
         use crate::track::{upgrades::TERMINAL, wasm::cycle_new_line};
-        let scene = scenes::straight(2, 8000.0, &[(1000.0, "West"), (7000.0, "East")]);
-        let mut a = scene.a;
-        assert_eq!(a.construct_all(), 0);
-        assert_eq!(a.set_station_upgrade(&scene.stations, TERMINAL, true), 0);
-        let mut w = a.into_world();
-        // (all stored before the first is laid, as realsave does: the second then has a way over the first one's crossovers)
-        let ids = [0, 1].map(|_| {
-            let id = w.net.alloc_line();
-            let d = crate::track::tests::line_data(&w, &scene.stations, id, Some([2, 1, 1]));
-            w.net.set_line(id, Some(d)).unwrap();
-            id
-        });
-        for id in ids {
-            let d = w.net.line_data(id).unwrap();
-            let (op, left) = cycle_new_line(&mut w, id, d);
-            assert!(left.is_none(), "{left:?}");
-            w.apply(op).unwrap();
-        }
-        w.rebuild_service();
-        for id in ids {
-            let places: Vec<_> = w.svc.lines[id as usize].ends.iter().map(|e| e.places()).collect();
-            assert_eq!(places, [2, 2], "line {id}");
+        for east in [7000.0, 1777.0] {
+            let scene = scenes::straight(2, 8000.0, &[(1000.0, "West"), (east, "East")]);
+            let mut a = scene.a;
+            assert_eq!(a.construct_all(), 0);
+            assert_eq!(a.set_station_upgrade(&scene.stations, TERMINAL, true), 0);
+            let mut w = a.into_world();
+            // (all stored before the first is laid, as realsave does: the second then has a way over the first one's crossovers)
+            let ids = [0, 1].map(|_| {
+                let id = w.net.alloc_line();
+                let d = crate::track::tests::line_data(&w, &scene.stations, id, Some([2, 1, 1]));
+                w.net.set_line(id, Some(d)).unwrap();
+                id
+            });
+            for id in ids {
+                let d = w.net.line_data(id).unwrap();
+                let (op, left) = cycle_new_line(&mut w, id, d);
+                assert!(left.is_none(), "{left:?}");
+                w.apply(op).unwrap();
+            }
+            w.rebuild_service();
+            for id in ids {
+                let places: Vec<_> = w.svc.lines[id as usize].ends.iter().map(|e| e.places()).collect();
+                assert_eq!(places, [2, 2], "east {east}, line {id}");
+            }
         }
     }
 

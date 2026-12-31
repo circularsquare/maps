@@ -636,7 +636,15 @@ impl TrackApi {
             for l in lines {
                 let built = self.line_ends(l).iter().filter(|(_, n)| stations.contains(&n.station)).all(|(_, n)| self.w.net.station_built(n.station));
                 if self.runs_join(l) {
-                    self.lay_lit_turns(l, |_| true, built, View::Planned, &mut laid);
+                    let view = View::of_built(self.w.was_built(l));
+                    self.lay_used(l, built, &mut laid, |api, laid, again| {
+                        if again {
+                            api.write_cycle_runs(l, true, view, laid, &mut None);
+                        } else {
+                            api.lay_end_turns(l, built, view, laid, &mut None);
+                        }
+                        true
+                    });
                 } else {
                     self.relay_broken([(l, turns::Relay { built, running: self.w.net.edit_from(l).running })], &mut laid);
                 }

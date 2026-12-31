@@ -1030,6 +1030,89 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
     a_line_broken_elsewhere_gets_no_word_of_room();
     four_platforms_come_off_down_to_any_one(false);
     four_platforms_come_off_down_to_any_one(true);
+    short_lines_get_both_ways();
+}
+
+/// T-8530: 777 m apart, the crossover laid for a platform makes a quicker way, and the platforms get what they lack on that one too.
+fn short_lines_get_both_ways() {
+    use crate::track::upgrades::TERMINAL;
+    let ends = |a: &mut TrackApi, l: u32| {
+        a.w.settle_owed();
+        a.w.svc.lines[l as usize].ends.each_ref().map(|e| (e.places(), e.why))
+    };
+    let turn_on = |a: &mut TrackApi, stations: &[u32]| assert_eq!(a.set_station_upgrade(stations, TERMINAL, true), 0, "{}", a.issues());
+    let both = [(2, None); 2];
+    for apart in [777.0, 2000.0] {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, apart + 600.0, &[(300.0, "W"), (300.0 + apart, "E")]);
+        turn_on(&mut a, &stations);
+        let l = a.new_line_id();
+        add_line(&mut a, l, stations[0], stations[1]);
+        assert_eq!((ends(&mut a, l), singles(&a).len()), (both, 4), "{apart} m, Terminals first");
+    }
+    for (built, together) in [(false, true), (true, true), (true, false)] {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 1377.0, &[(300.0, "W"), (1077.0, "E")]);
+        let l = a.new_line_id();
+        add_line(&mut a, l, stations[0], stations[1]);
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        let (cash, price) = (a.cash(), stations.iter().map(|&n| a.station_upgrade_cost(n, TERMINAL)).sum::<f64>());
+        if together {
+            let mut ops: Vec<Op> = stations.iter().map(|&node| {
+                let d = a.w.net.station_data(node).unwrap();
+                Op::Station { node, data: Some(StationData { upgrades: d.upgrades | TERMINAL, ..d }) }
+            }).collect();
+            let inv = a.w.sketch(Op::Batch(ops.clone()), false).unwrap();
+            ops.extend(a.second_platforms(&stations));
+            a.w.unsketch(inv);
+            let (plan, nodes, edges, _) = a.plan_terminal_turns_ops(&ops, &stations, true);
+            a.release(&nodes, &edges);
+            let planned = plan.iter().rev().find_map(|op| match op {
+                Op::Line { id, data: Some(d) } if *id == l => Some([d.path.clone(), d.back.as_ref().map_or(vec![], |b| b.path.clone())]),
+                _ => None,
+            });
+            turn_on(&mut a, &stations);
+            assert_eq!(planned, Some(a.stored_paths(l).map(<[PathEntry]>::to_vec)), "built {built}: the commit finds the line where it belongs");
+        } else {
+            turn_on(&mut a, &stations[..1]);
+            assert_eq!((ends(&mut a, l)[1], singles(&a).len()), (both[1], 3), "the first of two");
+            turn_on(&mut a, &stations[1..]);
+        }
+        assert_eq!((ends(&mut a, l), singles(&a).len()), (both, 4), "built {built}, together {together}");
+        if built {
+            assert!((cash - a.cash() - price).abs() < 1e-6, "paid {} of {price}", cash - a.cash());
+        }
+    }
+    // (guards `Laid::lent`) an edit to a running line's own stops lets it wait for the crossover it draws at its new end
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 3600.0, &[(300.0, "W"), (1077.0, "M"), (3300.0, "E")]);
+    turn_on(&mut a, &stations[..2]);
+    let l = a.new_line_id();
+    add_line(&mut a, l, stations[0], stations[2]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.line_running(l), "premise: it runs");
+    assert_eq!(a.set_stops(l, &stations[..2]), 0, "{}", a.issues());
+    assert_eq!(ends(&mut a, l), both, "cut short");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(ends(&mut a, l), both, "cut short, constructed");
+    // (guards `Laid::lent`) Terminals for a planned line and a running one beside it leave the running one on built track
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 5000.0, &[(300.0, "W"), (1077.0, "M")]);
+    let [planned, running] = [0, 1].map(|_| {
+        let l = a.new_line_id();
+        add_line(&mut a, l, stations[0], stations[1]);
+        l
+    });
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let piece = scenes::piece_near(&a, 4300.0, 0.0);
+    assert_eq!(a.add_station(3, piece, 4300.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    let b = a.last_stations()[0];
+    assert_eq!(a.set_stops(planned, &[stations[0], b]), 0, "{}", a.issues());
+    let trip = a.round_trip_s(running, &Laid::default()).unwrap();
+    turn_on(&mut a, &[stations[0], b]);
+    a.w.settle_owed();
+    let net = &a.w.net;
+    assert!(!net.line_constructed(planned) && net.line_constructed(running) && a.line_running(running));
+    assert!(a.stored_paths(running).into_iter().flatten().all(|&p| net.edge_built[path_edge(p) as usize]), "on built track");
+    assert!(a.round_trip_s(running, &Laid::default()).is_some_and(|s| s <= trip + 1e-6), "as quick as before");
 }
 
 /// `tracks` platform tracks at E run onto two doubles at one joint, at `joint_x`, and a line comes from W by the second, which

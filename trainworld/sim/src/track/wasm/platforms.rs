@@ -771,11 +771,22 @@ fn platform_limit(trip: f64) -> f64 {
 }
 
 impl TrackApi {
+    /// The last stop of line `l`'s run `r`, where its trains turn back. None on a circle, whose trains go on around.
+    fn turn_stop(&self, l: u32, r: usize) -> Option<&RunStop> {
+        let net = &self.w.net;
+        net.line_runs(l)[r].last().filter(|_| net.line_loop(l) != crate::track::net::LoopKind::Circle)
+    }
+
+    /// Whether the edit `from` made line `l` turn back at the end of its run `r`, on a platform the game may choose.
+    fn new_end(&self, l: u32, r: usize, from: &crate::track::net::EditFrom) -> bool {
+        self.turn_stop(l, r).is_some_and(|s| from.gave_end(s))
+    }
+
     /// A way over another line's crossovers can run a whole lap too far. In that case only the
     /// trip after laying our own crossovers can set the limit for moving an end.
     pub(super) fn pick_before_laying(&mut self, l: u32, lays: Option<bool>, laid: &mut Laid) {
         let net = &self.w.net;
-        if net.line_path(l).is_empty() || !net.line_runs(l).iter().filter_map(|run| run.last()).any(|s| laid.from.gave_end(s)) {
+        if net.line_path(l).is_empty() || !(0..2).any(|r| self.new_end(l, r, &laid.from)) {
             return;
         }
         let Some(trip) = self.round_trip_s(l, laid) else { return };
@@ -793,8 +804,7 @@ impl TrackApi {
     /// a list.
     pub(super) fn pick_free_platforms(&mut self, l: u32, lays: Option<bool>, laid: &mut Laid) -> bool {
         let from = laid.from.clone();
-        let new = |net: &Network, r: usize| net.line_runs(l)[r].last().is_some_and(|s| from.gave_end(s));
-        if !(0..2).any(|r| new(&self.w.net, r)) {
+        if !(0..2).any(|r| self.new_end(l, r, &from)) {
             return false;
         }
         let was = laid.ops.len();
@@ -803,7 +813,7 @@ impl TrackApi {
         }
         let limit = laid.trip_limit;
         for r in 0..2 {
-            let Some((limit, choices)) = limit.filter(|_| new(&self.w.net, r)).and_then(|s| Some((s, self.free_platforms(l, r, lays.is_some())?))) else { continue };
+            let Some((limit, choices)) = limit.filter(|_| self.new_end(l, r, &from)).and_then(|s| Some((s, self.free_platforms(l, r, lays.is_some())?))) else { continue };
             let (mut tries, mut way_out) = (0, lays);
             for (keys, has_own, lacks_way_out) in choices {
                 if has_own {
@@ -860,10 +870,7 @@ impl TrackApi {
     /// the station: they use the platforms that track leads to.
     fn free_platforms(&self, l: u32, r: usize, lays: bool) -> Option<Vec<(u16, bool, bool)>> {
         let net = &self.w.net;
-        if net.line_loop(l) == crate::track::net::LoopKind::Circle {
-            return None;
-        }
-        let station = net.line_runs(l)[r].last()?.node;
+        let station = self.turn_stop(l, r)?.node;
         let line = self.end_runs(l, station);
         let arrive = *line[0].last().filter(|&&p| net.path_nodes(p).1 == station)?;
         line[1].first().filter(|&&p| net.turns_back(arrive, p))?;

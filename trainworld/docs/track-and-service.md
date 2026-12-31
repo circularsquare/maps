@@ -520,7 +520,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`lay_lit_turns`; the places in order: `turn_tries`). Where the platform tracks have come together on the line's two tracks further
   out, one crossover there serves them all, and the one for the other direction goes across it as an X. Elsewhere each platform gets a
   crossover straight to the line's track. One is laid at a time, and what
-  is still missing is asked again after it. Where none of these opens a way, both crossovers go on the line's own two tracks past each
+  is still missing is asked again after it. The line then takes its quickest way over them, and what its platforms lack on that way is
+  laid too (`lay_end_turns`). A running line waits for a new crossover only when the player edits that line's own stops: an edit to a
+  station or another line never moves it onto something unbuilt (`Laid::lent`). Where none of these opens a way, both crossovers go on the line's own two tracks past each
   joint with other track within 450 m (`past_joints`), and stay if the pair opens one; once all is laid, one that no way uses goes
   again (`lay_used`). Where the same edit laid a crossover beside the platform for the line's own turn, that
   one comes off again if the line then takes at most 20 s longer and every platform keeps its way in and out (`lay_used`). Where a platform

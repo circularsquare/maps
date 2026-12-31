@@ -54,16 +54,23 @@ impl Laid {
     /// like a last choice and be taken back.
     fn runs<'a>(&'a self, inp: &'a CycleInput) -> CycleRuns<'a> {
         let runs = inp.runs();
-        CycleRuns { own: [runs.own[0], &self.singles], ..runs }
+        CycleRuns { own: [runs.own[0], self.lent(runs.view)], ..runs }
+    }
+
+    /// The crossovers laid so far that count as built in `view`. A running line waits for a new one only while its own stops
+    /// are edited: an edit to a station or another line never moves it onto something unbuilt. (A built one needs no lending.)
+    fn lent(&self, view: View) -> &[u32] {
+        if view.built_only && !self.from.running { &[] } else { &self.singles }
     }
 
     /// The track the edited line `d` is routed on once the crossovers laid so far are there.
     pub(in crate::track::wasm) fn see(&self, net: &Network, d: &LineData) -> LineView<'_> {
-        LineView { own: [&self.from.own, &self.singles], ..self.from.see(net, d) }
+        let seen = self.from.see(net, d);
+        LineView { own: [&self.from.own, self.lent(seen.view)], ..seen }
     }
 
     fn with_laid(&self, view: View) -> LineView<'_> {
-        LineView { own: [&self.from.own, &self.singles], ..self.line_view(view) }
+        LineView { own: [&self.from.own, self.lent(view)], ..self.line_view(view) }
     }
 
     fn line_view(&self, view: View) -> LineView<'_> {
@@ -1162,11 +1169,32 @@ impl TrackApi {
         if routed && (picked || moved) {
             let before_sc = out.singles.len();
             self.lit_turns(l, built, false, view, out, &mut known);
-            if out.singles.len() > before_sc {
-                self.write_cycle_runs(l, true, view, out, &mut known);
+            if out.singles.len() > before_sc && self.move_to_quickest(l, view, out, &mut known) {
+                self.lay_end_turns(l, built, view, out, &mut known);
             }
         }
         if refuse { res } else { Ok(()) }
+    }
+
+    /// Write line `l`'s quickest existing cycle. Whether its trains take another way than before.
+    fn move_to_quickest(&mut self, l: u32, view: View, out: &mut Laid, known: &mut Known) -> bool {
+        let was = self.stored_paths(l).map(<[PathEntry]>::to_vec);
+        self.write_cycle_runs(l, true, view, out, known) && self.stored_paths(l) != was
+    }
+
+    /// Lay the crossovers line `l`'s trains lack for the platforms they turn back on, on the route they end up taking: one laid
+    /// for a platform can make a quicker way, on which the platforms may lack others.
+    pub(in crate::track::wasm) fn lay_end_turns(&mut self, l: u32, built: bool, view: View, out: &mut Laid, known: &mut Known) {
+        // (as in `lit_turns`. With `view` itself, a running line's edit wouldn't see the drawn crossover it just laid, and would take
+        // it up again; no test shows that)
+        let ways = View::of_built(view.built_only && built);
+        for _ in 0..LAY_ROUNDS {
+            let before = out.singles.len();
+            self.lay_lit_turns(l, |_| true, built, ways, out);
+            if out.singles.len() == before || !self.move_to_quickest(l, view, out, known) {
+                return;
+            }
+        }
     }
 
     /// The crossovers of `singles` that line `l` neither uses nor waits for.
