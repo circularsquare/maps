@@ -109,7 +109,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Hers, 12-30 23:05. notes/T-3853-plan.md section on work for now: A the live build with the internet blocked, B an Electron window around it, C real street map sizes and Singapore cut, D place sizes tool, E credits file. B and C wait for her yes to the downloads.
   - Goal: We know how big a city's download is and whether Electron holds the big save
 - T-8532 [P3] {L:steam} Replace data a paid download may not ship
-  - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound can go any time.
+  - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound can go any time.
   - Goal: Nothing in a paid download has a licence that forbids it
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
