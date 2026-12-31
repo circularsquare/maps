@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often (2026-12-31): closed without code: All 63 networks rebuilt or kept were scanned 12-31: 2,247 lines, 75,350 hops, none far longer than its straight distance. What is left open near its own start (Yamanote, Madrid ML4) is filed apart.
+- T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures (2026-12-31): EffectiveTimeSheet.tsx draws game/effectiveTime.ts's figures; effective_table.rs writes its table from the rules. Close check (Neon): done.
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie (2026-12-31): closed without code: Landed in 30315c645; Paris is rebuilt on it 12-31: line 7's hop at Place d'Italie is 616 m, Orlyval runs 10.0 min one way (feed 7.0), accepted.
 - T-8568 [P3] {L:help-tutorial} Modes window shows the riders needed to cover running costs (2026-12-31): fareCurve.ts#breakEvenLoad, two columns in the cost table, at 10 and 100 km trips. Close check (Neon): done.
 - T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back (2026-12-31): closed without code: Landed in c9e9eb9f8: a real ring line is one closed line and trains run round; the 45 networks are built on it 12-31.

@@ -230,13 +230,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
-- T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures
-  - Context: Hers, 12-31: a new effective time help panel with example trips, planes and one plot of all modes ("i love effective time panels!"). Third drawing: artifacts/trainworld/review/effective-time-3.png. Plan: notes/T-8559-plan.md
-  - Goal: A player sees at a glance why a rider took the train, the car or a plane
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8569 [P2] {L:help-tutorial} Phone sliders, tick boxes and tutorial card can be used
+- T-8569 [P2] {L:help-tutorial} Phone sliders, tick boxes and tutorial card can be used (taking, 2026-12-31, agent t8569)
   - Context: From the phone check for 0.6, notes/T-8526.md faults 1 to 5, 6 in part and 14: sliders in Settings have no width, sliders and tick boxes are 5 px on sharp screens, the tutorial card covers the build figures, two tutorial steps and the Select tool's hover speak of a mouse. The live game has them too.
   - Goal: Every slider, tick box and tutorial step works with a thumb on a phone
 - T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions
@@ -358,12 +355,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Landing 3 (cutting lines at region edges) lands 12-31. The picker is T-8570.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
   - Plan: notes/T-8473-plan-L3.md
-- T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
-  - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
-  - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
 - T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window
   - Context: Landing 4 of T-8473: click regions to add and remove them, Select all, first picked is the start. Needs T-8473's landing 3 on master for its game run. Ships in the same update as T-8472 and T-8473. Plan: notes/T-8570-plan.md
   - Goal: A sandbox starts with exactly the regions you picked, from any of the built networks
+- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
+  - Context: From the scan of the 63 real networks, 12-31: the Yamanote is open between Hamamatsucho and Tamachi (1.4 km), as before the rebuild. Madrid ML4's two directions are open too (900 and 441 m). T-8551 closes only rings whose first and last stop are one station. Not sure: Wuhan 12.
+  - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
