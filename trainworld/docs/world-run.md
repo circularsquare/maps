@@ -420,7 +420,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 #### Freeze, run commit and clean up
 
 - **Run commit** (T-4760, T-5896, T-5897, T-5898): one writer for master's world game json (`freeze.GAME`:
-  `registry.json`, `market-rows.json`, `zone-aliases.json`, `zone-names.json`, `zone-shown.json`, `local-splits.json`, `realms.json`,
+  `registry.json`, `market-rows.json`, `zone-aliases.json`, `zone-names.json`, `zone-shown.json`, `country-arcs.json`,
+  `local-splits.json`, `realms.json`,
   `start-difficulty.json`, `zone-successors.json`). Master's copy of each file changes only from
   a freeze's own copies, via `run_commit.sync` (`python -I pipeline/run_commit.py sync [label] [--freeze STAMP] [--root
   DIR] [--force] [--dry]`): it picks the newest passing freeze (noting any unverified newer ones it skipped; `--freeze`
@@ -447,7 +448,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   changing either file.
 - **Freeze** (T-928, T-5897): a solve with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
-  included, T-2054) and copies every `freeze.GAME` file into
+  included, T-2054), and copies every `freeze.GAME` file but `country-arcs.json`, which it makes from the frozen registry, market rows and
+  outlines (`pipeline/country_arcs.py`; none for a world of one country), into
   `data/frozen/<stamp>/` (hard links), checks that the frozen game json fits its own packs and `market-drives.bin`
   (`pack_integrity.check`, recording `pack_fit` in `manifest.json` and refusing mismatches unless `--force`), then syncs
   master's game json from that freeze (`run_commit.sync`). A publish during a later

@@ -72,6 +72,7 @@ from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).parent))
 import checkout  # noqa: E402
+import country_arcs  # noqa: E402
 import fit_board  # noqa: E402
 import shared_lock  # noqa: E402
 import progress  # noqa: E402  tools/, which shared_lock puts on the path
@@ -85,7 +86,7 @@ KEEP = 3
 MOVED_BAR = 0.2
 CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json", "zone-shown.json")
 # T-5897 (S1): one list of every app/src/game file the pipeline writes; frozen, synced to master, and overlaid on builds.
-GAME = (*CARRIED_GAME, "local-splits.json", "realms.json", "start-difficulty.json", "zone-successors.json")
+GAME = (*CARRIED_GAME, country_arcs.NAME, "local-splits.json", "realms.json", "start-difficulty.json", "zone-successors.json")
 ZONE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
 SHIPPED = "pipeline/zones_shipped.json"
 STEP_TAIL = 30
@@ -448,10 +449,19 @@ def _freeze(root, label, force, forced_live, fit_held):
         man["files"]["packs/" + rel] = [st.st_size, st.st_mtime_ns]
     for g in GAME:
         src = root / "app/src/game" / g
-        if src.exists():
+        if g != country_arcs.NAME and src.exists():
             shutil.copy2(src, tmp / "game" / g)
             st = (tmp / "game" / g).stat()
             man["files"]["game/" + g] = [st.st_size, st.st_mtime_ns]
+    # T-8511: made from the freeze's own files, so an older copy never comes along
+    try:
+        arcs = country_arcs.write(tmp / "game", tmp / "packs", tmp / "game")
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    if arcs:
+        st = (tmp / "game" / country_arcs.NAME).stat()
+        man["files"]["game/" + country_arcs.NAME] = [st.st_size, st.st_mtime_ns]
     # T-5897 (S1): a freeze's game files must fit its own packs and drives table
     fit = pack_fit(tmp)
     man["pack_fit"] = fit.ok()

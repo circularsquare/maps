@@ -113,6 +113,45 @@ class Root:
         return freeze.classify(self.have(), self.p, freeze.baseline(self.p))
 
 
+class CountryArcs(unittest.TestCase):
+    def test_a_freeze_makes_the_table_of_trips_between_countries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Root(tmp, self)
+            reg, rows = r.read("app/src/game/registry.json"), r.read("app/src/game/market-rows.json")
+            reg["market"]["rule"] = {"A": 1, "onset_km": [25, 50], "d0_km": 50, "tail_onset_km": [400, 800], "near_km": 250, "near_abroad": 1,
+                                     "domestic_fall": 1, "border_table": {"FR": "0 0.5", "GB": "0.5 0"}}
+            reg["cities"][0]["country"] = "FR"
+            for c in reg["cities"][1:]:
+                c["country"] = "GB"
+            # a and b are 111 km apart, 50 trips each way
+            rows["a"].update(country="FR", g=1, a=1, pop=10, near=[[1, 50]], commute=[[1, 7]])
+            rows["b"].update(g=1, a=1, pop=10, near=[[0, 50]])
+            r.write("app/src/game/registry.json", reg)
+            r.write("app/src/game/market-rows.json", rows)
+            r.write("data/packs/outlines.json", {"q": 1, "zones": {"a": [[0, 0, 1, 0, 0, 1, -1, 0]]}})
+            r.write("app/src/game/country-arcs.json", "older")
+            with mock.patch("realms.countries_ne", return_value={}):
+                path = r.freeze()
+            self.assertEqual(r.read("app/src/game/country-arcs.json"), "older")
+            got = json.loads((path / "game/country-arcs.json").read_text(encoding="utf-8"))
+            self.assertEqual(got["pairs"], [["FR|GB", 100, 7, 0.5]])
+            self.assertEqual([c[0] for c in got["countries"]], ["FR", "GB"])
+            self.assertIn(1, got["grid"]["runs"][::2])
+            self.assertIn("game/country-arcs.json", json.loads((path / "manifest.json").read_text(encoding="utf-8"))["files"])
+            self.assertEqual(freeze.check(path), [])
+
+    def test_no_older_table_comes_along(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Root(tmp, self)
+            r.write("app/src/game/country-arcs.json", "older")
+            path = r.freeze()  # one country
+            self.assertFalse((path / "game/country-arcs.json").exists())
+            self.assertNotIn("game/country-arcs.json", json.loads((path / "manifest.json").read_text(encoding="utf-8"))["files"])
+            with mock.patch("country_arcs.table", side_effect=ValueError("no table")), self.assertRaises(ValueError):
+                r.freeze()
+            self.assertEqual([p.name for p in path.parent.iterdir() if p.is_dir()], [path.name])
+
+
 def carried_by(path):
     return json.loads((path / "manifest.json").read_text(encoding="utf-8"))["carried"]
 
