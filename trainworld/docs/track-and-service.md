@@ -1890,7 +1890,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   a limit, 40 km/h up to under its kind's top speed in whole km/h (`EdgeData::limit`, 0 none, kept in range by
   `set_edge` through `piece_limit`: a limit at or over the top is none, T-3525, so such a piece joins unlimited track
   and an old save's limit at the top loads as none; `TrackApi.set_edges_limit`, free, one undoable edit for any
-  number of pieces, constructed or blueprint). It lowers the piece's cap
+  number of pieces, constructed or blueprint). Street tram track's top here is tram track's, as it may run raised
+  (T-4438): at grade it stores limits from 60 to under 75 that change nothing there. It lowers the piece's cap
   (`Network::v_cap`; the kind's own is `v_kind_cap`), so every train on it, the run times, headway fleets, routing
   times, the map's speed colours and the stop-time hover ("A speed limit on the track") follow; with a line's limit
   too, the lower holds. The track panel's curve and ramp speed limits and the curve labels leave it out. A split keeps it on

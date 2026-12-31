@@ -7,13 +7,13 @@ import { speed } from "../../game/format";
 import { t } from "../../i18n";
 import { edit } from "../../game/world";
 import { withShown } from "../../game/pieceAhead";
-import { specOf, TRACK_SPECS } from "../../game/trackKinds";
+import { limitCap, specOf, TRACK_SPECS } from "../../game/trackKinds";
 import { TRAIN_TYPES } from "../../game/trackSpecs";
 import type { TrackEdge } from "../../game/types";
 import { Row } from "../widgets";
 import { buswaySpeeds } from "../../map/busSpeeds";
 
-import { LIMIT_MIN as MIN, nextLimit } from "../../game/pieceLimit";
+import { keptLimit, nextLimit } from "../../game/pieceLimit";
 
 /** The top speed of a piece's kind of track, km/h (the sim's `TrackKind::v_cap_on`): street tram track keeps 60 only at grade (T-4438), which is under half a level off the ground (`roads::off_ground`). */
 export const kindTop = (e: TrackEdge) => {
@@ -21,11 +21,8 @@ export const kindTop = (e: TrackEdge) => {
   return spec === TRACK_SPECS.streetTram && (e.levelMin >= 0.5 || e.levelMax <= -0.5) ? TRACK_SPECS.tram.vCapKmh : spec.vCapKmh;
 };
 
-/** What a piece keeps when `kmh` is asked (the sim's `piece_limit`): a limit at or over its top is none (T-3525). */
-const kept = (e: TrackEdge, kmh: number) => (kmh <= 0 || kmh >= kindTop(e) ? 0 : Math.max(MIN, kmh));
-
-/** The limit control's state for pieces of track (no crossovers): the speed every one runs at (its limit,
- * else its kind's top), null when they differ; whether any has a limit or the stepper was opened; the
+/** The limit control's state for pieces of track (no crossovers): the speed every one runs at (the lower of its limit
+ * and its kind's top, as street tram track at grade stores limits over its 60), null when they differ; whether any has a limit or the stepper was opened; the
  * Limit button; and a stepper step (`nextLimit`), which sets every piece to one speed in one edit. */
 export function usePieceLimit(edges: readonly TrackEdge[]) {
   // the limit as asked, until the world shows it (an edit takes a moment, and clicks come faster)
@@ -34,10 +31,10 @@ export function usePieceLimit(edges: readonly TrackEdge[]) {
   const [open, setOpen] = useState(false);
   const ids = edges.map((e) => e.id).join(",");
   useEffect(() => { setOpen(false); setAsked(null); }, [ids]);
-  const shown = edges.map((e) => (asked === null ? e.limit ?? 0 : kept(e, asked)));
+  const shown = edges.map((e) => (asked === null ? e.limit ?? 0 : keptLimit(asked, limitCap(e))));
   const settled = asked !== null && edges.every((e, i) => (e.limit ?? 0) === shown[i]);
   useEffect(() => { if (settled) setAsked(null); }, [settled]);
-  const speeds = edges.map((e, i) => shown[i] || kindTop(e));
+  const speeds = edges.map((e, i) => Math.min(shown[i] || kindTop(e), kindTop(e)));
   const value = speeds.every((v) => v === speeds[0]) ? speeds[0] ?? null : null;
   const top = Math.max(0, ...edges.map(kindTop));
   const limited = shown.some((l) => l > 0);

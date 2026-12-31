@@ -10,23 +10,15 @@ import { PLATFORM_POINTS, ST_BLUEPRINT, ST_OFF } from "../map/stationGeometry";
 import type { EdgeLook, EditOp } from "../workers/protocol";
 import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, constructTotalNow } from "./quotes";
-import { LIMIT_MIN } from "./pieceLimit";
-import { TRACK_SPECS, rebuildKindOf, rebuildSpec, kindOf, specOf } from "./trackKinds";
-import type { TrackEdge, WorldView } from "./types";
+import { keptLimit } from "./pieceLimit";
+import { limitCap, rebuildKindOf, rebuildSpec, kindOf } from "./trackKinds";
+import type { WorldView } from "./types";
 import { linesByNum, stationsById, world } from "./world";
 import { WHOLE_PIECE } from "../workers/protocolEdits";
 
 /** T-4608: an edit's pieces named whole: a piece with a part named is cut by the edit, and the part is not its row */
 const wholeOf = (op: { edges: number[]; parts?: number[] }) => (op.parts ? op.edges.filter((_, k) => (op.parts![k] ?? WHOLE_PIECE) === WHOLE_PIECE) : op.edges);
 
-
-/** `kmh` as the piece keeps it (the sim's `piece_limit`): none at or over its top speed, never under the floor */
-function keptLimit(e: TrackEdge, kmh: number): number {
-  // a street tram piece keeps a limit up to tram track's cap, as it may run raised (the sim's `piece_limit`, T-4438)
-  const spec = specOf(e);
-  const top = spec === TRACK_SPECS.streetTram ? TRACK_SPECS.tram.vCapKmh : spec.vCapKmh;
-  return kmh <= 0 || kmh >= top ? 0 : Math.max(LIMIT_MIN, kmh);
-}
 
 /** Blueprint stations `ids` of the network, in the buffers' form with their flags changed by `flag` (built: the
  * blueprint flag off; switched off or on). Null where none of them is drawn as blueprint. */
@@ -114,7 +106,7 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "pieceLimit": {
       const b = byId(), fields = new Map<string, Record<string, unknown>>();
-      for (const id of op.edges) { const e = b.get(id); if (e) fields.set("edge:" + id, { limit: keptLimit(e, op.kmh) || undefined }); }
+      for (const id of op.edges) { const e = b.get(id); if (e) fields.set("edge:" + id, { limit: keptLimit(op.kmh, limitCap(e)) || undefined }); }
       return fields.size ? { fields } : null;
     }
     case "oneWays": {

@@ -1092,7 +1092,7 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
 - **Speed limit**: the limit for every picked piece, blueprint or built, free and at once (no Rebuild).
   The speedometer opens a stepper. It stays open while any limit applies and after stepping up to the top
   until closed. It steps by 10 km/h, 40 up to the highest top speed in the pick, showing the speed all the picked
-  track runs at (its limit, else its kind's top),
+  track runs at (the lower of its limit and its kind's top),
   "Mixed" when the pieces differ; from mixed a step down starts from the slowest piece and a step up from the slowest
   piece still under its own top (`nextLimit` in `game/pieceLimit.ts`), so a piece at its top never holds the rest
   back. Each step sets every piece to that speed

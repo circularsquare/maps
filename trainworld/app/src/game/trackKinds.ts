@@ -18,6 +18,9 @@ export function specOf(e: Piece | number): TrackSpec {
   if (!spec || spec.id !== id) throw new Error(`Unknown track kind ${id}`);
   return spec;
 }
+/** The cap a piece's speed limit is kept under (`keptLimit`), km/h: street tram track's is tram track's, as it may
+ * run raised (the sim's `piece_limit`, T-4438). */
+export const limitCap = (e: Piece) => (specOf(e) === TRACK_SPECS.streetTram ? TRACK_SPECS.tram : specOf(e)).vCapKmh;
 export const joins = (a: TrackSpec, b: TrackSpec) => a.joinGroup === b.joinGroup;
 // Within the shared group, trams can use train track but trains can't use tram track (R26).
 export const runsOn = (own: TrackSpec, at: TrackSpec) => joins(own, at) && at.family <= own.family;

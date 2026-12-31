@@ -1,7 +1,12 @@
-// The speed limit stepper's step for pieces of track (T-3405, T-3525), kept free of imports so a Node check can run it.
+// The speed limit of pieces of track and its stepper's step (T-3405, T-3525), kept free of imports so a Node check can
+// run it.
 
 export const LIMIT_STEP = 10;
 export const LIMIT_MIN = 40;
+
+/** What a piece stores when `kmh` is asked (the sim's `piece_limit`): none at or over its kind's `cap` (`limitCap`),
+ * never under the floor. */
+export const keptLimit = (kmh: number, cap: number) => (kmh <= 0 || kmh >= cap ? 0 : Math.max(LIMIT_MIN, kmh));
 
 /** The speed one step `d` (+1 or -1) asks of every piece, from what each runs at now (`speeds`: its limit, else its
  * kind's top) and each one's top; null when no piece can move that way. All alike, the step is from their speed.
