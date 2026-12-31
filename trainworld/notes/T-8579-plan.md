@@ -141,8 +141,10 @@ Landing A:
 - `trainworld/sim/src/track/circuit.rs#other_lap_first`
 - `trainworld/sim/src/track/world/remap.rs#touches`
 - `trainworld/sim/src/track/wasm/links.rs#removal_rows`
-- tests: `trainworld/sim/src/track/wasm/rebuild_tests.rs`, `trainworld/sim/src/track/wasm/vias_tests.rs`,
-  `trainworld/sim/src/track/wasm/plats_tests.rs`, `trainworld/sim/src/track/wasm/service.rs`
+- `trainworld/sim/src/track/wasm/rebuild_tests.rs#t5603_a_rebuild_under_a_platform_pays_for_the_piece_rebuilt`
+- `trainworld/sim/src/track/wasm/vias_tests.rs`
+- `trainworld/sim/src/track/wasm/plats_tests.rs#a_line_laid_before_its_track_joins_has_new_ends`
+- `trainworld/sim/src/track/wasm/service.rs#bus_line_at_station_counted_and_listed`
 
 Docs: none, no rule changes. Changelog: one raw item each for 4, 8 and 12.
 
