@@ -886,7 +886,9 @@ body.resizing, body.resizing * { user-select: none; }
 .list-find { display: block; margin-bottom: 8px; }
 .line-identity input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--rule); }
 .line-stop-actions { justify-content: flex-start; margin-top: 12px; }
-.top-speed .val .btn { margin-left: 8px; }
+.top-speed .val > .btn { margin-left: 8px; }
+.limit-saving { display: inline-flex; align-items: center; vertical-align: middle; color: var(--good); white-space: nowrap; margin-right: 6px; }
+.limit-saving svg { width: 14px; height: 14px; }
 /* a busway's speed range wraps; its label stays whole */
 .top-speed .grow { flex: 1 0 auto; }
 .line-identity { margin-top: 8px; }

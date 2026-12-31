@@ -81,6 +81,10 @@ fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
 #[test]
 fn a_piece_limit_is_kept_within_its_kind() {
     let (mut a, l, e) = two_pieces();
+    // Fixed headways all day keep the train-km identical across speeds.
+    crate::track::tests::set_headway(&mut a.w, l, [2.0; 3]);
+    let rates = a.line_run_rates(l);
+    assert!(rates.iter().any(|&rate| rate > 0.0));
     assert_eq!(a.set_edges_limit(&[e[0], e[1]], 10), 0);
     let mut want_40 = vec![(e[0], 40u32), (e[1], 40)];
     want_40.sort_by_key(|x| x.0);
@@ -95,10 +99,30 @@ fn a_piece_limit_is_kept_within_its_kind() {
     assert_eq!(a.set_edges_limit(&all_edges, 100), 0);
     let sp = a.line_stretch_speeds(l);
     assert_eq!((sp[1].round(), sp[2]), (100.0, 4.0));
+    assert_eq!(a.line_run_rates(l), rates);
+    assert_eq!(a.set_line_limit(l, 120), 0);
+    assert_eq!(a.line_run_rates(l), rates);
     // a line limit below the piece's wins, and above it the piece's does
     assert_eq!(a.set_line_limit(l, 80), 0);
     assert!((top_kmh(&a, l, 1000.0, 38000.0) - 80.0).abs() < 1e-6);
     assert!((top_kmh(&a, l, 41000.0, 79000.0) - 40.0).abs() < 1e-6);
+    let saving = a.lines_info()[26];
+    assert!((saving - 0.10 * 2.0 / 3.0).abs() < 1e-9);
+    for (before, after) in rates.iter().zip(a.line_run_rates(l)) {
+        assert!((before * (1.0 - saving) - after).abs() < 1e-6);
+    }
+
+    let mut cable = TrackApi::new(-73.985, 40.758, true);
+    cable.set_route_kind(TrackKind::Cable as u8);
+    let end = |x| [0.0, 0.0, x, 0.0, 1.0];
+    assert_eq!(cable.add_route(&[end(0.0), end(1800.0)].concat(), &[], 2, false), 0);
+    let edge = cable.route_pieces[0] as usize;
+    let stops = [cable.w.net.edge_a[edge], cable.w.net.edge_b[edge]]
+        .map(|n| test_util::tool_station(&mut cable, n, 20, "Cable"));
+    let id = cable.new_line_id();
+    assert_eq!(cable.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xd7263d, "Cable".into()), 0);
+    assert_eq!(cable.set_line_limit(id, 40), 0);
+    assert_eq!(cable.lines_info()[26], 0.0);
 }
 
 #[test]

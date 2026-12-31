@@ -14,10 +14,11 @@ export const weekdayCost = (rates: readonly number[], factor: number): number =>
 
 /** What a line's trains pay towards the track's upkeep over their running cost, both at world prices: a train-km's
  * (`wearTrainKm`) over what a train-km of `cars` cars (the ones it runs) costs. 0 for a bus or a boat, whose `type` is none. */
-export function wearShare(type: TrainType | undefined, cars: number): number {
+export function wearShare(type: TrainType | undefined, cars: number, saving = 0): number {
   if (!type) return 0;
   const s = TRAIN_TYPES[type];
-  return s.wearTrainKm / (s.runTrainKm + cars * s.runCarKm);
+  // A lower speed limit reduces running cost but leaves wear per train-km unchanged.
+  return s.wearTrainKm / ((s.runTrainKm + cars * s.runCarKm) * (1 - saving));
 }
 
 /** A line's running cost, or several lines' of one local time and calendar added up (`byCalendar`), US$M. */

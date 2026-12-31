@@ -50,7 +50,7 @@ export const runningADay = (w: WorldView): number => w.save.lines.reduce((a, l) 
 /** What a line's trains pay towards the track's upkeep a weekday, US$ (`wearShare`), at its countries' upkeep prices, as the
  * clock charges it; 0 while it is not running. On top of the flat upkeep, which has none of it. */
 export const lineWearADay = (l: LineInput, st: LineStats | undefined): number =>
-  st ? weekdayCost(l.runCost, lineUpkeepFactor(l.num)) * wearShare(st.type, st.cars) : 0;
+  st ? weekdayCost(l.runCost, lineUpkeepFactor(l.num)) * wearShare(st.type, st.cars, st.saving) : 0;
 /** The network's: its lines' added up. */
 const wearADay = (w: WorldView): number => w.save.lines.reduce((a, l) => a + lineWearADay(l, w.lineStats[l.id]), 0);
 

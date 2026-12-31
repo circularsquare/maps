@@ -36,7 +36,7 @@ cs.api = {
   upkeep: () => [FLAT],
   lines_info: () => info,
   line_type: (id: number) => (id === LINE ? trainTypeCode("train") : 255),
-  line_run_rates: () => new Float64Array(2 * PERIOD_HOURS.length).fill(HOUR * 1e6),
+  line_run_rates: (id: number) => new Float64Array(2 * PERIOD_HOURS.length).fill(HOUR * 1e6 * (id === LINE ? 1 - info[LINE_COL.saving] : 1)),
   line_shift: () => 0,
 } as unknown as TrackApi;
 saves.initDone = true;
@@ -72,4 +72,9 @@ const before = to(at), after = to(end), back = unsettleAfter(at - 1);
 // (the running cost counts the clock's own second too)
 const want = before - after + RUN / 86400;
 assert(near(back, want), `a load gives back ${back}, want ${want}`);
+info[LINE_COL.saving] = 0.1;
+to(DAY0 + 4 * 86400);
+const limited = ledgerDays().find((d) => d.day === 13)!;
+assert(near(limited.running, RUN * 0.95), "only the train line saves 10%");
+assert(near(limited.upkeep!, day.upkeep!), "the speed limit leaves the clock's upkeep unchanged");
 console.log("clockMoney.test: ok");

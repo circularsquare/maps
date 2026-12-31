@@ -95,7 +95,7 @@ impl TrackApi {
         let (n, l) = (&self.w.net, line as usize);
         let Some(s) = self.w.svc_any(line).filter(|s| s.running) else { return vec![0.0; DAY_ROWS * PERIOD_HOURS.len()] };
         let (train_km, car_km) = run_costs(n, l);
-        let trip = s.lap_m() / 1000.0 * (train_km + s.cars as f64 * car_km) * ECONOMY;
+        let trip = s.lap_m() / 1000.0 * (train_km + s.cars as f64 * car_km) * ECONOMY * (1.0 - s.saving());
         let (lead_h, slots) = (s.lead(n, l) / 3600.0, n.period_slot());
         (0..DAY_ROWS).flat_map(|row| {
             let tph = move |q: usize| n.line_tph_on(l, row, slots[q]) as f64;

@@ -28,6 +28,8 @@ Monorail, rubber-tired metro, maglev and cable cars run on their own track. To b
 
 **Speed limit.** You can also cap a line at a speed of your own, anywhere below its train's top speed. Its trains then go no faster than that anywhere on the route, and the round trip grows to match. A piece of track can have a limit of its own too, as low as {{sim/src/track/params.rs:EDGE_LIMIT_MIN}} km/h, set for free in the bar at the top of the map when you click it, or on a whole stretch at once. Every train slows down for it there. Where a line limit and a track limit meet, the lower one wins.
 
+You save on running costs wherever the line's speed limit slows trains between stops. At {{sim/src/track/params.rs:SLOW_SAVING_AT*100|0}}% of the speed they would reach there, you save {{sim/src/track/params.rs:SLOW_SAVING_MAX*100|0}}%, the most you can save.
+
 So stations close together mean slow lines, because the train spends its time speeding up and braking. A fast train gains most on long gaps between stops.
 
 **Joins.** The whole train has to be under a limit before it may speed up again, so a train brakes before the joint where fast track meets slower track, just as it does before a bend.
@@ -36,5 +38,5 @@ So stations close together mean slow lines, because the train spends its time sp
 
 The line panel's hover on a stop's time says what limited the speed on that stretch. How long a trip takes feeds into the cost of a ride in [[perceived-minutes]].
 
-Exact rule: `docs/track-and-service.md` "Placing stations, curve speed and levels" for bends and caps, "Trains and lines" for the train types and how they speed up. Stop times and turnaround at the ends of a line are in "Scheduling".
+Exact rule: `docs/track-and-service.md` "Placing stations, curve speed and levels" for bends and caps, "Trains and lines" for the train types and how they speed up, "Blueprint, trains and running costs" for savings. Stop times and turnaround at the ends of a line are in "Scheduling".
 In the code: **main** `sim/src/track/params.rs` `A_LAT`, also `TRAIN`, `METRO`, `INTERCITY`, `HIGH_SPEED`, `TRAM`, `MONORAIL`, `RUBBER_TYRED`, `MAGLEV`, `CABIN`, `MAGLEV_TRACK`, `CABLE_TRACK`, `MIN_RADIUS`, `V_TOP`, `V_HSR`, `TRAIN_PULL`, `BRAKE`, `design_radius`, `RAMP_KMH_PER_M`, `RAMP_FLOOR`, `ramp_for` `sim/src/track/geom.rs` `limits`, `ramp_speed` `sim/src/track/profile.rs` `BANDS`

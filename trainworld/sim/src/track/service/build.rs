@@ -173,7 +173,13 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let mut s = 0.0;
     run.node_s.push(0.0);
     let mut raw: Vec<[f64; 2]> = vec![];
-    let top = net.line_run_top(l);
+    let (top, train_top) = (net.line_run_top(l), net.line_top(l));
+    let mut unrestricted = (top < train_top).then(Vec::new);
+    let push = |limits: &mut Vec<[f64; 2]>, a: f64, v: f64| {
+        if !limits.last().is_some_and(|l| profile::same_limit(l[1], v)) {
+            limits.push([if limits.is_empty() { 0.0 } else { a }, v]);
+        }
+    };
     for (i, &p) in run.segs.iter().enumerate() {
         let e = net.d_piece(p.edge());
         let (leg, len) = shunt_spans.iter()
@@ -183,7 +189,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         run.seg_off.push(s);
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
         // and a ramp's; T-4940: and its track's S at a station that spreads it
-        let cap = net.v_cap(e).min(top);
+        let cap = net.v_cap(e).min(train_top);
         let mut lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
         // (shunts turn within 440 m and stay at full speed, though they share the first pieces of a long stub turn)
         let in_shunt = shunt_spans.iter().any(|&(k, m, _)| i >= k - m && i < k + m);
@@ -192,9 +198,11 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
                 lims = geom::cap_limits(&lims, &[(a, b, WRONG_WAY_V)]);
             }
         }
-        let mut add = |a: f64, v: f64| match raw.last() {
-            Some(l) if profile::same_limit(l[1], v) => {}
-            _ => raw.push([a, v]),
+        let mut add = |a: f64, v: f64| {
+            push(&mut raw, a, v.min(top));
+            if let Some(full) = &mut unrestricted {
+                push(full, a, v);
+            }
         };
         let inside = |l: &&geom::Limit| whole || (l.s1 > w0 && l.s0 < w1);
         if p.dir() == 0 {
@@ -210,9 +218,6 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         run.node_s.push(s);
     }
     run.len = s;
-    if let Some(f) = raw.first_mut() {
-        f[0] = 0.0;
-    }
     if let Some((k, s)) = &mut run.end_back { *s = run.node_s[*k as usize]; }
     let node_s: Vec<f64> = run.stop_idx.iter().map(|&i| run.node_s[i as usize]).collect();
     // where it turns back at a stop it stands its turnaround there; anywhere else (a track end, T-797 B3, T-3595) too, as no stop
@@ -303,10 +308,22 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     run.limits = profile::widen(&raw, run.len, train_len / 2.0);
     let TurnCosts { terminus_s: turn, dwell_s: dwell } = c.turn_s;
     let dw = stand_times(&run, turn);
-    run.hops = match with_ends(&run, &dw, dwell, turn) {
-        None => profile::hops(&run.limits, &run.stop_s, &run.jump, run.motion),
-        Some((s, jump, ..)) => profile::hops(&run.limits, &s, &jump, run.motion),
-    };
+    let ends = with_ends(&run, &dw, dwell, turn);
+    let (stops, jump) = ends.as_ref().map_or((&run.stop_s, &run.jump), |(s, j, ..)| (s, j));
+    run.hops = profile::hops(&run.limits, stops, jump, run.motion);
+    if let Some(full) = unrestricted {
+        let limits = profile::widen(&full, run.len, train_len / 2.0);
+        let hops = profile::hops(&limits, stops, jump, run.motion);
+        let mut total = 0.0;
+        let mut saved = 0.0;
+        for ((pair, &skip), peak) in stops.windows(2).zip(jump).zip(hops.peaks()) {
+            // At a reversal the train's middle skips across the turn in unfolded path coordinates.
+            let metres = (pair[1] - (pair[0] + skip)).max(0.0);
+            total += metres;
+            saved += metres * profile::limit_saving(top, peak);
+        }
+        if total > 0.0 { run.saving = saved / total; }
+    }
     run.free = run_profile(&run, &dw, dwell, turn, &[]);
     Some(run)
 }
@@ -839,11 +856,11 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let run = |x: &Run, y: &Run| {
         let Run {
             segs: _, seg_off: _, nodes: _, node_s: _, len: _, stop_idx: _, calls: _, revisits: _, stop_s: _, turn: _, jump: _,
-            pass: _, away: _, ends: _, end_back: _, shunts: _, limits: _, hops: _, motion: _, free: _, holds: _,
+            pass: _, away: _, ends: _, end_back: _, shunts: _, limits: _, hops: _, saving: _, motion: _, free: _, holds: _,
             stop_holds: _, prof: _, vars: _, pattern: _,
         } = x;
         x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len
-            && same_track(x, y) && x.away == y.away && x.free == y.free
+            && same_track(x, y) && x.away == y.away && x.free == y.free && x.saving == y.saving
     };
     a.ok == b.ok && a.built == b.built && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way && a.asymmetric == b.asymmetric && a.dwell_seconds == b.dwell_seconds
         && a.stand == b.stand && a.cars == b.cars && a.car_crush == b.car_crush && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && a.brt == b.brt && a.train == b.train && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))

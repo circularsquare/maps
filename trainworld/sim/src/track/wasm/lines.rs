@@ -813,7 +813,7 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchLine { line: id });
         }
         let top = (self.w.net.line_top(id) * 3.6).round() as u32;
-        d.limit = if kmh == 0 { 0 } else { kmh.clamp(LINE_LIMIT_MIN, top) as u16 };
+        d.limit = if kmh == 0 { 0 } else { kmh.clamp(LINE_LIMIT_MIN.min(top), top) as u16 };
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3758: whether a line (any kind) pays the distance fare where the game has fare zones.

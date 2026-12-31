@@ -1589,6 +1589,7 @@
   "lineInspector.pairsUnbuilt": "Trains run on {n, plural, one {one track} other {# tracks}} each way until the other tracks are built.",
   "lineInspector.topSpeed": "Top speed",
   "lineInspector.limit": "Limit",
+  "lineInspector.limitSavingTip": "Lower speed limit reduces running cost",
   "lineInspector.speedLimit": "Speed limit",
   "lineInspector.passed": "{stations} passed",
   "lineInspector.whyLimit": "{vehicle, select, tram {A speed limit on the track holds trams to {speed} here} cabin {A speed limit on the cable holds cabins to {speed} here} other {A speed limit on the track holds trains to {speed} here}}",

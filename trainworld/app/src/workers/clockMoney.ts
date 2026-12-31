@@ -134,7 +134,7 @@ function regionLines() {
     const id = li[i], shares = cs.lineShares.get(id)?.run ?? [];
     const type = trainTypeOf(a.line_type(id)), f = lineRunFactorOf(type, shares, zoneCountry);
     // as the page's `lineWearADay`: the running cost at world prices times this share, at upkeep's prices
-    const wear = wearShare(type, li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars]) * upkeepFactorOver(shares) / f;
+    const wear = wearShare(type, li[i + LINE_COL.carsFit] || li[i + LINE_COL.cars], li[i + LINE_COL.saving]) * upkeepFactorOver(shares) / f;
     costs.push({ id, shift: a.line_shift(id), run: Array.from(a.line_run_rates(id), (v) => v * (f / 1e6)), rowOf: rowOfLine(id), shares, wear });
   }
   const paid = [...cs.lineIncome].map(([id, fares]) => {

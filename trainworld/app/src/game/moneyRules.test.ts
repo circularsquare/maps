@@ -241,6 +241,8 @@ for (const [name, want] of Object.entries(kindRates)) [0, 1, -1, -2].forEach((le
     const got = weekdayCost(Array(5).fill(anHour), upkeepFactorOver([[india, 1]])) * wearShare(type, 8);
     const want = km * perKm * upkeepScale("IN");
     assert(Math.abs(got - want) < 1e-6, `the trains of a ${type} line pay the track ${got}, want ${want}`);
+    const limited = weekdayCost(Array(5).fill(anHour * 0.9), upkeepFactorOver([[india, 1]])) * wearShare(type, 8, 0.1);
+    assert(Math.abs(limited - want) < 1e-6, "a line speed limit leaves wear per train-km unchanged");
   }
 }
 setInactive([]);

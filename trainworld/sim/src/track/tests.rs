@@ -2103,7 +2103,12 @@ fn a_line_speed_limit_caps_its_trains_and_saves() {
         d.limit = kmh;
         w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     };
+    for (limit, saving) in [(224, 0.10), (272, 0.05)] {
+        set(&mut w, limit);
+        assert!((w.svc.lines[l as usize].saving() - saving).abs() < 1e-9);
+    }
     set(&mut w, 120);
+    assert!((w.svc.lines[l as usize].saving() - 0.10).abs() < 1e-9);
     assert!((top_kmh(&w, l, 0.0, 80000.0) - 120.0).abs() < 1e-6);
     let slow = w.svc.lines[l as usize].round_trip;
     assert!(slow[HIGH] > free[HIGH] * 1.5, "{slow:?} against {free:?}");
@@ -2115,6 +2120,28 @@ fn a_line_speed_limit_caps_its_trains_and_saves() {
     set(&mut w, 0);
     assert!(!super::save::encode(&w.net).windows(4).any(|x| x == b"LSL1"));
     assert_eq!(w.svc.lines[l as usize].round_trip, free);
+    assert_eq!(w.svc.lines[l as usize].saving(), 0.0);
+
+    let (mut w, l) = hsr_world([true, false], true);
+    let joint = w.net.node_x.iter().position(|&x| x == 40000.0).unwrap() as u32;
+    station(&mut w, joint, 200);
+    let mut d = w.net.line_data(l).unwrap();
+    d.stops.insert(1, joint);
+    d.limit = 160;
+    edit_line(&mut w, l, d).unwrap();
+    let before = &w.svc.lines[l as usize];
+    assert!((before.saving() - 0.05).abs() < 1e-4, "{}", before.saving());
+    let time = before.runs[0].free.duration;
+    let upgrade = (0..w.net.edge_count() as u32).filter_map(|id| {
+        let mut data = w.net.edge_data(id)?;
+        if data.kind != TrackKind::Regular { return None; }
+        data.kind = TrackKind::HighSpeed;
+        Some(lay_piece(&w.net, id, data))
+    }).collect();
+    w.apply(Op::Batch(upgrade)).unwrap();
+    let after = &w.svc.lines[l as usize];
+    assert_eq!(after.runs[0].free.duration, time);
+    assert!((after.saving() - 0.10).abs() < 1e-9);
 }
 
 #[test]

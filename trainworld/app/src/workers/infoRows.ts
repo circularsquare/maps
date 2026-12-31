@@ -47,8 +47,8 @@ export function decodeDetours(d: Float64Array): Detour[] {
   return rows;
 }
 
-/** `TrackApi::lines_info`: 26 numbers per live line. */
-export const LINE_INFO_STRIDE = 26;
+/** `TrackApi::lines_info`: 27 numbers per live line. */
+export const LINE_INFO_STRIDE = 27;
 export const LINE_COL = {
   id: 0,
   colour: 1,
@@ -68,6 +68,7 @@ export const LINE_COL = {
   turnEnds: 23,
   stopDwellS: 24,
   built: 25, // running, or stopped only because it runs through an inactive city
+  saving: 26,
 } as const;
 
 /** `TrackApi::preview_station_pick` rows past `ok`: 3-number header (`joined`, `count`, `island`), then 8 numbers per

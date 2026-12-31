@@ -34,6 +34,8 @@ Each line has a train length in cars. A new line starts at the length you set la
 
 So a four-car train of the Train type runs at US$14 a km. The network owns what its busiest timetable needs: trains times cars. A change that needs more cars, such as longer trains or a shorter headway, buys the difference and is refused if the cash won't cover it. Placing a station, deleting track, or editing a rail line's stops or route is never refused: the cars it needs are bought right after, even if that takes the cash below zero. Cars are never sold. Those a line stops needing wait in the depot for the next line that grows. Train, Metro and Intercity share their cars. High speed, tram, monorail, rubber-tired metro and maglev cars are each kept apart, and so are cable car cabins.
 
+You can lower running costs with a [speed limit](train-speed.md) on the line.
+
 Running costs are mostly wages, so a poorer country pays less: the US figure times the square root of the country's income per head over the US's. Maglev is the exception: it costs the same everywhere. Each km a train runs also adds to [upkeep](upkeep.md).
 
 Exact rule: `docs/track-and-service.md` "Train length" and "Trains" under money.

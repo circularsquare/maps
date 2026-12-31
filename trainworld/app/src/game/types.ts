@@ -382,6 +382,8 @@ export interface LineStats {
   loopMeet?: true;
   /** T-2987: the player's speed limit for the line's trains, km/h; 0 for none */
   limit: number;
+  /** Fraction of running cost saved by the line's speed limit. */
+  saving?: number;
   /** T-3758: its rides pay the distance fare where the game has fare zones; absent: zone fares */
   fareDist?: true;
   /** T-3521: the line's weekends (`ClockLine.weekend`): its percent, 1 where its counts are set by

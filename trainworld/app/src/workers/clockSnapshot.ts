@@ -569,6 +569,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       oneWay: l.oneWay,
       ...(l.loopMeet ? { loopMeet: true as const } : {}),
       limit: l.limit,
+      ...(l.saving ? { saving: l.saving } : {}),
       ...(l.fareDist ? { fareDist: true as const } : {}),
       ...(l.weekend ? { weekend: l.weekend } : {}),
       ...(l.restTph ? { restTph: l.restTph } : {}),

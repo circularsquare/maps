@@ -416,6 +416,7 @@ export interface ClockLine {
   tphP: number[];
   /** its running cost, US$ a game hour at world prices, in each period on weekdays, then on weekends (`TrackApi::line_run_rates`) */
   runRates: number[];
+  saving?: number;
   /** T-3542: the rows it sets its trains in (3, 4 or 5; `line_period_count`) and its own choice (0:
    * the game's; `line_periods_own`) */
   periods: number;

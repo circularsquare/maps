@@ -116,6 +116,7 @@ pub struct Run {
     pub limits: Vec<[f64; 2]>,
     /// The hops between stops and ends with no holds (`run_profile`).
     pub hops: profile::Hops,
+    pub saving: f64,
     pub motion: Motion,
     /// No capacity delay.
     pub free: Profile,
@@ -731,6 +732,11 @@ impl LineSvc {
     }
     pub fn lap_m(&self) -> f64 {
         self.runs[..self.live_runs()].iter().map(|run| run.len).sum()
+    }
+    pub fn saving(&self) -> f64 {
+        let den = self.lap_m();
+        if den <= 0.0 { return 0.0; }
+        self.runs[..self.live_runs()].iter().map(|run| run.len * run.saving).sum::<f64>() / den
     }
     pub(crate) fn stop_times(&self, r: usize) -> impl Iterator<Item = Visit> + '_ {
         let run = &self.runs[r];

@@ -327,6 +327,7 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     oneWay,
     ...(loopMeet ? { loopMeet: true as const } : {}),
     limit,
+    ...(li[i + LINE_COL.saving] ? { saving: li[i + LINE_COL.saving] } : {}),
     ...(fareDist ? { fareDist: true as const } : {}),
     ...(weekend.length ? { weekend } : {}),
     restTph,

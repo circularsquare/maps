@@ -612,6 +612,17 @@ fn crawl_speed(mut time: impl FnMut(f64) -> f64, base: f64, delay: f64, len: f64
 #[derive(Clone, Debug, Default)]
 pub struct Hops(Vec<(Vec<Phase>, f64)>);
 
+impl Hops {
+    pub fn peaks(&self) -> impl Iterator<Item = f64> + '_ {
+        self.0.iter().map(|(phases, _)| phases.iter().map(|p| p.v).fold(0.0, f64::max))
+    }
+}
+
+pub fn limit_saving(limit: f64, free: f64) -> f64 {
+    if free <= 0.0 { return 0.0; }
+    SLOW_SAVING_MAX * ((1.0 - limit / free) / (1.0 - SLOW_SAVING_AT)).clamp(0.0, 1.0)
+}
+
 pub fn hops(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], motion: Motion) -> Hops {
     let leave = |i: usize| stops[i] + jump.get(i).copied().unwrap_or(0.0);
     Hops((0..stops.len().saturating_sub(1)).map(|i| {
