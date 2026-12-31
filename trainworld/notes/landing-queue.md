@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 06:15)
+# Trees waiting to land (landing agent, 12-31 07:05)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,9 +16,9 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in: T-8278 (a3cbee6f1), T-8543 (a175b0941, left open for NetworkSnapshot.version), T-8527 (8b657a9a7), T-8492 (5aa2d64d9): full Rust 1,837 passed, held saves 0 failures, trains per hour and riders equal, edit-work the same. Before them, pipeline only: T-8508 (9a4124648), T-8511 landing 2's freeze files (c5570b058, left open), T-8503's rest (c75a039dd, left open until the 63 are rebuilt). Before: T-8399 (8eb2674fb, with T-8404) and T-8473 landing 2 (1d8055fdc, left open): full Rust 1,837 passed, all app test files, held saves 0 failures, trains per hour equal, edit-work the same; app trees T-8541 (2e0c6761d), T-8539 (73ad460d4), T-8540 (e43038bde), T-8538 (aeed2f046), T-8537 (b26548912), T-8511 landing 2 without its pipeline part (2954bcc5a, left open); before them T-8530 (7354b1418), T-8536 (a216578d3), T-8494 landing 1 (3a75b0a2f, left open), T-4248 landing 3 (c699eeadf); T-8534 (app, 02:50), T-8487 (2c2d8ad0e) and T-8511 landing 1 (6318d6d86, left open): full Rust 1,835 passed, 139 app test files, held saves 0 failures, trains per hour equal, edit-work the same; before them T-8522 (dcdd9854e), T-8490 (6ec75e9c0), T-8503's sim part (2e3169e7d, left open), T-8506 (c01b1d0fc), T-8493 (607552a09): full Rust 1,835 passed, held saves 0 failures, trains per hour equal, edit-work loop-waypoint +3 to 9%; before them T-8513 (b1810259e, Anita picks between its two gradients in the morning), T-8525 (b7bc1daac), T-8523 (d2a014d16), T-8521 (1f956c40f), T-8520 (a7751f3fa), T-8514 (e2104099e), T-8510 (97225f31f), T-8509 (c996f25a6), T-8519 (31cf884b3); before them T-8497 (705521194), T-8460 (1c8506adb), T-8484 landing 1 (3485290ce, left open), T-8489 (9bc892ccc), T-8507 (5518c663d), T-8502 (47197009d); before them T-8406 (435ab503f), T-8476 (1cc01d375), T-8499 (f5e234ff5), T-8473 landing 1 (ff69ed6dd, left open); the full Rust tests passed on master after them; T-8505 (ef7ce30f9), T-8474 (68252e8f2), T-8395 (a2a075a21), T-8410 (cec6e449a), T-8504 (29687bdf2), T-4248 landing 2 (46d2a941f, level 136, left open), T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65). **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
+Last in: T-8405 (dd18ede13), T-8355 (e4ed6dcca), T-8542 (f03a06f6b), T-8543's last field (2db7b87e8), all closed: full Rust 1,839 passed, t3395-saves passes, held saves 0 failures, trains per hour and riders equal, edit-work the same or a little less copied; T-8547 (493263e84, pipeline). Before: T-8278 (a3cbee6f1), T-8543 (a175b0941, left open for NetworkSnapshot.version), T-8527 (8b657a9a7), T-8492 (5aa2d64d9): full Rust 1,837 passed, held saves 0 failures, trains per hour and riders equal, edit-work the same. Before them, pipeline only: T-8508 (9a4124648), T-8511 landing 2's freeze files (c5570b058, left open), T-8503's rest (c75a039dd, left open until the 63 are rebuilt). Before: T-8399 (8eb2674fb, with T-8404) and T-8473 landing 2 (1d8055fdc, left open): full Rust 1,837 passed, all app test files, held saves 0 failures, trains per hour equal, edit-work the same; app trees T-8541 (2e0c6761d), T-8539 (73ad460d4), T-8540 (e43038bde), T-8538 (aeed2f046), T-8537 (b26548912), T-8511 landing 2 without its pipeline part (2954bcc5a, left open); before them T-8530 (7354b1418), T-8536 (a216578d3), T-8494 landing 1 (3a75b0a2f, left open), T-4248 landing 3 (c699eeadf); T-8534 (app, 02:50), T-8487 (2c2d8ad0e) and T-8511 landing 1 (6318d6d86, left open): full Rust 1,835 passed, 139 app test files, held saves 0 failures, trains per hour equal, edit-work the same; before them T-8522 (dcdd9854e), T-8490 (6ec75e9c0), T-8503's sim part (2e3169e7d, left open), T-8506 (c01b1d0fc), T-8493 (607552a09): full Rust 1,835 passed, held saves 0 failures, trains per hour equal, edit-work loop-waypoint +3 to 9%; before them T-8513 (b1810259e, Anita picks between its two gradients in the morning), T-8525 (b7bc1daac), T-8523 (d2a014d16), T-8521 (1f956c40f), T-8520 (a7751f3fa), T-8514 (e2104099e), T-8510 (97225f31f), T-8509 (c996f25a6), T-8519 (31cf884b3); before them T-8497 (705521194), T-8460 (1c8506adb), T-8484 landing 1 (3485290ce, left open), T-8489 (9bc892ccc), T-8507 (5518c663d), T-8502 (47197009d); before them T-8406 (435ab503f), T-8476 (1cc01d375), T-8499 (f5e234ff5), T-8473 landing 1 (ff69ed6dd, left open); the full Rust tests passed on master after them; T-8505 (ef7ce30f9), T-8474 (68252e8f2), T-8395 (a2a075a21), T-8410 (cec6e449a), T-8504 (29687bdf2), T-4248 landing 2 (46d2a941f, level 136, left open), T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65). **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
 `pipeline/` is open again since 05:16 (Europe's run ended).
-**Save levels:** t8203b (137) may land before the 63 networks are rebuilt; nothing with a level lands while that rebuild runs (the orchestrator says when). The rebuild waits for T-8405.
+**Save levels:** t8203b (137) may land before the 63 networks are rebuilt; nothing with a level lands while that rebuild runs (the orchestrator says when). T-8405 is in, so the rebuild can start.
 
 - One finish item closes several tasks with `--task T-1,T-2`; a second `--task` replaces the first.
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
@@ -34,9 +34,8 @@ Last in: T-8278 (a3cbee6f1), T-8543 (a175b0941, left open for NetworkSnapshot.ve
 
 ## Next, in this order
 
-1. **Round running (since 06:12): t8405, t8355, t8542** (app), joint tree **stack135**, base for the rider comparison **bench135** (both mine). Nothing may differ in any save. Three builders wait for t8405 on master (same Python files). Run t3395-saves in the joint tree.
-   - **Then t8498 alone** (landings 1 and 2 as one). Tree t8498a (landing 1 by itself) is held: don't land it. Changelog t8498-1 and -2 are in it. Anita's yes to rule D4 is on file.
-2. Once the map of trips between countries shows on 8800 (the orchestrator says when): its changelog item for T-8511.
+1. **Round running (since 07:04): t8498** (landings 1 and 2 as one, `--keep-tree`, stays open for landing 3) **and t8444** (app), joint tree **stack136**, base for the riders **bench136** (both mine). It only changes what a click stores: riders and trains per hour in the held saves may not move. Tree t8498a (landing 1 by itself) isn't landed.
+2. **T-8494 landing 2** (a save block, tree t8494b, expected about 7:45): should be on master before 9:30.
 
 **App trees**
 - A city name on a teal region (Nagoya) is hard to read on the region map: for whoever touches it next.
@@ -48,10 +47,10 @@ Last in: T-8278 (a3cbee6f1), T-8543 (a175b0941, left open for NetworkSnapshot.ve
   After t8418 the two meet in `route_faults`: keep from T-8438 `against`, the gap search over every hop and the one `one_way` answer after the loop; from T-8418 the budget wrapper, `missing_return`, `reach` before "can't turn back", `late` and reason 7; and
   `self.turnbacks_enabled()` becomes `self.w.net.turnbacks_enabled()`. Never T-8418's loop whole. Later here: the ten save tests, held saves, edit-work typical and big, a game run.
 
-Still being built, leave alone: t8498, t8531.
+Still being built, leave alone: t8494b, t8473c, t8531.
 
 - **claude/t-8414**: don't land it. The new plan of T-8438 replaces it.
-- Trees **t4248**, **stack126**, **stack133** and **bench134** can go.
+- Trees **t4248**, **stack126**, **stack133**, **stack135**, **bench134** and **bench135** can go.
 
 ## Not landing
 
