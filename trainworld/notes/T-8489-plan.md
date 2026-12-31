@@ -1,5 +1,7 @@
 # T-8489 plan: a line's speed limit makes it slightly cheaper to run
 
+**Call made mid-build, 12-30 22:27 (orchestrator, to t8489):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8489-T-8489-code-written-20261230222428000060-neon.md). Finish the tests, notes and changelog.
+
 ## Settled after the check (12-30, notes/T-8489-check.md; this wins over the text below)
 - The new Rust assertions extend `a_piece_limit_is_kept_within_its_kind` in `limits_tests.rs` (rule row R96); no new unmapped test.
 - No saving where a stretch has no speed or length (`free`, the hop length or the total is 0), so no NaN reaches the money.
