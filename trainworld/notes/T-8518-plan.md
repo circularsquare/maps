@@ -93,7 +93,7 @@ A line that shares track with one of those may lose trains. That is the sharing 
 
 ## What the player will see
 In a new game on a real network, more stations have a Terminal: every one where a line ends. Lines that end partway along another run more often, and some lines sharing their track a little less. Ten stations where trains only reverse partway or pass lose a Terminal that did nothing.
-Each Terminal has its usual upkeep, 0.2% of its price a day: US$15k on a street tram stop, US$75k at grade, US$240k at level -2. Running games don't change.
+Each Terminal has its usual upkeep, 0.2% of its price a day: US$75k on a tram stop at grade (real networks lay normal tram track), US$75k at grade, US$240k at level -2. Running games don't change.
 
 ## Not asked for
 Nothing.

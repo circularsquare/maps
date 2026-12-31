@@ -233,7 +233,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
-- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them (taking, 2026-12-31, agent t8511)
+- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
 
@@ -380,7 +380,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8515 [P1] {L:real-networks} {waits:T-8503 and T-8405 on master, both change realauto.py} Rebuilt real networks are compared with the ones they replace
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
-- T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
+- T-8518 [P3] {L:real-networks} {waits:T-8405 on master (same two Rust files); planned and checked, 35 min, before the 63} A Terminal at real line ends another line passes
   - Context: notes/T-8508-plan.md, 12-30: 26 lines in the 63 real networks turn on one platform because another line runs on past their end, 13.5 trains an hour at most, 90 an hour short in all. Needs the sim's finishing step, untried. Barcelona L8, Shanghai 1.
   - Goal: Those lines turn on two platforms and run the service the data gives
 - T-8533 [P3] {L:real-networks} {waits:waits for T-8405 on master} A real line can state its own running side
@@ -389,7 +389,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks (taking, 2026-12-31, agent t8487)
+- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
 - T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
