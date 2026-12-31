@@ -169,7 +169,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
   - Context: {waits:her talk about it} Anita 12-30: 'if we lower the speed limit of a line it reduces the costs slightly up to a point? we can discuss later'. Facts for the talk: notes/line-speed-cost-2026-12-30.md
   - Goal: Agreed with Anita what a lower speed limit saves, and where it stops saving
-- T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute (taking, 2026-12-30, agent t8499)
+- T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
   - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
   - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -255,9 +255,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8454 and T-8305 on master (the same Issue list and texts); plan checked, tree t6660 to be rebased first} No refusal near the end of a track piece
-  - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
-  - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7911 [P1] {L:track-rework} {waits:T-8371, and Anita playing it on 8800} Terminals work the way players expect
   - Context: Landing 6 is on master. T-8370, T-8169's map part and T-8188 go with it before any update.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
@@ -291,13 +288,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8395 [P3] {L:real-networks} Split realauto.py before its next change (taking, 2026-12-30, agent t8395b)
+- T-8395 [P3] {L:real-networks} Split realauto.py before its next change
   - Context: landing 2: the per-city leave-out list, always extracting again, Fukuoka's line names
   - Goal: Fukuoka's lines are named right at its next build, a line dropped by hand stays out, and every other city's save is the same to the byte.
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
-- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track (taking, 2026-12-30, agent t8410)
+- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
   - Context: Jakarta's CB (Taman Mini - Cawang) and Hamburg's A3 (Henstedt-Ulzburg - Alveslohe) are drawn straight for 3.5 and 4.4 km where the track bends. Trimming at realshared.py:627 drops the bends (T-8215.md). Jakarta A and Sydney BMT are mended by T-8215.
   - Goal: No line in Jakarta, Hamburg or Sydney runs straight over 3 km where its mapped track bends, and all three are ready to ship.
 
@@ -356,22 +353,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
-  - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
-  - Goal: In a real network each line has the mode the map data gives it, and every line still runs
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-30, agent t8473)
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
+- T-8474 [P2] {L:real-networks} Monorails and maglevs get their own track in real networks
   - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
   - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
-  - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
-  - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
 - T-8487 [P3] {L:track-rework} {after:T-8476} Shunts pass a station on the other two tracks
@@ -389,7 +380,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Anita 12-30: rebuild one or two tracks of a bundle as another kind, e.g. 2 of a quad as high speed; it may split the bundle if one can't hold several kinds. Shift clicking on the map should add tracks of the same bundle to the selection; today 2 parallel tracks of a quad can't be selected.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
-- T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters
+- T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters (taking, 2026-12-30, agent t8497)
   - Context: Anita 12-30: the last stop sign looks odd beside normal stop buttons in Simple. 'i kinda wanna just see a normal station dot there'. The sign only in Exact, or where a Terminal is built and the line ends there. Closing a loop by right click must work on the normal dot. Changes T-8371's plan.
   - Goal: In Simple without a Terminal, a last stop shows the normal button, and right click closes a loop
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
@@ -433,12 +424,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8501 [P2] {L:edit-speed} Clicks no longer wait while new riders are loaded
-  - Context: Anita 12-30, her small Macau save: 'quite slow to respond'. A click in the second after trips finish waits up to 1.2 s (33 of 184 edits): the clock worker works out three lines' train loads before it lets go, per kind of day and result. Healthy lines too. notes/diag-slow-stop-clicks-2026-12-30.md
-  - Goal: An edit made right after trips finish waits for at most one line's loads, and the loads come out the same
-- T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
-  - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
-  - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484)
   - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back

@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train (2026-12-30): closed without code: Landed 55697c313.
+- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (2026-12-30): Drawing flat goes up to 90 m of water and the check on laid track stays at 125 m, so small water is still crossed flat. Close check (Neon): done.
+- T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece (2026-12-30): R122: a station, branch or crossover near the end of a piece of track is placed at the nearest spot that works, and no message mentions 5 m. Close check (Neon): done. goal T9: true.
+- T-8481 [P2] {L:small-fixes} A station building can have up to 200 points (2026-12-30): The outline, its drawing and its save hold 200 points; older buildings open as before. Close check (Astra): done.
+- T-8501 [P2] {L:edit-speed} Clicks no longer wait while new riders are loaded (2026-12-30): Train loads are worked out one line at a time on a timer; the edit waited 13 ms on Macau where it waited 580. Opening another save stops the old one's steps. Close check (Neon): done.
 - T-8495 [P2] {L:other-modes} Only offer stops the line's trains can reach (2026-12-30): closed without code: Landed 87ca06e1c: once a line has a stop, stations and track its trains can't use are hidden. The red translation check its report names is master's own.
 - T-8500 [P2] {L:checks} Six app tests fail on master in today.ts (2026-12-30): inactiveInView moved to map/intercityView.ts, which breaks the import cycle. Close check (Neon): done.
 - T-8496 [P3] {L:timetables} Exact's schedule window opens on the second stop (2026-12-30): Tabs, counts, boxes and headings name a loop's directions by the same stop, and Exact starts at the first stop between the ends. Close check (Neon): done.
