@@ -130,14 +130,13 @@ Controls: none new. Strings: none new or changed. Reused in a new place: `statio
 Landing A:
 - `trainworld/app/src/ui/inspector/MareyChart.tsx#MareyBody`
 - `trainworld/app/src/ui/inspector/TrainTable.tsx#TrainTable`
-- `trainworld/app/src/ui/inspector/LineInspector.tsx#TrainType`
-- `trainworld/app/src/ui/widgets.tsx#ModeIcons`
 - `trainworld/app/src/workers/demandWorkerTravel.ts#travelArea`
 - `trainworld/app/src/map/travelTime.ts#picture`
 - `trainworld/app/src/ui/trackPrice.ts#stationUpkeepLine`
 - `trainworld/app/src/ui/EffectiveTimeSheet.tsx#ShareCurve`
 
-Landing B:
+## Landing B's files
+
 - `trainworld/sim/src/track/wasm/rebuild.rs#rebuild_quote`
 - `trainworld/sim/src/track/circuit.rs#other_lap_first`
 - `trainworld/sim/src/track/world/remap.rs#touches`

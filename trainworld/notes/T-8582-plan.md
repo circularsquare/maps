@@ -115,11 +115,12 @@ Controls: none new. Strings: none new or changed.
 
 Landing A:
 - `trainworld/app/src/map/regionMap.ts#regionMap#resize`
-- `trainworld/app/src/map/demandHover.ts#startHover`
+- `trainworld/app/src/main.ts#buildAbove`
 - `trainworld/app/src/ui/achievements.css`
 - `trainworld/app/src/ui/style-inspector.css`
 
-Landing B:
+## Landing B's files
+
 - `trainworld/app/src/ui/style-screens.css`
 - `trainworld/app/src/ui/style.css`
 - `trainworld/docs/ui-panels.md` (the lines that say the inspector always stands beside the tab area on a phone)
