@@ -126,6 +126,10 @@ struct TurnEnd {
 }
 
 impl TurnEnd {
+    fn has_signs(&self, d: &LineData) -> bool {
+        d.exact || self.click == EndClick::Adds
+    }
+
     fn at(net: &Network, d: &LineData, s: u32, side: u8) -> Option<TurnEnd> {
         if side >= 2 || !net.by_track(s) {
             return None;
@@ -367,7 +371,7 @@ impl TrackApi {
                 continue;
             }
             seen.push((s, side));
-            let Some(end) = TurnEnd::at(net, &d, s, side) else { continue };
+            let Some(end) = TurnEnd::at(net, &d, s, side).filter(|e| e.has_signs(&d)) else { continue };
             let arrow = stop_places(net, &d, s, side);
             for p in end.places.iter().copied().filter(|&p| end.click != EndClick::AddsStop || stop.place == Some(p)) {
                 let kind = if end.click == EndClick::AddsStop { 0.0 } else if arrow.contains(&p) { 1.0 } else { 2.0 };
@@ -1776,10 +1780,10 @@ fn station_platforms(
     mut against: Option<&mut Vec<f64>>,
 ) {
     let n = d.stops.len();
-    // (a line's end has a button on each platform its trains may turn back on, though they come in along one track only)
+    // Turn back signs can need a side with only one arriving track.
     let shown = platform_sides_for(net, s, d.exact);
     let ends = runs.into_iter().filter_map(|run| run.last()).filter(|x| x.node == s && !shown.contains(&x.side)).map(|x| x.side);
-    let ends: Vec<u8> = ends.filter(|&side| TurnEnd::at(net, d, s, side).is_some_and(|end| end.places.len() > 1)).collect();
+    let ends: Vec<u8> = ends.filter(|&side| TurnEnd::at(net, d, s, side).is_some_and(|end| end.has_signs(d) && end.places.len() > 1)).collect();
     for &side in shown.iter().chain(ends.first()) {
         let Some(h) = heading(net, s, side) else { continue };
         let row = |on: bool, place: f64, across: f64, pin: f64| {
@@ -1790,7 +1794,7 @@ fn station_platforms(
         if against.is_some() && !exact_both_sides(net, s) {
             continue;
         }
-        let end = TurnEnd::at(net, d, s, side).filter(|e| e.click != EndClick::AddsStop);
+        let end = TurnEnd::at(net, d, s, side).filter(|e| e.has_signs(d) && e.click != EndClick::AddsStop);
         let places = end.as_ref().map_or_else(|| stop_places(net, d, s, side), |e| e.places.clone());
         if let Some(dim) = against.as_deref_mut() {
             for p in net.against_places(s, side) {

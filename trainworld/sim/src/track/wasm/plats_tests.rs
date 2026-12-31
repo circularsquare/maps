@@ -196,6 +196,12 @@ fn signs_at(a: &TrackApi, l: u32, n: u32) -> Vec<(u32, u32, u32)> {
 
 #[test]
 fn t6901_any_marks_the_platforms_it_uses() {
+    {
+        let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
+        assert_eq!(a.set_station_upgrade(&[east], crate::track::upgrades::TERMINAL, false), 0);
+        assert!(signs_at(&a, l, east).is_empty());
+        assert_eq!(lit_at(&a, l, east).len(), 1);
+    }
     let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
     let check = |a: &mut TrackApi| {
         a.w.settle_owed();
@@ -834,10 +840,11 @@ fn t6543_only_turning_ends_with_extra_room() {
     let scenes::DoubleRing { mut a, st_a: w, st_b: b, st_c: c, st_d: d } = scenes::double_ring();
     let l = line(&mut a, &[w, b, c]);
     let ends = |a: &TrackApi| [w, b, d].map(|n| !signs_at(a, l, n).is_empty());
-    assert_eq!(ends(&a), [true, false, false], "W is an end, a stop between and a station it skips aren't");
-    let [(side, _), (_, other)] = signs_at(&a, l, w).iter().map(|&(side, place, _)| (side, place)).collect::<Vec<_>>()[..] else { panic!("both") };
-    let own = lit_at(&a, l, w)[0].1;
-    let next = if own == other { signs_at(&a, l, w)[0].1 } else { other };
+    assert_eq!(ends(&a), [false; 3]);
+    let end = a.w.net.line_runs(l)[1].last().unwrap();
+    let side = end.side as u32;
+    let [first, other] = a.w.net.station_places(w)[..] else { panic!("both") };
+    let next = if end.place == Some(first) { other } else { first } as u32;
     let click = |a: &mut TrackApi| {
         assert_eq!(a.platform_stop(l, w, side, next), 0, "{}", a.issues());
         a.settle_owed();
@@ -846,6 +853,7 @@ fn t6543_only_turning_ends_with_extra_room() {
     assert_eq!(click(&mut a), 1, "without a Terminal the stop moves");
     assert_eq!(a.undo(), 0);
     assert_eq!(a.set_station_upgrade(&[w, b, d], crate::track::upgrades::TERMINAL, true), 0);
+    assert_eq!(ends(&a), [true, false, false]);
     assert_eq!(click(&mut a), 1, "buying one lit both, and the click takes one off");
     assert_eq!(click(&mut a), 2, "with one the click adds");
     assert_eq!(a.undo(), 0);
@@ -987,23 +995,32 @@ fn pick_at(a: &TrackApi, l: u32, n: u32, side: u8) -> Option<u8> {
     plat_of(&a.w.net, l).iter().find(|x| (x.0, x.1) == (n, side)).map(|x| x.2)
 }
 
-/// T-4773 (notes/T-4758.md, stage 3): at the end of a line on four tracks there is one button per platform, on the side
-/// its trains arrive by, the one its pick names on. A click on another moves the line to it, its return leaving from there.
+/// A click on another arriving platform moves the line's end there, its return leaving from there.
 #[test]
 fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
+    check_end_move(&[0.0, 1.0, 2.0, 3.0]);
+    check_end_move(&[0.0, 1.0]);
+}
+
+fn check_end_move(slots: &[f64]) {
     use crate::track::net::{path_edge, path_key};
     let (mut a, w, t) = quad_stations(&[1600.0]);
     let t = t[0];
+    if slots.len() == 2 {
+        let (q, _) = a.w.net.anchor_of(t).unwrap();
+        assert_eq!(a.set_tracks_way(&[q; 2], &[2, 3], &[2, 2]), 0, "{}", a.issues());
+    }
     let l = line(&mut a, &[w, t]);
     let side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
-    let was = pick_at(&a, l, t, side).expect("a pick where four platforms serve the way");
+    let was = pick_at(&a, l, t, side).expect("a pick among arriving platforms");
     let rows = plat_rows(&a, l, t);
-    assert_eq!(rows.len(), 4, "one button per platform, on the arrival side alone: {rows:?}");
+    assert!(signs_at(&a, l, t).is_empty());
+    assert_eq!(rows.len(), slots.len(), "one button per arriving platform: {rows:?}");
     assert!(rows.iter().all(|r| r.0 == side));
     assert_eq!(rows.iter().filter(|r| r.1).map(|r| r.2).collect::<Vec<_>>(), vec![was], "only its pick on");
     let mut across: Vec<f64> = rows.iter().map(|r| r.3).collect();
     across.sort_by(|x, y| x.total_cmp(y));
-    assert_eq!(across, vec![0.0, 1.0, 2.0, 3.0], "across the four tracks");
+    assert_eq!(across, slots, "the arriving tracks");
     let to = rows.iter().find(|r| r.2 != was).unwrap().2;
     let to_reach = a.platform_reach(l, t).chunks_exact(REACH_STRIDE).find(|c| c[0] as u8 == side && c[1] as u8 == to).map(|c| (c[2] as u8, c[5] as u8));
     assert_eq!(to_reach, Some((1, 1)), "hover over another platform at the end says Ok and Move");
@@ -1017,6 +1034,8 @@ fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     assert_eq!(plat_rows(&a, l, t).iter().filter(|r| r.1).map(|r| r.2).collect::<Vec<_>>(), vec![to]);
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(pick_at(&a, l, t, side), Some(was), "undone");
+    assert_eq!(a.set_line_exact(l, true), 0);
+    assert!(!signs_at(&a, l, t).is_empty());
 }
 
 fn platform_corridor(two_way: bool) -> (TrackApi, [u32; 3], u32) {

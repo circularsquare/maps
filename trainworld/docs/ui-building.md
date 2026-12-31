@@ -1402,15 +1402,17 @@ drops a line's waypoint asks first saying the line will
 
 ### Platforms at a line's end
 
-At a station where a line turns back, normal or on exact stops, the platforms on the side its trains arrive by each get a
+A line's last stop shows turn back signs with Exact stops or at a station with a Terminal. Elsewhere it has the same dot and clicks as any other stop. Right click or hold a finger on a stop's dot, circle or station box to close or open a loop.
+
+Where the signs show, the platforms on the side trains arrive by each get a
 round button with the **turn back sign**: an arrow against a bar, pointing the way trains come in. Every platform has it,
 whichever way its track runs, as trains turn back on one-way track too. Lit ones are in the line's colour, the others white
 with a grey ring, with the blueprint tint as above. The line's buttons on the other side show only where it stops there.
 
 - **At a Terminal** a click on an unlit platform lets the line's trains turn back there too, and a click on a lit one takes
   it away from them. They stay one stop, with one number and one row. A click on the only lit one removes the stop (R93).
-- **Without a Terminal** a click moves the stop (R67), and the hover adds that more than one platform needs a terminal. It
-  never buys one. With Exact stops, an end the player picked stays, and a click on another platform adds a stop: the lit
+- **With Exact stops and no Terminal** a click moves the stop (R67), and the hover adds that more than one platform needs a terminal. It
+  never buys one. An end the player picked stays, and a click on another platform adds a stop: the lit
   platform has the sign and the others keep their arrows.
 - A platform trains can't get in to and out of has its crossovers planned with the click, offered at their price where
   automatic crossovers are off. Where none fits, the hover and the click say so.
@@ -1420,7 +1422,7 @@ A click shows at once and the worker's answer replaces it. A line on exact stops
 On a normal line buttons show from zoom 14.5, and at any zoom where there are one or two. Shift+click on a button is one
 on its station.
 
-**A normal line's other stops** show circles from zoom 14.5 where trains arriving one way have two or more platforms: those of
+**A normal line's stops** show circles from zoom 14.5 where trains arriving one way have two or more platforms: those of
 each way it stops there. A click on an unlit one moves the stop there (R67). A lit one stands for its station, as the
 marker does: hovering lights all its circles, a click takes the whole stop off, and Shift+click makes it one way. Where there is nothing to
 choose the marker stays, and so it does at stations the line doesn't stop at, and everywhere while a stop or waypoint

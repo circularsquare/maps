@@ -59,10 +59,6 @@ export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim
   const shift = shiftKey && !touchInput.peek();
   const hit = stops.hit(px, py);
   const onMark = stops.stopHit(hit);
-  const onStation = (): StopHit | null => {
-    const i = tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 7);
-    return i < 0 ? null : { id: n.stationIds[i], side: null, place: 0 };
-  };
   const waypoint = (row?: RailAddPosition): Aim => {
     const spot = viaTrack(tk, px, py, hit);
     if (!spot) return { hint: waypointHint(tk, px, py), bad: true };
@@ -78,7 +74,7 @@ export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim
     const xo = shift ? null : xoAt(tk, px, py);
     if (xo) return { op: { op: "dropCrossover", line, at: xo.at }, xo };
   }
-  const mark = onMark ?? onStation();
+  const mark = stops.pick(px, py, onMark, "edit");
   if (!mark) return row ? { hint: tr("exactStops.addStopHint"), bad: true } : shift ? waypoint() : null;
   if (stops.isRefused(mark.id)) return { refused: mark };
   if (!onMark && stops.isExact() && stops.hasPlats(mark.id)) {

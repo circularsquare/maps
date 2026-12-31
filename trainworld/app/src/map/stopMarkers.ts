@@ -353,8 +353,9 @@ export class StopMarkers {
       e.originalEvent.preventDefault();
       // a held finger makes one too: its own long press has dealt with it
       if (touchInput.peek()) return;
-      const id = this.pick(e.point.x, e.point.y);
-      if (id !== null) void this.loopAt(id, e.point.x, e.point.y);
+      const { x, y } = e.point;
+      const mark = this.pick(x, y, this.hit(x, y), "loop");
+      if (mark) void this.loopAt(mark.id, x, y);
     });
     effect(() => {
       stopRowAdd.value;
@@ -500,10 +501,7 @@ export class StopMarkers {
     });
   }
 
-  /** T-4749, T-3981, T-8169: the platform circles station `id` takes instead of its marker, where a click may stop there: on an
-   * exact line, and on a normal one where it turns back or stops with a platform to choose. Where it turns back every platform
-   * has a turn back sign, and of the others only the ones the line stops at show; a normal line's other stops show the sides
-   * it stops on. A stop or waypoint being added takes any station's circles on an exact line, and markers on a normal one. */
+  /** Without turn back signs a normal line needs circles only where it has a choice on a side it stops on. */
   private buttonsFor(id: string, tier: StopTier): Plat[] | null {
     const rows = this.plats.get(id);
     if (!rows || NO_CLICK_TIERS.has(tier)) return null;
@@ -516,8 +514,7 @@ export class StopMarkers {
     return at.length > sides.size ? at : null;
   }
 
-  /** T-8169: whether a click on this circle takes the whole stop off, as its marker's would: a lit one where a normal line stops
-   * without turning back. */
+  /** A lit circle stands for the whole stop on a normal line without turn back signs. */
   private wholeStop(id: string, side: number, place: number): boolean {
     const rows = this.exact ? undefined : this.plats.get(id);
     if (!rows || rows.some((p) => !!p.turn)) return false;
@@ -1231,8 +1228,15 @@ export class StopMarkers {
     return was;
   }
 
-  private pick(px: number, py: number): string | null {
-    return this.hit(px, py)?.id ?? null;
+  pick(px: number, py: number, button: StopHit | null, action: "edit" | "loop"): StopHit | null {
+    if (button) return button;
+    const { renderer } = this.overlay;
+    const i = renderer.stationAt(px, py, (x, y) => this.overlay.toScreen(x, y), 7);
+    if (i < 0) return null;
+    const id = renderer.net!.stationIds[i];
+    // A long press on track through a station the line skips still places a waypoint.
+    if (action === "loop" && !isStop(this.tierOf(id))) return null;
+    return { id, side: null, place: 0 };
   }
 
   /** The marker or platform button under a map point (CSS px), preferring stops, then the ones that
@@ -1656,10 +1660,18 @@ export class StopMarkers {
     if (e.target !== this.map.getCanvas()) return;
     const r = this.map.getContainer().getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
-    const id = this.pick(x, y);
+    const button = this.hit(x, y);
     this.pressEnd();
-    if (id !== null) {
-      if (!touch) return;
+    const hit = button ? null : this.viaAt(x, y, touch ? 8 : 3);
+    if (hit) {
+      this.map.dragPan.disable();
+      this.viaPress = { ref: this.viaRef(hit.via), k: hit.k, x, y, touch, pointerId: e.pointerId };
+      return;
+    }
+    if (!touch) return;
+    const mark = this.pick(x, y, button, "loop");
+    if (mark) {
+      const { id } = mark;
       const timer = window.setTimeout(() => {
         this.press = null;
         this.swallow = true;
@@ -1669,15 +1681,8 @@ export class StopMarkers {
       this.press = { kind: "loop", id, x, y, timer };
       return;
     }
-    // T-4984: a press on a waypoint dot drags it (mouse or touch); a plain click/tap still takes it out
-    const hit = this.viaAt(x, y, touch ? 8 : 3);
-    if (hit) {
-      this.map.dragPan.disable();
-      this.viaPress = { ref: this.viaRef(hit.via), k: hit.k, x, y, touch, pointerId: e.pointerId };
-      return;
-    }
     // T-4984: holding a finger on track places a waypoint (as holding on water in the ferry tool)
-    if (touch && this.line.stops.length >= 2 && this.viaTrack(x, y)) {
+    if (this.line.stops.length >= 2 && this.viaTrack(x, y)) {
       const timer = window.setTimeout(() => {
         this.press = null;
         const at = this.viaTrack(x, y);

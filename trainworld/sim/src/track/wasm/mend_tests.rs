@@ -1282,7 +1282,7 @@ fn t6825_her_berlin_end_at_turn() {
     let end = runs[0].last().unwrap();
     assert_eq!((end.node, end.side, end.place), (plu, 1, Some(0)));
     assert_eq!(runs[1][0].node, plu);
-    let ends: Vec<_> = a.line_turn_signs(id).chunks_exact(5).map(|row| row[0] as u32).collect();
+    let ends: Vec<_> = runs.iter().filter_map(|run| run.last().map(|s| s.node)).collect();
     assert!(!ends.contains(&urban));
     assert!(ends.contains(&plu), "{ends:?}");
 }
