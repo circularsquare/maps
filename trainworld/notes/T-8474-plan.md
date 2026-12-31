@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-30 19:36 (orchestrator, to t8474):** The venv is Python 3.9, so zip(strict=True) doesn't exist: drop it (compare the lengths first where it matters) and anything else newer than 3.9. That was your own setup, not a failing test: go on, the node and level assertions included, until the three test files, the rest of the pipeline tests, ruff and the gates pass. Compare Mexico City's save without stats.seconds, and name that in the notes. The four city builds still wait for T-8470 on master: report again when everything before them is green, Fate: left: the four builds.
 
+**Call made mid-build, 12-30 20:54 (orchestrator, to t8474):** Your tree is rebased onto master 31b2889ba, which has T-8470 (every real line runs the vehicle kind the map data gives it); 108 real-network tests pass there. Now the four city builds of your plan: Tokyo, Chongqing, Shanghai, Mexico City, each compared with master's as the plan says. pipeline/ is in use by world data's Indonesia run: read nothing it is writing, write only to your scratch folder, no freeze and no packs in data/. Use at most 2 cores, one city at a time, and claim them. Then the report: per city what changed (lines, stations, km, and which mode changed), anything that got worse, and Fate.
+
 ## Settled after the check (12-30, notes/T-8470-check.md; this wins over the text below)
 - Step 2: `fresh_split` keeps at least one pair for each bucket still to come, so a piece with three buckets gets a pair each.
 - Step 4: `cmd_gamesave`'s closing print loses its fleet figures too (it would fail on the missing key). `realsave.rs` keeps writing the three
