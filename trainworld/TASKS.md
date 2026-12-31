@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
 - T-8546 [P3] {L:track-rework} The route search prices a route as it is stored
-  - Context: Found in T-8498 (its notes, rerun 29): for a last stop reached by running past, turning and coming back, the search says 1500.0 s and the stored route 1488.7 s. Ties explain 9.36 s at most. Not known whether master or a player's line shows it. Diagnosis first.
+  - Context: Cause found (notes/T-8546.md): where trains run past a platform, turn and come back on the same track, the search has them run to the end of the track, the stored route turns them 240 m on. Master has it too. Plan first: which side the track rules back, and which players' lines change.
   - Goal: The search and the stored route agree on a line's round trip
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
