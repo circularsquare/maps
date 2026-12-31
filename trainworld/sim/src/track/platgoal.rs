@@ -228,6 +228,7 @@ impl Network {
 
     /// How lines use the platforms of each of `stations`, for `aimed_platform`; empty where no way in has a choice.
     /// Only lines whose way out runs on the station's pieces count (`rail_lines_at`), not one there on its return alone.
+    /// A line ending here stops here wherever it turns back, so its return does not count as running through.
     pub(crate) fn plat_uses(&self, stations: &[u32]) -> Vec<(u32, PlatUses)> {
         let mut out: Vec<(u32, PlatUses)> = stations.iter().map(|&n| {
             let ways = [0, 1].map(|side| self.ways_in(n, side));
@@ -242,7 +243,8 @@ impl Network {
             for &l in lines {
                 uses.stops.extend(self.line_plats(l).iter().filter(|x| x.0 == *n).map(|x| (l, x.1, x.2)));
             }
-            uses.through = through.remove(n).unwrap_or_default().into_iter().filter_map(|(l, _, place)| Some((l, place?))).collect();
+            uses.through = through.remove(n).unwrap_or_default().into_iter()
+                .filter_map(|(l, _, place)| (!self.ends_at(l, *n)).then_some((l, place?))).collect();
             // (a line running through both ways on one track is one line there)
             uses.through.sort_unstable();
             uses.through.dedup();

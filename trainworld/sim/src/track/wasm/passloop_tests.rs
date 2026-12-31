@@ -349,6 +349,8 @@ fn a_turnback_at_the_next_station_does_not_move_an_unaimed_stop() {
     assert!(through[&c].iter().any(|x| x.1 == 1 && [1, 2].contains(&a.w.net.place_slot(c, x.2.unwrap()))));
     assert!(passing_slots(&a, express, b).iter().all(|x| [0, 3].contains(x)));
     assert_eq!(passing_slots(&a, express, c), inside);
+    misplaced(&mut a, express, &[(b, false)]);
+    assert_eq!(passing_slots(&a, express, c), inside);
 }
 
 fn fast_at_one_stop_slow_at_the_next() {
