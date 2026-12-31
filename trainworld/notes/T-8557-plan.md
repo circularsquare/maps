@@ -120,3 +120,6 @@ From `T-8557-check.md` (it could not read the server's code, so the server half 
 
 **State 12-31 12:45:** the server half is committed in shonei-server (6c9e89f, test path a4b2ee0; not pushed, not deployed; all Go tests pass). Its Opus review runs after 13:00
 (artifacts/trainworld/review/server8557-opus.md). Left: the game half, with T-8566, after T-8524 lands.
+
+**Server review, 12-31 13:06: OK, nothing blocks the deploy** (artifacts/trainworld/review/server8557-opus.md). For the game half: `replaces` is a real id and rev or the
+field is left out, never null (null counts as a button share), and the daily update keeps sending no name (the server saves a name before it can refuse).
