@@ -18,7 +18,6 @@ export interface NetworkSnapshot {
   upTo?: number;
   /** increases with every snapshot; a newer one replaces an older one */
   version: number;
-  city: string;
   stations: SnapshotStation[];
   lines: SnapshotLine[];
   /** The player's fare curve (game/fareCurve.ts): its first stretch as a base and rate, and its nodes. */
@@ -32,13 +31,10 @@ export interface NetworkSnapshot {
 export interface SnapshotStation {
   /** the track model's node id; stable while the station exists */
   id: number;
-  name: string;
   /** world Mercator metres */
   x: number;
   y: number;
   level: Level;
-  /** platform length, m */
-  platform: number;
   /** its station complex among the snapshot's stations (T-161, sim/src/track/complexes.rs with the
    * player's links): stations with the same number are one complex, and demand lets riders change
    * between any two of them on foot. Absent in snapshots made before T-161: no complexes. */
@@ -47,7 +43,7 @@ export interface SnapshotStation {
   upgrades?: number;
   /** T-3740: its fare zone's code (game/fareZones.ts), only where it has one and the fares have areas */
   fare?: number;
-  /** T-1464: a bus stop that is no station (id from `bus::STOP_ID_BASE` up, platform 0), reached
+  /** T-1464: a bus stop that is no station (id from `bus::STOP_ID_BASE` up), reached
    * only through its line's corridor (`SnapshotLine.catches`) */
   bus?: true;
   /** T-4041: a tram stop on street track at ground, where a trip pays no boarding cost */
@@ -57,7 +53,6 @@ export interface SnapshotStation {
 export interface SnapshotLine {
   /** the track model's line id; stable while the line exists */
   id: number;
-  name: string;
   /** station ids in order, first to last (run 0); run 1 is the same stops reversed */
   stops: number[];
   /** T-3348: run 1's stations in `stops` order, where a stop's way back is at a platform beside it
@@ -92,8 +87,6 @@ export interface SnapshotLine {
   cable?: true;
   /** dwell at each stop, s, per run and period, in the run's own stop order (0 at both ends) */
   dwellS: number[][][];
-  /** layover at each end, s */
-  turnaroundS: number;
   /** T-6632: per run (0, 1), the run trains carry on into at its last stop, or -1 where they turn
    * back (`TrackApi.line_runs_on`), and the stand there (`onS`, s); both absent where no run carries on */
   runsOn?: [number, number];

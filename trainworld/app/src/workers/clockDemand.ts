@@ -30,7 +30,7 @@ import { quiet } from "./clockPanic";
 import { saves } from "./slots";
 import { postCfg } from "./clockPost";
 import { inactiveAt, inactiveCities } from "../game/inactiveCities";
-import { city, cs, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
+import { cs,heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
 import { LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
@@ -343,7 +343,7 @@ export function bookCharge(seq: number, charge: number, trains: number) {
 // ---------------------------------------------------------------- the snapshot demand runs on
 
 /** T-3962: `TrackApi::demand_stations`' numbers per row, and its flag for a platform touching a station building */
-const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
+const DEMAND_ROW = 6, ROW_IN_BUILDING = 1;
 /** T-2217: the station buildings as the track model lists them; "" for a name nobody gave (T-3750) */
 function buildingsOf(a: TrackApi) {
   const info = a.buildings_info();
@@ -457,8 +457,8 @@ export function buildSnapshot(): NetworkSnapshot {
     // T-4041: a tram stop on street track (`TrackKind::StreetTram`) at ground
     const street = rows[i + 3] === 0 && a.node_kind(id) === 2;
     // T-2220: a change inside a station building is quicker; the bit is the snapshot's alone, never saved
-    const up = (u ?? 0) | (rows[i + 6] & ROW_IN_BUILDING ? IN_BUILDING : 0);
-    stations.push({ id, name: stateRows.nameOf(a, id, cs.frame), x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}), ...(street ? { street: true as const } : {}) });
+    const up = (u ?? 0) | (rows[i + 5] & ROW_IN_BUILDING ? IN_BUILDING : 0);
+    stations.push({ id, x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, complex: rows[i + 4],...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}), ...(street ? { street: true as const } : {}) });
   }
 
   // T-3378: a wait at a BRT station counts as in a waiting room; this bit too is the snapshot's alone
@@ -557,7 +557,7 @@ export function buildSnapshot(): NetworkSnapshot {
     const ro = a.line_runs_on(id);
     const runsOn: [number, number] | undefined = ro.length >= 2 && (ro[0] >= 0 || ro[1] >= 0) ? [ro[0], ro[1]] : undefined;
     lines.push({
-      id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), runCost: Array.from(a.line_run_rates(id).subarray(0, PERIODS.length)), hopS, dwellS,
+      id, stops: runStops,...(!asymBackStops && back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), runCost: Array.from(a.line_run_rates(id).subarray(0, PERIODS.length)), hopS, dwellS,
       hopKm,
       ...(railFare ? { railFare } : {}),
       ...(ferry ? { ferry: true } : {}),
@@ -569,7 +569,7 @@ export function buildSnapshot(): NetworkSnapshot {
       // T-3758: what fare zones read, only while the fares have areas
       ...(cs.fares.zones && a.line_fare_dist(id) ? { fareDist: true } : {}),
       ...passFaresObj,
-      turnaroundS: li[i + LINE_COL.turn], cars: accountCars({ type, bus: ferry ? { ferry: { boat } } : bus ? { size: a.bus_size(id) as BusSize } : undefined, cars: li[i + LINE_COL.carsFit] }),
+      cars: accountCars({ type, bus: ferry ? { ferry: { boat } } : bus ? { size: a.bus_size(id) as BusSize } : undefined, cars: li[i + LINE_COL.carsFit] }),
       ...(bus ? { catches: bus } : {}),
       // T-6632: runs whose trains carry on past their last stop into another run (or the same run on a circle)
       ...(runsOn ? { runsOn, onS: Array.from(a.line_closing_stands(id)) as [number, number] } : {}),
@@ -584,7 +584,7 @@ export function buildSnapshot(): NetworkSnapshot {
   const ids = new Set<number>();
   snapStations = { key: stationsKey(ni, ids), ids, read: stateRows.lastRead, hasZones: !!cs.fares.zones, connections: links.join(",") };
   tidyLineFares(a);
-  return { version: ++snapVersion, city, stations, lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
+  return { version: ++snapVersion, stations, lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
 }
 
 const CONNECTED_COMPLEX = 1 << 30;
@@ -797,7 +797,7 @@ function busSnapshot(a: TrackApi, id: number, stations: NetworkSnapshot["station
   const st = a.bus_stops(id), have = new Set(stations.map((s) => s.id)), keeps = keepOf ? a.bus_stop_keeps(id) : null;
   for (let k = 0; k + 7 < st.length; k += 8) {
     if (st[k + 5] >= 0 || have.has(st[k])) continue;
-    stations.push({ id: st[k], name: "", x: st[k + 1], y: st[k + 2], level: 0, platform: 0, bus: true });
+    stations.push({ id: st[k], x: st[k + 1], y: st[k + 2], level: 0, bus: true });
     have.add(st[k]);
     if (keeps && keeps[k / 8] >= 0) keepOf!.set(st[k], keeps[k / 8]);
   }

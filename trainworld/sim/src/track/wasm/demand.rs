@@ -8,7 +8,7 @@ use crate::track::net::{face_blueprint, path_dir, path_edge, spread_face_swap, L
 use std::collections::HashMap;
 
 /// Numbers per row of `demand_stations`.
-pub const DEMAND_ROW: usize = 7;
+pub const DEMAND_ROW: usize = 6;
 /// A row's flag: the stop node's platform touches a station building (a change there is quicker, T-2220).
 pub const ROW_IN_BUILDING: u32 = 1;
 
@@ -31,15 +31,15 @@ impl Network {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// Demand's station rows, `DEMAND_ROW` numbers each: id, x, y, level, platform length (m), complex (numbered by
-    /// its first row), flags (`ROW_IN_BUILDING`).
+    /// Demand's station rows, `DEMAND_ROW` numbers each: id, x, y, level, complex (numbered by its first row),
+    /// flags (`ROW_IN_BUILDING`).
     pub fn demand_stations(&self) -> Vec<f64> {
         let n = &self.w.net;
         let (cx, flags) = n.demand_rows();
         let mut out = Vec::with_capacity(DEMAND_ROW * cx.stations.len());
         for (j, &s) in cx.stations.iter().enumerate() {
             let i = s as usize;
-            out.extend([s as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.platform_len(s) as f64, cx.of[j] as f64, flags[j] as f64]);
+            out.extend([s as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), cx.of[j] as f64, flags[j] as f64]);
         }
         out
     }

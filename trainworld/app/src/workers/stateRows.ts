@@ -297,12 +297,6 @@ export class StateRows {
   }
 
   /** A station's name: kept, read once per change. */
-  nameOf(a: TrackApi, id: number, frameKey: unknown): string {
-    this.bind(a, frameKey);
-    this.syncNames(a);
-    return this.name(a, id);
-  }
-
   private name(a: TrackApi, id: number): string {
     let n = this.names.get(id);
     if (n === undefined) {
