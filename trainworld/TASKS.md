@@ -172,7 +172,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
   - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
   - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
-- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run
+- T-8506 [P2] {L:other-modes} {waits:T-8489 on master, same running cost code} Monorails cost half as much per train to run
   - Context: Anita 12-30: 'okay sure', to $4 becoming $2 a km per train while the $2.50 per car stays. Monorail cost as much to run as a Train with fewer riders per car (New modes planning, 12-30).
   - Goal: A monorail train costs $2 a km plus $2.50 per car, in the game, the wiki and the docs
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -212,7 +212,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8507 [P2] {L:map-look} Travel time map darkens with time
+- T-8507 [P2] {L:map-look} Travel time map darkens with time (taking, 2026-12-30, agent t8507)
   - Context: Anita 12-30, New York on 8800: 'the dark yellow orange/yellow color is quie ugly. maybe we make it lighter and mroe gradually darken. gray should be much darker, and the water should maybe be darkened too so that we keep dark = inaccessible.'
   - Goal: Colors darken evenly with time, and water and places without an answer are darkest
 - T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened
