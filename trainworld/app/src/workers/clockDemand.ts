@@ -34,8 +34,6 @@ import { cs,heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_
 import { LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
-let snapVersion = 0;
-
 export let snapTimer = 0;
 
 const EDIT_STEP_LINES = 3;
@@ -584,7 +582,7 @@ export function buildSnapshot(): NetworkSnapshot {
   const ids = new Set<number>();
   snapStations = { key: stationsKey(ni, ids), ids, read: stateRows.lastRead, hasZones: !!cs.fares.zones, connections: links.join(",") };
   tidyLineFares(a);
-  return { version: ++snapVersion, stations, lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
+  return { stations,lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
 }
 
 const CONNECTED_COMPLEX = 1 << 30;

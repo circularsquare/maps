@@ -676,7 +676,7 @@ for (const city of [VIEW, BESIDE]) {
   const { DemandClient } = await import("../workers/demandClient");
   const { keyOf, serviceFromSnapshot } = await import("../workers/demandClientCores");
   const { holdForGameLoad, loadComplete } = await import("./loading");
-  const network = (base: number): NetworkSnapshot => ({ version: 1, stations: [], lines: [], fare: { base, perKm: 0 } });
+  const network = (base: number): NetworkSnapshot => ({ stations: [], lines: [], fare: { base, perKm: 0 } });
   const lax = <T extends object>(o: T): T => new Proxy(o, { get: (t, k) => (k in t ? t[k as keyof T] : () => {}) });
   /** a game opens over the figures of `network(1)`: this game's kept result (`kept`), or the last game's */
   const open = (kept: boolean) => {

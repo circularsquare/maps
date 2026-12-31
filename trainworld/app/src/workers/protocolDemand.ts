@@ -16,8 +16,6 @@ import type { FareArea } from "../game/fareCurve";
 export interface NetworkSnapshot {
   /** Accepted clock changes covered even if the page has to wait for station footprints. */
   upTo?: number;
-  /** increases with every snapshot; a newer one replaces an older one */
-  version: number;
   stations: SnapshotStation[];
   lines: SnapshotLine[];
   /** The player's fare curve (game/fareCurve.ts): its first stretch as a base and rate, and its nodes. */

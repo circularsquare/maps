@@ -1034,7 +1034,7 @@ const clockAt = await import("../game/clock");
   const { demandByDay } = await import("../game/demand");
   const { keyOf,serviceFromSnapshot } = await import("./demandClientCores");
   type Snap = Parameters<InstanceType<typeof DemandClient>["submitNetwork"]>[0];
-  const snap = (base: number) => ({ version: 1, stations: [], lines: [], fare: { base, perKm: 0.1 } }) as unknown as Snap;
+  const snap = (base: number) => ({ stations: [], lines: [], fare: { base, perKm: 0.1 } }) as unknown as Snap;
   const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const { submitNetwork, send, setAlone, linesNumbered } = DemandClient.prototype as unknown as { submitNetwork(s: Snap): void; send: unknown; setAlone: unknown; linesNumbered(repair: boolean): void };
   const empty = () => demandByDay.peek().every((d) => !d.view && !d.cities.size);
