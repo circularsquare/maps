@@ -83,9 +83,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo
-  - Context: Hers, 12-30, two pictures: while the game loads, only the trains world! logo shows. Below it goes is loading... as plain text, the size of the loading card's heading, no card.
-  - Goal: The first screen reads trains world! is loading... in every language, day and night
 - T-8527 [P2] {L:small-fixes} Station panel lists lines only where their trains stop
   - Context: notes/T-8517.md pair 1. An exact line on double track with its crossover past the last station: Edit stops lights one platform, the station panel also lists the line at the platform across, and transfer walking times there can be wrong. May be T-8168.
   - Goal: One function says where a run first stands; the panel, transfers and stored stops use it
@@ -211,9 +208,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8524 [P2] {L:community} {waits:Anita's word on the default, a-2026-12-30-62} Shared games update themselves once a day
   - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
   - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
-- T-8525 [P2] {L:community} Community cards show the version and sharing survives closing
-  - Context: Hers, 12-30, pictures. The version (v0.4) shows only on the opened save, never on the card. The Share window says Drawing diagram, but shareGame already carries on when it closes; its result or error is then lost.
-  - Goal: Cards show the version in plain gray; the wait reads Drawing diagram... (you can leave this panel) and its outcome still reaches the player
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -227,12 +221,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots (taking, 2026-12-31, agent t8522)
   - Context: Hers, 12-30, two pictures. Rubber-tired: a black line down the middle, about 1/8 of the line's width. Monorail: white dots about a third of its width, evenly spaced and semi far apart, like the pillars on single tracks. Same shader as T-8520, so after it.
   - Goal: On the map you can tell a rubber-tired metro and a monorail from other lines, with dots evenly spaced at every zoom
+- T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
+  - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
+  - Goal: The schematic shows the same black middle and white dots
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them (taking, 2026-12-31, agent t8511)
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
-- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color
-  - Context: Hers, 12-30 23:40, two pictures: 10% and 20% look like the water, the water has two colors (region fills cover it at 65%), the button's icon is unreadable, it touches the shop button and has another size. She wants the name Region achievements.
-  - Goal: Every step is easy to tell from water and land, water has one color, the two buttons match
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -312,7 +306,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks (taking, 2026-12-31, agent t8405)
+- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 
@@ -353,7 +347,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8399 [P3] {L:passing-tracks} Planning no longer moves a running train to another platform
+- T-8399 [P3] {L:passing-tracks} Planning no longer moves a running train to another platform (taking, 2026-12-31, agent t8399)
   - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
   - Goal: Joining a cut piece again never changes a line's platform
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
