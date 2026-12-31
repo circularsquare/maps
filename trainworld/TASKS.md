@@ -370,9 +370,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
-- T-8548 [P2] {L:track-rework} An ordinary line's last stop follows the circle you press
-  - Context: Neon's findings 1 and 2 on T-8498 (notes/T-8498.md, with the presses), on master too, from the code: with Exact off, pressing the last stop's other drawn circle can stop the line, and at four tracks a last stop turned round has no lit circle. One rule for Exact on and off; two old tests press an undrawn circle.
-  - Goal: On any line the last stop's circle is lit, and pressing its other circle moves the stop there without stopping the line
+- T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle
+  - Context: notes/T-8548-plan.md, 12-31, from Neon's review of T-8498, by reading: with Exact off, a last stop turned round at four tracks shows only a dot. Lighting its circles alone would open a press that can stop the line, so both go in one landing. Before T-8371.
+  - Goal: A last stop shows the same circles as any other stop, one lit, and pressing another moves it there
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
