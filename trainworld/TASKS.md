@@ -57,7 +57,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
 - T-8581 [P1] {L:loading} The first visit no longer freezes before the menu
-  - Context: start the slow drawing programs together, after 0.6, with a look on a phone
+  - Context: a look on a real phone, and the first start of a built game timed
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
@@ -86,11 +86,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
-  - Context: notes/release-review-0.6.md 'Can wait': items 4, 5, 7 to 12, 14, 15 and 17, most old or rare. Item 12: the question before deleting a station never names a bus line that loses its stop.
+- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review (taking, 2026-12-31, agent t8579b)
+  - Context: landing B, the Rust part: items 8, 10, 11, 12 of notes/T-8579-plan.md
   - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
 - T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
-  - Context: Second phone look of 12-31 (notes/T-8526.md, last section): the real networks map is a thin band, boxes overlap while drawing, a hover covers the line title, plus and minus are 13 px, the select bar runs off, Modes scrolls sideways.
+  - Context: landing B, after Anita's answers: the tab fills the bottom panel on a phone while nothing is selected; Modes shows four whole columns
   - Goal: Each is fixed or closed with a reason, seen at 390 px.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
@@ -232,6 +232,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
+- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2026-12-31, agent t8590)
+  - Context: About 320 texts have no translation and 21 have an older English behind them, in each language. Started before the cut; what Anita rewords afterwards is redone alone (i18n.mjs --stale lists it).
+  - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
