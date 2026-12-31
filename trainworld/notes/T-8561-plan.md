@@ -190,3 +190,15 @@ Not a question now, comes with the share window's text (A4): a friend gets the w
 leave out, and can keep a copy for good.
 
 Decided here, easy to change: 20 maps shared with one person, 20,000 in all, friends don't see who else is on a map, no picture yet.
+
+## After the check (orchestrator, 12-31; overrides the above)
+
+Notes/T-8561-check.md passed it with fixes; all six are taken:
+- The limit of 20 maps per friend is asked only for people an edit adds, so an owner can still edit a list with a friend at the limit.
+- `friendsSince` counts whole seconds; the access test moves the clock before befriending again.
+- `mine` leaves out a map whose game is gone, as `withMe` does.
+- The switch is read before the method: off, every method answers 404. On, `PUT .../save` answers 405 before looking the map up.
+- The suite's second run with the switch on turns it on only where friends are attached (`frFixture`); say so in the test.
+- The builder's launch by hand allows `go` and `gofmt` in shonei-server.
+Built after the server deploy for 0.6, never in its folder before it. The check couldn't read shonei-server itself (it used the copy at fc8ce53): the
+builder compares the named functions with the code first.
