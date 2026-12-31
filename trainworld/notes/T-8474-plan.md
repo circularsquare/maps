@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-30 20:59 (orchestrator, answering t8474's question 2):** Yes: up to 3 cores for that compile, claimed by agent_cargo.py itself. Then at most 2 for the cities, no overlapping claims. Question: "agent_cargo.py:94,603-604 hardcodes WANT = 3, minimum 2 for builds, with no claim-size option. Authorize that one automatic claim up to 3 for the compile only? I would use the exact authorized command and still claim at most 2 for cities, with no overlapping claims. Otherwise please supply a binary."
 
+**Call made mid-build, 12-30 21:06 (orchestrator, to t8474):** The binary is there: artifacts/trainworld/scratch/t8474/realsave.exe, built by me just now from your tree (sim/ is master's), its pack root is your tree's data. Now run the four cities, master's pipeline output against your tree's, the same inputs for both, at most 2 cores, one city at a time, writes in scratch only. Then the rebased landing checks (your targeted tests, the pipeline suite, Ruff, gates) in one go. Report per city: lines, stations, km and modes before and after, anything that got worse, and Fate. If something is refused again, finish the rest first and name it in the report.
+
 ## Settled after the check (12-30, notes/T-8470-check.md; this wins over the text below)
 - Step 2: `fresh_split` keeps at least one pair for each bucket still to come, so a piece with three buckets gets a pair each.
 - Step 4: `cmd_gamesave`'s closing print loses its fleet figures too (it would fail on the missing key). `realsave.rs` keeps writing the three
