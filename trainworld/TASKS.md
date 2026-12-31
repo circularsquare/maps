@@ -217,7 +217,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8557 [P3] {L:community} Newest in Community sorts by first share
   - Context: From T-8524's plan: Newest sorts by last upload, so daily updates would push new shares down. Small shonei-server change (about 30 minutes): an automatic update keeps the place; one shared again with the button moves up. Also refuses an update for a share taken down meanwhile. Goes out with 0.6's server deploy, on Anita's word.
   - Goal: First-time shares stay visible in Newest while shared games update daily
-- T-8561 [P2] {L:community} Shared maps, server part one, who may open a map
+- T-8561 [P2] {L:community} {waits:the server deploy for 0.6 (deploy.ps1 sends the whole folder, so no half-built work in shonei-server before it)} Shared maps, server part one, who may open a map
   - Context: First of T-5138's eight tasks (A1 in notes/T-5138-design.md). Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
   - Goal: The server knows a shared map and its people, and nobody else can open it
 - T-8566 [P3] {L:community} Share works with no city chosen on the schematic
@@ -239,7 +239,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8556 [P2] {L:map-look} Thinner black middle on rubber-tired lines zoomed out
   - Context: Hers, 12-31: 'i feel like its a bit too thick when zoomed semi out'. Its ink is an eighth of the line everywhere, but under a pixel strokeShaders.ts:827 spreads it over two pixels, so on a 5 px line it reads as a third. Dots are fine ('monorail and rubber looks ok').
   - Goal: Zoomed semi out the black middle is a faint hairline; close in it is as now
-- T-8564 [P2] {L:map-look} Planes are orange everywhere in the game (taking, 2026-12-31, agent t8564)
+- T-8564 [P2] {L:map-look} Planes are orange everywhere in the game
   - Context: Hers, 12-31: 'lets make the plane color orange instead of gray. in game as well. if we ever itnroduce bikes they can be yellow'. Today a muted grey in game/palette.ts (Mode mix and others); the drawings' plane icon was olive. Check it against the car's red, the attractions' orange and color blind mode.
   - Goal: Planes read as their own mode in every chart, map and icon
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
@@ -392,12 +392,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
 - T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
-  - Context: notes/T-8508-plan.md, 12-30: 26 lines in the 63 real networks turn on one platform because another line runs on past their end, 13.5 trains an hour at most, 90 an hour short in all. Needs the sim's finishing step, untried. Barcelona L8, Shanghai 1.
+  - Context: Nothing left, close it.
   - Goal: Those lines turn on two platforms and run the service the data gives
-- T-8533 [P1] {L:real-networks} A real line runs on the side its tracks show
-  - Context: notes/T-8533-plan.md, 12-31: after T-8405 each kind has one side, but Roma Viterbo, Stockholm 21 and six more run on the other. Trams, light rail and trains follow their own tracks where these show it clearly, metros never. Chicago and Madrid get a stated side by kind. After T-8518, before the 63 are rebuilt.
-  - Goal: Every line in the 63 runs on its real side, and a new city's odd lines show in its report
-- T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back (taking, 2026-12-31, agent t8551)
+- T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back
   - Context: T-8518's trial (notes/T-8518-trial.md): Berlin S41 and S42, Shanghai 4 (two patterns), Moscow metro 5 and 11 are stored as open lines whose two ends are stations of the same name 9 to 64 m apart, so trains turn there. Older than that change; look through all 63 for more.
   - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
 - T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds
@@ -415,11 +412,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
   - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
-- T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
-  - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
-  - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
 - T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle
-  - Context: notes/T-8548-plan.md, 12-31, from Neon's review of T-8498, by reading: with Exact off, a last stop turned round at four tracks shows only a dot. Lighting its circles alone would open a press that can stop the line, so both go in one landing. Before T-8371.
+  - Context: Nothing left, close it.
   - Goal: A last stop shows the same circles as any other stop, one lit, and pressing another moves it there
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
