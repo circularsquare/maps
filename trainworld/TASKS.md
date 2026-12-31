@@ -359,7 +359,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off
   - Context: With Exact stops at a Terminal, a waypoint past the last stop can't be reached because the turn back sign holds the trains; the refusal wrongly blames one-way track. Without a Terminal it works. Found by T-8371 landing 2.
   - Goal: Trains stop on the way out and turn at the waypoint; one undo brings the sign back.
-- T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it (taking, 2026-12-31, agent t8583)
+- T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it
   - Context: The arrow is refused when a station stands farther along the track, 1.3 km of free track or not: a new crossover is only offered where trains arrive at a stop or a track end, never just past a stop they pass. Older than the arrow. notes/T-8371.md.
   - Goal: The arrow lays a crossover within 450 m past the station and trains turn there; no detour warning for a way the player chose.
 - T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off

@@ -1,5 +1,7 @@
 # T-8583 and T-8580: trains sent past a line's last stop turn close behind it
 
+**Approved while it was built (orchestrator, 2026-12-31):** `wasm/vias.rs` is part of this landing: a waypoint click past an end that finds no trip asks for crossovers first, by the call `try_via` makes, also with automatic crossovers off (then it is offered, like the arrow's). `wasm/far_ends.rs` is new, moved out of `turns.rs` for the 2,000-line gate. Changed expected result in `t7447_a_waypoint_counts_only_where_trains_reach_it`, the row with a station farther on and crossovers off: was 0 with the line stopped, is a refusal with the crossover offered and the line running. A waypoint with a station farther on may turn about 20 s later than on open track: kept, a third search costs more.
+
 One plan, two landings, both after 0.6 is cut:
 - **Landing 1, T-8583 (this file):** wherever trains go on past a last stop before they turn, they turn at the nearest place they can.
 - **Landing 2, T-8580 (`T-8580-plan.md`, checked twice):** at a Terminal, a waypoint past the station takes its turn back signs off. Without landing 1 its trains would run to the end of the track.
