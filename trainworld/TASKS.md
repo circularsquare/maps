@@ -358,9 +358,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
-  - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Left: landing 3 (cutting lines at region edges) and 4 (picking several regions in a sandbox).
+  - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Landing 3 (cutting lines at region edges) lands 12-31. Left: landing 4, picking several regions in a sandbox.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-  - Plan: notes/T-8473-plan-L3.md
+  - Plan: notes/T-8473-plan-L4.md
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length

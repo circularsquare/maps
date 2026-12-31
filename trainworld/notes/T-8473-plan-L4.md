@@ -83,6 +83,7 @@ computer, to say in the report what happens; no pass mark.
 - `trainworld/changelog/next.json`
 - `trainworld/docs/ui-windows.md`
 - `trainworld/docs/architecture.md`
+- `trainworld/app/src/i18n/context.json`
 
 ## Look at in the first mixed game (track lead, 12-30, from T-8490)
 In a game of both sides, on a network of the side that isn't the game's. Neither holds the landing up; if one is wrong, send it to me.
@@ -93,3 +94,23 @@ In a game of both sides, on a network of the side that isn't the game's. Neither
 - Before landing 4: T-8486, landing 1, T-8405's sim part, T-8470, T-8474, then one rebuild of all 63 networks on one commit (1.5-2 h). Nothing that changes the save level lands while it runs; world data says when it starts and ends.
 - Landing 4 waits for world data's word that Taipei's and Kaohsiung's metros run on the right in the rebuilt Taiwan file.
 - A network added later at a newer save level: `realnet.py resave` brings the other files up to it.
+
+## After the check (orchestrator, 12-31; overrides the above)
+
+`T-8473-check-L4.md`: passes with fixes. Settled:
+- **State now:** T-8405 is on master and Taiwan's `left` is gone from `realauto.json`; all 63 are being rebuilt today. `tw.regions.json` is written by world data
+  after landing 3 lands; until then make one in your scratch folder with `pipeline/real_regions.py` (one core, seconds) from the shipped Taiwan save.
+- **The regions file** is `real/<id>.regions.json`, `{ region: [[xMm, yMm], ...] }`; the dropped regions' pairs are flattened into `RealPart.drop`. Unlike the names,
+  a missing or unreadable one is a failed download: never open the whole country uncut.
+- `allRegions(regions, start)`: what is picked first, then the sheet's start city if built, then the list's order. `RealNetworks` gets the start city.
+- **Start runs once:** `go()` reads the live value (`draft.busy.peek()`) and sets it before the first await, for every kind of start. While it is busy the
+  choices in the sheet can't be changed (one place: the sheet's body is inert, not a `disabled` per control). Closing the sheet gives the start up: a
+  download that ends later starts nothing.
+- **Downloads:** at most 8 files at a time, through the shared line the app has for this (`SharedLine` or its like; no new queue class). The stall timer of
+  a file starts when its own download does.
+- **Phone:** "All of ...", "Select all" and "Clear" stand before the list of picked names, outside its scrolling box, so they are always in reach.
+- Changelog: `--area other`, "can start a sandbox from the real networks of any mix of cities and regions".
+- Production files also: `trainworld/app/src/i18n/context.json`, `trainworld/app/src/game/saveFile.ts` if the part's type moves.
+- The files of `tai` and `kao` stay on the server for one update; dropping their rows is safe (no link names them, old games are ordinary saves).
+- `t3225-real-load.mjs`: run it once on your tree; if it fails, give master's result.
+- The timing run is the orchestrator's, as written.
