@@ -435,9 +435,7 @@ fn cycle_line_from(w: &mut TrackWorld, id: u32, mut d: LineData, from: crate::tr
     let (mut ops, mut why) = (vec![line.clone()], None);
     if let Ok(inv) = api.w.sketch(line, false) {
         let mut laid = Laid { checked: true, from, ..Laid::default() };
-        if !api.w.net.line_path(id).is_empty() {
-            api.pick_free_platforms(id, Some(true), &mut laid);
-        }
+        api.pick_before_laying(id, Some(true), &mut laid);
         let res = api.lay_line(id, true, MidRun::Never, true, false, crate::track::net::View::Planned, &mut laid, None);
         if !api.runs_join(id) {
             why = laid.fault.take().or(Some(match res {

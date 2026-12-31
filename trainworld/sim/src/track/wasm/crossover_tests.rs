@@ -1705,6 +1705,24 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     a_shared_crossover_goes_with_the_line_that_needed_it();
     a_free_pair_gets_its_way_out(true);
     a_free_pair_gets_its_way_out(false);
+    second_laying_keeps_both_platforms();
+}
+
+/// A turn past the Terminal works before laying. Removing the spare beside the platforms
+/// must keep both ways over the new crossover on the double.
+fn second_laying_keeps_both_platforms() {
+    use crate::track::wasm::test_util::{at_node, draw_xo};
+    let (mut a, [es, w, _]) = double_into(8);
+    let end = node_near(&a, 0.0);
+    assert_eq!(a.add_route(&[at_node(&a, end), free(-2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    draw_xo(&mut a, -1400.0, 2.0, -1320.0, -2.0);
+    draw_xo(&mut a, 2100.0, 2.0, 2180.0, -2.0);
+    let before = singles(&a).len();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 2);
+    assert_eq!(singles(&a).len(), before + 1);
 }
 
 /// A double widening into `tracks` platform tracks at E, a Terminal with its platforms on islands, and W on the double: E, W,

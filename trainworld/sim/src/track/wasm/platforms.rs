@@ -766,7 +766,26 @@ const FREE_PLATFORMS_S: f64 = 60.0;
 /// The most routes searched to put one new end on free platforms.
 const FREE_PLATFORM_TRIES: usize = 3;
 
+fn platform_limit(trip: f64) -> f64 {
+    trip + FREE_PLATFORMS_S
+}
+
 impl TrackApi {
+    /// A way over another line's crossovers can run a whole lap too far. In that case only the
+    /// trip after laying our own crossovers can set the limit for moving an end.
+    pub(super) fn pick_before_laying(&mut self, l: u32, lays: Option<bool>, laid: &mut Laid) {
+        let net = &self.w.net;
+        if net.line_path(l).is_empty() || !net.line_runs(l).iter().filter_map(|run| run.last()).any(|s| laid.from.gave_end(s)) {
+            return;
+        }
+        let Some(trip) = self.round_trip_s(l, laid) else { return };
+        let floor = net.line_data(l).and_then(|d| net.cycle_floor(&CycleInput::of(net, l, &d, laid.see(net, &d))?.runs()));
+        if floor.is_some_and(|s| trip <= platform_limit(s)) {
+            laid.trip_limit.get_or_insert(platform_limit(trip));
+            self.pick_free_platforms(l, lays, laid);
+        }
+    }
+
     /// Put each end that line `l`'s edit gave it (`EditFrom::turned`) on the platforms fewest other lines use, two side by
     /// side at a Terminal. A platform the player picked stays. Called once the line has a route, before crossovers are laid for
     /// its platforms (`lays`: whether built ones), or with none to come for those that have a way in and out. Two that trains
@@ -780,7 +799,7 @@ impl TrackApi {
         }
         let was = laid.ops.len();
         if laid.trip_limit.is_none() {
-            laid.trip_limit = self.round_trip_s(l, laid).map(|s| s + FREE_PLATFORMS_S);
+            laid.trip_limit = self.round_trip_s(l, laid).map(platform_limit);
         }
         let limit = laid.trip_limit;
         for r in 0..2 {

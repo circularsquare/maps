@@ -38,8 +38,8 @@ pub(in crate::track::wasm) struct Laid {
     pub load_repair: bool,
     /// The line whose stops are being edited, as the edit found it (not running for any other laying).
     pub from: EditFrom,
-    /// The most seconds that line's round trip may take with its new ends on free platforms, from its trip before the
-    /// first was picked.
+    /// The trip before the first pick plus the free-platform allowance. A trip more than that
+    /// allowance above the floor waits for the line's own crossovers before setting the limit.
     pub trip_limit: Option<f64>,
     /// Each crossover is checked as it is sketched, and one that makes a fault is taken off as one with no room is.
     pub checked: bool,
@@ -1157,7 +1157,8 @@ impl TrackApi {
         }
         // (a crossover laid above can also take a new end off the platforms it was given)
         let routed = !self.w.net.line_path(l).is_empty();
-        let picked = routed && (laid || !had_path) && self.pick_free_platforms(l, self.turnbacks_enabled().then_some(built), out);
+        let picked = routed && (force || laid || !had_path || out.trip_limit.is_none())
+            && self.pick_free_platforms(l, self.turnbacks_enabled().then_some(built), out);
         if routed && (picked || moved) {
             let before_sc = out.singles.len();
             self.lit_turns(l, built, false, view, out, &mut known);
@@ -1229,7 +1230,9 @@ impl TrackApi {
                 && laid.singles.len() - mark[5] < first.singles.len()
                 && self.spares(l, &laid.singles[mark[5]..]).is_empty()
                 && self.round_trip_s(l, laid).is_some_and(|s| s <= first_s + crate::track::params::XO_TIE_S)
-                && self.end_ways(l).iter().zip(&worked).all(|(now, was)| now.zip(*was).is_none_or(|(now, was)| !now.loses(&was)))
+                && self.end_ways(l).iter().zip(&worked).all(|(now, was)| now.zip(*was).is_none_or(|(now, was)| {
+                    !now.loses(&was) && now.work.count_ones() >= was.work.count_ones()
+                }))
             {
                 return true;
             }
@@ -1241,9 +1244,7 @@ impl TrackApi {
     /// `lay_line` for line `l` with its edit sketched. A new end whose turn passes an unbuilt station keeps that
     /// turn while it runs, and gets the crossover it will need once the station is constructed. `earlier`: `earlier_xos`.
     pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>, earlier: &[Vec<u32>; 2]) -> Result<(), LayErr> {
-        if !self.w.net.line_path(l).is_empty() {
-            self.pick_free_platforms(l, self.turnbacks_enabled().then_some(false), laid);
-        }
+        self.pick_before_laying(l, self.turnbacks_enabled().then_some(false), laid);
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
         let mark = laid.mark();

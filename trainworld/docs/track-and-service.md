@@ -2025,7 +2025,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`pick_free_platforms`, T-7911): an edit that makes a line turn back at a station where it didn't (both ends, when it gives a line without a way its first one) gives that end, unless the
   player picked its platform, two platforms side by side at a terminal, else one. Best first: fewest other lines stopping, turning or passing there (`place_users`),
   fewest ways in or out missing, two of one island, nearest the quickest route's. The first that existing track reaches with at most 60 s more
-  round trip is taken, three routes searched at most, else the best that has the quickest route's platform. The best two at a terminal that trains
+  round trip is taken, three routes searched at most, else the best that has the quickest route's platform.
+  The game picks before laying crossovers only if the round trip is within 60 s of the router's lower bound, otherwise it picks and counts the extra time from the trip after laying them.
+  The best two at a terminal that trains
   get into but lack a way out of get that crossover laid and are tried once more by the same 60 s (`lay_way_out`). With automatic crossovers off, only platforms that
   already have a way in and out count. It is an automatic end's list, of one platform too, so later edits keep it. Buying a
   terminal gives an end no one picked the platform beside its own by the same order; its trains keep their way, and no other edit moves a line's end to a free platform. One router finds
