@@ -454,7 +454,7 @@ pub enum StationPrice {
 pub struct TrackSpec {
     /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro, 5 cable cars, 6 maglev). A line runs its stops' highest family's (`TrainType::of_line`).
     pub family: u8,
-    /// R109 allows joins and retyping within a group.
+    /// R109 permits joins within a group. Changing groups requires all joined track to change together.
     pub join_group: u8,
     pub lowest_level: Lv,
     pub v_cap_kmh: f64,

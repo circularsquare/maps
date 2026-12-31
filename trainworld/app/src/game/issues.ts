@@ -5,7 +5,7 @@ import { area, exactTimeText, length, money, roughDistance } from "./format";
 import { t } from "../i18n";
 import type { Vehicle } from "./vehicle";
 import type { LineInput } from "./types";
-import { specOf, TRACK_SPECS, type TrackSpec } from "./trackKinds";
+import { rebuildSpec, specOf, TRACK_SPECS, type TrackSpec } from "./trackKinds";
 import type { EditOp } from "../workers/protocol";
 import { edgeOf } from "./worldDiff";
 import { trackSettings, stationOnTram, stationTrack, tool, tramTrack } from "./ui";
@@ -17,7 +17,7 @@ import { parseRoom } from "../map/stationSnap";
 export function refusalSpec(op: EditOp): TrackSpec | undefined {
   if (op.op !== "rebuild" && op.op !== "edgesKind" && op.op !== "edgesLevel") return;
   if (op.op !== "edgesLevel" && op.kind) {
-    return op.kind === 1 ? TRACK_SPECS.regular : op.kind === 2 ? TRACK_SPECS.highSpeed : TRACK_SPECS.tram;
+    return rebuildSpec(op.kind);
   }
   const w = world.peek();
   if (!w) return;

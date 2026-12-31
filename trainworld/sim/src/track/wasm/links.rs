@@ -560,20 +560,15 @@ impl TrackApi {
         self.run(Op::Batch(ops))
     }
 
-    /// Make blueprint edges track type `kind` (1 regular, 2 high speed, 3 tram; T-1898, T-3108), shape
+    /// Make blueprint edges track type `kind` (TrackKind + 1), shape
     /// and level unchanged, by the rules of rebuilding built track (`rebuild_pieces`): a change of
-    /// family (rail to tram and back) fits stations and lines (T-3889: any part of a stretch). One
+    /// family fits stations and lines. One
     /// undoable edit, free. Only refused blueprint pieces count in `last_skipped`. Returns 1 when
     /// nothing changed.
     pub fn set_edges_kind(&mut self, ids: &[u32], kind: i32) -> u32 {
-        let kind = match kind {
-            1 => TrackKind::Regular,
-            2 => TrackKind::HighSpeed,
-            3 => TrackKind::Tram,
-            _ => {
-                self.issues = vec![];
-                return 1;
-            }
+        let Some(kind) = super::rebuild::rebuild_kind(kind) else {
+            self.issues = vec![];
+            return 1;
         };
         self.change_blueprint(ids, None, Some(kind))
     }
@@ -595,7 +590,7 @@ impl TrackApi {
 
     fn change_blueprint(&mut self, ids: &[u32], level: Option<Lv>, kind: Option<TrackKind>) -> u32 {
         let net = &self.w.net;
-        let edges: Vec<_> = ids.iter().copied().filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize]).collect();
+        let edges: Vec<_> = ids.iter().copied().filter(|&e| super::rebuild::selectable(net, e, false)).collect();
         if net.move_plan.is_empty() {
             let plan = self.plan_edges(&edges, level, kind, false, &[]);
             return self.run_plan(plan);

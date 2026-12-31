@@ -537,10 +537,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   same level (6.4); stations, junctions and flyovers on it cost as on double track. It meets
   ordinary track at plain nodes like any two pieces; a split keeps the flag on both halves, and
   two pieces join under a platform only when both are high speed or both are not (`unjoin_near`).
-  Blueprint track, single or double, switches between regular, high speed and tram, shape and level kept, with the Select
-  tool's bar (T-1898, T-3108, `TrackApi::set_edges_kind`, the planner rebuilding built track uses): rail and tram
-  change with their stations and lines; crossovers, constructed track
-  and pieces the track model refuses stay as they are. Its cap is 320 km/h, which only a line's high-speed
+  Blueprint track changes type with the Select tool's bar (`TrackApi::set_edges_kind`) by the rules of
+  rebuilding constructed track below, keeping shape and level. High-speed track's cap is 320 km/h, which only a line's high-speed
   trains use; ordinary trains run on it at their 140. The track inspector shows the limit.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
@@ -2870,8 +2868,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   map draws it faded. A junction is paid when its third
   edge is constructed, a flat crossing when its second is.
   **Rebuilding constructed track** (T-3059, Anita 2026-11-10; `rebuild_pieces`, `rebuild_quote` in `wasm/rebuild.rs`):
-  constructed edges and stations change level (as `set_edges_level` does for blueprint) and double track changes
-  between regular, high speed and tram (T-3088), in place, with the same edge, node and station ids, so lines,
+  constructed edges and stations change level (as `set_edges_level` does for blueprint) and track changes
+  between regular, high speed, tram, monorail, rubber-tired metro and maglev, in place, with the same edge, node and station ids, so lines,
   names and upgrades stay and no train is removed. **Stations go with the track** (T-3241, Anita 2026-11-11):
   a station on the picked track goes with it, picked or not. At a joint this includes a platform on the picked
   piece within one level's ramp length of the end. A station on the neighbouring piece stays, as does a built
@@ -2893,16 +2891,18 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   The whole pick is tried at once; a refusal blames the pieces its problems name (a ramp with no room, a crossing between levels,
   for a problem on the track beyond, the picked piece at that station), which stay as they were while the rest
   changes whole, ramping only to them (T-3087).
-  Rail and tram may join (T-3889), so a change of family takes any part of a stretch. It is tried whole, with its
+  Crossovers follow when all their host pieces change. A change between join groups (R109) needs every piece
+  joined to the selection. If one cannot change, its whole connected group stays. Cable and busway keep their type.
+  Rail and tram may join (T-3889), so a change between them takes any part of a stretch. It is tried whole, with its
   stations and lines; a piece refused (a curve too tight for trains, track under a train line, which would then run
   on tram track) stays and the rest is tried again, never one group or piece alone. Stations on track that changes
   family get a platform their new kind allows (a tram stop's 20 to 80 m, a rail station's 60 m and up; a piece that
-  would leave a station where the two meet is refused), and lines on it become tram or train lines by their stops, a tram line losing its pick and
-  taking the new kind's dwell and turnaround. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
+  would leave a station where the two meet is refused), and lines take their type from their stops,
+  losing their train choice outside the train family and taking the new type's dwell and turnaround. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
   stations whose level at the platform middle or track type changed and of every station whose track changed family, of the track beyond
   the pick as far as it changes (its track and road crossings over that stretch), and of each pair of built pieces whose flat-crossing cost changed, as if built new at the new
   settings, with nothing back for the old (`TrackWorld::commit_edit`, `EditMode`), plus the trains the lines
-  then need. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").
+  then need. The quote includes replacement trains when lines change type. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").
   A rebuild takes whole pieces and never changes how many tracks they have: that is Add a track's and Delete's. A
   station on a picked piece changes with it, charged as a station at a picked piece's end is, and a ramp beyond keeps
   off the platforms of stations on that track. Only the Delete tool names a part of a piece: the stretch between two

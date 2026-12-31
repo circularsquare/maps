@@ -2090,7 +2090,7 @@ fn t8057_a_level_or_type_change_is_kept_in_both_places() {
     };
     let was = mids(&mut a);
     assert!((was[0].0 .1 - was[1].0 .1).abs() > 1.0, "its two places differ: {was:?}");
-    let r = a.set_edges_kind(&[drawn], 3);
+    let r = a.set_edges_kind(&[drawn], 4);
     want!(r == 0, "tram: {}", a.issues());
     let now = mids(&mut a);
     want!(was.iter().zip(&now).all(|(w, n)| w.0 == n.0 && n.1 as f64 <= TrackKind::Tram.spec().platform.1 as f64), "tram: {was:?} -> {now:?}");

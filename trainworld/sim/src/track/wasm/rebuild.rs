@@ -487,28 +487,100 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool) -> Bey
     out
 }
 
-fn kind_ok(d: &EdgeData, w: Want) -> bool {
-    w.kind.is_none_or(|to| d.kind.spec().join_group == to.spec().join_group)
+pub(super) fn rebuild_kind(code: i32) -> Option<TrackKind> {
+    TrackKind::from_u8(code.checked_sub(1)?.try_into().ok()?)
 }
 
-/// The family (rail or tram) `e` has once the plan's pieces `cand` have changed.
-fn family_after(net: &Network, cand: &[u32], w: Want, e: u32) -> u8 {
-    let k = net.edge_kind[e as usize];
-    match w.kind {
-        Some(to) if cand.binary_search(&e).is_ok() && net.edge_data(e).is_some_and(|d| kind_ok(&d, w)) => to.spec().family,
-        _ => k.spec().family,
-    }
+fn kind_ok(from: TrackKind, to: TrackKind) -> bool {
+    let rail = |k: TrackKind| !k.is_busway() && !k.spec().ring;
+    rail(from) && rail(to) && to != TrackKind::StreetTram
 }
 
-/// Whether node `n` is all tram track once `cand` have changed (where rail meets tram it is rail, as
-/// `Network::node_kind` has it).
-fn tram_after(net: &Network, cand: &[u32], w: Want, n: u32) -> bool {
-    if let Some((e, _)) = net.anchor_of(n) {
-        return family_after(net, cand, w, e) == 1;
+fn joints(net: &Network, e: u32) -> impl Iterator<Item = u32> + '_ {
+    let i = e as usize;
+    [net.edge_a[i], net.edge_b[i]].into_iter().chain(net.edge_recs[i].blueprint_nodes().iter().map(|b| b.node))
+}
+
+pub(super) fn selectable(net: &Network, e: u32, built: bool) -> bool {
+    net.edge_ok(e) && net.edge_built[e as usize] == built
+}
+
+/// Crossovers are omitted from the player's pick. Their hosts can span several pieces.
+fn with_crossovers(net: &Network, picked: &[u32], to: TrackKind, built: bool) -> Vec<u32> {
+    let mut edges = picked.to_vec();
+    let mut seen = std::collections::HashSet::new();
+    let selected = |e| picked.binary_search(&e).is_ok();
+    for &e in picked {
+        for n in joints(net, e) {
+            for x in net.ports_at(n).ends().iter().map(|c| c >> 1) {
+                if !selectable(net, x, built) || net.edge_kind[x as usize] == to || !net.is_crossover_single(x) || !seen.insert(x) || selected(x) { continue; }
+                if net.crossover(x).map_or_else(
+                    || joints(net, x).all(|j| net.ports_at(j).ends().iter().any(|c| selected(c >> 1))),
+                    |run| run.chain.iter().all(|s| selected(s.piece)),
+                ) {
+                    edges.push(x);
+                }
+            }
+        }
     }
-    let ports = net.ports_at(n);
-    let ends = ports.ends();
-    !ends.is_empty() && ends.iter().all(|&c| family_after(net, cand, w, c >> 1) == 1)
+    edges.sort_unstable();
+    edges
+}
+
+/// R109. A refusal anywhere in a component changing join group pins the entire component.
+#[derive(Default)]
+struct Joined {
+    group: std::collections::HashMap<u32, usize>,
+    pieces: Vec<Vec<u32>>,
+}
+
+impl Joined {
+    fn collect(net: &Network, cand: &[u32], to: TrackKind, refused: &mut Vec<Refusal>) -> Self {
+        let mut joined = Self::default();
+        let group = to.spec().join_group;
+        for &start in cand {
+            if net.edge_kind[start as usize].spec().join_group == group || joined.group.contains_key(&start) { continue; }
+            let id = joined.pieces.len();
+            let mut pieces = vec![start];
+            joined.group.insert(start, id);
+            let mut why = None;
+            let mut i = 0;
+            while i < pieces.len() {
+                for node in joints(net, pieces[i]) {
+                    for e in net.ports_at(node).ends().iter().map(|c| c >> 1) {
+                        if cand.binary_search(&e).is_ok() {
+                            if joined.group.insert(e, id).is_none() { pieces.push(e); }
+                        } else {
+                            let other = net.edge_kind[e as usize];
+                            if other.spec().join_group != group {
+                                let kind = if other.spec().join_group > group { other } else { to };
+                                why.get_or_insert(Issue::JoinsOwnOnly { node, kind });
+                            }
+                        }
+                    }
+                }
+                i += 1;
+            }
+            if let Some(why) = why { refused.push(Refusal { edge: start, why }); }
+            joined.pieces.push(pieces);
+        }
+        joined
+    }
+
+    fn expand(&self, blamed: &mut Vec<Refusal>) {
+        if self.group.is_empty() || blamed.is_empty() { return; }
+        let mut seen = std::collections::HashSet::new();
+        for i in 0..blamed.len() {
+            if let Some(&id) = self.group.get(&blamed[i].edge) {
+                if seen.insert(id) {
+                    let why = blamed[i].why.clone();
+                    blamed.extend(self.pieces[id].iter().map(|&edge| Refusal { edge, why: why.clone() }));
+                }
+            }
+        }
+        blamed.sort_by_key(|r| r.edge);
+        blamed.dedup_by_key(|r| r.edge);
+    }
 }
 
 /// Whether node `n` moves to the new level with `cand`: all its track is among them, and a constructed
@@ -585,7 +657,7 @@ fn strip_straight_pis(net: &Network, e: u32, d: &mut EdgeData) {
 fn edge_ops(net: &Network, cand: &[u32], w: Want, e: u32) -> Result<Vec<Op>, Refusal> {
     let Some(old) = net.edge_data(e) else { return Ok(vec![]) };
     let mut d = old.clone();
-    let retype = w.kind.filter(|&k| kind_ok(&d, w) && d.kind != k);
+    let retype = w.kind.filter(|&k| d.kind != k);
     if let Some(k) = retype {
         d.kind = k;
     }
@@ -635,7 +707,7 @@ fn short_ramp(edge: u32, kind: TrackKind) -> Issue {
 
 /// Refuses pieces whose staying ends leave no room for their ramps; losing a neighbour can pin another end.
 /// Returns the refusals and the surviving pieces' ops, aligned with `cand`.
-fn prune(net: &Network, cand: &mut Vec<u32>, w: Want) -> (Vec<Refusal>, Vec<Vec<Op>>) {
+fn prune(net: &Network, cand: &mut Vec<u32>, w: Want, joined: &Joined) -> (Vec<Refusal>, Vec<Vec<Op>>) {
     let mut gone = vec![];
     loop {
         let was = cand.clone();
@@ -649,6 +721,10 @@ fn prune(net: &Network, cand: &mut Vec<u32>, w: Want) -> (Vec<Refusal>, Vec<Vec<
                 }
                 Err(r) => gone.push(r),
             }
+        }
+        if kept.len() != was.len() && !joined.group.is_empty() {
+            joined.expand(&mut gone);
+            kept.retain(|e| gone.binary_search_by_key(e, |r| r.edge).is_err());
         }
         *cand = kept;
         if cand.len() == was.len() {
@@ -698,7 +774,8 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             for &n in named.blamed_nodes() { at_node(n, &mut out); }
         }
         if let Issue::TramTrack { line } = *i {
-            out.extend(net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e)));
+            let back = net.line_back[line as usize].iter().flat_map(|b| &b.path);
+            out.extend(net.line_path(line).iter().chain(back).map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e)));
         }
         blamed.extend(out.drain(..).map(|edge| Refusal { edge, why: i.clone() }));
     }
@@ -725,26 +802,19 @@ pub(super) fn blamed_pieces(net: &Network, cand: &[u32], issues: &[Issue]) -> Ve
     culprits(net, &sorted, issues, &Beyond::default()).into_iter().map(|r| r.edge).collect()
 }
 
-/// What changes with a piece's family (T-3088): each station on track that changes family gets a
-/// platform its kind then allows (a tram stop's when all its track is tram, else a rail station's:
-/// cut to a tram stop's longest, or out to a rail station's shortest), and each line that becomes a
-/// tram line (by its stops, T-3889) loses its picked trains. Every line on track that changes
-/// family is in the ops, so the edit checks it (a train line never runs on tram track).
+/// Include every affected line in validation, even when its train choice stays the same.
 fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
     let Some(to) = w.kind else { return vec![] };
-    let moved = |e: u32| cand.binary_search(&e).is_ok() && net.edge_data(e).is_some_and(|d| kind_ok(&d, w)) && net.edge_kind[e as usize].spec().family != to.spec().family;
+    let moved: Vec<_> = cand.iter().copied().filter(|&e| net.edge_kind[e as usize].spec().family != to.spec().family).collect();
+    if moved.is_empty() { return vec![]; }
     let mut ops = vec![];
-    let mut seen = vec![];
-    let kind_after = |n: u32| if tram_after(net, cand, w, n) { TrackKind::Tram } else { TrackKind::Regular };
-    for &e in cand {
-        if !moved(e) {
-            continue;
-        }
+    let mut seen = std::collections::HashSet::new();
+    let kind_after = |n| net.node_kind_with(n, |e| if cand.binary_search(&e).is_ok() { to } else { net.edge_kind[e as usize] });
+    for &e in &moved {
         for n in [net.edge_a[e as usize], net.edge_b[e as usize]].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0)) {
-            if seen.contains(&n) || net.platform_len(n) == 0 {
+            if net.platform_len(n) == 0 || !seen.insert(n) {
                 continue;
             }
-            seen.push(n);
             let spec = kind_after(n).spec();
             if let Some(mut s) = net.station_data(n) {
                 let p = s.platform.clamp(spec.platform.0, spec.platform.1);
@@ -755,14 +825,14 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
             }
         }
     }
-    // `Network::tram_stop` once the pieces have changed
-    let stop_after = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && !net.trackless(n) && tram_after(net, cand, w, n);
+    let stop_after = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && !net.trackless(n) && kind_after(n).spec().family != 0;
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
             continue;
         }
         // a line with no route has stops there alone
-        if !net.line_path(l).iter().any(|&p| moved(crate::track::net::path_edge(p))) && !net.line_stops(l).iter().any(|n| seen.contains(n)) {
+        if !net.line_path(l).iter().any(|&p| moved.binary_search(&crate::track::net::path_edge(p)).is_ok())
+            && !net.keeps_back_over(l, &moved) && !net.line_stops(l).iter().any(|n| seen.contains(n)) {
             continue;
         }
         let Some(mut d) = net.line_data(l) else { continue };
@@ -847,28 +917,37 @@ impl TrackApi {
         let mut stations = picked_stations.to_vec();
         stations.sort_unstable();
         let net = &self.w.net;
-        let mut cand = ids.to_vec();
-        cand.sort_unstable();
-        cand.dedup();
+        let mut picked = ids.to_vec();
+        picked.sort_unstable();
+        picked.dedup();
+        let mut cand = match kind {
+            Some(to) => with_crossovers(net, &picked, to, built_ok),
+            None => picked.clone(),
+        };
         let w = Want { level, kind, stations: &stations, ext: &[] };
         let mut refusals = vec![];
         // R78: the track can ramp beside a station at its end node or on the next piece, not under one on its own
         let built_on = |e: u32, l: Lv| net.stops_cut_on(e).any(|st| net.station_built(st) && net.node_level[st as usize] != l);
         cand.retain(|&e| {
+            let from = net.edge_kind[e as usize];
             let why = match level {
-                None if !net.edge_data(e).is_some_and(|d| kind_ok(&d, w)) => Issue::KeepsKind { edge: e, kind: net.edge_kind[e as usize] },
+                _ if kind.is_some_and(|to| !kind_ok(from, to)) => Issue::KeepsKind { edge: e, kind: from },
                 Some(l) if !built_ok && built_on(e, l) => Issue::BuiltStationLevel { edge: e },
                 _ => return true,
             };
             refusals.push(Refusal { edge: e, why });
             false
         });
+        let joined = kind.map(|to| Joined::collect(net, &cand, to, &mut refusals)).unwrap_or_default();
+        joined.expand(&mut refusals);
+        if !refusals.is_empty() {
+            cand.retain(|e| refusals.binary_search_by_key(e, |r| r.edge).is_err());
+        }
         let mut kept = KeptTrial::default();
         let try_check = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
             tw.trial_check(Op::Batch(ops), |_| ())
         };
-        // T-3889: rail and tram may join, so a change of family no longer takes whole stretches; it
-        // still goes in one trial with its stations and lines
+        // A change of family needs its stations and lines in the same trial.
         let families = kind.is_some_and(|k| cand.iter().any(|&e| net.edge_kind[e as usize].spec().family != k.spec().family));
         let solo_ops = |net: &Network, e: u32| -> Option<Vec<Op>> {
             (w.level.is_some() && !families).then(|| edge_ops(net, &[], w, e).ok()).flatten().filter(|ops| !ops.is_empty())
@@ -890,7 +969,7 @@ impl TrackApi {
                 both.dedup();
                 let n0 = cand.len();
                 let wb = Want { level, kind, stations: &both, ext: &bey.nodes };
-                let (gone, built) = prune(&self.w.net, &mut cand, wb);
+                let (gone, built) = prune(&self.w.net, &mut cand, wb, &joined);
                 refusals.extend(gone);
                 ops = built;
                 if cand.len() == n0 { break; }
@@ -917,7 +996,8 @@ impl TrackApi {
                     slid.clear();
                 }
             }
-            let blamed = culprits(&self.w.net, &cand, &issues, &bey);
+            let mut blamed = culprits(&self.w.net, &cand, &issues, &bey);
+            joined.expand(&mut blamed);
             if !blamed.is_empty() && round < 200 {
                 cand.retain(|e| blamed.binary_search_by_key(e, |r| r.edge).is_err());
                 for r in blamed {
@@ -985,7 +1065,7 @@ impl TrackApi {
         let mut issues = vec![];
         let mut seen = std::collections::HashSet::new();
         let mut refused = vec![];
-        for r in refusals {
+        for r in refusals.into_iter().filter(|r| picked.binary_search(&r.edge).is_ok()) {
             refused.push(r.edge);
             if seen.insert(super::issue_kind(&self.w.net, &r.why)) { issues.push(r.why); }
         }
@@ -1004,14 +1084,9 @@ impl TrackApi {
     /// but built: Construct), the level (None: kept) and the track type (None: kept) the numbers name.
     fn rebuild_pick(&self, edges: &[u32], stations: &[u32], level: f64, kind: i32) -> (Vec<u32>, Vec<u32>, Option<Lv>, Option<TrackKind>) {
         let net = &self.w.net;
-        let edges = edges.iter().copied().filter(|&e| net.edge_ok(e) && net.edge_built[e as usize]).collect();
+        let edges = edges.iter().copied().filter(|&e| selectable(net, e, true)).collect();
         let stations = stations.iter().copied().filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && net.station_built(n)).collect();
-        let kind = match kind {
-            1 => Some(TrackKind::Regular),
-            2 => Some(TrackKind::HighSpeed),
-            3 => Some(TrackKind::Tram),
-            _ => None,
-        };
+        let kind = rebuild_kind(kind);
         (edges, stations, (MIN_LEVEL as f64..=MAX_LEVEL as f64).contains(&level).then_some(Lv::of_levels(level)), kind)
     }
 
@@ -1136,20 +1211,27 @@ fn stretch_price(net: &Network, e: u32, from: u32, m: f64) -> f64 {
 impl TrackApi {
     /// What rebuilding constructed track in place would do (T-3059), nothing applied: the picked
     /// constructed `edges` and `stations` on `level` (levels, in fifths; outside -30 to 30, as 99: kept) and as track type `kind`
-    /// (1 regular, 2 high speed, 3 tram, else kept). Returns `[price US$M, edges changed, stations charged,
+    /// (TrackKind + 1, zero keeps it). Returns `[price US$M, edges changed, stations charged,
     /// edges refused, ...the refused ids, ...the changed ids]`; the price is the full price of the changed
-    /// track, stations, and new or changed flat crossings on built track, nothing back for the old (`issue_kinds()` says why pieces stayed).
+    /// track, stations, replacement trains and new or changed flat crossings on built track, nothing back for the old (`issue_kinds()` says why pieces stayed).
     /// T-3241: then, for the track outside the pick that the ramps of
     /// the stations at its ends take, `edge, the node its change starts at, metres changed` each (in the
     /// price, not among the changed ids).
     pub fn rebuild_quote(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32) -> Vec<f64> {
+        if !self.begin_quote() { return vec![]; }
         let (plan, changed, charged) = self.rebuild_plan(edges, stations, level, kind);
         let (price, looks) = if plan.take.is_empty() {
             (0.0, vec![])
         } else {
             let before_crossings = crate::track::world::flat_crossings_built(&self.w.net, &[], &[]);
-            self.w
-                .trial_check(Op::Batch(plan.take.clone()), |w| (full_price(&w.net, &changed, &charged, &plan.beyond, &before_crossings), looks_after(&w.net, &changed)))
+            let lines = plan.take.iter().any(|op| matches!(op, Op::Line { .. }));
+            let fleet = self.fleet;
+            let inspect = |w: &TrackWorld| {
+                let trains = if lines { trains_to_buy(w, fleet) } else { 0.0 };
+                (full_price(&w.net, &changed, &charged, &plan.beyond, &before_crossings) + trains, looks_after(&w.net, &changed))
+            };
+            let op = Op::Batch(plan.take);
+            if lines { self.w.service_trial(op, inspect, None).map(|(_, value)| value) } else { self.w.trial_check(op, inspect) }
                 .unwrap_or_else(|_| (0.0, vec![]))
         };
         self.rebuild_looks = looks;

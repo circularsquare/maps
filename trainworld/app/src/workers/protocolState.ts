@@ -732,8 +732,7 @@ export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[];
 /** T-4145: how an edge is drawn ahead: built (blueprint no more), switched off or on, its level at each end, its track count */
 export interface EdgeLook {
   built?: boolean; off?: boolean; level?: [number, number]; tracks?: number;
-  /** T-4148: the track type, as the track model numbers it (0 rail, 1 high speed, 2 street tram, 3 tram, 4 busway) */
-  kind?: 0 | 1 | 2 | 3 | 4;
+  kind?: import("../game/trackKinds").TrackSpec["id"];
   /** T-4148: one-way single track's way, as the track model stores it (0 the run's own, 1 a to b, 2 b to a, 3 both) */
   oneWay?: 0 | 1 | 2 | 3;
   /** the edge's end nodes, a and b, with `oneWay` (its chevrons are laid in runs of joined pieces) */

@@ -11,7 +11,7 @@ import type { EdgeLook, EditOp } from "../workers/protocol";
 import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, constructTotalNow } from "./quotes";
 import { LIMIT_MIN } from "./pieceLimit";
-import { TRACK_SPECS, joins, kindOf, specOf } from "./trackKinds";
+import { TRACK_SPECS, rebuildKindOf, rebuildSpec, kindOf, specOf } from "./trackKinds";
 import type { TrackEdge, WorldView } from "./types";
 import { linesByNum, stationsById, world } from "./world";
 import { WHOLE_PIECE } from "../workers/protocolEdits";
@@ -19,8 +19,6 @@ import { WHOLE_PIECE } from "../workers/protocolEdits";
 /** T-4608: an edit's pieces named whole: a piece with a part named is cut by the edit, and the part is not its row */
 const wholeOf = (op: { edges: number[]; parts?: number[] }) => (op.parts ? op.edges.filter((_, k) => (op.parts![k] ?? WHOLE_PIECE) === WHOLE_PIECE) : op.edges);
 
-/** an edit's track type (`edgesKind`: 1 regular, 2 high speed, 3 tram) as the track model numbers it */
-const KIND_OF_OP = { 1: TRACK_SPECS.regular, 2: TRACK_SPECS.highSpeed, 3: TRACK_SPECS.tram } as const;
 
 /** `kmh` as the piece keeps it (the sim's `piece_limit`): none at or over its top speed, never under the floor */
 function keptLimit(e: TrackEdge, kmh: number): number {
@@ -100,8 +98,8 @@ export function pieceGuess(op: EditOp): Show | null {
       return edges.size || raw ? show : null;
     }
     case "edgesKind": {
-      const b = byId(), spec = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
-      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && joins(specOf(e), spec) && kindOf(e) !== spec.id) edges.set(id, { kind: spec.id }); }
+      const b = byId(), spec = rebuildSpec(op.kind), edges = new Map<number, EdgeLook>();
+      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && rebuildKindOf(e) && kindOf(e) !== spec.id) edges.set(id, { kind: spec.id }); }
       return edges.size ? { edges } : null;
     }
     case "edgesLevel": {

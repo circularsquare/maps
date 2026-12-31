@@ -41,6 +41,18 @@ export const TRACK_TYPES = {
   kind: TrackSpec; look: string; snaps: string | null; real: string | null; plain: boolean; ramps: boolean; startLevel: number | null;
 }>;
 export type TrackType = keyof typeof TRACK_TYPES;
+export const REBUILD_TO = {
+  regular: "blueprintPick.toRegular",
+  hsr: "blueprintPick.toHsr",
+  tram: "blueprintPick.toTram",
+  monorail: "blueprintPick.toMonorail",
+  rubberTyred: "blueprintPick.toRubberTyred",
+  maglev: "blueprintPick.toMaglev",
+} as const satisfies Partial<Record<TrackType | "regular", MessageKey>>;
+export type RebuildKind = keyof typeof REBUILD_TO;
+export const rebuildType = (k: RebuildKind) => k === "regular" ? 2 as const : k;
+export const rebuildCode = (k: RebuildKind) => TRACK_TYPES[rebuildType(k)].kind.id + 1;
+export const rebuildSpec = (code: number) => specOf(code - 1);
 export const modeTrack = (mode: TransitMode): TrackSpec | undefined => Object.values(TRACK_TYPES).find(row => row.mode === mode)?.kind;
 export const drawingSpec = (type: TrackType, street = false) =>
   street && TRACK_TYPES[type].snaps === "tram" ? TRACK_SPECS.streetTram : TRACK_TYPES[type].kind;
@@ -50,6 +62,11 @@ const rows = byId.map(spec => Object.values(TRACK_TYPES).find(row => row.kind ==
   ?? (spec.family === TRACK_SPECS.tram.family ? TRACK_TYPES.tram : TRACK_TYPES[2]));
 export const trackLook = (e: Piece) => rows[specOf(e).id].look;
 export const trackMode = (e: Piece) => rows[specOf(e).id].mode;
+export function rebuildKindOf(e: Piece): RebuildKind | undefined {
+  const type = rows[specOf(e).id].type;
+  const k = type === 2 ? "regular" : type;
+  return k in REBUILD_TO ? k as RebuildKind : undefined;
+}
 
 /** T-4711: a table by level's value (-5 to +5, index level + 5) at any level: past its ends its outermost step again for
  * each level further (sim `at_level`). */

@@ -30,7 +30,7 @@ import { stationUpkeepLine, trackUpkeepLines } from "./trackPrice";
 import { withShown } from "../game/pieceAhead";
 import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
-import { atLevel, joins, stationLevelPart, trackLook, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
+import { atLevel, REBUILD_TO, stationLevelPart, trackLook, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "../game/trackSpecs";
 
 const quoteRows = new Map<number, TrackSpec>();
@@ -291,21 +291,15 @@ export function BlueprintBar() {
   const chosenLevel = s.built ? rebuildLevel.value ?? s.level : s.level;
   const pickLevel = (l: Level) => { if (s.built) rebuildLevel.value = l; else void levelPicked(l); };
   const q = rebuildQuote.value;
-  // T-3088, T-3108: tram track can become rail and rail tram, built (Rebuild) or blueprint (at once)
-  const trams = s.tram;
   const typeOn = (k: RebuildKind) => s.built && rebuildKind.value ? rebuildKind.value === k
-    : k === "tram" ? trams > 0 && s.hsr + s.regular === 0 : trams === 0 && (k === "hsr" ? s.regular : s.hsr) === 0;
+    : s.kinds.size === 1 && s.kinds.has(k);
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
-  const typeOptions = trackTypeIcons()
-    // only the types track can be retyped into each other: those that join train track
-    .filter((o) => joins(TRACK_TYPES[o.value].kind, TRACK_SPECS.regular) && kindOffered(o.kind as RebuildKind))
-    .map((o) => ({
-      value: o.kind as RebuildKind,
-      label: o.label,
-      icon: o.icon,
-      colour: o.colour,
-      tip: o.kind === "hsr" ? `${o.label}\n${t("blueprint.hsrTip", { factor: TRACK_SPECS.highSpeed.priceScale })}` : o.label,
-    }));
+  const icons = trackTypeIcons();
+  const typeOptions = (Object.keys(REBUILD_TO) as RebuildKind[]).filter(kindOffered).map(value => {
+    const o = icons.find(o => o.kind === value)!;
+    const factor = TRACK_TYPES[o.value].kind.priceScale;
+    return { ...o, value, tip: factor > 1 ? `${o.label}\n${t("blueprint.hsrTip", { factor })}` : o.label };
+  });
   // T-2397: E acts on the pick with the Select tool only (map/blueprintBox.ts); Delete and Esc in both (T-3746)
   const keys = tool.value === "blueprint";
   const switchKey = SWITCH_PICK_KEY.toUpperCase();
@@ -329,7 +323,7 @@ export function BlueprintBar() {
               data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
               onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
           )}
-          {s.hsr + s.regular + trams > 0 && typeOptions.length > 1 && (
+          {s.kinds.size > 0 && typeOptions.length > 1 && (
             <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
           )}
           {bpPicked.value.edges.length > 0 && (

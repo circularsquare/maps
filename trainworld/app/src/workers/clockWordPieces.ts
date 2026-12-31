@@ -58,7 +58,7 @@ export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: P
   }
   if (op.op === "edgesKind") {
     const edges: NonNullable<EditWord["edges"]> = [];
-    for (const [id, k0] of (before as Map<number, number> | undefined) ?? []) { const k1 = api.edge_kind(id); if (k1 !== k0) edges.push({ edge: id, kind: k1 as 0 | 1 | 2 | 3 | 4 }); }
+    for (const [id, k0] of (before as Map<number, number> | undefined) ?? []) { const k1 = api.edge_kind(id); if (k1 !== k0) edges.push({ edge: id, kind: k1 as EdgeLook["kind"] }); }
     return { edges };
   }
   const t = api.peek_touched();

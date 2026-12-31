@@ -148,8 +148,7 @@ bars have a 2 px top edge in their mode's colour.
   Cable car have no count buttons.
   While Monorail is offered (the Modes window above), **Monorail** has no real-network snap, and
   no level below its
-  lowest (ground) is offered for it, here or for a pick holding it in the selection bar, which offers it no
-  retype. Picking it raises a lower drawing level. While offered, **Rubber-tired metro** has no
+  lowest (ground) is offered for it, here or for a pick holding it in the selection bar. Picking it raises a lower drawing level. While offered, **Rubber-tired metro** has no
   real-network snap, at every level. **Maglev** has the same level and snap choices.
   **Cable car** starts at +3 and goes down to +1. It keeps automatic ramps and has no real-network snap.
   Its two tracks run one each way, 4 m apart, with a fixed design speed of 21.6 km/h.
@@ -1071,7 +1070,9 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
 - Top row gives the total count (hover for status and separate track and station counts at any zoom),
   track length (hover daily upkeep once built), track picture,
   levels, type, Add point for track, Speed limit and Copy. The common level or kind is solid, none for mixed.
-  The bar offers Tram, Regular and High speed (hover 1.5×) according to [modes](#the-build-tab).
+  The bar always offers regular track for a pick with any changeable track. It also offers high speed,
+  tram, monorail, rubber-tired metro and maglev when enabled in [Modes](#the-build-tab), present in
+  the game or selected. High speed and maglev show their price factors on hover.
   Blueprint type changes are free, one undo, by Rebuild rules including station and line conversion,
   dwell and turnaround. Refused pieces count separately, already matching pieces as set. Successful
   blueprint level and kind edits also set the drawing tool.
@@ -1110,7 +1111,9 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   choose. Nothing is chosen at first. Choices stay while picks overlap, except levels below a new minimum. The
   Rebuild button is active when the quote has changes or refusals. The track and the
   stations keep their ids, so every line keeps its stops and path, stations keep their names and upgrades, and
-  nothing is deleted. The level is set as for blueprint, and the track type within a join group.
+  nothing is deleted. The level is set as for blueprint, and the track type as for blueprint.
+  A change to or from monorail, rubber-tired metro or maglev needs all the track joined to it.
+  If one piece cannot change, that whole connected group stays. Crossovers follow their hosts.
   Rail made tram takes its stations (cut to 80 m tram stops where all their track is tram) and lines (tram lines
   once they stop at a tram stop) with it, and tram made
   rail the other way. Every station on the picked track takes the new level, picked or not, and one at an end of
@@ -1126,7 +1129,7 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   look until rebuilt, and stations are not redrawn. When nothing can change, Rebuild asks nothing and says why.
   The price is the full price of the changed track, of the
   stations whose level or type changed (picked or not), and of any new or changed flat crossings on built track,
-  with nothing back for what was there. Trains the longer round trips need are bought as for any edit. The hover
+  with nothing back for what was there. The quote includes the trains needed when lines change type. The hover
   shows the length
   and what it becomes, then the price. Rebuild asks before spending, waits for terrain, water and roads
   as Construct does, clears undo and reports rebuilt and refused counts.

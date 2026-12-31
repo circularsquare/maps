@@ -96,7 +96,7 @@ const copyAnswer = (d: Float64Array) => d === SKIPPED_QUERY || d === FAILED_QUER
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" | "movedFleet" }>;
 type ClientQuery = Exclude<ClockQ, PickQuery> | (PickQuery & { asker: object });
-type PickRequest = { q: PickQuery; asker: object; live: () => boolean };
+type PickRequest = { q: PickQuery; asker: object; live: () => boolean; sign?: string };
 /** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or
  * asking anew): it is then never answered, and a read no live asker wants is dropped unsent, so a reopened panel's
  * reads never wait behind a closed one's. */
@@ -1504,7 +1504,7 @@ export class ClockClient {
     if (!slot) this.pickReads.set(asker, slot = new Newest());
     slot.waiting?.cb(null);
     if (!slot.ask(request, resolve)) return;
-    void this.sendQuery(q, "", false).then((d) => {
+    void this.sendQuery(q, "", false, request.sign).then((d) => {
       slot.answered((cb) => cb?.(live() ? d : null), (next, cb) => this.askPick(next, cb));
     });
   }
@@ -1516,7 +1516,8 @@ export class ClockClient {
   query(q: ClientQuery, soon = false, live = always, fresh = false): Promise<Float64Array | null> {
     if ("asker" in q) {
       const { asker, ...question } = q;
-      return new Promise((resolve) => this.askPick({ q: question, asker, live }, resolve));
+      // A new choice must call off the running quote before it waits for that quote's answer.
+      return new Promise((resolve) => this.askPick({ q: question, asker, live, sign: signFor(question) }, resolve));
     }
     return this.read(q, soon, live, fresh);
   }
@@ -1546,9 +1547,9 @@ export class ClockClient {
     if (queued) void p.then((d) => answer(queued, copyAnswer(d)));
     return p;
   }
-  private sendQuery(q: ClockQ, key: string, poll: boolean): Promise<Float64Array> {
+  private sendQuery(q: ClockQ, key: string, poll: boolean, sign = signFor(q)): Promise<Float64Array> {
     const seq = ++this.seq;
-    this.post({ kind: "query", seq, q, sign: signFor(q) });
+    this.post({ kind: "query", seq, q, sign });
     const at = performance.now();
     this.sent.set(seq, { what: q.what, at });
     if (poll) this.pollsOut.set(seq, at);

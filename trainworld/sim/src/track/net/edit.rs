@@ -103,13 +103,17 @@ impl Network {
     /// station there is a rail station, a junction there has rail's conflict time), else its first
     /// edge end's.
     pub fn node_kind(&self, n: u32) -> TrackKind {
+        self.node_kind_with(n, |e| self.edge_kind[e as usize])
+    }
+
+    pub(crate) fn node_kind_with(&self, n: u32, kind: impl Fn(u32) -> TrackKind) -> TrackKind {
         // T-4035: an anchor's is its piece's
         if let Some((e, _)) = self.anchor_of(n) {
-            return self.edge_kind.get(e as usize).copied().unwrap_or(TrackKind::Regular);
+            return self.edge_kind.get(e as usize).map(|_| kind(e)).unwrap_or(TrackKind::Regular);
         }
         let ports = self.ports_at(n);
         let ends = ports.ends();
-        let kind = |c: &u32| self.edge_kind[(c >> 1) as usize];
+        let kind = |c: &u32| kind(c >> 1);
         ends.iter().map(kind).find(|k| k.spec().family == 0).or_else(|| ends.first().map(kind)).unwrap_or(TrackKind::Regular)
     }
     /// The track family of a station stop (0 rail or not a track station, 1 tram, 2 bus, 3 monorail, 4 rubber-tyred metro, 5 cable).

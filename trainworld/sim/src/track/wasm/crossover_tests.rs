@@ -1953,5 +1953,16 @@ pub(super) fn t8090_a_drawn_crossover_fits_the_kind_it_is_laid_as() {
             let radius = gap(a, b) * gap(b, c) * gap(a, c) / (4.0 * area);
             assert!(radius >= laid.spec().min_radius && radius < 2.0 * laid.spec().min_radius, "{what}: {radius} m");
         }
+        if laid == HighSpeed {
+            let hosts: Vec<_> = net.crossover(single).unwrap().chain.iter().map(|s| s.piece).collect();
+            assert_eq!(a.set_edges_kind(&[single], 1), 0, "{}", a.issues());
+            assert_eq!(a.w.net.edge_kind[single as usize], Regular);
+            // A forbidden target gives the omitted crossover a different reason from both hosts.
+            let plan = a.plan_edges(&hosts, None, Some(TrackKind::StreetTram), false, &[]);
+            assert_eq!(plan.refused.len(), hosts.len());
+            assert!(matches!(plan.issues[..], [Issue::KeepsKind { kind: HighSpeed, .. }]), "{:?}", plan.issues);
+            assert_eq!(a.set_edges_kind(&hosts, 2), 0, "{}", a.issues());
+            assert_eq!(a.w.net.edge_kind[single as usize], HighSpeed);
+        }
     }
 }

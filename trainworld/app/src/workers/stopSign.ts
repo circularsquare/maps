@@ -30,6 +30,7 @@ const pointerSign = new StopSign();
 /** A right click for a loop, which goes on while the pointer moves. */
 const clickSign = new StopSign();
 const priceSign = new StopSign();
+const rebuildSign = new StopSign();
 /** The train work owed by the newest edit that carries one. */
 const workSign = new StopSign();
 
@@ -38,6 +39,9 @@ export function signFor(q: Question): string | undefined {
   switch (q.what) {
     case "blueprintQuote":
     case "constructCost": return priceSign.address();
+    case "rebuildQuote":
+      rebuildSign.callOff();
+      return rebuildSign.address();
     case "editPath":
     case "platformReach": return pointerSign.carriedBy(q);
     case "loopTiers":
@@ -72,6 +76,7 @@ const GOES_FIRST = new Set<ToClock["kind"]>(["edit", "leave", "saveSlot", "impor
 export function callOffFor(msg: ToClock) {
   if (!GOES_FIRST.has(msg.kind)) return;
   priceSign.callOff();
+  rebuildSign.callOff();
   clickSign.callOff();
   if (msg.kind !== "edit" || !clickOf(pointerSign.asked, msg.op)) pointerSign.callOff();
 }

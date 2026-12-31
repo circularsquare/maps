@@ -6,6 +6,7 @@
 
 import { computed, effect, signal, untracked } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
+import { hasRebuildQuote } from "../workers/protocolEdits";
 import { distance, levelLabel, money } from "./format";
 import { bpPicked, pickedState } from "./blueprintPick";
 import { heightRunLength, noteHeight } from "./deleteHint";
@@ -16,9 +17,10 @@ import type { EdgeLook } from "../workers/protocol";
 import { ask, tool } from "./ui";
 import { modeShown } from "./modes";
 import { describeIssues, refusalSpec } from "./issues";
+import { REBUILD_TO, rebuildCode, type RebuildKind } from "./trackKinds";
 import { t, tList } from "../i18n";
 
-export type RebuildKind = "regular" | "hsr" | "tram";
+export type { RebuildKind } from "./trackKinds";
 
 /** The level and track type chosen for the built pick; null keeps what the pieces have. */
 export const rebuildLevel = signal<Level | null>(null);
@@ -47,7 +49,6 @@ export interface RebuildQuote {
 /** The quote for the pick and choices now; null with nothing chosen, or while it is being worked out. */
 export const rebuildQuote = signal<RebuildQuote | null>(null);
 
-const KIND = { regular: 1, hsr: 2, tram: 3 } as const;
 const version = computed(() => world.value?.version);
 
 /** What to rebuild (built pieces and stations) and what to: the selection bar's pick and choices. A null choice
@@ -56,13 +57,13 @@ export interface RebuildTarget { edges: number[]; stations: number[] }
 export interface RebuildChoice { level: Level | null; kind: RebuildKind | null }
 
 const opOf = (p: RebuildTarget, c: RebuildChoice) =>
-  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const });
+  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? rebuildCode(c.kind) : 0 });
 
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live?: () => boolean): Promise<RebuildQuote | null> {
   const v = world.peek()?.version ?? -1, op = opOf(p, c);
   const answer = await queryClock({ what: "rebuildQuote", ...op, asker: rebuildQuote }, false, live);
-  if (!answer) return null;
+  if (!hasRebuildQuote(answer)) return null;
   const d = answer.subarray(1, 1 + answer[0]);
   const nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
   const kinds = String.fromCharCode(...answer.subarray(1 + answer[0], looksAt)).split("\n").filter(Boolean);
@@ -99,7 +100,7 @@ function looksOf(d: ArrayLike<number>): Map<number, EdgeLook> {
 const barChoice = (): RebuildChoice => ({ level: rebuildLevel.peek(), kind: rebuildKind.peek() });
 
 /** Whether the selection bar offers the kind: shown as a mode, or the pick holds some of it. */
-export const kindOffered = (k: RebuildKind) => k === "regular" || pickedState.value[k] > 0 || modeShown(k);
+export const kindOffered = (k: RebuildKind) => k === "regular" || pickedState.value.kinds.has(k) || modeShown(k);
 
 // T-3746: a pick that shares nothing with the last (a click on other track) starts with nothing chosen; one
 // grown or cut by Shift+click keeps the choices
@@ -125,9 +126,9 @@ effect(() => {
   const p = bpPicked.value, level = rebuildLevel.value, kind = rebuildKind.value;
   version.value;
   const mine = ++seq;
+  rebuildQuote.value = null;
   if (!p.built || (level === null && kind === null)) {
     if (!p.built) { rebuildLevel.value = rebuildKind.value = null; }
-    rebuildQuote.value = null;
     return;
   }
   const live = () => mine === seq;
@@ -147,7 +148,7 @@ effect(() => {
 export function rebuildTo(level: Level | null, kind: RebuildKind | null): string {
   return tList([
     level === null ? "" : t("blueprintPick.levelTo", { level: levelLabel(level) }),
-    kind === null ? "" : t(kind === "hsr" ? "blueprintPick.toHsr" : kind === "tram" ? "blueprintPick.toTram" : "blueprintPick.toRegular"),
+    kind === null ? "" : t(REBUILD_TO[kind]),
   ].filter(Boolean));
 }
 

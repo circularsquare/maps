@@ -16,6 +16,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+const REBUILD: [f64; 7] = [0., 1., 2., 4., 6., 7., 9.];
+
 /// The watchdog's view of the run: when the op under way started (ms, 0 none), the episode's ops so far and where a
 /// hang's ops go. An op that runs past TW_HANG_S (30) is written out as a hang and the process exits 3.
 static STARTED: AtomicU64 = AtomicU64::new(0);
@@ -197,7 +199,7 @@ fn gen(a: &TrackApi, vw: &View, r: &mut Rng) -> Option<Op> {
         44..=45 => Op::new("deletePieces", vec![f(ed?.0)]),
         46..=49 => Op::new("addTrack", vec![f(ed?.0), [1.0, -1.0, 0.0][r.below(3)]]),
         50..=52 => Op::new("deleteTrack", vec![f(ed?.0), r.below(3) as f64]),
-        53..=54 => Op::new("rebuild", vec![f(ed?.0), [99.0, -1.0, 0.0, 1.0][r.below(4)], r.below(4) as f64]),
+        53..=54 => Op::new("rebuild", vec![f(ed?.0), [99.0, -1.0, 0.0, 1.0][r.below(4)], REBUILD[r.below(REBUILD.len())]]),
         55..=57 => Op::new("construct", vec![f(ed?.0)]),
         58 => Op::new("constructAll", vec![]),
         59..=64 => {
@@ -248,7 +250,7 @@ fn gen(a: &TrackApi, vw: &View, r: &mut Rng) -> Option<Op> {
             Op::new("setStops", [vec![f(l)], s].concat())
         }
         78 => Op::new("level", vec![f(ed?.0), [-1.0, 0.0, 1.0, 2.0][r.below(4)]]),
-        79 => Op::new("kind", vec![f(ed?.0), (1 + r.below(3)) as f64]),
+        79 => Op::new("kind", vec![f(ed?.0), REBUILD[1 + r.below(REBUILD.len() - 1)]]),
         80 => Op::new("oneWay", vec![f(ed?.0), r.below(3) as f64]),
         81 => Op::new("trackWay", vec![f(ed?.0), r.below(2) as f64, (1 + r.below(3)) as f64]),
         82..=83 => {

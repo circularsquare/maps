@@ -3,7 +3,7 @@
 // Switching blueprint off or on, its elevation (T-815) and removing the lot (T-829). Main thread only, not saved; the off switch itself lives on the
 // pieces in the track model (`off`, saved with the game) and Construct all and its quote skip what is off.
 
-import { isTram, specOf, TRACK_SPECS } from "./trackKinds";
+import { REBUILD_TO, rebuildCode, rebuildKindOf, rebuildType, type RebuildKind, specOf, TRACK_SPECS } from "./trackKinds";
 import { computed, effect, signal } from "@preact/signals";
 import { bigDistance, distance, levelLabel } from "./format";
 import { metresBetween } from "./frame";
@@ -445,7 +445,7 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
 
 export type ConstructSelection = Pick<BpPicked, "edges" | "stations">;
 /** `lowest`: the lowest level every picked piece of track can go to */
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0, construct: null as ConstructSelection | null, lowest: TRACK_SPECS.regular.lowestLevel as number };
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, kinds: new Set<RebuildKind>(), places: 0, placeM: 0, construct: null as ConstructSelection | null, lowest: TRACK_SPECS.regular.lowestLevel as number };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
@@ -472,7 +472,8 @@ export const pickedState = computed(() => {
   }
   const stations = stationsByNum(w);
   const build: ConstructSelection = { edges: [], stations: [] };
-  let off = 0, hsr = 0, regular = 0, tram = 0;
+  let off = 0;
+  const kinds = new Set<RebuildKind>();
   let lowest = NOTHING_PICKED.lowest;
   let level: Level | null | undefined;
   for (const id of p.edges) {
@@ -483,8 +484,8 @@ export const pickedState = computed(() => {
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
     lowest = Math.max(lowest, specOf(e).lowestLevel);
-    if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
-    else if (isTram(e)) tram++;
+    const kind = rebuildKindOf(e);
+    if (kind) kinds.add(kind);
   }
   for (const id of p.stations) {
     const s = stations.get(id);
@@ -492,15 +493,11 @@ export const pickedState = computed(() => {
     if (s?.off) off++;
   }
   const construct = build.edges.length || build.stations.length ? build : null;
-  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM, construct, lowest };
+  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, kinds, places, placeM, construct, lowest };
 });
 
 export const barPick = computed(() => tool.value === "blueprint" || tool.value === "select" ? pickedState.value : null);
 export const constructAllKeyed = computed(() => !barPick.value?.construct);
-
-/** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track).
- * Tram track (`tram` in `pickedState`) can become either, and rail tram (T-3088, T-3108). */
-const canBeHsr = (e: TrackEdge) => specOf(e).family === TRACK_SPECS.regular.family;
 
 /** Every blueprint piece switched off, for the Build tab. T-4284: the last world's counts moved by the pieces its diff
  * names, not a pass over every piece */
@@ -569,20 +566,14 @@ function sayPicked(a: { ok: boolean; skipped?: number; issues: string[] }, op: E
   else say(t("blueprintPick.setAll", { n, to }));
 }
 
-/** T-1898, T-3108: the picked blueprint double track made regular, high-speed or tram track, one undoable
- * edit and free. By the rebuild's rules (`TrackApi::set_edges_kind`): rail and tram change as whole joined
- * stretches with their stations and lines; the pieces that cannot are left as they are, counted in the notice
- * as `levelPicked` does. */
-export async function kindPicked(kind: "regular" | "hsr" | "tram") {
+export async function kindPicked(kind: RebuildKind) {
   const p = bpPicked.peek();
   if (p.built || !p.edges.length) return;
-  const op: EditOp = { op: "edgesKind", edges: p.edges, kind: kind === "regular" ? 1 : kind === "hsr" ? 2 : 3 };
+  const op: EditOp = { op: "edgesKind", edges: p.edges, kind: rebuildCode(kind) };
   const a = await edit(op, true);
-  if (a.ok) setTrackType(kind === "regular" ? 2 : kind); // T-2474, as for the level
-  sayPicked(a, op, t(TO[kind]));
+  if (a.ok) setTrackType(rebuildType(kind)); // T-2474, as for the level
+  sayPicked(a, op, t(REBUILD_TO[kind]));
 }
-
-const TO = { regular: "blueprintPick.toRegular", hsr: "blueprintPick.toHsr", tram: "blueprintPick.toTram" } as const;
 
 async function pickStations(edges: number[], slots?: number[]): Promise<{ gone: number[]; partial: number[] }> {
   if (!edges.length) return { gone: [], partial: [] };

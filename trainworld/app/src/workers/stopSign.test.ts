@@ -1,5 +1,6 @@
 // docs/architecture.md "Workers"
 import { callOffFor, callOffPointer, PriceRetry, signFor } from "./stopSign";
+import { hasRebuildQuote } from "./protocolEdits";
 
 const price = () => signFor({ what: "blueprintQuote" });
 const url = price();
@@ -11,6 +12,23 @@ const next = price();
 if (next === url) throw new Error("Edit left the sign up");
 callOffFor({ kind: "flush" });
 if (price() === next) throw new Error("Save left the sign up");
+
+const rebuild = (kind: number) => signFor({ what: "rebuildQuote", edges: [7], stations: [], level: null, kind });
+const revoked = new Set<string>(), revoke = URL.revokeObjectURL;
+URL.revokeObjectURL = (url) => { revoked.add(url); revoke.call(URL, url); };
+try {
+  const ordinary = price(), first = rebuild(6), second = rebuild(8);
+  if (!first || !second || !revoked.has(first) || revoked.has(second) || ordinary !== price()) throw new Error("A choice must cancel only the previous rebuild");
+  callOffFor({ kind: "edit", seq: 2, op: { op: "undo" } });
+  if (!revoked.has(second)) throw new Error("Edit left the rebuild running");
+} finally {
+  URL.revokeObjectURL = revoke;
+}
+for (const answer of [[], [0, 0], [5, 0, 1, 0, 0, 7, 0], [5, 0, 0, 1, 1, 7, 0]]) {
+  if (hasRebuildQuote(new Float64Array(answer))) throw new Error("Skipped or called-off rebuild shown");
+}
+if (!hasRebuildQuote(new Float64Array([5, 20, 1, 0, 0, 7, 0]))) throw new Error("Lost the price");
+if (!hasRebuildQuote(new Float64Array([5, 0, 0, 0, 1, 7, 0]))) throw new Error("Lost the refusal");
 
 const retry = new PriceRetry();
 const asked: number[] = [];

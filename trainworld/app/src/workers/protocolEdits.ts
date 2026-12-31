@@ -12,6 +12,13 @@ import type { PackedOutlines } from "../map/coarseOutlines";
 import type { LineWidths } from "../map/trafficHold";
 import type { DemandFeed } from "./protocolWorked";
 
+/** A called-off trial can leave changes without a price. A refusal alone still explains the red track. */
+export function hasRebuildQuote(answer: Float64Array | null): answer is Float64Array {
+  if (!answer?.[0]) return false;
+  const [, price, edges, stations, refused] = answer;
+  return price > 0 || (!edges && !stations && refused > 0);
+}
+
 /** A point of intersection (PI), pack metres: a point the player clicked, where the track turns
  * with a circular curve that cuts the corner (SPEC 6.1, T-092). */
 export interface CornerInput {
@@ -121,13 +128,9 @@ export type EditOp =
   /** several blueprint stretches on one level, shape kept, one undoable edit (T-815); pieces that cannot
    * change are left out, counted in the answer's `skipped` */
   | { op: "edgesLevel"; edges: EdgeId[]; level: Level }
-  /** several blueprint pieces made high-speed or regular track, one undoable edit (T-1898); single
-   * track, crossovers and constructed track are left out, counted in `skipped` */
-  | { op: "edgesKind"; edges: EdgeId[]; kind: 1 | 2 | 3 }
-  /** constructed track and stations changed in place to `level` (null: kept) and a track type (0 kept, 1 regular,
-   * 2 high speed, 3 tram: T-3088), final and paid at the full new price (T-3059); pieces the track model refuses are
-   * left as they are, counted in `skipped` */
-  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: 0 | 1 | 2 | 3 }
+  /** Both edits encode TrackKind + 1 so a level-only rebuild can keep the type with zero. */
+  | { op: "edgesKind"; edges: EdgeId[]; kind: number }
+  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: number }
   /** remove several pieces at once (T-829): undoable when all blueprint, else final. The Delete tool can name
    * a part between stations for each edge, with WHOLE_PIECE for any it takes in full. */
   | { op: "removePieces"; edges: EdgeId[]; stations: NodeId[]; parts?: number[]; take?: undefined }

@@ -5,7 +5,7 @@ use crate::track::lv::Lv;
 use crate::track::wasm::test_util::{api_bare as api, live, node_near, old_node_station, tool_station};
 
 #[test]
-fn t4483_retyping_rail_leaves_monorail_alone() {
+fn track_changes_type_with_all_it_joins() {
     let mut a = api();
     a.set_cash(1e6);
     for (kind, y) in [(TrackKind::Regular, 0.0), (TrackKind::Monorail, 500.0)] {
@@ -15,14 +15,96 @@ fn t4483_retyping_rail_leaves_monorail_alone() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(edges.len(), 2);
-    let mono = *edges.iter().find(|&&e| a.w.net.edge_kind[e as usize] == TrackKind::Monorail).unwrap();
     for (target, kind) in [(2, TrackKind::HighSpeed), (1, TrackKind::Regular)] {
         let q = a.rebuild_quote(&edges, &[], 99.0, target);
-        assert_eq!((q[1], q[3], q[4]), (1.0, 1.0, mono as f64), "{q:?}");
-        assert_eq!(a.issue_kinds(), "KeepsKind:Monorail");
+        assert_eq!((q[1], q[3]), (2.0, 0.0), "{q:?}");
         assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, target), 0, "{}", a.issues());
-        assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == if e == mono { TrackKind::Monorail } else { kind }));
+        assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == kind));
     }
+
+    let mono = TrackKind::Monorail as i32 + 1;
+    for extended in [false, true] {
+        let mut a = api();
+        a.set_cash(1e6);
+        a.set_auto_crossovers(true);
+        assert_eq!(a.add_route(&[0., 0., 0., 0., 0., 0., 0., 8000., 0., 0.], &[], 2, false), 0, "{}", a.issues());
+        if extended {
+            let end = a.route_end();
+            assert_eq!(a.add_route(&[1., end as f64, 0., 0., 0., 0., 0., 10000., 0., 0.], &[], 2, false), 0, "{}", a.issues());
+        }
+        let st = stations_at(&mut a, &[1000., 4000., 7000.]);
+        let line = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(line, &st, 4, 2, 0, 0, 0, "Metro".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_type(line, TrainType::Metro as u8), 0, "{}", a.issues());
+        let mains = |a: &TrackApi| live(a).into_iter().filter(|&e| !a.w.net.is_crossover_single(e)).collect::<Vec<_>>();
+        let check = |a: &TrackApi, kind, train, platform| {
+            assert!(live(a).iter().all(|&e| a.w.net.edge_kind[e as usize] == kind));
+            assert_eq!(a.w.net.line_type(line), train);
+            assert_eq!(a.line_stops(line), st);
+            assert!(st.iter().all(|&n| a.w.net.platform_len(n) == platform));
+        };
+        let cash = a.cash();
+        assert_eq!(a.set_edges_kind(&mains(&a), mono), 0, "{}", a.issues());
+        check(&a, TrackKind::Monorail, TrainType::Monorail, 120);
+        assert_eq!(a.cash(), cash);
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        check(&a, TrackKind::Regular, TrainType::Metro, 200);
+        if !extended {
+            let hosts = mains(&a);
+            assert_eq!(a.construct(&hosts, &st), 0, "{}", a.issues());
+            let built = mains(&a);
+            assert!(live(&a).iter().any(|&e| a.w.net.is_crossover_single(e) && !a.w.net.edge_built[e as usize]));
+            let q = a.rebuild_quote(&built, &st, 99., mono);
+            assert_eq!(&q[..4], &[0., 0., 0., built.len() as f64]);
+            assert_eq!(a.issue_kinds(), "JoinsOwnOnly:Monorail");
+            assert_eq!(a.rebuild_pieces(&built, &st, 99., mono), 1);
+            check(&a, TrackKind::Regular, TrainType::Metro, 200);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let edges = mains(&a);
+        assert!(edges.len() < live(&a).len());
+        let part: Vec<_> = edges.iter().copied().filter(|&e| {
+            let n = &a.w.net;
+            [n.edge_a[e as usize], n.edge_b[e as usize]].iter().all(|&j| n.node_x[j as usize] <= 8000.)
+        }).collect();
+        let cash = a.cash();
+        if extended {
+            assert!(part.len() < edges.len());
+            let q = a.rebuild_quote(&part, &st, 99., mono);
+            assert_eq!(&q[..4], &[0., 0., 0., part.len() as f64]);
+            assert_eq!(a.issue_kinds(), "JoinsOwnOnly:Monorail");
+            assert_eq!(a.rebuild_pieces(&part, &st, 99., mono), 1);
+            assert_eq!(a.last_skipped() as usize, part.len());
+            check(&a, TrackKind::Regular, TrainType::Metro, 200);
+            assert_eq!(a.cash(), cash);
+        }
+        let q = a.rebuild_quote(&edges, &st, 99., mono);
+        assert_eq!(&q[1..4], &[live(&a).len() as f64, 3., 0.], "{}", a.issue_kinds());
+        assert_eq!(a.rebuild_pieces(&edges, &st, 99., mono), 0, "{}", a.issues());
+        check(&a, TrackKind::Monorail, TrainType::Monorail, 120);
+        assert!(a.w.svc.lines[line as usize].running && a.fleets()[8] > 0);
+        assert!((cash - a.cash() - q[0]).abs() < 1e-6, "{q:?}, paid {}", cash - a.cash());
+        if extended {
+            assert_eq!(a.rebuild_pieces(&part, &st, 99., 1), 1);
+            assert_eq!(a.issue_kinds(), "JoinsOwnOnly:Monorail");
+        }
+    }
+
+    for (kind, level, why) in [(TrackKind::Cable, 1., "KeepsKind:Cable"), (TrackKind::Busway, 0., "KeepsKind:Busway"), (TrackKind::Regular, -1., "Geom:LevelRange")] {
+        let mut a = api();
+        a.set_route_kind(kind as u8);
+        assert_eq!(a.add_route(&[0., 0., 0., 0., level, 0., 0., 1000., 0., level], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_kind(&live(&a), mono), 1);
+        assert_eq!(a.last_skipped(), 1);
+        assert_eq!(a.issue_kinds(), why);
+    }
+    let mut a = api();
+    assert_eq!(a.add_route(&[0., 0., -1000., 0., 0., 0., 0., 0., 0., 0.], &[], 2, false), 0, "{}", a.issues());
+    let end = a.route_end();
+    assert_eq!(a.add_route(&[1., end as f64, 0., 0., 0., 0., 0., 300., 300., 0.], &[300., 0., 60., 0.], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&live(&a), TrackKind::Maglev as i32 + 1), 1);
+    assert_eq!(a.issue_kinds(), "Geom:RadiusTooSmall");
+    assert_eq!(a.last_skipped(), 2);
 }
 
 /// A built 8 km run with a station 1 km from each end and a line over it, 3 pieces of track.
@@ -1084,11 +1166,11 @@ fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run();
     let edges = live(&a);
     assert!(!a.line_tram(line) && cars_needed(&a.w)[0] > 0);
-    let q = a.rebuild_quote(&edges, &st, 99.0, 3);
+    let q = a.rebuild_quote(&edges, &st, 99.0, 4);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
-    assert_eq!(a.rebuild_pieces(&edges, &st, 99.0, 3), 0, "{}", a.issue_kinds());
-    assert!(cash - a.cash() > q[0] + 1.0, "the quote, and the trams the line needs: {} {}", cash - a.cash(), q[0]);
+    assert_eq!(a.rebuild_pieces(&edges, &st, 99.0, 4), 0, "{}", a.issue_kinds());
+    assert!((cash - a.cash() - q[0]).abs() < 1e-6, "the quote includes the trams the line needs: {} {}", cash - a.cash(), q[0]);
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Tram && a.w.net.edge_built[e as usize]));
     assert_eq!(live(&a), edges);
     for (i, &n) in st.iter().enumerate() {
@@ -1112,17 +1194,17 @@ fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run_with_joints();
     let edges = live(&a);
     let middle = piece_at(&a, 4000.0, 0.0);
-    let q = a.rebuild_quote(&[middle], &[], 99.0, 3);
+    let q = a.rebuild_quote(&[middle], &[], 99.0, 4);
     assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?}");
     assert!(a.issue_kinds().contains("TramTrack"), "{}", a.issue_kinds());
-    assert_eq!(a.rebuild_pieces(&[middle], &[], 99.0, 3), 1);
+    assert_eq!(a.rebuild_pieces(&[middle], &[], 99.0, 4), 1);
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Regular));
 
     let part = vec![a.w.net.anchor_of(st[0]).unwrap().0];
-    let q = a.rebuild_quote(&part, &st[..1], 99.0, 3);
+    let q = a.rebuild_quote(&part, &st[..1], 99.0, 4);
     assert_eq!((q[1], q[3]), (1.0, 0.0), "{q:?} {}", a.issue_kinds());
     assert_eq!(a.issue_kinds(), "");
-    assert_eq!(a.rebuild_pieces(&part, &st[..1], 99.0, 3), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&part, &st[..1], 99.0, 4), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| (a.w.net.edge_kind[e as usize] == TrackKind::Tram) == part.contains(&e)));
     assert!(a.w.net.tram_stop(st[0]) && !a.w.net.tram_stop(st[1]));
     assert_eq!((a.w.net.platform_len(st[0]), a.w.net.platform_len(st[1])), (80, 200));
@@ -1163,7 +1245,7 @@ fn rebuilds_between_rail_and_tram() {
     let cash = a.cash();
 
     // rail to tram: stations cut to 80 m, the line a tram line with the tram dwell, nothing paid
-    assert_eq!(a.set_edges_kind(&edges, 3), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_edges_kind(&edges, 4), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped(), 0);
     assert!(kinds(&a, TrackKind::Tram));
     assert!(st.iter().all(|&n| a.w.net.platform_len(n) == 80 && !a.w.net.station_built(n)));
@@ -1171,12 +1253,12 @@ fn rebuilds_between_rail_and_tram() {
     assert_eq!(a.w.net.line_stand_s(line), (DEFAULT_DWELL_S, 120.0));
     assert_eq!(a.cash(), cash);
     // already tram: nothing to do
-    assert_eq!(a.set_edges_kind(&edges, 3), 1);
+    assert_eq!(a.set_edges_kind(&edges, 4), 1);
 
     // tram to high speed and back to tram
     assert_eq!(a.set_edges_kind(&edges, 2), 0, "{}", a.issue_kinds());
     assert!(kinds(&a, TrackKind::HighSpeed) && !a.line_tram(line));
-    assert_eq!(a.set_edges_kind(&edges, 3), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_edges_kind(&edges, 4), 0, "{}", a.issue_kinds());
     assert!(kinds(&a, TrackKind::Tram) && a.line_tram(line));
 
     // the whole run goes to regular in one go, and one undo reverts it
@@ -1199,7 +1281,7 @@ fn rebuilds_between_rail_and_tram() {
     let edges = live(&a);
     let now = |a: &TrackApi| (edges.iter().map(|&e| a.w.net.edge_kind[e as usize]).collect::<Vec<_>>(), [line, one].map(|l| a.w.net.line_data(l)));
     let before = now(&a);
-    assert_eq!(a.set_edges_kind(&edges, 3), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_edges_kind(&edges, 4), 0, "{}", a.issue_kinds());
     for l in [line, one] {
         assert_eq!((a.w.net.line_pick[l as usize], a.w.net.line_type(l)), (TrainType::Train, TrainType::Tram));
     }

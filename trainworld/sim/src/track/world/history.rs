@@ -505,14 +505,17 @@ impl TrackWorld {
     }
 
     /// Inspect the derived constructed state, then restore it without spending or undo edits.
-    /// T-4132: no line is timed train by train in between (what `inspect` reads keeps the means):
-    /// the variants are put back after, and worked out again only where the rollback left what
-    /// they read otherwise.
     pub fn trial_with<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
-        self.trial_with_bill(op, inspect, None, None)
+        self.service_trial(op, inspect, Some((None, None)))
     }
 
-    pub(crate) fn trial_with_bill<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T, bill: Option<&mut net::ConstructionBill>, mut reader: Option<&mut dyn CostReader>) -> Result<(EditResult, T), Vec<Issue>> {
+    /// Keep mean timings during inspection. Rebuild prices its own pieces, so it needs no whole-network tally.
+    pub(crate) fn service_trial<T>(
+        &mut self,
+        op: Op,
+        inspect: impl FnOnce(&TrackWorld) -> T,
+        whole: Option<(Option<&mut net::ConstructionBill>, Option<&mut dyn CostReader>)>,
+    ) -> Result<(EditResult, T), Vec<Issue>> {
         use crate::track::hover::without_sign;
         without_sign(self, |w| &w.net.hover, Self::settle_owed_here);
         if self.net.hover.called_off() { return Err(vec![]); }
@@ -520,8 +523,13 @@ impl TrackWorld {
         // T-4149: the rollback leaves every line where it ran, so the lines the trial moved are not the next edit's
         let (moved, spans) = (self.svc.moved.clone(), self.svc.spans.clone());
         self.svc.timing_held = Some(vec![]);
-        let pricing = Pricing::Whole(bill, reader.as_mut().map(|r| &mut **r as &mut dyn CostReader));
-        let trial = self.commit_recorded(op, None, Apply::Edit, pricing);
+        let (trial, reader) = match whole {
+            Some((bill, mut reader)) => {
+                let pricing = Pricing::Whole(bill, reader.as_mut().map(|r| &mut **r as &mut dyn CostReader));
+                (self.commit_recorded(op, None, Apply::Edit, pricing), reader)
+            }
+            None => (self.commit_recorded(op, None, Apply::Edit, Pricing::None), None),
+        };
         let off = self.net.hover.called_off();
         without_sign(self, |w| &w.net.hover, |w| {
             let mut lines = vec![];
