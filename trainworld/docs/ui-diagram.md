@@ -216,7 +216,9 @@ drawing as it comes (with the spots below), unless the player pans or zooms mean
 - **The picture** follows the choice. **Share network** always sends the whole network: with cities chosen it asks the
   clock worker for the whole network's graphs too and uses the layout kept, else lays it out (not shown). That layout
   is lines and names alone (the shared drawing has no water, borders or city names): no carried map, no rivers, and a
-  region laid out this way is laid out again if the diagram is opened (T-3642).
+  region laid out this way is laid out again if the diagram is opened (T-3642). With the diagram closed the clock worker
+  stops sending graphs once the share's arrive. A share asked while another's drawing is under way waits for graphs of the
+  network as it is then.
 
 ## Zone borders
 

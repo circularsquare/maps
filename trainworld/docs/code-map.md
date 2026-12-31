@@ -243,7 +243,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `dataBase.ts`: pack/terrain URL prefixes (`dataUrl`)
 - `home.ts`: player's home city signal
 - `account.ts`, `accountGames.ts`: anita.garden account, leaderboards, cloud saves
-- `community.ts`, `friends.ts`, `sharedSave.ts`, `feedbackImages.ts`: sharing, friends, bookmarks, shared saves, feedback shots
+- `community.ts`, `dailyShare.ts`, `friends.ts`, `sharedSave.ts`, `feedbackImages.ts`: sharing, the daily update of a share, friends, bookmarks, shared saves, feedback shots
 - `flags.ts`, `flags.json`, `tzCountry.json`: player country flags and timezone map
 - `achievements.ts`, `achievementCounts.ts`, `placeFeats.ts`: achievement tiers, progress and station counts
 

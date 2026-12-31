@@ -1180,6 +1180,8 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   diagram: (msg) => {
     postCfg.diagramOn = msg.on;
     postCfg.diagramWhole = !!msg.whole;
+    // kept by a later message without one (the schematic opened while a share waits)
+    if (msg.ask) postCfg.diagramAsk = msg.ask;
     if (postCfg.diagramOn && cs.api) postDiagram();
   },
   currency: ({ code }) => {

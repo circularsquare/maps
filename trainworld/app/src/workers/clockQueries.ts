@@ -10,6 +10,7 @@ import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints 
 import { linesPeriods, pastFares, today } from "./clockMoney";
 import { cs, editWaitsBehind, messageWaitsBehind, packLngLat, send, worldXY } from "./clockState";
 import { LINE_PT_STRIDE, LINE_STRIDE, packed, pathTail } from "./railPolylines";
+import { saves } from "./slots";
 import { signsWork, underSign } from "./stopSign";
 
 type QueryMsg = Extract<ToClock, { kind: "query" }>;
@@ -82,6 +83,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   linesPeriods: (a, q) => linesPeriods(a, q.lines, q.day),
   today: () => today(),
   pastFares: () => pastFares(),
+  editedAt: () => Float64Array.of(saves.editAt),
   lineHeld: (a, q) => (q.weekend ? a.line_row_limits_rest(q.line) : a.line_row_held(q.line)),
   lineNudges: (a, q) => a.line_nudges(q.line, !!q.weekend),
   lineMoveCount: (a, q) => Float64Array.of(a.line_move_count(q.line)),

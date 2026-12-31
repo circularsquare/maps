@@ -27,7 +27,7 @@ import { workedState } from "./clockWorked";
 // ---------------------------------------------------------------- the network diagram's graph (T-2159)
 
 /** whether the page shows the diagram, whether whole-network graphs are also posted while cut (T-3409), and `?patch=` mode */
-export const postCfg = { diagramOn: false, diagramWhole: false, patchMode: "1" };
+export const postCfg = { diagramOn: false, diagramWhole: false, diagramAsk: 0, patchMode: "1" };
 export type DiagramIn = { lines: ClockLine[]; edges: ClockEdge[]; pts: ReadonlyMap<number, Float64Array> };
 
 /** T-2261: the graph's points are float32 local units, so they are made from the kept float64 world points, from an
@@ -72,7 +72,7 @@ export function postDiagram() {
   const graphs = none ? [] : diagramGraphs(c ? { ...diagramIn, lines: c.lines, pts: c.pts } : diagramIn, c ? c.complexOf : cx, ends, keep, on);
   const whole = c && postCfg.diagramWhole ? diagramGraphs(diagramIn, cx, ends, keep, on) : undefined;
   diagramPts = keep;
-  send({ kind: "diagramGraph", cities: cs.diagramCities.join(), graphs, ms: performance.now() - t0, ...(c || none ? { cut: true } : {}), ...(whole ? { whole } : {}) }, [...graphs, ...(whole ?? [])].flatMap((g) => [g.key.buffer, g.x.buffer, g.y.buffer, g.ea.buffer, g.eb.buffer, g.first.buffer, g.on.buffer]));
+  send({ kind: "diagramGraph", cities: cs.diagramCities.join(), graphs, ms: performance.now() - t0, ask: postCfg.diagramAsk,...(c || none ? { cut: true } : {}), ...(whole ? { whole } : {}) }, [...graphs, ...(whole ?? [])].flatMap((g) => [g.key.buffer, g.x.buffer, g.y.buffer, g.ea.buffer, g.eb.buffer, g.first.buffer, g.on.buffer]));
 }
 /** the graphs of the network `diagramIn`, stations by `cx` (T-3409: a cut network's has those outside made no station),
  * `on` the stations placed on pieces (graph.ts `placedOnPieces`) */

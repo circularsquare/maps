@@ -4286,6 +4286,7 @@
   "community.errDraw": "Error: the schematic layout failed",
   "community.errLoad": "Over a card or the viewer when its drawing cannot be read",
   "community.letCopy": "Tick box in the Share dialog, on by default: the save goes up too, so anyone can open their own copy of this network as a game",
+  "community.daily": "Tick box in the Share dialog, under 'Let others open a copy': the shared network is replaced about once a day, on its own, while the game is open and the player is away from it",
   "community.openCopy": "Button on an opened shared network: opens that player's game to look at and play; it is kept only if the viewer saves it",
   "community.viewTrips": "Tick box beside that button, remembered, off by default: on, the network opens with its trips (riders, fares) calculated, which takes longer; off, only the network loads.",
   "community.copyLink": "Button, and its hover as an icon: copies a web link that opens the game on this shared network",

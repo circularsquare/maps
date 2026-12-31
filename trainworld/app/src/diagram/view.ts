@@ -724,7 +724,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   };
   /** a share's answer once what it waits for is laid out: what is shown, or with cities chosen the whole network */
   const shareReady = () => {
-    if (!forShare.length) return;
+    if (!forShare.length || shareGot !== shareAsked) return;
     if (!cutNow) return giveShare(shown);
     if (!wholePlan || wholePlan.some((p) => !parts.has(p.sig))) return;
     const list = wholePlan.map((p) => parts.get(p.sig)!);
@@ -937,6 +937,9 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   // T-2887: shares waiting for a layout of the network as it is now; with the diagram down the clock worker posts the
   // graph just for them
   let forShare: ((s: Shown | null) => void)[] = [], shareTimer = 0;
+  // T-8524: the latest graphs asked for a share, and the ask the graphs in hand answer: a share waits for the latest, so
+  // one pressed while a daily update's drawing is under way gets the network as it is then
+  let shareAsked = 0, shareGot = 0;
   const giveShare = (s: Shown | null) => {
     if (!forShare.length) return;
     const waiters = forShare;
@@ -950,13 +953,13 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   };
   sharer = () => new Promise((done) => {
     const reply = (s: Shown | null) => done(s && { d: s.d, names: s.names });
-    if (diagramShown.peek() && shown && !busy && !queue.length && !cutNow) return reply(shown);
+    if (diagramShown.peek() && shown && !busy && !queue.length && !cutNow && shareGot === shareAsked) return reply(shown);
     forShare.push(reply);
-    if (forShare.length > 1) return;
+    clearTimeout(shareTimer);
     shareTimer = window.setTimeout(() => giveShare(null), SHARE_WAIT_MS);
     // T-3409: a share is of the whole network, whatever cities the diagram shows
     syncCut();
-    client.post({ kind: "diagram", on: true, whole: true });
+    client.post({ kind: "diagram", on: true, whole: true, ask: ++shareAsked });
   });
   // T-3409: the clock worker is told which stations and stops the chosen cities have, again as they change
   let cutPosted = "", loadsSeen = -1;
@@ -992,9 +995,13 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     if (loads !== loadsSeen) (loadsSeen = loads), (cutPosted = ""), (diagramBusLayout.value = false);
     if (diagramShown.peek()) syncCut();
   });
-  client.onDiagram = ({ graphs, cities, cut = false, whole }) => {
+  client.onDiagram = ({ graphs, cities, cut = false, whole, ask = 0 }) => {
     if (!diagramShown.peek() && !forShare.length) return;
     if (cities !== diagramCities.peek().join()) return;
+    shareGot = ask;
+    // with the schematic closed, a share's graphs are all it needs: left on, every edit during its layout would build the
+    // whole network's graphs again
+    if (!diagramShown.peek() && ask === shareAsked && (whole || !cut)) client.post({ kind: "diagram", on: false });
     if (choice === "asked") choice = "laying";
     if (!worker) {
       worker = new Worker(new URL("../workers/diagram.worker.ts", import.meta.url), { type: "module" });

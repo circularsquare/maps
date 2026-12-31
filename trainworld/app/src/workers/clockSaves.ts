@@ -162,13 +162,16 @@ let shareExport: ((bytes: Uint8Array | null) => void) | null = null;
 export function resolveShareExport(bytes: Uint8Array | null) {
   shareExport?.(bytes);
 }
+let exported: Promise<unknown> = Promise.resolve();
 export function exportForShare(): Promise<Uint8Array | null> {
-  if (!host || shareExport) return Promise.resolve(null);
-  return new Promise((done) => {
+  // one at a time: a share pressed while a daily update's export is out waits for its own, of the game as it is then
+  const next = exported.then(() => !host ? null : new Promise<Uint8Array | null>((done) => {
     const late = setTimeout(() => shareExport?.(null), 60_000);
     shareExport = (b) => { clearTimeout(late); shareExport = null; done(b); };
     host!.post({ kind: "export", share: true });
-  });
+  }));
+  exported = next;
+  return next;
 }
 // A shared network has no slot until saved. Without a running clock the menu must
 // persist it before navigating. Without trips it needs no demand worker memory check.

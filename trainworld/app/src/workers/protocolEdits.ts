@@ -463,7 +463,7 @@ export type ToClock =
   /** T-1029: the client could not take a state as changes to the last: post the next whole */
   | { kind: "wholeState" }
   /** T-2159: the network diagram is shown (its graph follows every network state) or hidden */
-  | { kind: "diagram"; on: boolean; whole?: boolean }
+  | { kind: "diagram"; on: boolean; whole?: boolean; /** echoed on the graphs from then on (T-8524) */ ask?: number }
   /** T-3409: the schematic's chosen cities (zone ids, none for the whole network, kept in the save) and the station nodes
    * and bus and ferry stops in them; `whole` on "diagram": while cities are chosen, the whole network's graphs too (a share) */
   | { kind: "currency"; code: Currency }
@@ -670,6 +670,8 @@ export type ToClock =
         | { what: "linesPeriods"; lines: number[]; day: number }
         | { what: "today" }
         | { what: "pastFares" }
+        /** [the game's latest player change, ms, 0 for none] (T-8524) */
+        | { what: "editedAt" }
         | { what: "removal"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[]; at?: number; take?: undefined }
         | { what: "removal"; edges: number[]; stations: number[]; slots?: number[]; take: true }
         | { what: "pickStations"; edges: number[]; slots?: number[] }

@@ -11,7 +11,10 @@ import { accountConfig, accountState, api, ApiError, fetchBytes, gameForShare, l
 import { diagramForShare } from "../diagram/view";
 import { decodeShared, packShared, type DecodedShare, type SharedDrawing } from "../diagram/shared";
 import { prepareView } from "../workers/clockSaves";
-import { calculateTrips, exportForShare, manageSaveSlot, saveSlotsState } from "../workers/clockClient";
+import { calculateTrips, exportForShare, manageSaveSlot, queryClock, saveSlotsState } from "../workers/clockClient";
+import { dropShare, runDaily, setDaily } from "./dailyShare";
+import { awayIn, watchPlayer } from "./playerAway";
+import { scoreSettled } from "./points";
 import { copyFromShare, CopyRefused, forShare, MAX_SHARED_SAVE } from "./sharedSave";
 import { t, tDate } from "../i18n";
 import { accountList } from "./accountGames";
@@ -60,7 +63,7 @@ export const myShares = signal<ShareRow[]>([]);
 export const sharesLeft = signal<{ left: number; perDay: number } | null>(null);
 /** counts this page's shares and stops, so an open Community list reloads after one */
 export const shareTick = signal(0);
-export interface ShareTyped { name: string; copy: boolean; title: string }
+export interface ShareTyped { name: string; copy: boolean; title: string; daily: boolean }
 /** The last share or Stop sharing: running until `end` says how it went. It outlives the Share dialog, which clears it
  * on closing once the end has shown there; an end reached with the dialog closed is `told` by a notice (ui/ToolNotes.tsx). */
 export interface ShareJob {
@@ -214,14 +217,16 @@ export function plain(e: unknown, act: "share" | "like" | "report" | "friends"):
   return new Error(err.message);
 }
 
-export async function refreshMyShares() {
-  if (!on() || !session.peek()) { myShares.value = []; return; }
+/** True when the list was read now. */
+export async function refreshMyShares(): Promise<boolean> {
+  if (!on() || !session.peek()) { myShares.value = []; return false; }
   try {
     const l = await api<ShareList>("GET", "trainworld/community/list?view=mine");
     myShares.value = l.rows ?? [];
     sharesLeft.value = l.left !== undefined && l.perDay ? { left: l.left, perDay: l.perDay } : null;
+    return true;
   }
-  catch { /* keeps the last list; a 401 has signed out */ }
+  catch { return false; /* keeps the last list; a 401 has signed out */ }
 }
 
 /** the playing game's share, read as a signal */
@@ -268,12 +273,15 @@ effect(() => {
   shareAfter = null;
 });
 
+/** a daily update's upload under way (T-8524): the player's own share or stop goes after it, so a stop comes last */
+let dailyUpload: Promise<unknown> = Promise.resolve();
+const jobRunning = () => { const j = shareJob.peek(); return !!j && !j.end; };
+
 async function runShareJob(f: () => Promise<void>, done: string, typed?: ShareTyped): Promise<void> {
-  const was = shareJob.peek();
-  if (was && !was.end) return;
+  if (jobRunning()) return;
   shareJob.value = { phase: "", typed };
   let end: ShareJob["end"];
-  try { await f(); end = { text: done, bad: false, told: false }; }
+  try { await dailyUpload; await f(); end = { text: done, bad: false, told: false }; }
   catch (e) { end = { text: (e as Error).message, bad: true, code: (e as { code?: string }).code, told: false }; }
   shareJob.value = { phase: "", typed, end };
 }
@@ -284,34 +292,51 @@ const setPhase = (phase: ShareJob["phase"]) => { shareJob.value = { ...shareJob.
 export const shareGame = (typed: ShareTyped) => runShareJob(() => sendShare(typed), t("community.shared"), typed);
 export const stopSharing = (id: string) => runShareJob(() => takeDown(id), t("community.stopped"));
 
-async function sendShare({ name, copy, title }: ShareTyped): Promise<void> {
+const playingSlotCard = () => { const st = saveSlotsState.peek(); return st.slots.find((s) => s.key === st.active); };
+const editedAt = async () => (await queryClock({ what: "editedAt" }))?.[0] ?? null;
+
+/** The upload for the game as it is now, under `title` (none when blank). `wanted` throws once the share is no longer
+ * wanted, asked after each step. */
+async function makeShare(game: string, { name, copy, title }: Omit<ShareTyped, "daily">, wanted: () => void = () => {}): Promise<FormData> {
+  const got = await diagramForShare();
+  wanted();
+  if (!got) throw new Error(t("community.errDraw"));
+  const blob = await packShared(got.d, got.names);
+  wanted();
+  if (!blob) throw new Error(t("community.errTooBig"));
+  let save: Uint8Array | "big" | null = null;
+  if (copy) {
+    const bytes = await exportForShare();
+    wanted();
+    if (!bytes) throw new Error(t("community.errSend"));
+    save = await forShare(bytes);
+    wanted();
+    if (save === "big") throw new Error(t("community.errCopyTooBig"));
+    if (!save) throw new Error(t("community.errSend"));
+  }
+  // T-3114: the card counts what the saves list counts, every line and station, bus and ferry ones too
+  const slot = playingSlotCard();
+  const counts = slot && slot.lines !== undefined && slot.stations !== undefined ? { lines: slot.lines, stations: slot.stations } : {};
+  const form = new FormData();
+  form.append("meta", JSON.stringify({ game, release: runningRelease(), ...(name ? { name } : {}), copy, ...counts, ...(slot?.cities?.length ? { zones: slot.cities.slice(0, 64) } : {}), ...(title ? { title } : {}) }));
+  form.append("drawing", blob, "drawing.json.gz");
+  if (save) form.append("save", new Blob([save as BlobPart]), "game.save");
+  return form;
+}
+
+const postShare = async (form: FormData) => (await api<{ id: string }>("POST", "trainworld/community", undefined, { form })).id;
+
+async function sendShare({ name, copy, title, daily }: ShareTyped): Promise<void> {
   try {
     const game = await gameForShare();
     if (!game) throw new Error(t("community.errNoGame"));
     setPhase("drawing");
-    const got = await diagramForShare();
-    if (!got) throw new Error(t("community.errDraw"));
-    const blob = await packShared(got.d, got.names);
-    if (!blob) throw new Error(t("community.errTooBig"));
-    let save: Uint8Array | "big" | null = null;
-    if (copy) {
-      const bytes = await exportForShare();
-      if (!bytes) throw new Error(t("community.errSend"));
-      save = await forShare(bytes);
-      if (save === "big") throw new Error(t("community.errCopyTooBig"));
-      if (!save) throw new Error(t("community.errSend"));
-    }
-    setPhase("sending");
-    // T-3114: the card counts what the saves list counts, every line and station, bus and ferry ones too
-    const st = saveSlotsState.peek(), slot = st.slots.find((s) => s.key === st.active);
-    const counts = slot && slot.lines !== undefined && slot.stations !== undefined ? { lines: slot.lines, stations: slot.stations } : {};
+    const edit = await editedAt();
     // T-3144: the title is the game's name unless the player typed another
-    const sent = (title.trim() || slot?.name || "").slice(0, TITLE_MAX);
-    const form = new FormData();
-    form.append("meta", JSON.stringify({ game, release: runningRelease(), ...(name ? { name } : {}), copy, ...counts, ...(slot?.cities?.length ? { zones: slot.cities.slice(0, 64) } : {}), ...(sent ? { title: sent } : {}) }));
-    form.append("drawing", blob, "drawing.json.gz");
-    if (save) form.append("save", new Blob([save as BlobPart]), "game.save");
-    await api("POST", "trainworld/community", undefined, { form });
+    const form = await makeShare(game, { name, copy, title: (title.trim() || playingSlotCard()?.name || "").slice(0, TITLE_MAX) });
+    setPhase("sending");
+    const id = await postShare(form);
+    setDaily(game, daily ? { share: id, edit: edit ?? 0 } : null);
     await Promise.all([refreshMyShares(), loadBoardSetting()]);
     shareTick.value++;
   } catch (e) {
@@ -319,9 +344,47 @@ async function sendShare({ name, copy, title }: ShareTyped): Promise<void> {
   }
 }
 
+/** when the playing game is next looked at for its daily update, ms */
+let dailyNext = 0, dailyLooking = false;
+/** T-8524: the daily update of the playing game, while the player is away. It never touches `shareJob` or `shareTick`,
+ * so nothing is shown. */
+async function lookDaily(): Promise<void> {
+  const game = playingGameId(), who = session.peek()?.account.id;
+  if (dailyLooking || Date.now() < dailyNext || !on() || !who || !game || !scoreSettled.peek()) return;
+  const wanted = () => on() && session.peek()?.account.id === who && playingGameId() === game && awayIn() === 0 && !jobRunning();
+  const check = (ok: () => boolean) => () => { if (!ok()) throw new Error("not wanted"); }; // i18n-ignore: never shown
+  dailyLooking = true;
+  try {
+    dailyNext = await runDaily(game, {
+      wanted,
+      editedAt,
+      read: async () => await refreshMyShares() ? { rows: myShares.peek(), left: sharesLeft.peek()?.left ?? null } : null,
+      make: async (row, still) => {
+        if (await gameForShare() !== game || !still()) return null;
+        const form = await makeShare(game, { name: "", copy: !!row.copy, title: row.title ?? "" }, check(still));
+        return () => postShare(form);
+      },
+      remove: async (id) => { await api("DELETE", `trainworld/community/${encodeURIComponent(id)}`); }, // i18n-ignore: URL or file path
+      refresh: refreshMyShares,
+      hold: (upload) => {
+        const p = upload();
+        dailyUpload = p.catch(() => {});
+        return p;
+      },
+    });
+  } finally { dailyLooking = false; }
+}
+let dailyTimer = 0;
+effect(() => {
+  if (!communityOn() || dailyTimer) return;
+  watchPlayer();
+  dailyTimer = window.setInterval(() => void lookDaily(), 60_000);
+});
+
 async function takeDown(id: string): Promise<void> {
   try {
     await api("DELETE", `trainworld/community/${encodeURIComponent(id)}`);
+    dropShare(id);
     await refreshMyShares();
     shareTick.value++;
   } catch (e) { throw plain(e, "share"); }

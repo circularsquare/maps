@@ -4323,6 +4323,7 @@
   "community.errDraw": "The diagram could not be drawn. Try again.",
   "community.errLoad": "Could not load this network",
   "community.letCopy": "Let others open a copy",
+  "community.daily": "Update once a day while you play",
   "community.openCopy": "View a copy",
   "community.viewTrips": "Calculate trips",
   "community.copyLink": "Copy link",

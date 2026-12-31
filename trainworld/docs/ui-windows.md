@@ -524,9 +524,18 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   today (from the server's count), a name field when the
   account has no display name, a title field (starts as the game's name, 40 characters at most; blank sends the game's
   name; the server refuses a title or display name its word filter blocks), the **Let others open a copy** tick (on by default; a share
-  again keeps the tick as it was last sent), Share network or Share again, Stop sharing, Copy link once shared, and the people icon to
+  again keeps the tick as it was last sent), the **Update once a day while you play** tick, Share network or Share again, Stop sharing,
+  Copy link once shared, and the people icon to
   Community. The window can be closed while a share or Stop sharing runs (`shareJob`): opened again it shows it still running or how
   it ended, and one that ends with the window closed is told by a notice at the map's bottom left, once no panel covers it.
+- **Daily update** (`game/dailyShare.ts`): an automatic update only ever replaces the share it was turned on for, as the
+  server lists it just before sending. It never makes a share. The tick is kept in this browser, by game and share: on for
+  a new share, off for one shared before, and off on another device. Ticked on a shared game, it sends at the next chance.
+  Once a minute the playing game is updated when all of these hold: the player changed it since the last send; they are
+  away (tab hidden, or 3 minutes without a click, key or pan); trips are final; no share or stop is running; the share is
+  24 hours old or more, not hidden, and at least 2 shares are left today, so one is always the player's. It goes under the
+  share's title and copy tick as they are, with nothing shown. It stops as soon as any of that changes; a Share or Stop
+  sharing pressed meanwhile wins (it waits only for an upload already sent). After a stop or failure it looks again in an hour.
 - **The link**: on anita.garden `anita.garden/trainsworld/s/<id>` (Copy link), a path of its own that a Cloudflare Worker
   answers with the share's picture, title and counts for link previews and a redirect to `<the game's address>?share=<id>`;
   elsewhere (local, preview hosts) the link is that `?share=<id>` address itself. Both open the game (start menu or not)

@@ -15,6 +15,7 @@ import { friendError, friendsOn, friendsView } from "../game/friends";
 import { accountOpen, friendsState, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
 import { endSaveRun, loadingSave, runSave, SaveSays } from "./saveRun";
 import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, shareJob, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
+import { dailyOn, setDaily } from "../game/dailyShare";
 import { shareCopyTip } from "../game/lineageTip";
 import { saveSlotsState } from "../workers/clockClient";
 import { pointsScore, pointsShort } from "../game/points";
@@ -464,6 +465,14 @@ function ShareAsk() {
   const st = saveSlotsState.value, gameName = st.slots.find((s) => s.key === st.active)?.name ?? "";
   const [titlePick, setTitle] = useState<string | null>(typed?.title ?? null);
   const title = titlePick ?? row?.title ?? gameName;
+  // T-8524: the daily update's tick: on for a new share; for a shared game it is this browser's, and a change is kept at once
+  const [dailyPick, setDailyPick] = useState<boolean | null>(typed?.daily ?? null);
+  const daily = row?.game ? dailyOn(row.game, row.id) : dailyPick ?? true;
+  const tickDaily = (on: boolean) => {
+    // what was last sent is unknown, so it goes at the next chance
+    if (row?.game) setDaily(row.game, on ? { share: row.id, edit: 0 } : null);
+    setDailyPick(on);
+  };
   return <>
     <p>{t("community.ask")}</p>
     {row && <p>{t("community.lastSharedOn", { when: sharedWhen(row) })}</p>}
@@ -475,8 +484,12 @@ function ShareAsk() {
       <input type="checkbox" checked={copy} disabled={busy} onChange={(e) => setCopy((e.target as HTMLInputElement).checked)} />
       <span>{t("community.letCopy")}</span>
     </label>
+    <label class="check cm-copy-tick">
+      <input type="checkbox" checked={daily} disabled={busy} onChange={(e) => tickDaily((e.target as HTMLInputElement).checked)} />
+      <span>{t("community.daily")}</span>
+    </label>
     <div class="cm-ask-foot">
-      <button type="button" class={"btn text" + (row ? "" : " save-open")} disabled={busy || (needName && !name.trim())} onClick={() => void shareGame({ name: needName ? name.trim() : "", copy, title })}>{row ? t("community.again") : t("community.share")}</button>
+      <button type="button" class={"btn text" + (row ? "" : " save-open")} disabled={busy || (needName && !name.trim())} onClick={() => void shareGame({ name: needName ? name.trim() : "", copy, title, daily })}>{row ? t("community.again") : t("community.share")}</button>
       {row && <button type="button" class="btn text danger" disabled={busy} onClick={() => void stopSharing(row.id)}>{t("community.stop")}</button>}
       {row && !row.hidden && !busy && <CopyLink id={row.id} text />}
       {!busy && <button type="button" class="btn icon cm-ask-browse" data-tip={t("community.title")} aria-label={t("community.title")} onClick={() => { shareAsk.value = false; communityOpen.value = true; }}><Icon.people /></button>}
