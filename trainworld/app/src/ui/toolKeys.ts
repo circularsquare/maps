@@ -26,7 +26,7 @@ export const TOOLS: ToolEntry[] = [
   toolEntry("station", Icon.station, "2", "toolKeys.station", "toolKeys.stationTip"),
   toolEntry("delete", Icon.bin, "3", "toolKeys.delete", "toolKeys.deleteTip", undefined, () => (deleteMode.value === "one" ? "toolKeys.deleteCtrlAll" : "toolKeys.deleteShift")),
   toolEntry("blueprint", Icon.marquee, "4", "toolKeys.select",
-    () => display.value.splitOnDoubleClick ? `${t("toolKeys.selectTipTouch")}\n${t("trackInspector.shiftTip")}` : t("toolKeys.selectTip"),
+    () => display.value.splitOnDoubleClick ? `${t("toolKeys.selectTip").split("\n")[0]}\n${t("trackInspector.shiftTip")}` : t("toolKeys.selectTip"),
     "toolKeys.selectTipTouch", () => (selectScope.value === "one" ? "toolKeys.selectCtrlAll" : "toolKeys.selectCtrlOne")),
 ];
 
