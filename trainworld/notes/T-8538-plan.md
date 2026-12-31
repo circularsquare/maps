@@ -13,3 +13,7 @@ double, four tracks, then a kind of track that has no single, and back.
 - `trainworld/app/src/map/pointerWork.test.ts`
 
 VERDICT: simplest
+
+## After the review (the orchestrator, 12-31)
+Neon's one finding (a second click on Double track now clears the directions picked for each track) is refuted: on master `setDoubleTrack` calls `resetBuildWays()`
+itself after the two setters, and More does the same, so only Single keeps them there. The tree behaves the same. No change made.
