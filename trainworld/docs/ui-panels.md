@@ -630,8 +630,12 @@ in view on the day shown, which its Day buttons change as the Settings row does 
   pair's trips on the day shown (the country view's sum) and colored by its border multiplier, a sandbox player's own included.
   It opens on the world, on a phone on Europe, with the pairs of 20,000+ trips and each country's biggest of 300+.
 - **Pointing at a country** shows its arcs of 300+ trips, 40 at most and at least its 8 biggest, and fades the rest. Its land is found on
-  a half degree grid, else the nearest dot in reach; right on its dot, a country too small for the grid (Singapore) comes first. A tap
-  picks a country until a tap on the sea or another one.
+  a half degree grid, else the nearest dot in reach; right on its dot, a country too small for the grid (Singapore) comes first.
+- **A click or tap pins a country**: its arcs stay lit, through a change of view too, until another country is pinned or it is
+  unpinned (it again, the sea, or Esc, which then leaves the window open). While pinned only its arcs answer a pointing mouse:
+  the nearest within 8 px is drawn stronger with a tag of the two names, trips per day and border multiplier; on the pinned
+  dot or land clear of arcs, the country's own tag. A mouse press is always for the country under it. A finger has no hover,
+  so its tap shows an arc within 16 px, unless it is on a dot or the pinned country.
 - **Pairs never shown** are `NO_ARC` in `pipeline/country_arcs.py`; their trips are left out of the totals too.
 
 **Hiding the interface** (`ui/hideUi.ts`): F2 (`HIDE_UI_KEY`, any panel or field, with no
