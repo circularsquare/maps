@@ -162,9 +162,8 @@ After landing 1. The section is left out of the sheet while `country-arcs.json` 
 Docs: `docs/world-run.md` (the `freeze.GAME` list), `docs/ui-panels.md`, `docs/code-map.md`. Wiki: none. Changelog: one item, once the file is on master.
 
 **Before it starts** (the orchestrator):
-- **Master's result of `node trainworld/checks/t1148-market-rule.mjs`: to run before this landing starts.** Write it here.
-- One line on master in `tools/worker_allowlist.py` `PIPELINE_READS`: `"country_arcs.py": ("--tree",),`. Smaller than a test file, and within that
-  list's rule: the form writes one file inside the worker's own tree. The builder can't add it, since its commands are judged by master's copy.
+- **Master's result of `node trainworld/checks/t1148-market-rule.mjs`: run 12-31 01:20: passes** (three PASS lines: 2,046 pairs, 2,048 pairs with changed borders, period shares on 7 kinds of day).
+- The worker's permissions stay as they are: when `country_arcs.py` is written, the builder asks, and the orchestrator reads it and runs `country_arcs.py --tree` for it.
 
 **The data file while building**: `venv/Scripts/python.exe trainworld/pipeline/country_arcs.py --tree` reads the newest complete freeze and writes
 the tree's own `app/src/game/country-arcs.json`. Before the report, `node trainworld/checks/agent-tree.mjs delete <tree>
