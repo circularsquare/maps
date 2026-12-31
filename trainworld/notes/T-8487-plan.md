@@ -1,5 +1,7 @@
 # T-8487: a station on other tracks doesn't stop trains turning just past a switch
 
+**Call made mid-build, 12-30 23:04 (orchestrator, to t8487):** The failure is your own test setup, not the code: with nothing left to build, construct_all() has nothing to do. Drop that call, or place it before the line where something is still planned; a setup mend like this needs no question. Run the filtered test again. If the regression then passes, report Code written again for the review, with the mend named; if a planned result differs, stop and give expected and got. No full run yet.
+
 Checked 12-30 (`T-8487-check.md`: pass, its three fixes are in).
 
 **From T-8476's builder (12-30):** `t5249_remove_platform_with_stopping_lines` part 5 now has a station N past M whose platforms start 310 m from J, more than the 240 m a train needs to turn, so A-B may get a route there once this task lands. That route is right (a train turning just past the switch): change the test's setup then, not the rule. J-M at 110 m doesn't help: A-M-B can't run with it.
