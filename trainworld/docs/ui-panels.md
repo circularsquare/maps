@@ -327,8 +327,8 @@ the clock line. One edit that would cap among quiet ones caps for them all; ever
   gives way (onto two lines, whole words). Below 300 px the bar takes three rows (the name and cash; the split; the clock and speed,
   no divider), with cash, time, transit share and all speed controls kept. The time and date end at the same right
   edge as the speed buttons under them. Hovering the split or the time gives what was dropped.
-- An **Autosave off** notice when this tab cannot autosave ([Saved games](#saved-games)); a click opens the saved
-  games.
+- The **Autosave off** notice links to [Saved games](#saved-games) when this tab cannot autosave.
+  The × closes any notice under the top bar until its message changes, the condition clears and returns, or a game opens.
 
 **Demand shown for** (`ui/DemandSelector.tsx`, display setting `dayShown`): the
 "Day" choice in Settings: Average (the default), Weekday, Sat or Sun, and while a superholiday is within 21 days its days as icons
@@ -1382,8 +1382,8 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   only), the track model running out of memory, a duplicated tab (another tab holds the save's lock). A game in no slot has no
   steps. The step is kept with the slot in this browser (`game/lighter.ts`), through good sessions and new versions, and each
   save has its own. A notice under the top bar says it at every opening ("This game stopped unexpectedly, so it now loads with
-  ..."), with Reload with my settings, which saves and reloads the game with nothing lowered; steps 1 and 2 have a close button,
-  for that opening; step 3 has Calculate trips, which goes back one step. Save and reload under the intercity box ticked, or
+  ..."), with Reload with my settings, which saves and reloads the game with nothing lowered.
+  Step 3 has Calculate trips, which goes back one step. Save and reload under the intercity box ticked, or
   under more cores than the step gives, clears it too. A save on a step picked in the start menu reloads the page, whose map is
   already drawn as usual.
 - A card that sees nothing move (no demand worker message other than a query's answer, no pack bytes, no game or network from
