@@ -358,9 +358,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds
   - Context: T-8515's comparison, 12-31: Norrmalmstorg - Skansen runs 1,225 m from Skansen to Djurgardsskolan, the shipped build 213 m, on a hop partly off the map. In the T-8518 tree too; cause not traced yet (notes/T-8552.md).
   - Goal: The hop is as short as in the shipped build, and no other rebuilt city has a new detour of this kind
-- T-8553 [P3] {L:real-networks} Paris metro 7 runs past Place d'Italie in fresh builds
-  - Context: T-8552's trial, 12-31: Tolbiac - Place d'Italie is 1,893 m in the corridor step against 1,134 shipped; the drawing the line comes from runs past the station and back, cause not traced. Paris keeps its shipped network until then (the comparison holds it).
-  - Goal: The hop is as short as in the shipped build, and Paris can be rebuilt
+- T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
+  - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
+  - Goal: Of the drawings that pass a line's stops about equally near, the shortest is taken; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them (taking, 2026-12-31, agent t8438)
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -370,7 +370,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
   - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
-- T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too (taking, 2026-12-31, agent t8528)
+- T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
 - T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle

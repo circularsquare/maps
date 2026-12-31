@@ -60,6 +60,13 @@ Berlin, which fits once more, brings it to 0 places. Loading it and saving again
 first pass is not touched.
 That fit ran on a network loaded from its save, not straight after the first one. The builder checks first that two in a row do the same; if they don't, stop and report.
 
+### From the plan check (12-31, notes/T-8551-check.md), all four taken
+1. `realcorridors.py` imports from `realshared.py`, so the shared angle is defined in `realshared.py` and imported by the other. A ring is told by `u_a @ u_b <= cos(25°)`, never with the
+   absolute value (a ring that runs straight through has -1).
+2. A line counts as a ring only when both its first and its last stop were matched to the track and both lie on the same node.
+3. `fit_trains` also stops when a pass changed no line's trains. The builder counts, on three networks without a ring, whether a place is over target after the first pass (then they change too): in the report.
+4. Commands: `venv/Scripts/python.exe -m unittest trainworld/pipeline/test_real_tram.py`, `agent_cargo.py test real_finish`, `agent_cargo.py cargo build --bin realsave`; the trial through a script in the tree's own scratch folder.
+
 ## Trial, in scratch (corridors step again, then T-8518's realsave; old rule -> ring rule)
 | City | Trains/h, whole network | Terminals | The rings, trains/h |
 |---|---|---|---|
