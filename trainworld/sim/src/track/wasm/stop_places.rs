@@ -752,7 +752,7 @@ impl TrackApi {
 
     /// Commits line `id` with a stop in one place. `after`: right after a stop the player named, so the order is kept and
     /// the stop may be a second one at its platform.
-    fn try_place(&mut self, id: u32, line: &LineData, after: bool) -> Result<u32, PlatReach> {
+    pub(super) fn try_place(&mut self, id: u32, line: &LineData, after: bool) -> Result<u32, PlatReach> {
         use crossovers::EditKind::Add;
         if self.refuse_place() {
             return Err(PlatReach::NoRoute);

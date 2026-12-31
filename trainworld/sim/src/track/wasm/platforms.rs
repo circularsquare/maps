@@ -4,6 +4,7 @@
 use super::click_path::{put_tail, Adds, DryClick};
 use super::crossovers::{CycleInput, EditKind, Laid, PendingLineEdit, PlacerOutcome};
 use super::slot_price::{choose_runs_where, Price};
+use super::stop_places::HOVER_PAUSED;
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::hover::Pointed;
@@ -135,6 +136,8 @@ struct TurnEnd {
     visits: Vec<(usize, usize)>,
     /// `visits`, each with the copy of it that a run starts at.
     copies: Vec<(usize, usize)>,
+    /// The side its trains come in by.
+    side: u8,
     click: EndClick,
     /// The station's platforms in slot order, whichever way their tracks run.
     places: Vec<u8>,
@@ -173,22 +176,24 @@ impl TurnEnd {
         };
         let near: Vec<u8> = net.reachable_places(s, side).into_iter().chain(net.against_places(s, side)).collect();
         let places = net.station_places(s).into_iter().filter(|p| near.contains(p)).collect();
-        Some(TurnEnd { visits, copies, click, places })
+        Some(TurnEnd { visits, copies, side, click, places })
     }
 
-    /// The end that circle `(side, place)` of station `s` stands at, and the side its trains come in by.
-    fn under(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> Option<(TurnEnd, u8)> {
+    /// The side of the one circle of platform `place`. At a Terminal every circle is by the side trains come in (R93).
+    fn circle(&self, net: &Network, d: &LineData, s: u32, place: u8) -> u8 {
+        if self.click == EndClick::Adds { self.side } else { circle_side(net, d.exact, s, self.side, place) }
+    }
+
+    /// The end that circle `(side, place)` of station `s` stands at.
+    fn under(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> Option<TurnEnd> {
         let shown = |from: u8| {
-            let end = TurnEnd::at(net, d, s, from)?;
-            let own_arrow = d.exact && end.click == EndClick::Moves && place < NO_PLACE as u32;
-            let at = if own_arrow { circle_side(net, true, s, from, place as u8) } else { from };
-            (at == side).then_some((end, from))
+            TurnEnd::at(net, d, s, from).filter(|end| side == if place < NO_PLACE as u32 { end.circle(net, d, s, place as u8) } else { from })
         };
-        shown(side).or_else(|| if d.exact && side < 2 { shown(1 - side) } else { None })
+        shown(side).or_else(|| if side < 2 { shown(1 - side) } else { None })
     }
 
     /// The line after a click on `place`; None where the click is one as at any station, or takes off the only platform.
-    fn clicked(&self, d: &LineData, station: u32, side: u8, place: u8) -> Option<LineData> {
+    fn clicked(&self, d: &LineData, station: u32, place: u8) -> Option<LineData> {
         let keys = d.circuit.runs()[self.visits[0].0][self.visits[0].1].keys();
         let own = 1u16 << place;
         if self.click == EndClick::AddsStop || keys == own || !self.places.contains(&place) {
@@ -199,7 +204,7 @@ impl TurnEnd {
             if self.click == EndClick::Adds && keys != 0 {
                 next.circuit.change_stop(at.0, at.1, |s| s.pick(keys ^ own));
             } else {
-                move_visit(&mut next, at, station, side, Some(place));
+                move_visit(&mut next, at, station, self.side, Some(place));
             }
         }
         Some(next)
@@ -382,10 +387,9 @@ impl TrackApi {
             return vec![];
         }
         let runs = crate::track::net::made(&d);
-        let plats = net.line_plats(line);
         let mut out = vec![];
         for s in 0..net.node_count() as u32 {
-            station_platforms(net, &d, runs, plats, s, Some(&mut out), None, None);
+            station_platforms(net, &d, runs, s, Some(&mut out), None, None);
         }
         out
     }
@@ -408,9 +412,9 @@ impl TrackApi {
             let Some(end) = TurnEnd::at(net, &d, s, side).filter(|e| e.has_signs(&d)) else { continue };
             let arrow = stop_places(net, &d, s, side);
             for p in end.places.iter().copied().filter(|&p| end.click != EndClick::AddsStop || stop.place == Some(p)) {
-                let at = if end.click == EndClick::Adds { side } else { circle_side(net, d.exact, s, side, p) };
+                let at = end.circle(net, &d, s, p);
                 let kind = if end.click == EndClick::AddsStop { 0.0 } else if at != side || arrow.contains(&p) { 1.0 } else { 2.0 };
-                let several = end.takes_one_off(&d, p as u32) && end.clicked(&d, s, side, p).is_some();
+                let several = end.takes_one_off(&d, p as u32) && end.clicked(&d, s, p).is_some();
                 out.extend([s as f64, at as f64, p as f64, kind, f64::from(several)]);
             }
         }
@@ -424,10 +428,9 @@ impl TrackApi {
             return vec![];
         }
         let runs = crate::track::net::made(&d);
-        let plats = net.line_plats(line);
         let mut out = vec![];
         for s in 0..net.node_count() as u32 {
-            station_platforms(net, &d, runs, plats, s, None, None, Some(&mut out));
+            station_platforms(net, &d, runs, s, None, None, Some(&mut out));
         }
         out
     }
@@ -442,12 +445,11 @@ impl TrackApi {
             return vec![];
         }
         let runs = crate::track::net::made(&d);
-        let plats = net.line_plats(line);
         let mut seen = std::collections::HashSet::new();
         let mut out = vec![];
         for s in runs[0].iter().chain(runs[1].iter()).map(|rs| rs.node) {
             if seen.insert(s) {
-                station_platforms(net, &d, runs, plats, s, None, Some(&mut out), None);
+                station_platforms(net, &d, runs, s, None, Some(&mut out), None);
             }
         }
         out
@@ -595,6 +597,16 @@ impl TrackApi {
                         let no_room = ran && kind == EditKind::Light && why == PlatReach::NoRoute;
                         self.refuse_reach(id, if no_room { PlatReach::NoRoom { from: station, to: station } } else { why })
                     })
+                } else if kind == EditKind::Move {
+                    // (it has one place, and trains go on coming in by the side they did)
+                    if self.w.net.hover.waits_before_trial() {
+                        return HOVER_PAUSED;
+                    }
+                    let res = self.try_place(id, &d, false);
+                    if self.w.net.hover.called_off() {
+                        return HOVER_PAUSED;
+                    }
+                    self.finish_line_edit(id, d, false, false, EditKind::Add, res)
                 } else {
                     self.put_stop(id, d, false, more, &RunStop::pinned(station, side, (place < NO_PLACE as u32).then_some(place as u8)), |a, left_out| Some(a.plan_click(id, station, side, place, left_out).ok()?.0))
                 };
@@ -1200,14 +1212,14 @@ impl TrackApi {
             return None;
         }
         let mut rows = vec![];
-        station_platforms(net, &d, crate::track::net::made(&d), net.line_plats(line), station, Some(&mut rows), None, None);
+        station_platforms(net, &d, crate::track::net::made(&d), station, Some(&mut rows), None, None);
         d.end_at_turns(net); // (what the click moves is read there, `plan_click`)
         Some((d, rows))
     }
 
     fn reach_row(&mut self, line: u32, station: u32, d: &LineData, row: &[f64], path: bool) -> Vec<f64> {
         let (side, on, place) = (row[1] as u8, row[3] == 1.0, row[4] as u32);
-        let end = TurnEnd::under(&self.w.net, d, station, side, place).map(|e| e.0);
+        let end = TurnEnd::under(&self.w.net, d, station, side, place);
         let (reach, click) = if on && !end.as_ref().is_some_and(|e| e.takes_one_off(d, place)) {
             let click = path.then(|| self.dry_platform_stop(line, station, side, place, true).1);
             (PlatReach::Ok, click)
@@ -1621,16 +1633,16 @@ impl TrackApi {
             return Ok((next, EditKind::Add, false));
         }
 
-        if let Some(next) = end.as_ref().zip(place_opt).and_then(|((end, from), p)| end.clicked(&d, station, *from, p)) {
-            let lists = end.is_some_and(|(end, _)| end.click == EndClick::Adds) && !d.path.is_empty();
-            let kind = if lists { EditKind::Light } else { EditKind::Add };
+        if let Some(next) = end.as_ref().zip(place_opt).and_then(|(end, p)| end.clicked(&d, station, p)) {
+            let lists = end.is_some_and(|end| end.click == EndClick::Adds) && !d.path.is_empty();
+            let kind = if lists { EditKind::Light } else { EditKind::Move };
             return Ok((next, kind, false));
         }
 
         // 1. Off: the stops at `(station, side, place)` come off, an end whole.
         let ring = d.ring();
         let mut lit: Vec<(usize, usize)> = (0..2).flat_map(|r| (0..d.circuit.runs()[r].len()).map(move |i| (r, i)))
-            .filter(|&at| lights(&self.w.net, &d, at, station, side, place, first_place, end.as_ref().map(|e| &e.0)))
+            .filter(|&at| lights(&self.w.net, &d, at, station, side, place, first_place, end.as_ref()))
             .collect();
         if let Some(ring) = &ring {
             // Stopped at twice, the platform loses its later stop, so no other stop's number changes.
@@ -1667,7 +1679,7 @@ impl TrackApi {
         if let Some(at) = visit.filter(|&at| movable(&d, at)) {
             let mut moved = d;
             move_visit(&mut moved, at, station, side, place_opt);
-            return Ok((moved, EditKind::Add, false));
+            return Ok((moved, EditKind::Move, false));
         }
         let was_closed = exact_closed(&d.circuit.runs()[0]);
 
@@ -1821,7 +1833,6 @@ fn station_platforms(
     net: &Network,
     d: &LineData,
     runs: [&[RunStop]; 2],
-    plats: &[(u32, u8, u8)],
     s: u32,
     mut out: Option<&mut Vec<f64>>,
     mut pairs: Option<&mut Vec<f64>>,
@@ -1843,8 +1854,7 @@ fn station_platforms(
             continue;
         }
         let end = TurnEnd::at(net, d, s, side).filter(|e| e.has_signs(d) && e.click != EndClick::AddsStop);
-        let shown = |p: &u8| end.as_ref().is_some_and(|e| e.click == EndClick::Adds) || circle_side(net, d.exact, s, side, *p) == side;
-        let places = end.as_ref().map_or_else(|| stop_places(net, d, s, side), |e| e.places.iter().copied().filter(shown).collect());
+        let places = end.as_ref().map_or_else(|| stop_places(net, d, s, side), |e| e.places.iter().copied().filter(|&p| e.circle(net, d, s, p) == side).collect());
         if let Some(dim) = against.as_deref_mut() {
             for p in net.against_places(s, side) {
                 if end.is_none() && wrong_way(net, d, s, side, p as u32) {
@@ -1853,15 +1863,23 @@ fn station_platforms(
             }
             continue;
         }
-        if end.is_some() || (d.exact && side < 2 && net.by_track(s)) {
-            if places.is_empty() {
+        let each = end.is_some() || (d.exact && side < 2 && net.by_track(s));
+        if each || places.len() >= 2 {
+            let last = !each && d.stops.iter().position(|&x| x == s).is_some_and(|k| k == 0 || k + 1 == n);
+            // Pressed on this side, a platform with its circle on the other would send trains past the station.
+            let turned = if last { TurnEnd::at(net, d, s, 1 - side) } else { None };
+            // (a normal line's stop with no platform yet lights none)
+            let first = if each { places.first().copied() } else { Some(NO_PLACE as u8) };
+            let places = places.into_iter().filter(|&p| turned.as_ref().is_none_or(|e| e.circle(net, d, s, p) == side));
+            let circles: Vec<_> = places.map(|p| {
+                let mut hits = pairs.as_ref().map(|_| Vec::new());
+                let pin = plat_pin(net, d, runs, s, side, p as u32, first, end.as_ref(), hits.as_mut());
+                (p, pin, hits)
+            }).collect();
+            if last && circles.iter().all(|c| c.1 < 0.0) {
                 continue;
             }
-            let first = places.first().copied();
-            for p in places {
-                let mut hits = pairs.as_ref().map(|_| Vec::new());
-                let under = TurnEnd::under(net, d, s, side, p as u32).map(|e| e.0);
-                let pin = plat_pin(net, d, runs, s, side, p as u32, first, under.as_ref(), hits.as_mut());
+            for (p, pin, hits) in circles {
                 if let Some(out) = out.as_deref_mut() {
                     out.extend(row(pin >= 0.0, p as f64, net.place_slot(s, p) as f64, pin));
                 }
@@ -1875,43 +1893,20 @@ fn station_platforms(
         }
         let mut hits = pairs.as_ref().map(|_| Vec::new());
         let pin = plat_pin(net, d, runs, s, side, NO_PLACE as u32, None, None, hits.as_mut());
-        let on = pin >= 0.0;
-        if places.len() < 2 {
-            let at = places.first().map_or_else(
-                || match side {
-                    ONLY => 0.0,
-                    _ => if (side == 0) == net.home_of(s).map_or(net.right_hand, |(e, _)| net.side_of(e)) { 0.5 } else { -0.5 },
-                },
-                |&p| net.place_slot(s, p) as f64,
-            );
-            let place = places.first().map_or(NO_PLACE, |&p| p as f64);
-            if let Some(out) = out.as_deref_mut() {
-                out.extend(row(on, place, at, pin));
-            }
-            if let (Some(pairs), Some(hits)) = (pairs.as_deref_mut(), hits) {
-                for (r, i) in hits {
-                    pairs.extend(pair(place, r, i));
-                }
-            }
-            continue;
+        let at = places.first().map_or_else(
+            || match side {
+                ONLY => 0.0,
+                _ => if (side == 0) == net.home_of(s).map_or(net.right_hand, |(e, _)| net.side_of(e)) { 0.5 } else { -0.5 },
+            },
+            |&p| net.place_slot(s, p) as f64,
+        );
+        let place = places.first().map_or(NO_PLACE, |&p| p as f64);
+        if let Some(out) = out.as_deref_mut() {
+            out.extend(row(pin >= 0.0, place, at, pin));
         }
-        let end = d.stops.iter().position(|&x| x == s).is_some_and(|k| k == 0 || k + 1 == n);
-        if end && !plats.iter().any(|x| x.0 == s && x.1 == side) {
-            continue;
-        }
-        let first = places.first().copied();
-        for p in places {
-            let p_on = on && plats.contains(&(s, side, p));
-            let p_pin = if p_on { plat_pin(net, d, runs, s, side, p as u32, first, None, None).max(0.0) } else { -1.0 };
-            if let Some(out) = out.as_deref_mut() {
-                out.extend(row(p_on, p as f64, net.place_slot(s, p) as f64, p_pin));
-            }
-            if p_on {
-                if let (Some(pairs), Some(hits)) = (pairs.as_deref_mut(), hits.as_ref()) {
-                    for &(r, i) in hits {
-                        pairs.extend(pair(p as f64, r, i));
-                    }
-                }
+        if let (Some(pairs), Some(hits)) = (pairs.as_deref_mut(), hits) {
+            for (r, i) in hits {
+                pairs.extend(pair(place, r, i));
             }
         }
     }

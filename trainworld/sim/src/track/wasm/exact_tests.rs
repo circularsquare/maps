@@ -1994,7 +1994,7 @@ pub(super) fn a_moved_end_is_passed_each_way() {
         assert_eq!(s.a.set_line_exact(s.line, false), 0, "{}", s.a.issues());
         s.click_station(3);
         let (town, place) = s.arrow(3, true);
-        assert_eq!(s.a.platform_stop(s.line, s.stations[3], u32::from(1 - town), place as u32), 0, "{}", s.a.issues());
+        assert_eq!(s.a.platform_stop(s.line, s.stations[3], town as u32, place as u32), 0, "{}", s.a.issues());
         s.a.settle_owed();
         let end = *s.a.w.net.line_runs(s.line)[0].last().unwrap();
         assert!(end.is_pinned() && (end.node, end.side, end.place) == (s.stations[3], 1 - town, Some(place)), "premise: {end:?}");

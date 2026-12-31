@@ -845,17 +845,17 @@ fn t6543_only_turning_ends_with_extra_room() {
     let side = end.side as u32;
     let [first, other] = a.w.net.station_places(w)[..] else { panic!("both") };
     let next = if end.place == Some(first) { other } else { first } as u32;
-    let click = |a: &mut TrackApi| {
+    let click = |a: &mut TrackApi, side: u32| {
         assert_eq!(a.platform_stop(l, w, side, next), 0, "{}", a.issues());
         a.settle_owed();
         lit_at(a, l, w).len()
     };
-    assert_eq!(click(&mut a), 1, "without a Terminal the stop moves");
+    assert_eq!(click(&mut a, 1 - side), 1, "without a Terminal the stop moves");
     assert_eq!(a.undo(), 0);
     assert_eq!(a.set_station_upgrade(&[w, b, d], crate::track::upgrades::TERMINAL, true), 0);
     assert_eq!(ends(&a), [true, false, false]);
-    assert_eq!(click(&mut a), 1, "buying one lit both, and the click takes one off");
-    assert_eq!(click(&mut a), 2, "with one the click adds");
+    assert_eq!(click(&mut a, side), 1, "buying one lit both, and the click takes one off");
+    assert_eq!(click(&mut a, side), 2, "with one the click adds");
     assert_eq!(a.undo(), 0);
     assert_eq!(a.undo(), 0);
     assert_eq!(ends(&a), [true, false, false]);
@@ -1001,6 +1001,67 @@ fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     check_end_move(&[0.0, 1.0, 2.0, 3.0]);
     check_end_move(&[0.0, 1.0]);
     super::tests::exact_tests::a_moved_end_is_passed_each_way();
+    a_turned_end_moves_to_its_neighbour();
+}
+
+/// T-8548: a normal line's last stop whose trains come in against its platform's track is lit on that track's own arrow,
+/// and moves to the next platform the same way round, trains coming in as before.
+fn a_turned_end_moves_to_its_neighbour() {
+    // Two tracks each way, trains turning at the last station, which has no room for a crossover past it.
+    let turned = |two_way: bool| {
+        let scenes::Straight { mut a, stations } = scenes::straight(4, 6000.0, &[(600.0, "A"), (3000.0, "B"), (5930.0, "C")]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let c = stations[2];
+        let town = (0..2u8).find(|&side| a.w.net.side_heading(c, side).unwrap().cos() < 0.0).unwrap();
+        let [p, q] = a.w.net.side_places(c, town)[..] else { panic!("two platforms to town") };
+        if two_way {
+            let e = scenes::piece_near(&a, 5930.0, 0.0);
+            let slot = a.w.net.edge_recs[e as usize].slot_of(q).unwrap();
+            assert_eq!(a.set_tracks_way(&[e], &[slot as u8], &[3]), 0, "{}", a.issues());
+        }
+        let l = line(&mut a, &stations[..2]);
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        assert_eq!(a.platform_stop(l, c, town as u32, p as u32), 0, "{}", a.issues());
+        assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
+        a.settle_owed();
+        let end = *a.w.net.line_runs(l)[0].last().unwrap();
+        assert!(runs(&a, l) && (end.node, end.side, end.place) == (c, 1 - town, Some(p)), "premise: {end:?} {}", a.issues());
+        (a, l, c, town, [p, q])
+    };
+    let rows = |a: &TrackApi, l, c| plat_rows(a, l, c).into_iter().map(|r| (r.0, r.2, r.1)).collect::<Vec<_>>();
+    let stands = |a: &TrackApi, l: u32| a.w.net.line_runs(l)[0].last().map(|s| (s.node, s.side, s.place)).unwrap();
+
+    let (mut a, l, c, town, [p, q]) = turned(false);
+    assert_eq!(rows(&a, l, c), [(town, p, true), (town, q, false)]);
+    let hover = a.platform_reach_at(l, c, town, q as u32, false);
+    assert_eq!((hover[2], hover[5]), (1.0, 1.0), "the hover says it moves the stop: {hover:?}");
+    assert_eq!(a.platform_stop(l, c, town as u32, q as u32), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(runs(&a, l), "{}", a.issues());
+    assert_eq!(stands(&a, l), (c, 1 - town, Some(q)), "trains come in the same way");
+    assert_eq!(rows(&a, l, c), [(town, p, false), (town, q, true)]);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(rows(&a, l, c), [(town, p, true), (town, q, false)], "undone");
+
+    // Where the move can't be laid, the line stops with the stop at the platform pressed, trains still to come in the same
+    // way, and the way back is the first circle.
+    super::stop_places::REFUSE_PLACES.set(1);
+    assert_eq!(a.platform_stop(l, c, town as u32, q as u32), 0, "{}", a.issues());
+    assert_eq!(super::stop_places::REFUSE_PLACES.get(), 0);
+    a.settle_owed();
+    assert!(a.line_broken(l));
+    assert_eq!((stands(&a, l), a.line_issue(l).as_str()), ((c, 1 - town, Some(q)), "LinePath"), "stopped");
+    assert_eq!(rows(&a, l, c), [(town, p, false), (town, q, true)], "stopped");
+    assert_eq!(a.platform_stop(l, c, town as u32, p as u32), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(runs(&a, l), "{}", a.issues());
+    assert_eq!(stands(&a, l), (c, 1 - town, Some(p)));
+
+    assert_eq!(a.platform_stop(l, c, town as u32, p as u32), 0, "{}", a.issues());
+    assert!(!a.w.net.line_stops(l).contains(&c), "the lit circle takes the stop off");
+
+    let (a, l, c, town, [p, _]) = turned(true);
+    assert_eq!(rows(&a, l, c), [(town, p, true)], "a two-way platform's circle is on the side trains come in by");
 }
 
 fn check_end_move(slots: &[f64]) {

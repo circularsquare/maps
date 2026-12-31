@@ -1410,7 +1410,7 @@ drops a line's waypoint asks first saying the line will
 
 ### Platforms at a line's end
 
-A line's last stop shows turn back signs with Exact stops or at a station with a Terminal. Elsewhere it has the same dot and clicks as any other stop. Right click or hold a finger on a stop's dot, circle or station box to close or open a loop.
+A line's last stop shows turn back signs with Exact stops or at a station with a Terminal. Elsewhere it has the same dot, circles and clicks as any other stop: the lit circle is the platform its trains stand at, on that track's own arrow, and a click on another moves the stop there, trains turning there as before. Right click or hold a finger on a stop's dot, circle or station box to close or open a loop.
 
 Where the signs show, the platforms on the side trains arrive by each get a
 round button with the **turn back sign**: an arrow against a bar, pointing the way trains come in. Every platform has it,

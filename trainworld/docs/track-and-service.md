@@ -2014,8 +2014,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
   other stops follow where the line then stops); neither reaching it, the stop is added where it adds the least track
   (`nearest_runs`) and the line is broken.
-  Where a line turns back, every platform on the side its trains arrive by has a button, whichever way its track runs
-  (`TurnEnd`): at a Terminal a click adds the platform or takes it off, elsewhere it moves the stop (R93, R67). The side is
+  Where a line turns back, each platform has one circle, on the side `TurnEnd::circle` gives: at a Terminal the side its
+  trains arrive by, elsewhere its track's own arrow. At a Terminal a click adds the platform or takes it off, elsewhere it
+  moves the stop, trains arriving by the same side as before (R93, R67). A normal line's last stop lists the circles of the
+  lit one's side only; where trains come in against the track, a two-way platform isn't among them. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`); a stop trains come in to against its one-way track and turn at shows on that track's own arrow, the platform's one circle (`circle_side`, T-8498), except at a Terminal; clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at, turning back at or passing through each platform direction, for a normal line at its own stops only.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name

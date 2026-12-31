@@ -828,13 +828,14 @@ fn find_singles_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<((u32, f
     Some(((ea, sa, a_fwd), (eb, sb, b_fwd)))
 }
 
-/// T-5416 / T-6460: whether a line edit is adding/moving stops, removing stops (always succeeds), or a
+/// T-5416 / T-6460: whether a line edit is adding stops, moving one to another platform, removing stops (always succeeds), or a
 /// priced service-setting edit (`set_line_with_trains` on a new line, `set_line_one_way`) that keeps the money check.
 /// `Light` changes the platforms a running line's trains turn back on: refused where they can't use the new ones, as the
 /// line runs on the ones it has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::track) enum EditKind {
     Add,
+    Move,
     Removal,
     Priced,
     Light,
