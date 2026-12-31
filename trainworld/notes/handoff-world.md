@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 7231a3dc-b3ec-4e4e-94d8-4e55e65fd6fe, name world data orch 14, account 1 (app, after the login swap), since 2026-12-30 14:47
-Updated: 2026-12-31 05:45. The login was switched about 14:30 on 12-30; the session before (9de1da2b, world data orch 11) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-31 08:30. The login was switched about 14:30 on 12-30; the session before (9de1da2b, world data orch 11) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 14, local_082d3eb8-66e3-4889-9976-330713fe792a since 12-30 14:40; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
@@ -38,6 +38,8 @@ At the next builds: Fukuoka's route master 12103631 names the Kagoshima line "Na
 **On master, 12-30 evening:** T-8410 (cec6e449a), T-8395 landing 2 (a2a075a21), T-8474 (68252e8f2), T-8505 (ef7ce30f9).
 
 **Before the 63, agreed 12-31 05:50 with the main orchestrator:** T-8503 is in (c75a039dd); T-8508 and T-8405 after trial builds, T-8508 is in (9a4124648); T-8405 (dd18ede13) and T-8547 (493263e84) too; left: T-8533, T-8518, T-8515, maybe T-8473 landing 3. The main orchestrator names the commit to start from. Build into a new empty REALNET_OUT, so every plan is made fresh (Changsha's old plan has monorail Y1 below ground, which realsave refuses now). It sends the commit when all are in, likely the afternoon of 12-31. T-8494 landing 2 and T-8484 landing 3 (save levels) wait for my word that the 63 ended. T-8473 landings 1 and 2 are in.
+
+**Order after batch 4, from the main orchestrator 12-31 08:25:** T-8518 with T-8533, T-8515 (one ship command that compares each fresh city with the shipped one and holds a city with a big loss; `--accept <id>="reason"` lets one through; `realauto.py compare` only prints), T-8552 (Stockholm's tram 7, a stop passed twice). It then names the commit. Fresh builds of Tokyo, Mexico City, Chongqing, Berlin, Shenzhen, Rome, Madrid and Stockholm passed. Known holds: Hong Kong 614P at Tuen Mun Ferry Pier (304 to 761 m, turning loop): accept. Paris 7, Tolbiac to Place d'Italie (1,134 to 1,893 m, the feed's drawing runs past the station and back): leave Paris as shipped and tell it. Any other hold: send it the list, accept nothing. T-8551 (Berlin S41/S42, Shanghai 4, Moscow 5 and 11, rings stored with two ends) may come later; those cities are then built again alone.
 
 **At the rebuild of the 63:** T-8486 is on master and proven (scratch/t8486proof). Try Brussels' S4 without its leave_out entry (7389117): it was dropped because it was cut straight for 3.2 km, which T-8410 may mend. Look at Tokyo's Arakawa tram (edge 899) on 8800, one tight corner. Fukuoka's ship gate names "JR Nagasaki Main Line" as lost: `--force` after reading the list. Its changelog item covers T-8410 and Fukuoka.
 
