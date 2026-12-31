@@ -59,10 +59,10 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8534 [P2] {L:loading} Lines lose money while a city's data can't load
+- T-8534 [P2] {L:loading} Lines lose money while a city's data can't load (taking, 2026-12-31, agent t8534)
   - Context: When a city's file fails to download, the clock runs and its lines pay running costs with no fares, autosaved and never paid back. The only sign is a small tag. Saves from level 47 or older also convert without water data, merging about 72 extra stations on the typical save. Found by T-8512's offline trial, 12-31.
   - Goal: No line pays costs while its city's data is missing, and old saves convert only with their water data
-- T-8536 [P3] {L:loading} Old saves convert the same whatever has loaded
+- T-8536 [P3] {L:loading} Old saves convert the same whatever has loaded (taking, 2026-12-31, agent t8536)
   - Context: Landing B of notes/T-8534-plan.md, 12-31: the typical save counts 464 old stations with all files, 491 without water, 536 without water and heights, because the merge tests the track's price. The plan takes that test out, so the save alone decides. About 40 minutes, sim/src/track/legacy.rs.
   - Goal: An old save opens with the same stations every time, online or off
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -227,9 +227,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots
-  - Context: Hers, 12-30, two pictures. Rubber-tired: a black line down the middle, about 1/8 of the line's width. Monorail: white dots about a third of its width, evenly spaced and semi far apart, like the pillars on single tracks. Same shader as T-8520, so after it.
-  - Goal: On the map you can tell a rubber-tired metro and a monorail from other lines, with dots evenly spaced at every zoom
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
@@ -246,6 +243,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: landing 3, the schematic
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
+  - Plan: notes/T-4248-L3-plan.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
@@ -368,7 +366,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-31, agent t8473b)
   - Context: landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox
   - Plan: notes/T-8473-plan-L2.md
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
