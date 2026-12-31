@@ -42,7 +42,7 @@ Nothing simpler: a second pass after each edit would look for these lines again,
 ## Tests
 
 No new `#[test]`; all inside functions called from ones named on a rule row.
-- `plats_tests.rs` `a_line_laid_before_its_track_joins_has_new_ends`: with automatic crossovers off (`auto_off`), both legs drawn by hand (`draw_xo`) at each Terminal, before the gap closes and
+- A case of its own in `turns_tests.rs`, called from the test there that a rule row names for turning at Terminals (not in `plats_tests.rs`, which T-8498 holds; its `a_line_laid_before_its_track_joins_has_new_ends` is the pattern to copy): with automatic crossovers off (`auto_off`), both legs drawn by hand (`draw_xo`) at each Terminal, before the gap closes and
   after: `[2, 2]` places. On master `[1, 1]`.
 - Finding 2: in `t7339_lengthened_terminal_builds_its_leg_again_beside_a_drawn_one`, `far` gets its second leg (`draw_xo` 1320 to 1400, the other way) and it is
   constructed, so its other platform can be reached. Draw it after `beside` is laid (drawn before, `beside` takes that platform itself and the check guards nothing), and read `had` after that.
@@ -71,7 +71,7 @@ the report. The orchestrator, at landing: `node artifacts/trainworld/scratch/tra
 - `trainworld/sim/src/track/wasm/turns.rs#relay_station_ops`
 - `trainworld/sim/src/track/wasm/draw.rs#cut_off_lines#connected_lines` and the drawing's commit at 793
 - `trainworld/sim/src/track/wasm/stations.rs#commit_station_relay` (its `cut_off` argument's type)
-- `trainworld/sim/src/track/wasm/plats_tests.rs`, `trainworld/sim/src/track/wasm/tram_tests.rs`
+- `trainworld/sim/src/track/wasm/turns_tests.rs`, `trainworld/sim/src/track/wasm/tram_tests.rs`
 - `trainworld/docs/track-and-service.md`, "Free platforms for a new end": a line without a way that gets one, with automatic crossovers off too
 
 ## Deletes
