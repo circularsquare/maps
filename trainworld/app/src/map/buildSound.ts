@@ -99,7 +99,7 @@ const SNAP_RATE = { station: 2 ** (-3 / 12), delete: 2 ** (-4 / 12) };
 type SoundKey = Exclude<BuildSound, "goal">;
 const GAP_S: Record<SoundKey, number> = { delete: 0.15, achievement: 2.5, chime: 1, snap: 0.15, station: 0.15, pop: 0.05, knock: 0.25, construct: 0.3 };
 const last: Partial<Record<SoundKey, number>> = {};
-const RISING_PEAK = 0.096;
+const RISING_PEAK = 0.048;
 
 /** The last sounds asked for, whether or not they were heard (checks read it as `tw.soundLog`). */
 export const soundLog: BuildSound[] = [];

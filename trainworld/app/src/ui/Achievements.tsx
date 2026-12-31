@@ -3,7 +3,7 @@
 
 import { effect, signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { earned, FIRSTS, STEPS, TIERED, tierText, type TieredId } from "../game/achievements";
+import { earned, FIRSTS, setStepShower, STEPS, TIERED, tierText, type TieredId } from "../game/achievements";
 import { accountOpen, boardsOpen } from "../game/account";
 import { cityById } from "../game/cities";
 import { setGoalShower } from "../game/demandFeed";
@@ -155,18 +155,8 @@ setHintShower((h) => {
   waiting.value = [...waiting.peek(), { id: nextId++, title: t("deleteHint.title"), line, kind: "hint" }];
 });
 
-// what the game had when its first money state came, so only steps earned since then toast
-let known: Set<string> | null = null, knownGame = -1;
-effect(() => {
-  const g = gameStamp.value, m = moneyState.value;
-  if (g !== knownGame) { knownGame = g; known = null; waiting.value = []; }
-  const a = m?.achievements;
-  if (!m || !a) { known = null; return; }
-  if (!known) { known = new Set(Object.keys(a)); return; }
-  const fresh = Object.keys(a).filter((k) => !known!.has(k));
-  for (const k of fresh) known.add(k);
-  if (fresh.length && m.mode !== "sandbox") queueAwards(toastsFor(fresh, a));
-});
+effect(() => { void gameStamp.value; waiting.value = []; });
+setStepShower((keys, got) => queueAwards(toastsFor(keys, got)));
 
 interface Shown extends Toast { held: number; out: boolean }
 

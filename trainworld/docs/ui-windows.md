@@ -149,9 +149,8 @@ keeps what it had and earns no more.
   first final result, including the new 50% goal for regions then at or above it.
 - **Saves**: the header's `achievements`, by key (`cities:10`, `trips:1000000`, `border`), each with
   `at` and what earned it (`of` a name, `v` the figure, `in` the countries or continents; a corridor's
-  `of` and `in[0]` its two stations, a share's `of` the country code). An older
-  save without the field works its out quietly once its first final result and the first profit answer
-  are in: everything met then is recorded at that game second with no toast.
+  `of` and `in[0]` its two stations, a share's `of` the country code). Starting or opening any game
+  records steps quietly through the first complete trip and profit figures, then announces new steps.
 
 ## Saved games
 

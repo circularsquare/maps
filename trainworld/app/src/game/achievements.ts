@@ -1,8 +1,7 @@
 // T-2124 (notes/T-2124.md; docs/ui-panels.md "Achievements"): goals for the whole game. Four tiered
 // ones, each a ladder of tiers, and firsts earned once. The page works out the figures (network ones as
 // the world changes, demand ones and profits only once trips are calculated) and posts each step met to the clock worker, which keeps it in the save with the game
-// second it landed. Never taken back. A sandbox earns none. An older save works its out quietly
-// once its first final result is in: everything met then is recorded and nothing is toasted.
+// second it landed. Never taken back. A sandbox earns none.
 
 import { tiers, tierKey } from "./shop";
 export { tierKey } from "./shop";
@@ -305,7 +304,7 @@ function netFigures(w: AchWorld, zl: number) {
   if (long) firsts.set("long", long);
   if (bullet) firsts.set("bullet", bullet);
   if (circle) firsts.set("circle", circle);
-  return { zones: [...served], firsts, running: w.running.length };
+  return { zones: [...served], firsts, running: w.running.length + w.buses.length };
 }
 
 /** The figures that come from the network alone. */
@@ -575,9 +574,10 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   let line: Detail | null = null, sleeper: Detail | null = null;
   let covered = true;
   const checkSleeper = needs("sleeper");
-  for (const { l, st } of run) {
+  for (const { l, st } of [...run, ...w.buses]) {
     const dm = v.lines.get(l.id);
-    if (!dm || !lineFiguresIn(v, l.id, l.stops.length, st.backRun?.length)) { covered = false; continue; }
+    if (!dm || !lineFiguresIn(v, l.id, st.bus?.stops.length ?? l.stops.length, st.backRun?.length)) { covered = false; continue; }
+    if (st.bus) continue;
     if (!line || dm.ridersPerDay > line.v!) line = { of: l.name, v: dm.ridersPerDay };
     if (!checkSleeper) continue;
     const s = longestRide(l, st, dm.loads, dm.board);
@@ -657,10 +657,14 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   return { trips, cities, station, line, firsts, covered, transfersPerTrip };
 }
 
+const allProfitsEarned = computed(() => {
+  const had = moneyState.value?.achievements;
+  return !!(had?.moneyPit && had.money && had.pearls && had.yacht);
+});
 /** What the profits of one final result change with: the game hour and the clock worker's inputs (fares, prices). */
 const profitKey = computed(() => {
-  const m = moneyState.value, hour = m?.hours.at(-1)?.hour, had = m?.achievements;
-  if (!m || !canEarn.value || hour === undefined || (had?.moneyPit && had.money && had.pearls && had.yacht)) return null;
+  const m = moneyState.value, hour = m?.hours.at(-1)?.hour;
+  if (!m || !canEarn.value || hour === undefined || allProfitsEarned.value) return null;
   return `${hour}|${m.inputs}`;
 });
 /** Profits over the past 24 hours (the Lines tab's Money figure): the best rail line's, the best ferry line's, and the
@@ -726,8 +730,9 @@ export const metNow = computed(() => {
   if (pf?.pearl) out.pearls = pf.pearl;
   if (pf?.ferry && pf.ferry.v! >= YACHT_USD) out.yacht = pf.ferry;
   if (trainsfanReached.value) out.trainsfan = { v: TRAINSFAN_HOURS };
-  // An older save waits for its own world, this network's whole final and the profit asked after it.
-  return { met: out, ready: worldSinceLoad.value && !demandUpdating.value && (nf.running === 0 || (!!df?.covered && !!pf)) };
+  const ready = worldSinceLoad.value && !demandUpdating.value && (nf.running === 0 || !!df?.covered)
+    && (!!pf || allProfitsEarned.value);
+  return { met: out, ready };
 });
 
 /** How many steps there are, and how many this game has earned. */
@@ -737,22 +742,34 @@ const HIDDEN_KEYS = new Set<string>(FIRSTS.filter((f) => f.hidden).map((f) => f.
 export const STEPS = computed(() => STEP_KEYS.size - HIDDEN_KEYS.size + Object.keys(moneyState.value?.achievements ?? {}).filter((k) => HIDDEN_KEYS.has(k)).length);
 export const earned = computed(() => Object.keys(moneyState.value?.achievements ?? {}).filter((k) => STEP_KEYS.has(k)).length);
 
-// Post the steps met that the worker has not recorded; an older save's once its figures are all in.
-let posted = new Set<string>(), postedGame = -1;
+type StepShower = (keys: string[], got: Record<string, Achieved>) => void;
+let showSteps: StepShower | undefined;
+export function setStepShower(show: StepShower) { showSteps = show; }
+
+// The worker can confirm an opening step after play has begun. Decide whether to show it when posted.
+const pending = new Map<string, boolean>();
+let opened = false;
+effect(() => { void gameStamp.value; pending.clear(); opened = false; });
 effect(() => {
-  const g = gameStamp.value;
-  if (g !== postedGame) { postedGame = g; posted = new Set(); }
-  const m = moneyState.value;
-  if (!m || m.mode === "sandbox") return;
+  const m = moneyState.value, game = gameStamp.value;
+  if (!m || m.game !== game || m.mode === "sandbox" || !worldSinceLoad.value) return;
   const { met, ready } = metNow.value;
   const had = m.achievements;
-  if (!had) {
-    if (!ready || posted.has("")) return;
-    posted.add("");
-    postAchievements(met);
-    return;
+  if (had && pending.size) {
+    const fresh: string[] = [];
+    for (const [key, notify] of pending) if (key in had) {
+      if (notify) fresh.push(key);
+      pending.delete(key);
+    }
+    if (fresh.length) showSteps?.(fresh, had);
   }
+  if (!had && !ready) return;
   const got: Record<string, Detail> = {};
-  for (const [k, d] of Object.entries(met)) if (!(k in had) && !posted.has(k)) { got[k] = d; posted.add(k); }
-  if (Object.keys(got).length) postAchievements(got);
+  for (const [k, d] of Object.entries(met)) if (!had?.[k] && !pending.has(k)) {
+    got[k] = d;
+    pending.set(k, opened);
+  }
+  // Even an empty first result initializes the list in an older save.
+  if (Object.keys(got).length || (!had && !opened)) postAchievements(got);
+  if (ready) opened = true;
 });
