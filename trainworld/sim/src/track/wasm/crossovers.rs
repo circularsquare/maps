@@ -325,7 +325,7 @@ impl TrackApi {
         let is_rail = d.bus.is_none() && d.ferry.is_none();
         let dup = kind != EditKind::Removal && self.w.net.new_dup_refused(id, &d, allow_dup);
         if !dup {
-            self.w.net.fit_kind(id, &mut d);
+            d.clear_circle_lists();
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
@@ -1050,7 +1050,7 @@ impl TrackApi {
             return false;
         }
         let Some((id, mut d)) = build_pending_line(&self.w.net, edit, laid) else { return false };
-        self.w.net.fit_kind(id, &mut d);
+        d.clear_circle_lists();
         self.w.sketch(Op::Line { id, data: Some(d) }, true).map(|inv| laid.sketched.push(inv)).is_ok()
     }
 
@@ -1093,7 +1093,7 @@ impl TrackApi {
             laid.placed.retain(|_| specs.next().is_some_and(|s| s.turn));
         }
         let Some((id, mut d)) = build_pending_line(&self.w.net, &offer.edit, &laid) else { return abort(self, laid) };
-        self.w.net.fit_kind(id, &mut d);
+        d.clear_circle_lists();
         let line_op = Op::Line { id, data: Some(d) };
         let old_xos = if self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };

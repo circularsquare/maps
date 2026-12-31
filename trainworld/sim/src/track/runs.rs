@@ -1340,7 +1340,7 @@ pub(crate) fn move_unserved_one_way(
 
 /// Re-split a simple rail line's runs via `autofill_in` using `paths` as hint; returns `Some(new_runs)`
 /// when any run's `(serves, node)` list changes (a station added/dropped or a stand-in moved).
-pub(crate) fn resplit<'v>(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, paths: Option<[&[PathEntry]; 2]>, view: impl Into<LineView<'v>>, cx: &ComplexesOnce) -> Option<Runs> {
+pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], one_way: bool, paths: Option<[&[PathEntry]; 2]>, view: LineView, cx: &ComplexesOnce) -> Option<Runs> {
     if exact || matches!(paths, Some([[], _])) || stops.len() < 2 || (stops_closed(stops) && (one_way || runs[1].is_empty())) {
         return None;
     }
@@ -1360,7 +1360,7 @@ pub(crate) fn resplit<'v>(net: &Network, runs: &Runs, exact: bool, stops: &[u32]
     let own = crate::track::net::stop_nodes_of(runs, one_way);
     let hint = paths
         .filter(|[p0, _]| net.path_runs(p0, &own))
-        .map_or(PathHint::Search(view.into()), |[p0, p1]| {
+        .map_or(PathHint::Search(view), |[p0, p1]| {
             PathHint::Run0(p0, (!p1.is_empty() && net.path_runs(p1, &own)).then_some(p1))
         });
     let next = autofill_in(net, &cleaned, stops, one_way, hint, cx);

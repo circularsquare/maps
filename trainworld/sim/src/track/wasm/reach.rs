@@ -39,7 +39,7 @@ impl Network {
                     stops: [&[]; 2],
                     way,
                     far,
-                    view: crate::track::net::View::AsBuilt.into(),
+                    view: crate::track::net::View::AsBuilt.with_pick(crate::track::params::TrainType::Train),
                 };
                 self.train_steps(cache.entry(p).or_default(), p, rules, |step| {
                     // (it may not stop at a station it can't come through)

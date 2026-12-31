@@ -416,7 +416,16 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     // A rail platform can stand in for the listed tram stop without changing the line's train type.
     use crate::track::net::{CycleInput, View};
     let net = &mut a.w.net;
-    let mut d = net.line_data(lt).unwrap();
+    let was = net.line_data(lt);
+    // T-8203: a line that stands at the tram platform is a tram line, whichever of the two is listed.
+    let mut d = was.clone().unwrap();
+    d.circuit.update_runs(&*net, |runs| for run in runs {
+        run[1].node = tram_mid;
+    });
+    net.set_line(lt, Some(d)).unwrap();
+    assert_eq!((net.line_stops(lt), net.line_type(lt)), (&[ta, train_mid, tb][..], TrainType::Tram));
+    net.put_line_with_service(lt, was.clone(), true).unwrap();
+    let mut d = was.unwrap();
     d.circuit.update_runs(&*net, |runs| for run in runs {
         run[1].serves = tram_mid;
     });

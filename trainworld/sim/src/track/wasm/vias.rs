@@ -42,7 +42,7 @@ impl TrackApi {
         let Some(key) = net.edge_ok(edge).then(|| net.edge_recs[edge as usize].recs().get(slot as usize).map(|r| r.key)).flatten() else {
             return self.refuse(Issue::NoSuchEdge { edge });
         };
-        if net.edge_barred(edge, net.line_tram(id)) {
+        if net.edge_barred(edge, net.routed_type(&d) == TrainType::Tram) {
             return self.refuse(if net.edge_tram(edge) { Issue::TramTrack { line: id } } else { Issue::LinePath { line: id } });
         }
         let mut prefer = None;
@@ -261,7 +261,7 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
     // left out only after a trip to it, so then it is joined.)
     let joined = !left_out.is_empty() || {
         let stands = net.stop_stations(d);
-        net.joined_any(net.edge_a[spot.piece as usize], &stands, net.stands_tram(&stands, &d.path))
+        net.joined_any(net.edge_a[spot.piece as usize], &stands, net.stands_tram(&stands, d.pick))
     };
     #[cfg(test)]
     if !stopped && !joined && crate::track::net::bound_mode() == crate::track::net::Bound::Check {

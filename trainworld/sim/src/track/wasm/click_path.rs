@@ -79,7 +79,7 @@ impl TrackApi {
             } else {
                 a.in_move_layout(&moves, |net, _| rows_waiting(net, line)).map(|rows| as_waiting(&a.w.net, rows)).unwrap_or_default()
             };
-            (0, taken, unjoined(&a.w.net, line, &ld, adds), rows)
+            (0, taken, unjoined(&a.w.net, &ld, adds), rows)
         });
         let (code, taken, unjoined, rows) = out.value;
         DryClick { code, offer: out.offer, issues: out.issues, taken, unjoined, rows }
@@ -142,8 +142,8 @@ fn pack_path(click: &DryClick) -> Vec<f64> {
     out
 }
 
-/// `DryClick::unjoined` of line `line` as the click left it (`ld`). False with no stop before or after.
-fn unjoined(net: &Network, line: u32, ld: &LineData, adds: Adds) -> bool {
+/// `DryClick::unjoined` of the line as the click left it (`ld`). False with no stop before or after.
+fn unjoined(net: &Network, ld: &LineData, adds: Adds) -> bool {
     if !ld.path.is_empty() {
         return false;
     }
@@ -159,7 +159,7 @@ fn unjoined(net: &Network, line: u32, ld: &LineData, adds: Adds) -> bool {
             .map(|(r, hop, _)| (net.edge_a[piece as usize], [node(r, hop), node(r, hop + 1)])),
     };
     let Some((added, beside)) = place else { return false };
-    let tram = net.line_tram(line);
+    let tram = net.routed_type(ld) == TrainType::Tram;
     beside.iter().any(Option::is_some) && !beside.into_iter().flatten().any(|n| net.joined_by(added, n, tram))
 }
 

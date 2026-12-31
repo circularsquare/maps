@@ -511,7 +511,7 @@ fn t5416_autofill_promotes_end_and_drop_station_dedups() {
         vec![RunStop::auto(a), RunStop::auto(b), RunStop::auto(c)],
         vec![RunStop::auto(c), RunStop::auto(a)],
     ];
-    let next = autofill(&t.w.net, &old, &[a, b], false, PathHint::Search(crate::track::net::View::Planned.into()));
+    let next = autofill(&t.w.net, &old, &[a, b], false, PathHint::Search(crate::track::net::View::Planned.with_pick(crate::track::params::TrainType::Train)));
     assert_eq!(next[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![a, b]);
     assert_eq!(next[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![b, a], "B promoted to run 1 terminus");
 
@@ -1391,7 +1391,7 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         assert!(w2.net.line_runs(l).iter().flatten().any(|rs| rs.node == s && rs.serves == n), "rh={right_hand}: reloaded line stands at S: {:?}", w2.net.line_runs(l));
         let cx = ComplexesOnce::new();
         let bp = w2.net.back_path(l).unwrap_or_default();
-        let stale = resplit(&w2.net, w2.net.line_runs(l), w2.net.line_exact[l as usize], w2.net.line_stops(l), w2.net.line_one_way[l as usize], Some([w2.net.line_path(l), &bp]), crate::track::net::View::Planned, &cx);
+        let stale = resplit(&w2.net, w2.net.line_runs(l), w2.net.line_exact[l as usize], w2.net.line_stops(l), w2.net.line_one_way[l as usize], Some([w2.net.line_path(l), &bp]), crate::track::net::View::Planned.with_pick(crate::track::params::TrainType::Train), &cx);
         assert!(stale.is_none(), "rh={right_hand}: resplit is None after reload: {stale:?}");
 
         // A new save where a run passes a neighbor it never listed still passes it after load.

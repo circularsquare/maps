@@ -41,6 +41,8 @@ enum Edit {
     Construct,
     Lengthen(u16),
     RemoveStation,
+    /// Click the station for line 0.
+    Stop,
     Undo,
 }
 
@@ -209,6 +211,7 @@ impl Edit {
             Construct => api.construct_all(),
             Lengthen(len) => api.set_station_props(*station, *len, "S".into()),
             RemoveStation => api.remove_station(*station),
+            Stop => api.add_stop(0, *station),
             Undo => api.undo(),
         }
     }
@@ -1364,6 +1367,11 @@ fn berlin_steps() {
         }
     }
     rows.push(Row::laid("narrow 4 m island, add left, undo".into(), narrow_island_layout, vec![Add(1), Undo]));
+    rows.push(Row::refused("a train line's stop that only tram track leads to".into(), || {
+        let (mut api, st) = super::tram_tests::tram_between_rail();
+        assert_eq!(api.set_line_with_trains(0, &st[..1], 2, 1, 0, 0, 0, "Train".into()), 0, "{}", api.issues());
+        Layout { piece: 0, station: st[2], stretch: vec![], api }
+    }, Stop, "TramTrack"));
     run_rows("Berlin steps", rows);
 }
 

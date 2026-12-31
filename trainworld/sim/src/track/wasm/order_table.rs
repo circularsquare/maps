@@ -64,7 +64,7 @@ fn heading(net: &Network, p: PathEntry, incoming: bool) -> Option<Heading> {
 impl HopTable {
     #[cfg(test)]
     pub(super) fn prepare<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64) -> &'a mut Self {
-        Self::prepare_with(w, line, stops, limit, w.net.stands_on(line, [stops, &[]]).into(), View::Planned.into())
+        Self::prepare_with(w, line, stops, limit, w.net.stands_on(line, [stops, &[]]).into(), View::Planned.with_pick(TrainType::Train))
     }
 
     fn prepare_with<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64, turns: TurnCosts, view: LineView) -> &'a mut Self {
@@ -536,7 +536,7 @@ pub(super) fn quickest_runs(
         .or_else(|| current_best(net, &mut best, &mut clicked_route).map(|p| p.cost))
         .map(|c| c.search_limit())
     else { return (None, clicked_route); };
-    let turns = net.stands(id, d, stops).into();
+    let turns = net.stands(id, d, [stops, &[]]).into();
     let sees = from.see(net, d);
     HopTable::prepare_with(&mut api.w, id, stops, limit, turns, sees);
     let net = &api.w.net;

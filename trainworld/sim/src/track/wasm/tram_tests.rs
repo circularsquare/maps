@@ -45,7 +45,7 @@ fn station_at(a: &TrackApi, x: f64, y: f64) -> u32 {
 /// T-3889: regular track from 0 to 5 km east with a rail station at 4 km, tram track drawn on from
 /// its west end to -2 km with a tram stop at -1 km, and regular track on again to -4 km with a rail
 /// station at -3 km: (west rail station, tram stop, east rail station).
-fn tram_between_rail() -> (TrackApi, [u32; 3]) {
+pub(super) fn tram_between_rail() -> (TrackApi, [u32; 3]) {
     let mut a = api();
     a.set_cash(1e6);
     assert_eq!(route(&mut a, (0.0, 0.0), (5000.0, 0.0), 2), 0, "{}", a.issues());
@@ -131,10 +131,11 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert_eq!(a.w.net.line_stand_s(train), (DEFAULT_DWELL_S, 120.0));
     assert_eq!(a.add_stop(train, st[2]), 0, "{}", a.issues());
     assert_eq!(a.line_stops(train), st);
-    // T-5416 §2.3: removals always succeed; dropping the tram stop leaves the line not running (trains cannot run on tram track).
+    // without the tram stop it is a tram line still
     assert_eq!(a.take_stop(train, a.w.net.line_stops(train)[1]), 0);
-    assert!(a.w.net.line_path(train).is_empty());
+    assert!(!a.w.net.line_path(train).is_empty() && a.line_tram(train));
     assert_eq!(a.undo(), 0);
+    a_tram_line_emptied_starts_over(&mut a, train, st);
     // a high-speed tram line is refused
     assert_ne!(a.set_line_type(train, TrainType::HighSpeed as u8), 0);
 
@@ -181,10 +182,35 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
 
     let metro = lines[2];
     assert_eq!(a.add_stop(metro, st[1]), 0, "{}", a.issues());
-    assert_eq!((a.w.net.line_pick[metro as usize], a.w.net.line_type(metro)), (TrainType::Train, TrainType::Tram));
+    assert_eq!((a.w.net.line_pick[metro as usize], a.w.net.line_type(metro)), (TrainType::Tram, TrainType::Tram));
 
     t8203_edit_view_keeps_the_pick_before_a_line_has_a_path();
     a_tram_line_from_an_old_save_turns_in_two_minutes();
+}
+
+/// T-8203: tram line `l` emptied is a train line of 5 cars, as a new one, and its next stop decides again. Undo gives the
+/// tram line back.
+fn a_tram_line_emptied_starts_over(a: &mut TrackApi, l: u32, st: [u32; 3]) {
+    assert_eq!(a.set_line_cars(l, 3), 0, "{}", a.issues());
+    let was = a.w.net.line_data(l);
+    for by in 0..3 {
+        let edits = match by {
+            0 => st.iter().map(|&s| assert_eq!(a.take_stop(l, s), 0, "{}", a.issues())).count(),
+            1 => { assert_eq!(a.set_stops(l, &[]), 0, "{}", a.issues()); 1 }
+            _ => st.iter().map(|&s| assert_eq!(a.remove_station(s), 0, "{}", a.issues())).count(),
+        };
+        assert!(a.line_stops(l).is_empty());
+        assert_eq!(mode(a, l), (TrainType::Train, 5, false), "emptied {by}");
+        if by < 2 {
+            for (stop, tram) in [(st[0], false), (st[1], true)] {
+                assert_eq!(a.add_stop(l, stop), 0, "{}", a.issues());
+                assert_eq!(a.line_tram(l), tram);
+                assert_eq!(a.undo(), 0, "{}", a.issues());
+            }
+        }
+        for _ in 0..edits { assert_eq!(a.undo(), 0, "{}", a.issues()); }
+        assert_eq!(a.w.net.line_data(l), was, "undone {by}");
+    }
 }
 
 /// docs/track-and-service.md "Trains and lines" (T-7928): a line stands what its type does, whatever its save stored. A
@@ -252,15 +278,15 @@ fn a_tram_line_from_an_old_save_turns_in_two_minutes() {
     let priced = |d: &LineData| CycleInput::of(net, tram + 1, d, View::Planned).unwrap().runs().turn_s;
     assert_eq!(priced(&d), TurnCosts { terminus_s: 180.0, dwell_s: 30.0 });
 
-    // an exact line's stop on the way back only is not in its list, so it doesn't make the line a tram's
+    // an exact line's stop on the way back only is not in its list, and makes the line a tram's
     let mut exact = d.clone();
     exact.exact = true;
     exact.circuit.update_runs(net, |runs| runs[1].insert(1, crate::track::runs::RunStop::auto(station_at(&b, -1000.0, 0.0))));
     exact.sync_stops(net);
-    assert_eq!((&exact.stops, priced(&exact)), (&d.stops, priced(&d)));
+    assert_eq!((&exact.stops, priced(&exact)), (&d.stops, TurnCosts { terminus_s: 120.0, dwell_s: 30.0 }));
 
     let order = [-1000.0, 1500.0, 4000.0].map(|x| station_at(&b, x, 0.0));
-    d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &order, false, crate::track::runs::PathHint::Search(View::Planned.into())));
+    d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &order, false, crate::track::runs::PathHint::Search(View::Planned.with_pick(TrainType::Train))));
     assert_eq!(priced(&d), TurnCosts { terminus_s: 120.0, dwell_s: 30.0 });
 }
 
@@ -423,6 +449,141 @@ fn t4484_a_tram_gives_way_to_monorail_and_monorail_to_no_one() {
                 && cap.track_edges(net, r).len() == 2
         }));
     }
+}
+
+/// Regular track from 0 to 5 km east with rail stations at 1 and 4 km, and tram track from 5.5 to 8 km on the same line,
+/// with a tram stop at 6.5 km: a running Metro line of 6 cars between the stations, and the stops from west to east.
+fn metro_beside_tram() -> (TrackApi, u32, [u32; 3]) {
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(route(&mut a, (0.0, 0.0), (5000.0, 0.0), 2), 0, "{}", a.issues());
+    a.set_route_kind(TrackKind::Tram as u8);
+    assert_eq!(route(&mut a, (5500.0, 0.0), (8000.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, platform, name) in [(1000.0, 200u16, "West"), (4000.0, 200, "East"), (6500.0, 40, "Stop")] {
+        assert_eq!(a.add_station(2, edge_at(&a, x, 0.0), x, 0.0, platform, name.into()), 0, "{name}: {}", a.issues());
+    }
+    let st = [1000.0, 4000.0, 6500.0].map(|x| station_at(&a, x, 0.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &st[..2], 2, 2, 1, 6, 0, "Metro".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(l, TrainType::Metro as u8), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.line_running(l));
+    (a, l, st)
+}
+
+/// Line `l`'s type, stored cars and whether it has a route.
+fn mode(a: &TrackApi, l: u32) -> (TrainType, u8, bool) {
+    let net = &a.w.net;
+    (net.line_type(l), net.line_cars[l as usize], !net.line_path(l).is_empty())
+}
+
+fn join_the_tram_track(a: &mut TrackApi) {
+    let node = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 1.0).unwrap();
+    let ends = [1.0, node(a, 5000.0) as f64, 5000.0, 0.0, 0.0, 1.0, node(a, 5500.0) as f64, 5500.0, 0.0, 0.0];
+    a.set_route_kind(TrackKind::Tram as u8);
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+}
+
+/// T-8203: a stop on tram track (or monorail track) that a Metro line can't reach leaves it a Metro line without a route, by
+/// hand or on an Exact line, through a save and undo. It becomes a tram line in the edit that joins the track, and undo
+/// gives the Metro line back.
+#[test]
+fn t8203_a_tram_stop_turns_a_line_only_with_a_route() {
+    use TrainType::{Metro, Tram};
+    for exact in [false, true] {
+        let (mut a, l, st) = metro_beside_tram();
+        a.set_route_kind(TrackKind::Monorail as u8);
+        assert_eq!(route(&mut a, (0.0, 2000.0), (3000.0, 2000.0), 2), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, edge_at(&a, 1500.0, 2000.0), 1500.0, 2000.0, 120, "Mono".into()), 0, "{}", a.issues());
+        let mono = station_at(&a, 1500.0, 2000.0);
+        if exact { assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues()); }
+        let was = a.w.net.line_data(l);
+        for stop in [mono, st[2]] {
+            assert_eq!(a.add_stop(l, stop), 0, "{}", a.issues());
+            assert_eq!(mode(&a, l), (Metro, 6, false), "exact {exact}");
+            assert!(!a.line_running(l));
+            let mut b = api();
+            assert!(b.load(&a.save()));
+            assert_eq!((mode(&b, l), b.line_stops(l)), (mode(&a, l), a.line_stops(l)));
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(a.w.net.line_data(l), was, "exact {exact}: undone");
+            assert_eq!(a.add_stop(l, stop), 0, "{}", a.issues());
+            assert_eq!(a.take_stop(l, stop), 0, "{}", a.issues());
+            assert_eq!(mode(&a, l), (Metro, 6, true), "exact {exact}: taken off");
+            assert!(a.line_running(l));
+        }
+        assert_eq!(a.add_stop(l, st[2]), 0, "{}", a.issues());
+        join_the_tram_track(&mut a);
+        assert_eq!(mode(&a, l), (Tram, 2, true), "exact {exact}: joined");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(mode(&a, l), (Metro, 6, false), "exact {exact}: the join undone");
+    }
+
+    // A waypoint on tram track needs a tram stop among the line's stops.
+    let (mut a, l, st) = metro_beside_tram();
+    let e = edge_at(&a, 7500.0, 0.0);
+    assert_ne!(a.add_line_via(l, e, 0, 0.8), 0);
+    assert!(a.issue_kinds().contains("TramTrack"), "{}", a.issue_kinds());
+    assert_eq!(a.add_stop(l, st[2]), 0, "{}", a.issues());
+    assert_eq!(a.add_line_via(l, e, 0, 0.8), 0, "{}", a.issues());
+    assert_eq!(mode(&a, l), (Metro, 6, false));
+
+    // A line without a route keeps its type with a tram stop it could reach.
+    let (mut a, l, st) = metro_beside_tram();
+    a.set_route_kind(TrackKind::Regular as u8);
+    assert_eq!(route(&mut a, (0.0, 2000.0), (3000.0, 2000.0), 2), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, edge_at(&a, 1500.0, 2000.0), 1500.0, 2000.0, 200, "Apart".into()), 0, "{}", a.issues());
+    join_the_tram_track(&mut a);
+    let apart = station_at(&a, 1500.0, 2000.0);
+    assert_eq!(a.add_stop(l, apart), 0, "{}", a.issues());
+    // (the hover knows that tram track leads there, and the gap shown is the one to the station apart)
+    assert_eq!(a.click_path(l, st[2])[2], -1.0, "joined");
+    assert_eq!(a.set_stops(l, &[st[0], st[1], st[2], apart]), 0, "{}", a.issues());
+    assert_eq!(a.route_faults(&[l], &[u32::MAX])[1..4], [1.0, st[2] as f64, apart as f64]);
+    assert_eq!(mode(&a, l), (Metro, 6, false));
+    assert_eq!(a.take_stop(l, apart), 0, "{}", a.issues());
+    assert_eq!(mode(&a, l), (Tram, 2, true));
+}
+
+/// T-8203: a tram line whose last tram stop went still runs over tram track, and takes stops only tram track leads to.
+#[test]
+fn t8203_a_tram_line_without_a_tram_stop_keeps_its_ways() {
+    // a ring, its south side regular track and the rest tram track, run one way round with a middle stop on one track only
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(route(&mut a, (0.0, 0.0), (6000.0, 0.0), 2), 0, "{}", a.issues());
+    let node = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 1.0).unwrap();
+    let round = [7500.0, 0.0, 0.0, 0.0, 7500.0, 3000.0, 0.0, 0.0, -1500.0, 3000.0, 0.0, 0.0, -1500.0, 0.0, 0.0, 0.0];
+    a.set_route_kind(TrackKind::Tram as u8);
+    let ends = [1.0, node(&a, 6000.0) as f64, 6000.0, 0.0, 0.0, 1.0, node(&a, 0.0) as f64, 0.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &round, 2, false), 0, "{}", a.issues());
+    for (x, y, platform, one) in [(1000.0, 0.0, 200u16, 0.0), (2500.0, 0.0, 200, -10.0), (4000.0, 0.0, 200, 0.0), (5200.0, 0.0, 200, 0.0), (3000.0, 3000.0, 40, 0.0)] {
+        a.set_station_one(if one != 0.0 { &[2500.0, -10.0] } else { &[] });
+        assert_eq!(a.add_station(2, edge_at(&a, x, y), x, y, platform, format!("S{x}")), 0, "{}", a.issues());
+    }
+    a.set_station_one(&[]);
+    let [west, one, mid, east] = [1000.0, 2500.0, 4000.0, 5200.0].map(|x| station_at(&a, x, 0.0));
+    let tram = station_at(&a, 3000.0, 3000.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[west, one, mid, tram, west], 2, 2, 1, 2, 0, "Ring".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(l, tram), 0, "{}", a.issues());
+    assert_eq!((mode(&a, l), a.line_stops(l)), ((TrainType::Tram, 2, true), vec![west, one, mid, west]));
+    assert!(a.w.net.path_tram(a.w.net.line_path(l)));
+    assert_eq!(a.remove_station(west), 0, "{}", a.issues());
+    assert_eq!((mode(&a, l), a.line_stops(l)), ((TrainType::Tram, 2, true), vec![one, mid, one]));
+    assert_eq!(a.add_stop(l, east), 0, "{}", a.issues());
+    assert_eq!((mode(&a, l), a.line_stops(l)), ((TrainType::Tram, 2, true), vec![one, mid, east, one]));
+
+    // two rail stations with tram track between them
+    let (mut a, st) = tram_between_rail();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &st[..2], 2, 1, 0, 0, 0, "Tram".into()), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(l, st[1]), 0, "{}", a.issues());
+    assert_eq!((a.line_stops(l), a.line_tram(l)), (vec![st[0]], true));
+    assert_eq!(a.add_stop(l, st[2]), 0, "{}", a.issues());
+    assert_eq!((a.line_stops(l), a.line_tram(l), a.w.net.line_path(l).is_empty()), (vec![st[0], st[2]], true, false));
 }
 
 /// Two train lines over a flat crossing, built (the horizontal line's id, the vertical one's). `vertical` false builds the

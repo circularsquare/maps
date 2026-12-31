@@ -112,9 +112,20 @@ impl View {
     }
 }
 
-impl From<View> for LineView<'_> {
-    fn from(view: View) -> Self {
-        view.with_pick(TrainType::Train)
+/// The track a search of a line sees, for the callees that hold the line's data and so know its type.
+pub trait LineTrack<'v> {
+    fn of_type(self, pick: TrainType) -> LineView<'v>;
+}
+
+impl<'v> LineTrack<'v> for View {
+    fn of_type(self, pick: TrainType) -> LineView<'v> {
+        self.with_pick(pick)
+    }
+}
+
+impl<'v> LineTrack<'v> for LineView<'v> {
+    fn of_type(self, pick: TrainType) -> LineView<'v> {
+        LineView { pick, ..self }
     }
 }
 
@@ -179,8 +190,8 @@ impl CycleInput {
     }
 
     /// Line `id` running `d`: each run's stops as its runs name them. Bus and ferry lines have no cycle.
-    pub fn of<'v>(net: &Network, id: u32, d: &LineData, view: impl Into<LineView<'v>>) -> Option<CycleInput> {
-        let LineView { view, own, .. } = view.into();
+    pub fn of<'v>(net: &Network, id: u32, d: &LineData, view: impl LineTrack<'v>) -> Option<CycleInput> {
+        let LineView { view, own, .. } = view.of_type(d.pick);
         if d.bus.is_some() || d.ferry.is_some() || d.circuit.runs()[0].len() < 2 {
             return None;
         }
@@ -216,12 +227,10 @@ impl CycleInput {
         };
         let runs = [r0, r1];
         let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], &d.circuit, r));
-        let tram = net.run_type([&runs[0], &[]], d.pick) == TrainType::Tram
-            || net.run_type([&runs[1], &[]], d.pick) == TrainType::Tram
-            || net.path_tram(&d.path);
         let exact = [d.circuit.runs()[0].clone(), ex1];
         // (an edit not laid yet can still list in `d.stops` those it had before)
-        let stops = d.stations(&exact);
+        let (stops, nodes) = (d.stations(&exact), runs.concat());
+        let kind = net.run_type([&stops, &nodes], d.pick);
         Some(CycleInput {
             vias,
             exact,
@@ -229,10 +238,10 @@ impl CycleInput {
             lap: mode,
             no_partway,
             is_exact: d.exact,
-            tram,
-            motion: net.run_type([&stops, &[]], d.pick).spec().motion(),
+            tram: kind == TrainType::Tram,
+            motion: kind.spec().motion(),
             line: id,
-            turn_s: net.stands(id, d, &stops).into(),
+            turn_s: net.stands(id, d, [&stops, &nodes]).into(),
             runs,
             view,
             own: own.concat(),
@@ -240,18 +249,18 @@ impl CycleInput {
     }
 
     /// `of`, with runs filled from `d.stops` where `d` names none yet (an edit sent as stops alone).
-    pub fn filled<'v>(net: &Network, id: u32, d: &LineData, view: impl Into<LineView<'v>>) -> Option<CycleInput> {
+    pub fn filled<'v>(net: &Network, id: u32, d: &LineData, view: impl LineTrack<'v>) -> Option<CycleInput> {
         if !d.circuit.runs()[0].is_empty() || d.stops.len() < 2 {
             return Self::of(net, id, d, view);
         }
-        let view = LineView { pick: d.pick, ..view.into() };
+        let view = view.of_type(d.pick);
         let mut d = d.clone();
         d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &d.stops, d.one_way, crate::track::runs::PathHint::Search(view)));
         Self::of(net, id, &d, view)
     }
 
     /// Live line `l` as it stands.
-    pub fn line<'v>(net: &Network, l: u32, view: impl Into<LineView<'v>>) -> Option<CycleInput> {
+    pub fn line<'v>(net: &Network, l: u32, view: impl LineTrack<'v>) -> Option<CycleInput> {
         Self::of(net, l, &net.line_data(l)?, view)
     }
 
@@ -319,13 +328,13 @@ impl CycleInput {
 
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
     /// For an exact loop with a no-partway handed lap (E10), searches bounded first and falls back to the kind alone.
-    pub fn route<'v>(net: &Network, l: u32, d: &LineData, view: impl Into<LineView<'v>>) -> Option<[Vec<PathEntry>; 2]> {
+    pub fn route<'v>(net: &Network, l: u32, d: &LineData, view: impl LineTrack<'v>) -> Option<[Vec<PathEntry>; 2]> {
         Self::route_under(net, l, d, view, f64::INFINITY).0.map(|cy| cy.runs)
     }
 
-    pub(crate) fn route_under<'v>(net: &Network, l: u32, d: &LineData, view: impl Into<LineView<'v>>, limit: f64) -> (Option<Cycle>, bool, Option<(CycleInput, Option<Cycle>)>) {
+    pub(crate) fn route_under<'v>(net: &Network, l: u32, d: &LineData, view: impl LineTrack<'v>, limit: f64) -> (Option<Cycle>, bool, Option<(CycleInput, Option<Cycle>)>) {
         let mut cut = false;
-        let (cycle, searched) = Self::route_with(net, l, d, view.into(), None, limit, &mut cut);
+        let (cycle, searched) = Self::route_with(net, l, d, view.of_type(d.pick), None, limit, &mut cut);
         (cycle, cut, searched)
     }
 
@@ -366,8 +375,8 @@ impl CycleInput {
 
     /// Line `l` running `d` as its cheapest cycle on existing track: `d` written by `apply_runs` (with `d.back` set;
     /// empty lap 1 is stored as None for a loop, L7). Returns false (leaving `d` as it was) where no such cycle closes.
-    pub fn on_track<'v>(net: &Network, l: u32, d: &mut LineData, view: impl Into<LineView<'v>>) -> bool {
-        Self::on_track_with(net, l, d, view.into(), None)
+    pub fn on_track<'v>(net: &Network, l: u32, d: &mut LineData, view: impl LineTrack<'v>) -> bool {
+        Self::on_track_with(net, l, d, view.of_type(d.pick), None)
     }
 
     pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, view: LineView, first: Option<Option<Cycle>>) -> bool {
@@ -1515,20 +1524,17 @@ impl Network {
     /// over bare stop lists `runs` (no platform preferences; passes `vias`, already settled for `runs`): open orders
     /// pass `[r0, r1]`, closed orders pass `[stops, &[]]` (`LapMode::Circle` first when closing/keeping a circle, else
     /// `Either`).
-    pub fn plain_cycle<'v>(&self, runs: [&[u32]; 2], line: Option<u32>, vias: Option<&Circuit>, view: impl Into<LineView<'v>>) -> Option<Cycle> {
-        let LineView { view, own, pick } = view.into();
+    pub fn plain_cycle(&self, runs: [&[u32]; 2], line: Option<u32>, vias: Option<&Circuit>, view: LineView) -> Option<Cycle> {
+        let LineView { view, own, pick } = view;
         if runs[0].len() < 2 { return None; }
         let closed = stops_closed(runs[0]);
         let one_way = closed && runs[1].is_empty();
         if !one_way && runs[1].len() < 2 { return None; }
         let line = line.filter(|&l| self.line_ok(l));
         let (v0, v1) = (self.cycle_vias(runs[0], vias, 0), if one_way { vec![] } else { self.cycle_vias(runs[1], vias, 1) });
-        let live_pick = line.map(|l| self.line_pick[l as usize]);
-        let pick = live_pick.unwrap_or(pick);
-        let tram = self.run_type([runs[0], &[]], pick) == TrainType::Tram
-            || self.run_type([runs[1], &[]], pick) == TrainType::Tram;
-        let turn_s = line.map_or_else(|| self.train_stands(runs, TrainType::Train), |l| self.stands_on(l, runs)).into();
-        let motion = self.run_type(runs, live_pick.unwrap_or(TrainType::Train)).spec().motion();
+        let kind = self.run_type(runs, line.map_or(pick, |l| self.line_pick[l as usize]));
+        let (tram, motion) = (kind == TrainType::Tram, kind.spec().motion());
+        let turn_s = line.map_or_else(|| kind.stands(), |l| self.stands_on(l, runs)).into();
         let prefer_circle = closed && line.is_some_and(|l| !stops_closed(self.line_stops(l)) || self.line_kind[l as usize] == LoopKind::Circle);
         let try_lap = |lap: LapMode| {
             let cr = CycleRuns {
@@ -1553,9 +1559,8 @@ impl Network {
         let rev: Vec<u32> = if one_way { vec![] } else { stops.iter().rev().copied().collect() };
         let runs = if one_way { [stops, &[][..]] } else { [stops, &rev[..]] };
         let kind = self.run_type([stops, &[]], TrainType::Train);
-        let turn_s = self.train_stands(runs, TrainType::Train).into();
         let cr = CycleRuns {
-            runs, vias: [&[], &[]], one_way, tram: kind == TrainType::Tram, motion: kind.spec().motion(), line: None, turn_s,
+            runs, vias: [&[], &[]], one_way, tram: kind == TrainType::Tram, motion: kind.spec().motion(), line: None, turn_s: kind.stands().into(),
             exact: [&[], &[]], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
         };
         self.route_cycle(&cr).map(|cy| { let [p, _] = cy.runs; p }).filter(|p| !p.is_empty())

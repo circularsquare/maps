@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::three_row_line;
+use crate::track::wasm::test_util::{live, three_row_line};
 
 #[test]
 fn copy_defaults_are_one_answered_edit() {
@@ -81,6 +81,21 @@ fn copy_defaults_are_one_answered_edit() {
     assert_eq!(a.line_group(source), g);
     assert_eq!(a.line_group(copy), sub);
     assert_eq!(a.line_group_outer(copy), [g]);
+
+    // T-8203: a tram line without a tram stop, copied and pasted, is one still
+    let (mut a, st) = super::tram_tests::tram_between_rail();
+    let source = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(source, &st, 2, 1, 0, 0, 0, "Tram".into()), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(source, st[1]), 0, "{}", a.issues());
+    let copy = a.new_line_id();
+    assert_eq!(a.copy_line(source, copy, "Copy".into(), None, None, None), 0, "{}", a.issues());
+    let clip = a.clip(&live(&a), &st);
+    let mut b = api();
+    b.set_cash(1e6);
+    assert_eq!(b.paste(&clip, crate::track::save::LEVEL), 0, "{}", b.issues());
+    for (x, l) in [(&a, source), (&a, copy), (&b, 0), (&b, 1)] {
+        assert!(x.line_tram(l) && x.line_stops(l).len() == 2 && !x.w.net.line_path(l).is_empty(), "{}", x.w.net.line_name[l as usize]);
+    }
 }
 
 #[test]

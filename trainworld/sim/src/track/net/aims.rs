@@ -451,8 +451,7 @@ impl Network {
         let at_end = [[Some(RunStop::auto(new.station)); 2]];
         let ways = if [order[0], order[last]].contains(&new.station) { &at_end[..] } else { &new.ways };
         let pick = self.line_pick[line as usize];
-        let motion = self.run_type([order, &[]], pick).spec().motion();
-        let turn_s = self.stands_on(line, [order, &[]]).into();
+        let had = crate::track::runs::all_nodes(self.line_runs(line));
         ways.iter().filter_map(|way| {
             let run = |r: usize| -> Vec<RunStop> {
                 order.iter().enumerate().filter_map(|(i, &s)| {
@@ -466,8 +465,11 @@ impl Network {
             let (out, mut back) = (run(0), run(1));
             back.reverse();
             let [out_at, back_at] = [&out, &back].map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
+            let stops = [order, &[&had[..], &out_at, &back_at].concat()];
+            let kind = self.run_type(stops, pick);
             self.cycle_floor(&CycleRuns {
-                runs: [&out_at, &back_at], motion, vias: [&[], &[]], one_way: false, tram: self.run_type([&out_at, &[]], pick) == TrainType::Tram, line: Some(line), turn_s,
+                runs: [&out_at, &back_at], motion: kind.spec().motion(), vias: [&[], &[]], one_way: false, tram: kind == TrainType::Tram,
+                line: Some(line), turn_s: self.stands_on(line, stops).into(),
                 exact: [&out, &back], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
             })
         }).min_by(f64::total_cmp)

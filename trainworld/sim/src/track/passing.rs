@@ -94,9 +94,9 @@ type Picks = BTreeMap<u32, Vec<(u32, u8, u8)>>;
 /// How often a line stops, per km of its way out, and whether it isn't of the High speed type.
 type Pace = (f64, bool);
 
-/// Line `l`'s pace on `path` with these stops and this pick, its pieces as long as in `lens`.
-fn pace(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], pick: TrainType, lens: &[f64]) -> Pace {
-    (stops.len() as f64 * 1000.0 / net.line_run_over(l, 0, path, lens), net.run_type([stops, &[]], pick) != TrainType::HighSpeed)
+/// Line `l`'s pace on `path` with these stops and this type, its pieces as long as in `lens`.
+fn pace(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], train: TrainType, lens: &[f64]) -> Pace {
+    (stops.len() as f64 * 1000.0 / net.line_run_over(l, 0, path, lens), train != TrainType::HighSpeed)
 }
 
 /// How a line uses a station: the side it comes in by, its platform, whether it ends there, and for a call its platform
@@ -207,7 +207,7 @@ impl TrackWorld {
     fn pace(&self, l: u32) -> Option<Pace> {
         let net = &self.net;
         let runs = net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) && !net.line_broken.get(l as usize).copied().unwrap_or(false) && self.was_built(l);
-        runs.then(|| pace(net, l, net.line_stops(l), net.line_path(l), net.line_pick[l as usize], &net.edge_len))
+        runs.then(|| pace(net, l, net.line_stops(l), net.line_path(l), net.line_type(l), &net.edge_len))
     }
 
     /// The stations with passing tracks that an edit unsorted: those it changed and those a line now uses in another way.

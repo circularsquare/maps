@@ -22,7 +22,7 @@ Track has a cap of its own: 160 km/h on train track, 320 on high-speed track, 75
 
 Monorail, rubber-tired metro, maglev and cable cars run on their own track. To build them, tick their boxes in the Modes window, which opens from the gray plus in the track bar.
 
-**Trams.** A line that stops at a tram stop runs trams. Trams run on tram track and on regular and high-speed track too, never faster than their own top speed. They brake at 0.9 m/s² and wait at a stop as long as the Train type does, so a tram loses as much time at each stop as a Train going as fast. Trains can't run on tram track.
+**Trams.** A train line becomes a tram line once it has a route with a tram stop on it, and stays one if you take the tram stops off. Trams run on tram track and on regular and high-speed track too, never faster than their own top speed. They brake at 0.9 m/s² and wait at a stop as long as the Train type does, so a tram loses as much time at each stop as a Train going as fast. Trains can't run on tram track.
 
 **Speeding up and stopping.** Trains speed up in three bands. They pull hardest at low speed and ease off as they go faster, like a real electric train. Rubber-tired metro and maglev pull away quickest, then Metro, and Intercity and High speed are the slowest off the mark. Only high-speed and maglev trains reach the last band. Every train brakes at 0.9 m/s².
 

@@ -6,7 +6,7 @@ use super::slot_price::{choose_runs, choose_slots, Choice, Slots};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::detour::HOP_EXTRA_M;
-use crate::track::net::{Circuit, HopBounds, NewStop, View};
+use crate::track::net::{Circuit, HopBounds, LineView, NewStop, View};
 use crate::track::ring::RingEdit;
 use crate::track::runs::{exact_closed, stops_closed, PathHint, RunStop, Runs};
 
@@ -521,6 +521,7 @@ pub(super) struct HopWalks<'a> {
     net: &'a Network,
     stands: Vec<u32>,
     tram: bool,
+    view: LineView<'static>,
     walked: std::collections::HashMap<(u32, u32), Option<HopWalk>>,
 }
 
@@ -528,15 +529,16 @@ impl<'a> HopWalks<'a> {
     /// For line `id` with the stop `new`.
     pub(super) fn new(net: &'a Network, id: u32, new: &RunStop) -> Self {
         let stands = net.line_data(id).map_or(vec![], |d| net.stop_stations(&d));
-        let tram = net.stands_tram(&[stands.as_slice(), &[new.node]].concat(), net.line_path(id));
-        HopWalks { net, stands, tram, walked: Default::default() }
+        let pick = net.line_pick[id as usize];
+        let tram = net.stands_tram(&[stands.as_slice(), &[new.node]].concat(), pick);
+        HopWalks { net, stands, tram, view: View::Planned.with_pick(pick), walked: Default::default() }
     }
 
     /// The shortest track from `from` to `to`. None where none is near their straight line, so no walk goes far over the network.
     fn walk(&mut self, from: u32, to: u32) -> Option<HopWalk> {
         let net = self.net;
         *self.walked.entry((from, to)).or_insert_with(|| {
-            let (metres, way) = net.least_hop_m(from, to, self.tram, View::Planned.into(), 2.0 * net.passage_m(from, to) + HOP_EXTRA_M)?;
+            let (metres, way) = net.least_hop_m(from, to, self.tram, self.view, 2.0 * net.passage_m(from, to) + HOP_EXTRA_M)?;
             Some((metres, [net.leave_side(*way.first()?), net.arrive_side(*way.last()?)]))
         })
     }
@@ -648,7 +650,7 @@ impl TrackApi {
         if let Some(next) = fallback {
             return self.finish_line_edit(id, next, false, false, crossovers::EditKind::Add, Err(PlatReach::NoRoute));
         }
-        if let Some(&anchor) = d.stops.iter().find(|&&s| self.w.net.tram_stop(s)).or_else(|| d.stops.first()) {
+        if let Some(&anchor) = d.stops.first() {
             return self.no_route(id, anchor, station, d.pick);
         }
         self.refuse(Issue::LinePath { line: id })

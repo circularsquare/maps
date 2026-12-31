@@ -875,7 +875,7 @@ pub(super) fn blamed_pieces(net: &Network, cand: &[u32], issues: &[Issue]) -> Ve
     culprits(net, &sorted, issues, &Beyond::default()).into_iter().map(|r| r.edge).collect()
 }
 
-/// Include every affected line in validation, even when its train choice stays the same.
+/// Every affected line is in the ops, also one whose type stays: storing it settles its type and the edit checks it.
 fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
     let Some(to) = w.kind else { return vec![] };
     let moved: Vec<_> = cand.iter().copied().filter(|&e| net.edge_kind[e as usize].spec().family != to.spec().family).collect();
@@ -898,19 +898,25 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
             }
         }
     }
-    let stop_after = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && !net.trackless(n) && kind_after(n).spec().family != 0;
+    let tram_after = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && !net.trackless(n) && kind_after(n).is_tram();
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
             continue;
         }
-        // a line with no route has stops there alone
+        // a line with no route has stops or platforms there alone
         if !net.line_path(l).iter().any(|&p| moved.binary_search(&crate::track::net::path_edge(p)).is_ok())
-            && !net.keeps_back_over(l, &moved) && !net.line_stops(l).iter().any(|n| seen.contains(n)) {
+            && !net.keeps_back_over(l, &moved)
+            && !net.line_stops(l).iter().chain(net.line_runs(l).iter().flatten().map(|s| &s.node)).any(|n| seen.contains(n)) {
             continue;
         }
         let Some(mut d) = net.line_data(l) else { continue };
-        if d.stops.iter().any(|&n| stop_after(n)) {
-            d.pick = TrainType::Train;
+        // (a line that loses its tram stops any other way stays a tram line)
+        if d.pick == TrainType::Tram {
+            // (the platforms of both ways beside the listed stops, as `Network::routed_type`)
+            let at = [&d.stops[..], &crate::track::runs::all_nodes(d.circuit.runs())].concat();
+            if at.iter().any(|&n| net.tram_stop(n)) && !at.iter().any(|&n| tram_after(n)) {
+                d.pick = TrainType::Train;
+            }
         }
         ops.push(Op::Line { id: l, data: Some(d) });
     }

@@ -161,10 +161,9 @@ impl Network {
     pub fn node_margin_s(&self, n: u32) -> f64 {
         self.node_kind(n).spec().platform_margin_s
     }
-    /// Whether a line runs trams: any of its stops is a tram stop (T-3889; a line without one runs
-    /// on rail track only, so its route never uses tram track).
+    /// Whether a line runs trams, which run on tram track and rail track.
     pub fn line_tram(&self, l: u32) -> bool {
-        self.run_type([self.line_stops(l), &[]], self.line_pick[l as usize]) == TrainType::Tram
+        self.line_pick[l as usize] == TrainType::Tram
     }
     pub(crate) fn stop_times_allowed(&self, l: u32) -> bool {
         self.daily_of(l as usize).is_some() && self.line_holds_track(l)
@@ -178,34 +177,79 @@ impl Network {
     pub fn line_type(&self, l: u32) -> TrainType {
         match &self.line_ferry[l as usize] {
             Some(r) => r.boat.kind(),
-            None => self.run_type([self.line_stops(l), &[]], self.line_pick[l as usize]),
+            None => self.line_pick[l as usize],
         }
     }
 
-    /// Use the listed stops where available. A platform serving one can be on a different kind of track.
+    /// The type a line of type `pick` would run with the stops `runs`, once it has a route: a tram stop makes a train line
+    /// a tram line. Whatever tries stops a line doesn't have yet asks this; a stored line's is `line_type`.
     pub(in crate::track) fn run_type(&self, runs: [&[u32]; 2], pick: TrainType) -> TrainType {
-        TrainType::of_line(self.stops_family(runs[0]).max(self.stops_family(runs[1])), pick)
+        if pick.is_picked() && runs.iter().any(|stops| stops.iter().any(|&n| self.tram_stop(n))) {
+            return TrainType::Tram;
+        }
+        self.mode_unrouted(runs, pick)
+    }
+
+    /// `run_type` without a route: a type any stop can take stays, so a tram stop out of reach changes nothing.
+    fn mode_unrouted(&self, runs: [&[u32]; 2], pick: TrainType) -> TrainType {
+        let picked = if pick.is_picked() { pick } else { TrainType::Train };
+        let mut stops = runs.into_iter().flatten().peekable();
+        if stops.peek().is_none() {
+            return picked;
+        }
+        // (a stop's track can be gone, or not laid yet in the same edit)
+        if stops.any(|&n| self.no_track(n) || pick.stops_on(self.stop_family(n))) {
+            return pick;
+        }
+        TrainType::of_line(self.stops_family(runs[0]).max(self.stops_family(runs[1])), picked)
+    }
+
+    fn no_track(&self, n: u32) -> bool {
+        !self.node_ok(n) || self.platform_len(n) == 0 || self.trackless(n) || self.anchor_of(n).is_none() && self.ports_at(n).ends().is_empty()
+    }
+
+    /// The type rail line `d` would run with a route. The platforms of both ways count beside the listed stops: one of a
+    /// joined station's can be on another kind of track.
+    pub(in crate::track) fn routed_type(&self, d: &LineData) -> TrainType {
+        self.run_type([&d.stops, &crate::track::runs::all_nodes(d.circuit.runs())], d.pick)
+    }
+
+    /// Gives rail line `d` its type, and other cars where that type is new to the line stored as `old`: more than it runs
+    /// become what a new line of it starts with. A line that loses its type with its last stop is as a new one.
+    fn store_type(&self, d: &mut LineData, old: Option<&LineData>) {
+        d.pick = if d.path.is_empty() {
+            self.mode_unrouted([&d.stops, &crate::track::runs::all_nodes(d.circuit.runs())], d.pick)
+        } else {
+            self.routed_type(d)
+        };
+        let Some(o) = old.filter(|o| o.bus.is_none() && o.ferry.is_none() && o.pick != d.pick) else { return };
+        let spec = d.pick.spec();
+        if d.stops.is_empty() && !o.stops.is_empty() {
+            d.cars = spec.new_cars.unwrap_or(NEW_LINE_CARS);
+        } else if let Some(cars) = spec.new_cars.filter(|_| d.cars > spec.max_cars) {
+            d.cars = cars;
+        }
     }
 
     /// The seconds line `id`, running `d`, stands at a stop and where it turns back: its bus's, boat's or train type's. A
     /// worked-out service keeps them as built (`LineSvc::stand`). `stops`: those the answer is for, as `d.stops` can still
     /// be the ones before the edit.
-    pub fn stands(&self, id: u32, d: &LineData, stops: &[u32]) -> (f32, f32) {
-        self.stands_of(id, d.bus.is_some(), d.ferry.as_ref().map(|r| r.boat), [stops, &[]], d.pick)
+    pub fn stands(&self, id: u32, d: &LineData, stops: [&[u32]; 2]) -> (f32, f32) {
+        self.stands_of(id, d.bus.is_some(), d.ferry.as_ref().map(|r| r.boat), || self.run_type(stops, d.pick))
     }
 
     /// `stands` of line `l` as it is stored.
     pub fn line_stand_s(&self, l: u32) -> (f32, f32) {
         let i = l as usize;
-        self.stands_of(l, self.line_bus[i].is_some(), self.line_ferry[i].as_ref().map(|r| r.boat), [self.line_stops(l), &[]], self.line_pick[i])
+        self.stands_of(l, self.line_bus[i].is_some(), self.line_ferry[i].as_ref().map(|r| r.boat), || self.line_pick[i])
     }
 
     /// `stands` of train or tram line `l` were it to run stops `runs`, which may change its type.
     pub fn stands_on(&self, l: u32, runs: [&[u32]; 2]) -> (f32, f32) {
-        self.stands_of(l, false, None, runs, self.line_pick[l as usize])
+        self.stands_of(l, false, None, || self.run_type(runs, self.line_pick[l as usize]))
     }
 
-    fn stands_of(&self, id: u32, bus: bool, boat: Option<crate::track::ferry::Boat>, runs: [&[u32]; 2], pick: TrainType) -> (f32, f32) {
+    fn stands_of(&self, id: u32, bus: bool, boat: Option<crate::track::ferry::Boat>, train: impl FnOnce() -> TrainType) -> (f32, f32) {
         #[cfg(test)]
         if let Some(&s) = self.odd_stands.get(&id) {
             return s;
@@ -215,7 +259,7 @@ impl Network {
         if bus {
             return (BUS_DWELL_S, BUS_TURN_S);
         }
-        boat.map_or_else(|| self.run_type(runs, pick), |b| b.kind()).stands()
+        boat.map_or_else(train, |b| b.kind()).stands()
     }
 
     /// Line `id` stands `s` seconds at a stop and where it turns back from now on, whatever its type, also where it is still
@@ -237,15 +281,6 @@ impl Network {
         d
     }
 
-    /// `stands` of a train on stops `runs`, for no line yet.
-    pub(super) fn train_stands(&self, runs: [&[u32]; 2], pick: TrainType) -> (f32, f32) {
-        self.run_type(runs, pick).stands()
-    }
-
-    /// Whether line `id` runs the same service with `a` as with `b`: also in the time its type takes, which its stops decide.
-    pub fn same_service(&self, id: u32, a: &LineData, b: &LineData) -> bool {
-        a.same_service(b) && self.stands(id, a, &a.stops) == self.stands(id, b, &b.stops)
-    }
     /// The edge is high-speed track.
     pub fn edge_hsr(&self, e: u32) -> bool {
         self.edge_kind[e as usize].is_hsr()
@@ -540,28 +575,6 @@ impl Network {
         Some((s, p))
     }
 
-    /// `d`, the new data of line `id`, made fit its kind: a circle's trains turn back nowhere, so its stops have no list
-    /// of platforms. T-3889: where a stop edit adds the line's first
-    /// tram stop or takes its last (a tram line or a train line now): the pick goes back to Train, and more cars than
-    /// the new type runs become what a new line of it starts with. Not on undo, which puts the old data back as it was.
-    pub fn fit_kind(&self, id: u32, d: &mut LineData) {
-        if d.loop_kind == LoopKind::Circle {
-            d.circuit.each_stop(|s| s.lit = 0);
-        }
-        let Some(o) = self.line_data(id).filter(|o| o.bus.is_none() && o.ferry.is_none() && d.bus.is_none() && d.ferry.is_none()) else { return };
-        let (was, now) = (self.stops_family(&o.stops), self.stops_family(&d.stops));
-        if now != 0 {
-            d.pick = TrainType::Train;
-        }
-        if was == now {
-            return;
-        }
-        let to = TrainType::of_line(now, TrainType::Train).spec();
-        if let Some(cars) = to.new_cars.filter(|_| d.cars > to.max_cars) {
-            d.cars = cars;
-        }
-    }
-
     pub fn set_line(&mut self, id: u32, data: Option<LineData>) -> Result<Option<LineData>, Issue> {
         self.set_line_with_service(id, data, false)
     }
@@ -586,6 +599,7 @@ impl Network {
                     }
                 }
                 d.sync_stops(self);
+                self.store_type(d, old.as_ref());
                 if d.exact {
                     crate::track::runs::fill_exact_blanks(self, &mut d.circuit);
                 }
@@ -622,7 +636,7 @@ impl Network {
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
                     return Err(Issue::LineSchedule { line: id });
                 }
-                let keeps_rates = old.as_ref().is_some_and(|o| self.same_service(id, o, &d));
+                let keeps_rates = old.as_ref().is_some_and(|o| o.same_service(&d));
                 self.claim_line(id);
                 let i = id as usize;
                 let old_back = old.as_ref().and_then(|o| o.back.clone());

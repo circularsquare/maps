@@ -23,4 +23,4 @@ Once a line has a stop, you can only add stops its trains can run to. For a tram
 **Turning a mode on.** Some modes start switched off. Press the gray plus after the last icon to open the Modes window, then tick the ones you want.
 
 Exact rule: `docs/track-and-service.md` "Trains and lines".
-In the code: **main** `app/src/game/modes.ts` `MODE_BY_ID`, also `sim/src/track/params.rs` `join_group`, `TrainType` `sim/src/track/net/edit.rs` `fit_kind`
+In the code: **main** `app/src/game/modes.ts` `MODE_BY_ID`, also `sim/src/track/params.rs` `join_group`, `TrainType` `sim/src/track/net/edit.rs` `store_type`

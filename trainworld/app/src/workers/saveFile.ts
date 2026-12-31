@@ -17,6 +17,7 @@
 
 import { HEADWAY_KEYS, type HeadwayKind } from "../game/trainTypes";
 import { MERC_FRAME_KIND } from "../game/frame";
+import { NEW_LINE_CARS } from "../game/trackSpecs";
 import { bestGoals } from "../game/goalRules";
 import { registry } from "../game/registryData";
 import successors from "../game/zone-successors.json";
@@ -41,9 +42,8 @@ export const SAVE_LEVEL = __TW_SAVE_LEVEL__;
 export const START_CLOCK = 86400 + 7 * 3600;
 /** SPEC 6.4: US$10B to start (T-2271), in US$M; a sandbox's money since the start is the cash minus this (T-728). */
 export const START_CASH = 10000;
-/** T-2271: a new game's lines start at 5 cars a train (Anita: players raise it where crowded); a save
- * keeps its own `newCars`. */
-export const NEW_LINE_CARS = 5;
+/** What a new game's lines start at; a save keeps its own `newCars`. */
+export { NEW_LINE_CARS };
 
 /** One game day's money, US$M (T-028). */
 export interface DayLedger {

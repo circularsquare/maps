@@ -566,13 +566,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   also cross flat (T-3032 below).
   A stop is a station with a 20 to 80 m platform (default 40, remembered apart from rail's), at US$4M
   at ground and 20% of a train station's price at every other level (US$18M at +1, US$25M at -1; `TrackSpec::station_price`) and
-  US$20 a day upkeep ("Station upkeep by riders"), and takes only the Waiting room and Passage upgrades. A line with a tram stop
-  among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
+  US$20 a day upkeep ("Station upkeep by riders"), and takes only the Waiting room and Passage upgrades. A train line
+  that has a route with a tram stop among its stops is a tram line (`line_tram`, T-3889; "Trains and lines"); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
-  and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
-  track only (a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a bus station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "Trains and trams can't stop at bus stations."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 keeps its marker hidden). A stop
-  edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
-  the pick goes back to Train and over 4 cars become 2. The stop tool hides tram stops once a line has only
+  and shares that track's capacity as a train does. A train line is routed over rail
+  track only, but with a tram stop among its stops (`Network::run_type`), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a bus station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "Trains and trams can't stop at bus stations."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 keeps its marker hidden). A tram
+  line that loses its last tram stop stays one. The stop tool hides tram stops once a line has only
   train stations, so a mixed tram line starts with a tram stop. A tram line (its figures are the `TRAM` row of `TRAIN_TYPES`)
   has a train's 30 s dwell (T-3921), 120 s turnaround and, when new, 2 cars of 20 m (1 to 4), brakes at 0.9 m/s²
   like a train (`TRAM.brake`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
@@ -1872,9 +1871,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   dwell, turnaround, riders a car, longest train, running cost, which fleet) is its row of `TRAIN_TYPES` in params.rs:
   these two, tram, monorail, rubber-tired metro, maglev, metro, intercity, the cabins of a cable and the three boats (`Network::line_type` gives a line's; the app reads a rail line's as `LineStats.type`, and a ferry line has its boat); a kind of track's row says only what the track
   does. A line stores no dwell or turnaround: they are its type's row or a bus's (`BUS_DWELL_S`, `BUS_TURN_S`)
-  (`Network::stands`), and a save's old ones are read past (T-7928). A line stores the player's pick (`LineData::pick`: Train, Metro, Intercity or HighSpeed, old saves Train), which
-  needs stops that are all train stations (`TrackApi.set_line_type`) and goes back to Train when they stop being
-  (`Network::fit_kind`); at tram stops and at monorail, rubber-tired metro, maglev and cable stations the stops alone give the type. The line panel's choices are `picksFor` in app/src/game/trainPicks.ts.
+  (`Network::stands`), and a save's old ones are read past (T-7928). A line stores its type (`LineData::pick`). Each edit that stores the line settles it
+  (`Network::store_type`), by its listed stops and the platforms of both ways; undo puts the old one back. Without stops, a type the player picks
+  (`TrainType::PICKS`: Train, Metro, Intercity or HighSpeed) stays and any other becomes Train. A picked type becomes Tram where the line has
+  a route with a tram stop. Else the type stays while any stop can take it, so a tram stop or a monorail station
+  out of the line's reach changes nothing, and a tram line keeps to rail stations; where none can, the stops decide as for a new line
+  (`TrainType::of_line`). A search or price for stops a line doesn't have yet takes the type it would run with them (`Network::run_type`). A line
+  that changes type with more cars than the new one runs gets that type's `new_cars` (only a tram has them: over 4 become
+  2), and one that loses it with its last stop gets a new line's. The player picks (`TrackApi.set_line_type`) only on a line that runs one of the picked types. A save below
+  `LINE_MODES_LEVEL` gets its lines' types by their stops on load (`give_types`). The line panel's choices are `picksFor` in app/src/game/trainPicks.ts.
   Maglev trains reach 600 km/h, accelerate at 1.4 m/s² and stand for 90 s at stops. Up to 16 cars carry 100 riders
   each at rated load and 150 full. Maglev track joins only its own kind (R109). Its minimum radius is 100 m,
   with about 25.3 km needed for 600 km/h. Full speed needs 750 m of ramp per level.
@@ -2934,8 +2939,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   stations and lines; a piece refused (a curve too tight for trains, track under a train line, which would then run
   on tram track) stays and the rest is tried again, never one group or piece alone. Stations on track that changes
   family get a platform their new kind allows (a tram stop's 20 to 80 m, a rail station's 60 m and up; a piece that
-  would leave a station where the two meet is refused), and lines take their type from their stops,
-  losing their train choice outside the train family and taking the new type's dwell and turnaround. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
+  would leave a station where the two meet is refused), and lines on it take the type their stops then give (`Network::store_type`), with its
+  dwell and turnaround, and 2 cars on a tram line that had more than 4. It is one final edit (undo is cleared) that pays the full price of the changed edges, of the
   stations whose level at the platform middle or track type changed and of every station whose track changed family, of the track beyond
   the pick as far as it changes (its track and road crossings over that stretch), and of each pair of built pieces whose flat-crossing cost changed, as if built new at the new
   settings, with nothing back for the old (`TrackWorld::commit_edit`, `EditMode`), plus the trains the lines

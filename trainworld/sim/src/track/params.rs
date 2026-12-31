@@ -1106,6 +1106,10 @@ const MAGLEV: TrainSpec = TrainSpec {
     fleet: 11,
 };
 
+/// Cars on each train of a new line, where its type has no `new_cars` and the player hasn't picked another number. T-2271:
+/// few, as Anita has players add cars where trains are crowded.
+pub const NEW_LINE_CARS: u8 = 5;
+
 pub static TRAIN_TYPES: [TrainSpec; 12] = [TRAIN, HIGH_SPEED, TRAM, MONORAIL, METRO, INTERCITY, SMALL_BOAT, MEDIUM_BOAT, LARGE_BOAT, RUBBER_TYRED, CABIN, MAGLEV];
 impl TrainType {
     pub const ALL: [TrainType; 12] = [
@@ -1115,7 +1119,7 @@ impl TrainType {
     /// The types a player may pick for a line of train stations (`LineData::pick`).
     pub const PICKS: [TrainType; 4] = [TrainType::Train, TrainType::Metro, TrainType::Intercity, TrainType::HighSpeed];
 
-    /// The type a rail line runs, from its stops' family (`TrackSpec::family`): the player's pick counts at train stations alone.
+    /// The type a new rail line of `pick` runs, from its stops' family (`TrackSpec::family`): the player's pick counts at train stations alone.
     /// No train line stops on a busway (family 2).
     pub fn of_line(family: u8, pick: TrainType) -> TrainType {
         match family {
@@ -1126,6 +1130,17 @@ impl TrainType {
             6 => TrainType::Maglev,
             _ => pick,
         }
+    }
+
+    /// Whether the player picks it for a line; the others come from the line's stops.
+    pub fn is_picked(self) -> bool {
+        Self::PICKS.contains(&self)
+    }
+
+    /// Whether it stops on track of `family`: trams also stop at train stations.
+    pub fn stops_on(self, family: u8) -> bool {
+        let own = if self.is_picked() { TrainType::Train } else { self };
+        Self::of_line(family, TrainType::Train) == own || self == TrainType::Tram && family == 0
     }
 
     pub fn spec(self) -> &'static TrainSpec {

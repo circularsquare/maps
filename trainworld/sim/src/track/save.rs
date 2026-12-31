@@ -544,6 +544,10 @@ const _: () = assert!(LEVEL >= LIT_LEVEL);
 /// line whose stored way breaks it takes another once on load (`route_broken_lines`).
 pub const ONE_CROSSOVER_LEVEL: u32 = 133;
 const _: () = assert!(LEVEL >= ONE_CROSSOVER_LEVEL);
+/// First level whose `LTY1` names every type of train a line runs; saves below it name the types a player picks, and the
+/// others are found on load (`give_types`).
+pub const LINE_MODES_LEVEL: u32 = 138;
+const _: () = assert!(LEVEL >= LINE_MODES_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

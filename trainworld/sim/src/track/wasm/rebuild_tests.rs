@@ -1160,7 +1160,9 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
 /// - blueprint track changes between regular, high speed and tram by the rebuild rules, free and undoable: whole
 ///   stretches, stations cut to a tram stop and back, the line following;
 /// - undoing a change to tram puts a planned high-speed line back before its track, while its stops are still tram
-///   stops. A line with one stop there and no route changes with it too.
+///   stops. A line with one stop there and no route changes with it too;
+/// - a line at the second track's platforms of two joined stations, the first's listed, is a tram line while that track is
+///   tram track and a train line again after, also without a route, and on monorail track.
 #[test]
 fn rebuilds_between_rail_and_tram() {
     let (mut a, st, line) = run();
@@ -1278,15 +1280,68 @@ fn rebuilds_between_rail_and_tram() {
     let one = a.new_line_id();
     assert_eq!(a.set_line_with_trains(one, &st[..1], 2, 1, 0, 0, 0, "One".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_type(one, TrainType::Metro as u8), 0, "{}", a.issues());
+    assert_eq!(a.set_line_cars(line, 8), 0, "{}", a.issues());
     let edges = live(&a);
     let now = |a: &TrackApi| (edges.iter().map(|&e| a.w.net.edge_kind[e as usize]).collect::<Vec<_>>(), [line, one].map(|l| a.w.net.line_data(l)));
     let before = now(&a);
     assert_eq!(a.set_edges_kind(&edges, 4, &[]), 0, "{}", a.issue_kinds());
     for l in [line, one] {
-        assert_eq!((a.w.net.line_pick[l as usize], a.w.net.line_type(l)), (TrainType::Train, TrainType::Tram));
+        assert_eq!((a.w.net.line_pick[l as usize], a.w.net.line_type(l)), (TrainType::Tram, TrainType::Tram));
     }
+    assert_eq!(a.w.net.line_cars[line as usize], 2, "a tram of 8 cars is too long");
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(now(&a), before);
+
+    // two joined stations on two double tracks: a line that stands on the second track's platforms, the first's listed
+    let mut a = api();
+    a.set_cash(1e6);
+    let y = -14.0 * a.w.net.k_at(0.0);
+    let ends = |y: f64| [0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 6000.0, y, 0.0];
+    assert_eq!(a.add_route(&ends(0.0), &[], 2, false), 0, "{}", a.issues());
+    let first = live(&a)[0];
+    a.set_route_beside(first, first);
+    assert_eq!(a.add_route(&ends(y), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_beside(u32::MAX, u32::MAX);
+    let [listed, stood] = [0.0, y].map(|y| [800.0, 5200.0].map(|x| {
+        let e = crate::track::wasm::test_util::scenes::piece_near(&a, x, y);
+        assert_eq!(a.add_station_as(3, e, x, y, 200, format!("{x} {y}"), 0, 2, x, y), 0, "{}", a.issues());
+        a.last_stations()[0]
+    }));
+    for i in 0..2 {
+        assert_eq!(a.w.net.station_of(listed[i]), a.w.net.station_of(stood[i]), "one joined station");
+    }
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &stood, 2, 1, 0, 0, 0, "Joined".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mut d = a.w.net.line_data(line).unwrap();
+    d.circuit.update_runs(&a.w.net, |runs| for s in runs.iter_mut().flatten() {
+        s.serves = listed[(s.node == stood[1]) as usize];
+    });
+    d.sync_stops(&a.w.net);
+    a.w.apply_and_derive(Op::Line { id: line, data: Some(d) }).unwrap_or_else(|i| panic!("{i:?}"));
+    let edges: Vec<u32> = live(&a).into_iter().filter(|&e| e != first).collect();
+    let now = |a: &TrackApi| {
+        let on = a.w.net.line_runs(line).iter().flatten().all(|s| stood.contains(&s.node));
+        (a.line_stops(line), on, a.w.net.line_type(line), a.w.net.line_broken[line as usize])
+    };
+    assert_eq!(now(&a), (listed.to_vec(), true, TrainType::Train, false));
+    for (to, kind, runs) in [(4, TrackKind::Tram, TrainType::Tram), (1, TrackKind::Regular, TrainType::Train)] {
+        assert_eq!(a.rebuild_pieces(&edges, &stood, 99.0, to, &[]), 0, "{}", a.issue_kinds());
+        assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == kind));
+        assert_eq!(now(&a), (listed.to_vec(), true, runs, false));
+    }
+
+    // the same line without a route: a train line once its tram platforms are on any other track
+    for to in [TrackKind::Regular, TrackKind::Monorail] {
+        assert_eq!(a.rebuild_pieces(&edges, &stood, 99.0, TrackKind::Tram as i32 + 1, &[]), 0, "{}", a.issue_kinds());
+        let d = a.w.net.line_data(line).unwrap();
+        let d = crate::track::net::LineData { path: vec![], back: None, pick: TrainType::Tram, ..d };
+        a.w.apply_and_derive(Op::Line { id: line, data: Some(d) }).unwrap_or_else(|i| panic!("{i:?}"));
+        assert_eq!(now(&a), (listed.to_vec(), true, TrainType::Tram, true));
+        assert!(a.w.net.line_path(line).is_empty() && !a.w.net.line_runs(line)[0].is_empty());
+        assert_eq!(a.rebuild_pieces(&edges, &stood, 99.0, to as i32 + 1, &[]), 0, "{to:?}: {}", a.issue_kinds());
+        assert_eq!((now(&a).0, now(&a).1, now(&a).2), (listed.to_vec(), true, TrainType::Train), "{to:?}");
+    }
 }
 
 /// T-5603 / T-5773, on the `double_line` scene: a built piece B, high speed beside regular track, under Mid's 240 m

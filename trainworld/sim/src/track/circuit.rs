@@ -143,7 +143,7 @@ fn insert(lap: &mut Vec<Entry>, before: usize, slot: usize, entry: Entry) {
 }
 
 /// Only where a run starts or ends can its trains turn back on a list of platforms (`RunStop::lit`). Which kind of loop
-/// a closed lap is isn't known here: `Network::fit_kind` and `settle_auto` clear a circle's.
+/// a closed lap is isn't known here: `LineData::clear_circle_lists` and `settle_auto` clear a circle's.
 fn end_lists(laps: &mut Laps, starts: Starts) {
     for (lap, from) in laps.iter_mut().zip(starts) {
         let mut stops = stops_mut(lap);

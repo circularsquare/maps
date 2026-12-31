@@ -315,8 +315,8 @@ impl TrackApi {
         let net = &self.w.net;
         if net.line_ok(line) && !net.is_bus(line) && !net.is_ferry(line) { net.line_type(line) as u8 } else { u8::MAX }
     }
-    /// Pick the type of train a line runs (`TrainType::PICKS`), by its place in `TRAIN_TYPES`: any but Train needs stops that
-    /// are all train stations. It buys the cars the line needs beyond the spare ones of that type's fleet; the ones it ran
+    /// Pick the type of train a line runs (`TrainType::PICKS`), by its place in `TRAIN_TYPES`: only for a line that runs one of
+    /// them. It buys the cars the line needs beyond the spare ones of that type's fleet; the ones it ran
     /// stay as spares.
     pub fn set_line_type(&mut self, id: u32, code: u8) -> u32 {
         self.set_line_types(&[id], code)
@@ -535,7 +535,7 @@ impl TrackApi {
     fn line_type_op(&self, id: u32, code: u8) -> Result<Op, Issue> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(Issue::NoSuchLine { line: id }) };
         let pick = TrainType::PICKS.into_iter().find(|&t| t as u8 == code);
-        let Some(pick) = pick.filter(|&t| d.bus.is_none() && d.ferry.is_none() && (t == TrainType::Train || self.w.net.stops_family(&d.stops) == 0)) else {
+        let Some(pick) = pick.filter(|_| d.bus.is_none() && d.ferry.is_none() && d.pick.is_picked()) else {
             return Err(Issue::LineSchedule { line: id });
         };
         d.pick = pick;

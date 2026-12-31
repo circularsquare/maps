@@ -589,7 +589,7 @@ impl TrackApi {
             return None;
         }
         if station == u32::MAX {
-            return Some((net.circuit(line).clone(), net.line_tram(line)));
+            return Some((net.circuit(line).clone(), net.run_type([net.line_stops(line), &crate::track::runs::all_nodes(net.line_runs(line))], net.line_pick[line as usize]) == TrainType::Tram));
         }
         if !net.node_ok(station) {
             return None;

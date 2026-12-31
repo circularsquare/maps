@@ -156,21 +156,17 @@ impl TrackApi {
         out
     }
 
-    /// T-3889: a stop edit may make a line a tram line or a train line.
-    fn fit_kind_op(&self, op: Op) -> Op {
-        match op {
-            Op::Line { id, data: Some(mut d) } => {
-                self.w.net.fit_kind(id, &mut d);
-                Op::Line { id, data: Some(d) }
-            }
-            op => op,
+    fn clear_circle_op(mut op: Op) -> Op {
+        if let Op::Line { data: Some(d), .. } = &mut op {
+            d.clear_circle_lists();
         }
+        op
     }
 
     /// An undoable edit. It pays for any trains it makes the running lines need (T-028), and is
     /// refused if the cash is short.
     pub(crate) fn run(&mut self, op: Op) -> u32 {
-        let op = self.fit_kind_op(op);
+        let op = Self::clear_circle_op(op);
         self.commit(op, EditMode::recorded())
     }
 
@@ -183,7 +179,7 @@ impl TrackApi {
     /// either way: a station on constructed track was charged the re-pricing of the pieces its split left ($0.001 to
     /// $220 on her Asia save), which made it a paid edit, answered only with its rows.
     pub(super) fn run_answered(&mut self, op: Op) -> u32 {
-        let op = self.fit_kind_op(op);
+        let op = Self::clear_circle_op(op);
         self.crossover_offer = None;
         if self.dry.is_some() { return self.dry_commit(op, None); }
         if self.join {

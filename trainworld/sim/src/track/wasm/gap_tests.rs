@@ -797,7 +797,7 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     let scenes::Straight { a, stations } = scenes::straight(2, 6000.0, &[(1000.0, "A"), (5000.0, "B")]);
     let net = &a.w.net;
     for (from, to) in [(stations[0], stations[1]), (stations[1], stations[0])] {
-        let (m, way) = net.least_hop_m(from, to, false, crate::track::net::View::of_built(false).into(), 5000.0).unwrap();
+        let (m, way) = net.least_hop_m(from, to, false, crate::track::net::View::of_built(false).with_pick(TrainType::Train), 5000.0).unwrap();
         assert!((m - 4000.0).abs() < 1.0, "{m}");
         assert!(way.iter().all(|&p| net.track_of(p).is_some()));
         assert_eq!(net.path_nodes(way[0]).0, from);
@@ -824,7 +824,7 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     assert_eq!(a.put_via(id, arc, 0, 0.5, None, Some(place_of(&a, id, 0, 0)), false), 0, "{}", a.issues());
     assert!(a.line_detours(id).is_empty());
     let net = &a.w.net;
-    assert!(net.least_hop_m(w, w, false, crate::track::net::View::Planned.into(), real).is_none());
+    assert!(net.least_hop_m(w, w, false, crate::track::net::View::Planned.with_pick(TrainType::Train), real).is_none());
     let mut line = crate::track::net::Circuit::new([[b, w, b, w].map(crate::track::runs::RunStop::auto).to_vec(), vec![]]);
     line.insert_via(0, 1, 0, net.line_vias(id)[0].spot);
     let stops = [b, w, b, w];
@@ -1112,7 +1112,7 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
     let (mut a, w, b, joint) = detour_trunk();
     let id = line(&mut a, &[w, b]);
     let net = &a.w.net;
-    let view = crate::track::net::View::Planned.into();
+    let view = crate::track::net::View::Planned.with_pick(TrainType::Train);
     let (_, out) = net.least_hop_m(w, b, false, view, f64::INFINITY).unwrap();
     let (_, back) = net.least_hop_m(b, w, false, view, f64::INFINITY).unwrap();
     let arrival = Some(*net.back_path(id).unwrap().last().unwrap());
@@ -1129,7 +1129,7 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
     net.edge_recs[e].recs_mut()[1].planned = true;
     assert!(net.edge_built[e] && net.edge_planned(e as u32));
     assert_eq!(detour::detour_place(net, view, arrival, &out, &[]), Some(joint));
-    assert_eq!(detour::detour_place(net, crate::track::net::View::AsBuilt.into(), arrival, &out, &[]), None);
+    assert_eq!(detour::detour_place(net, crate::track::net::View::AsBuilt.with_pick(TrainType::Train), arrival, &out, &[]), None);
 
     let test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = test_util::scenes::double_ring();
     let id = line(&mut a, &[st_a, st_b, st_c, st_d, st_a]);

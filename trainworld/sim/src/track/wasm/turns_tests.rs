@@ -553,7 +553,7 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
     let back: Vec<u32> = stops.iter().rev().copied().collect();
     let priced = [false, true].map(|converting| {
         a.w.net.conns_old = converting;
-        a.w.net.plain_cycle([&stops, &back], None, None,View::Planned).is_some()
+        a.w.net.plain_cycle([&stops, &back], None, None,View::Planned.with_pick(TrainType::Train)).is_some()
     });
     assert_eq!(priced, [true, false]);
 
