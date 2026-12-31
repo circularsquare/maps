@@ -1,5 +1,7 @@
 # T-8493: rebuild selected track as monorail, rubber-tired metro or maglev
 
+**Call made mid-build, 12-30 23:23 (orchestrator, to t8493):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t8493-T-8493-code-written-20261230231903227370-neon.md. Check each finding against the code, fix the real ones and name the others.
+
 ## Settled after the check (12-30, notes/T-8493-check.md, pass with fixes; this wins over the text below)
 - **Quote:** `rebuild_quote` runs its trial with `Pricing::None` (it prices by `full_price` and `trains_to_buy`), so no scan of the whole network.
 - **All readers of the old 1, 2, 3** change too: `issues.ts#refusalSpec`, `EdgeLook.kind` in `protocolState.ts` and its narrowing in `clockWordPieces.ts`, `pieceAhead.ts#KIND_OF_OP` and `#pieceGuess` (not `#withShown`; its `joins` test widens to rail-like kinds), both draws in `edit_fuzz.rs`.
