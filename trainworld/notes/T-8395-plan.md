@@ -5,7 +5,7 @@
 **World data orchestrator, 12-30:** split first, then the features, as planned. The two comments in `app/src/map/realStations.ts` are left out (app/ isn't world data's to edit): the report names the lines and their new file, and the trainworld orchestrator takes them. The builder doesn't run the proof scripts; world data does, before each landing.
 
 **From the check (Neon, T-8395-check.md), 12-30; these win over the text below:**
-- **This run builds landing 1 only.** Landing 2 is a second run after landing 1 is on master.
+- **Landing 1 is on master (dfb6dd674, 12-30). This run builds landing 2 only.** The code tried for it is in `scratch/t8395plan/new2/`; the two `own_lines` points below change it.
 - Landing 1: `realauto.json`'s note cites `realside.running_side` instead of `realauto.running_side`. `realtracks.py`'s readers are at 631, 637 and 656. `sim/src/bin/realsave.rs:5` names `side` too: like realStations.ts, only listed in the report.
 - Landing 1, mid-build: `cmd_extract` replaces its file with `shared_lock.replace_atomic` (the gate refuses `os.replace` in a new file), same bytes. So the move check may print `CHANGED cmd_extract` too, and the same for any other moved `os.replace` the report lists.
 - Landing 2, `own_lines`: a line counts as "other" only if it shares a stop with the route being split, so another city's line 3 or 4 never splits Delhi's Blue Line in a whole-country network. A test case covers it.
