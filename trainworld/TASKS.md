@@ -242,7 +242,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures
   - Context: Hers, 12-31: 'revamp of the effective time help panel. could explain planes as well. could maybe use more pictures... explain choices between different transit modes. might even want to explain tiles if you think itd help people understand their trip exlorer results'. Drawings first, she picks. Now: artifacts/trainworld/scratch/helppanels/effective-time-now.png.
   - Goal: A player sees at a glance why a rider took the train, the car or a plane
-- T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view (taking, 2026-12-31, agent t8560)
+- T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view
   - Context: Hers, 12-31: zoomed far out, the distance curves stay empty and it says 'Calculating trips'. 'we could maybe preload placeholder world histograms that are shown by default. doesnt have to be perfect, just to suggest.' Picture: artifacts/trainworld/scratch/helppanels/demand-now.png.
   - Goal: The Demand window always shows distance curves, the world's until a city's own are ready
 - T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs (taking, 2026-12-31, agent t8562)
@@ -421,6 +421,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
+- T-8565 [P1] {L:accounts-server} A new game shows another game's old versions
+  - Context: Hers, 12-31: her Tokyo of Dec 29 (day 23, 29 stations) lists cloud versions of Oct 30 and Nov 2 (day 396, 727 stations). Two games under one card, or one overwritten. Picture: artifacts/trainworld/scratch/helppanels/saves-mixed-tokyo.png.
+  - Goal: Every save card holds one game, and no new game can replace an old one
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
