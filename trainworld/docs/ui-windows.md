@@ -529,7 +529,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   Community. The window can be closed while a share or Stop sharing runs (`shareJob`): opened again it shows it still running or how
   it ended, and one that ends with the window closed is told by a notice at the map's bottom left, once no panel covers it.
 - **Daily update** (`game/dailyShare.ts`): an automatic update only ever replaces the share it was turned on for, as the
-  server lists it just before sending. It never makes a share. The tick is kept in this browser, by game and share: on for
+  server lists it just before sending. It never makes a share. The upload names that share and its rev, and the server
+  keeps its place in Newest or refuses it; a share by the button names none and goes to the top. The tick is kept in this browser, by game and share: on for
   a new share, off for one shared before, and off on another device. Ticked on a shared game, it sends at the next chance.
   Once a minute the playing game is updated when all of these hold: the player changed it since the last send; they are
   away (tab hidden, or 3 minutes without a click, key or pan); trips are final; no share or stop is running; the share is

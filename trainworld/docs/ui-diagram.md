@@ -213,7 +213,7 @@ drawing as it comes (with the spots below), unless the player pans or zooms mean
 - **The whole network kept.** While cities are chosen, the whole network's layout stays in hand, so going back to it
   lays nothing out when the network has not changed. Clicks, hovers and the riders on a stretch count a run's stops from
   its place in its line.
-- **The picture** follows the choice. **Share network** always sends the whole network: with cities chosen it asks the
+- **The picture** follows the choice. **Share network** always sends the whole network: with cities chosen, or none, it asks the
   clock worker for the whole network's graphs too and uses the layout kept, else lays it out (not shown). That layout
   is lines and names alone (the shared drawing has no water, borders or city names): no carried map, no rivers, and a
   region laid out this way is laid out again if the diagram is opened (T-3642). With the diagram closed the clock worker

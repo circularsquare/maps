@@ -296,8 +296,9 @@ const playingSlotCard = () => { const st = saveSlotsState.peek(); return st.slot
 const editedAt = async () => (await queryClock({ what: "editedAt" }))?.[0] ?? null;
 
 /** The upload for the game as it is now, under `title` (none when blank). `wanted` throws once the share is no longer
- * wanted, asked after each step. */
-async function makeShare(game: string, { name, copy, title }: Omit<ShareTyped, "daily">, wanted: () => void = () => {}): Promise<FormData> {
+ * wanted, asked after each step. `replaces` is the share a daily update is of: the server changes that one, at that
+ * rev, and keeps its place in Newest, or changes nothing. */
+async function makeShare(game: string, { name, copy, title }: Omit<ShareTyped, "daily">, wanted: () => void = () => {}, replaces?: ShareRow): Promise<FormData> {
   const got = await diagramForShare();
   wanted();
   if (!got) throw new Error(t("community.errDraw"));
@@ -318,7 +319,7 @@ async function makeShare(game: string, { name, copy, title }: Omit<ShareTyped, "
   const slot = playingSlotCard();
   const counts = slot && slot.lines !== undefined && slot.stations !== undefined ? { lines: slot.lines, stations: slot.stations } : {};
   const form = new FormData();
-  form.append("meta", JSON.stringify({ game, release: runningRelease(), ...(name ? { name } : {}), copy, ...counts, ...(slot?.cities?.length ? { zones: slot.cities.slice(0, 64) } : {}), ...(title ? { title } : {}) }));
+  form.append("meta", JSON.stringify({ game, release: runningRelease(), ...(name ? { name } : {}), copy, ...counts, ...(slot?.cities?.length ? { zones: slot.cities.slice(0, 64) } : {}), ...(title ? { title } : {}), ...(replaces ? { replaces: { id: replaces.id, rev: replaces.rev } } : {}) }));
   form.append("drawing", blob, "drawing.json.gz");
   if (save) form.append("save", new Blob([save as BlobPart]), "game.save");
   return form;
@@ -361,7 +362,7 @@ async function lookDaily(): Promise<void> {
       read: async () => await refreshMyShares() ? { rows: myShares.peek(), left: sharesLeft.peek()?.left ?? null } : null,
       make: async (row, still) => {
         if (await gameForShare() !== game || !still()) return null;
-        const form = await makeShare(game, { name: "", copy: !!row.copy, title: row.title ?? "" }, check(still));
+        const form = await makeShare(game, { name: "", copy: !!row.copy, title: row.title ?? "" }, check(still), row);
         return () => postShare(form);
       },
       remove: async (id) => { await api("DELETE", `trainworld/community/${encodeURIComponent(id)}`); }, // i18n-ignore: URL or file path

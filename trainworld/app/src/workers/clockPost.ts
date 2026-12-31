@@ -70,9 +70,10 @@ export function postDiagram() {
   const none = cs.diagramCities.includes(NO_CITIES), cx = complexOfNodes(), on = placedOnPieces(cx, (e) => ends.get(e)?.lengthM, (n) => cs.api!.station_anchor(n));
   const c = cs.diagramCities.length && !none ? cutLines(diagramIn.lines, ends, diagramIn.pts, cx, cs.diagramInside.stations, cs.diagramInside.stops) : null;
   const graphs = none ? [] : diagramGraphs(c ? { ...diagramIn, lines: c.lines, pts: c.pts } : diagramIn, c ? c.complexOf : cx, ends, keep, on);
-  const whole = c && postCfg.diagramWhole ? diagramGraphs(diagramIn, cx, ends, keep, on) : undefined;
+  const cut = !!c || none;
+  const whole = cut && postCfg.diagramWhole ? diagramGraphs(diagramIn, cx, ends, keep, on) : undefined;
   diagramPts = keep;
-  send({ kind: "diagramGraph", cities: cs.diagramCities.join(), graphs, ms: performance.now() - t0, ask: postCfg.diagramAsk,...(c || none ? { cut: true } : {}), ...(whole ? { whole } : {}) }, [...graphs, ...(whole ?? [])].flatMap((g) => [g.key.buffer, g.x.buffer, g.y.buffer, g.ea.buffer, g.eb.buffer, g.first.buffer, g.on.buffer]));
+  send({ kind: "diagramGraph", cities: cs.diagramCities.join(), graphs, ms: performance.now() - t0, ask: postCfg.diagramAsk,...(cut ? { cut } : {}), ...(whole ? { whole } : {}) }, [...graphs, ...(whole ?? [])].flatMap((g) => [g.key.buffer, g.x.buffer, g.y.buffer, g.ea.buffer, g.eb.buffer, g.first.buffer, g.on.buffer]));
 }
 /** the graphs of the network `diagramIn`, stations by `cx` (T-3409: a cut network's has those outside made no station),
  * `on` the stations placed on pieces (graph.ts `placedOnPieces`) */

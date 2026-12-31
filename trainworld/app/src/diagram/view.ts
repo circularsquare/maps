@@ -1021,7 +1021,8 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
         }
         if (e.data.kind === "progress") {
           if (diagramShown.peek()) {
-            if (!shown) diagramProgress.value = e.data.share;
+            // no city ticked: the share's layout runs while the schematic stays empty, with no progress of its own
+            if (!shown) diagramProgress.value = plan.length ? e.data.share : null;
             else (layoutShare = e.data.share), drawingShare();
           }
           if (forShare.length) diagramShareProgress.value = e.data.share;
