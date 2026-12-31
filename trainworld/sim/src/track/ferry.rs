@@ -142,8 +142,7 @@ pub fn ground_cum(net: &Network, pts: &[[f64; 2]]) -> Vec<f64> {
     let mut g = 0.0;
     for (i, p) in pts.iter().enumerate() {
         if i > 0 {
-            let q = pts[i - 1];
-            g += (p[0] - q[0]).hypot(p[1] - q[1]) / net.k_at(0.5 * (p[1] + q[1]));
+            g += ground_m(net, *p, pts[i - 1]);
         }
         cum.push(g);
     }
@@ -152,7 +151,7 @@ pub fn ground_cum(net: &Network, pts: &[[f64; 2]]) -> Vec<f64> {
 
 /// Ground metres between two plane points.
 fn ground_m(net: &Network, a: [f64; 2], b: [f64; 2]) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1]) / net.k_at(0.5 * (a[1] + b[1]))
+    super::frame::wrap_dx(a[0] - b[0]).hypot(a[1] - b[1]) / net.k_at(0.5 * (a[1] + b[1]))
 }
 
 /// Whether a port's berth fits its landing: finite, inside the world, within `BERTH_MAX_M`.

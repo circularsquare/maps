@@ -34,7 +34,7 @@ import { speedColour, profitColour, rgb, rgbf, levelColour } from "../game/palet
 import type { ShadeColours } from "../game/shadeTable";
 import type { TrackPaint } from "./rendererParts";
 import type { LineInput, LineStats, WorldView } from "../game/types";
-import { anchor, kAtY, pxPerUnitAt, runToLocal, toLocal, type Anchor } from "./geo";
+import { anchor, EARTH_C, eastStep, tornAt, kAtY, pxPerUnitAt, runToLocal, toLocal, type Anchor } from "./geo";
 import { compile, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import type { Overlay } from "./overlay";
 import { SPEED_LEVEL, speedAt } from "./networkEval";
@@ -723,6 +723,9 @@ export class BusLayer {
     const cuts = (l: BusSource) => profitCuts(l) + 2 * retraces(l).length;
     let nSeg = this.linkSrc.length, nStop = 0;
     for (const l of this.lines) {
+      if (l.ferry && !a.round) {
+        for (let i = 2; i < l.route.length; i += 2) if (Math.abs(l.route[i] - l.route[i - 2]) > 180) nSeg++;
+      }
       nSeg += l.route.length / 2 - 1 + cuts(l) + l.spurs.length / 4 + l.transfers.length / 4;
       nStop += l.street.length / 2 + l.stops.length / 3;
       for (let k = 0; k + 1 < l.lanes.length; k += 2 + 2 * l.lanes[k + 1]) nSeg += Math.max(0, l.lanes[k + 1] - 1);
@@ -754,7 +757,14 @@ export class BusLayer {
         const x = route[i], y = route[i + 1];
         sumY += y;
         if (i > 0) {
-          segment(px, py, x, y, run);
+          const cut = l.ferry && !a.round && tornAt(px, py, x, y, a);
+          if (cut) {
+            if (px !== cut.out) segment(px, py, cut.out, cut.y, run);
+            run += Math.hypot(cut.out - px, cut.y - py);
+            px = cut.back;
+            py = cut.y;
+          }
+          if (!cut || px !== x) segment(px, py, x, y, run);
           run += Math.hypot(x - px, y - py);
         }
         px = x;
@@ -769,7 +779,9 @@ export class BusLayer {
       }
       range.set(l.id, [first, at - first]);
       for (let i = 0; !muted && i + 3 < l.spurs.length; i += 4) {
-        seg.set(runToLocal(l.spurs, a, i, 2), at * 4);
+        const spur = runToLocal(l.spurs, a, i, 2);
+        if (l.ferry && !a.round) spur[2] = spur[0] + eastStep(spur[2] - spur[0]);
+        seg.set(spur, at * 4);
         info.set([l.id, (flags & ~FLAG_FERRY) | FLAG_SPUR, col, 0], at * 4);
         at++;
       }
@@ -847,7 +859,7 @@ export class BusLayer {
         if (way(s) === 3) continue;
         const [x, y] = pointAlong(seg, cum, r, s), [x0, y0] = pointAlong(seg, cum, r, s - ARROW_TURN_M * kl), [x1, y1] = pointAlong(seg, cum, r, s + ARROW_TURN_M * kl);
         const d = Math.hypot(x1 - x0, y1 - y0);
-        if (!(d > 0)) continue;
+        if (!(d > 0) || d > EARTH_C / 2) continue;
         let clear = Infinity;
         for (const p of near) clear = Math.min(clear, Math.hypot(p[0] - x, p[1] - y));
         arrows.push(x, y, (x1 - x0) / d, (y1 - y0) / d, col, l.id, m, clear / kl, l.built ? 0 : 1);

@@ -6,6 +6,7 @@
 // the stop times, the north-up order and the round trip are the rail panel's (schedule.tsx,
 // LineTitle.tsx, LineInspector.tsx; T-2373, T-2919).
 
+import { worldStep } from "../../game/frame";
 import { RowAddButton, RowAddingLine, RowRemoveButton, useRowAdd } from "./ExactStops";
 import { LineSub } from "./ConstructButton";
 import type { ComponentChildren } from "preact";
@@ -59,9 +60,9 @@ function along(route: number[], x: number, y: number): number {
   let best = Infinity, at = 0, run = 0;
   for (let i = 0; i + 3 < route.length; i += 2) {
     const [ax, ay, bx, by] = [route[i], route[i + 1], route[i + 2], route[i + 3]];
-    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy, len = Math.sqrt(len2);
-    const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
-    const d = Math.hypot(ax + t * dx - x, ay + t * dy - y);
+    const dx = worldStep(bx - ax), dy = by - ay, px = worldStep(x - ax), len2 = dx * dx + dy * dy, len = Math.sqrt(len2);
+    const t = len2 ? Math.max(0, Math.min(1, (px * dx + (y - ay) * dy) / len2)) : 0;
+    const d = Math.hypot(t * dx - px, ay + t * dy - y);
     if (d < best) { best = d; at = run + t * len; }
     run += len;
   }

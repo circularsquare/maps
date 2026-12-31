@@ -7,7 +7,7 @@ import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
 import { carCount, vehicleMetres, type NetworkBuffers } from "./networkTypes";
 import { metaAt, phaseCount, shownSeconds, tripDrawn, tripsByLine, tripSeconds } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
-import { kAtY, type Anchor } from "./geo";
+import { eastStep, kAtY, type Anchor } from "./geo";
 import { CameraKey, InstanceGather, viewPlanes, type FloatAttr, type LocalCamera, type ViewPlanes } from "./gl";
 import { boxVisibility } from "./strokeLod";
 
@@ -47,6 +47,7 @@ function buildBlocks(n: LineGeometry): LineBlocks {
     for (let b = 0; b === 0 || b * LINE_BLOCK < count - 1; b++) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let j = b * LINE_BLOCK; j <= Math.min(count - 1, (b + 1) * LINE_BLOCK); j++) {
+        // Keep both endpoints even when the box spans the world. Drawing and picking need the block at both edges.
         const x = S[(s0 + j) * 2], y = S[(s0 + j) * 2 + 1];
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
@@ -55,7 +56,7 @@ function buildBlocks(n: LineGeometry): LineBlocks {
         // (T-4075: and the points where the track bends before the next sample)
         const code = j < count - 1 ? n.sampleBend?.[s0 + j] ?? 0 : 0, m = code % 32, start = (code - m) / 32;
         for (let q = 1; q <= m && n.bends; q++) {
-          const f = q / (m + 1), bx = x + (S[(s0 + j + 1) * 2] - x) * f + n.bends[(start + q - 1) * 3], by = y + (S[(s0 + j + 1) * 2 + 1] - y) * f + n.bends[(start + q - 1) * 3 + 1];
+          const f = q / (m + 1), bx = x + eastStep(S[(s0 + j + 1) * 2] - x) * f + n.bends[(start + q - 1) * 3], by = y + (S[(s0 + j + 1) * 2 + 1] - y) * f + n.bends[(start + q - 1) * 3 + 1];
           if (bx < x0) x0 = bx;
           if (bx > x1) x1 = bx;
           if (by < y0) y0 = by;

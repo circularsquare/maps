@@ -3,6 +3,7 @@
 // board (the base fare) and ride (the per-km part, each stretch between two stops half to each stop's region); its
 // running cost by its route km the same way.
 
+import { lonHome, lonNear } from "./frame";
 import { figuresFit, runsFit } from "./lineRuns";
 import type { DemandView, LineDemand } from "./demand";
 import { baseTrips, busUpkeepDay, fareMulOf, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
@@ -140,7 +141,7 @@ export function busKmByRegion(w: WorldView, line: string): Map<string, number> {
       for (let k = 0; k + 3 < r.length; k += 2) {
         acc += groundDist(r[k], r[k + 1], r[k + 2], r[k + 3]);
         if (acc < piece && k + 4 < r.length) continue;
-        add(out, placeAt((ll[from] + ll[k + 2]) / 2, (ll[from + 1] + ll[k + 3]) / 2) ?? "", acc * scale);
+        add(out, placeAt(lonHome((ll[from] + lonNear(ll[k + 2], ll[from])) / 2), (ll[from + 1] + ll[k + 3]) / 2) ?? "", acc * scale);
         from = k + 2;
         acc = 0;
       }

@@ -780,7 +780,7 @@ export class Tools {
   waitSpinTimer = 0;
   waitFrom(click: boolean) { waitFrom(this, click); }
   waiting(): boolean { return waiting(this); }
-  tooFar(s: Snap, from: { lng: number; lat: number } | null = this.start): boolean { return tooFar(this, s, from); }
+  tooFar(s: Snap, from: { lng: number; lat: number } | null = this.start) { return tooFar(s, from); }
   /** T-4142: coalesce ghost GL rebuilds and DOM mark updates from move() / showPreview() to once per animation frame */
   paintRaf = 0;
   paintGhost = false;

@@ -182,6 +182,16 @@ export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor, 
 
 export const eastStep = (dx: number) => dx - EARTH_C * Math.round(dx / EARTH_C);
 
+export const westEdge = (a: Anchor = current) => a.round ? -EARTH_C / 2 : -a.merc[0] * EARTH_C;
+
+export function tornAt(x0: number, y0: number, x1: number, y1: number, a: Anchor = current) {
+  const dx = x1 - x0;
+  if (Math.abs(dx) <= EARTH_C / 2) return null;
+  const west = westEdge(a), east = west + EARTH_C;
+  const [out, back] = dx < 0 ? [east, west] : [west, east], step = eastStep(dx);
+  return { out, back, y: step ? y0 + ((out - x0) / step) * (y1 - y0) : y0 };
+}
+
 // A line crossing the far side of the world must stay there, even when its ends would be held on opposite sides.
 export function runToLocal(points: ArrayLike<number>, a: Anchor, start = 0, count = points.length / 2): Float64Array {
   const out = new Float64Array(count * 2);

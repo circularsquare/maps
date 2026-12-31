@@ -121,13 +121,26 @@ export function fitAhead(xy: Float64Array, homeAt?: string) {
   if (lng.length) openAt(lng, lat);
 }
 
+export function boxOf(lng: number[], lat: number[]): [[number, number], [number, number]] {
+  let west = Infinity, east = -Infinity, shiftedWest = Infinity, shiftedEast = -Infinity;
+  for (const x of lng) {
+    const shifted = x < 0 ? x + 360 : x;
+    west = Math.min(west, x);
+    east = Math.max(east, x);
+    shiftedWest = Math.min(shiftedWest, shifted);
+    shiftedEast = Math.max(shiftedEast, shifted);
+  }
+  if (shiftedEast - shiftedWest < east - west) [west, east] = [shiftedWest, shiftedEast];
+  return [[west, Math.min(...lat)], [east, Math.max(...lat)]];
+}
+
 /** T-2395: the camera at the game's home, if it has one: a zone's registry view, as the Cities tab's
  * double click, or for `WORLD_HOME` the stations at `lng`, `lat` fitted zoomed out far enough that
  * the top bar names the world (the world map with none). False: no home, so the caller fits. */
 function atHome(at: string | null, lng: number[], lat: number[]): boolean {
   if (at === WORLD_HOME) {
     if (!lng.length) live.map?.jumpTo(WORLD_VIEW);
-    else live.map?.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 70, maxZoom: HOME_WORLD_ZOOM, duration: 0 });
+    else live.map?.fitBounds(boxOf(lng, lat), { padding: 70, maxZoom: HOME_WORLD_ZOOM, duration: 0 });
     return true;
   }
   const c = at ? CITIES.find((x) => x.id === at) : undefined;
@@ -160,7 +173,7 @@ export function locateCountry(ids: readonly string[]) {
   if (!at.length) return;
   const lng = at.map((s) => s.lng), lat = at.map((s) => s.lat);
   playerMovedCamera();
-  live.map?.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 70, maxZoom: HOME_WORLD_ZOOM, duration: 0 });
+  live.map?.fitBounds(boxOf(lng, lat), { padding: 70, maxZoom: HOME_WORLD_ZOOM, duration: 0 });
 }
 
 /** The city view (as the Cities tab's pick) of the zone most of the points are in; all of them in view when none is in a zone. */
@@ -178,7 +191,7 @@ function openAt(lng: number[], lat: number[]) {
 }
 
 function fitAll(lng: number[], lat: number[]) {
-  live.map?.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 70, maxZoom: OPEN_MAX_ZOOM, duration: 0 });
+  live.map?.fitBounds(boxOf(lng, lat), { padding: 70, maxZoom: OPEN_MAX_ZOOM, duration: 0 });
 }
 
 /** T-2269: the map fitted to track nodes (a blueprint stretch's ends); one node as a station. */
@@ -191,7 +204,7 @@ export function locatePoints(at: readonly { lng: number; lat: number }[], closes
   const map = live.map;
   if (!map || !at.length) return;
   const lng = at.map((n) => n.lng), lat = at.map((n) => n.lat);
-  const bounds: [[number, number], [number, number]] = [[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]];
+  const bounds = boxOf(lng, lat);
   if (bounds[1][0] - bounds[0][0] + bounds[1][1] - bounds[0][1] < 1e-4) {
     if (furthest === undefined) return locateStation(lng[0], lat[0]);
     map.jumpTo({ center: at[0], zoom: closest });
@@ -213,7 +226,7 @@ export function locateLine(stopIds: readonly string[]) {
   if (!map || !stops.length) return;
   if (stops.length === 1) return locateStation(stops[0].lng, stops[0].lat);
   const lng = stops.map((s) => s.lng), lat = stops.map((s) => s.lat);
-  map.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 60, maxZoom: 15, duration: 0 });
+  map.fitBounds(boxOf(lng, lat), { padding: 60, maxZoom: 15, duration: 0 });
   const c = map.getCenter();
   activeCity.value = zoneAt(c.lng, c.lat);
 }

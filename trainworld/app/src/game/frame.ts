@@ -25,6 +25,7 @@ export function lonGap(from: number, to: number): number {
   const d = to - from;
   return d > 180 ? d - 360 : d < -180 ? d + 360 : d;
 }
+export const lonHome = (lon: number): number => lon - 360 * Math.round(lon / 360);
 /** The copy of `lon` on `near`'s side of the world. */
 export function lonNear(lon: number, near: number): number {
   const d = lon - near;
@@ -54,7 +55,7 @@ const WORLD_M = 2 * Math.PI * EARTH_R;
 
 /** Ground metres, flat approximation (equirectangular at the mid latitude). */
 export function metresBetween(lng0: number, lat0: number, lng1: number, lat1: number): number {
-  const dy = (lat1 - lat0) * RAD, dx = (lng1 - lng0) * RAD * Math.cos((lat0 + lat1) * RAD / 2);
+  const dy = (lat1 - lat0) * RAD, dx = lonGap(lng0, lng1) * RAD * Math.cos((lat0 + lat1) * RAD / 2);
   return EARTH_R * Math.hypot(dx, dy);
 }
 

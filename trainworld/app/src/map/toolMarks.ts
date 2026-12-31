@@ -349,6 +349,7 @@ export function placeMarks(tk: Tools) {
   } else tk.ring.style.display = "none";
   const pv = tk.shownPreview, rt = t === "track" && tk.start && h ? tk.real.tag() ?? tk.street.tag() : null;
   const at = h ? tk.screen(h.lx, h.ly) : null;
+  const refusal = !rt && t === "track" && tk.ghostStart && h && !tk.snapped && tk.tooFar(h, tk.ghostStart);
   if (rt) {
     // T-727d: a real route still being found (the spinner once it takes a while), or none
     const kids: (string | Node)[] = [];
@@ -356,8 +357,8 @@ export function placeMarks(tk: Tools) {
     if (rt.text) kids.push(rt.text);
     if (kids.length) showTag(tk, kids, rt.bad, ...at!, tangent);
     else tk.tag.style.display = "none";
-  } else if (t === "track" && tk.ghostStart && h && !tk.snapped && tk.tooFar(h, tk.ghostStart)) {
-    showTag(tk, tooFarText(), true, ...at!, tangent);
+  } else if (refusal) {
+    showTag(tk, tooFarText(refusal), true, ...at!, tangent);
   } else if (t === "track" && tk.ghostStart && h && (pv || tk.waiting())) {
     const rows: HTMLDivElement[] = pv ? placementTag(pv, tk.freeLevel(h), drawingSpec(trackType.peek(), tk.street.active)) : [document.createElement("div")];
     if (activeSlotConflict) {

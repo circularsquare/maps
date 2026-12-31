@@ -129,7 +129,7 @@ export class BusStopMarkers {
   private span: StopSpan = { first: 0, last: Infinity };
   private merc = new Float64Array(0);
   private size = 0;
-  private scratch: [number, number] = [0, 0];
+  private scratch: number[] = [0, 0];
   private names = new Map<string, string>();
   /** each pass of the route within reach of a station, at its route point, including unbuilt stations */
   private reachOn: StationPass[] = [];
@@ -295,12 +295,10 @@ export class BusStopMarkers {
   private routeAt(px: number, py: number): [number, number] | null {
     const m = this.merc, p = this.scratch;
     let best = ROUTE_SLOP_PX * ROUTE_SLOP_PX, at: [number, number] | null = null;
-    const project = this.overlay.mercRunToScreen();
-    project(m[0], m[1], p);
+    this.overlay.mercRunToScreen(m, p);
     let [ax, ay] = p;
     for (let i = 1; i < m.length >> 1; i++) {
-      project(m[2 * i], m[2 * i + 1], p);
-      const [bx, by] = p;
+      const bx = p[2 * i], by = p[2 * i + 1];
       const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
       const k = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
       const ex = ax + k * dx - px, ey = ay + k * dy - py, d2 = ex * ex + ey * ey;

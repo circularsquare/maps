@@ -14,7 +14,11 @@ fn api() -> TrackApi {
 
 /// A port with its landing 100 m south of its berth at (x, 0).
 fn port(a: &mut TrackApi, x: f64, name: &str) -> u32 {
-    assert_eq!(a.add_port(x, -100.0, x, 0.0, name.into()), 0, "{}", a.issues());
+    port_at(a, x, 0.0, name)
+}
+
+fn port_at(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
+    assert_eq!(a.add_port(x, y - 100.0, x, y, name.into()), 0, "{}", a.issues());
     a.last_port()
 }
 
@@ -301,8 +305,82 @@ fn t7699_a_planned_line_with_one_port_is_not_constructed() {
     assert!(a.w.net.route_built(l) && a.w.net.station_built(s));
 }
 
+fn ferries_lie_over_180() {
+    use crate::track::frame::{canon_x, wrap_dx, WORLD_W};
+    let half = WORLD_W / 2.0;
+    let sail = |mid: f64, points: &[(f64, f64, u8)]| {
+        let mut a = api();
+        let mut ports = Vec::new();
+        let mut route = Vec::new();
+        for &(dx, y, kind) in points {
+            let x = if dx == 0.0 { mid } else { canon_x(mid + dx) };
+            if kind == K_PORT {
+                let id = if !ports.is_empty() && (dx, y, kind) == points[0] {
+                    ports[0]
+                } else {
+                    port_at(&mut a, x, y, "Port")
+                };
+                assert!((-half..half).contains(&a.port_berth(id)[0]));
+                ports.push(id);
+            }
+            route.extend([x, y, kind as f64, 7.0]);
+        }
+        let l = ferry_line(&mut a, &ports, &route);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(a.line_one_way(l), ports.first() == ports.last());
+        let way = a.ferry_route(l);
+        assert!(way[1..].chunks_exact(4).all(|p| (-half..half).contains(&p[0])));
+        assert!(a.nodes_info().chunks_exact(10).all(|p| (-half..half).contains(&p[1])));
+        let figures = |a: &TrackApi| {
+            let raw = a.run_samples(l, 0, 200.0, 0.25, 0, usize::MAX);
+            let samples = &raw[1..1 + 3 * raw[0] as usize];
+            let steps = samples.windows(6).step_by(3).flat_map(|p| [wrap_dx(p[3] - p[0]), p[4] - p[1]]).collect();
+            vec![vec![a.ferry_m(l)], a.stop_times(l, 0, 0), a.stop_times(l, 1, 0), steps]
+        };
+        let was = figures(&a);
+        assert_eq!(a.remove_line(l), 0);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.ferry_route(l), way);
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.ferry_route(l), way);
+        assert_eq!(figures(&a), was);
+        let saved = a.save();
+        let mut b = api();
+        assert!(b.load(&saved));
+        assert!(b.save() == saved);
+        assert_eq!(b.ferry_route(l), way);
+        assert_eq!(figures(&b), was);
+        was
+    };
+    let (p, w) = (K_PORT, K_WAYPOINT);
+    // Yokohama to Seattle, in steps up to 50 km as the water router returns them.
+    let frame = crate::track::frame::Frame::merc();
+    let (x, y) = frame.from_lonlat(-40.4, 35.4);
+    let (u, v) = frame.from_lonlat(57.6, 47.6);
+    let n = ((u - x).hypot(v - y) / 50_000.0).ceil() as usize;
+    let ocean: Vec<_> = (0..=n).map(|i| {
+        let t = i as f64 / n as f64;
+        (x + (u - x) * t, y + (v - y) * t, if i == 0 || i == n { p } else { K_ROUTE })
+    }).collect();
+    let trips: [&[_]; 4] = [
+        &[(-5000.0, 0.0, p), (5000.0, 0.0, p)],
+        &[(6000.0, 0.0, p), (0.0, -900.0, w), (-20.0, 0.0, p)],
+        &[(-9000.0, 0.0, p), (3000.0, 0.0, p), (0.0, 1400.0, w), (-3000.0, 0.0, p), (-9000.0, 0.0, p)],
+        &ocean,
+    ];
+    for (k, points) in trips.iter().enumerate() {
+        let (over, home) = (sail(half, points), sail(0.0, points));
+        for (part, (a, b)) in over.iter().zip(&home).enumerate() {
+            let apart = a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(a.len() == b.len() && apart < 0.01, "trip {k}, part {part}: {} and {} figures, {apart} apart", a.len(), b.len());
+        }
+    }
+}
+
 #[test]
 fn ferries_save_and_load_and_saves_without_them_are_unchanged() {
+    ferries_lie_over_180();
     let mut a = api();
     // track and a bus line, saved before any ferry
     let ends = [0.0, 0.0, 0.0, 2000.0, 0.0, 0.0, 0.0, 6000.0, 2000.0, 0.0];

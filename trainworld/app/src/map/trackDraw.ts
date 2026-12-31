@@ -108,8 +108,9 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
         return;
       }
     }
-    if (!rc && !sc && tk.tooFar(s)) {
-      say(tooFarText(), true);
+    const refusal = !rc && !sc && tk.tooFar(s);
+    if (refusal) {
+      say(tooFarText(refusal), true);
       return;
     }
     by = !rc && !sc ? besideFor(tk, s, e.point.x, e.point.y, null) : null;
@@ -631,11 +632,11 @@ export function waiting(tk: Tools): boolean {
   return (tk.placing && now - tk.placingAt > WAIT_MS) || (!!tk.wantKey && tk.wantKey !== tk.previewKey && now - tk.askedAt > WAIT_MS) || !!tk.street?.slow || !!tk.real?.slow || clickWaiting(tk);
 }
 
-/** Whether a free-drawn piece from the start to `s` would be longer than MAX_PIECE_KM. */
-export function tooFar(tk: Tools, s: Snap, from: { lng: number; lat: number } | null = tk.start): boolean {
+export function tooFar(s: Pick<Snap, "lx" | "ly">, from: LngLatish | null): "length" | "meridian" | false {
   if (!from) return false;
   const [lng, lat] = toLngLat(s.lx, s.ly);
-  return metresBetween(from.lng, from.lat, lng, lat) > MAX_PIECE_KM * 1000;
+  if (metresBetween(from.lng, from.lat, lng, lat) > MAX_PIECE_KM * 1000) return "length";
+  return Math.abs(lng - from.lng) > 180 && "meridian";
 }
 
 /** T-4142: coalesce ghost GL rebuilds and DOM mark updates from move() / showPreview() to once per animation frame */

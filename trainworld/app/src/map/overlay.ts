@@ -420,14 +420,23 @@ export class Overlay {
     mercToCss(c, mx, my, this.cssW, this.cssH, out, at, east);
   }
 
-  // Choosing each point's copy independently would draw and pick a route across the opposite meridian.
-  mercRunToScreen() {
-    let near = this.cam?.over ?? null;
-    return (mx: number, my: number, out: { [i: number]: number }) => {
-      const east = worldsEast(near, mx);
-      if (near !== null) near = mx + east;
-      this.mercToScreen(mx, my, out, 0, east);
+  // The first point can be opposite the view even when the other end is visible.
+  mercRunToScreen(points: ArrayLike<number>, out: { [i: number]: number }) {
+    const mid = this.cam?.over ?? null;
+    let start = 0, best = Infinity;
+    if (mid !== null) for (let i = 0; i < points.length; i += 2) {
+      const d = Math.abs(points[i] + worldsEast(mid, points[i]) - mid);
+      if (d < best) best = d, start = i;
+    }
+    const project = (i: number, near: number | null) => {
+      const x = points[i], east = worldsEast(near, x);
+      this.mercToScreen(x, points[i + 1], out, i, east);
+      return near === null ? null : x + east;
     };
+    let near: number | null = points[start] + worldsEast(mid, points[start]);
+    for (let i = start - 2; i >= 0; i -= 2) near = project(i, near);
+    near = mid;
+    for (let i = start; i < points.length; i += 2) near = project(i, near);
   }
 
   /** CSS px in the map container -> local units of the current anchor on the globe's surface, or

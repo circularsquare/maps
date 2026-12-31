@@ -125,12 +125,9 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
   };
   const screenPath = (points: [number, number][]) => {
     if (overlay.cam?.over == null) return points.map(screenLocal);
-    const project = overlay.mercRunToScreen();
-    return points.map(([x, y]) => {
-      const p = localToMerc(x, y);
-      project(p[0], p[1], p);
-      return p;
-    });
+    const run = points.flatMap(([x, y]) => localToMerc(x, y));
+    overlay.mercRunToScreen(run, run);
+    return points.map((_, i): [number, number] => [run[2 * i], run[2 * i + 1]]);
   };
 
   const font = `600 12px ${getComputedStyle(map.getContainer()).fontFamily || "sans-serif"}`;

@@ -1,5 +1,5 @@
 import { THIN_M } from "./busRoads";
-import { kAtY, toLocal, WORLD_ANCHOR } from "./geo";
+import { eastStep, kAtY, toLocal, WORLD_ANCHOR } from "./geo";
 import { ShapeGrid } from "./shapeGrid";
 
 interface Segment {
@@ -49,10 +49,11 @@ export function twoWayIntervals(route: number[]): readonly Interval[] {
   let start = 0;
   let [x, y] = toLocal(route[0], route[1], WORLD_ANCHOR);
   for (let i = 2; i < route.length; i += 2) {
-    const [ex, ey] = toLocal(route[i], route[i + 1], WORLD_ANCHOR);
-    const length = Math.hypot(ex - x, ey - y);
+    const [next, ey] = toLocal(route[i], route[i + 1], WORLD_ANCHOR);
+    const dx = eastStep(next - x), ex = x + dx;
+    const length = Math.hypot(dx, ey - y);
     if (!length) continue;
-    const seg = { x, y, dx: ex - x, dy: ey - y, length, start };
+    const seg = { x, y, dx, dy: ey - y, length, start };
     const left = Math.min(x, ex), right = Math.max(x, ex), top = Math.min(y, ey), bottom = Math.max(y, ey);
     const tolerance = THIN_M * kAtY((y + ey) / 2, WORLD_ANCHOR);
     for (const other of grid.box(left - tolerance, top - tolerance, right + tolerance, bottom + tolerance)) {

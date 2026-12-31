@@ -318,10 +318,13 @@ export function buildRaster(get: TileGet, b: Box): Raster {
   /** bridge segments in cell units, x0, y0, x1, y1 */
   const segs: number[] = [];
   const reachC = BRIDGE_GAP_M / cell;
+  const west = tileSpan(b, b.z ?? WATER_ZOOM).x;
   for (const [tx, ty, tz] of tilesOf(b)) {
     const t = get(tx, ty, tz);
     const ext = t.extent, nt = 2 ** tz;
-    const cx = (px: number) => (f.x(((tx + px / ext) / nt) * 360 - 180) - x0) / cell;
+    // The tile fetch wraps, but its pixels belong in the box's own column.
+    const col = west + ((((tx - west) % nt) + nt) % nt);
+    const cx = (px: number) => (f.x(((col + px / ext) / nt) * 360 - 180) - x0) / cell;
     const cy = (py: number) => {
       const n = Math.PI - (2 * Math.PI * (ty + py / ext)) / nt;
       return (f.y((180 / Math.PI) * Math.atan(Math.sinh(n))) - y0) / cell;
@@ -1573,6 +1576,15 @@ export interface LinePoint {
   /** a port's berth or a waypoint on water */
   at: LonLat;
   kind: typeof KIND_PORT | typeof KIND_WAYPOINT;
+}
+
+/** The water search needs a continuous plane even when a line crosses 180 repeatedly. */
+export function runOn(points: LinePoint[]): LinePoint[] {
+  let lon = 0;
+  return points.map((p) => {
+    lon = p.at[0] + 360 * Math.round((lon - p.at[0]) / 360);
+    return { ...p, at: [lon, p.at[1]] };
+  });
 }
 
 /** A line's route in the F1 -> F2 format (notes/T-2177.md): points, their kinds and speeds, m/s. */

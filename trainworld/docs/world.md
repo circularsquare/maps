@@ -68,7 +68,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   through longitude and latitude and needs nothing.
 - **The plane's edges.** Track is refused above 85 N and below 85 S, and no edge crosses the
   antimeridian (180 degrees): no railway does. A node or PI there is `Issue::OutsideWorld`
-  ("Track cannot be built within 5 degrees of a pole or across the 180th meridian."). Decided,
+  ("Track cannot go within 5 degrees of a pole or across the 180th meridian."). Decided,
   not open.
 - **Running side** [T-3297]. One side per save, for trains and trams, and for buses but in some real networks (below): `right_hand`, one flag per
   network, in every save's network bytes (every save before T-3297 is right-hand). An empty game takes the side
@@ -168,6 +168,8 @@ arrives) changes, and every answer names its anchor. Disc sizes use k at the dis
   or world metres in f64.
 
 **Over 180** [T-4248]. Longitudes come as -180 to 180.
+A ferry stores each berth, waypoint and route point at its own longitude in [-180, 180).
+Each step takes the short way round. Zoomed out to the whole world, the line leaves at one edge and resumes at the other.
 A step in world metres takes the short way round with `worldStep`. A flat view over 180 and under 180 degrees wide
 uses a round draw anchor (`Anchor.round`, `anchorWanted` in `map/geo.ts`). Drawing and picking hold each place
 near the anchor and each rail segment near its first point. A view under 40 degrees wide asks for this while

@@ -5,10 +5,15 @@
 
 use super::*;
 use crate::track::ferry::{self, FerryRoute};
+use crate::track::frame::canon_x;
+
+fn water_point(x: f64, y: f64) -> [f64; 2] {
+    [canon_x(quant(x)), quant(y)]
+}
 
 fn route_from(flat: &[f64]) -> FerryRoute {
     let c = flat.chunks_exact(4);
-    let pts = c.clone().map(|c| [quant(c[0]), quant(c[1])]).collect();
+    let pts = c.clone().map(|c| water_point(c[0], c[1])).collect();
     let kinds = c.clone().map(|c| c[2] as u8).collect();
     let v = c.map(|c| c[3]).collect();
     FerryRoute::new(pts, kinds, v, false)
@@ -19,14 +24,14 @@ impl TrackApi {
     /// Add a blueprint port: its landing at (x, y) on the shore, its berth at (bx, by) in the water,
     /// within `ferry::BERTH_MAX_M` of it. 0 when added; `last_port` is then its node.
     pub fn add_port(&mut self, x: f64, y: f64, bx: f64, by: f64, name: String) -> u32 {
-        let (r, node) = self.road_station(x, y, ferry::PORT_PLATFORM, name, None, Some([quant(bx), quant(by)]), false);
+        let (r, node) = self.road_station(x, y, ferry::PORT_PLATFORM, name, None, Some(water_point(bx, by)), false);
         self.last_port = if r == 0 { node } else { u32::MAX };
         r
     }
     /// Whether `add_port` with these arguments would succeed, tried and rolled back (T-4989: the ghost); 0 when it would,
     /// otherwise `issue_kinds()` says why.
     pub fn preview_port(&mut self, x: f64, y: f64, bx: f64, by: f64) -> u32 {
-        self.road_station(x, y, ferry::PORT_PLATFORM, String::new(), None, Some([quant(bx), quant(by)]), true).0
+        self.road_station(x, y, ferry::PORT_PLATFORM, String::new(), None, Some(water_point(bx, by)), true).0
     }
     /// The node of the port the last `add_port` added (`u32::MAX` if it was refused).
     pub fn last_port(&self) -> u32 {

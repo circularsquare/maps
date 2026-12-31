@@ -1,7 +1,7 @@
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
+import { anchor, eastStep, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
 import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
@@ -114,7 +114,7 @@ function bendsOf(raw: ArrayLike<number>, merc: Float64Array): Float32Array {
     i += 2;
     for (let j = 1; j <= m; j++, i += 3) {
       const [x, y] = toLocal(...packLngLat(raw[i], raw[i + 1]), WORLD_ANCHOR), f = j / (m + 1);
-      out.push(x - ax - (bx - ax) * f, y - ay - (by - ay) * f, raw[i + 2] - merc[t + 2] - (merc[t + 5] - merc[t + 2]) * f);
+      out.push(eastStep(x - ax) - eastStep(bx - ax) * f, y - ay - (by - ay) * f, raw[i + 2] - merc[t + 2] - (merc[t + 5] - merc[t + 2]) * f);
     }
   }
   return new Float32Array(out);
@@ -472,6 +472,11 @@ function firstRun(a: TrackApi, id: number): Float64Array {
 export function drawnLine(a: TrackApi, id: number): Float32Array {
   const m = firstRun(a, id), xy = new Float32Array(m.length / 3 * 2);
   writeLocal(xy, 0, m, 3, anchor(), 2);
+  for (let k = 2, shift = 0; k < xy.length; k += 2) {
+    const step = m[k / 2 * 3] - m[k / 2 * 3 - 3];
+    shift += eastStep(step) - step;
+    xy[k] += shift;
+  }
   return xy;
 }
 /** T-3250: a line's return run, sampled as `firstRun`, where it takes its own way back (`back`, its

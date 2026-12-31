@@ -99,7 +99,8 @@ addEventListener("click", (e) => {
  * whose `detail` was decided by this when it was made. */
 export const doubleClick = (o?: { detail: number }) => (o instanceof Event ? doubles.has(o) : (o?.detail ?? 1) >= 2);
 
-export const tooFarText = () => tr(mobileDevice() ? "tools.tooFarTouch" : "tools.tooFar", { max: distance(MAX_PIECE_KM * 1000) });
+export const tooFarText = (reason: "length" | "meridian") => reason === "meridian" ? tr("issues.outsideWorld") :
+  tr(mobileDevice() ? "tools.tooFarTouch" : "tools.tooFar", { max: distance(MAX_PIECE_KM * 1000) });
 
 /** An x, y, z polyline less the shares `fromA` and `fromB` of its length at its two ends. */
 export function trimPolyline(pts: Float32Array, fromA: number, fromB: number): Float32Array {

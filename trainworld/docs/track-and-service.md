@@ -3869,6 +3869,8 @@ searches water.
 
 ### 6.9 Ferry lines
 
+Over 180 degrees, each point lies the short way round from the one before.
+
 A ferry line (T-2193; design notes/T-2177.md) is a line on water between ports, with no track. The app
 searches the route on the basemap's water (T-2192) and hands the sim its points; the sim never sees the
 water. The player's tool and panel are ui-building.md "Drawing a ferry line" and ui-inspectors.md

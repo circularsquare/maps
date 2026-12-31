@@ -1600,7 +1600,7 @@ fn route_stop_ways(net: &Network, pts: &[[f64; 2]], plan: &crate::track::bus::Pl
         return vec![];
     }
     const EPS: f64 = 1e-6;
-    let heading = |k: usize| (pts[k + 1][1] - pts[k][1]).atan2(pts[k + 1][0] - pts[k][0]);
+    let heading = |k: usize| (pts[k + 1][1] - pts[k][1]).atan2(crate::track::frame::wrap_dx(pts[k + 1][0] - pts[k][0]));
     let last = pts.len() - 2;
     // the way the route heads just after `s`, round the lap at its end
     let leaving = |s: f64| heading(cum.partition_point(|&c| c <= if s >= len - EPS { 0.0 } else { s } + EPS).saturating_sub(1).min(last));

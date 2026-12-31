@@ -20,9 +20,9 @@ function close(got: ArrayLike<number>, want: ArrayLike<number>, by: number, what
   for (let i = 0; i < want.length; i++) if (!(Math.abs(got[i] - want[i]) <= by)) throw new Error(`${what}: ${got[0]}, ${got[1]}, not ${want[0]}, ${want[1]}`);
 }
 /** MapLibre's flat camera: Mercator 0..1 to clip space. */
-function camera(lng: number, lat: number, zoom: number, bearing: number) {
+function camera(lng: number, lat: number, zoom: number, bearing: number, width = W) {
   const [mx, my] = toMerc01(lng, lat), S = 512 * 2 ** zoom, b = (bearing * Math.PI) / 180;
-  const kx = (2 * S) / W, ky = (2 * S) / H, c = Math.cos(b), s = Math.sin(b);
+  const kx = (2 * S) / width, ky = (2 * S) / H, c = Math.cos(b), s = Math.sin(b);
   const m = [kx * c, ky * s, 0, 0, kx * s, -ky * c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   m[12] = -(m[0] * mx + m[4] * my), m[13] = -(m[1] * mx + m[5] * my);
   return cameraFrom({ mainMatrix: m });
@@ -113,6 +113,19 @@ for (const run of [runToLocal(line, over), runToLocal(line, over, 2, 2), runToLo
   for (let i = 2; i < run.length; i += 2) same(Math.abs(run[i] - run[i - 2]) < half, true, "route, pair or lane across zero");
 }
 same([...runToLocal(line, home)], line.flatMap((x, i) => i % 2 ? [] : toLocal(x, line[i + 1], home)), "plain anchor");
+
+const { Overlay } = await import("./overlay");
+const width = 1920, zoom = 3.8;
+const view = Object.assign(Object.create(Overlay.prototype) as InstanceType<typeof Overlay>, {
+  cam: camera(-175, 35.7, zoom, 0, width), cssW: width, cssH: H,
+});
+const london = toMerc01(-0.12, 51.5), tokyo = toMerc01(139.7, 35.7);
+for (const run of [[...london, ...tokyo], [...tokyo, ...london]]) {
+  const at = run[0] === tokyo[0] ? 0 : 2;
+  view.mercRunToScreen(run, run);
+  same(run[at] > 0 && run[at] < width && run[at + 1] > 0 && run[at + 1] < H, true, "Tokyo in view from 175 W");
+  same(Math.abs(run[0] - run[2]) < 512 * 2 ** zoom / 2, true, "London to Tokyo takes a short step");
+}
 
 const { localNetwork } = await import("./network");
 setAnchor(over);

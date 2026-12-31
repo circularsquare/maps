@@ -1,6 +1,7 @@
 // Leaf CPU/GPU train-evaluation twins (`phaseAt`, `profileS`, `roundEnd`, `lineAt`, `bendAt`, `trainFrame`, `TRAIN_EVAL_GLSL`).
-// Imports only `profiles.ts` and `trackSpecs.ts` at runtime so `rendererShaders.ts` and `networkEval.ts` can both import it without a cycle.
+// Keep runtime imports free of renderer dependencies so the shaders and networkEval can both use this module.
 import { CABLE_ROUND } from "../game/trackSpecs";
+import { EARTH_C, eastStep } from "./geo";
 import type { NetworkBuffers } from "./networkTypes";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, PROFILE_VARS, SLOTS, TRAIN_TIME_EPS_S, metaAt, pathLength, phaseCount, phaseFirst, profileLine, profileRun } from "./profiles";
 
@@ -84,7 +85,7 @@ export function lineAt(n: NetworkBuffers, line: number, d: number): [number, num
   const [si, f] = sampleSegment(n, line, d);
   const [bx, by, bs] = bendAt(n, si, f);
   return [
-    n.samples[si * 2] + (n.samples[si * 2 + 2] - n.samples[si * 2]) * f + bx,
+    n.samples[si * 2] + eastStep(n.samples[si * 2 + 2] - n.samples[si * 2]) * f + bx,
     n.samples[si * 2 + 1] + (n.samples[si * 2 + 3] - n.samples[si * 2 + 1]) * f + by,
     (side ? side[si] + (side[si + 1] - side[si]) * f : 0) + bs,
   ];
@@ -151,7 +152,9 @@ vec3 lineAt(vec4 L, float d) {
   float seg = max(min(step, len - i0 * step), 1e-3);
   float f = clamp((dd - i0 * step) / seg, 0.0, 1.0);
   int si = int(first + i0);
-  vec3 p = mix(sampleAt(si), sampleAt(si + 1), f);
+  vec3 p0 = sampleAt(si), p1 = sampleAt(si + 1);
+  p1[0] -= ${EARTH_C} * floor((p1[0] - p0[0]) / ${EARTH_C} + 0.5);
+  vec3 p = mix(p0, p1, f);
   // T-4075: where the track bends between the two, through its bend points
   int code = int(texelFetch(u_bend_at, tc(si, ${texW}), 0).x + 0.5);
   if (code > 0) {

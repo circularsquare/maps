@@ -4,6 +4,7 @@
 // the left (north end for a line nearly north-south): a strip or chart of a line's stops or stretches
 // reads it.
 
+import { lonGap } from "./frame";
 import type { WorldView } from "./types";
 import { stationsById } from "./world";
 
@@ -13,7 +14,7 @@ const EAST_WEST = 0.4;
 /** True when a line from `a` to `b` (lng, lat) is drawn last stop first. */
 export function drawnReversed(a: { lng: number; lat: number } | undefined, b: { lng: number; lat: number } | undefined, loop = false): boolean {
   if (!a || !b || loop) return false;
-  const dy = b.lat - a.lat, dx = (b.lng - a.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  const dy = b.lat - a.lat, dx = lonGap(a.lng, b.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
   if (dx === 0 && dy === 0) return false;
   return Math.abs(dy) >= EAST_WEST * Math.abs(dx) ? dy > 0 : dx < 0;
 }
@@ -28,7 +29,7 @@ const NORTH_SOUTH = 2.5;
  * end, which for a north-east line is the east one.) */
 export function leftToRightReversed(a: { lng: number; lat: number } | undefined, b: { lng: number; lat: number } | undefined, loop = false): boolean {
   if (!a || !b || loop) return false;
-  const dy = b.lat - a.lat, dx = (b.lng - a.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  const dy = b.lat - a.lat, dx = lonGap(a.lng, b.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
   if (dx === 0 && dy === 0) return false;
   return Math.abs(dy) >= NORTH_SOUTH * Math.abs(dx) ? dy > 0 : dx < 0;
 }

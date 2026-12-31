@@ -500,7 +500,8 @@ pub fn at_road(pts: &[[f64; 2]], cum: &[f64], s: f64) -> (f64, f64) {
     let (a, b) = (pts[i - 1], pts[i]);
     let seg = cum[i] - cum[i - 1];
     let t = if seg > 0.0 { ((s - cum[i - 1]) / seg).clamp(0.0, 1.0) } else { 0.0 };
-    (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+    use super::frame::{canon_x, wrap_dx};
+    (canon_x(a[0] + t * wrap_dx(b[0] - a[0])), a[1] + t * (b[1] - a[1]))
 }
 
 impl<'a> Poly<'a> {
