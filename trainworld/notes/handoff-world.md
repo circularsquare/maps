@@ -51,6 +51,8 @@ At the next builds: Fukuoka's route master 12103631 names the Kagoshima line "Na
 - **2 (19)**, after T-8551 (30 ring lines stored with two ends), this evening: bei ber chg cho gua hon kao mad mos ngo osa sai seo sha sin spk tw xia zhe.
 - lon nyc par sdj seo tor tyo aren't in realauto.json: built through realnet.py, shipped by T-8515's one command. Accepted: Orlyval 10 min against 7. Hong Kong 614P's fold should be gone, so nothing to accept there. Any other hold goes to the main orchestrator.
 
+**How a part runs:** scratch/real63/part.py <1a|1b|2> <cores>, from the maps root in the background (builds realsave from master, claims cores, longest city first; log part-<n>.log, saves in real63/out). A run again skips cities already saved: delete a city's files in out/ to build it anew. The extracts are the shipped ones (t8553/base); the track graphs come from scratch/t8073/graphs (39 countries; data/work/realgraph-lines has only 19), so keep that folder and have it moved into data/work later.
+
 **At the rebuild of the 63:** T-8486 is on master and proven (scratch/t8486proof). Try Brussels' S4 without its leave_out entry (7389117): it was dropped because it was cut straight for 3.2 km, which T-8410 may mend. Look at Tokyo's Arakawa tram (edge 899) on 8800, one tight corner. Fukuoka's ship gate names "JR Nagasaki Main Line" as lost: `--force` after reading the list. Its changelog item covers T-8410 and Fukuoka.
 
 **T-8347, Britain**: its plan is out of date (notes/T-8347-check.md); refresh it after the rebuild of the 63, mine to run. Needs T-8486, T-8470, T-8395 landing 1.
