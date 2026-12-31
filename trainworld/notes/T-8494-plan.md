@@ -153,3 +153,6 @@ A station, the track it pushes aside and the road crossings on a piece are price
 
 ## For landing 3 (seen on 8800, 12-31 06:35)
 With two tracks of one piece picked by Shift+click, the edit bar still says "1 selected" (it counts pieces). Decide what it counts once tracks of one piece can be rebuilt apart.
+
+## For landing 3, from landing 2's report (12-31)
+Rebuilding a whole piece must take its planned tracks along: with the whole piece picked, a player who presses High speed expects every track to be high speed, as on master before landing 2. Landing 2 leaves a planned track's type alone (so quotes and charges cover built tracks only); landing 3 changes the planned tracks' type in the same press, free, as the blueprint's own type buttons do. With only some tracks picked, just the picked ones change, planned or built.

@@ -352,27 +352,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8533 [P1] {L:real-networks} A real line runs on the side its tracks show
   - Context: notes/T-8533-plan.md, 12-31: after T-8405 each kind has one side, but Roma Viterbo, Stockholm 21 and six more run on the other. Trams, light rail and trains follow their own tracks where these show it clearly, metros never. Chicago and Madrid get a stated side by kind. After T-8518, before the 63 are rebuilt.
   - Goal: Every line in the 63 runs on its real side, and a new city's odd lines show in its report
+- T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back
+  - Context: T-8518's trial (notes/T-8518-trial.md): Berlin S41 and S42, Shanghai 4 (two patterns), Moscow metro 5 and 11 are stored as open lines whose two ends are stations of the same name 9 to 64 m apart, so trains turn there. Older than that change; look through all 63 for more.
+  - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those (taking, 2026-12-31, agent t8494b)
+- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Landing 1 is on master: Shift+click takes single tracks in and out of the pick, and what changes whole pieces is greyed meanwhile. Landings 2 and 3 are left, in trees of their own.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
-  - Context: Anita 12-30, tram Line 2 in Macau on 8800: she clicked a station on track beyond the last stop, Fulin Rd. It went in before Fulin Rd as stop 9, and the line broke: 'No route near South Taipa Old Village'. Picture: artifacts/trainworld/review/t8498-stop-before-terminus.png.
+  - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
-- T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle
+- T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle (taking, 2026-12-31, agent t8548)
   - Context: notes/T-8548-plan.md, 12-31, from Neon's review of T-8498, by reading: with Exact off, a last stop turned round at four tracks shows only a dot. Lighting its circles alone would open a press that can stop the line, so both go in one landing. Before T-8371.
   - Goal: A last stop shows the same circles as any other stop, one lit, and pressing another moves it there
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
-  - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
-  - Goal: A line given its first trains shows them on the chart at once
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -497,10 +497,6 @@ Short fields; the full context is in each task's notes file.
 - T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
-- T-8300 [P4] {L:small-fixes} Undo's instant preview shows the track as it was
-  - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.
-  - Goal: The preview an undo shows at once matches the network that follows
-  - Other: notes/T-7874.md
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
   - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists
