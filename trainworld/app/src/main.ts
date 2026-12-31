@@ -97,7 +97,7 @@ import { undoDrawing, redoDrawing } from "./game/drawings";
 import { holdTouchPan } from "./map/dragDraw";
 import { PencilTool } from "./map/pencilTool";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { barPick, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { barPick, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedTracks, refusePartly, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt, usedAcross } from "./map/trackPick";
 import { setTrackCheck } from "./game/achievements";
 import { NodeDrag } from "./map/nodeDrag";
@@ -999,7 +999,7 @@ window.addEventListener("keydown", (e) => {
     else if (act === "addPassed") void addAllPassedSelected();
     else {
       const pick = barPick.peek()?.construct;
-      if (pick) void constructPick(pick);
+      if (pick) { if (!refusePartly()) void constructPick(pick); }
       else void constructBlueprints();
     }
     return;

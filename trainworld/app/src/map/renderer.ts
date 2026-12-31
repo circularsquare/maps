@@ -1220,7 +1220,7 @@ export class NetworkRenderer {
   placedRes: { del: () => void }[] = [];
 
   /** The track picked (T-333), or null: drawn as an ink band under the track. */
-  setHighlight(s: Strokes | null) {
+  setHighlight(s: (Strokes & { tracks?: boolean }) | null) {
     this.highlightSrc = s;
     for (const r of this.highlightRes) r.del();
     this.highlightRes = [];
@@ -1266,7 +1266,11 @@ export class NetworkRenderer {
   layersSrc: NetworkLayers | null = null;
   refusedSrc: Strokes | null = null;
   previewSrc: Strokes | null = null;
-  highlightSrc: Strokes | null = null;
+  highlightSrc: (Strokes & { tracks?: boolean }) | null = null;
+  /** T-8494: the highlight is single tracks beside unpicked ones, so its band keeps inside the track spacing */
+  get highlightTracks(): boolean {
+    return !!this.highlightSrc?.tracks;
+  }
   movePlanSrc: Strokes | null = null;
   movePlanStSrc: RawStations | null = null;
 

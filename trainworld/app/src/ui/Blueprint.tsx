@@ -24,7 +24,7 @@ import { locateNodes } from "./locate";
 import { copying } from "../game/clips";
 import { savesOpen } from "./SavesPanel";
 import { redo, undo } from "../game/fareUndo";
-import { Icon, LevelButtons, ModeIcons, Stepper, trackTypeIcons } from "./widgets";
+import { Icon, LevelButtons, ModeIcons, Stepper, trackTypeIcons, WholeOnly } from "./widgets";
 import { usePieceLimit } from "./inspector/PieceLimit";
 import { stationUpkeepLine, trackUpkeepLines } from "./trackPrice";
 import { withShown } from "../game/pieceAhead";
@@ -317,37 +317,43 @@ export function BlueprintBar() {
           <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
           {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
           <TrackPicture />
-          {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} /></div>}
-          {canLevel && (
-            <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": levelColour(s.level), "--lk": inkOn(levelColour(s.level)) }}
-              data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
-              onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
-          )}
-          {s.kinds.size > 0 && typeOptions.length > 1 && (
-            <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
-          )}
+          <WholeOnly off={s.partly}>
+            {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} /></div>}
+            {canLevel && (
+              <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": levelColour(s.level), "--lk": inkOn(levelColour(s.level)) }}
+                data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
+                onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
+            )}
+            {s.kinds.size > 0 && typeOptions.length > 1 && (
+              <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
+            )}
+          </WholeOnly>
           {bpPicked.value.edges.length > 0 && (
             <button class="btn icon" data-tip={t("dock.tabTip", { name: t("trackInspector.addPointTip"), key: POINT_KEY.toUpperCase() })} aria-label={t("trackInspector.addPoint")} onClick={() => pickTool("point")}>
               <Icon.addPoint />
             </button>
           )}
-          <PickLimit />
-          <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copyToSave /><span class="bp-label">{t("blueprint.copy")}</span></button>
+          <WholeOnly off={s.partly}>
+            <PickLimit />
+            <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copyToSave /><span class="bp-label">{t("blueprint.copy")}</span></button>
+          </WholeOnly>
         </div>
         <div class="bp-row bp-actions">
-          {s.construct && <ConstructPick pick={s.construct} />}
-          {s.built && (
-            <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
-          )}
-          {!s.built && (s.off > 0 ? (
-            <button class="btn text" data-tip={tipKeys(t("blueprint.enableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
-          ) : (
-            <button class="btn text" data-tip={tipKeys(t("blueprint.disableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(true)}><Icon.switchOff /><span class="bp-label">{t("blueprint.disable")}</span></button>
-          ))}
+          <WholeOnly off={s.partly}>
+            {s.construct && <ConstructPick pick={s.construct} />}
+            {s.built && (
+              <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
+            )}
+            {!s.built && (s.off > 0 ? (
+              <button class="btn text" data-tip={tipKeys(t("blueprint.enableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
+            ) : (
+              <button class="btn text" data-tip={tipKeys(t("blueprint.disableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(true)}><Icon.switchOff /><span class="bp-label">{t("blueprint.disable")}</span></button>
+            ))}
+          </WholeOnly>
           <button class="btn text" data-tip={tipKeys(t("blueprint.removeTip", { keyed: true }))} data-tip-muted={t("common.shiftSkip")} onClick={(e) => void removePicked(e.shiftKey)}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>
         </div>
       </div>
-      {canLevel && levels && (
+      {canLevel && levels && !s.partly && (
         <div class="blueprint-levels touch-levels">
           <LevelButtons value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} close={() => setLevels(false)} />
         </div>

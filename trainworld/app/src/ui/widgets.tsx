@@ -324,6 +324,12 @@ export function LevelButtons({ value, onPick, tip, levels, lowest = -LEVEL_CAP, 
   );
 }
 
+/** T-8494: selection bar controls that change whole pieces, greyed while a piece is only partly picked. The wrapper
+ * takes the pointer then (style-main.css), so its hover shows in place of theirs. */
+export function WholeOnly({ off, children }: { off: boolean; children: ComponentChildren }) {
+  return off ? <fieldset class="bp-whole" disabled data-tip={t("blueprint.wholeOnly")}>{children}</fieldset> : <>{children}</>;
+}
+
 /** T-5174: parse a typed numeric track level (accepting ASCII `-`, Unicode `−`, or `+`). */
 function parseLevel(s: string): number | null {
   const cleaned = s.trim().replace(/\u2212/g, "-");

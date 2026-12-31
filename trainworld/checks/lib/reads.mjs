@@ -100,7 +100,7 @@ export const SEE = {
       const label = (b.getAttribute('aria-label') || txt(b)).split('\n')[0].trim();
       const isPressed = b.hasAttribute('aria-pressed') ? b.getAttribute('aria-pressed') === 'true' : b.classList.contains('on');
       if (label) pressed[label] = isPressed;
-      return { label, text: txt(b), pressed: isPressed, disabled: b.disabled, tip: b.getAttribute('data-tip') ?? null };
+      return { label, text: txt(b), pressed: isPressed, disabled: b.matches(':disabled'), tip: (b.closest('fieldset:disabled[data-tip]') ?? b.closest('[data-tip]'))?.getAttribute('data-tip') ?? null };
     });
     const tracks = [...bar.querySelectorAll('.track-picture g.tp-track')].map((g, index) => ({
       index,
@@ -109,8 +109,8 @@ export const SEE = {
     }));
     const addSide = [...bar.querySelectorAll('.track-picture button.tp-add')].map((b, i) => ({
       side: i === 0 ? 'top' : 'bottom',
-      disabled: b.disabled,
-      tip: b.getAttribute('data-tip') ?? null,
+      disabled: b.matches(':disabled'),
+      tip: (b.closest('fieldset:disabled[data-tip]') ?? b.closest('[data-tip]'))?.getAttribute('data-tip') ?? null,
     }));
     const lim = bar.querySelector('.bp-limit');
     const limit = lim ? {

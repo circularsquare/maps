@@ -376,6 +376,7 @@
   "blueprint.lengthTip": "Length of the selected track",
   "blueprint.levelMixed": "Multiple track levels selected",
   "blueprint.level": "Level",
+  "blueprint.wholeOnly": "Select all tracks to change this",
   "blueprint.speedLimit": "Speed limit",
   "blueprint.limitMixed": "Mixed",
   "blueprint.hsrTip": "Costs {factor}x as much as regular track",

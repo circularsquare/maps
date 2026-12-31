@@ -8,7 +8,7 @@ import { computed, effect, signal, untracked } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
 import { hasRebuildQuote } from "../workers/protocolEdits";
 import { distance, levelLabel, money } from "./format";
-import { bpPicked, pickedState } from "./blueprintPick";
+import { bpPicked, partlyPicked, pickedState } from "./blueprintPick";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import type { Level } from "./types";
 import { edit, say, world } from "./world";
@@ -127,8 +127,10 @@ effect(() => {
   version.value;
   const mine = ++seq;
   rebuildQuote.value = null;
-  if (!p.built || (level === null && kind === null)) {
-    if (!p.built) { rebuildLevel.value = rebuildKind.value = null; }
+  // (a choice made before the pick narrowed to part of a piece is dropped with its preview)
+  const w = world.peek(), unable = !p.built || (!!w && partlyPicked(w, p));
+  if (unable || (level === null && kind === null)) {
+    if (unable) { rebuildLevel.value = rebuildKind.value = null; }
     return;
   }
   const live = () => mine === seq;

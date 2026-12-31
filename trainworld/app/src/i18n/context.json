@@ -387,6 +387,7 @@
   "blueprint.lengthTip": "Hover of the length figure in the selection bar.",
   "blueprint.levelMixed": "Hover of the level button in the selection bar when the selected track is at several levels.",
   "blueprint.level": "Screen-reader label of the level button in the selection bar.",
+  "blueprint.wholeOnly": "Hover of a greyed button in the selection bar while only some of the tracks of a piece of track are selected; also the notice when its keyboard shortcut is pressed then.",
   "blueprint.speedLimit": "Toggle button in the selection bar that shows a stepper setting a speed limit on all the selected track (the same limit as the track view's Speed limit row); also the stepper's accessible name.",
   "blueprint.limitMixed": "Value shown in the selection bar's speed limit stepper when the selected pieces of track run at different speeds.",
   "blueprint.hsrTip": "Hover of the High speed button. factor: a number, e.g. 1.5.",

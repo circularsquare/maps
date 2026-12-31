@@ -394,24 +394,36 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
         gl.uniform1i(u.u_ahead, 0);
       }
     };
-    for (const part of rnd.hasBlueprint ? (vis.blueprints ? [1] : [1, 2]) : [0]) {
-      gl.uniform1i(u.u_bp_part, part);
-      // through a station's box blueprint track is drawn whole (rails and middle) over a blueprint box
-      const c = part === 2 ? 0 : cap, lineCap = lineCapPx(c, setup.boxLimit);
-      // T-5198: built track strokes draw above inter-track corridor fill (mode 1) and below line tracks (modes 2, 3)
-      if (!byOverlay && linesApart && lineCap === 0 && part !== 2) { // view: trackOverlay
-        drawTrack(c, "under");
-        drawLines(lineCap, "under");
-        drawTrack(c, "over");
-        drawLines(lineCap, "over");
-      } else {
-        drawTrack(c, "all", part === 2);
-        if (part === 2 && rnd.movePlan) {
-          gl.uniform1i(u.u_ahead, 1);
-          stroke(rnd.movePlan, 0, trackW, selTrack, 0);
-          gl.uniform1i(u.u_ahead, 0);
+    // T-8494: the pick's band goes under every track, except that of single tracks, which goes over all the casings and
+    // under all the fills, so no neighbour covers it
+    const banded = cap === 0 && !!(rnd.highlight || rnd.refused), split = banded && rnd.highlightTracks;
+    if (banded && !split) pickBand(rnd, c);
+    for (const pass of split ? ["under", "over"] as const : ["all"] as const) {
+      if (pass === "over") pickBand(rnd, c);
+      for (const part of rnd.hasBlueprint ? (vis.blueprints ? [1] : [1, 2]) : [0]) {
+        gl.uniform1i(u.u_bp_part, part);
+        // through a station's box blueprint track is drawn whole (rails and middle) over a blueprint box
+        const c = part === 2 ? 0 : cap, lineCap = lineCapPx(c, setup.boxLimit);
+        // T-5198: built track strokes draw above inter-track corridor fill (mode 1) and below line tracks (modes 2, 3)
+        if (!byOverlay && linesApart && lineCap === 0 && part !== 2) { // view: trackOverlay
+          if (pass !== "over") {
+            drawTrack(c, "under");
+            drawLines(lineCap, "under");
+          }
+          if (pass !== "under") {
+            drawTrack(c, "over");
+            drawLines(lineCap, "over");
+          }
+        } else {
+          drawTrack(c, pass, part === 2);
+          if (pass === "under") continue;
+          if (part === 2 && rnd.movePlan) {
+            gl.uniform1i(u.u_ahead, 1);
+            stroke(rnd.movePlan, 0, trackW, selTrack, 0);
+            gl.uniform1i(u.u_ahead, 0);
+          }
+          if (!byOverlay) drawLines(lineCap, "all", part === 2); // view: trackOverlay
         }
-        if (!byOverlay) drawLines(lineCap, "all", part === 2); // view: trackOverlay
       }
     }
     gl.uniform1i(u.u_bp_part, 0);
@@ -449,10 +461,13 @@ const towerSizes = (c: Ctx3): [number, number, number, number] =>
 
 /** T-1679: picked track gets a selected station's look under the network, an ink outline (2 px) apart from the track by
  * a casing-coloured band (3 px), so it reads apart from a selected line's wider stroke; over it the pieces a rebuild
- * would refuse in red (T-3059). Kind 2 placement strokes in a casing pass take u_sel. */
-function pickBand(rnd: NetworkRenderer, c: Ctx3) {
+ * would refuse in red (T-3059). Kind 2 placement strokes in a casing pass take u_sel. A band on single tracks of a
+ * bundle is never wider than their spacing (T-8494). */
+function pickBand(rnd: NetworkRenderer, c: Ctx2) {
   const { gl, u, dpr, lanes, G, bpMid, bpRail, wLine, shades } = c;
   if (!rnd.highlight && !rnd.refused) return;
+  gl.uniform1i(u.u_bp_part, 0);
+  gl.uniform1i(u.u_places, 0);
   gl.uniform1i(u.u_kind, 2);
   gl.uniform1f(u.u_cap, 0);
   gl.uniform1i(u.u_only_sel, 0);
@@ -464,9 +479,11 @@ function pickBand(rnd: NetworkRenderer, c: Ctx3) {
   for (const [s, rgb] of [[rnd.highlight, ink], [rnd.refused, rgbf(shades.fullTrack)]] as const) {
     if (!s) continue;
     gl.bindVertexArray(s.vao);
+    const most = s === rnd.highlight && rnd.highlightTracks ? G : Infinity;
     for (const [px, col] of [[10, rgb], [6, casing]] as const) {
       gl.uniform3fv(u.u_sel, col);
-      gl.uniform3f(u.u_width, base + px * dpr, 0, pair + px * dpr);
+      // (the casing stays 2 px inside the ink each side)
+      gl.uniform3f(u.u_width, Math.min(base + px * dpr, most - (10 - px) * dpr), 0, pair + px * dpr);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.count);
     }
   }
@@ -477,7 +494,6 @@ function pickBand(rnd: NetworkRenderer, c: Ctx3) {
 function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   const { zoom, dpr, opt, gl, lc, vp, wLine, through, trackCap, cache, redraw, u, mute, lanes, bandOn, G, trackStrokes } = c;
   if (redraw) {
-  pickBand(rnd, c);
   trackStrokes();
   const xo: [number, number, number, number] = [linePx(zoom, dpr, c.k), 1 - lanes.t, pxPerUnitAt(zoom) * dpr, Math.max(rnd.stationStyle.radius[1], 0.5 * sizeAt(zoom) + 1) * dpr];
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, towerSizes(c), xo, "built"); // view: trackOverlay

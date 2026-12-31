@@ -1,20 +1,20 @@
 // The blueprint tool (T-333): a drag draws a box on the map, and the blueprint track with both ends
 // inside it and the blueprint stations inside it are picked (game/blueprintPick.ts, T-2019);
 // dragging the pick moves the nodes that were inside the box (T-1898). Shift adds to what is picked.
-// A click picks the piece under the pointer, a click on nothing clears. Shift+click adds the track on
-// the shortest way there from the pick, or takes a picked piece out; by default a double click picks the run
+// A click picks the piece under the pointer, a click on nothing clears. Shift+click, and a finger's tap, adds the track
+// on the shortest way there from the pick, or takes a picked piece out; by default a double click picks the run
 // junction to junction (T-1680). The bar's One track, flipped by Ctrl, takes one track in each (T-5542).
 //
 // Why a tool: a plain drag on the map is the map's pan and shift+drag is MapLibre's zoom box, so a
 // box needs a mode of its own. While the tool is on the left button draws the box; the right or
 // middle button drags the map instead (the wheel and the arrow keys work as always). A finger pans
-// as always; a tap adds or takes out a piece, a hold then drag adds a box (T-1260).
+// as always; a tap is a Shift+click, a hold then drag adds a box (T-1260).
 // Construct and the quote leave out switched-off pieces; they are drawn grey (renderer.ts).
 
 import { t } from "../i18n";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { addPath, bpPicked, dragNodes, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import { addPath, bpPicked, dragNodes, oneAsked, onlyOneKind, pathTo, pickedTracks, placesOf, removePicked, toggleTrack, traceTrack, tracksTo, runOf, togglePicked, unionPicked,withoutPicked, type BpPicked } from "../game/blueprintPick";
 import type { WorldView } from "../game/types";
 import type { NetworkBuffers } from "./networkTypes";
 import type { PickShape } from "./rendererParts";
@@ -275,7 +275,8 @@ export class BlueprintBox {
     // T-3956: one track picked (T-3957: or a traced track): that track alone, on its own track of each piece; T-4847: a
     // piece of more than two tracks, each of its tracks
     const tracks = picked ? pickedTracks(p) : null;
-    const side = new Map(tracks?.map((o) => [o.edge, o.slot]));
+    const side = new Map<number, Set<number>>();
+    for (const o of tracks ?? []) side.set(o.edge, (side.get(o.edge) ?? new Set()).add(o.slot));
     const wv = world.peek();
     // A hover shows all tracks even when the pick is narrowed.
     const pickedLines = (e: number, whole = false) => {
@@ -286,7 +287,7 @@ export class BlueprintBox {
       const all = each ?? [d ? midOf(d) : a];
       const on: Float32Array[] = [], off: Float32Array[] = [];
       all.forEach((l, k) => {
-        (s !== undefined && each && k !== s ? off : on).push(l);
+        (s !== undefined && each && !s.has(k) ? off : on).push(l);
       });
       return { on, off, ones: !!each };
     };
@@ -317,7 +318,7 @@ export class BlueprintBox {
         const e = edgeOf(wv, b.edge), a = n.edgePts.get(b.edge);
         if (a && e && e.lengthM > 0) pts.push(e.a === b.from ? spanOf(a, 0, b.m, e.lengthM) : spanOf(a, e.lengthM - b.m, e.lengthM, e.lengthM));
       }
-      this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length));
+      this.overlay.renderer.setHighlight({ ...strokesFromEdges([...ones, ...pts], ones.length), tracks: !hover && !!tracks });
     }
     // T-3059: the pieces a rebuild would refuse, in red over the pick (T-3088)
     const refused = quote?.refused ?? [];
@@ -354,7 +355,7 @@ export class BlueprintBox {
   private hold: { x0: number; y0: number; timer: number } | null = null;
   private fingers = new Set<number>();
 
-  /** A finger on the map with the tool on: a tap adds or takes out the piece under it, a hold then
+  /** A finger on the map with the tool on: a tap is a Shift+click there, a hold then
    * drag adds what a box holds, a press on the pick drags it, anything else pans or zooms. */
   private touchDown(e: PointerEvent) {
     this.fingers.add(e.pointerId);
@@ -389,9 +390,7 @@ export class BlueprintBox {
     const h = this.hold;
     if (h && e.type === "pointerup") {
       this.dropHold();
-      const [x, y] = this.box.point(e);
-      const hit = this.scoped(this.under(x, y, true), this.overlay.screenToLocal(x, y), oneAsked(false));
-      if (hit.edges.length || hit.stations.length) this.toggle(hit);
+      this.click(e, true);
       return true;
     }
     this.dropHold();
@@ -540,19 +539,18 @@ export class BlueprintBox {
   }
 
   /** T-1680: Shift+click on track adds the shortest way there from the pick; on a picked piece or a station it
-   * takes it out or adds it. A pick narrowed to tracks stays on its rail (T-5542), the clicked track alone where
-   * the rail does not get there. */
+   * takes it out or adds it. A pick narrowed to tracks takes in or out a track at its own places (T-8494), and further
+   * along stays on its rails (T-5542), the clicked track alone where none gets there. */
   private shiftAdd(raw: BpPicked, at: [number, number] | null, ctrl: boolean) {
     const cur = bpPicked.peek(), tracks = pickedTracks(cur);
     const hit = this.scoped(raw, at, !!tracks || oneAsked(ctrl)), edge = hit.edges[0];
-    if (edge !== undefined && !cur.edges.includes(edge)) {
-      const way = tracks && trackPathTo(cur, tracks, edge);
-      if (way) bpPicked.value = unionPicked(cur, { edges: way.map((o) => o.edge), stations: [], tracks: way });
-      else if ((tracks && hit.tracks) || !cur.edges.length) bpPicked.value = unionPicked(cur, hit);
-      else bpPicked.value = addPath(cur, [...pathTo(cur, edge), ...hit.edges.slice(1)]);
-      return;
-    }
-    this.toggle(hit);
+    if (edge === undefined) return this.toggle(hit);
+    const there = pickAt(edge, at), places = tracks ? placesOf(cur.edges) : new Set(cur.edges);
+    if ((tracks ? there : [edge]).some((id) => places.has(id))) return this.toggle(hit, there);
+    const way = tracks && tracksTo(cur, there);
+    if (way) bpPicked.value = unionPicked(cur, { edges: way.map((o) => o.edge), stations: [], tracks: way });
+    else if ((tracks && hit.tracks) || !cur.edges.length) bpPicked.value = unionPicked(cur, hit);
+    else bpPicked.value = addPath(cur, [...pathTo(cur, edge), ...hit.edges.slice(1)]);
   }
 
   /** T-3746: Shift+click while plain selecting, on the same pick by the tool's own rule (main.ts). False with
@@ -613,9 +611,14 @@ export class BlueprintBox {
     this.dblClickAt(x, y, e.shiftKey, e.ctrlKey || e.metaKey);
   }
 
-  /** The piece hit added to the pick, or taken out if it is in it. */
-  private toggle(hit: BpPicked) {
-    const cur = bpPicked.peek();
+  /** The piece or, on a narrowed pick, the track hit added to the pick, or taken out if it is in it. `there`: the
+   * pieces level with the hit. */
+  private toggle(hit: BpPicked, there: readonly number[] = hit.edges) {
+    const cur = bpPicked.peek(), track = hit.tracks?.[0];
+    if (cur.tracks && track) {
+      bpPicked.value = toggleTrack(cur, track, there);
+      return;
+    }
     const has = hit.edges.length ? cur.edges.includes(hit.edges[0]) : cur.stations.includes(hit.stations[0]);
     bpPicked.value = has ? withoutPicked(cur, hit) : unionPicked(cur, hit);
   }

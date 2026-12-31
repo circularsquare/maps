@@ -34,6 +34,19 @@ fn pick_two_of_four_tracks_drops_platforms_and_keeps_station() {
     assert_ne!(ways[0], ways[1], "remaining two tracks run opposite ways: {ways:?}");
     assert!(!s.a.w.net.line_broken[s.local as usize], "Local still runs");
     assert!(!s.a.w.net.line_broken[s.express as usize], "Express still runs");
+
+    // T-8494: a piece with every track asked for goes whole beside another piece's single track, in one edit.
+    assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+    let other = *live_edges(&s.a).iter().find(|&&e| e != s.main).unwrap();
+    let before: Vec<_> = live_edges(&s.a).iter().map(|&e| (e, s.a.w.net.edge_recs[e as usize].n())).collect();
+    assert_ne!(s.a.delete_pick(&[s.main; 5], &[0, 1, 2, 3, 0], &[]), 0, "a track asked for twice is refused");
+    let edges = [s.main, s.main, s.main, s.main, other];
+    assert_eq!(s.a.delete_pick(&edges, &[0, 1, 2, 3, 0], &[]), 0, "{}", s.a.issues());
+    assert!(!s.a.w.net.edge_ok(s.main), "the whole piece is gone");
+    assert!(live_edges(&s.a).iter().any(|&e| s.a.w.net.edge_recs[e as usize].n() == 3), "the other lost one track");
+    assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+    let after: Vec<_> = live_edges(&s.a).iter().map(|&e| (e, s.a.w.net.edge_recs[e as usize].n())).collect();
+    assert_eq!(after, before, "one undo puts both back");
 }
 
 #[test]

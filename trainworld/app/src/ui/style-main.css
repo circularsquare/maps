@@ -494,6 +494,8 @@ button.save-add:hover { color: var(--text); }
 .track-picture:has(.tp-controls:last-child .tp-remove:hover) .tp-track:last-child { opacity: 0.25; }
 .blueprint-bar .btn.lv { min-width: 27px; }
 .blueprint-bar .bp-limit { display: inline-flex; align-items: center; gap: 6px; }
+.blueprint-bar .bp-whole { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--bar-gap-y) var(--bar-gap-x); margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.35; }
+.blueprint-bar .bp-whole * { pointer-events: none; }
 /* the bar's buttons are 28 px: the stepper as tall, so their edges line up */
 .blueprint-bar .bp-limit .stepper .btn { height: 28px; width: 28px; min-width: 28px; }
 .blueprint-bar .bp-limit .stepper .v { height: 28px; }

@@ -8,7 +8,7 @@
 
 import { useRef } from "preact/hooks";
 import { t } from "../i18n";
-import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, removeOuterTrack, selectPicked, tracedPick, withoutCrossovers, type BpPicked, type DirectionTarget } from "../game/blueprintPick";
+import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedState, pickedTracks, pickPlace, pickStretch, removeOuterTrack, selectPicked, tracedPick, withoutCrossovers, type BpPicked, type DirectionTarget } from "../game/blueprintPick";
 import { edgeOf } from "../game/worldDiff";
 import { boundOf, isPicked, leftUp, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
 import { tool } from "../game/ui";
@@ -19,6 +19,7 @@ import { money } from "../game/format";
 import { useLatestAnswer } from "./useClockQuery";
 import { queryClock } from "../workers/clockClient";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
+import { WholeOnly } from "./widgets";
 
 const PLUS = 10;
 
@@ -118,16 +119,18 @@ export function TrackPicture() {
     const width = row(pieces[0]).tracks;
     const minus = width > 1 && t("trackPicture.remove", { segments: pieces.filter((id) => row(id).tracks === width).length });
     return (
-      <span class="tp-controls">
-        {minus && <button class="btn icon tp-remove" aria-label={minus} data-tip={minus}
-          onClick={(e) => void removeOuterTrack(pieces, side, e.shiftKey)}>
-          <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7" /></svg>
-        </button>}
-        <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
-          onClick={() => void addTrackPicked(pieces, side, a.counts)}>
-          <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
-        </button>
-      </span>
+      <WholeOnly off={pickedState.value.partly}>
+        <span class="tp-controls">
+          {minus && <button class="btn icon tp-remove" aria-label={minus} data-tip={minus}
+            onClick={(e) => void removeOuterTrack(pieces, side, e.shiftKey)}>
+            <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7" /></svg>
+          </button>}
+          <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
+            onClick={() => void addTrackPicked(pieces, side, a.counts)}>
+            <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
+          </button>
+        </span>
+      </WholeOnly>
     );
   };
   return (

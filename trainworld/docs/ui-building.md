@@ -288,8 +288,7 @@ the map (`map/touch.ts`, `Tools.tap`, `ui/TouchBar.tsx`).
   Station building handles drag too, hold a corner to delete ([inspectors](ui-inspectors.md)).
 - **Pinch and pan** work as always; a pan or pinch never places or moves a point. A tap that stops
   a fling is no tap (MapLibre's own rule).
-- **Select tool**: a one-finger drag pans; a tap adds the piece under it to the pick or takes it
-  out; a press held 450 ms without moving more than
+- **Select tool**: a one-finger drag pans; a tap is a [Shift+click](#the-select-tool) there; a press held 450 ms without moving more than
   8 px then dragged draws a box that adds to the pick. Lifting the hold without dragging counts as
   Shift+click. A press on the pick drags it. Empty taps leave the pick.
 
@@ -1041,13 +1040,18 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   of every piece out to the nearest branch points both ways, through stations (single track: its pieces). Which one
   is decided by the pick before the double click's first click, so nothing waits on a timer; plain selecting does
   the same. The panel of a traced track sums its length; Remove takes that track on every piece in one edit
-  (`delete_station_track`). **Shift+click with tracks picked** (one, or traced) adds the same track along the shortest way to
-  the piece clicked, whichever of its tracks is under the pointer (`trackPathTo`): through stations, joints
-  and junctions, on to a piece of as many tracks that carries straight on, in the same place from the left, never past
-  a loose end, so the bar's track picture then changes the whole span's way at once. Where that track does not get
-  there (another track count, no connection, a detour as in "Runs") it adds the clicked track alone; a clicked single
-  track follows "Runs" and the pick becomes whole pieces. Shift+click and a finger's tap otherwise add or take out
-  all the tracks of a place. See [Adding a point](#reshaping-blueprint) for split mode.
+  (`delete_station_track`). **Shift+click with tracks picked** (one, several or traced) on a track of the same place
+  adds it, or takes it out when it is picked, following that track through the picked track (`toggleTrack`). Further along the line it extends every picked track along the shortest way to the piece clicked,
+  whichever of its tracks is under the pointer (`tracksTo`): through stations, joints and junctions, on to a piece of as
+  many tracks that carries straight on, in the same place from the left, never past a loose end, so the bar's track
+  picture then changes the whole span's way at once. Where no picked track gets there (another track count, no
+  connection, a detour as in "Runs") it adds the clicked track alone; a clicked single track follows "Runs" and the pick
+  becomes whole pieces. Once every track of the picked places is picked, the pick is the whole of them again. With whole
+  places picked, Shift+click adds or takes out all the tracks of a place. A finger's tap is a Shift+click throughout.
+  While a piece is only partly picked, Direction and Remove act on the picked tracks, and the + and - buttons and the
+  level, type, speed limit, Copy, Construct, Rebuild and Enable/Disable controls are greyed, since they change whole
+  pieces (`partlyPicked`). A piece with every track picked is removed as a piece, in the same edit. See
+  [Adding a point](#reshaping-blueprint) for split mode.
 - **Runs** (`runOf`, `pathTo` in `game/blueprintPick.ts`): by default a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and
   joints where only two pieces meet, and past crossovers, which make no junction and are picked alone),

@@ -961,10 +961,32 @@ impl TrackApi {
 
     fn pick_targets(&self, edges: &[u32], slots: &[u8], stations: &[u32]) -> Result<Vec<RemoveTarget>, Issue> {
         if slots.is_empty() {
-            self.whole_remove_targets(edges, &[], stations)
-        } else {
-            self.track_remove_targets(edges, slots, &[])
+            return self.whole_remove_targets(edges, &[], stations);
         }
+        // T-8494: a piece with every one of its tracks asked for is removed as a piece.
+        let mut asked = std::collections::BTreeSet::new();
+        if edges.is_empty() {
+            return Err(Issue::NoSuchEdge { edge: u32::MAX });
+        }
+        for (&e, &slot) in edges.iter().zip(slots.iter()) {
+            if !asked.insert((e, slot)) {
+                return Err(Issue::Tracks { edge: e });
+            }
+        }
+        let full = |e: u32| {
+            let n = if self.w.net.edge_ok(e) { self.w.net.edge_recs[e as usize].n() } else { return false };
+            let of = asked.range((e, 0)..=(e, u8::MAX));
+            of.clone().count() == n as usize && of.last().is_some_and(|&(_, s)| s < n)
+        };
+        let mut whole: Vec<u32> = asked.iter().map(|&(e, _)| e).filter(|&e| full(e)).collect();
+        whole.dedup();
+        let (some, some_slots): (Vec<u32>, Vec<u8>) =
+            edges.iter().copied().zip(slots.iter().copied()).filter(|&(e, _)| !whole.contains(&e)).unzip();
+        let mut targets = if some.is_empty() { vec![] } else { self.track_remove_targets(&some, &some_slots, &[])? };
+        if !whole.is_empty() {
+            targets.extend(self.whole_remove_targets(&whole, &[], stations)?);
+        }
+        Ok(targets)
     }
 
     /// Sketch `pre` (when non-empty), run `plan_removal`, and unsketch.

@@ -455,7 +455,8 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
   selected too, mixed 50% towards the casing): a selected station's look along the
   track, a 2 px map-ink outline 3 px out from the track (or its lines, whichever is wider) with the
   casing's colour between, drawn under the track; it reads apart from a selected line's wider
-  stroke [T-1679]. Picked stations get the stations' selection outline. All rails are drawn before any middle, as the casing is, so curves and joints join
+  stroke [T-1679]. On tracks picked one by one the outline is never wider than the track spacing, and it is drawn over
+  every track's casing and under every track, so a neighbour never covers it [T-8494]. Picked stations get the stations' selection outline. All rails are drawn before any middle, as the casing is, so curves and joints join
   cleanly. Blueprint track and the lines planned on it are drawn after built track and its lines
   [T-695], so where they overlap the blueprint is on top and wins the click, as the station tool
   prefers it; the order of lines sharing track (above) holds within each.
