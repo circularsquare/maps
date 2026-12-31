@@ -1244,6 +1244,8 @@ each running line must still have the train type in the table. Existing games ke
   [T-8194, `realstops.read_roles`, `realstops.route_line`]; a ring keeps to the ring, and a stop off a fully
   mapped track goes. Where the drawn route passes a stop more than once, each call takes the pass, among those within
   30 m of the nearest, that keeps the line's whole way shortest running along the route in one direction (`realnet.stops_along`).
+  Of a line's several drawings, the one with the shortest way between the stops is taken among those that take no stop
+  more than 40 m farther than the nearest drawing does (if none does, the one with the fewest metres over), and a closed one is turned to start at a ring line's first stop (`realnet.nearest_drawing`).
   A train or metro runs to the station where its track ends (an express only to one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
   or goes (`name_unnamed`), so no station is blank [T-8193].
   A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue

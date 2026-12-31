@@ -1182,23 +1182,27 @@ def simplify(pts, tol):
 PASS_M = 30.0  # at 60 m two stops close together on Hong Kong's trams move onto one another
 OFF_WEIGHT = 3.0  # a metre from the stop to the route counts as this many along it
 BACK_WEIGHT = 10.0  # so does a metre back along it: allowed, since a drawing can have its ways out of order
+FARTHER_M = 40.0  # a drawing may pass a stop this much farther off than the nearest drawing: at 30 a better one is out by 0.5 m
+OFF_M = 400.0 # a stop this far from the route is off it
+FILL_M = 20.0
 
 
 def stops_along(shape, pts):
-    """Per stop of a line, in order, its index into the drawn route, or None for a stop off it (400 m away, or given as
+    """Per stop of a line, in order, its index into the drawn route, or None for a stop off it (OFF_M away, or given as
     None). A route may pass a stop more than once: of each pass's nearest point, those within PASS_M of the nearest
-    are tried, and the line takes the shortest way through its stops in one direction, as drawn or reversed."""
+    are tried, and the line takes the shortest way through its stops in one direction, as drawn or reversed.
+    Returns (cost, indices): the cost compares the route with the line's other drawings (nearest_drawing)."""
     cum = np.r_[0.0, np.hypot(*np.diff(shape, axis=0).T).cumsum()]
     passes = []
     for p in pts:
         dist = np.full(len(shape), np.inf) if p is None else np.hypot(*(shape - p).T)
-        near = np.flatnonzero((dist < 400) & (dist <= dist.min() + PASS_M))
+        near = np.flatnonzero((dist < OFF_M) & (dist <= dist.min() + PASS_M))
         runs = np.split(near, np.flatnonzero(np.diff(near) > 1) + 1) if len(near) else []
         at = np.array([r[np.argmin(dist[r])] for r in runs], int)
         passes.append((at, OFF_WEIGHT * dist[at]))
     drawn, turned = _one_way(cum, passes), _one_way(-cum, passes)
     # an out-and-back line costs the same both ways but for rounding: as drawn
-    return (turned if turned[0] < drawn[0] - 1.0 else drawn)[1]
+    return turned if turned[0] < drawn[0] - 1.0 else drawn
 
 
 def _one_way(cum, passes):
@@ -1217,6 +1221,35 @@ def _one_way(cum, passes):
         out.append(int(at[k]) if len(at) else None)
         k = int(link[k])
     return float(best.min()), out[::-1]
+
+
+def filled(shape):
+    """The route with points at most FILL_M apart, so a stop beside a long straight finds the route's nearest place."""
+    way = np.diff(shape, axis=0)
+    n = np.maximum(1, np.ceil(np.hypot(*way.T) / FILL_M)).astype(int)
+    seg = np.repeat(np.arange(len(way)), n)
+    part = (np.arange(n.sum()) - np.repeat(n.cumsum() - n, n)) / n[seg]
+    return np.vstack([shape[seg] + part[:, None] * way[seg], shape[-1:]])
+
+
+def nearest_drawing(shapes, pts):
+    """(the drawing of a line to use, its stops_along): of those that take no stop more than FARTHER_M farther off than the
+    nearest drawing does, the shortest between the stops; if none does, of those with the fewest metres over in all. A stop
+    off every drawing doesn't count. A closed drawing is also tried turned to start at a ring line's first stop, since no
+    hop is cut across a drawing's ends."""
+    shapes = [filled(s) for s in shapes]
+    if pts[0] is not None and pts[-1] is not None and np.array_equal(pts[0], pts[-1]):
+        for s in [s for s in shapes if np.hypot(*(s[0] - s[-1])) < 1.0]:
+            i = int(np.argmin(np.hypot(*(s - pts[0]).T)))
+            shapes.append(np.vstack([s[i:-1], s[:i + 1]]))
+    if not shapes:
+        return None, [None] * len(pts)
+    off = np.array([[0.0 if p is None else np.hypot(*(s - p).T).min() for p in pts] for s in shapes])
+    over = np.maximum(off - off.min(0) - FARTHER_M, 0.0)[:, off.min(0) < OFF_M].sum(1)
+    ways = [stops_along(s, pts) for s in shapes]
+    # a hop to a stop off the drawing costs nothing, so fewest of those comes before the way; a tie keeps the longest
+    k = min(range(len(shapes)), key=lambda k: (round(over[k]), ways[k][1].count(None), round(ways[k][0])))
+    return shapes[k], ways[k][1]
 
 
 def cmd_geom():
@@ -1264,15 +1297,8 @@ def cmd_geom():
     for l in net["lines"]:
         shapes = [np.array(l["shape"])] if l.get("shape") else shapes_by_route.get((l["feed"], l["route"]), [])
         xy = [np.array([st[k]["x"], st[k]["y"]]) for k in l["stops"]]
-        # the shape that passes nearest all stops of the line
-        best, best_d = None, np.inf
-        for s in shapes[:40]:
-            d = sum(np.min(np.hypot(*(s - p).T)) for p in xy)
-            if d < best_d:
-                best, best_d = s, d
+        best, idx = nearest_drawing(shapes[:40], [None if st[k]["key"] in l.get("at_station", ()) else p for k, p in zip(l["stops"], xy)])
         hops = []
-        idx = [None] * len(xy) if best is None else \
-            stops_along(best, [None if st[k]["key"] in l.get("at_station", ()) else p for k, p in zip(l["stops"], xy)])
         nodes = [(p if i is None else best[i]).tolist() for i, p in zip(idx, xy)]
         for k in range(len(xy) - 1):
             i, j = idx[k], idx[k + 1]

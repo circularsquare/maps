@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
 import realconfig
 import realcountry
 import realextract
@@ -110,6 +111,28 @@ class Rates(unittest.TestCase):
         self.assertEqual(ways[1:3], [[440, 220, 1110]] * 2)
         self.assertEqual((ways[3][0], y[3][2:]), (440, [2000, -3]))
         self.assertEqual(y[4], [0, -805])
+
+    def test_the_shortest_of_the_drawings_that_pass_the_stops(self):
+        # 0.001 degrees is 111 m. Paris 7's drawing past a stop and back lies nearer the stops than the right one, 11 m
+        # beside them; the third cuts the corner past the middle stop, and the fourth ends before the last
+        folds = [[0, 0], [0.013, 0], [0.008, 0], [0.01, 0], [0.01, 0.01]]
+        right = [[0, -0.0001], [0.0101, -0.0001], [0.0101, 0.01]]
+        cuts, ends = [[0, 0], [0.01, 0.01]], [[0, 0], [0.01, 0]]
+        stations = [(0, 0), (1111.9, 0), (1111.9, 1111.9)]
+        for drawings in ([folds, right, cuts, ends], [ends, cuts, right, folds]):
+            best, idx = realnet.nearest_drawing([np.array(d) * 111190 for d in drawings], [np.array(p) for p in stations])
+            self.assertAlmostEqual(LineString(best).length, LineString(right).length * 111190, 3)
+            self.assertNotIn(None, idx)
+        # one 80 m off the middle stop is refused, though 760 m shorter; a stop 400 m or more off both has no say
+        past, by = np.array([[0, 0], [2000, 0]]), np.array([[0, 0], [800, 0], [800, 380], [1000, 380], [1000, 0], [2000, 0]])
+        for middle, length in ((80, 2760), (900, 2000)):
+            best, _ = realnet.nearest_drawing([past, by], [np.array(p) for p in ((0, 0), (1000, middle), (2000, 0))])
+            self.assertAlmostEqual(LineString(best).length, length, 3)
+        # a ring drawn from half way along its last hop: that hop follows the drawing round the corner, either way round
+        ring = [[0, 0.005], [0, 0], [0.01, 0], [0.01, 0.01], [0, 0.01], [0, 0.005]]
+        for stops, hops in (([0, 1, 2, 0], [1100, 1100, 2200]), ([0, 2, 1, 0], [2200, 1100, 1100])):
+            g, = geometry({"r": ring}, stations, [{"kind": "tram", "route": "r", "stops": stops}])
+            self.assertEqual([round(LineString([g["nodes"][k], *h, g["nodes"][k + 1]]).length, -2) for k, h in enumerate(g["hops"])], hops)
 
     def test_whole_country_trains(self):
         self.assertEqual(realcountry.whole_trains([0.1, 0.1, 0], [1, 1, 0], [0.5, 0.5, 0]), [1, 0, 0])
