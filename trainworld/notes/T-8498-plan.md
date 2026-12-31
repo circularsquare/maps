@@ -321,3 +321,8 @@ Pricing the turned end among all places moved three things landing 1 had right: 
 **Now, as in landing 1:** the place is picked as for any stop, without turned ends: the quickest that has a route, else the nearest. Only if that place is the new last stop and trains come in against its arrow, it is compared with the same end turned round, and the
 quicker is taken. At most one more line priced per click. Where the turned end can't be laid no other place is tried: the stop stays as clicked and the line stops.
 **Accepted:** both arrows of a last stop, away first and then to town, stop the line at the second press; going on past it gives each platform its own way.
+
+## Settled mid-build (14), 12-31 05:55: how a new last stop on one-way track ends, one order (replaces "the quicker is taken" in (13))
+The full run showed that taking the quicker end drops a one-way loop the player's platform asks for (t7863, and t7864's first main case). Of the two ways to end at the pressed platform, as pressed and turned round, the first that holds wins:
+1. one with a route before one without; 2. one on track that is there before one that needs new crossovers; 3. as pressed.
+Time plays no part. t7863 gets its loop (both need new crossovers), t6018 turns at the platform as on master (the turned end is on track that is there, the other isn't), her Faculty click turns there (no route as pressed).
