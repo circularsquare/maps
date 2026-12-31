@@ -181,7 +181,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8567 [P2] {L:other-modes} Maglev's starting fare matches high speed's (taking, 2026-12-31, agent t8567)
+- T-8567 [P2] {L:other-modes} Maglev's starting fare matches high speed's
   - Context: Hers, 12-31, surprised that maglev exactly matches high speed at every distance: 'why doesnt it like, scale better than high speed? that would be how i gut expect it to work'. Its distance fare was 1.5x (a guess), high speed's 1.25x, and that ate its speed.
   - Goal: In a new game a maglev draws more riders than high speed, more so the farther it goes
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -245,7 +245,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
-- T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures
+- T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures (taking, 2026-12-31, agent t8559)
   - Context: Hers, 12-31: a new effective time help panel with example trips, planes and one plot of all modes ("i love effective time panels!"). Third drawing: artifacts/trainworld/review/effective-time-3.png. Plan: notes/T-8559-plan.md
   - Goal: A player sees at a glance why a rider took the train, the car or a plane
 - T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view
@@ -258,7 +258,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8568 [P3] {L:help-tutorial} Modes window shows the riders needed to cover running costs
-  - Context: Hers, 12-31: 'might be worth adding a column in modes panel for like breakeven average load. roughly.' Fares and running costs scale alike by country (maglev's cost doesn't), so it hangs on trip length: a 10-car metro 12% at 10 km, 16% at 20; high speed 27% at 200 km.
+  - Context: Hers, 12-31: 'might be worth adding a column in modes panel for like breakeven average load. roughly.' Fares and running costs scale alike by country (maglev's cost doesn't), so it hangs on trip length: with a new game's fares ($2.50 + 20 cents a km in the US; bus x0.8) a 10-car metro 5% at 10 km, high speed 11% at 200 km, a bus 19% at 5 km.
   - Goal: The Modes window says roughly how full each mode must run to pay for itself
 - T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter
   - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.

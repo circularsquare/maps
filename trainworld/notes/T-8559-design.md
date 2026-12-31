@@ -28,6 +28,10 @@ Pictures `effective-time-3.png`, `-3-dark.png`, `-3-phone.png`; page `c3.html` (
 | 2,000 | 1,427 | 1,442 | 1,256 | 171 min, 12% |
 
 The plane passes High speed at 865 km, before and now, and Maglev at 853 km before, 1,050 km now.
+- **Rail's dollars are at 40% too** (checked in the code 12-31): the route search weighs them by `popFares` with `marketFareWeight`, 2.232 min a US dollar in Canada; the split
+  between modes reprices the fare for each income group (`intercity/pass.rs`, `fare_d` and `mix.at`, against `rule.alt` for car and plane), 2.249 on average. The Weekend's
+  243 min are $108. `scratch/t8567/compare.ts` came out lower because it uses `START_NODES` ($1.00 + 8 cents a km in the US), where a new game starts with
+  `startFares` and `startNodes`: 2.5 times that ($2.50 + 20 cents).
 - Street trams run at 60 km/h at most (`streetTram` `vCapKmh`); version 2 had 75. The line moves by 1 min at 25 km.
 - Ride times equal `trackSpecs.ts` `averageKmh` at 1, 5 and 20 km for Train, Metro, Intercity, High speed and Maglev.
 
