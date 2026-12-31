@@ -242,7 +242,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
   - Goal: She picked a look, and Help opens the modes window and the explainer
-- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color (taking, 2026-12-30, agent t8513)
+- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color
   - Context: Hers, 12-30 23:40, two pictures: 10% and 20% look like the water, the water has two colors (region fills cover it at 65%), the button's icon is unreadable, it touches the shop button and has another size. She wants the name Region achievements.
   - Goal: Every step is easy to tell from water and land, water has one color, the two buttons match
 
@@ -386,7 +386,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: T-8474's four city builds: on master and on t8474 alike, Line 4 runs 32.9 km from Shanghai Indoor Stadium to Yishan Road, 983 m apart. T-8248b's report had no detour, so something since caused it. Other loop lines may have it too.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service
+- T-8508 [P3] {L:real-networks} Two real metro lines run half their real service (taking, 2026-12-31, agent t8508)
   - Context: T-8503's comparison, 12-30: Mexico City's Line 7 runs 9 of the 18.5 trains an hour its data asks, Tokyo's Oedo 9.4 of 20. Older than 0.6's changes. Look first at the capacity cut in real_finish.rs#fit_trains; count such lines over the rebuilt 63.
   - Goal: Lines in real networks run the service the data gives, or the note says what stops them
 - T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
