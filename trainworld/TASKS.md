@@ -165,7 +165,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left: stages M4 to M8 of notes/T-4334.md section 4: track and station tools (M4), mode lists, name, icon and color shown to you (M5), map drawing and snapping to real monorails (M6), docs, wiki, changelog and one game run (M7), real-network starts on monorail track (M8). M1 to M3 are T-4483 to T-4485. It crosses other track flat (your 12-20).
   - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
   - Other: notes/T-4334.md
-- T-8203 [P2] {L:other-modes} {waits:t8530, t8498, t8399 and t8487 on master (same files); then the branch in tree t8203b is rebased, brief text in the shell history: bring it onto master, do not rewrite} Each line stores its own mode
+- T-8203 [P2] {L:other-modes} {waits:0.6 cut; its plan for landing 2 is being brought up to date} Each line stores its own mode
   - Context: Landing 2 is next: clockEdits.ts addLine still asks stops_tram for a new line's cars. The stored mode is in, save level 138.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
