@@ -105,8 +105,9 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   country's fit if it isn't on the board (`fit_board.py measure <cc> --label "..."`).
   **After**: tell her the three fit numbers' change against the with-cut game the country had before, labelled that way, never against
   "10 km" (say so if no with-cut measure exists). An expected result (small, or the size and direction the change predicts) ships without her (`fit_board.py yes <cc>`), and so does one whose only miss is a low share of trips over
-  10 km, down to 0.09. Any other miss or strange figure puts that country back to its copy from before the solve, and goes to
-  her; it never holds up work in other places.
+  10 km, down to 0.09. A country a little outside a range or limit for a plain reason you can name (Macau, 10 km from end to end, has 7.6% of trips over 10 km) also
+  ships, and she is told the figure and the reason (12-30: "these sorts of things dont need to hold things up, i think. u can just go ahead and notify me."). A big miss,
+  or a strange figure you can't explain, puts that country back to its copy from before the solve, and goes to her; it never holds up work in other places.
 - **A major world change gets a changelog item** (`tools/changelog.py add`) when it first ships, never during release prep, under the release it
   shipped in; one missed is added to that release's own file (the app's copy is the trainworld
   orchestrator's).

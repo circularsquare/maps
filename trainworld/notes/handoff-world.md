@@ -7,19 +7,19 @@ State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live
 trainworld orchestrator 14, local_082d3eb8-66e3-4889-9976-330713fe792a since 12-30 14:40; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
 
-## State 12-30 14:52 (read this first; it overrides the sections below)
+## State 12-30 14:52 (read this first; Anita 12-30: rubber-tired metros stay normal Metro, "see if anyone asks", no hand list; it overrides the sections below)
 
-Good freeze: **20261230-041116** (publishable; Taiwan, 20 new cities, denser centers in Korea, North Korea and the Philippines). 8800 runs on it.
+Good freeze: **20261230-194418** (publishable; Taiwan's network, 20 new cities, denser centers in Korea, North Korea, the Philippines, China, Macau, Taiwan and Mongolia). 20261230-041116, which 8800 was built on, is gone.
 **Agent limit 8** (Anita 12-29: "maybe lets lower cap to 8 fornow"), both orchestrators together; a resume isn't refused by the tool, so look at `codex_agent.py list` and count helpers first.
 All of the old session's workers have ended; nothing of world data's is left in a tree but T-8430's `targets`.
 
 **Big data run** (notes/big-data-run.md: denser centers T-791, borders and coast T-6033, medical T-1258), scripts and logs in artifacts/trainworld/scratch/bigrun/launch. Undo: data/undo/T-791, kept until the last batch is published.
 - **Batch 1k (KR, KP, PH): done**, checked good.
-- **Batch 2 (CN, MO, TW, MN): done and good**, 12-30 19:28 (runs 20261230-070248 and 20261230-175536). Newest freeze **20261230-192613**; not publishable only because **Macau is held on the fit board** (7.6% of trips over 10 km, 7.8% before, bar 9%; asked, a-2026-12-30-46). **On her yes:** `fit_board.py yes MO` (plain python), a freeze if the status still says not publishable, then the id to the main orchestrator for 8800.
+- **Batch 2 (CN, MO, TW, MN): done and good**, 12-30. Final freeze **20261230-194418**, publishable, sent to the main orchestrator (Macau's yes from Anita, 12-30).
   Checked with scratch/t791after/after.py (20261230-070248.txt, 20261230-175536.txt). Jobs near the center: Beijing (6 km) 14.5 to 17.8%, Guangzhou (5 km) 20.0 to 25.6, Nanjing 22.4 to 26.6, Taipei 10.4 to 11.4, Ulaanbaatar 39.0 to 40.4; Shanghai unchanged (published counts). Mean commute CN 7.56 to 7.67 km, TW 5.23 to 5.38, MN 4.43 to 4.51, MO 2.58 to 2.38. The three LOST airports (shi, xuz, hua) are right: each had been in two zones. Its trip bands part no longer runs (worker_copy.py refuses outside a worker); the fit board covers it. Changelog item added (T-791); add countries to it with later batches.
   For batch 3 and later: raise DRIVES_S (3600, world_run.py) or fill the driving times cache first (`market_drives.py build --jobs 2 --out <scratch>`), since China's needed about 2 hours.
   122 Chinese zones wait for map files (prep2.log). Expect short commutes in other small far-off zones of later batches.
-- **Indonesia and Timor-Leste wait for Anita**: may we ask Wikidata for about 500 more small airports (383, and 113 in Canada)? Asked 12-30 01:29, filed as a-2026-12-30-34. On her yes: scratch/bigrun/air2/fill.py with small airports added, then ID,TL. Any country with a missing airport stops the same way: missing3.py lists them before every batch (Europe, India and others have some).
+- **Indonesia and Timor-Leste are next** (Anita 12-30: "small airports: yes"; 496 asked and saved, scratch/bigrun/air2/fill2.py): `solve T-791 ID,TL` as launch/batch1b.cmd, once T-8395 landing 1 is on master and the main orchestrator names nothing else for pipeline/. missing3.py lists missing airports before every batch.
 - **msd (Azerbaijan), miv (Nicaragua), sjw (Pakistan) need a full rebuild before their groups are solved** (msd-az, mag-ni, kar-pk, batches 5, 6 and 8): 20 to 24% of their jobs lie in water, from the November builds (T-8477.md). Their map files (Geofabrik) are not on disk: ask Anita with the sizes, together with the other files of those batches.
 - **Batch 3 (Europe)** next: lower the row Austria to Switzerland first (24,215 against 16,615, T-7559).
 

@@ -148,6 +148,7 @@ No new text in the game. One changelog line, for Anita to word:
 "new games on real networks run Metro trains on metro lines, and monorails and maglevs have their own track"
 
 ## Not asked for
+- Answered 12-30: "lets actually leave this as normal metro for now. see if anyone asks. the benefit is compatibility."
 - **Rubber-tired metros:** should the real ones get the game's rubber-tired trains and track? The map data can't say which they are, so it needs a short
   hand list. From memory, to be checked against a source: Montreal, Sapporo, most of Mexico City, five Paris lines, three in Santiago.
 
