@@ -956,7 +956,7 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
         assert!(hovered.as_ref().is_some_and(|p| p.as_ref().is_ok_and(|p| p.1) == (refuse > 0)), "{tag}");
         for (side, (line, states)) in cold.iter().enumerate() {
             // (a place a click took instead of the quickest is no answer for a platform)
-            let saved = if refuse > 0 { 0 } else { station };
+            let saved = if refuse > 0 || s.a.line_broken(l) { 0 } else { station };
             assert_eq!(plan(&mut s.a, side as u8), (line.clone(), states - saved), "{tag}, side {side}");
             assert_eq!(kept(&s.a), hovered, "{tag}, side {side}: the kept place stays");
             assert_eq!(s.a.can_platform_stop(l, st, side as u8, 255), super::platforms::PlatReach::Ok, "{tag}, side {side}");

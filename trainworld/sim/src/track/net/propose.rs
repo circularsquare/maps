@@ -605,6 +605,8 @@ impl Network {
 
     /// `propose_cycle` where only a trip able to tie one of `limit` real seconds is wanted; None where there is none.
     pub fn propose_cycle_under(&self, c: &CycleRuns, off: &mut Candidates, limit: f64) -> Option<Proposal> {
+        #[cfg(test)]
+        crate::track::scans::count("crossover plan", 1);
         let built = CycleRuns { view: View { built_only: true, ..c.view }, ..*c };
         // No way over built track serves an unbuilt stop or passes a waypoint on unbuilt track, and a search for one goes
         // on through all of it.

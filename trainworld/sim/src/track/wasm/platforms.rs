@@ -4,6 +4,7 @@
 use super::click_path::{put_tail, Adds, DryClick};
 use super::crossovers::{CycleInput, EditKind, Laid, PendingLineEdit, PlacerOutcome};
 use super::slot_price::{choose_runs_where, Price};
+use super::stop_places::Found;
 use super::stop_places::HOVER_PAUSED;
 use super::*;
 use crate::track::complexes::ComplexesOnce;
@@ -587,7 +588,7 @@ impl TrackApi {
         let side = side.min(ONLY as u32) as u8;
         self.last_click_tier = (-1.0, -1.0);
         match self.plan_click(id, station, side, place, &[]) {
-            Ok((d, kind, more)) => {
+            Ok((d, kind, found)) => {
                 let snap = (self.dry.is_none() && kind != EditKind::Removal)
                     .then(|| self.click_snapshot(id)).flatten();
                 let ran = !self.w.net.line_broken[id as usize];
@@ -608,7 +609,7 @@ impl TrackApi {
                     }
                     self.finish_line_edit(id, d, false, false, EditKind::Add, res)
                 } else {
-                    self.put_stop(id, d, false, more, &RunStop::pinned(station, side, (place < NO_PLACE as u32).then_some(place as u8)), |a, left_out| Some(a.plan_click(id, station, side, place, left_out).ok()?.0))
+                    self.put_stop(id, d, false, found, &RunStop::pinned(station, side, (place < NO_PLACE as u32).then_some(place as u8)), |a, left_out| Some(a.plan_click(id, station, side, place, left_out).ok()?.0))
                 };
                 self.record_click_tier(id, r, snap, |_, _| true);
                 r
@@ -658,8 +659,8 @@ impl TrackApi {
             if cands.is_empty() {
                 return self.refuse(Issue::StopTwice { line: id, node: station });
             }
-            let Some((line, more)) = self.best_or_nearest(id, &d, &cands, false, true, &[], &stop) else { return self.refuse(Issue::OneWayReach { line: id }) };
-            return self.put_stop(id, line, true, more, &stop, |a, left_out| Some(a.best_or_nearest(id, &d, &cands, false, true, left_out, &stop)?.0));
+            let Some((line, found)) = self.best_or_nearest(id, &d, &cands, false, true, &[], &stop) else { return self.refuse(Issue::OneWayReach { line: id }) };
+            return self.put_stop(id, line, true, found, &stop, |a, left_out| Some(a.best_or_nearest(id, &d, &cands, false, true, left_out, &stop)?.0));
         }
         if d.exact && !slot_fits(&d, r, hop + 1, &stop) {
             return self.refuse(Issue::StopTwice { line: id, node: station });
@@ -1181,7 +1182,10 @@ impl TrackApi {
                 if ones.is_empty() { ends.push(with_runs(net, d, cand)) } else { cands.extend(ones.into_iter().map(|runs| with_runs(net, d, runs))) }
             }
         }
-        match choose_runs_where(net, id, d, &cands, self.turnbacks_enabled(), None, Some(station)) {
+        // (each place without a route is a long search on a stopped line)
+        let near = if self.line_broken(id) { self.nearest_runs(id, &cands, false, &RunStop::auto(station)) } else { None };
+        let tried = near.as_ref().map_or(&cands[..], std::slice::from_ref);
+        match choose_runs_where(net, id, d, tried, self.turnbacks_enabled(), None, Some(station)) {
             Some((.., route)) => Ok(route.data),
             None => {
                 cands.extend(ends);
@@ -1295,12 +1299,17 @@ impl TrackApi {
         }
     }
 
-    /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network: its cycle on
-    /// existing track, else the line with no path, for `lay_line`. Never refuses and never commits.
+    /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network. Never refuses and never
+    /// commits.
     pub(super) fn plan_removal_ops(&self, id: u32, d: LineData, view: LineView) -> Vec<Op> {
-        let mut ld = route_on_track(&self.w.net, id, &d, view, false, None).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
+        vec![Op::Line { id, data: Some(self.removal_line(id, &d, view)) }]
+    }
+
+    /// The line of `plan_removal_ops`: `d` on its cycle on existing track, else with no path, for `lay_line`.
+    fn removal_line(&self, id: u32, d: &LineData, view: LineView) -> LineData {
+        let mut ld = route_on_track(&self.w.net, id, d, view, false, None).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
         ld.end_at_turns(&self.w.net);
-        vec![Op::Line { id, data: Some(ld) }]
+        ld
     }
 
     /// `plan_removal_ops` for line `l`, which loses a stop as its station goes: an end that gives it takes free platforms
@@ -1373,18 +1382,23 @@ impl TrackApi {
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
         settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
-            let ops = self.plan_removal_ops(id, d.clone(), from.see(&self.w.net, &d));
+            let mut tries = vec![self.removal_line(id, &d, from.see(&self.w.net, &d))];
+            if tries[0].path.is_empty() {
+                // One on existing track goes first, then `d`, before one over new crossovers.
+                tries.extend(self.left_end_turned(id, &d).iter().map(|line| self.removal_line(id, line, from.see(&self.w.net, line))));
+                tries.sort_by_key(|line| line.path.is_empty());
+            }
             if let Some(inv) = pre_inv {
                 self.w.unsketch(inv);
             }
-            let d_routed = ops.iter().rev().find_map(|op| match op {
-                Op::Line { data: Some(ld), .. } => Some(ld.clone()),
-                _ => None,
-            });
-            if let Some(ld) = d_routed {
-                let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal, None);
-                if r == 0 {
-                    return Ok(0);
+            let only = tries.len() == 1;
+            for line in tries {
+                if !self.refuse_place() && self.run_line_turnbacks_kind(id, line, pre_ops.clone(), true, EditKind::Removal, None) == 0 {
+                    // (a stop is turned round only to run)
+                    if only || !self.line_broken(id) {
+                        return Ok(0);
+                    }
+                    self.take_back();
                 }
             }
             // Fallback: commit not-running line so removal never refuses.
@@ -1602,9 +1616,9 @@ impl TrackApi {
         self.pointed(Pointed::Platform { line: id, station, side: side as u32, place }, |a| a.dry_platform_stop(id, station, side, place, false).0)
     }
 
-    /// T-5416 §2.1: plan a click on `(station, side, place)` for line `id`: the line, the kind of edit, and whether the stop
-    /// may have other places, which `left_out` then asks for (`put_stop`). Any answer is none where the hover pauses.
-    pub(super) fn plan_click(&mut self, id: u32, station: u32, side: u8, place: u32, left_out: &[Runs]) -> Result<(LineData, EditKind, bool), PlatReach> {
+    /// T-5416 §2.1: plan a click on `(station, side, place)` for line `id`: the line, the kind of edit, and what is known of its
+    /// place (`put_stop`), whose next ones `left_out` asks for. Any answer is none where the hover pauses.
+    pub(super) fn plan_click(&mut self, id: u32, station: u32, side: u8, place: u32, left_out: &[Runs]) -> Result<(LineData, EditKind, Found), PlatReach> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(PlatReach::NoRoute) };
         d.end_at_turns(&self.w.net);
         let d = d;
@@ -1630,13 +1644,13 @@ impl TrackApi {
                     move_visit(&mut next, (r, idx), station, side, place_opt);
                 }
             }
-            return Ok((next, EditKind::Add, false));
+            return Ok((next, EditKind::Add, Found::Only));
         }
 
         if let Some(next) = end.as_ref().zip(place_opt).and_then(|(end, p)| end.clicked(&d, station, p)) {
             let lists = end.is_some_and(|end| end.click == EndClick::Adds) && !d.path.is_empty();
             let kind = if lists { EditKind::Light } else { EditKind::Move };
-            return Ok((next, kind, false));
+            return Ok((next, kind, Found::Only));
         }
 
         // 1. Off: the stops at `(station, side, place)` come off, an end whole.
@@ -1667,7 +1681,7 @@ impl TrackApi {
                     }
                 }
             }
-            return Ok((off, EditKind::Removal, false));
+            return Ok((off, EditKind::Removal, Found::Only));
         }
 
         if wrong_way(&self.w.net, &d, station, side, place) {
@@ -1679,20 +1693,20 @@ impl TrackApi {
         if let Some(at) = visit.filter(|&at| movable(&d, at)) {
             let mut moved = d;
             move_visit(&mut moved, at, station, side, place_opt);
-            return Ok((moved, EditKind::Move, false));
+            return Ok((moved, EditKind::Move, Found::Only));
         }
         let was_closed = exact_closed(&d.circuit.runs()[0]);
 
         // 0-stop line: clicking the first platform sets the first stop directly (valid non-running state).
         if d.circuit.runs()[0].is_empty() && d.circuit.runs()[1].is_empty() {
-            return Ok((with_runs(&self.w.net, &d, [vec![RunStop::pinned(station, side, place_opt)], vec![]]), EditKind::Add, false));
+            return Ok((with_runs(&self.w.net, &d, [vec![RunStop::pinned(station, side, place_opt)], vec![]]), EditKind::Add, Found::Only));
         }
 
         let new_stop = RunStop::pinned(station, side, place_opt);
         // (places are left out only after one had a route)
         let Some(cut_off) = (if left_out.is_empty() { self.w.net.cut_off_step(&d, &new_stop) } else { Some(false) }) else { return Err(PlatReach::NoRoute) };
         let quickest = |a: &Self, cands: &[LineData]| {
-            a.best_or_nearest(id, &d, cands, cut_off, false, left_out, &new_stop).map(|(line, more)| (line, EditKind::Add, more)).ok_or(PlatReach::NoRoute)
+            a.best_or_nearest(id, &d, cands, cut_off, false, left_out, &new_stop).map(|(line, found)| (line, EditKind::Add, found)).ok_or(PlatReach::NoRoute)
         };
         if let Some(ring) = &ring {
             // Another platform of a station the line stops at goes in right before or after that stop.
@@ -1738,16 +1752,17 @@ impl TrackApi {
                 places.cut_off.set(station_cut_off);
                 Ok(places.all().ok_or(PlatReach::NoRoute)?.iter().flat_map(|line| pinned(&a.w.net, line)).collect())
             };
-            if cut_off {
+            // (a stopped line has all its places ranked at once, the station's best place first being a search each)
+            if cut_off || self.line_broken(id) {
                 // (trains may still get to another platform of the station)
-                let station_cut_off = self.w.net.cut_off_step(&d, &RunStop::auto(station)).ok_or(PlatReach::NoRoute)?;
+                let station_cut_off = cut_off && self.w.net.cut_off_step(&d, &RunStop::auto(station)).ok_or(PlatReach::NoRoute)?;
                 return quickest(self, &everywhere(self, station_cut_off)?);
             }
             let net = &self.w.net;
             for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
                 let runs = p.runs(net, id, &d, station, &cx).ok_or(PlatReach::NoRoute)?;
                 if let Some(best) = self.pick_best_runs(id, &d, &pinned(net, &with_runs(net, &d, runs)), false, left_out, &new_stop) {
-                    return Ok((best, EditKind::Add, true));
+                    return Ok((best, EditKind::Add, Found::Quickest));
                 }
                 if net.hover.paused() {
                     return Err(PlatReach::NoRoute);
@@ -1766,7 +1781,7 @@ impl TrackApi {
                         None => pick.line,
                     };
                     if let Some(best) = self.pick_best_runs(id, &d, &pinned(&self.w.net, &at), false, left_out, &new_stop) {
-                        return Ok((best, EditKind::Add, true));
+                        return Ok((best, EditKind::Add, Found::Quickest));
                     }
                     if self.w.net.hover.paused() {
                         return Err(PlatReach::NoRoute);

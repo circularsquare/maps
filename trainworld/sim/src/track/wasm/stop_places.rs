@@ -19,6 +19,16 @@ thread_local! {
 /// What an edit gives where the hover trying it pauses: not 0, so nothing is read from the map after it.
 pub(super) const HOVER_PAUSED: u32 = 1;
 
+/// What `put_stop` knows of the place it is given.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Found {
+    /// Nothing else is tried where it can't be built.
+    Only,
+    /// The quickest: where it can't be built, the next one is tried.
+    Quickest,
+    NoRoute,
+}
+
 /// The places `station` can take on rail line `id`, `d`. Filling a place's runs in searches too, so each is filled in
 /// only when asked for, and ruled out by its order alone where it can be.
 pub(super) struct StopPlaces<'a> {
@@ -255,9 +265,11 @@ pub(super) fn slot_cands(net: &Network, id: u32, d: &LineData, station: u32, cx:
 }
 
 /// The runs of line `id` as `d` with its stops in `order`, carrying forward its pinned and one-way stops. Without
-/// `search`, `order` is known to have no route.
+/// `search`, `order` is known to have no route. A stopped line is never searched for: it has as many orders as places, and
+/// most have no route, which takes a search longest to find out.
 fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce, search: bool) -> Runs {
     let from = net.edit_from(id);
+    let search = search && !net.line_broken[id as usize];
     let hint = if search { PathHint::Search(from.see_stops(net, &Runs::default(), order, &d.circuit, d.pick)) } else { PathHint::NoRoute };
     let mut runs = crate::track::runs::autofill_in(net, d.circuit.runs(), order, d.one_way, hint, cx);
     if d.exact {
@@ -564,9 +576,9 @@ impl<'a> HopWalks<'a> {
 }
 
 impl TrackApi {
-    /// The runs that put `station` onto rail line `id` in its quickest place not in `left_out` (`stop_pick`), and
-    /// `StopPick::retried`; where no place has a route, the nearest one. Err(None) too where the hover pauses.
-    pub(super) fn best_runs(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs]) -> Result<(LineData, bool), Option<LineData>> {
+    /// The runs that put `station` onto rail line `id` in its quickest place not in `left_out` (`stop_pick`); where no place
+    /// has a route, the nearest one. Err(None) too where the hover pauses.
+    pub(super) fn best_runs(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs]) -> Result<(LineData, Found), Option<LineData>> {
         let net = &self.w.net;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.trackless(station)
             || d.stops.contains(&station) || tapped_stop(net, d.circuit.runs().iter().flatten(), station).is_some() {
@@ -574,22 +586,23 @@ impl TrackApi {
         }
         if net.one_way_station(station) {
             if let Some(runs) = crate::track::runs::stand_in_to_stop(d.circuit.runs(), station) {
-                return Ok((with_runs(net, d, runs), false));
+                return Ok((with_runs(net, d, runs), Found::Quickest));
             }
         }
         if let Some(line) = loop_lap_insert(net, d, station) {
-            return Ok((line, false));
+            return Ok((line, Found::Quickest));
         }
         if d.stops.is_empty() {
             let from = net.edit_from(id);
             let runs = crate::track::runs::autofill_in(net, d.circuit.runs(), &[station], d.one_way, PathHint::Search(from.see(net, d)), cx);
-            return Ok((with_runs(net, d, runs), false));
+            return Ok((with_runs(net, d, runs), Found::Quickest));
         }
-        self.stop_pick(id, d, station, cx, left_out, false).ok_or(None)?.map(|p| (p.line, p.retried)).map_err(|all| self.nearest_runs(id, &all, false, &RunStop::auto(station)))
+        self.stop_pick(id, d, station, cx, left_out, false).ok_or(None)?.map(|p| (p.line, if p.retried { Found::Only } else { Found::Quickest })).map_err(|all| self.nearest_runs(id, &all, false, &RunStop::auto(station)))
     }
 
     /// The quickest place not in `left_out` for `station` on rail line `id`, `d`, priced by `choose_slots` on the one
-    /// router; where none has a route, the line with the stop in each (filling them in can be a search too). Worked out once
+    /// router; where none has a route, the line with the stop in each (filling them in can be a search too). On a stopped line
+    /// only the nearest are priced, and the first of them is given (`choose_near`). Worked out once
     /// for the station and all its platforms, by whichever hover or click asks first, and kept until something changes.
     /// `platform`: asked for one of its platforms, which trains can get to (so `Network::cut_off` isn't asked again), and
     /// a kept place that a click took because a better one couldn't be built is no answer. None where the hover pauses.
@@ -602,8 +615,18 @@ impl TrackApi {
             cut.to_mut().end_at_turns(net);
         }
         let d = cut.as_ref();
+        let stopped = self.line_broken(id);
         let price = || {
             let places = StopPlaces::new(net, id, d, station, cx);
+            if stopped {
+                let new = RunStop::auto(station);
+                let cut_off = net.cut_off_step(d, &new)?;
+                let all: Vec<LineData> = places.all()?.into_iter().cloned().collect();
+                return Some(match self.choose_near(id, d, &all, cut_off, false, &new)? {
+                    Ok((_, price, routed, route)) => Ok(StopPick { line: route.data.clone(), price, routed, route, retried: false }),
+                    Err(line) => Err(vec![line]),
+                });
+            }
             let won = if platform { places.quickest(left_out, turnbacks) } else { places.choose(left_out, turnbacks) };
             if net.hover.paused() {
                 return None;
@@ -656,29 +679,45 @@ impl TrackApi {
         self.refuse(Issue::LinePath { line: id })
     }
 
-    /// The quickest of `cands` not in `left_out` (`pick_best_runs`), and true; where none has a route the nearest
-    /// (`nearest_runs`, `end_turned`), and false: only the first pick may be that one. `new` is the stop they put in. `cut_off`:
-    /// `Network::cut_off` says that it has no route, so none is priced. None too where the hover pauses.
-    pub(super) fn best_or_nearest(&self, id: u32, d0: &LineData, cands: &[LineData], cut_off: bool, allow_dup: bool, left_out: &[Runs], new: &RunStop) -> Option<(LineData, bool)> {
+    /// The quickest of `cands` not in `left_out` (`pick_best_runs`); where none has a route the nearest (`nearest_runs`,
+    /// `end_turned`): only the first pick may be that one. On a stopped line only the nearest are priced (`choose_near`).
+    /// `new` is the stop they put in. `cut_off`: `Network::cut_off` says that it has no route, so none is priced. None too
+    /// where the hover pauses.
+    pub(super) fn best_or_nearest(&self, id: u32, d0: &LineData, cands: &[LineData], cut_off: bool, allow_dup: bool, left_out: &[Runs], new: &RunStop) -> Option<(LineData, Found)> {
+        if self.line_broken(id) {
+            return match self.choose_near(id, d0, cands, cut_off, allow_dup, new)? {
+                Ok((_, price, _, route)) => self.end_turned(id, d0, route.data, Some(price.on_track), allow_dup, left_out, new),
+                Err(line) => self.end_turned(id, d0, line, None, allow_dup, left_out, new),
+            };
+        }
         #[cfg(test)]
         if cut_off && crate::track::net::bound_mode() == crate::track::net::Bound::Check {
             self.w.net.hover.afresh(|| assert!(choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), &[], allow_dup).is_none(), "the new stop of line {id} is no cut off"));
         }
         if let Some(line) = (!cut_off).then(|| self.pick_best_runs(id, d0, cands, allow_dup, left_out, new)).flatten() {
-            return Some((line, true));
+            return Some((line, Found::Quickest));
         }
         if !left_out.is_empty() || self.w.net.hover.paused() {
             return None;
         }
         let line = self.nearest_runs(id, cands, allow_dup, new)?;
-        self.end_turned(id, d0, line, None, allow_dup, left_out, new).map(|line| (line, false))
+        self.end_turned(id, d0, line, None, allow_dup, left_out, new)
+    }
+
+    /// The nearest of `cands` that has a route, priced; where none has, the nearest. On a stopped line, where each place
+    /// without a route is a long search: at most two are priced, the nearest and one level with it. None where the hover pauses.
+    fn choose_near(&self, id: u32, d0: &LineData, cands: &[LineData], cut_off: bool, allow_dup: bool, new: &RunStop) -> Option<Result<Choice, LineData>> {
+        let net = &self.w.net;
+        let mut near = self.nearest_places(id, cands, allow_dup, new, if cut_off { 1 } else { 2 })?;
+        let won = near.iter().filter(|_| !cut_off).find_map(|line| choose_runs(net, id, d0, std::slice::from_ref(line), self.turnbacks_enabled(), &[], allow_dup));
+        (!net.hover.paused()).then(|| won.ok_or_else(|| near.swap_remove(0)))
     }
 
     /// The quickest of `cands` not in `left_out`, each with the stop `new` (`end_turned`). None where none has a route, and
     /// where the hover pauses.
     pub(super) fn pick_best_runs(&self, id: u32, d0: &LineData, cands: &[LineData], allow_dup: bool, left_out: &[Runs], new: &RunStop) -> Option<LineData> {
         let (_, price, _, route) = choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), left_out, allow_dup)?;
-        self.end_turned(id, d0, route.data, Some(price.on_track), allow_dup, left_out, new)
+        Some(self.end_turned(id, d0, route.data, Some(price.on_track), allow_dup, left_out, new)?.0)
     }
 
     /// `line`, or where its new end is `new` and trains come in against that platform's track, `line` with the end turned
@@ -686,17 +725,18 @@ impl TrackApi {
     /// one over new crossovers, then the end as clicked. `on_track`: which of these `line` has, None without a route. None
     /// where the hover pauses.
     #[allow(clippy::too_many_arguments)]
-    fn end_turned(&self, id: u32, d0: &LineData, line: LineData, on_track: Option<bool>, allow_dup: bool, left_out: &[Runs], new: &RunStop) -> Option<LineData> {
+    fn end_turned(&self, id: u32, d0: &LineData, line: LineData, on_track: Option<bool>, allow_dup: bool, left_out: &[Runs], new: &RunStop) -> Option<(LineData, Found)> {
+        let found = if on_track.is_some() { Found::Quickest } else { Found::NoRoute };
         if on_track == Some(true) {
-            return Some(line);
+            return Some((line, found));
         }
         let net = &self.w.net;
-        let Some((r, turned)) = new_end(net, id, &line, new).zip(net.turned_round(new)) else { return Some(line) };
+        let Some((r, turned)) = new_end(net, id, &line, new).zip(net.turned_round(new)) else { return Some((line, found)) };
         let run = &line.circuit.runs()[r];
         // (trains that come in the track's way would have to run past, turn and come back in: two turns more)
         let way_in = OrderHop { came: None, ..OrderHop::new(&run[run.len() - 2..], true) };
         if HopWalks::new(net, id, new).cost(way_in).wrong == 0 || net.cut_off_step(d0, &turned)? {
-            return Some(line);
+            return Some((line, found));
         }
         let mut next = line.clone();
         move_visit(&mut next, (r, run.len() - 1), turned.node, turned.side, turned.place);
@@ -704,7 +744,24 @@ impl TrackApi {
         if net.hover.paused() {
             return None;
         }
-        Some(priced.filter(|p| on_track.is_none() || p.1.on_track).map_or(line, |p| p.3.data))
+        Some(priced.filter(|p| on_track.is_none() || p.1.on_track).map_or((line, found), |p| (p.3.data, Found::Quickest)))
+    }
+
+    /// `d`, which a stop taken off left with no route, with its new end turned round (`end_turned`): that end, or on an exact
+    /// line the stop after it, which only a route would make the end (`cut_at_turns`). Only those with a route.
+    pub(super) fn left_end_turned(&self, id: u32, d: &LineData) -> Vec<LineData> {
+        let net = &self.w.net;
+        let Some(ring) = crate::track::ring::ring(&d.circuit) else { return vec![] };
+        let n = ring.stops.len();
+        let was_end = |i: usize| net.line_runs(id).iter().any(|run| run.last().is_some_and(|s| s.node == ring.stops[i].node));
+        let new = (0..2).filter(|&e| !was_end(ring.ends[e]));
+        new.flat_map(|e| (0..=usize::from(d.exact)).map(move |k| (e, k))).filter_map(|(e, k)| {
+            let mut edit = RingEdit { stops: ring.stops.clone(), ends: ring.ends, to: (0..n).map(Some).collect() };
+            edit.ends[e] = (edit.ends[e] + k) % n;
+            let end = edit.stops[edit.ends[e]];
+            let line = edit.stays_open().then(|| d.recut(net, &ring, &edit, None))?;
+            self.end_turned(id, d, line, None, true, &[], &end).filter(|x| x.1 == Found::Quickest).map(|x| x.0)
+        }).collect()
     }
 
     /// `line` with the end that `end_turned` turned round as `new`, the stop clicked. None where it turned none.
@@ -721,9 +778,15 @@ impl TrackApi {
     /// metres, which alone decide on a normal line. It is given settled, but for a kind of loop that comes off. None too where
     /// the hover pauses.
     pub(super) fn nearest_runs(&self, id: u32, cands: &[LineData], allow_dup: bool, new: &RunStop) -> Option<LineData> {
+        self.nearest_places(id, cands, allow_dup, new, 1)?.pop()
+    }
+
+    /// `nearest_runs`, and up to `most` places in all with the next ones level with it, whose clicks aren't refused either.
+    fn nearest_places(&self, id: u32, cands: &[LineData], allow_dup: bool, new: &RunStop, most: usize) -> Option<Vec<LineData>> {
         let net = &self.w.net;
         let cands: Vec<LineData> = cands.iter().map(|line| settled(net, id, line, true)).collect();
         let mut order: Vec<usize> = (0..cands.len()).collect();
+        let mut keys = vec![[0.0; 6]; cands.len()];
         if order.len() > 1 {
             let ends = |runs: &Runs| [1, 0].map(|r| runs[r].last().map(|s| (s.node, s.side, s.place)));
             let kept = ends(net.line_runs(id));
@@ -731,7 +794,7 @@ impl TrackApi {
                 line.circuit.runs().iter().flat_map(|r| r.windows(2)).map(|w| net.passage_m(w[0].serves, w[1].serves)).sum()
             }).collect();
             let track = least_track(net, id, &cands, &straight, new);
-            let keys: Vec<[f64; 6]> = cands.iter().enumerate().map(|(i, line)| {
+            keys = cands.iter().enumerate().map(|(i, line)| {
                 let run = &line.circuit.runs()[0];
                 let apart = run.first().zip(run.last()).map_or(0.0, |(a, b)| net.passage_m(a.serves, b.serves));
                 let Some(HopCost { wrong, turned, metres }) = track[i].or(line.exact.then(|| HopCost { metres: straight[i], ..HopCost::default() })) else {
@@ -743,13 +806,18 @@ impl TrackApi {
         }
         // (places share most of their hops, and each is a search)
         let mut hops = HashMap::new();
-        let taken = order.iter().copied().find(|&i| {
+        let mut taken = |i: usize| {
             let refusal = self.unrouted_refusal(id, &cands[i], allow_dup, |a, b, tram| {
                 hops.entry((a, b, tram)).or_insert_with(|| net.hover.step(|| (id, a, b, tram), || self.hop_refusal(id, a, b, tram)).flatten()).clone()
             });
             refusal.is_none() || net.hover.paused()
-        });
-        taken.or(order.first().copied()).filter(|_| !net.hover.paused()).map(|i| cands[i].clone())
+        };
+        let at = order.iter().position(|&i| taken(i)).unwrap_or(0);
+        let first = *order.get(at)?;
+        // (the last two keys only choose between places as good)
+        let level = order[at + 1..].iter().take_while(|&&i| keys[i][..4] == keys[first][..4]).filter(|&&i| cands[i] != cands[first] && taken(i));
+        let near = std::iter::once(&first).chain(level).take(most).map(|&i| cands[i].clone()).collect();
+        (!net.hover.paused()).then_some(near)
     }
 
     /// Commits line `id` with a stop in one place. `after`: right after a stop the player named, so the order is kept and
@@ -805,13 +873,19 @@ impl TrackApi {
         (first, res)
     }
 
-    pub(super) fn put_stop(&mut self, id: u32, first: LineData, after: bool, more: bool, new: &RunStop, next: impl Fn(&mut Self, &[Runs]) -> Option<LineData>) -> u32 {
+    /// Commits line `id` as `first`, which has the stop `new`, or with it in the next place where that can't be built. A stopped
+    /// line gets no second place, and one with no route no further search.
+    pub(super) fn put_stop(&mut self, id: u32, first: LineData, after: bool, found: Found, new: &RunStop, next: impl Fn(&mut Self, &[Runs]) -> Option<LineData>) -> u32 {
         if self.w.net.hover.waits_before_trial() {
             return HOVER_PAUSED;
         }
+        let stopped = self.line_broken(id);
+        if stopped && found == Found::NoRoute {
+            return self.finish_line_edit(id, first, after, false, crossovers::EditKind::Add, Err(PlatReach::NoRoute));
+        }
         // (a stop is turned round only to run, and another place could take the line back past its other stops)
         let clicked = self.end_as_clicked(id, &first, new);
-        let more = more && clicked.is_none() && !self.w.net.line_path(id).is_empty();
+        let more = found == Found::Quickest && clicked.is_none() && !stopped && !self.w.net.line_path(id).is_empty();
         let (line, res) = self.try_places(first, more, |d| d.circuit.runs().clone(), |a, d| a.try_place(id, d, after), next);
         if self.w.net.hover.called_off() {
             return HOVER_PAUSED;
@@ -836,8 +910,9 @@ impl TrackApi {
             return self.refuse(Issue::NoTrackStop { line: id, node });
         }
         // A one-way station no train of an open line passes is placed by hop times: no floor rules enough places out.
-        // Where they give no place that can be built, every place is priced, as for any other station.
-        if !before.stops.contains(&station)
+        // Where they give no place that can be built, every place is priced, as for any other station. A stopped line has none.
+        if !self.line_broken(id)
+            && !before.stops.contains(&station)
             && tapped_stop(&self.w.net, before.circuit.runs().iter().flatten(), station).is_none()
             && crate::track::runs::stand_in_to_stop(before.circuit.runs(), station).is_none()
         {
@@ -863,12 +938,12 @@ impl TrackApi {
                 }
             }
         }
-        let (line, retried) = match self.best_runs(id, &before, station, cx, &[]) {
+        let (line, found) = match self.best_runs(id, &before, station, cx, &[]) {
             Ok(pick) => pick,
             Err(_) if self.w.net.hover.paused() => return HOVER_PAUSED,
             Err(fallback) => return self.refuse_no_insert(id, &before, station, fallback),
         };
         self.issues.clear();
-        self.put_stop(id, line, false, !retried, &RunStop::auto(station), |a, left_out| Some(a.best_runs(id, &before, station, cx, left_out).ok()?.0))
+        self.put_stop(id, line, false, found, &RunStop::auto(station), |a, left_out| Some(a.best_runs(id, &before, station, cx, left_out).ok()?.0))
     }
 }

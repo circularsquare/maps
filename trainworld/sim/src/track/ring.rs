@@ -192,7 +192,7 @@ impl Ring {
 
 impl RingEdit {
     /// Ends at one station would make the line a loop, unless it has no other.
-    fn stays_open(&self) -> bool {
+    pub(crate) fn stays_open(&self) -> bool {
         let [a, b] = self.ends;
         a != b && (self.stops[a].node != self.stops[b].node || self.stops.iter().all(|s| s.node == self.stops[a].node))
     }

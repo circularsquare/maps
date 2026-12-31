@@ -8,6 +8,7 @@ use crate::track::hover::Pointed;
 use crate::track::runs::{exact_closed, PathHint, RunStop, Runs, Stand};
 use crate::track::world::LineClick;
 use super::hop_way::HopWay;
+use super::stop_places::Found;
 use super::*;
 use crate::track::net::Extra;
 
@@ -1129,11 +1130,11 @@ impl TrackApi {
                         self.finish_line_edit(id, d, false, false, crossovers::EditKind::Add, res)
                     }
                     Err(cands) => {
-                        let Some(first) = self.pick_best_runs(id, &d, &cands, false, &[], &RunStop::auto(station)) else {
-                            let fallback = (!self.train_kept_off(&d.stops, station, d.pick)).then(|| self.nearest_runs(id, &cands, false, &RunStop::auto(station))).flatten();
-                            return self.refuse_no_insert(id, &d, station, fallback);
-                        };
-                        self.put_stop(id, first, false, true, &RunStop::auto(station), |a, left_out| a.pick_best_runs(id, &d, &cands, false, left_out, &RunStop::auto(station)))
+                        let stop = RunStop::auto(station);
+                        match self.best_or_nearest(id, &d, &cands, false, false, &[], &stop) {
+                            Some((first, Found::Quickest)) => self.put_stop(id, first, false, Found::Quickest, &stop, |a, left_out| a.pick_best_runs(id, &d, &cands, false, left_out, &stop)),
+                            near => self.refuse_no_insert(id, &d, station, near.map(|x| x.0)),
+                        }
                     }
                 }
             }

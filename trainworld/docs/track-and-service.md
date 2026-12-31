@@ -2087,6 +2087,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one-way track that the shortest way in runs against, trains can come in along the track or turned round, against it (`end_turned`).
   A way with a route goes first, then one on existing track, then along the track, however long each takes: a platform on the way home
   from a one-way loop keeps the loop. With no route either way, or one that can't be laid, it stays as clicked and the line stops.
+  So too for the end left by a stop taken off, or on an exact line the stop after it (`left_end_turned`): as it is on existing track, turned round
+  there, as it is over new crossovers, then turned round over new ones. The first that can be laid is kept.
+  **A rail line that is already stopped**, exact or not, gets its new stop in one of at most two places (`choose_near`): the one `nearest_runs`
+  gives and the next one level with it, then that end turned round. The first with a route is taken, and where none has one the stop goes in at
+  the first place. Finding out that a place has no route takes longest, so no others are tried.
   **Only a line's ends turn its trains**, on any rail line (`turn_passed_ends`, in `settle_edit`, so a place is priced as it is stored): when an
   edit leaves a station in the middle that was an end, or closes the line into a loop, a stop there picked on one-way track that runs against the trains
   coming in goes over to the line's other way, at the same platform, which is the way its arrow points. An automatic stop of the
