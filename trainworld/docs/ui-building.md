@@ -215,8 +215,8 @@ and track reach here. Cable car also has the ramp switch. Neither offers speed, 
   and on open ground a train station brings regular or high-speed track (the track bar's high speed) and a tram stop tram
   track, whatever type the track tool has picked. Each kind on track and Auto each keep their own length (tram
   2 cars to start, up to 4; train 10 cars to start, up to 20; Auto starts at the train length and steps across every kind's
-  full range, 1 to 20 cars); the bar shows the length of the pick, and on Auto each placed station uses Auto's length
-  held to the nearest length its kind allows.
+  full range, 1 to 20 cars). On Auto the bar shows the length a click would place, within that kind's limits.
+  Off track it shows the remembered length again. The stepper always changes the remembered length.
 - The level, ramp switch, track type, count and More count, track spacing, both target speeds, Advanced row, keep
   placing switch, snap and beside switches and station settings are remembered per browser, outside the save. A
   browser with nothing remembered
@@ -1268,7 +1268,7 @@ loop passes). The normal stop list shows each station's numbers from the map bef
 (`line_visits`). The heading and Edit stops banner count station rows. A call missing from the service list
 gets its own row among the waypoints between the stops on either side, with a half dot and no time.
 
-An Auto stop's number in the list is italic with a dashed underline and its lit platform circle has a dashed ring.
+An Auto stop's number in the list is italic with a dashed underline. Auto and Pinned platforms have the same solid ring on the map.
 The hover distinguishes Auto from Pinned (`line_visits`: 0 Auto, 1 Pinned).
 While editing exact stops, click a number on a row with several to choose which stop to change. The lowest
 starts selected. The cross removes that stop. The other two buttons insert a waypoint or a stop after it

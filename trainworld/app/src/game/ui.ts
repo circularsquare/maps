@@ -633,8 +633,12 @@ export const stationOnTram = computed(() => stationTrack.value === TRACK_SPECS.t
 /** The remembered length the station bar steps: Auto's own on Auto, else the picked kind's. */
 export const stationPlatform = computed(() =>
   stationChoice.value === "auto" ? buildPlatforms.auto : buildPlatforms[stationKindOn(stationTrack.value.family)]);
-/** The platform length a new station gets, held to the track under it. */
-export const stationLength = computed(() => stepPlatform(stationTrack.value, stationPlatform.value.value, 0));
+/** Without a track, Auto has no platform limits to apply to the remembered length. */
+export const stationLength = computed(() => {
+  const kind = stationKind.value, track = kind && STATION_TRACKS[kind].track;
+  const length = stationPlatform.value.value;
+  return track ? stepPlatform(track, length, 0) : length;
+});
 /** The platform range the station bar's stepper walks: all kinds on Auto, else the picked kind's track. */
 export const platformRange = computed<{ readonly platform: readonly [number, number] }>(() =>
   stationChoice.value === "auto" ? AUTO_PLATFORM_RANGE : stationTrack.value);

@@ -855,7 +855,6 @@ html.no-blueprints .stn-label.plan { display: none; }
   background: var(--mk-neutral);
   border: var(--ring) solid var(--mk-route-ring); z-index: 2; display: flex; align-items: center; justify-content: center; }
 .plat-btn.reroute { border-color: var(--mk-reroute-ring); opacity: 0.8; }
-.plat-btn.reverse { border: var(--ring) dashed var(--mk-reroute-ring); opacity: 0.85; }
 .plat-btn.discouraged { --mk-base: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.62; }
 .plat-btn.discouraged > .heading-chevron { color: var(--mk-reroute-ring); }
 .plat-btn.discouraged.hot { opacity: 0.92; }
@@ -864,7 +863,6 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-btn.cut.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--mk-cut-ring); opacity: 0.85; }
 .plat-btn.on, .stop-mark.on.tinted { --mk-base: color-mix(in srgb, var(--lv, #fff) 30%, #fff); background: var(--c); border-color: var(--mk-neutral); }
 .plat-btn.on { box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
-.plat-btn.on.auto { border-style: dashed; } /* T-5416: an Auto stop's platform, chosen by the game, not the player */
 .plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 999; }
 .plat-btn > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--mk-route-ring); }

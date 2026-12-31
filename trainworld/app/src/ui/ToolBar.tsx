@@ -18,7 +18,7 @@ import { defaultWayFor } from "../game/trackShare";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_GUARD, DESIGN_SPEEDS, designSpeed, display, FLYOVER_MAX, flyoverSpeed, inClickOrder, isSpeedStep, keepPlacing, nextSpeed, lineDraft, MAX_TRACKS, moreTracks, platformRange, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationPlatform, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackScope } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_GUARD, DESIGN_SPEEDS, designSpeed, display, FLYOVER_MAX, flyoverSpeed, inClickOrder, isSpeedStep, keepPlacing, nextSpeed, lineDraft, MAX_TRACKS, moreTracks, platformRange, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationLength, stationPlatform, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackScope } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -322,7 +322,7 @@ function StationBar() {
         {/* T-5033, T-5251: under an explicit kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move; Auto keeps them active */}
         {stationKind.value !== "cable" && <>
           <span class={"tb-wide" + (applies ? "" : " dim")}>{t("toolBar.platformLength")}</span>
-          <Stepper value={carsText(Math.round(len.value / CAR_M))} sizes={Array.from({ length: MAX_CARS }, (_, i) => carsText(i + 1))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
+          <Stepper value={carsText(Math.round(stationLength.value / CAR_M))} sizes={Array.from({ length: MAX_CARS }, (_, i) => carsText(i + 1))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
             const to = stepPlatform(platformRange.value, len.value, s);
             if (to === len.value) return false;
             len.value = to;

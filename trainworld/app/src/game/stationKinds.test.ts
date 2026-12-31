@@ -52,8 +52,12 @@ const autoAt = (len: number) => {
     return [stationLength.peek(), stationPlatform.peek().peek()];
   });
 };
-same(autoAt(300), [[300, 300], [80, 300], [120, 300], [200, 300], [300, 300], [20, 300]], "300 m on Auto clamps per kind while bar stays 300");
+same(autoAt(300), [[300, 300], [80, 300], [120, 300], [200, 300], [300, 300], [20, 300]], "300 m on Auto clamps per kind while the setting stays 300");
 same(autoAt(20), [[60, 20], [20, 20], [40, 20], [40, 20], [40, 20], [20, 20]], "20 m on Auto clamps to each kind's shortest");
+for (const kind of [null, "bus", "port"] as const) {
+  autoKind.value = kind;
+  same(stationLength.peek(), 20, "Auto off track keeps one car even below the train minimum");
+}
 stationPlatform.peek().value = 300;
 
 stationChoice.value = "tram";

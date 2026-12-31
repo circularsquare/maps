@@ -1033,9 +1033,8 @@ export class StopMarkers {
       // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
       const unreachable = !picked && this.platWrongWay(id, p);
-      const tierCls = picked ? " on" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
-      const auto = picked && p.pin === 0;
-      const cls = "plat-btn" + tint + tierCls + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + (label ? " numbered" : "") + (isHot ? " hot" : "");
+      const tierCls = picked ? " on" : unreachable ? " cut" : tier === "reroute" ? " reroute" : "";
+      const cls = "plat-btn" + tint + tierCls + (discouraged && !unreachable ? " discouraged" : "") + (label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
         pm.el.style.display = "";
