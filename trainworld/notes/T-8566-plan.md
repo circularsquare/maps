@@ -73,3 +73,10 @@ All four drawings have the same numbers of lines and names, the typecheck passes
 About 20 minutes, most of it the game run. After T-8524 lands: its diff changes the line two below this one, so building both at once would conflict. Builder: Sonnet. It can share a landing with the game half of T-8557.
 
 VERDICT: simplest
+
+## After the check (orchestrator, 12-31; overrides the text above)
+
+From `T-8566-check.md`: with the schematic open and no city ticked, a share or a daily update must not show "Calculating diagram" on the empty schematic. In
+`trainworld/app/src/map/diagram/view.ts` the progress line is guarded: it shows only when cities are ticked (`plan.length`). That file's progress handler is a production
+file too (add it with `--files` if the brief asks). Step 3 of the game run also reads that the canvas stays empty and `diagramProgress` stays null.
+Built in one landing with T-8557's game half, after T-8524 is on master.
