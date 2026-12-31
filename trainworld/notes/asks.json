@@ -6,5 +6,37 @@
     "since": "2026-12-30",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-62",
+    "title": "Daily community updates on by default",
+    "text": "T-8524: shared games update once a day while the player plays. On by default for new shares, with a tick to turn it off; games already shared stay as they are until the player ticks it?",
+    "since": "2026-12-30",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-63",
+    "title": "Suggest sharing once",
+    "text": "Should the game suggest sharing to Community once, after a big achievement? A design first if yes.",
+    "since": "2026-12-30",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-1",
+    "title": "Arcs across other closed borders",
+    "text": "Explainer map: Russia-Ukraine and the two Koreas get no arc. India-Pakistan (33k trips a day in the game) and Israel-Palestine (81k, mostly commuters) would show one. Keep or leave out? I'd leave out both.",
+    "since": "2026-12-31",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-2",
+    "title": "will you write to the authors of China's",
+    "text": "Ask Anita: will you write to the authors of China's population grid (Ju et al. 2025, the ASPECT dataset on figshare) to ask what licence the data has? All 716 China zones use it and none is stated. If they say no or don't answer, China would need rebuilding on county census counts before a download ships. (from r-a114f8f6 T-3853, report)",
+    "since": "2026-12-31",
+    "by": "Standalone trials D and E",
+    "role": "main"
   }
 ]

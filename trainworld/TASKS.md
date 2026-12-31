@@ -50,6 +50,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8526 [P1] {L:releases} {waits:0.6 being close to release} Check the phone version and show Anita screenshots before 0.6
   - Context: Hers, 12-30: check that the controls on a phone are reasonable, closer to the 0.6 release, and she wants to see screenshots of what the phone version is like. She asked to be reminded.
   - Goal: Every main panel and building act checked at phone size, the screenshots seen by her, faults fixed before 0.6 is published
+- T-8531 [P2] {L:releases} The credits name every source and its right licence
+  - Context: notes/T-3853-credits.md section 5, 12-31. NOTICE.md and the about page say CC BY for China's population grid (only the article is), credit the Paris start under the wrong licence, and miss the map style, Parastoo font, OCHA, City Population, Mexico, Russia and others. Live site too.
+  - Goal: Every credit row in that file marked missing or wrong is right on the about page and in NOTICE.md
 
 ## Demand
 
@@ -105,6 +108,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8512 [P3] {L:steam} Standalone trials before 0.6 ships
   - Context: Hers, 12-30 23:05. notes/T-3853-plan.md section on work for now: A the live build with the internet blocked, B an Electron window around it, C real street map sizes and Singapore cut, D place sizes tool, E credits file. B and C wait for her yes to the downloads.
   - Goal: We know how big a city's download is and whether Electron holds the big save
+- T-8532 [P3] {L:steam} Replace data a paid download may not ship
+  - Context: notes/licences-before-money.md and notes/T-3853-credits.md section 1: EOX satellite, EU region grouping, Kyrgyzstan's census, real New York and London starts, snap.wav, Sao Paulo jobs, Monaco, the unused car ownership layer. China's grid waits for its authors' answer.
+  - Goal: Nothing in a paid download has a licence that forbids it
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
