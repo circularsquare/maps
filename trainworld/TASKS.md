@@ -344,12 +344,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8371 [P2] {L:track-rework} {after:T-7911} {waits:T-8314 and T-8418 change RunStop and the route search first} Turn back signs and arrows show together
+- T-8371 [P2] {L:track-rework} {waits:T-8498, T-8487 and T-8399 on master (same functions); the plan is being brought up to date 12-31} Turn back signs and arrows show together
   - Context: Plan: notes/T-8371-plan.md, checked, two landings. L1: the turn back sign at every last station, always obeyed. L2: arrows beside it, stop and go on. L1 lands after Anita's yes to R93's new words
   - Goal: A click on the turn back sign always turns trains there
-- T-8401 [P3] {L:track-rework} {waits:cloud B builds it on claude/t-8401; R58 has her yes (a-2026-12-30-3)} Track joins no train can use are marked at stations
-  - Context: Nothing left, close it.
-  - Goal: The red mark shows at a station too, never on track a running line uses
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again

@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8401 [P3] {L:track-rework} Track joins no train can use are marked at stations (2026-12-31): closed without code: on master as 7e514953a.
+- T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo (2026-12-31): A line under the logo, filled by page-start.js before the scripts; hidden while an error shows. Close check (Neon): done.
+- T-8525 [P2] {L:community} Community cards show the version and sharing survives closing (2026-12-31): One shareJob per page: the window can close and open again, and a notice says how the share ended; cards end with the version. Close check (Neon): done.
+- T-8513 [P2] {L:achievements} Region achievements map with clear colors and one water color (2026-12-31): Water is painted over the regions in one shade; five steps from peach to deep purple, reversed in dark mode; globe button and tick match the rest. Close check (Neon): done.
+- T-8521 [P3] {L:checks} Held saves verdicts are remembered per row layout (2026-12-31): infoRows.ts joins the script and railPolylines.ts in the verdict's hash. Close check (Neon): done.
 - T-8517 [P3] {L:code-health} List the places that decide where trains stop (2026-12-31): closed without code: Table in notes/T-8517.md: mostly one rule already; one new disagreement filed as T-8527, T-8278 raised. notes/T-8517.md.
 - T-8520 [P2] {L:map-look} Single high speed track turns solid half a zoom earlier (2026-12-31): One high speed or maglev track loses its white middle half a zoom level further out than a double. Close check (Neon): done.
 - T-8514 [P2] {L:code-health} Raw boxes, dropdowns and ticks look like the game's own (2026-12-31): One shared frame per control in style.css; rules that repeated it are gone, .rename-box included. Close check (Neon): done.
