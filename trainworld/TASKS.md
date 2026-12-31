@@ -392,7 +392,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
   - Context: Draw a double, add a track on each side, then draw four tracks on from its end: every track meets one running the other way, and no train gets through. On master too, rare. Plan, checked: notes/T-8490-plan.md. The old aim, the side of a double the player reversed, is dropped: none in 36 saves.
   - Goal: Four tracks drawn on from a widened double run the same ways as the track they start from
-- T-8492 [P2] {L:track-rework} {waits:T-8503 on master, same functions in turns.rs} A mended line takes the free platform at its ends
+- T-8492 [P2] {L:track-rework} {waits:T-8503 and T-8530 on master, same functions} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
 - T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-31, agent t8493)
@@ -407,7 +407,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
-- T-8530 [P1] {L:track-rework} Very short lines get both crossovers at a Terminal
+- T-8530 [P1] {L:track-rework} {waits:T-8503's sim part on master (tree t8503s)} Very short lines get both crossovers at a Terminal
   - Context: Since T-7911 (c428247a8): a two stop line under about 1 km with Terminals gets one crossover per end, so one platform turns its trains and service halves. Istanbul F3, Nagoya K, Taipei Xinbeitou in the rebuild; players too. scratch/t8515 has the trials.
   - Goal: A 777 m line with Terminals gets 4 crossovers; F3 runs about 14.6 trains an hour again
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
