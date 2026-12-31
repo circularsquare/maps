@@ -63,7 +63,7 @@ export const PURPOSE_LAYERS: readonly PurposeKey[] = PURPOSES.map((p) => p.key);
 export interface LengthLayers<K extends string = Layer> {
   /** the layers, bottom to top */
   keys: readonly K[];
-  /** upper edges of the bins, km: the kernel's, then `FAR_EDGES_KM` */
+  /** upper edges of the bins, km: the kernel's, then `FAR_EDGES_KM` (the Demand window: finer ones) */
   edges: number[];
   /** trips a day per bin, one array per layer */
   n: Record<K, Float64Array>;
@@ -71,9 +71,9 @@ export interface LengthLayers<K extends string = Layer> {
   far: Float64Array;
 }
 
-/** One corridor's trips a day: its two places, all trips, by rail, by plane (the rest by car), and (T-7842) the
- * holidays among them. */
-export interface FarTrips { km: number; trips: number; holidays: number; rail: number; air: number }
+/** One corridor's trips a day with the place `other`: all trips, by rail, by plane (the rest by car), and the commutes and
+ * (T-7842) the holidays among them. */
+export interface FarTrips { other: number; km: number; trips: number; commutes: number; holidays: number; rail: number; air: number }
 
 /** The local bins and the corridors' trips on one set of bins: local train, walking, driving and No
  * route as the kernel gives them; each corridor at its places' distance, its rail with the train,
@@ -120,7 +120,7 @@ export function purposeLayers(local: TripLengths | null, far: FarTrips[]): Lengt
   return nonnegativeLayers(L);
 }
 
-function nonnegativeLayers<K extends string>(L: LengthLayers<K>) {
+export function nonnegativeLayers<K extends string>(L: LengthLayers<K>) {
   for (const key of L.keys) {
     const bins = L.n[key];
     for (let i = 0; i < bins.length; i++) bins[i] = Math.max(0, bins[i]);
@@ -128,10 +128,10 @@ function nonnegativeLayers<K extends string>(L: LengthLayers<K>) {
   return L;
 }
 
-/** Layers `keys` with no trips yet, on the kernel's bins and `FAR_EDGES_KM`. */
-function emptyLayers<K extends string>(keys: readonly K[], local: TripLengths | null): LengthLayers<K> {
+/** Layers `keys` with no trips yet, on the kernel's bins and `far` past them. */
+export function emptyLayers<K extends string>(keys: readonly K[], local: TripLengths | null, far: readonly number[] = FAR_EDGES_KM): LengthLayers<K> {
   const kernel = local ? Array.from(local.edges, (e) => Math.round(e * 1000) / 1000) : KERNEL_EDGES_KM;
-  const edges = [...kernel, ...FAR_EDGES_KM];
+  const edges = [...kernel, ...far];
   const nb = edges.length + 1;
   const n = Object.fromEntries(keys.map((l) => [l, new Float64Array(nb)])) as Record<K, Float64Array>;
   return { keys, edges, n, far: new Float64Array(nb) };
@@ -205,18 +205,19 @@ export const SMOOTH_DECADES = 0.05;
 /**
  * Each layer as trips a day per decade of length at `n` points evenly over [u0, u1] (log10 km), so
  * the area under a layer between two lengths is its trips there: each bin's trips spread evenly over
- * its width on the log axis, then blurred by a normal curve of `SMOOTH_DECADES`, reflected at both
- * ends of the axis so no trip is lost past them.
+ * its width on the log axis, then blurred by a normal curve of `sigma` decades, reflected at both
+ * ends of the axis so no trip on it is lost past them. `range`: a bin's two ends as drawn; what lies past
+ * either end of the axis is left out.
  */
-export function layerCurves<K extends string>(L: LengthLayers<K>, u0: number, u1: number, n: number, sigma = SMOOTH_DECADES): { u: Float64Array; y: Record<K, Float64Array> } {
+export function layerCurves<K extends string>(L: LengthLayers<K>, u0: number, u1: number, n: number, sigma = SMOOTH_DECADES, range = drawnRange): { u: Float64Array; y: Record<K, Float64Array> } {
   const u = Float64Array.from({ length: n }, (_, k) => u0 + ((u1 - u0) * k) / (n - 1));
   const y = Object.fromEntries(L.keys.map((l) => [l, new Float64Array(n)])) as Record<K, Float64Array>;
   const nb = L.edges.length + 1;
   for (let i = 0; i < nb; i++) {
-    const [lo, hi] = drawnRange(L.edges, i);
-    const a = Math.log10(lo), b = Math.min(Math.log10(hi), u1);
+    const [lo, hi] = range(L.edges, i).map(Math.log10);
+    const a = Math.max(lo, u0), b = Math.min(hi, u1);
     if (!(b > a)) continue;
-    const per = L.keys.map((l) => L.n[l][i] / (b - a));
+    const per = L.keys.map((l) => L.n[l][i] / (hi - lo));
     if (!per.some((v) => v > 0)) continue;
     for (let k = 0; k < n; k++) {
       // the bin's step blurred, at u and at its mirror images in either end

@@ -201,7 +201,8 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `boarding.ts`: main-thread boarding hour, crowds, crowded stretches
 - `complexLive.ts`: live crowds and trains at a complex
 - `purposes.ts`, `transitModes.ts`, `splitTip.ts`: purpose/mode labels and split hover
-- `purposeTable.ts`: generated from `sim/src/demand/purpose.rs` (`write_purpose_table`): purpose keys, crossing kinds, day rates
+- `purposeTable.ts`: generated from `sim/src/demand/purpose.rs` (`write_purpose_table`): purpose keys, crossing kinds, day rates and period shares
+- `demandSheet.ts`: the Demand window's rows: a city's trips by type and length, and each type's hours
 - `trip.ts`: trip explorer state, averaging, period merge
 - `farChunks.ts` groups small far ends for display (`FAR_CHUNK` is 10 trips a day). This leaves the demand figures alone.
 - `stationUse.ts` supplies circles and panels. `riderSample.ts` samples one rider on a train. `today.ts` covers the past 24 hours.
@@ -367,6 +368,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
   In `saveRun.tsx` storage writes wait for each other so a slow read can leave other choices open.
 - Account, community and feedback start at `AccountPanel.tsx`, `Community.tsx` and `FeedbackPanel.tsx`.
 - For a loading problem check `app/page-start.js` before `LoadingScreen.tsx`. See `map/pageLogo.ts` for the inline logo, `loading-card.css` for the map card and `style.css`, `style-inspector.css`, `style-main.css` and `style-screens.css` for UI styles.
+- `HelpPanel.tsx` opens the explainers: `ModesSheet.tsx`, `DemandSheet.tsx` (drawings in `demandScenes.tsx`) and its own `HelpTopicPanel`.
 - `Modal.tsx`, `widgets.tsx`, `tip.ts` and `scroller.ts` are shared. Keys, SVG bullets and focus holds live under `game/` (`app/src/game/keys.ts`, `app/src/game/bullet.ts`, `app/src/game/blurHold.ts`).
 
 #### inspector/

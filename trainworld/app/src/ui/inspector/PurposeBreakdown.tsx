@@ -37,23 +37,24 @@ function PurposePie({ rows, total, rail }: { rows: Row[]; total: number; rail: b
 /**
  * One purpose's departures through the day (T-193): a bar per period, trips towards the
  * destination up from a shared baseline and trips home down from it, both as departures an hour
- * on one scale. Each bar's hover gives the count.
+ * on one scale. Each bar's hover gives the count, or with no `total` (the row then holds shares of an unknown
+ * number of trips) its share of the day.
  */
-function Timing({ row, colour, rail }: { row: Row; colour: string; rail: boolean }) {
+export function Timing({ row, colour, rail }: { row: Pick<Row, "outward" | "returning"> & { total?: number }; colour: string; rail: boolean }) {
   const max = Math.max(...row.outward.map((v, q) => v / PERIOD_HOURS[q]), ...row.returning.map((v, q) => v / PERIOD_HOURS[q]));
   const sumOut = row.outward.reduce((a, b) => a + b, 0), sumBack = row.returning.reduce((a, b) => a + b, 0);
-  const tip = (dir: string, v: number, q: number, all: number) =>
-    t("purposeBreakdown.slotTip", { dir, span: LABELS[q], count: count(v), rail, perHour: count(v / PERIOD_HOURS[q]), share: pctWhole(all > 0 ? v / all : 0) });
+  const tip = (dir: string, v: number, q: number, all: number) => {
+    const span = LABELS[q], share = pctWhole(all > 0 ? v / all : 0);
+    return row.total === undefined ? t("purposeBreakdown.slotShare", { dir, span, share })
+      : t("purposeBreakdown.slotTip", { dir, span, count: count(v), rail, perHour: count(v / PERIOD_HOURS[q]), share });
+  };
   const h = (v: number, q: number) => `${max > 0 ? 100 * (v / PERIOD_HOURS[q]) / max : 0}%`;
-  return <>
-    <div class="purpose-mirror">
-      {LABELS.map((_, q) => <div class="slot" key={q}>
-        <div class="up" data-tip={tip(t("purposeBreakdown.outward"), row.outward[q], q, sumOut)}><i style={{ background: colour, height: h(row.outward[q], q) }} /></div>
-        <div class="down" data-tip={tip(t("purposeBreakdown.returning"), row.returning[q], q, sumBack)}><i style={{ background: colour, height: h(row.returning[q], q) }} /></div>
-      </div>)}
-    </div>
-    <div class="purpose-axis">{LABELS.map(l => <span key={l}>{l}</span>)}</div>
-  </>;
+  return <div class="purpose-mirror">
+    {LABELS.map((_, q) => <div class="slot" key={q}>
+      <div class="up" data-tip={tip(t("purposeBreakdown.outward"), row.outward[q], q, sumOut)}><i style={{ background: colour, height: h(row.outward[q], q) }} /></div>
+      <div class="down" data-tip={tip(t("purposeBreakdown.returning"), row.returning[q], q, sumBack)}><i style={{ background: colour, height: h(row.returning[q], q) }} /></div>
+    </div>)}
+  </div>;
 }
 
 /** The selected bubble's actual departure-period mode counts, including crowding. */
@@ -100,6 +101,7 @@ export function PurposeBreakdown({ purposes }: { purposes?: PurposeTrips[] }) {
       {rows.map(p => <div class="purpose-item" key={p.key}>
         <div class="purpose-heading"><span data-tip={coverage(p.key)}><i class="sw" style={{background: purposeColour(p.key)}} /> {p.name}</span><span>{count(p.total)} · {all>0 ? Math.round(100*p.total/all) : 0}%</span></div>
         <Timing row={p} colour={purposeColour(p.key)} rail={railOnly} />
+        <div class="purpose-axis">{LABELS.map(l => <span key={l}>{l}</span>)}</div>
       </div>)}
     </>}
   </>;

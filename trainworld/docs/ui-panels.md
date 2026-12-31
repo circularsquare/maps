@@ -591,7 +591,10 @@ anywhere (`HELP_KEY`; the browser's own F1 help is prevented; nothing while the 
 or the start menu is up) opens a panel over the map beside the dock, under the tab row. Esc (before the game's own
 Esc, so the selection stays), a press outside, F1 or the button again closes it.
 
-**Common questions** first (`questions()`): a compact list of what players ask again and again, each a line with
+**The explainers** first (`EXPLAINERS`): a row of buttons, each closing the panel and opening its explainer:
+[the Modes window](ui-building.md#the-build-tab), the Demand window below, and what the effective time is made of.
+
+**Common questions** next (`questions()`): a compact list of what players ask again and again, each a line with
 a chevron that opens its answer under it, one open at a time, ruled off from the controls below. The answers name
 the game's own controls through their keys in the messages, so they follow those labels in every language. An entry points to a
 setting
@@ -601,6 +604,19 @@ only when its default does not already fix the problem (Anita). New questions ar
 do): gestures, building modifiers, keys and panel gestures, the keys' letters read from the key tables. Rows that belong to one mode
 show for shown modes (`modeShown`; [the Modes window](ui-building.md#the-build-tab)), and a heading left with no rows is omitted.
 A control added or changed that a button does not show gets its row here.
+
+**The Demand window** (`ui/DemandSheet.tsx`, its rows in `game/demandSheet.ts`): every type of trip, one row each, for the city
+in view on the day shown, which its Day buttons change as the Settings row does (one control, `ui/DayChoice.tsx`).
+
+- **Rows**: the purposes within a city's reach, nearest first, then the longer trips told apart by near or far and by border,
+  then the holidays. Work holds the commutes to other cities. A longer trip is far as far as the rule's far term draws it
+  (`farawayShare`), so one pair of cities can be part near and part far. The holidays are a part of the four
+  rows above, so they have a figure and no share.
+- **Figures** are the ones the city view's By purpose graph adds up: the city's trips by length and its corridors.
+- **Curves** share one distance axis (log, 400 m to 18,000 km), and each is drawn to its own height, so only shapes compare.
+- **Hours** come from the purpose table; a longer trip's two ways share one set.
+- **With no figures**: "Calculating trips" stands in for the city's name while they are worked out, "No city open" while the map
+  shows no city. The rows, lines and hours stay either way. With the long trips off, their rows are left out.
 
 **Hiding the interface** (`ui/hideUi.ts`): F2 (`HIDE_UI_KEY`, any panel or field, with no
 modifier) puts `ui-hidden` on the page, whose rule in `style.css` hides every panel and control over the map,

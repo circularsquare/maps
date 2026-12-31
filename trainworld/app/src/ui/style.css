@@ -197,6 +197,7 @@ svg.mode { container: mode / inline-size; }
   max-height: calc(100% - 48px); overflow-y: auto; padding: 4px 14px 12px; background: var(--bg);
   border: 1px solid var(--rule); box-shadow: 0 2px 8px rgb(0 0 0 / 18%); }
 .help-panel h3 { font-size: inherit; margin: 10px 0 4px; }
+.help-tops { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 /* T-3527: the common questions above the controls, one answer open at a time, ruled off from the controls */
 .help-qs { list-style: none; margin: 8px 0 0; padding: 0 0 8px; border-bottom: 1px solid var(--rule); }
 .help-q { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 24px; padding: 0; border: 0; background: none;
@@ -785,8 +786,8 @@ input:is(:checked, .some):not(.vis-check)::after { content: ""; width: calc(6 * 
 input.some:not(.vis-check)::after { width: calc(8 * var(--px)); height: calc(2 * var(--px)); }
 .check:has(input:disabled) { cursor: default; }
 input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: default; }
-.saves-panel.modes-panel { width: min(1080px, calc(var(--win-w) - 40px)); font-size: 12px; }
-.modes-panel .saves-inner { padding: 12px 14px 16px; container-type: inline-size; scrollbar-gutter: stable; }
+.saves-panel:is(.modes-panel, .demand-panel) { width: min(1080px, calc(var(--win-w) - 40px)); font-size: 12px; }
+:is(.modes-panel, .demand-panel) .saves-inner { padding: 12px 14px 16px; container-type: inline-size; scrollbar-gutter: stable; }
 .modes-panel section + section { margin-top: 14px; }
 .modes-key { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .modes-scroll { overflow-x: auto; }
@@ -809,9 +810,36 @@ input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: def
 .mode-level { display: inline-block; text-align: center; min-width: 24px; line-height: 18px; font-weight: 700; }
 .mode-level + .mode-level { margin-inline-start: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* T-8511: the Demand window: one grid per row, all on the same columns, so the curves share one distance axis */
+.ds-row { display: grid; grid-template: "what curve when num" minmax(58px, auto) / minmax(0, 330fr) minmax(0, 500fr) 92px 84px; column-gap: 20px; }
+.ds-row b { font-size: 14px; }
+.ds-top { grid-template: ". scene head city" auto ". ticks hours unit" 18px / minmax(0, 330fr) minmax(0, 500fr) 92px 84px; align-items: end; }
+.ds-city { grid-area: city; text-align: end; }
+.ds-unit { grid-area: unit; text-align: end; align-self: start; }
+.ds-scene { grid-area: scene; }
+.ds-land { display: block; width: 100%; height: auto; stroke: var(--muted); stroke-width: 1.3; }
+.ds-ticks { grid-area: ticks; position: relative; align-self: stretch; font-size: 11px; }
+.ds-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ds-when-head { grid-area: head; }
+.ds-hours { grid-area: hours; align-self: start; }
+.ds-what { grid-area: what; display: flex; align-items: center; gap: 10px; line-height: 1.2; text-wrap: balance; }
+.ds-tile { flex: none; width: 63px; height: 42px; stroke-width: 1.3; }
+.ds-curve { grid-area: curve; width: 100%; height: 100%; min-height: 37px; stroke: none; }
+.ds-curve * { vector-effect: non-scaling-stroke; }
+.ds-when { grid-area: when; align-self: center; }
+.ds-num { grid-area: num; align-self: center; text-align: end; font-variant-numeric: tabular-nums; }
+.ds-narrow { display: none; }
 @container (max-width: 720px) {
-  .modes-panel .saves-head { flex-wrap: wrap; }
-  .modes-key { order: 1; flex-basis: 100%; }
+  :is(.modes-panel, .demand-panel) .saves-head { flex-wrap: wrap; }
+  :is(.modes-key, .demand-panel .saves-head .group) { order: 1; flex-basis: 100%; }
+  .ds-row { grid-template: "what what what num" auto "curve . when when" auto / minmax(0, 1fr) 14px 40px 48px; gap: 4px 0; margin-top: 10px; }
+  .ds-top { grid-template: "city unit unit unit" auto "scene . head head" auto "ticks . hours hours" 16px / minmax(0, 1fr) 14px 40px 48px; }
+  .ds-city { text-align: start; }
+  .ds-when-head, .ds-wide { display: none; }
+  .ds-narrow { display: block; }
+  .ds-what { align-items: start; }
+  .ds-num { align-self: start; }
+  .ds-tile { width: 48px; height: 32px; }
 }
 
 .chip {

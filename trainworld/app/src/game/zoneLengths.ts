@@ -65,7 +65,7 @@ export function farTrips(place: number, c: Corridors): FarTrips[] | null {
   eachCorridor(c, r, (from, to) => from !== to && (from === place || to === place), (from, to, v) => {
     const other = from === place ? to : from;
     const there = placeCity(other)?.center;
-    out.push({ km: here && there ? km(here, there) : Infinity, trips: v.trips, holidays: holidayShare(place, other) * (v.trips - v.commutes), rail: v.rail, air: v.air });
+    out.push({ other, km: here && there ? km(here, there) : Infinity, trips: v.trips, commutes: v.commutes, holidays: holidayShare(place, other) * (v.trips - v.commutes), rail: v.rail, air: v.air });
   });
   return out;
 }

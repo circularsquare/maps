@@ -37,7 +37,7 @@ const COLOUR_KEY: Record<Layer, "train" | "walk" | "drive" | "none" | "other"> =
 const fmt = (v: number) => tNumber(v);
 
 /** The trips of the band `lo`-`hi` km as the hover's title. */
-const bandTitle = (lo: number, hi: number) =>
+export const bandTitle = (lo: number, hi: number) =>
   lo === 0 ? t("tripGraph.under", { km: fmt(hi) }) : hi === Infinity ? t("tripGraph.over", { km: fmt(lo) }) : t("tripGraph.between", { from: fmt(lo), to: fmt(hi) });
 
 /** The band's hover: each mode's share and trips, all of them, and those to other places. */

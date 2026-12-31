@@ -60,6 +60,8 @@ interface Rule {
   near_abroad: number; border_table: Record<string, string>;
 }
 const RULE = REGISTRY.market.rule as Rule;
+/** Metres in a straight line from which the longer trips start. */
+export const LONG_ONSET_M = RULE.onset_km[0] * 1000;
 const columns = new Map(Object.keys(RULE.border_table).sort().map((c, i) => [c, i]));
 const numbers = new Map(Object.entries(RULE.border_table).map(([c, row]) => [c, row.trim().split(/\s+/).map(Number)]));
 const borderNumber = (a: string, b: string) => numbers.get(a)?.[columns.get(b)!] ?? 0;
@@ -492,6 +494,19 @@ export function holidayShare(a: number, b: number): number {
   const [ab, out] = way(p, q), [ba, home] = way(q, p);
   const res = ab + ba > 0 ? ab / (ab + ba) : 0.5;
   return res * out + (1 - res) * home;
+}
+
+/** The share of two places' longer trips, both ways together, drawn over any distance (`directed`'s tail) and not
+ * by nearness (its ground); 0 for places under `near_km` or with no row. */
+export function farawayShare(a: number, b: number): number {
+  const p = marketRow(a), q = marketRow(b);
+  if (!p || !q) return 0;
+  const km = placeKm(p, q);
+  if (km < RULE.near_km) return 0;
+  const out = pairFactors(p, q, km), back = pairFactors(q, p, km), tl = tail(km);
+  const both = (gr: number) => directed(p, q, out, gr, tl) + directed(q, p, back, gr, tl);
+  const all = both(ground(km));
+  return all > 0 ? both(0) / all : 0;
 }
 
 // ---------------------------------------------------------------- T-4617: trips across a border

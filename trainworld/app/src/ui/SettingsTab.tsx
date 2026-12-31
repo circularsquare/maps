@@ -25,6 +25,7 @@ import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper
 import { hiddenLevels, hiddenModes, hideBlueprints, hideBlueprintsView, showAllShown, toggleLevel, toggleMode } from "../game/lineVisibility";
 import { modeShown,SHAPE_MODES } from "../game/modes";
 import { Credits } from "./Credits";
+import { DayChoice, type DayShown } from "./DayChoice";
 import { helpOpen } from "./HelpPanel";
 import { HELP_KEY } from "./toolKeys";
 import { accountState } from "../game/account";
@@ -44,9 +45,7 @@ import { redrawLegacyStations } from "./ToolNotes";
 
 const THEME_NAME: Record<Theme, MessageKey> = { pink: "settingsTab.pink", blue: "settingsTab.blue", green: "settingsTab.green" };
 const SHADE_NAME: Record<Shade, MessageKey> = { light: "settingsTab.light", dark: "settingsTab.dark" };
-type DayShown = "average" | "weekday" | "saturday" | "sunday" | "away" | "out" | "back";
 const SCHEME_OPTIONS: [BubbleScheme, MessageKey][] = [["mode", "settingsTab.scheme3"], ["ramp", "settingsTab.scheme2"], ["purpose", "settingsTab.schemePurpose"], ["colorblind", "settingsTab.schemeColorblind"]];
-const DAY_OPTIONS: [DayShown, MessageKey][] = [["average", "settingsTab.average"], ["weekday", "settingsTab.weekday"], ["saturday", "settingsTab.sat"], ["sunday", "settingsTab.sun"]];
 type Projection = "flat" | "globe";
 type Ground = "map" | "satellite";
 type Units = "metric" | "us";
@@ -89,7 +88,7 @@ export function SettingsTab() {
         {/* the day every demand figure is for, not only the bubbles' (T-2345) */}
         <div class="slider" data-tip={t("settingsTab.dayTip")}>
           <span>{t("settingsTab.day")}</span>
-          <Segmented<DayShown> options={worded(DAY_OPTIONS)} value={days.some(([k]) => k === d.dayShown) ? d.dayShown : DAY_OPTIONS.some(([k]) => k === d.dayShown) ? d.dayShown : "average"} onChange={(v) => setDisplay("dayShown", v)} />
+          <DayChoice />
         </div>
         {days.length > 0 && (
           <div class="slider day-super" data-search-follow>

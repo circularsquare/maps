@@ -399,6 +399,7 @@ mod tests {
     const TS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/game/purposeTable.ts");
 
     fn render_ts() -> String {
+        use super::super::everyday::AIR_REACH_MAX_M;
         use super::super::intercity::E_CROSS;
         let list = |v: &[f32]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ");
         let keys = TABLE.iter().map(|p| format!("\"{}\"", p.key)).collect::<Vec<_>>().join(", ");
@@ -407,8 +408,11 @@ mod tests {
         let days = TABLE
             .iter()
             .map(|p| {
-                let day_out = p.day_out.iter().map(|d| d.map_or("null".to_string(), |s| format!("[{}]", list(&s)))).collect::<Vec<_>>().join(", ");
-                format!("  {}: {{ out: [{}], dayRate: [{}], dayOut: [{day_out}], away: {} }},\n", p.key, list(&p.out), list(&p.day_rate), p.away)
+                let by_day = |s: DayShares| s.iter().map(|d| d.map_or("null".to_string(), |s| format!("[{}]", list(&s)))).collect::<Vec<_>>().join(", ");
+                format!(
+                    "  {}: {{ out: [{}], ret: [{}], dayRate: [{}], dayOut: [{}], dayRet: [{}], away: {} }},\n",
+                    p.key, list(&p.out), list(&p.ret), list(&p.day_rate), by_day(p.day_out), by_day(p.day_ret), p.away
+                )
             })
             .collect::<String>();
         format!(
@@ -420,8 +424,10 @@ mod tests {
              export const CROSS_KINDS = [{cross}] as const;\n\n\
              export const LONGER_WEEK = {LONGER_WEEK};\n\n\
              /** The part of a longer trip's ordinary draw that is a holiday: inside a country, across a border. */\nexport const HOLIDAY_B = [{holiday}] as const;\n\n\
-             /** By purpose: a weekday's outward period shares, a Saturday's and a Sunday's trips per weekday's and their\n \
-             * outward shares (null: the weekday's), an away day's trips per Sunday's. */\n\
+             /** The farthest an airport draws its trips from, metres. */\nexport const AIR_REACH_MAX_M = {AIR_REACH_MAX_M};\n\n\
+             /** By purpose: a weekday's outward and return period shares, a Saturday's and a Sunday's trips per weekday's and\n \
+             * their outward and return shares (null: the weekday's), an away day's trips per Sunday's. The longer trips' two\n \
+             * ways share `out`, so their `ret` is all zeros. */\n\
              export const PURPOSE_DAYS = {{\n{days}}} as const;\n"
         )
     }

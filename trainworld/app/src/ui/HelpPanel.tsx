@@ -1,7 +1,8 @@
-// T-908, T-3527: the help panel, opened by the "?" at the top of Settings or F1. The questions players
-// ask most, each opening to its answer, then the controls a player would not find by looking (only
-// gestures, modifiers and keys that no button shows). Esc or a press outside closes it.
+// T-908, T-3527: the help panel, opened by the "?" at the top of Settings or F1. Buttons that open the explainers, the
+// questions players ask most, each opening to its answer, then the controls a player would not find by looking
+// (only gestures, modifiers and keys that no button shows). Esc or a press outside closes it.
 
+import type { JSX } from "preact";
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t, type MessageKey } from "../i18n";
@@ -13,6 +14,8 @@ import { MODES, modeShown } from "../game/modes";
 import { tripView } from "../game/trip";
 import { shownPeriod } from "../map/tripView";
 import { ACTION_KEYS, DEMAND_KEY, HELP_KEY, HIDE_UI_KEY, LEVEL_BUMP_KEYS, RENAME_KEY, SWITCH_PICK_KEY, TAB_KEYS, TOOL_KEYS, TOOLS, POINT_KEY, TRIP_KEY } from "./toolKeys";
+import { openDemand } from "./DemandSheet";
+import { openModes } from "./ModesSheet";
 import { Icon } from "./widgets";
 
 export const helpOpen = signal(false);
@@ -241,6 +244,13 @@ export function HelpTopicPanel() {
   );
 }
 
+/** The explainers the panel's top buttons open in its place. */
+const EXPLAINERS: [MessageKey, () => JSX.Element, () => void][] = [
+  ["buildTab.modesHead", Icon.train, openModes],
+  ["demandSheet.title", Icon.people, openDemand],
+  ["helpTopic.timeTitle", Icon.travel, () => { helpTopic.value = "time"; }],
+];
+
 export function HelpPanel() {
   const open = helpOpen.value;
   const ref = useRef<HTMLDivElement>(null);
@@ -268,6 +278,11 @@ export function HelpPanel() {
   if (!open) return null;
   return (
     <div class="help-panel" ref={ref} role="dialog" aria-label={t("help.name")}>
+      <div class="help-tops">
+        {EXPLAINERS.map(([name, Glyph, show]) => (
+          <button key={name} class="btn text" onClick={() => { helpOpen.value = false; show(); }}><Glyph />{t(name)}</button>
+        ))}
+      </div>
       <ul class="help-qs">
         {questions().map(([q, a], i) => (
           <li key={q}>
