@@ -14,7 +14,7 @@ g.addEventListener ??= () => {};
 const { startClock } = await import("../game/clock");
 startClock(500);
 const { bpPicked, dragNodes } = await import("../game/blueprintPick");
-const { selection, singleTrack, tool } = await import("../game/ui");
+const { selection, setSingleTrack, tool } = await import("../game/ui");
 const { world } = await import("../game/world");
 const { anchor, toLocal } = await import("./geo");
 const { NodeDrag } = await import("./nodeDrag");
@@ -271,10 +271,10 @@ const moves: { name: string; set?: (o: Game) => void; move: (o: Game) => unknown
   { name: "track tool, along a piece", move: (o) => snapAt(o, 100, 0), want: (r: { kind: string; edge: number }) => r.kind === "edge" && r.edge === 3 },
   { name: "track tool, open ground", move: (o) => snapAt(o, 0, 20_000), want: (r: { kind: string }) => r.kind === "free" },
   { name: "track tool, blueprints hidden", set: () => { hidden.blueprints = true; }, move: (o) => snapAt(o, 100, 0), want: (r: { kind: string }) => r.kind === "free" },
-  { name: "single track, a double's loose end from beside it", set: () => { singleTrack.value = true; },
+  { name: "single track, a double's loose end from beside it", set: () => { setSingleTrack(true); },
     move: (o) => snapAt(o, 3, 5), want: (r: { kind: string; node: number }) => r.kind === "node" && r.node === 6 },
   { name: "single track from a one-way end, the marks of a double's tracks",
-    set: (o) => { singleTrack.value = true; o.tools.start = { end: { kind: "node", node: 4 }, ...lngLat(-200, -20), ring: null } as never; },
+    set: (o) => { setSingleTrack(true); o.tools.start = { end: { kind: "node", node: 4 }, ...lngLat(-200, -20), ring: null } as never; },
     move: (o) => slotTargetsAt(o.tools, o.w, o.net, 6, true)?.slots.map((s) => s.match), want: (r: unknown[]) => r?.join() === "match,conflict" },
   { name: "station tool, on track", set: () => { tool.value = "station"; }, move: (o) => snapAt(o, 100, 0), want: (r: { kind: string; edge: number }) => r.kind === "edge" && r.edge === 3 },
   { name: "station tool, past a loose end", set: () => { tool.value = "station"; }, move: (o) => snapAt(o, -15, 0), want: (r: { kind: string; node: number }) => r.kind === "node" && r.node === 6 },
@@ -287,7 +287,7 @@ for (const m of moves) {
     const o = game(far);
     world.value = o.w;
     tool.value = "track";
-    singleTrack.value = false;
+    setSingleTrack(false);
     selection.value = null;
     bpPicked.value = none;
     hidden.blueprints = false;

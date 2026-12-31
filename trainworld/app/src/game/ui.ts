@@ -747,54 +747,44 @@ export function buildWaysFor(count: number): number[] | undefined {
 const resetBuildWays = () => { buildWays.value = []; previewSlotWays.value = []; };
 /** T-3169: the track bar's Advanced row (the two target speeds, track count, spacing) is open. */
 export const buildAdvanced = signal(saved.build?.advanced === true);
-/** T-2931: the track count's More is on: the track tool lays one piece of `moreTracks` tracks instead of double (T-4776; 4
- * from an old save's two pairs carries on as pairs); high-speed (T-3126) and tram (T-3166) too. */
-export const quadTrack = signal(saved.build?.tracks === 4 && !initial.plain);
 /** T-3968: how many tracks More lays, 3 to `MAX_TRACKS`, 4 until the Advanced row's track count picks another;
  * remembered in the browser. */
 const savedMore = saved.build?.more;
 export const moreTracks = signal<number>(Number.isInteger(savedMore) && savedMore! >= 3 && savedMore! <= MAX_TRACKS ? savedMore! : 4);
-/** T-3262: the track count the player last picked (4: More). Single is kept here while High speed or Tram shows it as
- * double, and comes back with Regular; it is what the browser remembers. */
+/** T-3262: the track count the player last picked (4: More), and what the browser remembers. It is kept while a plain
+ * type (cable, busway) lays double, and comes back with the next type that has a count. */
 const countPicked = signal<1 | 2 | 4>(saved.build?.tracks === 1 || saved.build?.tracks === 4 ? saved.build.tracks : 2);
+const laying = (n: 1 | 4) => computed(() => countPicked.value === n && !trackSettings.value.plain);
+/** T-3093: the track tool lays single track (0.6x the cost). */
+export const singleTrack = laying(1);
+/** T-2931: the track count's More is on: the track tool lays one piece of `moreTracks` tracks (T-4776; 4 from an old
+ * save's two pairs carries on as pairs). */
+export const quadTrack = laying(4);
 export function setQuadTrack(on: boolean) {
   if (on === quadTrack.peek()) return;
-  countPicked.value = on ? 4 : 2;
   batch(() => {
-    quadTrack.value = on;
-    if (on) singleTrack.value = false;
+    countPicked.value = on ? 4 : 2;
     if (on && trackSettings.peek().snaps === "tram") snapStreets.value = false; // quad tram is off-street track (T-3166)
     resetBuildWays();
   });
 }
-/** T-3093: the track tool lays single track (0.6x the cost), beside double and quad; with any track type. */
-export const singleTrack = signal(saved.build?.tracks === 1 && !initial.plain);
-/** T-3352: single track goes with every track type. */
-export function setSingleTrack(on: boolean): boolean {
-  if (on === singleTrack.peek()) return true;
-  countPicked.value = on ? 1 : 2;
+export function setSingleTrack(on: boolean) {
+  // picking single again keeps the direction chosen for the track
+  if (on === singleTrack.peek()) return;
   batch(() => {
-    singleTrack.value = on;
-    if (on) quadTrack.value = false;
-    resetBuildWays();
-  });
-  return true;
-}
-export function setDoubleTrack() {
-  countPicked.value = 2;
-  batch(() => {
-    setQuadTrack(false);
-    setSingleTrack(false);
+    countPicked.value = on ? 1 : 2;
     resetBuildWays();
   });
 }
 /** T-3968: the Advanced row's track count, 1 to `MAX_TRACKS`: single, double, or More laying `n`. */
 export function setTrackCount(n: number) {
-  if (n === 1) return void setSingleTrack(true);
-  if (n === 2) return setDoubleTrack();
+  if (n === 1) return setSingleTrack(true);
   batch(() => {
-    moreTracks.value = n;
-    setQuadTrack(true);
+    if (n === 2) countPicked.value = 2;
+    else {
+      moreTracks.value = n;
+      setQuadTrack(true);
+    }
     resetBuildWays();
   });
 }
@@ -808,12 +798,7 @@ export function setTrackType(t: TrackType) {
   if (t === trackType.peek()) return;
   const before = trackSettings.peek(), next = TRACK_TYPES[t];
   batch(() => {
-    if (before.plain !== next.plain) {
-      singleTrack.value = !next.plain && countPicked.peek() === 1;
-      quadTrack.value = !next.plain && countPicked.peek() === 4;
-      resetBuildWays();
-    }
-    if (next.snaps === "tram" && quadTrack.peek()) snapStreets.value = false;
+    if (before.plain !== next.plain) resetBuildWays();
     if (before === TRACK_TYPES[2]) designBeforeType = designSpeed.peek();
     // Tram and Busway share the tram's level
     if (before.startLevel === null || before.startLevel !== next.startLevel) {
@@ -827,6 +812,7 @@ export function setTrackType(t: TrackType) {
       designSpeed.value = next === TRACK_TYPES[2] ? designBeforeType ?? next.kind.vCapKmh : designKind(next).vCapKmh;
     }
     trackType.value = t;
+    if (next.snaps === "tram" && quadTrack.peek()) snapStreets.value = false; // after the type: quadTrack reads it
   });
 }
 /** T-3049: Snap beside is moot while tram track follows the streets, so its switch is hidden and the stored choice kept;
