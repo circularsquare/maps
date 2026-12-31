@@ -367,7 +367,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
   - Goal: Of the drawings that pass a line's stops about equally near, the shortest wins; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
-- T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window
+- T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window (taking, 2026-12-31, agent t8570)
   - Context: Landing 4 of T-8473: click regions to add and remove them, Select all, first picked is the start. Needs T-8473's landing 3 on master for its game run. Ships in the same update as T-8472 and T-8473. Plan: notes/T-8570-plan.md
   - Goal: A sandbox starts with exactly the regions you picked, from any of the built networks
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
