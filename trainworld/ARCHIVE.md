@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie (2026-12-31): closed without code: Landed in 30315c645; Paris is rebuilt on it 12-31: line 7's hop at Place d'Italie is 616 m, Orlyval runs 10.0 min one way (feed 7.0), accepted.
+- T-8568 [P3] {L:help-tutorial} Modes window shows the riders needed to cover running costs (2026-12-31): fareCurve.ts#breakEvenLoad, two columns in the cost table, at 10 and 100 km trips. Close check (Neon): done.
 - T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back (2026-12-31): closed without code: Landed in c9e9eb9f8: a real ring line is one closed line and trains run round; the 45 networks are built on it 12-31.
 - T-8564 [P2] {L:map-look} Planes are orange everywhere in the game (2026-12-31): MODE_COLOURS.other is the orange for planes everywhere; ZoneTrips has air. Close check (Neon): done.
 - T-8526 [P1] {L:releases} Check the phone version and show Anita screenshots before 0.6 (2026-12-31): closed without code: Checked 12-31: 0.6 can be played on a phone; faults to fix are T-8569, pictures sent to Anita. notes/T-8526.md.
