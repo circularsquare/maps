@@ -167,8 +167,8 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
 - T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
-  - Context: {waits:her talk about it} Anita 12-30: 'if we lower the speed limit of a line it reduces the costs slightly up to a point? we can discuss later'. Facts for the talk: notes/line-speed-cost-2026-12-30.md
-  - Goal: Agreed with Anita what a lower speed limit saves, and where it stops saving
+  - Context: Anita 12-30: 'okay. maybe 10% off at 70% of train's top speed', with a small green money icon, a down arrow and the percent beside the speed limit. Plan, checked: notes/T-8489-plan.md. Facts: notes/line-speed-cost-2026-12-30.md
+  - Goal: A limit that slows a line's trains saves up to 10% of its running cost, shown beside the limit
 - T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
   - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
   - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
@@ -291,15 +291,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8395 [P3] {L:real-networks} Split realauto.py before its next change
-  - Context: landing 2: the per-city leave-out list, always extracting again, Fukuoka's line names
-  - Goal: Fukuoka's lines are named right at its next build, a line dropped by hand stays out, and every other city's save is the same to the byte.
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
-- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
-  - Context: Jakarta's CB (Taman Mini - Cawang) and Hamburg's A3 (Henstedt-Ulzburg - Alveslohe) are drawn straight for 3.5 and 4.4 km where the track bends. Trimming at realshared.py:627 drops the bends (T-8215.md). Jakarta A and Sydney BMT are mended by T-8215.
-  - Goal: No line in Jakarta, Hamburg or Sydney runs straight over 3 km where its mapped track bends, and all three are ready to ship.
 
 ## Held features
 - T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
@@ -515,7 +509,7 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
   - Goal: Students in French and German zones are on the right campuses, by official counts.
   - Other: notes/T-315.md
-- T-8505 [P2] {L:jobs-places} A solve gives its routed drives enough time (taking, 2026-12-30, agent t8505)
+- T-8505 [P2] {L:jobs-places} A solve gives its routed drives enough time
   - Context: world_run.py stops market_drives build after DRIVES_S, 3600 s, whatever the size of the run. China's 740 places needed about 2 hours on 2 workers, so its freeze was made with the old table and a second run had to finish it. Europe's 578 come next.
   - Goal: A run's drives step gets time by how many places it solves, and Europe's finishes in one go.
 
