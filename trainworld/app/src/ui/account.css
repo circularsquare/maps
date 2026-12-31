@@ -2,13 +2,7 @@
    itself is the saves panel's (.saves-panel). */
 .acct-panel { width: min(400px, calc(var(--win-w) - 40px)); }
 .acct-panel p { margin: 0 0 8px; }
-.acct-panel input:not([type="checkbox"]) { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--rule);
-  background: var(--bg); color: var(--text); }
-.acct-panel select { width: 100%; padding: 3px 4px; border: 1px solid var(--rule); background: var(--bg); color: var(--text); }
 .acct-form { display: flex; flex-direction: column; gap: 6px; }
-/* T-1673: the feedback form (FeedbackPanel.tsx) */
-.fb-panel textarea { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--rule); background: var(--bg);
-  color: var(--text); font: inherit; resize: vertical; }
 /* T-3326: screenshots on the feedback form */
 .fb-shots { display: flex; flex-direction: column; gap: 6px; }
 .fb-shot-bar { display: flex; align-items: center; gap: 8px; }

@@ -134,7 +134,7 @@
 .save-pen { display: inline-grid; place-items: center; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; vertical-align: -2px; }
 .save-pen:hover { color: var(--text); }
 .save-pen svg { width: 14px; height: 14px; }
-.save-name-field { flex: 1; min-width: 0; padding: 1px 5px; font: inherit; font-weight: bold; border: 1px solid var(--rule); background: var(--bg); color: inherit; }
+.save-name-field { flex: 1; min-width: 0; padding: 1px 5px; font-weight: bold; }
 .save-files { display: flex; flex-wrap: wrap; gap: 8px; }
 .save-when { display: flex; align-items: center; }
 /* T-5799: the release a save was made in; pre keeps the separator's spaces inside the flex line */
@@ -225,8 +225,7 @@
 /* T-148, T-1868: the search box under the station ridership row at the map's upper left (in .map-top-left, so
    zoomed with it); its results open over the map below it */
 .map-search { position: relative; width: 250px; max-width: 100%; }
-.map-search input { display: block; width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--rule);
-  border-radius: 0; background: var(--bg); font-size: 12px; outline: none; }
+.map-search input { display: block; width: 100%; height: 28px; padding: 0 8px; font-size: 12px; outline: none; }
 .map-search input:focus { border-color: var(--accent); }
 /* T-211: collapsed to a magnifying glass at the box's right end */
 .map-search.closed { width: auto; }
@@ -436,8 +435,6 @@ html.ui-hidden .ui-hint.on { display: block; }
 .fb-first { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fb-date { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fb-thread { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 0; }
-.fb-thread textarea { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--rule); background: var(--bg);
-  color: var(--text); font: inherit; resize: vertical; }
 .fb-msg { padding: 4px 6px; }
 .fb-msg.anita { background: var(--tint); }
 .fb-who { display: flex; gap: 8px; color: var(--muted); }

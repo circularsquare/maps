@@ -88,6 +88,12 @@ b, .b { font-weight: 700; }
 /* ---------- buttons ---------- */
 
 button, input, select, textarea { font: inherit; color: inherit; }
+input:not(:where([type=range], [type=color], [type=file])), textarea, select, .purpose-filter {
+  border: 1px solid var(--rule); border-radius: 0; background: var(--bg); color: var(--text);
+}
+select { height: 28px; padding-inline: 6px 4px; cursor: pointer; }
+textarea, .new-game-find, .acct-panel input:not([type=checkbox], [type=radio]) { width: 100%; min-width: 0; padding: 4px 6px; }
+textarea { resize: vertical; }
 /* iOS Safari zooms the page on focusing a field whose text is under 16px. Divided by --ui so it is still 16px inside
    a panel zoomed down; !important because the boxes' own rules are more specific. A wide stepper's box grows with it,
    to hold a six-digit fare (VND, IDR). */
@@ -96,7 +102,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .stepper.wide input.v { width: 64px; }
 }
 /* T-1292: a dropdown's list is drawn on the option's own background, white unless set */
-select, option, optgroup { background-color: var(--bg); color: var(--text); }
+option, optgroup { background-color: var(--bg); color: var(--text); }
 .btn {
   height: 28px; min-width: 28px; padding: 0 8px;
   border: 1px solid var(--rule); border-radius: 0;
@@ -575,11 +581,10 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-gear-pop .gear-cities { max-height: 186px; overflow-y: auto; gap: 4px; }
 .lines-gear-pop .gear-sec:has(.gear-cities) .h { margin-bottom: 6px; }
 .lines-box .rows > li.hidden-line > :is(.chip, .group-pill, .line-name) { opacity: 0.4; }
-.lines-box .vis-check { appearance: none; width: calc(12 * var(--px)); height: calc(12 * var(--px)); margin: 0; flex: none; cursor: pointer;
-  border: 1px solid var(--rule); background: var(--bg); }
+.lines-box .vis-check { width: calc(12 * var(--px)); height: calc(12 * var(--px)); }
 /* (the inner box as an inset ring, which stays square at any row position, where a centred ::after blurred) */
-.lines-box .vis-check:checked { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--tint); }
-.lines-box .vis-check.some { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 40%, var(--tint)); box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--tint); }
+.lines-box .vis-check:is(:checked, .some) { background: var(--accent); box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--tint); }
+.lines-box .vis-check.some { background: color-mix(in srgb, var(--accent) 40%, var(--tint)); }
 .lines-box .rows > li:has(> .vis-check) { min-height: 24px; }
 .lines-box.vis-on .rows > li.in-group { padding-left: 6px; }
 .lines-box.vis-on .rows > li.in-group > .vis-check { margin-right: calc(18px * var(--depth, 1) - 2px); }
@@ -770,15 +775,16 @@ body.resizing, body.resizing * { user-select: none; }
 .settings-list[data-searching] .settings-sec-h { pointer-events: none; cursor: default; }
 .settings-list[data-searching] .settings-sec-h > svg { display: none; }
 .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.check input { appearance: none; width: calc(14 * var(--px)); height: calc(14 * var(--px)); margin: 0; flex: none;
-               border: 1px solid var(--rule); background: var(--bg); display: grid; place-items: center; }
-.check input:checked { border-color: var(--accent); background: var(--tint); }
-.check input:checked::after { content: ""; width: calc(6 * var(--px)); height: calc(6 * var(--px)); background: var(--accent); }
+input:where([type=checkbox], [type=radio]) {
+  appearance: none; width: calc(14 * var(--px)); height: calc(14 * var(--px)); margin: 0; flex: none;
+  display: grid; place-items: center; cursor: pointer;
+}
+input:is(:checked, .some) { border-color: var(--accent); background: var(--tint); }
+input:is(:checked, .some):not(.vis-check)::after { content: ""; width: calc(6 * var(--px)); height: calc(6 * var(--px)); background: var(--accent); }
 /* T-3826, T-3832: a part-ticked group box, a minus; the schematic's cities list and the Lines gear share it */
-.check input.some { border-color: var(--accent); background: var(--tint); }
-.check input.some::after { content: ""; width: calc(8 * var(--px)); height: calc(2 * var(--px)); background: var(--accent); }
+input.some:not(.vis-check)::after { width: calc(8 * var(--px)); height: calc(2 * var(--px)); }
 .check:has(input:disabled) { cursor: default; }
-.check input:disabled { opacity: 0.35; }
+input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: default; }
 .saves-panel.modes-panel { width: min(1080px, calc(var(--win-w) - 40px)); font-size: 12px; }
 .modes-panel .saves-inner { padding: 12px 14px 16px; container-type: inline-size; scrollbar-gutter: stable; }
 .modes-panel section + section { margin-top: 14px; }
@@ -886,7 +892,6 @@ body.resizing, body.resizing * { user-select: none; }
 .line-list-actions, .line-stop-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 /* the name filter under the Lines and Stations lists' buttons (ui/listParts.tsx `ListFind`) */
 .list-find { display: block; margin-bottom: 8px; }
-.line-identity input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--rule); }
 .line-stop-actions { justify-content: flex-start; margin-top: 12px; }
 .top-speed .val > .btn { margin-left: 8px; }
 .limit-saving { display: inline-flex; align-items: center; vertical-align: middle; color: var(--good); white-space: nowrap; margin-right: 6px; }

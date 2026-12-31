@@ -364,8 +364,7 @@ rect.now { fill-opacity: .45; }
 .stops:is(.exact, .ferry-ports) .btn.icon.mini + .btn.icon.mini:not(.danger) { margin-left: -6px; }
 /* T-4259: a line's stations renamed together, a box per station on the line's bar */
 .stops.rename li { min-height: 28px; }
-.rename-box { flex: 1; min-width: 0; height: 24px; box-sizing: border-box; margin: 0; padding: 0 4px; font: inherit; color: var(--text);
-  background: var(--bg); border: 1px solid var(--rule); border-radius: 0; }
+.rename-box { flex: 1; min-width: 0; height: 24px; box-sizing: border-box; margin: 0; padding: 0 4px; }
 .rename-box:focus { border-color: var(--accent); outline: 0; }
 .rename-box.changed { font-weight: 700; }
 .rename-stops .line-stop-actions { margin: 8px 0 12px; }

@@ -196,10 +196,10 @@ body:has(.guide.open) .install-banner { display: none; }
 .demand-selector button.hint-cell:hover { background: var(--shade); }
 /* T-158: one trip purpose on the map; a swatch in its purpose colour while one is chosen */
 .purpose-filter { display: flex; align-items: center; gap: 5px; height: 28px; margin-left: 6px;
-  padding: 0 0 0 6px; border: 1px solid var(--rule); background: var(--bg); font-size: 12px; }
+  padding: 0 0 0 6px; font-size: 12px; }
 .slider .purpose-filter { margin-left: 0; }
 .purpose-filter.on { border-color: var(--accent); background: var(--tint); }
-.purpose-filter select { height: 100%; padding: 0 4px 0 0; border: 0; background: transparent; cursor: pointer; outline: none; }
+.purpose-filter select { height: 100%; padding: 0 4px 0 0; border: 0; background: transparent; outline: none; }
 /* T-169: the browser's keyboard ring, round the whole control (swatch included); none after a click */
 .purpose-filter:not(.mouse):has(select:focus-visible) { outline: auto 1px; outline: -webkit-focus-ring-color auto 1px; }
 /* T-149, T-172: shown only when the game cannot go on; it covers everything, the start menu too (T-7628), until a choice. */
@@ -359,7 +359,6 @@ section + section > .changelog-head { margin-top: 16px; }
 /* T-3297: the list after a side switch, each row a click from its place */
 .side-sites { list-style: none; margin: 2px 0 6px; padding: 0; }
 .side-sites .btn.text { width: 100%; justify-content: flex-start; text-align: left; gap: 6px; }
-.new-game-find { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--rule); background: var(--bg); color: var(--text); font: inherit; }
 .new-game-hits { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); }
 .new-game-hits li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 8px; cursor: pointer; }
 .new-game-hits li.on, .new-game-hits li:hover { background: var(--tint); }
@@ -769,8 +768,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .cpick-hue .cpick-dot { top: 50%; }
 .cpick-row { display: flex; align-items: center; gap: 8px; }
 .cpick-now { width: 28px; height: 28px; border: 1px solid var(--rule); flex: none; }
-.cpick-hex { width: 88px; min-width: 0; padding: 3px 5px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px;
-             color: var(--text); background: var(--bg); border: 1px solid var(--rule); border-radius: 0; }
+.cpick-hex { width: 88px; min-width: 0; padding: 3px 5px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
 .cpick-hex:focus { border-color: var(--accent); outline: 0; }
 .cpick-presets { display: grid; grid-template-columns: repeat(auto-fill, 24px); gap: 4px; }
 .cpick-presets .swatch { width: 24px; height: 24px; }
