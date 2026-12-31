@@ -1,4 +1,4 @@
-use super::loops::{run_out, LoopPlan};
+use super::loops::run_out;
 use super::net::{EdgeData, Issue, Network, PlatformAt, Ports};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{BlueprintNode, Join, TrackRec, Tracks, MAX_TRACKS};
@@ -32,13 +32,13 @@ pub(crate) fn adjust_cut(net: &Network, e: u32, s: f64, allowed: impl Fn(f64) ->
 }
 
 /// Way for one new track added on `left` (slot 0, else slot `n`) of `tracks`.
-pub(crate) fn added_track_way(tracks: &Tracks, left: bool, right_hand: bool) -> u8 {
+pub(crate) fn added_track_way(tracks: &Tracks, left: bool, game: bool, near: bool) -> u8 {
     let n = tracks.n() as usize;
     if n == 1 {
-        super::compile::default_way(2, if left { 0 } else { n }, right_hand)
+        super::compile::default_way(2, if left { 0 } else { n }, near)
     } else {
         let both = super::compile::WAY_AB | super::compile::WAY_BA;
-        let mut ways = tracks.ways(right_hand);
+        let mut ways = tracks.ways(game);
         if !left {
             ways.reverse();
         }
@@ -186,7 +186,18 @@ impl Network {
 
 pub(super) type Windows = Vec<(u32, Vec<(f64, f64)>)>;
 pub(super) type LaidTracks = Vec<(u32, Vec<(u8, usize)>)>;
-type Sides = fn(&Tracks, bool) -> Vec<(u8, bool)>;
+#[derive(Clone, Copy)]
+pub(super) struct Sides {
+    pub game: bool,
+    pub near: bool,
+}
+
+impl Network {
+    pub(super) fn station_sides(&self, n: u32) -> Sides {
+        let near = self.home_of(n).map_or(self.right_hand, |(e, _)| self.side_near(e));
+        Sides { game: self.right_hand, near }
+    }
+}
 
 fn spread_reach(spread: &[super::net::Push]) -> f64 {
     spread.iter().map(|p| p.l[0].max(p.l[1])).fold(0.0, f64::max)
@@ -194,7 +205,7 @@ fn spread_reach(spread: &[super::net::Push]) -> f64 {
 
 pub(super) fn station_run(news: Sides, net: &Network, e: u32) -> f64 {
     let tracks = &net.edge_recs[e as usize];
-    let here = tracks.n() + news(tracks, net.right_hand).len() as u8;
+    let here = tracks.n() + news.passing_sides(tracks).len() as u8;
     run_out(net, e, net.edge_kind[e as usize], here, tracks.n())
 }
 
@@ -266,21 +277,19 @@ pub(super) fn station_joint(news: Sides, net: &Network, j: u32, p: &Ports) -> bo
 }
 
 fn station_addition<'a>(
-    sides: &impl Fn(&Tracks, bool, bool) -> Vec<(u8, bool)>,
+    sides: impl FnOnce(&Tracks) -> Vec<(u8, bool)>,
     net: &Network,
     edge: u32,
-    rev: bool,
     spans: &'a [(f64, f64)],
 ) -> Result<Addition<'a>, Issue> {
     let data = net.edge_data(edge).ok_or(Issue::NoSuchEdge { edge })?;
-    let news = sides(&data.tracks, net.right_hand, rev).into_iter().map(|(way, left)| NewTrack { left, way }).collect();
+    let news = sides(&data.tracks).into_iter().map(|(way, left)| NewTrack { left, way }).collect();
     Ok(Addition { edge, data, news, join: [Join::Auto; 2], spans })
 }
 
 fn station_layout(news: Sides, net: &Network, n: u32, e: u32) -> Option<Added> {
     // Reach and joint compatibility are needed before the cut windows are known, including on load.
-    let sides = |t: &Tracks, rh: bool, _: bool| news(t, rh);
-    net.add_tracks_on([station_addition(&sides, net, e, false, &[])], Laying::Station(n), false, false).ok()?.pop()
+    net.add_tracks_on([station_addition(|t| news.passing_sides(t), net, e, &[])], Laying::Station(n), false, false).ok()?.pop()
 }
 
 pub(super) fn best_windows(n: u32, (base, want): (f64, f64), mut trial: impl FnMut(f64, f64) -> Option<Windows>) -> Result<Windows, Issue> {
@@ -398,9 +407,8 @@ impl Network {
         }
         let mut pieces: Vec<u32> = wins.iter().map(|w| w.0).collect();
         pieces.dedup();
-        let sides = |t: &Tracks, rh: bool, _: bool| news(t, rh);
         // Laid as one run, since a platform's wider gap carries on over the joints.
-        let run = pieces.iter().map(|&e| station_addition(&sides, self, e, false, &[]));
+        let run = pieces.iter().map(|&e| station_addition(|t| news.passing_sides(t), self, e, &[]));
         self.add_tracks_on(run, Laying::Station(n), false, false).is_ok_and(|laid| {
             laid.last().is_some_and(|(_, d, keys, _)| keys.iter().all(|&(_, slot)| Self::bend_fits(d, slot, room)))
         })
@@ -523,8 +531,7 @@ impl Network {
         let Ok(wins) = self.station_segment(n, news, loose) else { return f64::NAN };
         let mut total = 0.0;
         let mut widened: Vec<(u32, Tracks)> = Vec::with_capacity(wins.len());
-        let sides = |t: &Tracks, rh: bool, _: bool| news(t, rh);
-        let run = wins.iter().map(|(e, spans)| station_addition(&sides, self, *e, false, spans));
+        let run = wins.iter().map(|(e, spans)| station_addition(|t| news.passing_sides(t), self, *e, spans));
         let Ok(items) = self.add_tracks_on(run, Laying::Station(n), true, true) else { return f64::NAN };
         for ((e, d, _, _), (_, spans)) in items.into_iter().zip(wins) {
             let tracks = d.tracks;
@@ -676,19 +683,20 @@ impl Network {
 }
 
 impl TrackWorld {
+    /// For an added platform track, `loose_near` gives the pre-split side and keeps the new track's outer ends loose.
     pub(super) fn station_add_ops(
         &mut self,
         n: u32,
-        news: impl Fn(&Tracks, bool, bool) -> Vec<(u8, bool)>,
+        news: impl Fn(&Tracks, bool) -> Vec<(u8, bool)>,
         wins: Vec<(u32, bool, Vec<(f64, f64)>)>,
-        loose_new: bool,
+        loose_near: Option<bool>,
         free: bool,
         finish: impl FnOnce(&Network, &LaidTracks, bool, &mut Vec<Op>) -> Result<(), Issue>,
     ) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
         for (e, rev, spans) in wins {
             let ring_split = spans.len() == 2 && spans[0].0 == 0.0 && spans[1].1 == self.net.edge_len[e as usize];
-            let (s, q, f) = self.loop_splits(&LoopPlan::new(e, spans));
+            let (s, q, f) = self.loop_splits(e, &spans);
             splits.extend(s);
             fresh.0.extend(f.0);
             fresh.1.extend(f.1);
@@ -717,9 +725,14 @@ impl TrackWorld {
         let built_planned = !free && parts.iter().any(|&(e, _)| self.net.edge_built[e as usize]);
         // Platforms need the cut pieces' ids and keys before the temporary splits are undone.
         let net = &self.net;
-        let run = parts.iter().map(|&(e, rev)| station_addition(&news, net, e, rev, &[]));
-        let more = net.add_tracks_on(run, Laying::Station(n), !free, !free).and_then(|built| {
-            let (mut ops, laid) = net.meet_across(n, &parts, built, loose_new, free)?;
+        let run = parts.iter().map(|&(e, rev)| station_addition(|t| news(t, rev), net, e, &[]));
+        let more = net.add_tracks_on(run, Laying::Station(n), !free, !free).and_then(|mut built| {
+            if let Some(near) = loose_near {
+                for (_, d, _, _) in &mut built {
+                    d.tracks.mark_turned(net.right_hand, near);
+                }
+            }
+            let (mut ops, laid) = net.meet_across(n, &parts, built, loose_near.is_some(), free)?;
             finish(net, &laid, built_planned, &mut ops)?;
             Ok(ops)
         });

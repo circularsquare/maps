@@ -357,7 +357,7 @@ impl Network {
             // `a_to_b_pos` is true iff `pos` grows to `pw`'s left looking a->b (`node_ends`' `sign > 0`), so the
             // running side looking a->b is toward +pos iff `a_to_b_pos != right_hand`.
             let a_to_b_pos = (p.end[pw] & 1 == 0) == (p.side[pw] == 1);
-            let high = a_to_b_pos != self.right_hand;
+            let high = a_to_b_pos != self.side_of(p.end[pw] >> 1);
             let auto_w0 = if high { extra.div_ceil(2) } else { extra / 2 };
             Some(PairWindow { pw, w, m, branch: false, auto_w0, join_locked: false, same_count: false })
         }
@@ -1175,9 +1175,9 @@ impl Network {
     }
 
     /// Indices run left to right looking along the stroke, including at the start of a piece.
-    pub(crate) fn clicked_window(&self, n: usize, k: usize, at: usize, second: Option<usize>, lean: f64) -> std::ops::Range<usize> {
+    pub(crate) fn clicked_window(&self, e: u32, n: usize, k: usize, at: usize, second: Option<usize>, lean: f64) -> std::ops::Range<usize> {
         let width = k.min(n);
-        let left = second.map_or_else(|| preferred_side(lean, self.right_hand) > 0.0, |i| i < at);
+        let left = second.map_or_else(|| preferred_side(lean, self.side_of(e)) > 0.0, |i| i < at);
         let before = if left { width / 2 } else { (width - 1) / 2 };
         let start = at.saturating_sub(before).min(n - width);
         start..start + width
@@ -1227,7 +1227,7 @@ impl Network {
         let run = &list[lo..hi];
         let second = pk.key2.and_then(|key| run.iter().position(|x| x.edge == pk.piece && self.edge_recs[x.edge as usize].recs()[x.slot].key == key));
         let second = Self::adjacent_pick(at - lo, second);
-        let chosen = &run[self.clicked_window(run.len(), k, at - lo, second, lean)];
+        let chosen = &run[self.clicked_window(edge, run.len(), k, at - lo, second, lean)];
         let pad = (k - chosen.len()) / 2;
         let slots = (0..k).map(|i| chosen[i.saturating_sub(pad).min(chosen.len() - 1)]).collect();
         Some(BundlePick { slots })
@@ -1274,7 +1274,8 @@ impl Network {
             let target_mid = (m as f64 - 1.0) * 0.5;
             let mut wins: Vec<usize> = (0..=m - k).collect();
             // Index 0 is leftmost looking along `th`, so leaning left (`prefer > 0`) prefers smaller window indices.
-            let prefer = preferred_side(lean, self.right_hand);
+            let widest = across.iter().map(|&j| p.end[j] >> 1).max_by_key(|&e| self.edge_tracks[e as usize])?;
+            let prefer = preferred_side(lean, self.side_of(widest));
             let win_mid = |w0: usize| w0 as f64 + (k as f64 - 1.0) * 0.5;
             wins.sort_by(|&a, &b| {
                 let (da, db) = ((win_mid(a) - target_mid).abs(), (win_mid(b) - target_mid).abs());
@@ -1313,7 +1314,7 @@ impl Network {
             free[end.slot] = !(0..ends.len()).any(|y| connect(x, y));
         }
         let some_free = free.iter().filter(|&&f| f).count() >= k;
-        let prefer = preferred_side(lean, self.right_hand);
+        let prefer = preferred_side(lean, self.side_of(e));
         if k >= 2 {
             // Pick the nearest contiguous run of `k` adjacent tracks (all-free runs first).
             let all_free: Vec<usize> = (0..=count - k).filter(|&w0| (w0..w0 + k).all(|s| free[s])).collect();
@@ -1382,7 +1383,7 @@ impl Network {
         theirs.sort_by(|a, b| b.place.total_cmp(&a.place));
         let drawn_place: Vec<f64> = (0..k).map(|i| ((k as f64 - 1.0) / 2.0 - i as f64) * TRACK_PITCH_M).collect();
         let their_places: Vec<f64> = theirs.iter().map(|t| t.place).collect();
-        let prefer = preferred_side(lean, self.right_hand);
+        let prefer = preferred_side(lean, self.side_of(e));
         let pairs = fan_pairs(&drawn_place, &their_places, prefer)
             .into_iter()
             .map(|(di, ti)| (di, theirs[ti].slot))
@@ -1500,11 +1501,38 @@ impl Network {
         self.linked_ends_at(self.end_node(e, w), c, slot)
     }
 
+    pub(crate) fn side_of(&self, e: u32) -> bool {
+        self.edge_recs[e as usize].laid_side(self.right_hand).unwrap_or(self.right_hand)
+    }
+
+    pub(crate) fn side_near(&self, e: u32) -> bool {
+        let laid = |piece: u32| self.edge_recs[piece as usize].laid_side(self.right_hand);
+        if let Some(side) = laid(e) {
+            return side;
+        }
+        // Alternate ends so the nearer answer wins, b first at equal distance.
+        let mut ends = [Some((e, 1)), Some((e, 0))];
+        for _ in 0..64 {
+            let Some((piece, which)) = ends[0].take().or_else(|| ends[1].take()) else { break };
+            ends.swap(0, 1);
+            if let Some((next, entry)) = self.joint_other(self.end_node(piece, which), piece) {
+                if let Some(side) = laid(next) { return side; }
+                ends[1] = Some((next, 1 - entry));
+            }
+        }
+        self.right_hand
+    }
+
     /// The piece across plain joint `node` from piece `e` (T-244, T-1964): only `e` and one other piece end there, one on
     /// each side, with no station, the other not a loop. That piece and which of its ends is at `node`.
     pub fn plain_joint_other(&self, node: u32, e: u32) -> Option<(u32, u32)> {
+        if self.platform_len(node) > 0 { return None; }
+        self.joint_other(node, e)
+    }
+
+    fn joint_other(&self, node: u32, e: u32) -> Option<(u32, u32)> {
         let p = &self.ports_at(node);
-        if p.n != 2 || self.platform_len(node) > 0 || p.side[0] == p.side[1] {
+        if p.n != 2 || p.side[0] == p.side[1] {
             return None;
         }
         let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
@@ -1736,32 +1764,37 @@ impl Network {
         Some((x.edge, x.w, x.slot))
     }
 
-    /// T-6080 / T-6188 (R68): per-slot ways (in `run`'s a->b sense; empty where neither end carries one) that each unset
+    /// T-6080 / T-6188 (R68): slot 0's source piece and per-slot ways and marks (in `run`'s a->b sense) that each unset
     /// track of newly laid stroke `run` (pieces a->b) copies from its partner at `run[0]`'s a end, else `run.last()`'s b
     /// end — whether the joined track ends there, carries on, or branches. All-or-nothing per piece end so a partial fork
     /// lays the usual pattern instead of mixing copied and default ways. Reads stored ways only (`r.way`, else
     /// `default_way` on 2+; on a single, `WAY_AB`/`WAY_BA` only).
-    pub fn carried_ways(&self, run: &[u32]) -> Vec<u8> {
-        let (Some(&first), Some(&last)) = (run.first(), run.last()) else { return vec![] };
+    pub fn carried_ways(&self, run: &[u32]) -> Option<(u32, Vec<(u8, bool)>)> {
+        let (first, last) = (*run.first()?, *run.last()?);
         if !self.edge_ok(first) || !self.edge_ok(last) {
-            return vec![];
+            return None;
         }
         let n = self.edge_recs[first as usize].n() as usize;
         if n < 2 || self.edge_recs[last as usize].n() as usize != n {
-            return vec![];
+            return None;
         }
-        let end_ways = |e: u32, end: usize| -> Option<Vec<u8>> {
+        let end_ways = |e: u32, end: usize| {
+            let mut source = None;
             let mut out = Vec::with_capacity(n);
             for s in 0..n {
-                let w = self.partner_way(end, self.carried_partner(e, end, s, run)?);
+                let partner @ (other, _, slot) = self.carried_partner(e, end, s, run)?;
+                source.get_or_insert(other);
+                let w = self.partner_way(end, partner);
                 if w == 0 {
                     return None;
                 }
-                out.push(w);
+                let tracks = &self.edge_recs[other as usize];
+                // A single can contribute only a stored one-way direction, its player mark.
+                out.push((w, tracks.n() == 1 || tracks.recs()[slot].set));
             }
-            Some(out)
+            Some((source?, out))
         };
-        end_ways(first, 0).or_else(|| end_ways(last, 1)).unwrap_or_default()
+        end_ways(first, 0).or_else(|| end_ways(last, 1))
     }
 
     pub(in crate::track) fn partner_way(&self, end: usize, (e, w, slot): (u32, usize, usize)) -> u8 {

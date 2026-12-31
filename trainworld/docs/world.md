@@ -70,15 +70,15 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   antimeridian (180 degrees): no railway does. A node or PI there is `Issue::OutsideWorld`
   ("Track cannot go within 5 degrees of a pole or across the 180th meridian."). Decided,
   not open.
-- **Running side** [T-3297]. One side per save, for trains and trams, and for buses but in some real networks (below): `right_hand`, one flag per
+- **Running side** [T-3297]. One default per save for trains and trams, also used by buses except in some real networks (below): `right_hand`, one flag per
   network, in every save's network bytes (every save before T-3297 is right-hand). An empty game takes the side
   the new game sheet works out without asking (`NewGameSpec.rightHand`; ui-windows.md "The new game sheet"; T-3367): the side its start country's railways keep to (`game/runningSide.ts`: where roads keep left, but
   Indonesia, whose railways keep right; and where railways kept left though roads keep right, British-built
   networks, Sweden, mainland China and South Korea's mainlines), on the world map the player's own country's side (browser time zone), else right; `?new=1` is right
-  unless `&side=left`. A real network keeps the side stored in its shipped save, even where the metro and mainline railways run on different sides. `TrackApi::set_right_hand` sets an empty network's side. The sim reads it only through `compile.rs`
-  and `ways.rs` (which track carries which way, the way a joined single track runs, flyover legs); the map through
-  `ClockState.rightHand`, `NetworkBuffers.keep` and the `rightHand` signal (trains' track, picking,
-  platform sides, one-way stop dots). A left-hand game is the mirror image of a right-hand one.
+  unless `&side=left`. A real network keeps the side stored in its shipped save, even where the metro and mainline railways run on different sides. `TrackApi::set_right_hand` sets an empty network's side. Where no track was set by the player and the innermost pairs agree,
+  their directions give the local running side. A pair surrounding another pair is ignored, so a double keeps its side when tracks are added around it. A piece with no stored directions uses the game's default.
+  Joins, flyover legs and platform choices use the local side. A double with a local side draws as one pair
+  unless its tracks are spread or one is still planned. Waiting riders and rail stop dots use the station's home piece.
 - **Buses in a real network** [T-8405] keep to the country's road side, which is not the trains' in Cairo, Taiwan, Madrid,
   Rome, Lisbon, Stockholm and Buenos Aires. The save's header stores `busesOpposite` (buses keep to the other side than trains),
   set when such a game is first opened (`busesOppositeOf`, `roadRightHand` in `game/runningSide.ts`: `lineage.real` says it began as a real network,

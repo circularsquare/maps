@@ -2,7 +2,7 @@
 //! The button adds a platform per new track and sends stopping lines out when the tracks enter service.
 //! Old saves need their original cuts and allocation order to preserve routes.
 
-use super::addtrack::{best_windows, station_joint, station_run, LaidTracks, Windows};
+use super::addtrack::{best_windows, station_joint, station_run, LaidTracks, Sides, Windows};
 use super::compile::{WAY_AB, WAY_BA};
 use super::loops::snap_window;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -13,24 +13,26 @@ use super::tracks::Tracks;
 use super::upgrades;
 use super::world::{Op, TrackWorld};
 
-/// For each way run on a piece whose tracks run `ways` (per slot, from its left looking a to b), whether its passing
-/// track goes on the left: the edge nearer the way's outermost track, a tie to the way's running side; with both ways, a
-/// to b picks and b to a takes the other side.
-fn passing_sides(tracks: &Tracks, right_hand: bool) -> Vec<(u8, bool)> {
-    let ways = tracks.run_ways(right_hand);
-    let n = ways.len();
-    let pick = |w: u8| {
-        let on: Vec<usize> = (0..n).filter(|&s| ways[s] & w != 0).collect();
-        let (first, last) = (*on.first()?, *on.last()?);
-        let (l, r) = (first, n - 1 - last);
-        // a to b keeps right where trains keep right
-        Some(if l != r { l < r } else { (w == WAY_AB) != right_hand })
-    };
-    match (pick(WAY_AB), pick(WAY_BA)) {
-        (Some(ab), Some(_)) => vec![(WAY_AB, ab), (WAY_BA, !ab)],
-        (Some(ab), None) => vec![(WAY_AB, ab)],
-        (None, Some(ba)) => vec![(WAY_BA, ba)],
-        (None, None) => vec![],
+impl Sides {
+    /// For each way run on a piece whose tracks run `ways` (per slot, from its left looking a to b), whether its passing
+    /// track goes on the left: the edge nearer the way's outermost track, a tie to the way's running side; with both ways, a
+    /// to b picks and b to a takes the other side.
+    pub(super) fn passing_sides(self, tracks: &Tracks) -> Vec<(u8, bool)> {
+        let ways = tracks.run_ways(self.game);
+        let n = ways.len();
+        let pick = |w: u8| {
+            let on: Vec<usize> = (0..n).filter(|&s| ways[s] & w != 0).collect();
+            let (first, last) = (*on.first()?, *on.last()?);
+            let (l, r) = (first, n - 1 - last);
+            // a to b keeps right where trains keep right
+            Some(if l != r { l < r } else { (w == WAY_AB) != self.near })
+        };
+        match (pick(WAY_AB), pick(WAY_BA)) {
+            (Some(ab), Some(_)) => vec![(WAY_AB, ab), (WAY_BA, !ab)],
+            (Some(ab), None) => vec![(WAY_AB, ab)],
+            (None, Some(ba)) => vec![(WAY_BA, ba)],
+            (None, None) => vec![],
+        }
     }
 }
 
@@ -54,18 +56,18 @@ fn passing_allowed(net: &Network, n: u32) -> Result<(), Issue> {
     Ok(())
 }
 
-fn legacy_windows(net: &Network, n: u32) -> Result<Windows, Issue> {
+fn legacy_windows(net: &Network, n: u32, sides: Sides) -> Result<Windows, Issue> {
     let wins = if net.anchor_of(n).is_some() {
-        best_windows(n, net.station_reach(n, passing_sides)?, |r, clear| {
-            let wins: Windows = net.anchor_stretch(n, net.platform_reach(n) + r, &|j| station_joint(passing_sides, net, j, &net.ports_at(j)))
+        best_windows(n, net.station_reach(n, sides)?, |r, clear| {
+            let wins: Windows = net.anchor_stretch(n, net.platform_reach(n) + r, &|j| station_joint(sides, net, j, &net.ports_at(j)))
                 .into_iter().map(|(e, w)| (e, vec![snap_window(net.edge_len[e as usize], w)])).collect();
             let blocked = wins.iter().any(|&(e, ref spans)| spans.iter().any(|&(a, b)| net.crowded(n, e, a, b, clear, 0.0)));
             (!blocked).then_some(wins)
         })?
     } else {
         // The old bit used each piece's own turnback run and never extended a node station past it.
-        net.station_joint_pieces(n, passing_sides)?.map(|e| {
-            let span = super::loops::station_windows(net, e, station_run(passing_sides, net, e), super::loops::RUN_OUT_M, &|m| m == n)[0];
+        net.station_joint_pieces(n, sides)?.map(|e| {
+            let span = super::loops::station_windows(net, e, station_run(sides, net, e), super::loops::RUN_OUT_M, &|m| m == n)[0];
             if net.crowded(n, e, span.0, span.1, 0.0, 0.0) { Err(Issue::PassingHere { node: n }) } else { Ok((e, vec![span])) }
         }).collect::<Result<_, _>>()?
     };
@@ -75,14 +77,15 @@ fn legacy_windows(net: &Network, n: u32) -> Result<Windows, Issue> {
 impl Network {
     pub fn passing_quote(&self, n: u32) -> f64 {
         if passing_allowed(self, n).is_err() { return f64::NAN; }
-        self.station_add_quote(n, passing_sides, false)
+        self.station_add_quote(n, self.station_sides(n), false)
     }
 
     /// Whether passing tracks are refused at station `n` only because a junction leaves them no room to join the line.
     pub(crate) fn passing_no_room(&self, n: u32) -> bool {
-        passing_allowed(self, n).is_ok()
-            && self.station_add_quote(n, passing_sides, false).is_nan()
-            && !self.station_add_quote(n, passing_sides, true).is_nan()
+        passing_allowed(self, n).is_ok() && {
+            let sides = self.station_sides(n);
+            self.station_add_quote(n, sides, false).is_nan() && !self.station_add_quote(n, sides, true).is_nan()
+        }
     }
 }
 
@@ -161,9 +164,10 @@ pub(crate) fn same_way(net: &Network, l: u32, old: &LineData, new: &LineData) ->
 impl TrackWorld {
     pub(crate) fn passing_ops(&mut self, n: u32, free: bool) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
         passing_allowed(&self.net, n)?;
-        let wins = if free { legacy_windows(&self.net, n)? } else { self.net.station_segment(n, passing_sides, false)? };
+        let sides = self.net.station_sides(n);
+        let wins = if free { legacy_windows(&self.net, n, sides)? } else { self.net.station_segment(n, sides, false)? };
         let wins = wins.into_iter().map(|(e, spans)| (e, false, spans)).collect();
-        self.station_add_ops(n, |t, rh, _| passing_sides(t, rh), wins, false, free, |net, laid, _, ops| {
+        self.station_add_ops(n, |t, _| sides.passing_sides(t), wins, None, free, |net, laid, _, ops| {
             Self::passing_platforms(net, n, laid, ops)
         })
     }

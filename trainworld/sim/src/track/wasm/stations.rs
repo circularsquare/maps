@@ -1561,7 +1561,7 @@ impl TrackApi {
     /// platform, rekeying lines on the doubled stretches, and joining them into the loop piece in
     /// one edit. None when no extension is needed or the single track cannot be split and joined.
     fn extend_loop_op(&mut self, node: u32, mut d: StationData) -> Option<(Op, (Vec<u32>, Vec<u32>))> {
-        use crate::track::loops::{self, loop_run_out, LoopPlan, CUT_ROOM_M};
+        use crate::track::loops::{self, loop_run_out, CUT_ROOM_M};
         let net = &self.w.net;
         let mut places: Vec<(u32, f64, f64)> = vec![];
         let mut extends: Vec<(u32, u32, f64)> = vec![];
@@ -1687,8 +1687,8 @@ impl TrackApi {
         }
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
         for (o, wins, target) in by_piece {
-            let plan = LoopPlan::new(o, loops::merge_windows(&self.w.net, o, wins));
-            let (s, q, f) = self.w.loop_splits(&plan);
+            let wins = loops::merge_windows(&self.w.net, o, wins);
+            let (s, q, f) = self.w.loop_splits(o, &wins);
             splits.extend(s);
             for part in q {
                 parts.push((part, target.clone()));

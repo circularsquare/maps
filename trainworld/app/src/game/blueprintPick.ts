@@ -21,8 +21,8 @@ import { edgeOff, stationOff } from "../map/visibility";
 import { t, tList } from "../i18n";
 import { carriesOn, pairedIn, pickAt, type OneTrack } from "../map/trackPick";
 import { looseAt } from "../map/trackStrokes";
-import { defaultWay, trackDir } from "./oneTrack";
-import { trackIsSet, trackWay } from "./trackShare";
+import { trackDir } from "./oneTrack";
+import { defaultWayFor, trackIsSet, trackWay } from "./trackShare";
 import { queryClock } from "../workers/clockClient";
 import { WHOLE_PIECE, type EditOp } from "../workers/protocolEdits";
 
@@ -415,9 +415,11 @@ export function canMakeAuto(target: DirectionTarget): boolean {
   if ("single" in target) return target.single.some((e) => !!e.setWay);
   const w = world.peek();
   if (!w) return false;
+  const game = rightHand.peek();
   return target.multi.some((o) => {
     const e = edgeOf(w, o.edge);
-    return !!e && (trackIsSet(e, o.slot) || (e.tracks >= 2 && trackWay(e, o.slot, rightHand.peek()) !== defaultWay(o.slot, e.tracks, display.value.quadByDirection)));
+    return !!e && (trackIsSet(e, o.slot) || (e.tracks >= 2 &&
+      trackWay(e, o.slot, game) !== defaultWayFor(o.slot, e.tracks, e.side ?? game, display.value.quadByDirection)));
   });
 }
 

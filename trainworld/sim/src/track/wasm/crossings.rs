@@ -134,14 +134,15 @@ impl TrackApi {
     fn platform_track_plan(&mut self, node: u32, side: i32) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
         let left = side > 0;
         let wins = self.w.net.platform_windows(node)?;
+        let sides = self.w.net.station_sides(node);
         self.w.station_add_ops(
             node,
-            |tracks, rh, rev| {
+            |tracks, rev| {
                 let l = left != rev;
-                vec![(added_track_way(tracks, l, rh), l)]
+                vec![(added_track_way(tracks, l, sides.game, sides.near), l)]
             },
             wins,
-            true,
+            Some(sides.near),
             false,
             |_, _, _, _| Ok(()),
         )
@@ -479,16 +480,16 @@ impl TrackApi {
     /// reason the segment cannot take one.
     fn segment_ops(&self, run: &[(u32, bool)], nodes: &[u32], left: bool, connect: bool) -> Result<Vec<Op>, Issue> {
         let net = &self.w.net;
-        let rh = net.right_hand;
         let e0 = run[0].0;
         net.can_add_track(e0)?;
+        let near = net.side_near(e0);
         let ring = nodes.first() == nodes.last();
         let join_at = |m: u32| if !connect && !ring && (m == nodes[0] || m == *nodes.last().unwrap()) { Join::Loose } else { Join::Auto };
         let pieces = run.iter().map(|&(e, rev)| {
             let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
             let left_side = left != rev;
-            let new_way = added_track_way(&d.tracks, left_side, rh);
+            let new_way = added_track_way(&d.tracks, left_side, net.right_hand, near);
             let join = [d.a, d.b].map(join_at);
             let news = vec![NewTrack { left: left_side, way: new_way }];
             Ok(Addition { edge: e, data: d, news, join, spans: &[] })
@@ -499,7 +500,8 @@ impl TrackApi {
             let added = built.iter().zip(run).map(|((e, _, keys, _), &(_, rev))| (*e, rev, keys[0].0)).collect();
             ops.push(Op::Laid(LaidEnds { added: vec![added], ..Default::default() }));
         }
-        for (e, widened, _, _) in built {
+        for (e, mut widened, _, _) in built {
+            widened.tracks.mark_turned(net.right_hand, near);
             let laid = LaidEnds::gained(net, e, &widened);
             ops.push(Op::Edge { id: e, data: Some(widened) });
             ops.push(Op::Laid(laid));

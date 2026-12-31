@@ -106,10 +106,9 @@ impl TrackApi {
         let k = tracks as usize;
         let (th, mine) = leaving(net, r, out);
         let lean = stroke_lean(mine);
-        let prefer = preferred_side(lean, net.right_hand);
         let answer = |row, write| EndJoin { row, write, th };
         let drawn = || {
-            let laid = laid_tracks(tracks, self.route_pitch, &[], self.quad_ways(tracks));
+            let laid = laid_tracks(tracks, self.route_pitch, &[], self.quad_ways(tracks, net.right_hand));
             (0..k).map(|i| laid.slot_off_m(i).own_line_m()).collect::<Vec<_>>()
         };
         if !quad {
@@ -118,7 +117,7 @@ impl TrackApi {
                 let targets: Vec<_> = groups.iter().map(|g| g.0).collect();
                 let mid = middle(&all.slots);
                 let wide: Vec<_> = drawn().into_iter().map(|x| x + mid).collect();
-                let mapped = fan_pairs(&wide, &targets, prefer);
+                let mapped = fan_pairs(&wide, &targets, preferred_side(lean, net.side_of(all.slots[0].edge)));
                 return answer(all.slots, Write::Carry { groups, mapped });
             }
             if k == 1 {
@@ -134,6 +133,7 @@ impl TrackApi {
             let along = (geom::pos_at(net.edge_pieces(edge), s).2 - th).cos() >= 0.0;
             let recs = net.edge_recs[edge as usize].recs();
             let n = recs.len();
+            let prefer = preferred_side(lean, net.side_of(edge));
             let window = pick.and_then(|pk| pick_window(net, pk, edge, k, s, toward));
             let slots = window.unwrap_or_else(|| {
                 if k == 1 { vec![if (prefer > 0.0) == along { 0 } else { n - 1 }] }
@@ -146,7 +146,7 @@ impl TrackApi {
             // Platform clearance can force departure opposite to the pointer's heading.
             ends.sort_by(|a, b| b.place.total_cmp(&a.place));
             let places: Vec<_> = ends.iter().map(|e| (e.place, false)).collect();
-            let pairs: Vec<_> = nearest_pairs(&drawn(), &places, lean, net.right_hand).into_iter().map(|(i, j)| (i, ends[j])).collect();
+            let pairs: Vec<_> = nearest_pairs(&drawn(), &places, lean, net.side_of(edge)).into_iter().map(|(i, j)| (i, ends[j])).collect();
             let row = pairs.iter().map(|p| p.1).collect();
             return answer(row, Write::Trial { split: true, pairs });
         }
@@ -191,7 +191,7 @@ impl TrackApi {
             let group: Vec<_> = across.iter().filter(|x| if bundle { !x.1.1 } else { port(x.0) == c }).collect();
             let places: Vec<_> = group.iter().map(|x| x.1).collect();
             let start = pairs.len();
-            pairs.extend(nearest_pairs(&mine, &places, lean, net.right_hand).into_iter().map(|(i, j)| (i, group[j].0)));
+            pairs.extend(nearest_pairs(&mine, &places, lean, net.side_of(c >> 1)).into_iter().map(|(i, j)| (i, group[j].0)));
             let rank = if group.len() == k { 2 } else if group.len() > k { 1 } else { 0 };
             let straight = net.bearing_at(node, c).map(|h| -(h - th).cos());
             let score = (rank, straight);

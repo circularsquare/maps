@@ -206,7 +206,7 @@ function edgesOf(s: ClockState, keep: boolean, step?: ReadonlySet<number> | null
     return {
       id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, off: e.off, hsr: e.hsr, kind: e.kind || undefined, oneWay: e.oneWay || undefined, join: e.join || undefined, setWay: e.setWay || undefined, autoWay: e.autoWay || undefined, crossover: e.crossover, lengthM: e.lengthM, cost: e.cost * 1e6, vminKmh: e.vminKmh, slowRamp: e.slowRamp || undefined, limit: e.limit || undefined, ramp: e.ramp || undefined,
       bundle: e.bundle || undefined, slot: e.bundle ? e.slot : undefined, ways: e.ways, plannedSlots: e.plannedSlots, ...(e.spread ? { spread: e.spread } : {}),
-      ...(e.loose ? { loose: e.loose } : {}), ...(e.setSlots ? { setSlots: e.setSlots } : {}), ...(e.platNext ? { platNext: e.platNext } : {}), ...(e.plannedJoints ? { plannedJoints: e.plannedJoints } : {}), ...(e.offsets?.length ? { offsets: e.offsets } : {}),
+      ...(e.loose ? { loose: e.loose } : {}), ...(e.side !== undefined ? { side: e.side } : {}), ...(e.setSlots ? { setSlots: e.setSlots } : {}), ...(e.platNext ? { platNext: e.platNext } : {}), ...(e.plannedJoints ? { plannedJoints: e.plannedJoints } : {}), ...(e.offsets?.length ? { offsets: e.offsets } : {}),
       levelMin: e.levelMin as any, levelMax: e.levelMax as any, lines: ls === none ? [] : ls,
     };
   };

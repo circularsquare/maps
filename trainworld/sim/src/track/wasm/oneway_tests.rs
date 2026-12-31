@@ -676,7 +676,7 @@ fn t7128_branch_off_middle_is_marked_at_junction_only() {
     assert_eq!(widened.n(), 2);
     assert!(widened.is_branch_end(b_end), "widened branch keeps junction mark");
     assert!(!widened.is_branch_end(1 - b_end), "widened branch keeps bare end unmarked");
-    let narrowed = widened.without(&[1], a.w.net.right_hand);
+    let narrowed = widened.without(&[1], a.w.net.right_hand, a.w.net.side_near(branch));
     assert_eq!(narrowed.n(), 1);
     assert!(narrowed.is_branch_end(b_end), "narrowed branch keeps junction mark");
 

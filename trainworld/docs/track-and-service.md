@@ -397,9 +397,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   with none is set all round), takes it too, turned for a piece walked the other way; pieces asked for in the same
   call keep their own. So a one-way leg never ends up one way part of the way. **One track of a double** (T-4038, `TrackApi::set_tracks_way`, the track
   picture's direction actions with one track picked) takes a way the same way: reversed (A A, or with the other one too the
-  double mirrored), two-way, or back to the running side's (0), spread along that track by its slot to the branch
-  points; the piece's records then hold every track's way (`Tracks::set_slot_way`; all back to 0 where they are the
-  running side's) and re-pair by 01's bracket rule. Changing direction leaves track value unchanged and costs nothing for construction. Its lines are moved, or shown broken, as above. A
+  double mirrored), two-way, or back to automatic (0), spread along that track by its slot to the branch
+  points. Automatic takes the running side of the picked piece before the edit (world.md "Running side").
+  If the piece has only one track, a player-set direction or no clear side, a second track, passing tracks
+  and Automatic on a bundle use the nearest side along the track through plain joints and stations
+  (up to 64 pieces, end b first at a tie), else the game's default. The piece's records then hold every track's way (`Tracks::set_slot_way`; all back to 0 where they match the
+  game's default) and re-pair by 01's bracket rule. Changing direction leaves track value unchanged and costs nothing for construction. Its lines are moved, or shown broken, as above. A
   station at an end of a piece that gets ways of its own keeps its platforms on the tracks of its home piece, whatever
   track counts meet there, and they serve the ways those run now (T-5861). A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
@@ -409,7 +412,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   **Stored ways and lay-time copying on 2+ tracks** (R55, T-6080, T-6082, T-6108, T-6827, `net/conns.rs` `carried_ways`,
   `world/reroute.rs` `end_ops`): every track on a piece of 2 or more stores its laid way once in
   `TrackRec::way` (`0` = the count's default) and is either set by the player (`TrackRec::set`: placing arrow, the
-  switch, or Reverse; way `0` resets to default and clears `set`) or automatic. A single track holds
+  switch, or Reverse; way `0` resets to default and clears `set`) or automatic. A direction copied from a track
+  the player set counts as set by the player. A single track holds
   no `set` flag; its stored `way != 0` is its mark, and automatic singles still work their direction
   out after edits (`ways.rs`). On a new quad or a reset to automatic, use A B A B unless **Quad track default direction AABB** is checked in Settings under Game. Stored zero still means A A B B, so changing the setting leaves existing tracks alone. When a 2+ stroke is laid,
   `bundle_widen` pairs outer tracks by place alone, and `end_ops` copies stored ways onto unset slots from the drawn-from

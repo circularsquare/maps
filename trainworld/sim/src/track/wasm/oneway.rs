@@ -394,7 +394,8 @@ impl TrackApi {
     pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<Op, Issue> {
         let net = &self.w.net;
         let mut pieces: Vec<(u32, EdgeData)> = vec![];
-        for (edge, slot, way) in spread_ways(net, set, tracks)? {
+        let mut sides = std::collections::HashMap::new();
+        for (edge, slot, way, source) in spread_ways(net, set, tracks)? {
             let k = match pieces.iter().position(|x| x.0 == edge) {
                 Some(k) => k,
                 None => {
@@ -407,7 +408,11 @@ impl TrackApi {
                 d.tracks.set_way(way);
             } else {
                 let slot = slot as usize;
-                let auto = self.quad_ways(d.tracks.n()).map(|ways| ways[slot]);
+                let auto = (way == 0).then(|| {
+                    let right = *sides.entry(source).or_insert_with(|| net.side_near(source));
+                    let n = d.tracks.n();
+                    self.quad_ways(n, right).map_or_else(|| default_track_way(n as usize, slot, right), |ways| ways[slot])
+                });
                 d.tracks.set_slot_way_with_auto(slot, way, net.right_hand, auto);
             }
         }
@@ -419,11 +424,12 @@ impl TrackApi {
 /// its track to the nearest branch points, past crossover ends (`Network::track_trace`), so a one-way
 /// leg never ends up one way part of
 /// the way: turned for each piece walked b to a. A piece asked for keeps its own; of two spreading onto a piece, the
-/// first asked wins. `set` and the result are (piece, slot, way). Without `tracks`, refused (`Tracks`) for a way on
+/// first asked wins. `set` is (piece, slot, way). The source piece keeps Automatic on one side along the trace.
+/// Without `tracks`, refused (`Tracks`) for a way on
 /// anything but single track, as before; with it (T-4038), any track of a piece but a crossover, a bundle's traced
 /// by its slot (`track_trace` follows stored joins).
-pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)], tracks: bool) -> Result<Vec<(u32, u8, u8)>, Issue> {
-    let mut out: Vec<(u32, u8, u8)> = vec![];
+pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)], tracks: bool) -> Result<Vec<(u32, u8, u8, u32)>, Issue> {
+    let mut out = Vec::new();
     let mut have = std::collections::HashSet::new();
     for &(edge, slot, dir) in set {
         let d = net.edge_data(edge).filter(|_| net.edge_ok(edge)).ok_or(Issue::NoSuchEdge { edge })?;
@@ -432,7 +438,7 @@ pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)
             return Err(Issue::Tracks { edge });
         }
         if have.insert((edge, slot)) {
-            out.push((edge, slot, dir));
+            out.push((edge, slot, dir, edge));
         }
     }
     for &(edge, slot, dir) in set {
@@ -441,7 +447,7 @@ pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)
         }
         for (p, s, fwd) in net.track_trace(edge, slot) {
             if have.insert((p, s)) {
-                out.push((p, s, if fwd || dir == 0 || dir == 3 { dir } else { 3 - dir }));
+                out.push((p, s, if fwd || dir == 0 || dir == 3 { dir } else { 3 - dir }, edge));
             }
         }
     }

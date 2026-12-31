@@ -134,8 +134,8 @@ const near = (a: Pts, b: Pts, tol: number) => {
 
 /** Whether a 2-track piece is drawn track by track instead of as one double stroke for its ways, planned tracks or
  * station pushes; two rails too far apart for one stroke are refused by `pairLane` alone. */
-export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "planned" | "spread">): boolean {
-  return e.tracks === 2 && e.kind !== 4 && (!!e.ways || (e.planned?.length ?? 0) > 0 || (e.spread?.length ?? 0) > 0);
+export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "side" | "planned" | "spread">): boolean {
+  return e.tracks === 2 && e.kind !== 4 && ((!!e.ways && e.side === undefined) || (e.planned?.length ?? 0) > 0 || (e.spread?.length ?? 0) > 0);
 }
 
 /** Per-vertex or uniform lane width (0..255) for two paired rails, optionally filling their midpoint into `mid`; null

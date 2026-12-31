@@ -35,6 +35,7 @@ import { afterStopEdits, rightHand, say, stopsQueued, world } from "../game/worl
 import { bulletNode } from "../game/bullet";
 import { exactRows, lastRowAt, platNumbers, type PlaceRef } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
+import { stationSide } from "../game/trackShare";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { CHEV_PX_PER_UNIT, headingChevron, setTurnSign } from "./trackTagRows";
@@ -1002,7 +1003,7 @@ export class StopMarkers {
       this.setNum(m, label);
       const way = stop ? this.oneWay.get(id) : undefined;
       const heading = way === undefined ? null : headingOf(way);
-      m.el.style.background = label ? "" : halfFill(heading, rightHand.peek());
+      m.el.style.background = label ? "" : halfFill(heading, stationSide(w?.nodes.get(Number(id)), this.edgesOf?.by, rightHand.peek()));
       if (heading === null) {
         if (m.chev) m.chev.style.display = "none";
       } else {

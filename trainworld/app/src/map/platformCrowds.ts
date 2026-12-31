@@ -173,7 +173,7 @@ function place(n: NetworkBuffers, b: BoardHour) {
       side[q] = run === 1 ? -1 : 1;
     } else {
       const [ax, ay] = lineAt(n, line, d - 5), [bx, by] = lineAt(n, line, d + 5);
-      const dot = ((bx - ax) * (n.stationAxis?.[s * 2] ?? 1) + (by - ay) * (n.stationAxis?.[s * 2 + 1] ?? 0)) * (run === 1 ? -1 : 1) * (n.keep ?? 1);
+      const dot = ((bx - ax) * (n.stationAxis?.[s * 2] ?? 1) + (by - ay) * (n.stationAxis?.[s * 2 + 1] ?? 0)) * (run === 1 ? -1 : 1) * (n.keep?.[s] ?? 1);
       side[q] = dot >= 0 ? 1 : -1;
     }
     sides[s] |= side[q] > 0 ? 1 : 2;

@@ -566,7 +566,7 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
         );
     }
 
-    // Turned middle pair on quad: branch off middle copies the turned ways (right_w, left_w), unset
+    // Turned middle pair on quad: branch off middle copies the turned ways (right_w, left_w), set
     for rh in [true, false] {
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
         let mut a = api_rich_side(rh);
@@ -579,7 +579,7 @@ fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
         let j = node_near(&a, 1000.0, 0.0);
         let br = piece(&a, j, node_near(&a, 3500.0, 1500.0));
         assert_eq!(a.w.net.slot_ways(br), vec![right_w, left_w], "rh {rh}: turned middle pair copied");
-        assert!(a.w.net.edge_recs[br as usize].recs().iter().all(|r| !r.set), "rh {rh}: turned middle pair unset");
+        assert!(a.w.net.edge_recs[br as usize].recs().iter().all(|r| r.set), "rh {rh}: turned middle pair set");
     }
 
     // Wider-spaced double (16 m pitch) branching off a 4 m quad still joins the picked window (1, 2) in order

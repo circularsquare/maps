@@ -171,7 +171,7 @@ fn t7054_held_track_platform_keeps_its_way() {
 }
 
 /// T-6080 (Landing B, Shape 2): widening off a reversed double (t4993's shape) copies pair by pair with no crossing
-/// and nothing set (quad -> [right, right, left, left], triple likewise); an A A double widens to A A A A.
+/// and all set (quad -> [right, right, left, left], triple likewise); an A A double widens to A A A A.
 #[test]
 fn t6080_t6108_wider_off_reversed_and_same_way_double() {
     for rh in [true, false] {
@@ -192,7 +192,7 @@ fn t6080_t6108_wider_off_reversed_and_same_way_double() {
         let want_q = vec![right_w, right_w, left_w, left_w];
         assert_eq!(a.w.net.slot_ways(q), want_q, "rh {rh}: quad off reversed double lays E E W W / W W E E");
         assert_eq!(pv_ways, want_q, "rh {rh}: preview equals laid");
-        assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: nothing set");
+        assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| r.set), "rh {rh}: all set");
         assert!(!crate::track::capacity::junction_crosses(&a.w.net, end), "rh {rh}: no crossing at widen node");
         let conns = a.w.net.conns_at(end);
         let d_id = |s: usize| a.w.net.edge_recs[d as usize].recs()[s].end[1];
@@ -200,7 +200,7 @@ fn t6080_t6108_wider_off_reversed_and_same_way_double() {
         let has = |x: u32, y: u32| conns.contains(&(x.min(y), x.max(y)));
         assert!(has(q_id(0), d_id(0)) && has(q_id(1), d_id(0)) && has(q_id(2), d_id(1)) && has(q_id(3), d_id(1)), "rh {rh}: q0/q1 to d0, q2/q3 to d1");
 
-        // 2. Triple off reversed double: no crossing, nothing set, copies each paired track's way
+        // 2. Triple off reversed double: no crossing, all set, copies each paired track's way
         let mut b = api(rh);
         assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
         let end_b = node_near(&b, 3000.0, 0.0);
@@ -210,10 +210,10 @@ fn t6080_t6108_wider_off_reversed_and_same_way_double() {
         let t3 = piece(&b, end_b, node_near(&b, 5000.0, 0.0));
         let want_t3 = if rh { vec![right_w, right_w, left_w] } else { vec![right_w, left_w, left_w] };
         assert_eq!(b.w.net.slot_ways(t3), want_t3, "rh {rh}: triple off reversed double");
-        assert!(b.w.net.edge_recs[t3 as usize].recs().iter().all(|r| !r.set), "rh {rh}: triple nothing set");
+        assert!(b.w.net.edge_recs[t3 as usize].recs().iter().all(|r| r.set), "rh {rh}: triple all set");
         assert!(!crate::track::capacity::junction_crosses(&b.w.net, end_b), "rh {rh}: triple no crossing");
 
-        // 3. Quad off A A double -> A A A A, no crossing, nothing set
+        // 3. Quad off A A double -> A A A A, no crossing, all set
         let mut c = api(rh);
         assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
         let end_c = node_near(&c, 3000.0, 0.0);
@@ -222,19 +222,19 @@ fn t6080_t6108_wider_off_reversed_and_same_way_double() {
         assert_eq!(c.add_route(&ends(at_node(&c, end_c), free(5000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
         let q_c = piece(&c, end_c, node_near(&c, 5000.0, 0.0));
         assert_eq!(c.w.net.slot_ways(q_c), vec![WAY_AB, WAY_AB, WAY_AB, WAY_AB], "rh {rh}: A A double -> A A A A");
-        assert!(c.w.net.edge_recs[q_c as usize].recs().iter().all(|r| !r.set), "rh {rh}: A A A A nothing set");
+        assert!(c.w.net.edge_recs[q_c as usize].recs().iter().all(|r| r.set), "rh {rh}: A A A A all set");
         assert!(!crate::track::capacity::junction_crosses(&c.w.net, end_c), "rh {rh}: A A A A no crossing");
     }
 }
 
 /// T-6080 (Landing B): lay-time copying across continuations (b end, a end, drawn onto bare end, Shift-right-click
-/// reset), A A B B split by picks, mid-piece branch and fork (no copy), and one-way single continued as double (A A).
+/// reset), A A B B split by picks, mid-piece branch and fork, and one-way single continued as double (A A).
 #[test]
 fn t6080_carried_ways_continuations_splits_branches_and_single() {
     for rh in [true, false] {
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
 
-        // 1. A A double continued from b end, a end, and drawn onto bare end -> A A, unset; Shift-right-click -> default
+        // 1. A A double continued from b end, a end, and drawn onto bare end -> A A, set; Shift-right-click -> default
         let mut a = api(rh);
         a.set_route_ways(&[WAY_AB, WAY_AB]);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -244,24 +244,24 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert_eq!(a.add_route(&ends(at_node(&a, n1), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let d_b = piece(&a, n1, node_near(&a, 4000.0, 0.0));
         assert_eq!(a.w.net.slot_ways(d_b), vec![WAY_AB, WAY_AB], "rh {rh}: continued from b end");
-        assert!(a.w.net.edge_recs[d_b as usize].recs().iter().all(|r| !r.set), "rh {rh}: b-end copy unset");
+        assert!(a.w.net.edge_recs[d_b as usize].recs().iter().all(|r| r.set), "rh {rh}: b-end copy set");
         // Drawn onto bare a end (west -> n0)
         assert_eq!(a.add_route(&ends(free(-2000.0, 0.0), at_node(&a, n0)), &[], 2, false), 0, "{}", a.issues());
         let n_w = node_near(&a, -2000.0, 0.0);
         let d_to = piece(&a, n_w, n0);
         assert_eq!(a.w.net.slot_ways(d_to), vec![WAY_AB, WAY_AB], "rh {rh}: drawn onto bare a end");
-        assert!(a.w.net.edge_recs[d_to as usize].recs().iter().all(|r| !r.set), "rh {rh}: drawn-onto copy unset");
+        assert!(a.w.net.edge_recs[d_to as usize].recs().iter().all(|r| r.set), "rh {rh}: drawn-onto copy set");
         // Continue from a end going west (n_w -> far west): flipped sense -> WAY_BA, WAY_BA
         assert_eq!(a.add_route(&ends(at_node(&a, n_w), free(-4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let d_a = piece(&a, n_w, node_near(&a, -4000.0, 0.0));
         assert_eq!(a.w.net.slot_ways(d_a), vec![WAY_BA, WAY_BA], "rh {rh}: continued from a end (reversed sense)");
-        assert!(a.w.net.edge_recs[d_a as usize].recs().iter().all(|r| !r.set), "rh {rh}: a-end copy unset");
+        assert!(a.w.net.edge_recs[d_a as usize].recs().iter().all(|r| r.set), "rh {rh}: a-end copy set");
         // Shift-right-click (way 0) on the copied slot resets to default one each way
         let non_def = usize::from(left_w == WAY_AB);
         assert_eq!(a.set_tracks_way(&[d_b], &[non_def as u8], &[0]), 0, "{}", a.issues());
         assert_eq!(a.w.net.slot_ways(d_b), vec![left_w, right_w], "rh {rh}: Shift-right-click resets to one each way");
 
-        // 2. Branch mid-piece and at a fork -> copies A A (R68, unset)
+        // 2. Branch mid-piece and at a fork -> copies A A (R68, set)
         let mut b = api(rh);
         b.set_route_ways(&[WAY_AB, WAY_AB]);
         assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
@@ -273,12 +273,12 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert_eq!(b.add_route(&ends([2.0, d_first as f64, 1500.0, 0.0, 0.0], free(2500.0, 1200.0)), &[], 2, false), 0, "{}", b.issues());
         let br_mid = piece(&b, node_near(&b, 1500.0, 0.0), node_near(&b, 2500.0, 1200.0));
         assert_eq!(b.w.net.slot_ways(br_mid), vec![WAY_AB, WAY_AB], "rh {rh}: mid-piece branch copies A A");
-        assert!(b.w.net.edge_recs[br_mid as usize].recs().iter().all(|r| !r.set), "rh {rh}: mid-piece branch copy unset");
+        assert!(b.w.net.edge_recs[br_mid as usize].recs().iter().all(|r| r.set), "rh {rh}: mid-piece branch copy set");
         // Branch at an existing joint (fork)
         assert_eq!(b.add_route(&ends(at_node(&b, n_mid), free(4500.0, -1200.0)), &[], 2, false), 0, "{}", b.issues());
         let br_fork = piece(&b, n_mid, node_near(&b, 4500.0, -1200.0));
         assert_eq!(b.w.net.slot_ways(br_fork), vec![WAY_AB, WAY_AB], "rh {rh}: fork branch copies A A");
-        assert!(b.w.net.edge_recs[br_fork as usize].recs().iter().all(|r| !r.set), "rh {rh}: fork branch copy unset");
+        assert!(b.w.net.edge_recs[br_fork as usize].recs().iter().all(|r| r.set), "rh {rh}: fork branch copy set");
 
         // 3. A A B B split by picks -> left pair A A, right pair B B, unset
         let mut c = api(rh);
@@ -299,8 +299,8 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert!(c.w.net.edge_recs[d_right as usize].recs().iter().all(|r| !r.set), "rh {rh}: right pick unset");
         c.set_route_pick(&[]);
 
-        // 4. Lone one-way single continued as double -> A A, unset, preview == laid, undo restores;
-        //    two one-way singles meeting a double side by side at a loose node also copy A A, unset.
+        // 4. Lone one-way single continued as double -> A A, set, preview == laid, undo restores;
+        //    two one-way singles meeting a double side by side at a loose node also copy A A, set.
         let mut d = api(rh);
         d.set_route_ways(&[WAY_AB]);
         assert_eq!(d.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", d.issues());
@@ -314,11 +314,11 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert_eq!(d.add_route(&stroke, &[], 2, false), 0, "{}", d.issues());
         let dbl = piece(&d, s_end, node_near(&d, 4000.0, 0.0));
         assert_eq!(d.w.net.slot_ways(dbl), vec![WAY_AB, WAY_AB], "rh {rh}: lone one-way single continued as double -> A A");
-        assert!(d.w.net.edge_recs[dbl as usize].recs().iter().all(|r| !r.set), "rh {rh}: lone single->double copy unset");
+        assert!(d.w.net.edge_recs[dbl as usize].recs().iter().all(|r| r.set), "rh {rh}: lone single->double copy set");
         assert_eq!(d.undo(), 0, "{}", d.issues());
         assert_eq!(d.save(), before, "rh {rh}: lone single->double undo restores");
 
-        // Two one-way singles at a loose node meeting a double -> copies both (WAY_AB, WAY_AB), unset
+        // Two one-way singles at a loose node meeting a double -> copies both (WAY_AB, WAY_AB), set
         let mut d2 = api(rh);
         assert_eq!(d2.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", d2.issues());
         let ln = node_near(&d2, 2000.0, 0.0);
@@ -337,7 +337,7 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert_eq!(d2.add_route(&stroke2, &[], 2, false), 0, "{}", d2.issues());
         let dbl_s = piece(&d2, node_near(&d2, 0.0, 0.0), ln);
         assert_eq!(d2.w.net.slot_ways(dbl_s), vec![WAY_AB, WAY_AB], "rh {rh}: laid copies A A from two one-way singles");
-        assert!(d2.w.net.edge_recs[dbl_s as usize].recs().iter().all(|r| !r.set), "rh {rh}: copied double unset");
+        assert!(d2.w.net.edge_recs[dbl_s as usize].recs().iter().all(|r| r.set), "rh {rh}: copied double set");
         assert_eq!(d2.undo(), 0, "{}", d2.issues());
         assert_eq!(d2.save(), before2, "rh {rh}: undo restores");
 
@@ -352,7 +352,7 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert_eq!(e.w.net.slot_ways(dbl2), vec![left_w, right_w], "rh {rh}: two-way single does not copy two-way onto double");
 
         // 6. R68 (T-6188): reversed double [right_w, left_w] ends at n where a single already branches off slot 0;
-        //    a quad drawn east out of n copies [right_w, right_w, left_w, left_w], unset (branches copy too).
+        //    a quad drawn east out of n copies [right_w, right_w, left_w, left_w], set (branches copy too).
         let mut f = api(rh);
         assert_eq!(f.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", f.issues());
         let fn_end = node_near(&f, 3000.0, 0.0);
@@ -365,6 +365,6 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert_eq!(f.add_route(&ends(at_node(&f, fn_end), free(5000.0, 0.0)), &[], 4, false), 0, "{}", f.issues());
         let fq = piece(&f, fn_end, node_near(&f, 5000.0, 0.0));
         assert_eq!(f.w.net.slot_ways(fq), vec![right_w, right_w, left_w, left_w], "rh {rh}: forked double copies onto quad (R68)");
-        assert!(f.w.net.edge_recs[fq as usize].recs().iter().all(|r| !r.set), "rh {rh}: forked double copy unset");
+        assert!(f.w.net.edge_recs[fq as usize].recs().iter().all(|r| r.set), "rh {rh}: forked double copy set");
     }
 }

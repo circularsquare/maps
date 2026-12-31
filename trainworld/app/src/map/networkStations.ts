@@ -4,6 +4,7 @@
 import { BOX_TOUCH_M, DEMAND_MERGE_M, offsetsReach, polylineGap } from "../game/complexes";
 import { packToLngLat } from "../game/coords";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
+import { stationSide } from "../game/trackShare";
 import type { ClockEdge, ClockState } from "../workers/protocol";
 import { buildingsDrawn, type BuildingDraw, type EdgeBoxes } from "./buildingNet";
 import { placeFacilities, type FacilityCache } from "./facilityPlace";
@@ -233,6 +234,7 @@ export interface StationOutsideCache {
 }
 
 export interface StationArrCache {
+  keep: Int8Array;
   xy: WeakMap<NodeEnds, readonly [number, number]>;
   st: readonly ClockState["nodes"][number][];
   index: Map<number, number>;
@@ -256,6 +258,7 @@ export interface StationsCacheView {
 }
 
 export interface StationsBuildResult {
+  keep: Int8Array;
   waysAt: Map<number, number[]>;
   st: NodeRow[];
   stationIds: string[];
@@ -303,6 +306,7 @@ export function buildStations(
   const st = nodesSame && cache.nodes!.st ? cache.nodes!.st : s.nodes.filter((n) => n.platform > 0);
   const stationIds = cache.nodes?.stationIds && cache.nodes.st === st ? cache.nodes.stationIds : st.map((n) => String(n.id));
   const stations = new Float64Array(st.length * 3);
+  const keep = new Int8Array(st.length);
   const stationAxis = new Float32Array(st.length * 2);
   const stationShape = new Float32Array(st.length * 4);
   const stationLine = new Float32Array(st.length * 2 * PLATFORM_POINTS);
@@ -481,6 +485,7 @@ export function buildStations(
     } else if (c.one) c = { ...c, one: undefined };
     const box = c.one ?? c;
     stationsSeen.set(n.id, c);
+    keep[i] = stationSide(n, edgeEnds, s.rightHand !== false) ? 1 : -1;
     stationAxis[i * 2] = c.ax;
     stationAxis[i * 2 + 1] = c.ay;
     stationShape.set(box.shape, i * 4);
@@ -497,6 +502,7 @@ export function buildStations(
     const stChanged: number[] = [];
     if (was.st === st) {
       stations.set(was.stations);
+      keep.set(was.keep);
       stationAxis.set(was.axis);
       stationShape.set(was.shape);
       stationLine.set(was.line);
@@ -510,6 +516,7 @@ export function buildStations(
         if (!n) return;
         runs.push(i0, j0, n);
         stations.set(was.stations.subarray(j0 * 3, (j0 + n) * 3), i0 * 3);
+        keep.set(was.keep.subarray(j0, j0 + n), i0);
         stationAxis.set(was.axis.subarray(j0 * 2, (j0 + n) * 2), i0 * 2);
         stationShape.set(was.shape.subarray(j0 * 4, (j0 + n) * 4), i0 * 4);
         stationLine.set(was.line.subarray(j0 * PP, (j0 + n) * PP), i0 * PP);
@@ -529,7 +536,7 @@ export function buildStations(
     }
   }
   // (as the loop left them, before the buildings and facilities mark them)
-  const stArr: StationArrCache = { xy, st, index: stIndex, rh: s.rightHand, stations: stations.slice(), axis: stationAxis, shape: stationShape, line: stationLine, tracks: stationTracks };
+  const stArr: StationArrCache = { keep, xy, st, index: stIndex, rh: s.rightHand, stations: stations.slice(), axis: stationAxis, shape: stationShape, line: stationLine, tracks: stationTracks };
   // T-5063: additional platform boxes for stations whose platforms span non-adjacent slot runs (`spans.slice(1)`)
   const extraList: { owner: number; lx: number; ly: number; flag: number; ax: number; ay: number; shape: [number, number, number, number]; line: ArrayLike<number> }[] = [];
   const extraStart = new Map<number, number>();
@@ -682,7 +689,7 @@ export function buildStations(
   })() : undefined;
 
   return {
-    waysAt, st, stationIds, stations, stationAxis, stationShape, stationLine, stationTracks,
+    waysAt, st, stationIds, stations, keep, stationAxis, stationShape, stationLine, stationTracks,
     stationPlatforms, ...(offsets.length ? { platformOffsets: new Float32Array(offsets) } : {}), stationWedges, plannedStations, extraBoxes, stIndex,
     stationsSeen, outsideSeen, stArr, stPatch, nodeWorld,
   };

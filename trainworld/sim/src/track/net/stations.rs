@@ -225,7 +225,7 @@ impl Network {
             _ => {
                 let k = recs.recs().len();
                 if k >= 2 {
-                    if (2 * slot >= k) == self.right_hand { along } else { 3 - along }
+                    if (2 * slot >= k) == self.side_of(piece) { along } else { 3 - along }
                 } else {
                     1
                 }
@@ -605,7 +605,7 @@ impl Network {
         if n == 0 {
             return PlatformsAt(at);
         }
-        let ab = if self.right_hand { n - 1 } else { 0 };
+        let ab = if tracks.laid_side(self.right_hand).unwrap_or(self.right_hand) { n - 1 } else { 0 };
         let along = one_for_travel(th);
         let slots = if along == 1 { [ab, n - 1 - ab] } else { [n - 1 - ab, ab] };
         // the ways as the tracks run now: a track held until Construct runs both (`Tracks::holds`)

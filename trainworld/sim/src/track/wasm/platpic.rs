@@ -450,8 +450,9 @@ impl TrackApi {
             // the passing loop (drawn, not yet track): a row each way, trains keeping to the running side
             let r = rows.pop().unwrap();
             let k = net.k_at(r.y);
+            let keep_right = net.station_sides(n).near;
             for (way, side) in [(1u8, -1.0), (2, 1.0)] {
-                let side = if net.right_hand { side } else { -side };
+                let side = if keep_right { side } else { -side };
                 let (x, y) = (r.x - right.sin() * side * 2.0 * k, r.y + right.cos() * side * 2.0 * k);
                 rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), edges: 0, edge_price: 0.0, lines: vec![] });
             }

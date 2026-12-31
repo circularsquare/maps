@@ -410,6 +410,8 @@ export function trackSets(a: TrackApi, ids?: Uint32Array) {
   // T-4038: pieces running ways of their own, each slot's way; drawn track by track, so their offsets stay
   const own = ids ? a.own_way_pieces_of(ids) : a.own_way_pieces(), ways = new Map<number, number[]>();
   for (let k = 0; k + 1 < own.length; k += 2 + own[k + 1]) ways.set(own[k], Array.from(own.subarray(k + 2, k + 2 + own[k + 1])));
+  const sides = ids ? a.own_way_sides_of(ids) : a.own_way_sides(), side = new Map<number, boolean>();
+  for (let k = 0; k + 1 < sides.length; k += 2) side.set(sides[k], sides[k + 1] === 1);
   const planned = plannedTracks(a, ids);
   // a double whose two tracks are both at their own 2 m either side is drawn as without, in the order the app assumes
   // (track 0 on the right looking a to b); left-hand running lays them the other way round, and what is told per track
@@ -449,7 +451,7 @@ export function trackSets(a: TrackApi, ids?: Uint32Array) {
   const width = new TrackWidth();
   for (const v of offsets.values()) width.offset(v, 1);
   for (const v of bundles.values()) width.bundle(v, 1);
-  return { bundles, offsets, ways, planned, loose, setSlots, spread, platNext, plannedJoints, width };
+  return { bundles, offsets, ways, side, planned, loose, setSlots, spread, platNext, plannedJoints, width };
 }
 
 function setGroups(s: { complex: Map<number, number>; dots: Map<number, number> }, id: number, c: number, d: number) {
@@ -521,6 +523,7 @@ function trackKeys(sets: TrackSets) {
 }
 
 function sameTrack(was: TrackSets, now: TrackSets, key: TrackKey, id: number) {
+  if (key === "side") return was.side.get(id) === now.side.get(id);
   if (key === "planned") {
     const a = was.planned.get(id), b = now.planned.get(id);
     return a === b || !!a && !!b && sameNumbers(a[0], b[0]) && sameNumbers(a[1], b[1]);
@@ -540,8 +543,8 @@ export function patchTrackSets(kept: TrackSets, now: TrackSets, ids: Uint32Array
       kept.width.bundle(kept.bundles.get(id), -1);
       kept.width.bundle(now.bundles.get(id), 1);
     }
-    const dest: Map<number, number[] | [number[], number[]]> = kept[key], v = now[key].get(id);
-    if (v) dest.set(id, v);
+    const dest: Map<number, boolean | number[] | [number[], number[]]> = kept[key], v = now[key].get(id);
+    if (v !== undefined) dest.set(id, v);
     else dest.delete(id);
   }
 }
@@ -562,7 +565,7 @@ export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSet
   const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id), joints = tk.plannedJoints.get(id);
   return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay, ...(crossover ? { crossover } : {}),
     lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], slowRamp: ei[i + EDGE_COL.slowRamp] === 1, limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
-    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), ...(joints ? { plannedJoints: joints } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
+    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(tk.side.has(id) ? { side: tk.side.get(id) } : {}), ...(pn ? { platNext: pn } : {}), ...(joints ? { plannedJoints: joints } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
 }
 
 /** an edge's own calls: its kind, and on single track its crossover mark and ways */
@@ -582,6 +585,7 @@ export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: Edge
     && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
     && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)
+    && r.side === tk.side.get(id)
     && sameNumbers(r.setSlots ?? NO_OFFSETS, tk.setSlots.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.plannedJoints ?? NO_OFFSETS, tk.plannedJoints.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.platNext ?? NO_OFFSETS, tk.platNext.get(id) ?? NO_OFFSETS)

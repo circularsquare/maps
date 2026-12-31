@@ -28,6 +28,12 @@ export function defaultWayFor(slot: number, n: number, rightHand: boolean, quadB
   return s % 2 === 0 ? right : left;
 }
 
+export function stationSide(node: { anchor?: number; slotsOn?: number } | undefined, edges: ReadonlyMap<number, { side?: boolean }> | undefined, rightHand: boolean): boolean {
+  const piece = node?.anchor ?? node?.slotsOn;
+  const edge = piece === undefined ? undefined : edges?.get(piece);
+  return edge?.side ?? rightHand;
+}
+
 /** T-6069: the way (1 a to b, 2 b to a, 3 both) track `slot` of piece `e` runs, reading the sim's edge row:
  * single track by `oneWay` (else both), 2+ by `ways[slot]` else `defaultWayFor`. */
 export function trackWay(e: { tracks?: number; oneWay?: number; ways?: readonly number[] }, slot: number, rightHand: boolean): 1 | 2 | 3 {

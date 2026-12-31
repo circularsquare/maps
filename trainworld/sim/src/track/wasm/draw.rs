@@ -713,7 +713,7 @@ impl TrackApi {
                 None => &self.route_laid_ways,
             }
         };
-        let laid = laid_tracks(tracks, self.route_pitch, ways, self.quad_ways(tracks));
+        let laid = laid_tracks(tracks, self.route_pitch, ways, self.quad_ways(tracks, self.w.net.right_hand));
         let first = edges.len();
         for (k, (p, kind)) in pieces.iter().enumerate() {
             let kind = *kind;
@@ -832,9 +832,9 @@ impl TrackApi {
 
 impl TrackApi {
     // Stored zero on a quad always means AABB, so only ABAB needs explicit automatic ways.
-    pub(super) fn quad_ways(&self, n: u8) -> Option<[u8; 4]> {
+    pub(super) fn quad_ways(&self, n: u8, right_hand: bool) -> Option<[u8; 4]> {
         (n == 4 && !self.quad_by_direction).then(|| {
-            std::array::from_fn(|s| crate::track::compile::default_way(2, s % 2, self.w.net.right_hand))
+            std::array::from_fn(|s| crate::track::compile::default_way(2, s % 2, right_hand))
         })
     }
 
@@ -1163,7 +1163,7 @@ pub(super) fn narrow_open_ends(
         } else {
             0.0
         };
-        let prefer = crate::track::net::conns::preferred_side(lean, net.right_hand);
+        let prefer = crate::track::net::conns::preferred_side(lean, d.tracks.laid_side(net.right_hand).unwrap_or(net.right_hand));
         let len = end_lens[w];
         let looking_ab = w == 1;
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -1338,7 +1338,7 @@ pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize, s: f64
     let index = |i: usize| if th == h { i } else { n - 1 - i };
     let at = index(recs.slot_of(pk.key)? as usize);
     let second = pk.key2.and_then(|key| recs.slot_of(key)).map(|i| index(i as usize));
-    Some(net.clicked_window(n, k, at, Network::adjacent_pick(at, second), stroke_lean(mine)).map(index).collect())
+    Some(net.clicked_window(e, n, k, at, Network::adjacent_pick(at, second), stroke_lean(mine)).map(index).collect())
 }
 
 /// Junctions must clear platforms by `PLAT_TURNOUT_CLEAR` and station nodes by 1 m even on

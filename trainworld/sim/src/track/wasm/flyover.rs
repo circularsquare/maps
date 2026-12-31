@@ -354,8 +354,19 @@ impl TrackApi {
             return (Op::Batch(ops), verts, nn, ne);
         }
         let mut ids = max_end_id(&self.w.net, &ops);
-        for j in js {
-            let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { break };
+        for (i, j) in js.into_iter().enumerate() {
+            let Ok(mut inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { break };
+            if i == 0 {
+                // The far junction must see the directions the branch will inherit before either leg is cut.
+                let mut carried = vec![];
+                self.w.carry_run(&route_edges, &mut carried);
+                if !carried.is_empty() {
+                    self.w.unsketch(inv);
+                    ops.extend(carried.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }));
+                    let Ok(updated) = self.w.sketch(Op::Batch(ops.clone()), false) else { break };
+                    inv = updated;
+                }
+            }
             let plan = self.plan_flyover(j, &route_edges, one_piece, &mut ids);
             self.w.unsketch(inv);
             let (more, pn, pe, leg) = match plan {
@@ -466,7 +477,7 @@ impl TrackApi {
             let shore = bridge::SHORE.max(net.piece_width(fwd) / 2.0 + 6.0);
             // trains keep to the running side, so the move to the branch crosses the other direction's
             // track when the branch leaves on the other side; it gets the leg over the main
-            let crossing_out = left == net.right_hand;
+            let crossing_out = left == net.side_of(fwd);
             let plain_out = !crossing_out;
             let nt = net.node_compiled(j);
             let left_sign = if rside == 1 { 1.0 } else { -1.0 };

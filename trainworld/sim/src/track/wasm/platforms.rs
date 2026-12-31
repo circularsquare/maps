@@ -1826,7 +1826,7 @@ fn station_platforms(
             let at = places.first().map_or_else(
                 || match side {
                     ONLY => 0.0,
-                    _ => if (side == 0) == net.right_hand { 0.5 } else { -0.5 },
+                    _ => if (side == 0) == net.home_of(s).map_or(net.right_hand, |(e, _)| net.side_of(e)) { 0.5 } else { -0.5 },
                 },
                 |&p| net.place_slot(s, p) as f64,
             );

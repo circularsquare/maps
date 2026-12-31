@@ -232,7 +232,7 @@ assert(fake.getWhole() === 0, `single nodeSetsOf must not call whole-map getters
 assertNodeSetsEqual(singleNode, restrictNodeSets(nodeSets(fake.api, upgradesOf(fake.api)), [100]), "nodeSetsOf cleared upgrades");
 
 // A slot survives deletion of one of its pieces. Reusing an id must not retain any of its old rows.
-const pieces = new Map<number, { slot: number; tracks: number }>();
+const pieces = new Map<number, { slot: number; tracks: number; side?: number }>();
 function trackApi() {
   const read = (ids?: Uint32Array) => Array.from(ids ?? pieces.keys()).filter(id => pieces.has(id));
   const bundles = (ids?: Uint32Array) => Uint32Array.from(read(ids).flatMap(id => [id, 9, pieces.get(id)!.slot]));
@@ -242,11 +242,15 @@ function trackApi() {
     return Float32Array.of(rows.length / 7, ...rows);
   };
   const plans = (ids?: Uint32Array) => Uint32Array.from(read(ids).filter(id => pieces.get(id)!.tracks > 2).flatMap(id => [id, 2, 1]));
+  const sides = (ids?: Uint32Array) => Uint32Array.from(read(ids).flatMap(id => {
+    const side = pieces.get(id)!.side;
+    return side ? [id, side] : [];
+  }));
   const empty = () => new Uint32Array();
   return {
     edge_bundles: bundles, edge_bundles_of: bundles, track_rows: tracks, track_rows_of: tracks,
     planned_tracks: plans, planned_tracks_of: plans, loose_track_ends: empty, loose_track_ends_of: empty,
-    own_way_pieces: empty, own_way_pieces_of: empty, set_way_tracks: empty, set_way_tracks_of: empty,
+    own_way_pieces: empty, own_way_pieces_of: empty, own_way_sides: sides, own_way_sides_of: sides, set_way_tracks: empty, set_way_tracks_of: empty,
     spreads: empty, spreads_of: empty, platform_continues: empty, platform_continues_of: empty, planned_joints: empty, planned_joints_of: empty,
   } as unknown as TrackApi;
 }
@@ -263,6 +267,11 @@ pieces.set(99, { slot: 0, tracks: 1 });
 patchTracks(99, false);
 pieces.set(1, { slot: 1, tracks: 2 });
 patchTracks(1, true);
+for (const side of [1, 2]) {
+  pieces.set(1, { slot: 1, tracks: 2, side });
+  patchTracks(1, true);
+  assert(kept.side.get(1) === (side === 1), "a side change alone reaches the edge");
+}
 pieces.set(2, { slot: 1, tracks: 2 });
 patchTracks(2, true);
 pieces.delete(1);

@@ -545,6 +545,15 @@ impl TrackApi {
     pub fn own_way_pieces_of(&self, ids: &[u32]) -> Vec<u32> {
         self.own_way_pieces_from(ids.iter().copied())
     }
+
+    /// Directions alone cannot distinguish a widened double from a quad drawn with alternating directions.
+    pub fn own_way_sides(&self) -> Vec<u32> {
+        self.own_way_sides_from(0..self.w.net.edge_count() as u32)
+    }
+
+    pub fn own_way_sides_of(&self, ids: &[u32]) -> Vec<u32> {
+        self.own_way_sides_from(ids.iter().copied())
+    }
     /// T-4775, T-6082, T-6080: the tracks of 2+ whose way the player set (`TrackRec::set`), as pairs: edge, slot
     /// (from the left looking a to b).
     pub fn set_way_tracks(&self) -> Vec<u32> {
@@ -825,6 +834,14 @@ impl TrackApi {
                 let ways = n.slot_ways(e);
                 [e, ways.len() as u32].into_iter().chain(ways.into_iter().map(u32::from)).collect::<Vec<_>>()
             })
+            .collect()
+    }
+
+    fn own_way_sides_from(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let n = &self.w.net;
+        ids.filter(|&e| n.edge_ok(e) && n.piece_own_ways(e))
+            .filter_map(|e| n.edge_recs[e as usize].laid_side(n.right_hand).map(|right| [e, if right { 1 } else { 2 }]))
+            .flatten()
             .collect()
     }
 

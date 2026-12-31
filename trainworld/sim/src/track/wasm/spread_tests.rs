@@ -1145,7 +1145,7 @@ fn built_single_with_blueprint_track() -> (TrackApi, u32, u8) {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let mut d = a.w.net.edge_data(e).unwrap();
     let key = d.tracks.recs()[0].key;
-    d.tracks = d.tracks.without(&[2], a.w.net.right_hand);
+    d.tracks = d.tracks.without(&[2], a.w.net.right_hand, a.w.net.side_near(e));
     assert_eq!(a.run(lay_piece(&a.w.net, e, d)), 0, "{}", a.issues());
     let mut d = a.w.net.edge_data(e).unwrap();
     d.tracks = d.tracks.keep_one(key, 1).unwrap();

@@ -367,6 +367,7 @@ function stationBoxes(sb: StationsBuildResult) {
   return {
     stations: sb.stations,
     stationAxis: sb.stationAxis,
+    keep: sb.keep,
     stationIds: sb.stationIds,
     stationCount: sb.st.length,
     ...(sb.plannedStations ? { plannedStations: sb.plannedStations } : {}),
@@ -391,7 +392,6 @@ function trackDetails(s: ClockState) {
     conflicts: s.conflicts,
     singles: s.singles,
     platforms: s.platforms,
-    keep: s.rightHand === false ? -1 : 1,
   };
 }
 

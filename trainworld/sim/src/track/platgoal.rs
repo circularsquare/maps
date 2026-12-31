@@ -305,7 +305,7 @@ impl Network {
         let (Some(slot), n) = (recs.slot_of(tr.key), recs.recs().len() as i32) else { return 0 };
         // (slots run from the left looking a to b)
         let left = if path_dir(p) == 0 { slot as i32 } else { n - 1 - slot as i32 };
-        if self.right_hand { n - 1 - left } else { left }
+        if self.side_of(tr.piece) { n - 1 - left } else { left }
     }
 
     /// How a train of `line` arriving at station `n` (`uses` its platforms) from `side` on entry `p` stands to the

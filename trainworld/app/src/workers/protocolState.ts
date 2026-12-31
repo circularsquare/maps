@@ -212,6 +212,8 @@ export interface ClockEdge {
   loose?: number[];
   /** T-4775, T-6082, T-6108: on 2+ tracks, the slots whose way the player set (`TrackApi::set_way_tracks`). Absent: none */
   setSlots?: number[];
+  /** Stored directions alone cannot tell a widened double from an alternating quad. True for right-hand running. */
+  side?: boolean;
   /** Platform walk at [a, b] from TrackApi.platform_continues. Peer id or -1 end/station, -2 junction, -3 family, -4 tracks part. Defaults to [-1, -1]. */
   platNext?: [number, number];
   plannedJoints?: number[];

@@ -1423,7 +1423,7 @@ impl TrackApi {
                 d.tracks = d.tracks.keep_one(key, way).ok_or(Issue::Tracks { edge: *edge })?;
                 super::oneway::set_way(net, *edge, &mut d, way);
             } else {
-                d.tracks = d.tracks.without(drop, rh);
+                d.tracks = d.tracks.without(drop, rh, net.side_near(*edge));
             }
             edge_edits.push((*edge, d));
         }

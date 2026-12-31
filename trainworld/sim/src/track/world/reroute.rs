@@ -550,52 +550,59 @@ impl TrackWorld {
 }
 
 impl TrackWorld {
+    fn laid_edge(&self, by_edge: &mut Vec<(u32, EdgeData)>, e: u32) -> Option<usize> {
+        if let Some(k) = by_edge.iter().position(|x| x.0 == e) {
+            return Some(k);
+        }
+        by_edge.push((e, self.net.edge_data(e)?));
+        Some(by_edge.len() - 1)
+    }
+
+    pub(crate) fn carry_run(&self, run: &[u32], by_edge: &mut Vec<(u32, EdgeData)>) {
+        let net = &self.net;
+        let max_n = run.iter().filter(|&&e| net.edge_ok(e)).map(|&e| net.edge_recs[e as usize].n()).max().unwrap_or(0);
+        let wide: Vec<u32> = run.iter().copied().filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == max_n).collect();
+        let Some((source, carried)) = net.carried_ways(&wide) else { return };
+        let near = net.side_near(source);
+        for &e in &wide {
+            if !net.edge_ok(e) {
+                continue;
+            }
+            let tracks = &net.edge_recs[e as usize];
+            let changes = carried.iter().enumerate().any(|(s, &(w, _))| !tracks.recs()[s].set && tracks.way(s, net.right_hand) != w);
+            // A copied pair can match the game's default but run opposite to its source.
+            if !changes && !tracks.turned(net.right_hand, near) {
+                continue;
+            }
+            if let Some(k) = self.laid_edge(by_edge, e) {
+                let tracks = &mut by_edge[k].1.tracks;
+                if changes {
+                    for (r, &(way, set)) in tracks.recs_mut().iter_mut().zip(&carried) {
+                        // Clear partners so `Tracks::repair` re-pairs bracket-style for the copied ways (T-6108).
+                        r.partner = None;
+                        if !r.set {
+                            r.way = way;
+                            r.set = set;
+                        }
+                    }
+                }
+                tracks.mark_turned(net.right_hand, near);
+            }
+        }
+    }
+
     /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
     /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
     pub(super) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
         let net = &self.net;
         let mut by_edge: Vec<(u32, EdgeData)> = vec![];
-        let get = |by_edge: &mut Vec<(u32, EdgeData)>, e: u32| -> Option<usize> {
-            if let Some(k) = by_edge.iter().position(|x| x.0 == e) {
-                return Some(k);
-            }
-            let d = net.edge_data(e)?;
-            by_edge.push((e, d));
-            Some(by_edge.len() - 1)
-        };
         for (e, recs) in net.end_eases(laid) {
-            if let Some(k) = get(&mut by_edge, e) {
+            if let Some(k) = self.laid_edge(&mut by_edge, e) {
                 by_edge[k].1.tracks.set_eases(recs);
             }
         }
         for run in &laid.runs {
-            let max_n = run.iter().filter(|&&e| net.edge_ok(e)).map(|&e| net.edge_recs[e as usize].n()).max().unwrap_or(0);
-            let wide: Vec<u32> = run.iter().copied().filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == max_n).collect();
-            let carried = net.carried_ways(&wide);
-            if !carried.iter().any(|&w| w != 0) {
-                continue;
-            }
-            for &e in &wide {
-                if !net.edge_ok(e) {
-                    continue;
-                }
-                let cur = net.edge_recs[e as usize].ways(net.right_hand);
-                let recs = net.edge_recs[e as usize].recs();
-                let changes = carried.iter().enumerate().any(|(s, &w)| w != 0 && s < recs.len() && !recs[s].set && cur[s] != w);
-                if !changes {
-                    continue;
-                }
-                if let Some(k) = get(&mut by_edge, e) {
-                    let rs = by_edge[k].1.tracks.recs_mut();
-                    for (s, r) in rs.iter_mut().enumerate() {
-                        // Clear partners so `Tracks::repair` re-pairs bracket-style for the copied ways (T-6108).
-                        r.partner = None;
-                        if !r.set && carried.get(s).copied().unwrap_or(0) != 0 {
-                            r.way = carried[s];
-                        }
-                    }
-                }
-            }
+            self.carry_run(run, &mut by_edge);
         }
         let single_ends: Vec<(u32, usize)> = laid.runs.iter().flat_map(|run| {
             let (Some(&first), Some(&last)) = (run.first(), run.last()) else { return vec![] };
@@ -622,7 +629,7 @@ impl TrackWorld {
                 prior.len() != 2 || prior.iter().all(|&oc| !net.edge_recs[(oc >> 1) as usize].is_branch_end((oc & 1) as usize))
             };
             if mark && !net.edge_recs[e as usize].is_branch_end(w) {
-                if let Some(k) = get(&mut by_edge, e) {
+                if let Some(k) = self.laid_edge(&mut by_edge, e) {
                     by_edge[k].1.tracks.mark_branch(w, true);
                 }
             }
@@ -630,22 +637,31 @@ impl TrackWorld {
         // Asked only as it is laid: a single that gets a crossover's shape from a later edit stays an ordinary one.
         for &e in laid.runs.iter().flatten() {
             if net.edge_ok(e) && !net.edge_recs[e as usize].is_crossover() && net.crossover(e).is_some() {
-                if let Some(k) = get(&mut by_edge, e) {
+                if let Some(k) = self.laid_edge(&mut by_edge, e) {
                     by_edge[k].1.tracks.mark_crossover();
                 }
             }
         }
+        let mut rewritten = vec![];
         for (run, way) in laid.added.iter().zip(self.added_ways(laid)) {
             if way == 0 { continue; }
             for &(e, rev, key) in run {
                 let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
                 let w = Network::oriented_way(way, rev);
                 if net.edge_recs[e as usize].recs()[slot].way != w {
-                    if let Some(k) = get(&mut by_edge, e) {
+                    if let Some(k) = self.laid_edge(&mut by_edge, e) {
                         by_edge[k].1.tracks.recs_mut()[slot].way = w;
+                        rewritten.push(k);
                     }
                 }
             }
+        }
+        // Two added tracks on one piece can receive their directions in different runs.
+        rewritten.sort_unstable();
+        rewritten.dedup();
+        for k in rewritten {
+            let (e, data) = &mut by_edge[k];
+            data.tracks.mark_turned(net.right_hand, net.side_near(*e));
         }
         by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
     }

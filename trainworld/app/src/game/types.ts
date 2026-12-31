@@ -168,6 +168,8 @@ export interface TrackEdge {
   loose?: number[];
   /** T-4775, T-6082: on 2+ tracks, the slots whose way the player set (`ClockEdge.setSlots`); absent none */
   setSlots?: number[];
+  /** Stored directions alone cannot tell a widened double from an alternating quad. True for right-hand running. */
+  side?: boolean;
   /** Platform walk at both ends, as in ClockEdge.platNext. */
   platNext?: readonly [number, number];
   plannedJoints?: readonly number[];

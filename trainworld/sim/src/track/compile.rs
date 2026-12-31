@@ -589,11 +589,13 @@ impl Network {
     }
 
     /// Whether piece `e` is drawn track by track, each line and train on the track its path names (T-4034): more than
-    /// two tracks, or (T-4038) two running ways of their own, or (T-4085) a constructed piece with a track still in the
+    /// two tracks, or (T-4038) two with explicit ways and no laid side, or (T-4085) a constructed piece with a track still in the
     /// blueprint, which is drawn as blueprint, or (T-4828) a track of it pushed aside by a station's platforms
     /// (`Network::spread_all`). Other pieces draw as one stroke, trains keeping to their side.
     pub fn drawn_by_track(&self, e: u32) -> bool {
-        self.edge_ok(e) && (self.edge_tracks[e as usize] > 2 || self.edge_recs[e as usize].own_ways() || self.edge_planned(e) || self.spread_all().pieces.contains(&e))
+        self.edge_ok(e) && (self.edge_tracks[e as usize] > 2
+            || (self.piece_own_ways(e) && self.edge_recs[e as usize].laid_side(self.right_hand).is_none())
+            || self.edge_planned(e) || self.spread_all().pieces.contains(&e))
     }
 
     /// The track paired with `t` when its piece is drawn as one pair (`!drawn_by_track`, partner != self); None otherwise.

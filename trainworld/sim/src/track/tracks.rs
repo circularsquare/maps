@@ -92,7 +92,8 @@ pub struct TrackRec {
     /// Read through `Tracks::holds`, which counts it only while a planned track is beside it.
     pub held: bool,
     /// R55 (T-6080, T-6108): set on 2+ tracks when the player chose its direction (placing arrow, Reverse
-    /// direction, or Run one way). Unset 2+ tracks run their way as laid (copied from what they continue at laying,
+    /// direction, or Run one way). A direction copied from a track the player set counts as set by the player.
+    /// Unset 2+ tracks run their way as laid (copied from what they continue at laying,
     /// else the running side's default). A single holds none; its mark is `way != 0`.
     pub set: bool,
     /// T-4727, T-4865 (01-model "offset"): its base offset, whole cm left of the piece's centre line looking a to b,
@@ -278,9 +279,43 @@ impl Tracks {
         [WAY_AB, WAY_BA].iter().any(|&w| ways.iter().filter(|&&x| x & w != 0).count() > 1)
     }
 
-    /// Whether a piece of two or more tracks runs ways of its own (any record way set; `repair` leaves them
-    /// all 0 where they are the running side's). Such a piece is drawn track by track, its lines and trains each on the
-    /// track its path names (T-4038), since keeping to a side would put them on the wrong track.
+    pub(crate) fn laid_side(&self, game: bool) -> Option<bool> {
+        if self.0.len() < 2 || self.0.iter().any(|t| t.set) {
+            return None;
+        }
+        if !self.own_ways() {
+            return Some(game);
+        }
+        let ways = self.ways(game);
+        let pairs = self.pairs(&ways);
+        let mut side = None;
+        for (left, &other) in pairs.iter().enumerate() {
+            let Some(right) = other.filter(|&r| r > left) else { continue };
+            // Adding tracks around an existing pair preserves the inner pair's running side.
+            if (left + 1..right).any(|i| pairs[i].is_some_and(|j| i < j && j < right)) {
+                continue;
+            }
+            let keep_right = ways[left] == WAY_BA;
+            if side.is_some_and(|s| s != keep_right) {
+                return None;
+            }
+            side = Some(keep_right);
+        }
+        side
+    }
+
+    pub(super) fn turned(&self, game: bool, near: bool) -> bool {
+        self.laid_side(game) == Some(!near)
+    }
+
+    pub(super) fn mark_turned(&mut self, game: bool, near: bool) {
+        if self.turned(game, near) {
+            for r in self.recs_mut() {
+                r.set = true;
+            }
+        }
+    }
+
     pub fn own_ways(&self) -> bool {
         self.0.len() >= 2 && self.0.iter().any(|t| t.way != 0)
     }
@@ -639,7 +674,7 @@ impl Tracks {
     /// key, joins, base offset (`TrackRec::off`, so surviving tracks never shift), and the way it runs now (the running
     /// side's defaults change with the count, so every way is its own until `repair` gives them back where they are the
     /// defaults), and the partners are paired again.
-    pub fn without(&self, gone: &[u8], right_hand: bool) -> Tracks {
+    pub fn without(&self, gone: &[u8], right_hand: bool, near: bool) -> Tracks {
         let ways = self.ways(right_hand);
         let kept: Vec<(usize, &TrackRec, u8)> = self.0.iter().zip(ways).enumerate().filter(|(s, _)| !gone.contains(&(*s as u8))).map(|(s, (r, w))| (s, r, w)).collect();
         let m = kept.len();
@@ -658,6 +693,8 @@ impl Tracks {
             self.4,
         );
         t.repair(right_hand);
+        // Removing tracks can reverse the remaining pair without changing its network's running side.
+        t.mark_turned(right_hand, near);
         t
     }
 

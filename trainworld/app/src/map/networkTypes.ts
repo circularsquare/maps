@@ -392,8 +392,8 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   singles?: Float64Array;
   /** T-5801, for the train guard: `ClockState.platforms` */
   platforms?: Float64Array;
-  /** T-3297: the side trains keep to, 1 right of their travel, -1 left (`ClockState.rightHand`); absent: 1 */
-  keep?: number;
+  /** Per station, 1 right of travel, -1 left. */
+  keep?: Int8Array;
   /** The riders' figures Traffic's places here were laid out for (`TrafficWidths.figures`); absent: Line view's places only */
   placeFigures?: number;
   /** T-1029: the clock worker's number for this post, and `patch` when it was posted as changes to

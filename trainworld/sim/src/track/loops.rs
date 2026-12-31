@@ -417,31 +417,28 @@ fn loop_stations(net: &Network, e: u32) -> Vec<u32> {
 pub struct LoopPlan {
     pub edge: u32,
     wins: Vec<(f64, f64)>,
-}
-
-impl LoopPlan {
-    /// T-3972: piece `edge` cut at the ends of `wins` (`TrackWorld::loop_splits`), for passing tracks.
-    pub(crate) fn new(edge: u32, wins: Vec<(f64, f64)>) -> LoopPlan {
-        LoopPlan { edge, wins }
-    }
+    side: bool,
 }
 
 /// The loops stations `stations` (each `wants`: `wants_loop`, or a load's `wants_old_loop`) call for, one plan per piece:
 /// an anchor's piece, a node's two-way single pieces. Worked out before any is laid, so a node station's pieces each
 /// keep their stretch from it.
 pub fn loop_plans(net: &Network, stations: &[u32], wants: fn(&Network, u32) -> bool) -> Vec<LoopPlan> {
-    let mut pieces: Vec<u32> = vec![];
+    let mut pieces = std::collections::BTreeMap::new();
     for &n in stations {
-        pieces.extend(station_pieces(net, n));
+        let mut on = station_pieces(net, n);
+        on.retain(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1 && !crossover(net, e) && !matches!(net.edge_way(e), 1 | 2));
+        // A loop crossing a joint must keep the same side, including where stations share a piece.
+        let side = on.iter().find_map(|e| pieces.get(e).copied()).unwrap_or_else(|| net.station_sides(n).near);
+        for e in on {
+            pieces.insert(e, side);
+        }
     }
-    pieces.sort_unstable();
-    pieces.dedup();
     pieces
         .into_iter()
-        .filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1 && !crossover(net, e) && !matches!(net.edge_way(e), 1 | 2))
-        .map(|e| {
+        .map(|(e, side)| {
             let run = loop_run_out(net.edge_kind[e as usize]);
-            LoopPlan { edge: e, wins: station_windows(net, e, run, run, &|n| wants(net, n)) }
+            LoopPlan { edge: e, side, wins: station_windows(net, e, run, run, &|n| wants(net, n)) }
         })
         .filter(|p| !p.wins.is_empty())
         .collect()
@@ -477,7 +474,7 @@ fn loop_groups(net: &Network, plans: Vec<LoopPlan>, stations: &[u32]) -> Vec<Vec
 /// that joint can be joined (`join_across` needs the same base offsets) and a platform runs on across it, on the left
 /// where neither side or both do. `hold` (constructed track, the station tool's loop) puts the new one in the
 /// blueprint beside it, the old one running both ways until Construct (T-4520).
-fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
+fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool, side: bool) -> Tracks {
     let r = single.recs()[0];
     let join = r.join;
     let key = if r.key == 0 { 1 } else { 0 };
@@ -492,7 +489,11 @@ fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
         })
     };
     let [left, right] = [vec![new, old], vec![old, new]].map(|recs| single.laid_beside(recs));
-    if !lines_up(&left) && lines_up(&right) { right } else { left }
+    let mut tracks = if !lines_up(&left) && lines_up(&right) { right } else { left };
+    for (slot, t) in tracks.recs_mut().iter_mut().enumerate() {
+        t.way = super::compile::default_way(2, slot, side);
+    }
+    tracks
 }
 
 /// T-4932: the ops giving every track end at `nodes` (a loop's end nodes, `ports.n >= 2`) an explicit track end id and
@@ -603,17 +604,16 @@ pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks, aside: LineOff) ->
 }
 
 impl TrackWorld {
-    /// The splits laying plan `p`'s loops, from the piece's far end so each split's chainage is still its own, the
+    /// Split from the piece's far end so each split's chainage is still its own. Return the splits, the
     /// parts they leave that are made double (ids after the splits), and the node and edge ids handed out for them.
-    pub(crate) fn loop_splits(&mut self, p: &LoopPlan) -> (Vec<Op>, Vec<u32>, (Vec<u32>, Vec<u32>)) {
-        let e = p.edge;
+    pub(crate) fn loop_splits(&mut self, e: u32, wins: &[(f64, f64)]) -> (Vec<Op>, Vec<u32>, (Vec<u32>, Vec<u32>)) {
         let len = self.net.edge_len[e as usize];
-        let mut cuts: Vec<f64> = p.wins.iter().flat_map(|&(a, b)| [a, b]).filter(|&s| s > 0.0 && s < len).collect();
+        let mut cuts: Vec<f64> = wins.iter().flat_map(|&(a, b)| [a, b]).filter(|&s| s > 0.0 && s < len).collect();
         cuts.dedup();
         let mut bounds = vec![0.0];
         bounds.extend(&cuts);
         bounds.push(len);
-        let inside: Vec<bool> = bounds.windows(2).map(|b| (b[0] + b[1]) / 2.0).map(|m| p.wins.iter().any(|&(a, b)| m > a && m < b)).collect();
+        let inside: Vec<bool> = bounds.windows(2).map(|b| (b[0] + b[1]) / 2.0).map(|m| wins.iter().any(|&(a, b)| m > a && m < b)).collect();
         let (mut ops, mut fresh) = (vec![], (vec![], vec![]));
         let mut ids = vec![e; bounds.len() - 1];
         for (i, &s) in cuts.iter().enumerate().rev() {
@@ -629,12 +629,13 @@ impl TrackWorld {
 
     /// The ops making each of `parts` (single track, as the splits left it) a loop's double (`loop_tracks`); `free` says
     /// of a part whether both tracks are as built as the piece (a save's loop, its stations built).
-    pub(crate) fn loop_edges(&self, parts: &[u32], free: &dyn Fn(&Network, u32) -> bool) -> Vec<Op> {
+    pub(crate) fn loop_edges(&self, parts: &[u32], sides: &[bool], free: &dyn Fn(&Network, u32) -> bool) -> Vec<Op> {
         parts
             .iter()
-            .filter_map(|&p| {
+            .zip(sides)
+            .filter_map(|(&p, &side)| {
                 let d = self.net.edge_data(p)?;
-                let tracks = loop_tracks(&self.net, p, &d.tracks, d.built && !free(&self.net, p));
+                let tracks = loop_tracks(&self.net, p, &d.tracks, d.built && !free(&self.net, p), side);
                 Some(Op::Edge { id: p, data: Some(EdgeData { tracks, ..d }) })
             })
             .chain([Op::Laid(crate::track::ends::LaidEnds::of(parts))])
@@ -646,8 +647,10 @@ impl TrackWorld {
     /// Also the node and edge ids the splits take, for the caller to give back where the edit is not made.
     pub(crate) fn loop_edit(&mut self, plans: &[LoopPlan], free: &dyn Fn(&Network, u32) -> bool) -> (Vec<Op>, Vec<Op>, (Vec<u32>, Vec<u32>)) {
         let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
+        let mut sides = vec![];
         for p in plans {
-            let (s, q, f) = self.loop_splits(p);
+            let (s, q, f) = self.loop_splits(p.edge, &p.wins);
+            sides.extend(q.iter().map(|_| p.side));
             splits.extend(s);
             parts.extend(q);
             fresh.0.extend(f.0);
@@ -657,7 +660,7 @@ impl TrackWorld {
             return (splits, vec![], fresh);
         }
         let Ok(inv) = self.apply_plan(Op::Batch(splits.clone()), false) else { return (splits, vec![], fresh) };
-        let mut edges = self.loop_edges(&parts, free);
+        let mut edges = self.loop_edges(&parts, &sides, free);
         let doubled = self.apply_plan(Op::Batch(edges.clone()), false).ok();
         if doubled.is_some() {
             let nodes: Vec<u32> = parts.iter().flat_map(|&p| [self.net.edge_a[p as usize], self.net.edge_b[p as usize]]).collect();
