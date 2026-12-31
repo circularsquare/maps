@@ -56,7 +56,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu
+- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu (taking, 2026-12-31, agent t8581)
   - Context: On Windows the first opening shows nothing for 16 s, in Chrome too: the graphics driver prepares 49 drawing programs one after another (trains 10.8 s, track 2.8 s). The browser keeps the result until an update changes them, as 0.6 does. notes/T-8512-BC.md.
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -89,6 +89,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
   - Context: notes/release-review-0.6.md 'Can wait': items 4, 5, 7 to 12, 14, 15 and 17, most old or rare. Item 12: the question before deleting a station never names a bus line that loses its stop.
   - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
+- T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
+  - Context: Second phone look of 12-31 (notes/T-8526.md, last section): the real networks map is a thin band, boxes overlap while drawing, a hover covers the line title, plus and minus are 13 px, the select bar runs off, Modes scrolls sideways.
+  - Goal: Each is fixed or closed with a reason, seen at 390 px.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
