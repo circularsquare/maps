@@ -335,9 +335,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window
-  - Context: Landing 4 of T-8473: click regions to add and remove them, Select all, first picked is the start. Needs T-8473's landing 3 on master for its game run. Ships in the same update as T-8472 and T-8473. Plan: notes/T-8570-plan.md
-  - Goal: A sandbox starts with exactly the regions you picked, from any of the built networks
 - T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
   - Context: From the scan of the 63 real networks, 12-31: the Yamanote is open between Hamamatsucho and Tamachi (1.4 km), as before the rebuild. Madrid ML4's two directions are open too (900 and 441 m). T-8551 closes only rings whose first and last stop are one station. Not sure: Wuhan 12.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
@@ -368,8 +365,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
-  - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left: track-and-service, cut and split (notes/T-7697-track-plan.md), once T-8203, T-8498 and T-8371 landing 1 are on master.
+- T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
+  - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left: track-and-service splits into seven files (notes/T-7697-track-plan.md, its last section). Edits comments in app and sim.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-8576 [P3] {L:cleanup} The old saves check watches every running line

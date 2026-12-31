@@ -69,3 +69,9 @@ Before each sitting, the builder writes a numbered rule inventory for that sitti
 - New: `trainworld/docs/track-building.md`, `trainworld/docs/capacity.md`, `trainworld/docs/lines.md`, `trainworld/docs/timetables.md`, `trainworld/docs/money.md`, `trainworld/docs/boarding.md`, `trainworld/docs/buses-and-ferries.md`, `trainworld/notes/T-7697-track-check.md`
 - Edited: `trainworld/docs/track-and-service.md`, `trainworld/notes/T-7697.md`, the 14 Spec/doc files, 23 `trainworld/wiki/*.md` + 23 `trainworld/wiki/read/*.md`, 2 checks/pipeline files, 25 `app/src/` files, and 29 `sim/src/` files listed in §3
 - Effort & model: Sittings 1–5 ~35–45 min each (Gemini Pro / Neon with code reading for Sittings 1–3; Gemini Flash/Medium for Sittings 4–5); Sitting 6 ~40 min (Gemini Pro / Neon for atomic split, wiki rebuild, and gate verification); total ~3.5–4 hours.
+
+## State and change of plan (orchestrator, 12-31)
+
+Sittings 1 to 3 are done (tree t7697t): 5% shorter, not a third. Most of the text is the only home of its rules, and `docs/track-rules.md` has them in one sentence without the detail. So
+sittings 4 and 5 fall away, and **the split (sitting 6) is what is left**: a pure move into the seven files plus the links. It edits comments in app/src and sim/src, so it runs after 0.6 is
+cut and shares a sim round. In it: the station name suggestions move too, and sections over 150 lines get subheadings.
