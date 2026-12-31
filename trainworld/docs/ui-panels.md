@@ -621,8 +621,10 @@ in view on the day shown, which its Day buttons change as the Settings row does 
   Otherwise all three wait for a solve, also while a save loads or when a city's data failed to load.
 - **Curves** share one distance axis (log, 400 m to 18,000 km), and each is drawn to its own height, so only shapes compare.
 - **Hours** come from the purpose table; a longer trip's two ways share one set.
-- **With no figures**: "Calculating trips" stands in for the city's name while they are worked out, "No city open" while the map
-  shows no city. The rows, lines and hours stay either way. With the long trips off, their rows and the map are left out.
+- **Until a city's own figures are in** the curves are the world's, a small table shipped with the app
+  (`game/worldCurves.json`, one average day whatever the Day buttons say), with no amounts, shares or hover. "World" stands
+  where the city's name goes, "Calculating trips" while a city in view is being worked out. With the long trips off, their
+  rows and the map are left out.
 - **The map of trips between countries** (`ui/CountryArcs.tsx`, its figures in `game/countryArcs.ts`) draws `country-arcs.json`, which
   each freeze makes and which downloads when the window opens; a build with no such file has no map. An arc is as thick as the
   pair's trips on the day shown (the country view's sum) and colored by its border multiplier, a sandbox player's own included.

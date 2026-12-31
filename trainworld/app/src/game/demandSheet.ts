@@ -7,6 +7,7 @@ import { farawayShare, marketRow } from "./marketRule";
 import { purposeColour, purposeName, type PurposeKey } from "./purposes";
 import { PURPOSE_DAYS } from "./purposeTable";
 import { binOf, emptyLayers, nonnegativeLayers, type FarTrips, type LengthLayers, type TripLengths } from "./tripLengths";
+import worldCurves from "./worldCurves.json";
 
 /** The types within the city's reach, nearest first; work holds the commutes to other places too. */
 const LOCAL = ["school", "errands", "social", "medical", "work", "attractions", "airport"] as const satisfies readonly PurposeKey[];
@@ -49,6 +50,14 @@ export function sheetLayers(place: number, local: TripLengths, far: FarTrips[]):
     L.far[b] += f.trips;
   }
   return nonnegativeLayers(L);
+}
+
+/** A stand-in for any city's layers until its own are in. Shapes only, each row's biggest bin at 1000: the layers of
+ * 20 cities on an average day added up (notes/T-8560.md). */
+export function worldLayers(): LengthLayers<SheetRow> {
+  const L = emptyLayers(ALL_ROWS, null, FAR_EDGES), rows: Record<SheetRow, number[]> = worldCurves;
+  for (const key of ALL_ROWS) L.n[key].set(rows[key]);
+  return L;
 }
 
 /** Trips a day per row, and of all rows together (the holidays are in the four greens already). */

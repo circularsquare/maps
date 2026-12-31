@@ -1,12 +1,12 @@
-// T-8511: the Demand window, opened from the help panel: every type of trip on one distance axis, with the open city's
-// trips a day and the hours they leave at.
+// T-8511: the Demand window, opened from the help panel: every type of trip on one distance axis, with the hours they
+// leave at and the open city's trips a day.
 
 import { signal } from "@preact/signals";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { activeCity, cityById, viewedZone, type City } from "../game/cities";
 import { placeCorridors } from "../game/corridorFigures";
 import { demandAskTurn, demandView } from "../game/demand";
-import { AXIS_KM, hourShares, rowColour, rowName, rowTotals, sheetLayers, sheetRows, type SheetRow } from "../game/demandSheet";
+import { AXIS_KM, hourShares, rowColour, rowName, rowTotals, sheetLayers, sheetRows, worldLayers, type SheetRow } from "../game/demandSheet";
 import { bigDistance, count, metresFromShown, shortDistance, wholeDistance } from "../game/format";
 import { noTrips } from "../game/loading";
 import { loadMarketRows, LONG_ONSET_M, marketRowsReady } from "../game/marketRule";
@@ -49,6 +49,7 @@ const TICKS: [number, narrow: boolean][] = [[0.5, true], [2, false], [10, true],
 const ticks = () => TICKS.map(([v, narrow]) => { const m = metresFromShown(v); return { m, at: at(m / 1000), cls: narrow ? "" : "ds-wide" }; });
 
 type Layers = LengthLayers<SheetRow>;
+const WORLD = worldLayers();
 
 /** `city`'s trips by row and length on the day shown; null while they are calculated, or with none to show. */
 function useLayers(city: City | null): Layers | null {
@@ -62,27 +63,29 @@ function useLayers(city: City | null): Layers | null {
     [city?.place, local, market?.c, market?.r, known]);
 }
 
-function Curve({ row, layers, line }: { row: SheetRow; layers: Layers | null; line: number[] | null }) {
+/** `layers`: the city's own, whose trips the hover counts; null draws `line` alone. */
+function Curve({ row, layers, line }: { row: SheetRow; layers: Layers | null; line: number[] }) {
   // set only when the pointer moves into another band of lengths
   const [band, setBand] = useState<ReturnType<typeof bandAt> | null>(null);
-  const pointer = (e: PointerEvent) => {
-    if (!layers) return;
+  const pointer = (layers: Layers, e: PointerEvent) => {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
     const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const b = bandAt(layers.edges, 10 ** (U0 + f * (U1 - U0)));
     if (b.lo !== band?.lo) setBand(b);
   };
-  const colour = rowColour(row), peak = line ? Math.max(...line) : 0;
-  const path = line && peak > 0 ? line.map((v, k) => `${k ? "L" : "M"}${((k * W) / (N - 1)).toFixed(1)},${(H - 1 - (v / peak) * (H - 2)).toFixed(2)}`).join("") : null;
+  const colour = rowColour(row), peak = Math.max(...line);
+  const path = peak > 0 ?line.map((v, k) => `${k ? "L" : "M"}${((k * W) / (N - 1)).toFixed(1)},${(H - 1 - (v / peak) * (H - 2)).toFixed(2)}`).join("") : null;
   const x0 = band && at(band.lo) * W, x1 = band && at(band.hi) * W;
   return <svg class="ds-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
     {ticks().map((k) => <line key={k.m} class={"tg-grid " + k.cls} x1={k.at * W} x2={k.at * W} y1={0} y2={H} />)}
     {path && <>
       <path class="tg-area" style={{ fill: colour }} d={`${path}L${W},${H - 1}L0,${H - 1}Z`} />
       <path class="tg-edge" style={{ stroke: colour }} d={path} />
-      {band && <rect class="tg-band" x={x0!} y={0} width={Math.max(1, x1! - x0!)} height={H} />}
-      <rect class="tg-hover" x={0} y={0} width={W} height={H} onPointerMove={pointer} onPointerDown={pointer} onPointerLeave={() => setBand(null)}
-        data-tip={band && layers ? `${bandTitle(band.lo, band.hi)}\n${tipGrid([[tipBullet("", colour) + rowName(row), count(binSums(layers, band.from, band.to)[row])]])}` : undefined} />
+      {layers && <>
+        {band && <rect class="tg-band" x={x0!} y={0} width={Math.max(1, x1! - x0!)} height={H} />}
+        <rect class="tg-hover" x={0} y={0} width={W} height={H} onPointerMove={(e) => pointer(layers, e)} onPointerDown={(e) => pointer(layers, e)} onPointerLeave={() => setBand(null)}
+          data-tip={band ? `${bandTitle(band.lo, band.hi)}\n${tipGrid([[tipBullet("", colour) + rowName(row), count(binSums(layers, band.from, band.to)[row])]])}` : undefined} />
+      </>}
     </>}
   </svg>;
 }
@@ -92,10 +95,11 @@ function Sheet() {
   const figured = noTrips.value ? null : city;
   const layers = useLayers(figured), day = shownDay.value;
   const totals = useMemo(() => layers && rowTotals(layers), [layers]);
-  const lines = useMemo(() => layers && layerCurves(layers, U0, U1, N, BLUR, binRange).y, [layers]);
+  const lines = useMemo(() => layerCurves(layers ?? WORLD, U0, U1, N, BLUR, binRange).y, [layers]);
   return <>
     <div class="ds-row ds-top">
-      <b class="ds-city">{!city ? t("demandSheet.noCity") : figured && !layers ? t("cityInspector.calculating") : tPlace(city.id, city.name)}</b>
+      {/* whose curves are drawn */}
+      <b class="ds-city">{layers ? tPlace(city!.id, city!.name) : figured ? t("cityInspector.calculating") : t("topBar.world")}</b>
       <span class="ds-unit muted">{layers && t("demandSheet.unit")}</span>
       <div class="ds-scene">
         <Landscape cls="ds-wide" width={W} scale={0.88} at={at}
@@ -117,7 +121,7 @@ function Sheet() {
           <SceneTile row={row} colour={rowColour(row)} />
           <div><b>{rowName(row)}</b><div class="muted">{t(LINE[row], row in LINE_M ? { distance: wholeDistance(LINE_M[row]!) } : undefined)}</div></div>
         </div>
-        <Curve row={row} layers={layers} line={lines && Array.from(lines[row])} />
+        <Curve row={row} layers={layers} line={Array.from(lines[row])} />
         <div class="ds-when">
           <Timing row={trips > 0 ? { outward: legs(hours.outward), returning: legs(hours.returning), total: trips } : hours} colour={rowColour(row)} rail={false} />
         </div>
