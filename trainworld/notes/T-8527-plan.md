@@ -1,7 +1,7 @@
 # T-8527 and T-8278 plan: one answer for where a run first stands, and picks that count every line
 
 12-31, by reading only. Work counts are from the kept master counts (`artifacts/trainworld/edit-work/cache/`), not a new run. Paths are under `sim/src/track/`.
-**Only part A is built from this file (the orchestrator, 12-31).** Part B is T-8278's own plan now, notes/T-8278-plan.md, a simpler model that wins over everything about B here; passing.rs, platgoal.rs and oneleg_tests.rs went with it.
+**Only part A is built from this file (the orchestrator, 12-31).** Part B is T-8278's own plan now, notes/T-8278-plan.md, a simpler model that wins over everything about B here, and its three code files went with it.
 
 **Two landings, in this order.** A (T-8527) moves no route. B (T-8278) can, and a landing that moves routes has its figure diff to itself. They share no code file.
 
@@ -56,11 +56,11 @@ A picked platform keeps its side and its track. On double track that track then 
 - `trainworld/docs/track-and-service.md`
 - `trainworld/docs/track-rules.md`
 
-Landing B is `passing.rs`, `platgoal.rs` and `wasm/oneleg_tests.rs`; the rest is A. In the docs: `Run::platform_span` by name, "Platform picks" (B: the gap sentence goes), R40's code list. The changelog through its tool.
+In the docs: `Run::platform_span` by name and R40's code list. The changelog through its tool.
 
-**Overlap:** t8487 has `service/build.rs` (another function; rebase only). t8498 has `platgoal.rs` (adds `turned_round`; `plat_uses` untouched). t8490 has the two docs and the changelog, other lines. t8405 (`world/load.rs`) and t8493: none.
+**Overlap:** t8399 changes two of these files (paths and demand), so this starts once it is on master.
 **State:** nothing stored. **Controls and strings:** none new. **Refusals:** none added or loosened. **Goals:** none further away; Track 6 (picks stay as picked) is what the switch task is about.
-**Changelog:** A "the station panel lists a line only at the platforms its trains stop at" (fix). B "a new line's stop also keeps off platforms other lines use only on their way back" (fix).
+**Changelog:** A "the station panel lists a line only at the platforms its trains stop at" (fix).
 
 ## After the check (this wins over the steps)
 1. `start_stand` keeps its last answer, `Some((self.leave_side(p0)?, None))`, when `start_point` is `None`: `settle_auto` and `migrate_runs` read it (a station with no platform on that track).
