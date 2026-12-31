@@ -1054,6 +1054,8 @@ pub use fare_zones::*;
 pub use fans::*;
 pub use shared::*;
 
+#[cfg(all(test, feature = "track-api"))]
+mod effective_table;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

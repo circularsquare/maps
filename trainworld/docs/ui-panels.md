@@ -595,7 +595,7 @@ or the start menu is up) opens a panel over the map beside the dock, under the t
 Esc, so the selection stays), a press outside, F1 or the button again closes it.
 
 **The explainers** first (`EXPLAINERS`): a row of buttons, each closing the panel and opening its explainer:
-[the Modes window](ui-building.md#the-build-tab), the Demand window below, and what the effective time is made of.
+[the Modes window](ui-building.md#the-build-tab), and the Demand and Effective time windows below.
 
 **Common questions** next (`questions()`): a compact list of what players ask again and again, each a line with
 a chevron that opens its answer under it, one open at a time, ruled off from the controls below. The answers name
@@ -637,6 +637,20 @@ in view on the day shown, which its Day buttons change as the Settings row does 
   dot or land clear of arcs, the country's own tag. A mouse press is always for the country under it. A finger has no hover,
   so its tap shows an arc within 16 px, unless it is on a dot or the pinned country.
 - **Pairs never shown** are `NO_ARC` in `pipeline/country_arcs.py`; their trips are left out of the totals too.
+
+**The Effective time window** (`ui/EffectiveTimeSheet.tsx`, its figures in `game/effectiveTime.ts`) also opens from the trip panel's "?",
+with the trip left selected behind it: why a rider takes the train, the car or a plane.
+
+- **Every figure comes from the rules**: the demand model's and the ride times through `game/effectiveTable.ts`, which a test holds to
+  the Rust, and money, cars and planes from the app's own. A new game's fares are used, never the player's own. Only the example's
+  situations are fixed: a home near Yonge and Eglinton in Toronto, its four trips, and their walks and waits.
+- **Four trips**, a bar for each way of making them, quickest first, the most used in bold. The bar's minutes are whole and add
+  up to its total. Every part has a hover with its name and what it counts as, since the narrow ones have no room for a name.
+- **Two charts by distance**, each on its own scale, for trips to the city center and between cities: the lowest line is twice as
+  thick, and the strip under each has the shares if all of it were built. Distances are round km or round miles.
+- **The share curve** has the example trips' dots, and the selected trip's, filled, as the trip panel gives its two times. A trip
+  between cities has none, and one past the axis stands at its end.
+- **On a narrow window** the real time is left out, and the charts and lists stand under each other.
 
 **Hiding the interface** (`ui/hideUi.ts`): F2 (`HIDE_UI_KEY`, any panel or field, with no
 modifier) puts `ui-hidden` on the page, whose rule in `style.css` hides every panel and control over the map,

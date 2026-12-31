@@ -538,7 +538,6 @@ svg { direction: ltr; }
 :root[dir="rtl"] .tool-tag .tip-grid > .num { text-align: left; }
 :root[dir="rtl"] .help-panel { left: auto; right: calc(100% + 1px); }
 :root[dir="rtl"] .help-a { margin: 0 16px 6px 0; }
-:root[dir="rtl"] .help-topic ul,
 :root[dir="rtl"] .changelog-list ul { padding-left: 0; padding-right: 18px; }
 :root[dir="rtl"] .mode-sq,
 :root[dir="rtl"] .h .mk,

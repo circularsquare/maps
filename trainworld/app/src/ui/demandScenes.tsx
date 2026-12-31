@@ -1,5 +1,5 @@
 // T-8511: the Demand window's line drawings, one per type of trip, each 72 by 48 standing on a ground line at 44, and
-// the landscape they make along the distance axis.
+// the landscape they make along the distance axis. The Effective time window's trips use them too.
 
 import type { JSX } from "preact";
 import type { SheetRow } from "../game/demandSheet";
@@ -27,6 +27,11 @@ export const SceneTile = ({ row, colour }: { row: SheetRow; colour: string }) =>
     {row !== "farAbroad" && <path d="M4 44h64" />}
     {SCENE[row]}
   </svg>
+);
+
+/** A drawing on its own, in the text's colour. */
+export const SceneDrawing = ({ scene, cls }: { scene: Scene; cls: string }) => (
+  <svg class={cls} viewBox="2 2 68 44" aria-hidden="true"><path d="M4 44h64" />{SCENE[scene]}</svg>
 );
 
 /** `scenes` side by side on one ground line, each centred at its place (`at`, 0 to 1) on an axis `width` long. */

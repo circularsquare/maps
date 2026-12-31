@@ -13,6 +13,7 @@
 
 import { figuresFit, runStops, stretchIndex } from "../../game/lineRuns";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { textWidth } from "../textWidth";
 import { useLatestAnswer } from "../useClockQuery";
 import { complexTransfers, demandView, lineDemand, type LineDemand } from "../../game/demand";
 import { count, length, scaleBars } from "../../game/format";
@@ -57,16 +58,6 @@ const MIN_HIT = 10; // px, a platform's hover at the least across
 
 /** One line at one platform as transfers name it. */
 const strokeKey = (station: string, line: string) => `${station}|${line}`;
-
-let measureCtx: CanvasRenderingContext2D | null | undefined;
-function textWidth(t: string): number {
-  if (measureCtx === undefined) {
-    measureCtx = document.createElement("canvas").getContext("2d");
-  }
-  // i18n-ignore
-  if (measureCtx) measureCtx.font = `12px ${getComputedStyle(document.body).fontFamily || '"Nunito", sans-serif'}`;
-  return measureCtx ? measureCtx.measureText(t).width : t.length * 6.6;
-}
 
 /** The name as the mini-map labels it: the part before a slash ("Times Sq-42 St" of "Times
  * Sq-42 St/42 St-Port Authority Bus Terminal"), the whole name on hover and in the list. */

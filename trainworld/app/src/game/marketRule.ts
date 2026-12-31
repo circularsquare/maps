@@ -82,7 +82,9 @@ export const AIR_NO_DIRECT_MIN = 60;
 /** T-1521: published average economy fares at market rates, one world fare (notes/T-1521.md) */
 export const AIR_FARE_USD = 100;
 export const AIR_USD_PER_KM = 0.05;
-const LONG_POWER = 8;
+/** Places at least this far apart have flights. */
+export const AIR_FROM_KM = RULE.near_km;
+export const LONG_POWER = 8;
 const HOKKAIDO_LAT = 41.4;
 
 /** A car carried over water: the fare per car in dollars and the minutes beyond the straight drive
@@ -406,10 +408,10 @@ export function corridorOf(a: number, b: number): Corridor | null {
   // group's minutes a dollar
   let air = 0;
   if (car && flight) {
-    for (const g of incomeGroups(p.country, RULE.eps)) {
-      const w = fw * g.factor, c = carCost(km, park, car.crossings, driveOf(a, b), w, cu).total;
+    for (const { share, w } of travelGroups(p.country)) {
+      const c = carCost(km, park, car.crossings, driveOf(a, b), w, cu).total;
       const v = longWeight(flight.min + flight.fareUsd * w, c);
-      air += g.share * (v / (1 + v));
+      air += share * (v / (1 + v));
     }
   } else if (flight) air = 1;
   const refMin = car ? car.total : flight ? flight.total : carCost(km, park, [], RULE_DRIVE, fw, cu).total;
@@ -432,6 +434,11 @@ export function carBetween(from: number, to: number): CarCost | null {
  * is what the explorer prices the car and the plane at. */
 export function travelWeight(country: string | undefined): number {
   return fareWeight(country) * incomeGroups(country, RULE.eps).reduce((s, g) => s + g.share * g.factor, 0);
+}
+/** The longer trips' travellers from `country` by income group: each one's part of the trips and minutes a dollar. */
+export function travelGroups(country: string | undefined): { share: number; w: number }[] {
+  const w = fareWeight(country);
+  return incomeGroups(country, RULE.eps).map((g) => ({ share: g.share, w: w * g.factor }));
 }
 
 const tailOn = (d: number) => {

@@ -21,11 +21,12 @@ import { StationsTab } from "./StationsTab";
 import { SavesPanel, savesOpen } from "./SavesPanel";
 import { SettingsTab } from "./SettingsTab";
 import { NewReplyDot, replyTip } from "./FeedbackPanel";
-import { HelpPanel, HelpTopicPanel } from "./HelpPanel";
+import { HelpPanel } from "./HelpPanel";
 import { SchedulePanel } from "./inspector/SchedulePanel";
 import { CrowdingPanel } from "./inspector/CrowdingPanel";
 import { AdvancedFares } from "./AdvancedFares";
 import { ModesSheet } from "./ModesSheet";
+import { EffectiveTimeSheet } from "./EffectiveTimeSheet";
 import { DemandSheet } from "./DemandSheet";
 import { startAccountUi } from "./AccountPanel";
 import { Icon } from "./widgets";
@@ -163,11 +164,11 @@ export function Dock() {
       </nav>
       <SavesPanel />
       <HelpPanel />
-      <HelpTopicPanel />
       <SchedulePanel />
       <CrowdingPanel />
       <AdvancedFares />
       <ModesSheet />
+      <EffectiveTimeSheet />
       <DemandSheet />
       <section class={"pane" + (cur === "build" ? " build-pane" : "")} ref={paneRef}
         onScrollCapture={(e) => { if (!restoring.current) scrolls.current[cur] = (e.target as HTMLElement).scrollTop; }}>
