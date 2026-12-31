@@ -107,18 +107,37 @@ Wiki: `levels-and-tunnels.md` (price of a mixed bundle), `train-speed.md` (the c
 
 ## 8. Production files
 
-Landing 1:
-- `trainworld/app/src/game/blueprintPick.ts#unionPicked#withoutPicked#pickedTracks#trackPathTo`
-- `trainworld/app/src/map/blueprintBox.ts#shiftAdd#refreshHighlight`
-- `trainworld/app/src/map/trackPick.ts#clickTracks`
-- `trainworld/app/src/ui/TrackPicture.tsx`
-- `trainworld/app/src/ui/Blueprint.tsx#BlueprintBar`
-- `trainworld/app/src/i18n/messages/en.json`
-- `trainworld/docs/ui-building.md`
+Landing 2 (landing 1 is on master since 12-31, 3a75b0a2f):
 
-### Files of the later landings
-- Landing 2, in `trainworld/sim/src/track/`: `tracks.rs`, `derived.rs`, `addtrack.rs`, `compile.rs`, `cost.rs`, `stubturn.rs`, `service/build.rs`, `net/edit.rs`, `net/corridor.rs`, `net/costs.rs`, `net/derive.rs`, `net/paths.rs`, `net/spread.rs`, `save.rs`, `save/blocks/late.rs`, `world/impact.rs`, `wasm/crossovers.rs`, `wasm/manual_crossover.rs`, `wasm/move_plan.rs`, `wasm/polylines.rs`, `wasm/kept.rs`, `wasm/links.rs#set_edges_kind`, `wasm/rebuild.rs`, `wasm/money.rs`,
-  `wasm/snapshot.rs`, `wasm/draw.rs`; `trainworld/sim/save-levels/T-8494.level` (new)
+- `trainworld/sim/src/track/tracks.rs#*`
+- `trainworld/sim/src/track/derived.rs#*`
+- `trainworld/sim/src/track/addtrack.rs#*`
+- `trainworld/sim/src/track/compile.rs#*`
+- `trainworld/sim/src/track/cost.rs#*`
+- `trainworld/sim/src/track/stubturn.rs#*`
+- `trainworld/sim/src/track/service/build.rs#*`
+- `trainworld/sim/src/track/net/edit.rs#*`
+- `trainworld/sim/src/track/net/corridor.rs#*`
+- `trainworld/sim/src/track/net/costs.rs#*`
+- `trainworld/sim/src/track/net/derive.rs#*`
+- `trainworld/sim/src/track/net/paths.rs#*`
+- `trainworld/sim/src/track/net/spread.rs#*`
+- `trainworld/sim/src/track/save.rs#*`
+- `trainworld/sim/src/track/save/blocks/late.rs#*`
+- `trainworld/sim/src/track/world/impact.rs#*`
+- `trainworld/sim/src/track/wasm/crossovers.rs#*`
+- `trainworld/sim/src/track/wasm/manual_crossover.rs#*`
+- `trainworld/sim/src/track/wasm/move_plan.rs#*`
+- `trainworld/sim/src/track/wasm/polylines.rs#*`
+- `trainworld/sim/src/track/wasm/kept.rs#*`
+- `trainworld/sim/src/track/wasm/links.rs#set_edges_kind`
+- `trainworld/sim/src/track/wasm/rebuild.rs#*`
+- `trainworld/sim/src/track/wasm/money.rs#*`
+- `trainworld/sim/src/track/wasm/snapshot.rs#*`
+- `trainworld/sim/src/track/wasm/draw.rs#*`
+- `trainworld/sim/save-levels/T-8494.level` (new)
+
+### Files of landing 3
 - Landing 3: `trainworld/app/src/map/networkEdges.ts`, `networkLines.ts`, `game/rebuild.ts`, `game/blueprintPick.ts#kindPicked`, `game/regionRules.ts#edgeUpkeepAt`, `ui/Blueprint.tsx`, `ui/TrackPicture.tsx`, `ui/inspector/TrackInspector.tsx`, `ui/inspector/PieceLimit.tsx`, `workers/clockSnapshot.ts`, `workers/clockEdits.ts#hsrShare`, `workers/stateRows.ts`, `workers/stateRowsParts.ts`, `workers/protocolState.ts`, and the readers named in section 5
 
 ## 9. Order
