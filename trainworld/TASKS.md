@@ -528,9 +528,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7730, closed 12-24 as rare and only read in code: four tracks, automatic crossovers off, a hand-drawn crossover between same-way tracks. Construct charges, then the line can't run. Reproduce first.
   - Goal: Constructing a station never stops a line that was running
   - Other: notes/T-7487.md
-- T-8283 [P4] {L:track-rework} Expand all leaves room for the next station
-  - Context: Was T-7846, closed 12-26 as unreported. One station growing toward either side can take the room the next needs, so Expand all refuses it though both would fit.
-  - Goal: Expand all lengthens every station on the line that has room when the others are counted
 - T-8284 [P4] {L:track-rework} Passing tracks priced, then refused, at one station
   - Context: Was T-7771, closed 12-24 as one station in 4,708 and unreported. Al Fanniyah St on the big save: the button shows a price and the click is refused.
   - Goal: The price and the edit agree there

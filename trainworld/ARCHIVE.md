@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8283 [P4] {L:track-rework} Expand all leaves room for the next station (2026-12-31): closed without code: Nobody meets it: Expand all replayed on both player saves (12-31), 422 offers, 0 refused; a mend is in the planner's report if a player does.
 - T-8467 [P4] {L:track-drawing} Terrain shading works at the 180th meridian (2026-12-31): closed without code: Not worth code: the shading misses one repaint only when the view's center is within a few pixels of 180 degrees, and the next pan mends it; no zone lies there (12-31, by reading)
 - T-8547 [P2] {L:real-networks} Rome's tram 19 no longer goes round a block (2026-12-31): In realstops Walk._linked, a stop's tie to track over ORDER_NEAR_M costs as a link does; only Rome's trams 14 and 19 change noticeably. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8419 [P2] {L:track-rework} A Terminal where two double tracks meet reaches every platform (2026-12-31): closed without code: On master since 12a0b3576 (12-30) with T-8420: a Terminal where two double tracks meet reaches every platform.
