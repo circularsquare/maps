@@ -20,7 +20,9 @@ or a press outside closes the sheet and returns to the game. The row wraps where
   abroad, Holidays. Tile, name, one line, distance curve, hour bars (up out, down home), trips a day, share.
 - Each curve is scaled to its own peak; the number carries the size. Holidays are a part of the four greens, so they have no share.
 - One log axis, 400 m to 18,000 km, with the little landscape over it. Labels go through `format.ts` `distance` (US units too).
-- Tags: a curve, its trips in the length band under the pointer (`TripGraph.tsx`'s band and wording); an hour bar, `purposeBreakdown.slotTip`.
+- Tags: a curve, its trips in the length band under the pointer (the band and wording of `ui/inspector/TripGraph.tsx`, its `bandTitle` exported);
+  an hour bar, `purposeBreakdown.slotTip`. Where there are no amounts (no city open, still calculating, no trips), the bar's tag gives only the
+  share, "To destination, 6-10: 70% of the day's trips", never "0 trips": `Timing` takes rows without counts and picks that wording itself.
 
 **Phone.** One column. Day choice under the title, then the city's name, then the landscape and axis once. Each row: tile, name and line with
 trips and share at the right, under them the curve (about 70% of the width) and the hour bars. The map is full width and opens on Europe.
@@ -50,7 +52,9 @@ same shape. The map's thickness changes with the day too, its colors don't. On a
   Land of a country the game has no zones in (Sudan, Greenland) gives nothing.
 
 **Left out in every view**: Russia with Ukraine (9.5k a day) and North with South Korea (3.9k). Anita was told; it stands unless she says otherwise.
-Their trips are left out of the tag's total too.
+Their trips are left out of the tag's total too. The one list of left-out pairs is `NO_ARC = ("KP|KR", "RU|UA")` at the top of
+`country_arcs.py`; the app has no copy. **Anita is asked about India-Pakistan and Israel-Palestine**: a yes adds `"IN|PK"` or `"IL|PS"` to that line.
+After the file is on master, a change shows from the next freeze and sync.
 
 **Other borders closed or mostly closed, as far as I know (not looked up), that would show an arc on hover. Not decided** (trips a day, * = also
 in the world view): India-Pakistan 33k*, Israel-Palestine 81k*, Israel-Lebanon 2.9k, Israel-Syria 1.7k, Israel-Saudi Arabia 2.2k,
@@ -58,13 +62,14 @@ Armenia-Azerbaijan 1.8k, Armenia-Turkey 3.2k, Algeria-Morocco 1.6k, Belarus-Ukra
 Afghanistan-Pakistan 23k*, Azerbaijan-Georgia 1.5k, Azerbaijan-Russia 4.4k, Azerbaijan-Iran 38k*, Cyprus-Turkey 14k*, Haiti-Dominican Republic
 18k*, Poland-Russia 24k*, Poland-Belarus 22k*, Lithuania-Belarus 25k*, Latvia-Belarus 4.6k, Russia with Estonia 15k, Latvia 8.3k and Lithuania
 8.5k, Bhutan-China 118, Bangladesh-Myanmar 2.8k, North Korea with China 2.6k*, Russia 133, Japan 187 and the US 59, Cuba-US 6.4k.
-The list of left-out pairs is one constant in `country_arcs.py`, so adding one is a line. Taiwan, Hong Kong, Macao, Palestine and Kosovo count
+Taiwan, Hong Kong, Macao, Palestine and Kosovo count
 as places of their own, as in the rest of the game (DECISIONS.md, T-897).
 
 **File** `app/src/game/country-arcs.json`, fetched when the sheet opens, about 40 KB gzipped: 2,211 pairs `[pair, long trips, commuters, border
 multiplier]` 18 KB, a 0.5 degree country grid as runs 8 KB, land outline 14 KB, and each country's dot and totals.
 - Written by a new `pipeline/country_arcs.py`, called in `freeze.py` `_freeze` on the freeze's own registry, market rows and outlines, after
-  the `GAME` copy loop. Added to `freeze.GAME`, so `run_commit.py sync` brings it to master and it always fits the packs. The grid is Natural
+  the `GAME` copy loop. That loop records only files it copied, so `_freeze` also writes
+  `man["files"]["game/country-arcs.json"] = [st.st_size, st.st_mtime_ns]`, or `freeze.py check` wouldn't track it. Added to `freeze.GAME`, so `run_commit.py sync` brings it to master and it always fits the packs. The grid is Natural
   Earth land (`realms.countries_ne`) of the game's countries with the zones' outlines drawn over it, so disputed land follows the zones.
 - **Order**: a landing may not add a `freeze.GAME` file. The code lands first; the file comes with the next freeze and sync. The app fetches it by
   URL as `loadMarketRows` does and leaves the map section out while it is missing (404).
@@ -83,7 +88,7 @@ multiplier]` 18 KB, a 0.5 degree country grid as runs 8 KB, land outline 14 KB, 
 | Nearby or Faraway | new `farawayShare(a, b)` in `marketRule.ts` beside `holidayShare`: the second part of `directed()` over the whole, both ways; 0 under `RULE.near_km` (250). Row trips = (trips - commutes) x share |
 | Holidays | `farTrips` `holidays` |
 | Share | row / sum of the rows without Holidays |
-| Hour bars | `purposeTable.ts` `PURPOSE_DAYS`: `out`, `dayRate`, `dayOut`, plus `ret` and `dayRet`, which `purpose.rs` has and its `write_purpose_table` test must also write. Average = (5 weekdays + Sat + Sun) / 7 as `days.rs` `share`. School uses School's own row |
+| Hour bars | `purposeTable.ts` `PURPOSE_DAYS`: `out`, `dayRate`, `dayOut`, plus `ret` and `dayRet`, which `purpose.rs` has and its `write_purpose_table` test must also write. Average = (5 weekdays + Sat + Sun) / 7 as `days.rs` `share`; a null `dayOut` or `dayRet` means the weekday's. School uses School's own row. **The five long trip rows use `out` and `dayOut` for both directions**: `LONGER_ROW.ret` is all zeros, since a long trip's two ways share one set of hours |
 | Map | the file above |
 
 **Attractions stays**: the game has its own figure. The old picture's 130k was a guess. By the game's rule Toronto has 162k on a weekday, 190k on the
@@ -96,7 +101,7 @@ long trips from 25 km `RULE.onset_km`. The 150 and 25 km go into the messages as
 ## Strings
 
 New: "Nearby", "Faraway", "Nearby abroad", "Faraway abroad", "Time of day", "trips/day", "Trips between countries", "Border multiplier", "Europe",
-"Asia", "No city open", "{trips} trips/day to and from other countries", and the lines:
+"Asia", "No city open", "{trips} trips/day to and from other countries", "{dir}, {span}: {share} of the day's trips", and the lines:
 
 | Type | Line |
 |---|---|
@@ -119,33 +124,26 @@ Country names: `countryLabel`.
 
 Colors: `purposes.ts` as they are; Nearby #93b93a, Faraway #2f6b3a (today's Long trips), Nearby abroad #63c596, Faraway abroad #0f8f6b.
 
-## Landing 1: help buttons (waits for nothing)
+## Landing 1: the help buttons and the demand sheet (waits for nothing)
 
-Modes (`openModes()`) and Effective time (`helpTopic.value = "time"`), each with `helpOpen.value = false`; `.btn.text` with icons `train` and
-`travel`. No new strings. Docs: `docs/ui-panels.md` "Help". Wiki: none. Changelog: none.
-**Check**: typecheck and one screenshot of the help panel at 390 px, both buttons on one row.
+One tree, one builder. Help row: Modes (`openModes()`), Demand (`openDemand()`), Effective time (`helpTopic.value = "time"`), each with
+`helpOpen.value = false`; `.btn.text` with icons `train`, `people`, `travel`. The sheet: everything above but the map section, which comes with
+landing 2. `DemandSheet.tsx` is mounted in `Dock.tsx` beside `ModesSheet`. Tiles and landscape: `SCENE` in
+`../artifacts/trainworld/scratch/help-explainer/sheet2.js` (newer than `sheet.js`), layout in `final.html` beside it. `Timing` is exported and reused
+for the hour bars. Rows are worked out in `demandSheet.ts` once per city, day and answer. The Day options move out of `SettingsTab.tsx` to one
+shared list. Docs: `docs/ui-panels.md` "Help" and a "Demand sheet" paragraph after it, `docs/code-map.md`. Wiki: none, no rule changes. Changelog: one item.
+**Check**: typecheck, the Rust tests (they write and hold `purposeTable.ts`), and one game run on the typical save: each row's trips equal the city
+view's By purpose graph (Work + the greens together, since commutes to other places move). Screenshots: the sheet, and the help panel at 390 px.
 
 ### Production files
 - `trainworld/app/src/ui/HelpPanel.tsx#HelpPanel`
-- `trainworld/app/src/ui/style.css`
-- `trainworld/docs/ui-panels.md`
-
-## Landing 2: the demand sheet and its button
-
-Everything above but the map. `openDemand()` in the new `DemandSheet.tsx`, mounted in `Dock.tsx` beside `ModesSheet`; Demand goes between the two
-buttons (icon `people`). Tiles and landscape are drawn as in `sheet.js` `SCENE`. `Timing` is exported and reused for the hour bars. Rows are worked
-out in `demandSheet.ts` once per city, day and answer. The Day options move out of `SettingsTab.tsx` to one shared list.
-Docs: `docs/ui-panels.md` (a "Demand sheet" paragraph by Help), `docs/code-map.md`. Wiki: none, no rule changes. Changelog: one item.
-**Check**: typecheck, the `purpose.rs` table test, and one game run on the typical save: each row's trips equal the city view's By purpose graph
-(Work + the greens together, since commutes to other places move), with one screenshot.
-
-### Files of landing 2
 - `trainworld/app/src/ui/DemandSheet.tsx` (new)
 - `trainworld/app/src/game/demandSheet.ts` (new)
-- `trainworld/app/src/ui/HelpPanel.tsx#HelpPanel`
 - `trainworld/app/src/ui/Dock.tsx`
 - `trainworld/app/src/ui/SettingsTab.tsx`
 - `trainworld/app/src/ui/inspector/PurposeBreakdown.tsx#Timing`
+- `trainworld/app/src/ui/inspector/TripGraph.tsx#bandTitle`
+- `trainworld/app/src/ui/style.css`
 - `trainworld/app/src/ui/style-screens.css`
 - `trainworld/app/src/map/icons.tsx`
 - `trainworld/app/src/game/zoneLengths.ts#farTrips`
@@ -157,14 +155,23 @@ Docs: `docs/ui-panels.md` (a "Demand sheet" paragraph by Help), `docs/code-map.m
 - `trainworld/docs/ui-panels.md`
 - `trainworld/docs/code-map.md`
 
-## Landing 3: the map
+## Landing 2: the map
 
-After landing 2. Docs: `docs/world-run.md` (the `freeze.GAME` list), `docs/ui-panels.md`, `docs/code-map.md`. Wiki: none. Changelog: one item, once
-the file is on master.
-**Check**: typecheck, one screenshot with Japan pointed at (file made by hand into the tree, not landed), and `t1148-market-rule.mjs`, which
-already works out Norway's `countrySums`, also compares Norway's pairs in the file with `borderTrips` (within 1%; skipped while the file is missing).
+After landing 1. The section is left out of the sheet while `country-arcs.json` is missing, so it appears by itself after the next freeze and sync.
+Docs: `docs/world-run.md` (the `freeze.GAME` list), `docs/ui-panels.md`, `docs/code-map.md`. Wiki: none. Changelog: one item, once the file is on master.
 
-### Files of landing 3
+**Before it starts** (the orchestrator):
+- **Master's result of `node trainworld/checks/t1148-market-rule.mjs`: to run before this landing starts.** Write it here.
+- One line on master in `tools/worker_allowlist.py` `PIPELINE_READS`: `"country_arcs.py": ("--tree",),`. Smaller than a test file, and within that
+  list's rule: the form writes one file inside the worker's own tree. The builder can't add it, since its commands are judged by master's copy.
+
+**The data file while building**: `venv/Scripts/python.exe trainworld/pipeline/country_arcs.py --tree` reads the newest complete freeze and writes
+the tree's own `app/src/game/country-arcs.json`. Before the report, `node trainworld/checks/agent-tree.mjs delete <tree>
+trainworld/app/src/game/country-arcs.json` removes it: a landing with it is refused.
+**Check**: typecheck, one screenshot with Japan pointed at, and `t1148-market-rule.mjs`, which already works out Norway's `countrySums` and now also
+compares Norway's pairs in the file with `borderTrips` (within 1%; skipped while the file is missing). Run it before the file is removed.
+
+### Files of landing 2
 - `trainworld/pipeline/country_arcs.py` (new)
 - `trainworld/pipeline/freeze.py#GAME#_freeze`
 - `trainworld/app/src/ui/CountryArcs.tsx` (new)
@@ -178,7 +185,7 @@ already works out Norway's `countrySums`, also compares Norway's pairs in the fi
 - `trainworld/docs/code-map.md`
 
 **Launching**: `tools/tasks.py` takes one "Production files" heading per plan, so only landing 1's list has it. When landing 1 is in, rename its
-heading and give landing 2's list the name, and the same again for landing 3.
+heading and give landing 2's list the name.
 
 ## Stop and report
 - A figure in the sheet differs from the city view's for the same city and day.
