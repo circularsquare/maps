@@ -1429,10 +1429,11 @@ impl TrackApi {
 
     /// Sketch station edit `ops` and re-lay blueprint crossovers for any joining rail/tram line over `touched` pieces
     /// that stops joining or rests on an unbuilt station with no other round trip better than last choice, also
-    /// dropping any `old_xos` made pointless by the edit. The broken lines `cut_off` that it connects are laid as new ones.
+    /// dropping any `old_xos` made pointless by the edit. A broken line of `waiting` (`waiting_lines`) that the edit gives a
+    /// way has new ends.
     /// Planned lines move onto the new crossover; constructed lines keep their current route until Construct.
     /// Unsketches before returning so the caller can commit or fall back.
-    pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32], old_xos: &[u32], cut_off: &[u32]) -> Laid {
+    pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32], old_xos: &[u32], waiting: &[(u32, bool)]) -> Laid {
         let mut laid = Laid::default();
         let mut cands = self.w.net.lines_over(touched);
         cands.sort_unstable();
@@ -1448,10 +1449,10 @@ impl TrackApi {
             })
             .map(|l| (l, self.w.net.line_constructed(l)))
             .collect();
-        if cands.is_empty() && old_xos.is_empty() && cut_off.is_empty() {
+        if cands.is_empty() && old_xos.is_empty() && waiting.is_empty() {
             return laid;
         }
-        let cut_off: Vec<_> = cut_off.iter().map(|&l| (l, self.w.net.edit_from(l))).collect();
+        let waiting: Vec<_> = waiting.iter().map(|&(l, lays)| (l, lays, self.w.net.edit_from(l))).collect();
         if let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) {
             laid.sketched.push(inv);
             let broken: Vec<(u32, Relay)> = cands
@@ -1462,10 +1463,14 @@ impl TrackApi {
             if !broken.is_empty() {
                 self.relay_broken(broken, &mut laid);
             }
-            for (l, from) in cut_off {
+            for (l, lays, from) in waiting {
                 let mark = laid.mark();
                 (laid.from, laid.trip_limit) = (from, None);
-                self.relay_broken([(l, Relay::default())], &mut laid);
+                if lays {
+                    self.relay_broken([(l, Relay::default())], &mut laid);
+                } else if self.write_cycle_runs(l, true, View::Planned, &mut laid, &mut None) {
+                    self.pick_free_platforms(l, None, &mut laid);
+                }
                 // `relay_broken` ends by clearing crossovers its lines no longer use, and a line still broken keeps its own.
                 if !self.runs_join(l) {
                     self.unlay_to(&mut laid, mark);

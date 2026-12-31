@@ -1031,6 +1031,35 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
     four_platforms_come_off_down_to_any_one(false);
     four_platforms_come_off_down_to_any_one(true);
     short_lines_get_both_ways();
+    a_line_given_its_track_takes_drawn_crossovers();
+}
+
+/// T-8492: automatic crossovers off, its stops clicked over a gap, both legs drawn at each Terminal, then the gap closed.
+fn a_line_given_its_track_takes_drawn_crossovers() {
+    use crate::track::wasm::test_util::{at_node, auto_off, ends};
+    let mut a = api();
+    auto_off(&mut a);
+    for (from, to) in [(0.0, 3000.0), (6000.0, 9000.0)] {
+        assert_eq!(a.add_route(&ends(free(from, 0.0), free(to, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let stations = [1000.0, 8000.0].map(|x| {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station(3, e, x, 0.0, 160, format!("S{x}")), 0, "{}", a.issues());
+        a.last_stations()[0]
+    });
+    assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    add_line(&mut a, l, stations[0], stations[1]);
+    for (x0, y0, x1, y1) in [(1200.0, 2.0, 1320.0, -2.0), (1500.0, -2.0, 1620.0, 2.0), (7800.0, 2.0, 7680.0, -2.0), (7500.0, -2.0, 7380.0, 2.0)] {
+        draw_xo(&mut a, x0, y0, x1, y1);
+    }
+    assert!(a.line_broken(l), "premise: no way yet");
+    let [w, e] = [3000.0, 6000.0].map(|x| at_node(&a, node_near(&a, x)));
+    assert_eq!(a.add_route(&ends(w, e), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(a.line_running(l), "{}", a.issues());
+    assert_eq!(a.w.svc.lines[l as usize].ends.each_ref().map(|e| e.places()), [2, 2]);
 }
 
 /// T-8530: 777 m apart, the crossover laid for a platform makes a quicker way, and the platforms get what they lack on that one too.

@@ -791,7 +791,6 @@ impl TrackApi {
                 return self.refuse_all(i);
             }
         };
-        let relays = self.turnbacks_enabled() && self.dry.is_none();
         let drawn_xos = if self.route_is_crossover { self.route_pieces.clone() } else { vec![] };
         let commit = |a: &mut Self, op: Op| {
             a.w.drawn_xos.clone_from(&drawn_xos);
@@ -800,15 +799,15 @@ impl TrackApi {
             r
         };
         let r = match op {
-            Ok(op) if relays => {
+            Ok(op) if self.dry.is_none() => {
                 let (mut pieces, mut nodes) = (vec![], vec![]);
                 ends_on(&self.w.net, &op, &mut pieces, &mut nodes);
-                let cut_off = self.connected_lines(&nodes);
+                let waiting = self.waiting_lines(&nodes);
                 // T-8078: single track can take away the turn of a line whose track it ends on, as a station does
-                let mut touched = if tracks == 1 { pieces } else { vec![] };
+                let mut touched = if tracks == 1 && self.turnbacks_enabled() { pieces } else { vec![] };
                 touched.sort_unstable();
                 touched.dedup();
-                self.commit_station_relay(vec![op], &touched, &[], &cut_off, commit)
+                self.commit_station_relay(vec![op], &touched, &[], &waiting, commit)
             }
             Ok(op) => commit(self, op),
             Err(i) => {
@@ -834,29 +833,26 @@ impl TrackApi {
         })
     }
 
-    /// The broken rail and tram lines whose stops and waypoints are not all in one part of the track.
-    fn cut_off_lines(&self) -> Vec<u32> {
+    /// The broken rail and tram lines that a drawing ending on track with nodes `ends` can give a way: their stops and
+    /// waypoints are all in the parts of the track it ends on. With each, whether the game lays the crossovers it lacks: only
+    /// where the drawing joins the parts they are in, so no other drawing lays any for a line that broke for want of one.
+    fn waiting_lines(&self, ends: &[u32]) -> Vec<(u32, bool)> {
         let net = &self.w.net;
+        let broken: Vec<u32> = if ends.is_empty() { vec![] } else { self.rail_lines().filter(|&l| net.line_broken[l as usize]).collect() };
+        if broken.is_empty() {
+            return vec![];
+        }
+        let drawn_on = net.track_part(ends.iter().copied());
         let mut parts: Vec<Vec<u32>> = vec![];
-        self.rail_lines().filter(|&l| net.line_broken[l as usize]).filter(|&l| {
+        let mut joined = |l: u32| {
             let Some(first) = net.line_run_stops(l).into_iter().flatten().next() else { return false };
             let i = parts.iter().position(|p| p.binary_search(&first).is_ok()).unwrap_or_else(|| {
                 parts.push(net.track_part([first].into_iter()));
                 parts.len() - 1
             });
             !self.line_within(l, &parts[i])
-        }).collect()
-    }
-
-    /// The lines of `cut_off_lines` that a drawing ending on track with nodes `ends` connects.
-    fn connected_lines(&self, ends: &[u32]) -> Vec<u32> {
-        let mut lines = if ends.is_empty() { vec![] } else { self.cut_off_lines() };
-        if !lines.is_empty() {
-            let net = &self.w.net;
-            let part = net.track_part(ends.iter().copied());
-            lines.retain(|&l| self.line_within(l, &part));
-        }
-        lines
+        };
+        broken.into_iter().filter(|&l| self.line_within(l, &drawn_on)).map(|l| (l, self.turnbacks_enabled() && joined(l))).collect()
     }
 
     /// Whether every stop and waypoint of line `l` is in the part of the track with nodes `part` (`Network::track_part`).

@@ -1455,10 +1455,10 @@ impl TrackApi {
         ops: Vec<Op>,
         touched: &[u32],
         old_xos: &[u32],
-        cut_off: &[u32],
+        waiting: &[(u32, bool)],
         mut commit: impl FnMut(&mut Self, Op) -> u32,
     ) -> u32 {
-        let laid = self.relay_station_ops(&ops, touched, old_xos, cut_off);
+        let laid = self.relay_station_ops(&ops, touched, old_xos, waiting);
         if !laid.ops.is_empty() {
             let mut all = ops.clone();
             all.extend(laid.ops);
