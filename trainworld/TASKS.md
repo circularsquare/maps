@@ -295,9 +295,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks
-  - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
-  - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 
 ## Held features
 - T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
@@ -321,9 +318,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
-  - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
-  - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
@@ -342,14 +336,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-31, agent t8473c)
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Left: landing 3 (cutting lines at region edges) and 4 (picking several regions in a sandbox).
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
   - Plan: notes/T-8473-plan-L3.md
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
+- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace (taking, 2026-12-31, agent t8515)
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
 - T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
@@ -373,9 +367,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle
   - Context: notes/T-8548-plan.md, 12-31, from Neon's review of T-8498, by reading: with Exact off, a last stop turned round at four tracks shows only a dot. Lighting its circles alone would open a press that can stop the line, so both go in one landing. Before T-8371.
   - Goal: A last stop shows the same circles as any other stop, one lit, and pressing another moves it there
-- T-8549 [P3] {L:track-rework} Longer platforms slide further along clear track
-  - Context: 12-31 replay: Expand found no room in 57 of 186 tries on the typical save, 359 of 652 on the big one. By reading (artifacts/trainworld/scratch/orchestrator/no-room-longer-platforms.md) E31 is stricter than by hand: the longer platform must cover all of today's. Count first how many it would help; changing E31 needs Anita's yes to the wording.
-  - Goal: A station with clear track on one side can be lengthened wherever the same platform could be laid by hand
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -408,12 +399,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8542 [P3] {L:cleanup} One way to start a game in the worker
-  - Context: Plan notes/T-8542-plan.md (from notes/code-health-2026-12-31-workers.md). A new game always starts in a fresh page, yet the worker keeps a message and about 30 resets for starting one in place, and five copies of a failed opening. A second open in place stays: a newer account copy and the checks use it. After T-8473 landing 2.
-  - Goal: Starting a game and failing to open one are each written once
-- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
-  - Context: NetworkSnapshot.version is still sent and stored, and read nowhere: remove it (clockDemand.ts, protocolDemand.ts).
-  - Goal: Every field of the snapshot has a reader
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
@@ -644,7 +629,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days
+- T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days (taking, 2026-12-31, agent t8301)
   - Context: Was T-6538, closed 12-24 as about 1.4 px at closest zoom and unreported. After about 3 days a trip's elapsed time is too coarse, so trains move in small steps.
   - Goal: Drawn and worked out positions agree within 0.05 m however long a trip has run
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md

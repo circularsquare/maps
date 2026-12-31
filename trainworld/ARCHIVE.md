@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8549 [P3] {L:track-rework} Longer platforms slide further along clear track (2026-12-31): closed without code: Not worth it, by reading (notes/T-8549.md): growing already goes to either end, so any place by hand on the same clear track also covers the old platform. What is left (a second try after a curve or spread refuses) needs a player who meets it.
+- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once (2026-12-31): apply_and_derive_raw takes an edit back; follow_up applies what an edit lays after itself; Apply replaces three booleans. Close check (Neon): done.
+- T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks (2026-12-31): realside measures a side per kind; realsave --other-side turns each connected group of track to the side with more trains. Close check (Neon): done.
+- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read (2026-12-31): NetworkSnapshot.version and its counter are gone. Close check (Neon): done.
+- T-8542 [P3] {L:cleanup} One way to start a game in the worker (2026-12-31): The unused newGame and open messages are gone; every failed opening goes through failOpen. Close check (Neon): done.
 - T-8283 [P4] {L:track-rework} Expand all leaves room for the next station (2026-12-31): closed without code: Nobody meets it: Expand all replayed on both player saves (12-31), 422 offers, 0 refused; a mend is in the planner's report if a player does.
 - T-8467 [P4] {L:track-drawing} Terrain shading works at the 180th meridian (2026-12-31): closed without code: Not worth code: the shading misses one repaint only when the view's center is within a few pixels of 180 degrees, and the next pan mends it; no zone lies there (12-31, by reading)
 - T-8547 [P2] {L:real-networks} Rome's tram 19 no longer goes round a block (2026-12-31): In realstops Walk._linked, a stop's tie to track over ORDER_NEAR_M costs as a link does; only Rome's trams 14 and 19 change noticeably. Close check (Neon): done. (on the worker's report; tree unchanged).
