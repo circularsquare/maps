@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8534 [P2] {L:loading} Lines lose money while a city's data can't load (2026-12-31): closed without code: ab0184e61: what runs or stands in a city whose data can't load neither pays nor earns. Neon passed it; with every city file refused the typical save's cash stands still. The conversion half is T-8536.
+- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks (2026-12-31): A station on the other pair of tracks no longer blocks the short turn; the line check, pricing and the running side read one rule. Close check (Neon): done.
+- T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots (2026-12-31): A black middle an eighth of the line wide, and dots a third wide spaced evenly along the whole line; the schematic is a task of its own. Close check (Neon): done.
+- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (2026-12-31): All six enabled types for built and blueprint track; joined track changes together, and the price has the replacement trains. Close check (Neon): done.
+- T-8506 [P2] {L:other-modes} Monorails cost half as much per train to run (2026-12-31): 4 to 2 dollars a train-km; the 2.50 a car-km stays. Close check (Neon): done.
+- T-8490 [P2] {L:track-rework} Track drawn on from a widened double takes its directions (2026-12-31): The directions are copied once every join is made, so added outer tracks count too and lines go through. Close check (Neon): done.
 - T-8535 [P3] {L:checks} Repair standing check smoke.mjs (2026-12-31): closed without code: known: only the language check fails, one untranslated text (sideSwitch.ask) until the translation pass before the release; the other 34 pass, the start menu timeout passed on the retry.
 - T-8401 [P3] {L:track-rework} Track joins no train can use are marked at stations (2026-12-31): closed without code: on master as 7e514953a.
 - T-8523 [P2] {L:small-fixes} Loading screen says is loading under the logo (2026-12-31): A line under the logo, filled by page-start.js before the scripts; hidden while an error shows. Close check (Neon): done.

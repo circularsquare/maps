@@ -59,9 +59,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8534 [P2] {L:loading} Lines lose money while a city's data can't load (taking, 2026-12-31, agent t8534)
-  - Context: When a city's file fails to download, the clock runs and its lines pay running costs with no fares, autosaved and never paid back. The only sign is a small tag. Saves from level 47 or older also convert without water data, merging about 72 extra stations on the typical save. Found by T-8512's offline trial, 12-31.
-  - Goal: No line pays costs while its city's data is missing, and old saves convert only with their water data
 - T-8536 [P3] {L:loading} Old saves convert the same whatever has loaded (taking, 2026-12-31, agent t8536)
   - Context: Landing B of notes/T-8534-plan.md, 12-31: the typical save counts 464 old stations with all files, 491 without water, 536 without water and heights, because the merge tests the track's price. The plan takes that test out, so the save alone decides. About 40 minutes, sim/src/track/legacy.rs.
   - Goal: An old save opens with the same stations every time, online or off
@@ -230,8 +227,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
-- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
-  - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
+- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them (taking, 2026-12-31, agent t8511b)
+  - Context: Landing 1, the Demand window in help, is on master. Second landing: the map between countries.
   - Goal: She picked a look, and Help opens the modes window and the explainer
 
 ## Track and trains
@@ -239,7 +236,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian (taking, 2026-12-31, agent t4248c)
   - Context: landing 3, the schematic
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -388,9 +385,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8487 [P3] {L:track-rework} Shunts pass a station on the other two tracks
-  - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
-  - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
 - T-8492 [P2] {L:track-rework} {waits:T-8503 and T-8530 on master, same functions} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
