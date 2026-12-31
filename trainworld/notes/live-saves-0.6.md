@@ -52,4 +52,29 @@ running, but at 52 min. (b) Let a stored way that breaks only R121 stand until t
 - **Reading it:** the last two rows overstate it. Their day record is from before 0.5.2.1 opened them, so it still says "ran today" of lines 0.5.2.1 itself can't run. Once played in 0.5.2.1 those
   lines get no new entries and drop out. In a save that skipped 0.5.2 they'd be named, rightly if they ran until then (22 are in `her-1354`, level 110); I can't tell that from a line broken that day.
 - **Limits:** a weekday-only line saved on a Sunday isn't named. `asianita-day-678` (0.5.1.1) has no entry after day 663 for 265 lines that ran, cause unknown: such a file names too few, never too many.
-- No save showed the card's other two rows (over half its trains lost, a longer route).
+
+## Lines, all networks (0.5.2.1 against 0.6)
+- 289 networks (41 real ones of 0.5.2, 6 saves written at level 118, 242 older ones passed through 0.5.2.1), 27,637 running lines: 1 stopped, no rail lost. Many saves are the same company on other days.
+- 2,006 lines have over 3% fewer trains an hour, 955 over 3% more. Same route and train count, longer round trip: high-speed trains stand 60 s (was 30) and pull away slower
+  (up to 22% fewer on close stops, typical save's line 18), ordinary trains run at 140 km/h, not 160. One line's route changed length by over 1% (ja9wz3fm L342, shorter).
+- Trains bought on opening in Normal mode: at most about 4% of cash. The two companies below buy none.
+
+## A day's money (`econ.sh`, `econ.py`, `econ2.py`; US$M, the game's own ledger)
+
+Both saves are real 0.5.2.1 files. Each was opened in the page of 0.5.2.1 and of 0.6 (8800's build 18593), trips final, clock run at speed 2. Cash on opening is the same in both.
+
+| | San Francisco, day 1387, whole | San Francisco, rest of day 1386 (weekend, last 16.4 hours) | Typical (Nagoya), rest of day 1061 (weekday, last 20 of 24 hours) |
+|---|---|---|---|
+| Fares | 1,843.7 -> 1,864.4 (+1%) | 1,267.4 -> 1,301.1 (+3%) | 2,557.8 -> 2,571.6 (+1%) |
+| Running cost | 1,014.8 -> 1,111.7 (+10%) | 826.0 -> 908.6 (+10%) | 587.5 -> 664.6 (+13%) |
+| Upkeep | 289.1 -> 439.5 (+52%) | 197.2 -> 305.3 (+55%) | 161.5 -> 289.9 (+80%) |
+| Profit (no wages in either) | 539.8 -> 313.2 (-42%) | 244.2 -> 87.2 (-64%) | 1,808.8 -> 1,617.1 (-11%) |
+
+- **Running cost:** car-km US$2 to 2.50, high-speed 3 to 3.50 (T-8182; docs/track-and-service.md "Running cost"), partly offset by fewer trains an hour. Buses unchanged.
+- **Upkeep:** the flat part falls (San Francisco 289.1 to 243.0 a day, typical 194.5 to 105.0): cheaper stations and track, then the country factor (US 1.35, Japan about 0.85; T-7983, T-7996,
+  T-7997). On top come US$10 per rider boarding or disembarking and US$50 a train-km: about 197 a day in San Francisco, about 200 in the typical save's 20 hours. That is the whole rise.
+- **A loss day:** San Francisco's day 1386 made +60.8 in 0.5.2.1. All of it at 0.6's costs would be about -130 (estimate: the hours before the save were charged by 0.5.2.1). The week stays in profit.
+- **Who goes to a loss:** costs rose by 13% of fares in San Francisco and 7% in the typical save, so a company that kept less than about that in 0.5. None of the 40 Normal-mode saves
+  above level 41 with a week of ledger does (`margin.py`; many are one company on several days): San Francisco is the thinnest at 25% over its last week.
+- **Lines:** before upkeep, losing lines go 104 to 107 of 185 (San Francisco, day 1387), 2 to 3 of 50 (typical). The typical save's line 6, high-speed, earns 7% less fares.
+- **Limits:** two rich, late companies; no early company with little cash was tried. Elevation tiles were blocked in the page.
