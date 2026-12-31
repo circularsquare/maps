@@ -181,6 +181,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
+- T-8567 [P2] {L:other-modes} Maglev's starting fare matches high speed's (taking, 2026-12-31, agent t8567)
+  - Context: Hers, 12-31, surprised that maglev exactly matches high speed at every distance: 'why doesnt it like, scale better than high speed? that would be how i gut expect it to work'. Its distance fare was 1.5x (a guess), high speed's 1.25x, and that ate its speed.
+  - Goal: In a new game a maglev draws more riders than high speed, more so the farther it goes
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -251,8 +254,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8562 [P2] {L:help-tutorial} Pin a country on the trips map, hover its arcs (taking, 2026-12-31, agent t8562)
   - Context: Hers, 12-31, Demand window: 'click a country to pin it and then mouse over individual arcs to see individual pair counts and border factors in toolltip.' Picture: artifacts/trainworld/scratch/helppanels/country-arcs-now.png. Same file as T-8560 (CountryArcs.tsx beside DemandSheet.tsx).
   - Goal: A player can read the trips and border multiplier of any one pair of countries
-- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
-  - Context: Hers, 12-31, an idea: zoom in on a pinned country and 'show info about which zones in japan are like tourism hotspots'. Told her: worth it, small, after 0.6, a drawing of Japan first. Data is there: ta per resident and hh in market-rows.json, pipeline/place_income.csv. Per resident Okinawa 15.4, Tokyo 5.6, Miyazaki 0.6. Oita reads low, Beppu may be missing.
+- T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
+  - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter
   - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.
@@ -394,7 +397,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds
   - Context: T-8515's comparison, 12-31: Norrmalmstorg - Skansen runs 1,225 m from Skansen to Djurgardsskolan, the shipped build 213 m, on a hop partly off the map. In the T-8518 tree too; cause not traced yet (notes/T-8552.md).
   - Goal: The hop is as short as in the shipped build, and no other rebuilt city has a new detour of this kind
-- T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie (taking, 2026-12-31, agent t8553)
+- T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
   - Goal: Of the drawings that pass a line's stops about equally near, the shortest is taken; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
@@ -424,8 +427,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-8565 [P1] {L:accounts-server} A new game shows another game's old versions
-  - Context: Hers, 12-31: her Tokyo of Dec 29 (day 23, 29 stations) lists cloud versions of Oct 30 and Nov 2 (day 396, 727 stations). Two games under one card, or one overwritten. Picture: artifacts/trainworld/scratch/helppanels/saves-mixed-tokyo.png.
+- T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
+  - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
