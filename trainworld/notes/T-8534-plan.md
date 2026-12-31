@@ -95,7 +95,17 @@ While a city's data can't load, its lines and track there cost nothing. The "{na
 Nothing is added per edit or preview. Settling money looks up each line's few cities in a small set, and skips that when nothing is missing. Derived state: one list, kept as in step 1. Each feed replaces the clock worker's copy whole, and the save holds none of it.
 
 Found on the way, not checked: a load whose street speeds fail times buses at top speed, and `buy_missing` runs in that load. Worth one look at whether a save can be charged for buses later because of it.
-## Production files, landing A
+## After the check (this wins over the steps)
+Landing A:
+1. **A city is free only while no figures of it are being paid.** Figures can come from the saved results as well as from a solve, and `settleIdle` leaves `demandByDay` as it is. So `missingCities` is worked out from two things, the cities whose own file failed and the cities `demandByDay` holds, never only from the failure. A city with old figures still pays and earns as usual. Test it: saved figures, then every file refused.
+2. **The list empties when another game is opened**, on the page as well as in the clock worker.
+3. **A failure alone sends a feed**: `demandFeed.ts` reads the signal in its effect, so the charge stops without waiting for a new result.
+4. Tests by their path from `app/`: `npm run test:ts --prefix trainworld/app src/workers/clockMoney.test.ts`, and `src/workers/demandKept.test.ts`.
+5. **Accepted:** a network that loses money loses nothing while its city is missing. It earns nothing either, and points don't gain.
+
+Landing B is T-8536. Its test goes into an existing one in `ground_tests.rs` (a new track test needs a rule row). Its conversion run uses the tree's own WASM and a copy of `run.mjs` in the tree's scratch folder.
+
+## Production files
 - `trainworld/app/src/game/demand.ts#missingCities` (new)
 - `trainworld/app/src/workers/demandClientPacks.ts#unreachable#again`
 - `trainworld/app/src/workers/demandClientPublish.ts#publish`
@@ -104,11 +114,12 @@ Found on the way, not checked: a load whose street speeds fail times buses at to
 - `trainworld/app/src/workers/protocolWorked.ts#DemandFeed`
 - `trainworld/app/src/workers/clockState.ts#cs`
 - `trainworld/app/src/workers/clockWorked.ts#takeFeed#forgetWorked`
-- `trainworld/app/src/workers/clockMoney.ts#charged` (new) and `trainworld/app/src/workers/clockMoney.ts#regionLines#settle`
-- `trainworld/app/src/workers/clockMoney.test.ts`, `trainworld/app/src/workers/demandKept.test.ts`
+- `trainworld/app/src/workers/clockMoney.ts#charged#regionLines#settle`
+- `trainworld/app/src/workers/clockMoney.test.ts`
+- `trainworld/app/src/workers/demandKept.test.ts`
 - `trainworld/docs/track-and-service.md` (Fares and the ledgers), `trainworld/docs/architecture.md` (the paragraph on a zone left out)
 
-## Production files, landing B
+## Landing B (T-8536) touches
 - `trainworld/sim/src/track/legacy.rs#Unmerged#station_merge_within`
 - `trainworld/sim/src/track/net/edit.rs#price_of_fit` (deleted)
 - `trainworld/sim/src/track/wasm/tests/ground_tests.rs`
