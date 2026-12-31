@@ -173,9 +173,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
-  - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
-  - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
   - Context: Three single branches meeting at J, two trains by the game's own timetable: one stood 1,109 s just before J on its way back, on the map only. Seen by t8170 in a made-up New York network. notes/T-8170.md, last lines. First see whether a real save shows it.
   - Goal: On single track a drawn train waits about as long as its timetable says
@@ -209,12 +206,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8482 [P2] {L:map-look} Travel time to here follows the mouse
-  - Context: the first click landing and T-8482-plan-L2.md
+- T-8482 [P2] {L:map-look} Travel time to here follows the mouse (taking, 2026-12-30, agent t8482c)
+  - Context: T-8482-plan-L2.md: hexagon edge and color scale B
   - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
-- T-8483 [P2] {L:map-look} {after:T-8482} The map says when a city in view is deactivated (taking, 2026-12-30, agent t8483)
-  - Context: Anita 12-30, big Asia save: 'i just odnt see any deemand bubbles and no indication that anything is happening'. 168 cities, Osaka and Nagoya among them, are deactivated there, and the status tag skips such cities. notes/diag-asia-bubbles-2026-12-30.md has the cause and files.
-  - Goal: Zoomed in on a deactivated city with trip bubbles on, the player reads that it is deactivated and where to activate it
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -298,7 +292,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
+- T-8347 [P3] {L:real-networks} {after:T-8486} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
 - T-8395 [P3] {L:real-networks} Split realauto.py before its next change
@@ -348,10 +342,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
+- T-8399 [P3] {L:passing-tracks} Planning no longer moves a running train to another platform
   - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
   - Goal: Joining a cut piece again never changes a line's platform
-- T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
+- T-8406 [P3] {L:passing-tracks} A line ending at a station isn't running through it (taking, 2026-12-30, agent t8406)
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
@@ -363,16 +357,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
-- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
-  - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
-  - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
 - T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
   - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
   - Goal: In a real network each line has the mode the map data gives it, and every line still runs
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-30, agent t8473)
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
@@ -387,18 +378,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
-- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
-- T-8479 [P3] {L:track-rework} A click at the track's end joins the station there
-  - Context: Found on Anita's Mumbai save 12-30. On a quad, a click for the other two tracks near the track's end slides to the station already there and makes a second one on the same spot. A click right on it joins it (E15). stations.rs resolve_place looks for a station to join before it slides, not after.
-  - Goal: A station click that slides onto a station at the track's end adds platforms to that station
 - T-8487 [P3] {L:track-rework} {after:T-8476} Shunts pass a station on the other two tracks
   - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
   - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
 - T-8490 [P2] {L:track-rework} {after:T-8473} A track's side is read from its directions alone
   - Context: Track lead and Opus review of T-8473, 12-30: a double the player reversed still counts as running on the game's side, so a flyover off it fails; app and sim give different sides where a track has none. Text: notes/T-8473-plan-L1.md, the separate landing. Before landing 4 of T-8473 ships.
   - Goal: Flyovers and platforms follow the way a double really runs, in one-side games too, and app and sim agree
+- T-8492 [P2] {L:track-rework} {after:T-8486} A mended line takes the free platform at its ends
+  - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
+  - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -431,7 +422,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds (taking, 2026-12-30, agent t8460)
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
@@ -440,9 +431,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
-- T-8491 [P3] {L:small-fixes} Cities can be deactivated in a new New York game
-  - Context: Found 12-30 with T-8483, read in code, not run: a new game on New York's clock (New York, another UTC-5 city, or no start city) skips newGame(), so 'Deactivate cities for performance' stays gray and the reload button in Settings stays hidden until the page is reloaded. notes/T-8491-plan.md
-  - Goal: Both buttons work in every new game as soon as there is something to save
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back
