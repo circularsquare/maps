@@ -150,3 +150,6 @@ VERDICT: simplest
 
 ## Settled mid-build, 12-31 06:25 (landing 2)
 A station, the track it pushes aside and the road crossings on a piece are priced at the piece's type and paid once, when the piece itself turns; only the tracks are priced one by one. So step 5's change to `spread.rs` falls away. Two then two tracks of a quad cost the same as four at once.
+
+## For landing 3 (seen on 8800, 12-31 06:35)
+With two tracks of one piece picked by Shift+click, the edit bar still says "1 selected" (it counts pieces). Decide what it counts once tracks of one piece can be rebuilt apart.
