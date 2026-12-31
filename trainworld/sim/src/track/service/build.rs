@@ -189,8 +189,8 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         run.seg_off.push(s);
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
         // and a ramp's; T-4940: and its track's S at a station that spreads it
-        let cap = net.v_cap(e).min(train_top);
-        let mut lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
+        let key = net.track(net.d_track(p.edge())).key;
+        let mut lims = net.track_limits(e, key, net.track_cap(e, key).min(train_top));
         // (shunts turn within 440 m and stay at full speed, though they share the first pieces of a long stub turn)
         let in_shunt = shunt_spans.iter().any(|&(k, m, _)| i >= k - m && i < k + m);
         if !in_shunt {

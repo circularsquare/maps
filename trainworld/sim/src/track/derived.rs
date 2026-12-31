@@ -17,7 +17,8 @@
 //! derived entry (`d_entry`, `d_path_entry` back) and every station a path passes, an anchor too, is a node of it.
 
 use super::compile::{MoveEnds, TrackId, WAY_AB, WAY_BA};
-use super::net::{entry_part, part_field, path_dir, path_edge, path_part, path_span, with_field, with_span, Network, PathEntry};
+use super::net::{entry_part, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_span, Network, PathEntry};
+use super::params::TrackKind;
 use super::service::Run;
 
 /// One blueprint-node-delimited stretch of a `PathEntry` (`Network::stretches`).
@@ -63,7 +64,7 @@ impl DEntry {
 
 /// One part of a cut track: its window of the piece's chainage, the nodes at its two ends (`u32::MAX`: the piece's
 /// own end), the part after it along the piece, its place along the piece (the part a path entry names,
-/// `net::path_part`) and its running time, s (its share of the piece's `edge_time`, `piece_time`).
+/// `net::path_part`) and its running time, s (its share of its track's over the piece, `piece_time`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Part {
     track: TrackId,
@@ -188,7 +189,8 @@ impl Network {
         self.windows_ahead(reverse).map(move |q| with_field(p, part_field(q)))
     }
 
-    fn window_parts(&self, e: u32) -> Vec<Part> {
+    /// The windows between blueprint nodes on a track of `kind` of piece `e`.
+    fn window_parts(&self, e: u32, kind: TrackKind) -> Vec<Part> {
         let mut out = vec![];
         let nodes = self.edge_recs[e as usize].blueprint_nodes();
         let cuts = self.cuts_of(e);
@@ -198,7 +200,7 @@ impl Network {
             let p = entry_part(e, 0, k as u32, 0);
             let mut add = |span, (s0, a), (s1, z)| {
                 out.push(Part { track: TrackId(0), piece: e, s0, s1, a, b: z, next: u32::MAX,
-                    index: part_field(with_span(p, span)), time: self.piece_time(e, s0, s1) });
+                    index: part_field(with_span(p, span)), time: self.piece_time(e, kind, s0, s1) });
             };
             let ix = i as u32 + 1;
             let left = if k == 0 { (0.0, u32::MAX) } else { (cuts[k - 1].1, cuts[k - 1].2) };
@@ -223,8 +225,8 @@ impl Network {
                 assert!(hosts.insert(b.node, e).is_none());
                 assert_eq!(self.node_compiled(b.node), &self.build_node_tracks(b.node));
             }
-            for part in self.window_parts(e) {
-                for track in self.piece_tracks(e) {
+            for track in self.piece_tracks(e) {
+                for part in self.window_parts(e, self.track_kind(e, self.track(track).key)) {
                     let d = self.d_of(track, part.index).unwrap();
                     assert_eq!(self.part(d), Some(&Part { track, ..part }));
                     count += 1;
@@ -265,13 +267,22 @@ impl Network {
             }
         }
         let cuts: Vec<(f64, u32)> = self.cuts_of(e).iter().map(|c| (c.1, c.2)).collect();
-        let windows = self.window_parts(e);
-        let tracks: Vec<(TrackId, u8)> = if (cuts.is_empty() && windows.is_empty()) || !self.edge_ok(e) { vec![] } else { self.piece_tracks(e).map(|t| (t, self.track(t).key)).collect() };
-        // every track of the piece is cut alike, so each part's time is the same on each
+        // every track of the piece is cut alike, so each part's time is the same on each track of one kind
         let len = self.edge_len[e as usize];
-        let times: Vec<f64> = (0..=cuts.len()).map(|k| self.piece_time(e, if k == 0 { 0.0 } else { cuts[k - 1].0 }, cuts.get(k).map_or(len, |c| c.0))).collect();
+        let parts = |kind| {
+            let time = |k: usize| self.piece_time(e, kind, if k == 0 { 0.0 } else { cuts[k - 1].0 }, cuts.get(k).map_or(len, |c| c.0));
+            (self.window_parts(e, kind), (0..=cuts.len()).map(time).collect::<Vec<f64>>())
+        };
+        let own = parts(self.edge_kind[e as usize]);
+        let ordinary = self.edge_recs[e as usize].any_ordinary().then(|| parts(TrackKind::Regular));
+        let tracks: Vec<(TrackId, u8, bool)> = if (cuts.is_empty() && own.0.is_empty()) || !self.edge_ok(e) {
+            vec![]
+        } else {
+            self.piece_tracks(e).map(|t| (t, self.track(t).key, self.track_kind(e, self.track(t).key) != self.edge_kind[e as usize])).collect()
+        };
         let dd = &mut self.dedges;
-        for &(t, key) in &tracks {
+        for &(t, key, marked) in &tracks {
+            let (windows, times) = ordinary.as_ref().filter(|_| marked).unwrap_or(&own);
             if !cuts.is_empty() && dd.first.len() <= t.0 as usize {
                 dd.first.resize(t.0 as usize + 1, None);
                 dd.chains.resize(t.0 as usize + 1, vec![]);
@@ -289,7 +300,7 @@ impl Network {
                 let id = EXTRA_BASE + dd.extra.len() as u32 - 1;
                 dd.owned[o].2.push(id);
             }
-            for (&id, w) in dd.owned[o].2[cuts.len()..].iter().zip(&windows) {
+            for (&id, w) in dd.owned[o].2[cuts.len()..].iter().zip(windows) {
                 dd.extra[(id - EXTRA_BASE) as usize] = Part { track: t, ..*w };
                 dd.windows.insert((t.0, w.index), id);
             }
@@ -523,7 +534,15 @@ impl Network {
                 0.0
             }
             Some(p) => p.time,
-            None => self.edge_time.get(self.d_piece(d) as usize).copied().unwrap_or_else(|| { super::invariants::note_dead(d); 0.0 }),
+            None => {
+                let t = self.track(self.d_track(d));
+                if (t.piece as usize) < self.edge_time.len() {
+                    self.track_time(t.piece, t.key)
+                } else {
+                    super::invariants::note_dead(d);
+                    0.0
+                }
+            }
         }
     }
 
@@ -532,18 +551,18 @@ impl Network {
     pub(super) fn entry_d_time(&self, p: PathEntry, d: u32) -> f64 {
         match self.part(d) {
             Some(x) => x.time,
-            None => self.edge_time[path_edge(p) as usize],
+            None => self.track_time(path_edge(p), path_key(p)),
         }
     }
 
     /// Path entry `p`'s running time, s: its part's share of its piece's.
     pub fn entry_time(&self, p: PathEntry) -> f64 {
         if self.dedges.none() {
-            return self.edge_time[path_edge(p) as usize];
+            return self.track_time(path_edge(p), path_key(p));
         }
         match self.entry_d(p) {
             Some(d) => self.d_time(d),
-            None => self.edge_time[path_edge(p) as usize],
+            None => self.track_time(path_edge(p), path_key(p)),
         }
     }
 

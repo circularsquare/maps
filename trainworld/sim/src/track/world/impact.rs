@@ -7,7 +7,7 @@ use crate::track::net::conns::NodeEnd;
 use crate::track::net::detour::{detour_limit, join_box, HOP_EXTRA_M};
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_key, with_part, CycleInput, CycleRuns, RouteCost, RunStop, View};
-use crate::track::tracks::{Join, Tracks};
+use crate::track::tracks::{Join, TrackRec, Tracks};
 use crate::track::complexes::ComplexesOnce;
 use crate::track::runs::{autofill_in, exact_closed, resplit, resplit_routed, seed_empty_lap1, stops_moved, PathHint, Runs};
 
@@ -165,7 +165,8 @@ fn opens(net: &Network, from: u32, d: &EdgeData) -> [bool; 2] {
     let (was, now) = (ways(old, net.edge_built[i]), ways(&d.tracks, d.built));
     let gone = was.iter().filter(|o| !now.iter().any(|n| n.0 == o.0)).fold(0, |g, o| g | o.1);
     let kmh = |limit: u16| if limit == 0 { u16::MAX } else { limit };
-    let faster = d.kind != net.edge_kind[i] || kmh(d.limit) > kmh(net.edge_limit[i]);
+    let retyped = |r: &TrackRec| old.slot_of(r.key).is_some() && d.tracks.kind_of(r.key, d.kind) != net.track_kind(from, r.key);
+    let faster = d.kind != net.edge_kind[i] || d.tracks.recs().iter().any(retyped) || kmh(d.limit) > kmh(net.edge_limit[i]);
     let gained = now.iter().fold(0, |g, n| g | n.1 & !was.iter().find(|o| o.0 == n.0).map_or(gone, |o| o.1 | gone));
     let mut open = [faster || gained & 3 != 0, faster && d.built || gained >> 2 != 0];
     for (o, n) in old.recs().iter().flat_map(|o| d.tracks.recs().iter().filter(|n| n.key == o.key).map(move |n| (o, n))) {

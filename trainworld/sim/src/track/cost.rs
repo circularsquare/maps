@@ -681,6 +681,11 @@ pub fn track_cost_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[
     c
 }
 
+/// `track_cost_s` of tracks of several kinds, each kind's `share` at its own rate (`Network::track_shares`).
+pub fn track_cost_kinds(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], shares: [(TrackKind, f64); 2]) -> f64 {
+    shares.into_iter().filter(|s| s.1 != 0.0).fold(0.0, |c, (kind, share)| c + track_cost_s(len, vert, water, terrain, share, kind))
+}
+
 /// `track_cost_s` over the sub-span `[a, b]` of a piece of length `len`, US$M.
 pub fn track_cost_span(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], a: f64, b: f64, share: f64, kind: TrackKind) -> f64 {
     let mut c = 0.0;

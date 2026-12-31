@@ -11,6 +11,7 @@
 //! and a node holds its connections as pairs of those ids (`conns.rs`), so a junction says which track meets which.
 
 use super::compile::{default_way, WAY_AB, WAY_BA};
+use super::params::TrackKind;
 use super::net::Offsets;
 
 /// The most tracks a piece holds: a line path entry names its track by a key of 4 bits (`net::entry`). The game sets
@@ -97,6 +98,9 @@ pub struct TrackRec {
     /// Unset 2+ tracks run their way as laid (copied from what they continue at laying,
     /// else the running side's default). A single holds none; its mark is `way != 0`.
     pub set: bool,
+    /// Ordinary track on a high-speed piece (`Network::track_kind`). A piece is high speed if any of its tracks is, and
+    /// none is marked on a piece whose tracks are all one kind (`Tracks::settle_kind`).
+    pub ordinary: bool,
     /// T-4727, T-4865 (01-model "offset"): its base offset, whole cm left of the piece's centre line looking a to b,
     /// where it is not its slot's default (`compile::layout`): a stroke's start offset (blended to its end by a
     /// whole-stroke `Shape::Smooth` `TrackEase`), or a piece drawn with custom track spacing (`TrackApi::set_track_spacing`).
@@ -145,6 +149,20 @@ impl BlueprintNode {
     }
 }
 
+/// Whether tracks of `kind` can share a piece with the other such kind: ordinary and high-speed track.
+pub(super) fn per_track(kind: TrackKind) -> bool {
+    matches!(kind, TrackKind::Regular | TrackKind::HighSpeed)
+}
+
+/// Which of a piece's tracks a price is for: every one, the constructed ones (every one where none is planned), or those
+/// planned beside constructed ones.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Priced {
+    All,
+    Built,
+    Planned,
+}
+
 /// A piece's tracks in slot order, plus their stored lateral records (`TrackEase`, T-5401, T-5418b: several per track),
 /// crossover flag (single track), blueprint junctions, and per-end branch marks (single track, T-7128).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,7 +189,7 @@ impl Tracks {
     #[deny(unused_variables)]
     pub(super) fn shift_ids(&mut self, by: &Offsets) {
         let Tracks(recs, _, _, blueprint, _) = self;
-        for TrackRec { key: _, way: _, partner: _, join: _, end, planned: _, held: _, set: _, off: _ } in recs {
+        for TrackRec { key: _, way: _, partner: _, join: _, end, planned: _, held: _, set: _, ordinary: _, off: _ } in recs {
             end.iter_mut().for_each(|e| by.end(e));
         }
         for BlueprintNode { s: _, node, ends } in blueprint {
@@ -192,7 +210,7 @@ impl Tracks {
     /// derived from `default_way` through `Tracks::pairs`.
     pub fn new(n: u8) -> Tracks {
         let mut t = Tracks(
-            (0..n).map(|k| TrackRec { key: k, way: 0, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None }).collect(),
+            (0..n).map(|k| TrackRec { key: k, way: 0, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, ordinary: false, off: None }).collect(),
             vec![],
             false,
             vec![],
@@ -401,7 +419,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, off: None }], vec![], false, vec![], [false; 2])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, ordinary: false, off: None }], vec![], false, vec![], [false; 2])
     }
 
     /// A crossover stays single even when its host narrows and the two look alike.
@@ -420,6 +438,55 @@ impl Tracks {
 
     pub(crate) fn mark_branch(&mut self, end: usize, on: bool) {
         self.4[end] = on;
+    }
+
+    pub fn any_ordinary(&self) -> bool {
+        self.0.iter().any(|t| t.ordinary)
+    }
+
+    /// The kind of a piece of `kind` with these tracks, and their marks (`TrackRec::ordinary`), in the one form a network
+    /// holds: with every track ordinary the piece is, and marks stay only beside a high-speed track.
+    pub(super) fn settle_kind(&mut self, kind: TrackKind) -> TrackKind {
+        let kind = if kind.is_hsr() && self.0.iter().all(|t| t.ordinary) { TrackKind::Regular } else { kind };
+        if !kind.is_hsr() {
+            self.0.iter_mut().for_each(|t| t.ordinary = false);
+        }
+        kind
+    }
+
+    /// The kind of track `key` on a piece of `kind`.
+    pub fn kind_of(&self, key: u8, kind: TrackKind) -> TrackKind {
+        // (the route search asks: only a high-speed piece has marks)
+        if kind.is_hsr() && self.0.iter().any(|t| t.key == key && t.ordinary) { TrackKind::Regular } else { kind }
+    }
+
+    /// The tracks in `slots` (a bit each, None all) of a piece of `kind` made `to`: the piece's kind then. A track planned
+    /// beside built ones keeps its kind until Construct where the two can share a piece (`per_track`).
+    pub(super) fn retype(&mut self, kind: TrackKind, to: TrackKind, slots: Option<u32>) -> TrackKind {
+        if !per_track(kind) || !per_track(to) {
+            self.0.iter_mut().for_each(|t| t.ordinary = false);
+            return to;
+        }
+        let slots = slots.unwrap_or(u32::MAX);
+        for (s, t) in self.0.iter_mut().enumerate() {
+            let own = if t.ordinary { TrackKind::Regular } else { kind };
+            t.ordinary = !(if slots >> s & 1 != 0 && !t.planned { to } else { own }).is_hsr();
+        }
+        self.settle_kind(TrackKind::HighSpeed)
+    }
+
+    /// The ordinary tracks of a high-speed piece, a bit per slot.
+    pub fn ordinary_slots(&self) -> u32 {
+        self.0.iter().enumerate().fold(0, |m, (s, t)| m | (t.ordinary as u32) << s)
+    }
+
+    /// What the tracks `on` picks cost against double track (`cost::tracks_share`) on a piece of `kind`, by kind: an equal
+    /// part for each track.
+    pub(super) fn shares(&self, kind: TrackKind, on: impl Fn(&TrackRec) -> bool) -> [(TrackKind, f64); 2] {
+        let (n, marked) = self.0.iter().filter(|t| on(t)).fold((0u8, 0u8), |(n, m), t| (n + 1, m + t.ordinary as u8));
+        let all = super::cost::tracks_share(n);
+        let ordinary = if marked == 0 { 0.0 } else { all * marked as f64 / n as f64 };
+        [(kind, all - ordinary), (TrackKind::Regular, ordinary)]
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -577,7 +644,7 @@ impl Tracks {
         let right_hand = net.right_hand;
         let (n, m) = (self.0.len(), self.0.len() + left + right);
         let mut keys = (0..MAX_TRACKS as u8).filter(|&k| self.slot_of(k).is_none());
-        let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None };
+        let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, ordinary: false, off: None };
         let mut recs: Vec<TrackRec> = (0..left).map(&mut fresh).collect();
         recs.extend(self.widening_recs(net, e));
         recs.extend((left + n..m).map(&mut fresh));

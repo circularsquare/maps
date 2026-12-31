@@ -1125,7 +1125,7 @@ fn t6752_passing_tracks_run_the_whole_platform_across_a_kind_change() {
                               (super::stations::TEMPLATE_SIDE, 1600.5)] {
         let mut a = passing_line(false, &[joint]);
         let east = edge_at(&a, 1700.0);
-        assert_eq!(a.set_edges_kind(&[east], 2), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_kind(&[east], 2, &[]), 0, "{}", a.issues());
         let st = passing_station(&mut a, 200, template);
         lay_passing(&mut a, st);
         assert_passing_spacing(&a, 200, template);
@@ -1158,9 +1158,9 @@ fn passing_count_joint(one_way: bool) -> (TrackApi, u32) {
     let west = edge_at(&a, 1450.0);
     let east = edge_at(&a, 1550.0);
     // Limit the third track to the east piece, on the left of the through tracks.
-    assert_eq!(a.set_edges_kind(&[east], 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&[east], 2, &[]), 0, "{}", a.issues());
     assert_eq!(a.add_track(&[east], 1), 0, "{}", a.issues());
-    assert_eq!(a.set_edges_kind(&[east], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&[east], 1, &[]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_tracks[east as usize], 3);
     assert!(a.w.net.tracks_into(east, 0, 0).is_empty());
     if one_way {

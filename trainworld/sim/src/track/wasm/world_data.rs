@@ -162,8 +162,8 @@ impl TrackApi {
         self.build_ground(self.move_group_ops(root).0, vec![], vec![])
     }
 
-    pub fn rebuild_ground(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32) -> Vec<f64> {
-        let (plan, mut changed, charged) = self.rebuild_plan(edges, stations, level, kind);
+    pub fn rebuild_ground(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: &[u32]) -> Vec<f64> {
+        let (plan, mut changed, charged) = self.rebuild_plan(edges, stations, level, kind, tracks);
         changed.extend(plan.beyond.iter().map(|x| x.0));
         self.build_ground(plan.take, changed, charged)
     }

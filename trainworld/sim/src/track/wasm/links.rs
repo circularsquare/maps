@@ -560,17 +560,17 @@ impl TrackApi {
         self.run(Op::Batch(ops))
     }
 
-    /// Make blueprint edges track type `kind` (TrackKind + 1), shape
+    /// Make blueprint edges (`tracks` as for `rebuild_quote`) track type `kind` (TrackKind + 1), shape
     /// and level unchanged, by the rules of rebuilding built track (`rebuild_pieces`): a change of
     /// family fits stations and lines. One
     /// undoable edit, free. Only refused blueprint pieces count in `last_skipped`. Returns 1 when
     /// nothing changed.
-    pub fn set_edges_kind(&mut self, ids: &[u32], kind: i32) -> u32 {
+    pub fn set_edges_kind(&mut self, ids: &[u32], kind: i32, tracks: &[u32]) -> u32 {
         let Some(kind) = super::rebuild::rebuild_kind(kind) else {
             self.issues = vec![];
             return 1;
         };
-        self.change_blueprint(ids, None, Some(kind))
+        self.change_blueprint(ids, None, Some(kind), tracks)
     }
 
     /// Put several blueprint edges on one level (T-815), one undoable edit. Each piece's corners go
@@ -585,20 +585,21 @@ impl TrackApi {
     /// tried last one by one with their ends kept. Pieces already on the level are not counted. 1 when
     /// nothing changed.
     pub fn set_edges_level(&mut self, ids: &[u32], level: f64) -> u32 {
-        self.change_blueprint(ids, Some(Lv::of_levels(level)), None)
+        self.change_blueprint(ids, Some(Lv::of_levels(level)), None, &[])
     }
 
-    fn change_blueprint(&mut self, ids: &[u32], level: Option<Lv>, kind: Option<TrackKind>) -> u32 {
+    fn change_blueprint(&mut self, ids: &[u32], level: Option<Lv>, kind: Option<TrackKind>, tracks: &[u32]) -> u32 {
         let net = &self.w.net;
+        let tracks = super::rebuild::TrackPicks::of(net, ids, tracks);
         let edges: Vec<_> = ids.iter().copied().filter(|&e| super::rebuild::selectable(net, e, false)).collect();
         if net.move_plan.is_empty() {
-            let plan = self.plan_edges(&edges, level, kind, false, &[]);
+            let plan = self.plan_edges(&edges, level, kind, &tracks, false, &[]);
             return self.run_plan(plan);
         }
         let planned = self.try_with_planned_view(false, |a| {
             // With the plan in place the checks let blueprint track off what is wrong where it lies (`only_moving_blueprint`).
             let moves = std::mem::take(&mut a.w.net.move_plan);
-            let plan = a.plan_edges(&edges, level, kind, false, &[]);
+            let plan = a.plan_edges(&edges, level, kind, &tracks, false, &[]);
             let op = Op::Batch(plan.take.clone());
             let drawn = Drawing::new(&a.w.net, &op);
             let read = if plan.take.is_empty() { Ok(None) } else { a.w.trial_check(op, |w| Some(drawn.read(&w.net))) };

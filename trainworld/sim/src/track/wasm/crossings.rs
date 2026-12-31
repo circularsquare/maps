@@ -528,10 +528,18 @@ impl TrackApi {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// Edges of high-speed track (T-817).
+    /// Edges with high-speed track (T-817): any of their tracks (`ordinary_tracks`).
     pub fn hsr_edges(&self) -> Vec<u32> {
         let net = &self.w.net;
         (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_hsr(e)).collect()
+    }
+
+    /// The high-speed edges that have ordinary tracks too, as pairs: edge, those tracks (a bit per slot, from the left
+    /// looking a to b).
+    pub fn ordinary_tracks(&self) -> Vec<u32> {
+        let net = &self.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].any_ordinary())
+            .flat_map(|e| [e, net.edge_recs[e as usize].ordinary_slots()]).collect()
     }
 }
 

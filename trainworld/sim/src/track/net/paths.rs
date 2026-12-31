@@ -618,21 +618,38 @@ impl Network {
         self.line_runs(l).iter().flatten().any(|s| s.serves != s.node) || self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))
     }
 
-    /// T-4036: the running time over chainage `s0..s1` of piece `e`, s: its share of `edge_time` by the speed limits
-    /// there.
-    pub fn piece_time(&self, e: u32, s0: f64, s1: f64) -> f64 {
+    /// The running time of track `key` over the whole of piece `e`, s.
+    #[inline]
+    pub(crate) fn track_time(&self, e: u32, key: u8) -> f64 {
+        // (the route search asks at every step, so the common piece is let go before its records are read)
+        if self.ordinary_time.is_empty() || !self.edge_hsr(e) {
+            return self.edge_time[e as usize];
+        }
+        self.kind_time(e, self.track_kind(e, key))
+    }
+
+    fn kind_time(&self, e: u32, kind: TrackKind) -> f64 {
+        // (a piece marked since the last derive has only its old time, as any edited piece does)
+        let ordinary = self.ordinary_time.get(&e).filter(|_| kind != self.edge_kind[e as usize]);
+        ordinary.copied().unwrap_or(self.edge_time[e as usize])
+    }
+
+    /// T-4036: the running time of a track of `kind` over chainage `s0..s1` of piece `e`, s: its share of the whole
+    /// piece's by the speed limits there.
+    pub(crate) fn piece_time(&self, e: u32, kind: TrackKind, s0: f64, s1: f64) -> f64 {
         let i = e as usize;
         let len = self.edge_len[i];
+        let time = self.kind_time(e, kind);
         if s0 <= 0.0 && s1 >= len {
-            return self.edge_time[i];
+            return time;
         }
-        let lims = self.edge_limits(e, self.v_cap(e));
+        let lims = self.edge_limits(e, self.v_cap_on(e, kind, self.edge_vert(e)));
         let over = |a: f64, b: f64| lims.iter().map(|l| (l.s1.min(b) - l.s0.max(a)).max(0.0) / l.v.max(1e-6)).sum::<f64>();
         let all = over(0.0, len);
         if all <= 0.0 {
-            return self.edge_time[i] * (s1 - s0).max(0.0) / len.max(1e-9);
+            return time * (s1 - s0).max(0.0) / len.max(1e-9);
         }
-        self.edge_time[i] * over(s0, s1) / all
+        time * over(s0, s1) / all
     }
 
     /// Where a run leaving on `path` stands at its first stop, as every stop's `(side, place)` reads: the side it

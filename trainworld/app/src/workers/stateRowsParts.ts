@@ -377,7 +377,9 @@ export function edgeSets(a: TrackApi) {
   for (let k = 0; k + 1 < lm.length; k += 2) limits.set(lm[k], lm[k + 1]);
   const rp = a.edge_ramps(), ramps = new Map<number, number>();
   for (let k = 0; k + 1 < rp.length; k += 2) ramps.set(rp[k], rp[k + 1]);
-  return { offEdges, hsrEdges, oneWays, joins, limits, ramps };
+  const om = a.ordinary_tracks(), ordinary = new Map<number, number>();
+  for (let k = 0; k + 1 < om.length; k += 2) ordinary.set(om[k], om[k + 1]);
+  return { offEdges, hsrEdges, oneWays, joins, limits, ramps, ordinary };
 }
 
 export function plannedTracks(a: TrackApi, ids?: Uint32Array) {
@@ -564,7 +566,7 @@ type EdgeOwn = Pick<ClockEdge, "kind" | "setWay" | "autoWay" | "crossover">;
 export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, own: EdgeOwn): ClockEdge {
   const { kind, setWay, autoWay, crossover } = own;
   const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id), joints = tk.plannedJoints.get(id);
-  return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay, ...(crossover ? { crossover } : {}),
+  return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay, ...(crossover ? { crossover } : {}), ...(s.ordinary.has(id) ? { ordinary: s.ordinary.get(id) } : {}),
     lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], slowRamp: ei[i + EDGE_COL.slowRamp] === 1, limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
     bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(tk.side.has(id) ? { side: tk.side.get(id) } : {}), ...(pn ? { platNext: pn } : {}), ...(joints ? { plannedJoints: joints } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
 }
@@ -581,7 +583,7 @@ export function edgeOwn(a: TrackApi, id: number, tracks: number): EdgeOwn {
 export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, own: EdgeOwn): boolean {
   const { kind, setWay, autoWay, crossover } = own;
   const id = ei[i], bs = tk.bundles.get(id), pt = tk.planned.get(id);
-  return r.a === ei[i + EDGE_COL.a] && r.b === ei[i + EDGE_COL.b] && r.tracks === ei[i + EDGE_COL.tracks] && r.built === (ei[i + EDGE_COL.built] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
+  return r.a === ei[i + EDGE_COL.a] && r.b === ei[i + EDGE_COL.b] && r.tracks === ei[i + EDGE_COL.tracks] && r.built === (ei[i + EDGE_COL.built] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.ordinary === s.ordinary.get(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
     && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay && Boolean(r.crossover) === Boolean(crossover)
     && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
@@ -662,11 +664,11 @@ export function setsMoved(was: Map<number, unknown> | Set<number> | undefined, n
   for (const k of was.keys()) if (!now.has(k)) into.add(k);
 }
 
-/** T-4299: `edge_flags_of`'s rows (id, off, high speed, way, joins, limit, ramp) into the sets, for
+/** T-4299: `edge_flags_of`'s rows (id, off, high speed, way, joins, limit, ramp, ordinary tracks) into the sets, for
  * `ids` (a gone edge has no row) */
 export function patchEdgeSets(s: EdgeSets, f: ArrayLike<number>, ids: readonly number[]) {
-  for (const id of ids) { s.offEdges.delete(id); s.hsrEdges.delete(id); s.oneWays.delete(id); s.joins.delete(id); s.limits.delete(id); s.ramps.delete(id); }
-  for (let k = 0; k + 6 < f.length; k += 7) {
+  for (const id of ids) { s.offEdges.delete(id); s.hsrEdges.delete(id); s.oneWays.delete(id); s.joins.delete(id); s.limits.delete(id); s.ramps.delete(id); s.ordinary.delete(id); }
+  for (let k = 0; k + 7 < f.length; k += 8) {
     const id = f[k];
     if (f[k + 1]) s.offEdges.add(id);
     if (f[k + 2]) s.hsrEdges.add(id);
@@ -674,12 +676,13 @@ export function patchEdgeSets(s: EdgeSets, f: ArrayLike<number>, ids: readonly n
     if (f[k + 4]) s.joins.set(id, f[k + 4]);
     if (f[k + 5]) s.limits.set(id, f[k + 5]);
     if (f[k + 6]) s.ramps.set(id, f[k + 6]);
+    if (f[k + 7]) s.ordinary.set(id, f[k + 7]);
   }
 }
 
 /** Edge flag sets for `ids` alone via `edge_flags_of`, matching `edgeSets` on those ids without scanning the map. */
 export function edgeSetsOf(a: TrackApi, ids: Uint32Array): EdgeSets {
-  const s: EdgeSets = { offEdges: new Set(), hsrEdges: new Set(), oneWays: new Map(), joins: new Map(), limits: new Map(), ramps: new Map() };
+  const s: EdgeSets = { offEdges: new Set(), hsrEdges: new Set(), oneWays: new Map(), joins: new Map(), limits: new Map(), ramps: new Map(), ordinary: new Map() };
   patchEdgeSets(s, a.edge_flags_of(ids), []);
   return s;
 }

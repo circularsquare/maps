@@ -19,8 +19,8 @@
 use super::drawn::Rail;
 use super::lateral::LineOff;
 use super::net::conns::EndAt;
-use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Join, Network, PathEntry, Ports};
-use super::params::{END_GAP_M, SHARED_NODE_CLEAR, TRACK_PITCH_M};
+use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, path_span, with_field, with_part, with_span, Join, Network, PathEntry, Ports, Priced};
+use super::params::{TrackKind, END_GAP_M, SHARED_NODE_CLEAR, TRACK_PITCH_M};
 use super::{frame, geom};
 
 /// T-3972: how many nodes `Network::passes_beside` carries two tracks through plain joints each way looking for where they
@@ -493,10 +493,16 @@ impl Network {
         self.edge_recs[e as usize].shares_a_way(self.right_hand)
     }
 
-    /// T-4024: what piece `e`'s tracks cost against double track (`cost::tracks_share`), from its records alone, so
-    /// a price never waits on the compile.
-    pub fn edge_share(&self, e: u32) -> f64 {
-        super::cost::tracks_share(self.edge_recs[e as usize].n())
+    /// T-4024: what the tracks `of` piece `e` cost against double track, by kind (`Tracks::shares`), from its records
+    /// alone, so a price never waits on the compile.
+    pub fn track_shares(&self, e: u32, of: Priced) -> [(TrackKind, f64); 2] {
+        let (tracks, kind) = (&self.edge_recs[e as usize], self.edge_kind[e as usize]);
+        let all = tracks.shares(kind, |_| true);
+        if of == Priced::All {
+            return all;
+        }
+        let built = if self.edge_planned(e) { tracks.shares(kind, |t| !t.planned) } else { all };
+        if of == Priced::Built { built } else { [0, 1].map(|k| (all[k].0, all[k].1 - built[k].1)) }
     }
 
     // ---- T-4085: tracks still in the blueprint on a constructed piece (`TrackRec::planned`)
@@ -565,22 +571,14 @@ impl Network {
         slots.into_iter().take(count)
     }
 
-    /// `edge_share` of piece `e`'s constructed tracks alone (all of them where none is planned).
-    pub fn built_share(&self, e: u32) -> f64 {
-        if !self.edge_planned(e) {
-            return self.edge_share(e);
-        }
-        super::cost::tracks_share(self.built_tracks(e))
-    }
-
-    /// What piece `e`'s planned tracks add to its price, US$M: their share of its track (`edge_share` less
-    /// `built_share`), the road crossings being the piece's and paid with it.
+    /// What piece `e`'s planned tracks add to its price, US$M: their share of its track, the road crossings being the
+    /// piece's and paid with it.
     pub fn planned_cost(&self, e: u32) -> f64 {
         if !self.edge_planned(e) {
             return 0.0;
         }
         let i = e as usize;
-        super::cost::track_cost_s(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), self.edge_share(e) - self.built_share(e), self.edge_kind[i])
+        super::cost::track_cost_kinds(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), self.track_shares(e, Priced::Planned))
     }
 
     /// A constructed piece keeps its road crossings when more tracks are planned beside it.
@@ -1351,13 +1349,25 @@ impl Network {
     /// Slots of host `h` that a crossover beside it lands on, `c` the crossover's end nearest `h`'s `a`: there, then at
     /// its other end.
     pub(crate) fn crossed_slots(&self, c: u32, h: u32) -> Option<[usize; 2]> {
-        let at = |w: u32| {
-            let n = self.end_node(c >> 1, (c & 1) ^ w);
-            self.linked_ends(c ^ w, 0).into_iter()
-                .flat_map(|(ce, oslot)| self.linked_ends_at(n, ce, oslot))
-                .find_map(|(o, slot)| (o == h << 1 | w).then_some(slot))
+        Some([self.crossed_slot(c, h << 1)?, self.crossed_slot(c ^ 1, h << 1 | 1)?])
+    }
+
+    /// The slot of host end `host` that crossover end `c` at the same node lands on.
+    fn crossed_slot(&self, c: u32, host: u32) -> Option<usize> {
+        let n = self.end_node(c >> 1, c & 1);
+        self.linked_ends(c, 0).into_iter()
+            .flat_map(|(ce, oslot)| self.linked_ends_at(n, ce, oslot))
+            .find_map(|(o, slot)| (o == host).then_some(slot))
+    }
+
+    /// The slower of the two tracks crossover `e` joins, each on the piece beside its end, which `kind` gives by piece and
+    /// slot; None where a track is unknown.
+    pub(crate) fn crossed_kind(&self, e: u32, run: &HostRun, kind: impl Fn(u32, usize) -> TrackKind) -> Option<TrackKind> {
+        let at = |w: u32, step: &HostStep| {
+            let slot = self.crossed_slot(e << 1 | w, step.piece << 1 | if step.same_dir { w } else { 1 - w })?;
+            Some(kind(step.piece, slot))
         };
-        Some([at(0)?, at(1)?])
+        Some(at(0, run.chain.first()?)?.slower(at(1, run.chain.last()?)?))
     }
 
     /// `linked_target` for a crossover's or tail-merge's end only: a parted double's single or linked branch keeps its

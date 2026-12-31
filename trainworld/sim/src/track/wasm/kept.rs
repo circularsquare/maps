@@ -181,7 +181,7 @@ pub(super) struct Kept {
     meta_from: Option<usize>,
     /// the list flags the clock worker's rows read, per edge and node (`edge_flags`, `node_flags`), and the records whose
     /// flags or upgrade upkeep moved since `take_flags` (`flags_all`: every one)
-    ef: Vec<[u32; 6]>,
+    ef: Vec<EdgeFlags>,
     nf: Vec<NodeFlags>,
     flag_edges: Vec<u32>,
     flag_nodes: Vec<u32>,
@@ -344,14 +344,17 @@ fn line_plat_spans(w: &TrackWorld, l: usize) -> [Vec<(f64, f64)>; 2] {
 }
 
 /// T-4299: an edge's list flags as the clock worker's rows read them (`off_edges`, `hsr_edges`, `oneway_edges`,
-/// `join_edges`, `edge_limits`, `edge_ramps`): off, high speed, way, joins, limit, ramp; a gone edge's all none
-pub(super) fn edge_flags(n: &Network, e: u32) -> [u32; 6] {
+/// `join_edges`, `edge_limits`, `edge_ramps`, `ordinary_tracks`): off, high speed, way, joins, limit, ramp, ordinary tracks;
+/// a gone edge's all none
+pub(super) fn edge_flags(n: &Network, e: u32) -> EdgeFlags {
     if !n.edge_ok(e) {
-        return [0; 6];
+        return EdgeFlags::default();
     }
     let i = e as usize;
-    [n.edge_off[i] as u32, n.edge_hsr(e) as u32, n.edge_way(e) as u32, n.edge_join_code(e), n.edge_limit[i] as u32, n.edge_ramp[i] as u32]
+    [n.edge_off[i] as u32, n.edge_hsr(e) as u32, n.edge_way(e) as u32, n.edge_join_code(e), n.edge_limit[i] as u32, n.edge_ramp[i] as u32, n.edge_recs[i].ordinary_slots()]
 }
+
+pub(super) type EdgeFlags = [u32; 7];
 
 /// T-4299: a node's list flags as the rows read them (`off_stations`, `named_stations`, `unbound_stations`,
 /// `one_track_stations`, `one_platform_stations`, `station_fares`, `station_upgrades`): off, named, unbound, one track (0,
@@ -980,7 +983,7 @@ impl Kept {
     /// end, a one-platform station by its tracks); those that moved go in the flags' log.
     fn flags_named(&mut self, n: &Network, edges: &[u32], nodes: &[u32]) {
         if self.ef.len() < n.edge_alive.len() {
-            self.ef.resize(n.edge_alive.len(), [0; 6]);
+            self.ef.resize(n.edge_alive.len(), EdgeFlags::default());
         }
         if self.nf.len() < n.node_alive.len() {
             self.nf.resize(n.node_alive.len(), NO_FLAGS);
@@ -1031,7 +1034,7 @@ impl Kept {
     /// the list flags and upgrade upkeep that differ from `whole`'s (worked out from nothing): "" for none
     pub(super) fn flags_differ(&self, whole: &Kept) -> String {
         let ne = self.ef.len().max(whole.ef.len());
-        let e: Vec<usize> = (0..ne).filter(|&i| self.ef.get(i).copied().unwrap_or([0; 6]) != whole.ef.get(i).copied().unwrap_or([0; 6])).take(6).collect();
+        let e: Vec<usize> = (0..ne).filter(|&i| self.ef.get(i).copied().unwrap_or_default() != whole.ef.get(i).copied().unwrap_or_default()).take(6).collect();
         let nn = self.nf.len().max(whole.nf.len());
         let v: Vec<usize> = (0..nn).filter(|&i| self.nf.get(i).copied().unwrap_or(NO_FLAGS) != whole.nf.get(i).copied().unwrap_or(NO_FLAGS) || self.up_of(i as u32).to_bits() != whole.up_of(i as u32).to_bits()).take(6).collect();
         if e.is_empty() && v.is_empty() { String::new() } else { format!("list flags of edges {e:?} and nodes {v:?}") }

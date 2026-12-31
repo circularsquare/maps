@@ -2,6 +2,7 @@
 //! cycle can cost.
 
 use super::*;
+use crate::track::compile::TrackId;
 use crate::track::net::validate::Lends;
 
 pub(super) type StopNodes = [u32; 2];
@@ -397,11 +398,13 @@ impl Network {
         self.piece_nodes(e).chain(self.stops_cut_on(e))
     }
 
-    /// Every step off node `n` on some track, whichever way its trains run, with its time. All of a piece's tracks share
-    /// its cuts and running times. Even a wrong-way stub leg must be possible here.
+    /// Every step off node `n` on some track, whichever way its trains run, with its time on its piece's fastest track. All
+    /// of a piece's tracks share its cuts. Even a wrong-way stub leg must be possible here.
     pub(super) fn undirected_steps(&self, n: u32, mut visit: impl FnMut(PathEntry, f64)) {
+        let alike = self.ordinary_time.is_empty();
         let mut step = |e, k, dir, start| {
-            let Some(t) = self.piece_tracks(e).next() else { return };
+            let fastest = |&t: &TrackId| alike || !self.edge_hsr(e) || self.track_kind(e, self.track(t).key).is_hsr();
+            let Some(t) = self.piece_tracks(e).find(fastest) else { return };
             let mut span = [0; 2];
             span[dir as usize] = start;
             for p in self.windows_ahead(with_span(with_part(self.track_entry(t, dir), k), span)) {

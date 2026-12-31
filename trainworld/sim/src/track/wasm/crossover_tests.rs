@@ -1930,7 +1930,7 @@ pub(super) fn t8090_a_drawn_crossover_fits_the_kind_it_is_laid_as() {
         for (x, kind) in [(1000.0, west), (3000.0, east)] {
             let e = piece_on(&a, [x, 0.0]);
             if a.w.net.edge_kind[e as usize] != kind {
-                assert_eq!(a.set_edges_kind(&[e], if kind == HighSpeed { 2 } else { 1 }), 0, "{what}: {}", a.issues());
+                assert_eq!(a.set_edges_kind(&[e], if kind == HighSpeed { 2 } else { 1 }, &[]), 0, "{what}: {}", a.issues());
             }
         }
         let [(from, p), (to, q)] = [(-0.5, 0), (0.5, 1)].map(|(k, slot)| pick_at(&a, [2000.0 + k * len, 0.0], slot));
@@ -1955,13 +1955,13 @@ pub(super) fn t8090_a_drawn_crossover_fits_the_kind_it_is_laid_as() {
         }
         if laid == HighSpeed {
             let hosts: Vec<_> = net.crossover(single).unwrap().chain.iter().map(|s| s.piece).collect();
-            assert_eq!(a.set_edges_kind(&[single], 1), 0, "{}", a.issues());
+            assert_eq!(a.set_edges_kind(&[single], 1, &[]), 0, "{}", a.issues());
             assert_eq!(a.w.net.edge_kind[single as usize], Regular);
             // A forbidden target gives the omitted crossover a different reason from both hosts.
-            let plan = a.plan_edges(&hosts, None, Some(TrackKind::StreetTram), false, &[]);
+            let plan = a.plan_edges(&hosts, None, Some(TrackKind::StreetTram), &Default::default(), false, &[]);
             assert_eq!(plan.refused.len(), hosts.len());
             assert!(matches!(plan.issues[..], [Issue::KeepsKind { kind: HighSpeed, .. }]), "{:?}", plan.issues);
-            assert_eq!(a.set_edges_kind(&hosts, 2), 0, "{}", a.issues());
+            assert_eq!(a.set_edges_kind(&hosts, 2, &[]), 0, "{}", a.issues());
             assert_eq!(a.w.net.edge_kind[single as usize], HighSpeed);
         }
     }

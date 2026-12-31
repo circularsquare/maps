@@ -163,8 +163,10 @@ export interface ClockEdge {
   built: boolean;
   /** a blueprint switched off (T-333) */
   off: boolean;
-  /** high-speed track (T-817) */
+  /** high-speed track (T-817), on any of its tracks */
   hsr: boolean;
+  /** the tracks of a high-speed piece that are ordinary (`TrackApi::ordinary_tracks`), a bit per slot. Absent: none */
+  ordinary?: number;
   /** `TrackApi.edge_kind`: 0 rail, 1 high speed, 2 street tram, 3 tram (T-2926) */
   kind: number;
   /** one-way single track (T-3094): 0 both ways, 1 a to b only, 2 b to a only */

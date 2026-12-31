@@ -148,13 +148,14 @@ impl TrackApi {
         if !flags.is_empty() {
             out.push(flags);
         }
-        let list_pairs: [(&str, Vec<u32>, Vec<u32>); 13] = [
+        let list_pairs: [(&str, Vec<u32>, Vec<u32>); 14] = [
             ("off_edges", self.kept.edge_flag_list(0, false), self.off_edges()),
             ("hsr_edges", self.kept.edge_flag_list(1, false), self.hsr_edges()),
             ("oneway_edges", self.kept.edge_flag_list(2, true), self.oneway_edges()),
             ("join_edges", self.kept.edge_flag_list(3, true), self.join_edges()),
             ("edge_limits", self.kept.edge_flag_list(4, true), self.edge_limits()),
             ("edge_ramps", self.kept.edge_flag_list(5, true), self.edge_ramps()),
+            ("ordinary_tracks", self.kept.edge_flag_list(6, true), self.ordinary_tracks()),
             ("off_stations", self.kept.node_flag_list(0, false), self.off_stations()),
             ("named_stations", self.kept.node_flag_list(1, false), self.named_stations()),
             ("unbound_stations", self.kept.node_flag_list(2, false), self.unbound_stations()),
@@ -384,8 +385,9 @@ impl TrackApi {
             let segs = || (n0..n1).filter(|&i| net.d_live(run.segs[i].edge()));
             let long = segs().any(|i| net.edge_pieces(net.d_piece(run.segs[i].edge())).iter().any(|pc| pc.len >= SHORT_PIECE_M));
             for i in segs() {
-                let e = net.d_piece(run.segs[i].edge());
-                let cap = net.v_cap(e);
+                let track = net.track(net.d_track(run.segs[i].edge()));
+                let e = track.piece;
+                let (cap, kind) = (net.track_cap(e, track.key), net.track_kind(e, track.key));
                 let pcs = net.edge_pieces(e);
                 let (w0, w1, whole) = run.window(net, i);
                 for l in net.edge_limits(e, f64::INFINITY) {
@@ -400,10 +402,10 @@ impl TrackApi {
                         why = if top <= cap && top <= own {
                             0.0
                         } else if cap <= own {
-                            if cap < net.v_kind_cap(e) {
+                            if cap < net.v_kind_cap(e, kind) {
                                 4.0
                             } else {
-                                match net.edge_kind[e as usize] {
+                                match kind {
                                     TrackKind::StreetTram => 6.0,
                                     TrackKind::Tram => 7.0,
                                     _ => 1.0,
@@ -685,8 +687,12 @@ fn fleet_price(buy: [u32; FLEETS]) -> f64 {
 
 /// A constructed edge's upkeep a game day, US$M; None for blueprint and in an inactive city.
 pub(super) fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
-    (n.edge_alive[e] && n.edge_built[e] && !edge_inactive(n, e))
-        .then(|| crate::track::cost::track_upkeep(n.edge_len[e] / 1000.0, edge_upkeep_km(n, e), n.built_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
+    (n.edge_alive[e] && n.edge_built[e] && !edge_inactive(n, e)).then(|| {
+        let (km, rate) = (n.edge_len[e] / 1000.0, edge_upkeep_km(n, e));
+        let [own, ordinary] = n.track_shares(e as u32, crate::track::net::Priced::Built)
+            .map(|(kind, share)| crate::track::cost::track_upkeep(km, rate, share, kind));
+        (own + ordinary) * ECONOMY / 1e6
+    })
 }
 /// An edge's upkeep rate a route-km, real US$ (T-1931): the dearest structure between its lowest and
 /// highest level. The app reads the same two levels from `edges_info`, so its figures match

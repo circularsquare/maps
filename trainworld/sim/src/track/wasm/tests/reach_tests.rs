@@ -519,7 +519,7 @@ fn crossover_spots(a: &TrackApi, l: u32) -> Vec<[f64; 2]> {
 #[test]
 fn t6728_end_station_follows_its_tracks_across_joints() {
     let (mut a, drawn) = terminus_track(80.0);
-    assert_eq!(a.set_edges_kind(&drawn[1..], 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&drawn[1..], 2, &[]), 0, "{}", a.issues());
     assert_eq!(a.add_point(drawn[1], 130.0, 0.0), 0, "{}", a.issues());
     let pieces = live_edges(&a);
     let middle = edge_under(&a, 103.0, 0.0);
@@ -852,7 +852,7 @@ fn t6934_unrouted_new_line_no_turnback_room_refuses_no_room() {
             .filter(|&e| single(&a, e) && fast[usize::from(crate::track::wasm::test_util::mid_of(&a, e).1 < 0.0)])
             .collect();
         if !pieces.is_empty() {
-            assert_eq!(a.rebuild_pieces(&pieces, &[], 99.0, 2), 0, "{}", a.issues());
+            assert_eq!(a.rebuild_pieces(&pieces, &[], 99.0, 2, &[]), 0, "{}", a.issues());
         }
         let case = format!("platform {platform:?}, high speed {fast:?}");
         assert_eq!(propose(&a, &[w, e]).is_some(), fits, "a turn past the split is offered only where it fits: {case}");

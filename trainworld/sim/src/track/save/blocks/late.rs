@@ -556,6 +556,26 @@ pub(crate) fn read_les1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
+// --- LOT1 ---
+
+/// The ordinary tracks of high-speed pieces: a piece, a bit per slot.
+pub(crate) fn write_lot1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    w.numbers(tag, c.edges, |e| Some(c.net.edge_recs[e as usize].ordinary_slots() as u64).filter(|&m| m != 0));
+}
+
+pub(crate) fn read_lot1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
+    let bad = || "LOT1: bad piece".to_string();
+    for _ in 0..r.ux()? {
+        let (e, slots) = (r.u32()?, r.u32()?);
+        let mut data = c.net.edge_data(e).filter(|d| d.kind.is_hsr() && slots >> d.tracks.n() == 0).ok_or_else(bad)?;
+        for (s, t) in data.tracks.recs_mut().iter_mut().enumerate() {
+            t.ordinary = slots >> s & 1 != 0;
+        }
+        c.net.set_edge(e, Some(data)).map_err(|_| bad())?;
+    }
+    Ok(())
+}
+
 // --- LWT1 (read-only) ---
 
 /// Per line its index, a flag and 15 counts and headways it was to go back to (T-7739). No line does now, so they are dropped.

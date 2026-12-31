@@ -14,7 +14,7 @@ use super::frame::{Frame, FrameKind};
 use super::geom::{self, Corner, GeomIssue, Lv, Pi, Piece};
 use super::heights::{self, LaidRamp, Line};
 use super::compile::Compiled;
-pub use super::tracks::{Join, TrackRec, Tracks};
+pub use super::tracks::{Join, Priced, TrackRec, Tracks};
 use super::params::*;
 use super::roads::{self, Roads};
 use std::cmp::Ordering;
@@ -1380,8 +1380,11 @@ pub struct Network {
     /// Derived: chainages of the roads the alignment crosses, `[s, weight]` (T-1929).
     pub edge_roads: Vec<Span>,
     pub edge_cost: Vec<f64>,
-    /// Time to run the edge at its speed limits, no acceleration (for routing).
+    /// Time to run the edge at its speed limits, no acceleration (for routing). On a high-speed piece, its high-speed
+    /// tracks'.
     pub edge_time: Vec<f64>,
+    /// Derived with `edge_time`: the time on the ordinary tracks of each high-speed piece that has some.
+    ordinary_time: std::collections::HashMap<u32, f64>,
     edge_free: Vec<u32>,
     pub pis: Pool<Corner>,
     pub(crate) edge_laid_ramps: Vec<Span>,

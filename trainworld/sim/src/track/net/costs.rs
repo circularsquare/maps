@@ -62,7 +62,7 @@ impl ConstructionBill {
                 let old = self.edges.get(i).copied().unwrap_or_default();
                 if price != old {
                     let e = i as u32;
-                    rows.track(net, e, net.built_share(e), false, 1.0);
+                    rows.track(net, e, Priced::Built, 1.0);
                     if old != 0.0 { self.replaced.push(e); }
                 }
             }
@@ -110,7 +110,7 @@ impl ConstructionBill {
     pub(crate) fn finish(mut self, before: &Network, trial: &crate::track::world::EditResult) -> Vec<f64> {
         // The restored geometry lets us subtract only pieces the trial repriced.
         for e in self.replaced {
-            self.rows.track(before, e, before.built_share(e), false, -1.0);
+            self.rows.track(before, e, Priced::Built, -1.0);
         }
         self.rows.0.retain(|_, (qty, cost)| qty.abs() > QUANTITY_EPSILON || cost.abs() > crate::track::world::EditResult::CHARGE_EPSILON);
         let total = self.rows.0.values().map(|r| r.1).sum::<f64>();
@@ -148,19 +148,26 @@ impl Rows {
         self.add(kind, Lv::GROUND, 0, false, 0, qty, cost);
     }
 
-    // Extra tracks share the original road crossings.
-    fn track(&mut self, net: &Network, e: u32, share: f64, extra: bool, sign: f64) {
+    // Planned tracks share the original road crossings.
+    fn track(&mut self, net: &Network, e: u32, of: Priced, sign: f64) {
         let i = e as usize;
-        let kind = net.edge_kind[i];
-        let (double, single) = kind.spec().quote_rows;
-        let row = if net.edge_tracks[i] == 1 { single } else { double };
-        cost::track_cost_parts_s(net.edge_len[i], net.edge_vert(e), net.edge_water(e), net.edge_terrain(e), share, kind, |level, wet, _, class, m, c| {
-            let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
-            // Adding tracks buys a share along the full length of the existing piece.
-            let qty = if sign < 0.0 && net.edge_planned(e) { 0.0 } else { sign * m };
-            self.add(0, level, row, wet, class, qty, sign * c);
-        });
-        if !extra {
+        let (shares, bought) = (net.track_shares(e, of), net.track_shares(e, Priced::Planned));
+        for (k, (kind, share)) in shares.into_iter().enumerate() {
+            // Where planned tracks of the other type make this type's part smaller, that comes off the row of the tracks bought.
+            let off = if sign < 0.0 || of == Priced::Planned { sign * bought[k].1.min(0.0) } else { 0.0 };
+            for (row_of, share, own) in [(kind, share - off, true), (shares[1 - k].0, off, false)] {
+                if share == 0.0 { continue; }
+                let (double, single) = row_of.spec().quote_rows;
+                let row = if net.edge_tracks[i] == 1 { single } else { double };
+                cost::track_cost_parts_s(net.edge_len[i], net.edge_vert(e), net.edge_water(e), net.edge_terrain(e), share, kind, |level, wet, _, class, m, c| {
+                    let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
+                    // Adding tracks buys a share along the full length of the existing piece.
+                    let qty = if !own || sign < 0.0 && bought[k].1 > 0.0 { 0.0 } else { sign * m };
+                    self.add(0, level, row, wet, class, qty, sign * c);
+                });
+            }
+        }
+        if of != Priced::Planned {
             let (n, c) = roads::charge(net.edge_vert(e), net.edge_roads(e));
             if n > 0.0 { self.plain(7, sign * n, sign * c); }
         }
@@ -207,9 +214,7 @@ impl Network {
     pub fn blueprint_cost_items(&self) -> Vec<f64> {
         let mut rows = Rows::default();
         for e in self.blueprint_edges() {
-            let extra = self.edge_built[e as usize];
-            let share = self.edge_share(e) - if extra { self.built_share(e) } else { 0.0 };
-            rows.track(self, e, share, extra, 1.0);
+            rows.track(self, e, if self.edge_built[e as usize] { Priced::Planned } else { Priced::All }, 1.0);
         }
         for n in 0..self.node_count() {
             if !self.node_alive[n] { continue; }

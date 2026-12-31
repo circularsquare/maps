@@ -1,7 +1,7 @@
 use super::loops::run_out;
 use super::net::{EdgeData, Issue, Network, PlatformAt, Ports};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
-use super::tracks::{BlueprintNode, Join, TrackRec, Tracks, MAX_TRACKS};
+use super::tracks::{BlueprintNode, Join, Priced, TrackRec, Tracks, MAX_TRACKS};
 use super::world::join::vertices_of;
 use super::world::{Op, TrackWorld};
 
@@ -128,9 +128,10 @@ impl Network {
             for NewTrack { left, way } in news {
                 let key = unused.next().ok_or(Issue::AddTrack { edge: e, why: "NoFit" })?;
                 let slot = if left { 0 } else { recs.len() };
+                let ordinary = if left { recs.first() } else { recs.last() }.is_some_and(|beside| beside.ordinary);
                 recs.insert(slot, TrackRec {
                     key, way, partner: None, join, end: [0; 2], planned: planned && d.built,
-                    held: false, set: false, off: None,
+                    held: false, set: false, ordinary, off: None,
                 });
                 keys.push(key);
             }
@@ -535,10 +536,11 @@ impl Network {
         let Ok(items) = self.add_tracks_on(run, Laying::Station(n), true, true) else { return f64::NAN };
         for ((e, d, _, _), (_, spans)) in items.into_iter().zip(wins) {
             let tracks = d.tracks;
-            let delta = (super::cost::tracks_share(tracks.n()) - self.edge_share(e)).max(0.0);
             let i = e as usize;
-            for (a, b) in spans {
-                total += super::cost::track_cost_span(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), a, b, delta, self.edge_kind[i]);
+            for ((kind, after), (_, before)) in tracks.shares(d.kind, |_| true).into_iter().zip(self.track_shares(e, Priced::All)) {
+                for &(a, b) in &spans {
+                    total += super::cost::track_cost_span(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), a, b, after - before, kind);
+                }
             }
             widened.push((e, tracks));
         }

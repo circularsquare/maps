@@ -67,9 +67,10 @@ impl ManualCrossoverReq {
     }
 }
 
-/// The kind a single along `segs` is laid as and must fit: the slowest it lies along.
+/// The kind a single along `segs` is laid as and must fit: the slowest of the tracks it runs between.
 fn laid_kind(net: &Network, segs: &[ChainSeg]) -> TrackKind {
-    segs.iter().map(|s| net.edge_kind[s.edge as usize]).reduce(TrackKind::slower).expect("a crossover lies along a piece")
+    let kind = |edge: u32, slot: usize| net.track_kind(edge, net.edge_recs[edge as usize].recs()[slot].key);
+    segs.iter().flat_map(|s| s.slots.map(|slot| kind(s.edge, slot))).reduce(TrackKind::slower).expect("a crossover lies along a piece")
 }
 
 /// Refuses a single along `len` m of `segs` that has no room to cross between tracks `offs` apart at the tightest curve

@@ -447,13 +447,13 @@ impl Network {
             .collect();
         let stretches: Vec<(f64, bool)> = spans.iter().map(|&(a, b, w)| (b - a, w)).collect();
         let mut slow_s = 0.0;
-        for ((&p, &(a, b, _)), sm) in walk.iter().zip(&spans).zip(slow_metres(&stretches)) {
+        for (((&p, &t), &(a, b, _)), sm) in walk.iter().zip(&tracks).zip(&spans).zip(slow_metres(&stretches)) {
             if sm > 1e-9 {
                 let win = if path_dir(p) == 0 { [a, a + sm] } else { [b - sm, b] };
                 st.slow.push((if arrival { flip(p) } else { p }, win));
                 let e = path_edge(p);
                 slow_s += self
-                    .edge_limits(e, self.v_cap(e))
+                    .edge_limits(e, self.track_cap(e, self.track(t).key))
                     .iter()
                     .map(|l| wrong_way_extra_s((l.s1.min(win[1]) - l.s0.max(win[0])).max(0.0), l.v))
                     .sum::<f64>();

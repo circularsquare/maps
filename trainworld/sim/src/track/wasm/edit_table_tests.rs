@@ -1,10 +1,10 @@
 use super::offset_tests::snapshot_rails;
-use crate::track::net::{face_plan, CrossKind, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
-use crate::track::params::{LEVEL_H, PLATFORM_STRIP_MIN_M, TRACK_PITCH_M};
+use crate::track::net::{face_plan, path_dir, path_edge, path_key, CrossKind, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
+use crate::track::params::{TrackKind, TrainType, LEVEL_H, PLATFORM_STRIP_MIN_M, TRACK_PITCH_M};
 use crate::track::world::Op;
 use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
-use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, from_old_save, lay_ramp_at, node_near, scenes::piece_near, unlisted_crossings};
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, from_old_save, lay_ramp_at, live, node_near, scenes::piece_near, unlisted_crossings};
 use crate::track::wasm::TrackApi;
 use Edit::*;
 
@@ -842,7 +842,7 @@ fn t8192_edits_lay_ramps_clear() {
         extend(a, west, len, 0.0, 2)
     };
     let relevel = |a: &mut TrackApi, e: u32, level: f64| {
-        if a.w.net.edge_built[e as usize] { a.rebuild_pieces(&[e], &[], level, 0) } else { a.set_edges_level(&[e], level) }
+        if a.w.net.edge_built[e as usize] { a.rebuild_pieces(&[e], &[], level, 0, &[]) } else { a.set_edges_level(&[e], level) }
     };
 
     for built in [false, true] {
@@ -887,7 +887,7 @@ fn t8192_edits_lay_ramps_clear() {
     let stops = [-700.0, 700.0].map(|x| node_near(&a, x, 0.0));
     assert_eq!(a.set_line_with_trains(0, &stops, 2, 1, 0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-    let code = a.rebuild_pieces(&[e], &[], -1.0, 0);
+    let code = a.rebuild_pieces(&[e], &[], -1.0, 0, &[]);
     assert!(a.line_running(0), "the line runs on");
     let first = laid(&a, e).0[0];
     row("built track with a line".into(), &a, code, e, &laid(&a, e).0, 0);
@@ -898,8 +898,8 @@ fn t8192_edits_lay_ramps_clear() {
     let e = joined(&mut a, 260.0);
     across(&mut a, 150.0, -1.0);
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-    let (quote, cash) = (a.rebuild_quote(&[e], &[], -1.0, 0)[0], a.cash());
-    let code = a.rebuild_pieces(&[e], &[], -1.0, 0);
+    let (quote, cash) = (a.rebuild_quote(&[e], &[], -1.0, 0, &[])[0], a.cash());
+    let code = a.rebuild_pieces(&[e], &[], -1.0, 0, &[]);
     row("only the flat side has room".into(), &a, code, e, &[[29.0, 149.0]], 1);
     let want = a.w.net.edge_cost[e as usize] + crate::track::cost::crossing_cost(crate::track::geom::Lv::of(-1), false);
     assert!((quote - want).abs() < 1e-3 && (cash - a.cash() - want).abs() < 1e-3, "quoted {quote}, paid {}, wanted {want}", cash - a.cash());
@@ -910,7 +910,7 @@ fn t8192_edits_lay_ramps_clear() {
         let e = joined(&mut a, len);
         across(&mut a, 100.0, 0.0);
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-        let code = a.rebuild_pieces(&[e], &[], -1.0, 0);
+        let code = a.rebuild_pieces(&[e], &[], -1.0, 0, &[]);
         if fits {
             row(format!("{len} m with other track at 100 m"), &a, code, e, &[[101.0, 221.0]], 1);
         } else {
@@ -926,7 +926,7 @@ fn t8192_edits_lay_ramps_clear() {
         let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), x);
         assert_eq!(a.add_station(0, e, px, py, 80, "S".into()), 0, "{}", a.issue_kinds());
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-        let code = a.rebuild_pieces(&[e], &[], -1.0, 0);
+        let code = a.rebuild_pieces(&[e], &[], -1.0, 0, &[]);
         row(format!("a platform at {x} m"), &a, code, e, &[ramp], 0);
     }
 
@@ -940,9 +940,9 @@ fn t8192_edits_lay_ramps_clear() {
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
         let (mut end, mut code) = (0.0, 0);
         for &level in steps {
-            let q = a.rebuild_quote(&[home], &[], level, 0);
+            let q = a.rebuild_quote(&[home], &[], level, 0, &[]);
             end = q[4 + q[3] as usize + q[1] as usize + 2];
-            code = a.rebuild_pieces(&[home], &[], level, 0);
+            code = a.rebuild_pieces(&[home], &[], level, 0, &[]);
         }
         let (ramps, want, flat) = match steps.last() {
             Some(&2.0) => (vec![[2.0, 402.0]], 402.0, 0),
@@ -962,7 +962,7 @@ fn t8192_edits_lay_ramps_clear() {
     for x in [2150.0, 2900.0] { across(&mut a, x, 0.0); }
     assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-    let code = a.rebuild_pieces(&[home], &[], 1.0, 0);
+    let code = a.rebuild_pieces(&[home], &[], 1.0, 0, &[]);
     row("past a station, a ramp there before".into(), &a, code, beyond, &[[150.0, 350.0], [1000.0, 1200.0]], 1);
 
     // The nearest ramp is the station's where the station would lay one of its length now: one ramp after a second change
@@ -989,14 +989,14 @@ fn t8192_edits_lay_ramps_clear() {
     ] {
         for (steps, ramps, flat) in [(&[1.0][..], vec![one], 0), (&[1.0, 2.0], vec![two], 0), (&[1.0, 0.0], vec![], 1), (&[1.0, 2.0, 0.0], vec![], 1)] {
             let (mut a, home, beyond, _) = past(own, len, x);
-            let code = steps.iter().map(|&l| a.rebuild_pieces(&[home], &[], l, 0)).sum();
+            let code = steps.iter().map(|&l| a.rebuild_pieces(&[home], &[], l, 0, &[])).sum();
             row(format!("{len} m past a station with {own} m ramps to {steps:?}"), &a, code, beyond, &ramps, flat);
         }
     }
     let (mut a, home, beyond, _) = past(0, 330.0, 150.0);
-    let code = a.rebuild_pieces(&[home], &[], 1.0, 0);
+    let code = a.rebuild_pieces(&[home], &[], 1.0, 0, &[]);
     row("a shorter ramp past a station".into(), &a, code, beyond, &[[150.0, 270.0]], 0);
-    let code = a.rebuild_pieces(&[home], &[], 0.0, 0);
+    let code = a.rebuild_pieces(&[home], &[], 0.0, 0, &[]);
     row("a shorter ramp past a station, back".into(), &a, code, beyond, &[], 1);
     // The player's ramp of another length right there goes with the station too.
     let mut a = new();
@@ -1128,7 +1128,7 @@ fn t8192_edits_lay_ramps_clear() {
         lay_ramp_at(&mut a, e, at, at + 120.0);
         across(&mut a, x, level);
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-        let code = a.rebuild_pieces(&[e], &[], f64::NAN, 2);
+        let code = a.rebuild_pieces(&[e], &[], f64::NAN, 2, &[]);
         if at == 300.0 {
             row(format!("high speed, other track at level {level}"), &a, code, e, &[if level == 0.0 { [240.0, 440.0] } else { [239.0, 439.0] }], flat);
         } else {
@@ -1220,7 +1220,7 @@ fn t8192_edits_lay_ramps_clear() {
     lay_ramp_at(&mut a, e, 300.0, 500.0);
     let over = across(&mut a, 400.0, 1.0);
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-    let code = a.rebuild_pieces(&[over], &[], 0.0, 0);
+    let code = a.rebuild_pieces(&[over], &[], 0.0, 0, &[]);
     assert_eq!((code != 0, a.issue_kinds().as_str()), (true, "Crossing"));
     assert_eq!(laid(&a, e), (vec![[300.0, 500.0]], 0), "a ramp the edit doesn't lay");
 
@@ -1371,7 +1371,6 @@ fn berlin_steps() {
 #[test]
 fn t7883_what_a_cable_refuses() {
     use crate::track::net::Issue;
-    use crate::track::params::TrackKind;
     use crate::track::wasm::test_util::{live, tool_station};
     let at = |x: f64, y: f64, level: f64| [0.0, 0.0, x, y, level];
     let mut a = api_rich();
@@ -1513,6 +1512,229 @@ fn narrow_island_layout() -> Layout {
     assert_eq!(a.add_station_as(3, e, 0.0, -340.0, 200, "Narrow".into(), TEMPLATE_ISLAND, 2, 0.0, -340.0), 0, "{}", a.issue_kinds());
     let st = node_near(&a, 0.0, -340.0);
     Layout { api: a, piece: e, station: st, stretch: vec![] }
+}
+
+/// Tracks `slots` of every piece of `n` tracks rebuilt as `kind`, and what it cost.
+fn rebuild_tracks(a: &mut TrackApi, n: u8, slots: &[u8], kind: TrackKind) -> f64 {
+    let edges: Vec<u32> = live(a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == n).collect();
+    let masks = vec![slots.iter().map(|s| 1 << s).sum(); edges.len()];
+    let (code, cash) = (kind as i32 + 1, a.cash());
+    let quote = a.rebuild_quote(&edges, &[], 99.0, code, &masks)[0];
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, code, &masks), 0, "{slots:?} of {n}: {}", a.issue_kinds());
+    let paid = cash - a.cash();
+    assert!((paid - quote).abs() < 1e-6, "{slots:?} of {n}: quoted {quote}, paid {paid}");
+    a.set_cash(cash);
+    paid
+}
+
+/// A high-speed quad that forks into two doubles, `ordinary` of its tracks made ordinary, with a high-speed line running on
+/// to each double.
+fn quad_with_a_line_on_each_pair(ordinary: &[u8], lines_first: bool) -> TrackApi {
+    let mut a = api_rich();
+    a.set_route_kind(TrackKind::HighSpeed as u8);
+    a.set_route_hsr(true);
+    let quad = route(&mut a, free(0.0, 0.0), free(0.0, -20_000.0), 4);
+    let [straight, away] = fork(&mut a, quad, 4, -28_000.0, (3_000.0, -28_000.0));
+    let stops = [(quad, "A", -500.0, 4), (quad, "M", -10_000.0, 4), (straight, "S", -27_000.0, 2)].map(|(e, name, y, n)| {
+        assert_eq!(a.add_station_as(0, e, 0.0, y, 200, name.into(), TEMPLATE_SIDE, n, 0.0, y), 0, "{name}: {}", a.issue_kinds());
+        node_near(&a, 0.0, y)
+    });
+    let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(away), a.w.net.edge_len[away as usize] - 1_000.0);
+    assert_eq!(a.add_station_as(0, away, x, y, 200, "W".into(), TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issue_kinds());
+    let west = node_near(&a, x, y);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    let make_ordinary = |a: &mut TrackApi| if !ordinary.is_empty() {
+        rebuild_tracks(a, 4, ordinary, TrackKind::Regular);
+    };
+    if !lines_first {
+        make_ordinary(&mut a);
+    }
+    for (l, end) in [(0, west), (1, stops[2])] {
+        assert_eq!(a.set_line_with_trains(l, &[stops[0], stops[1], end], 3, 2, 1, 6, 0xff0000 + l, format!("L{l}")), 0, "{}", a.issue_kinds());
+        assert_eq!(a.set_line_type(l, TrainType::HighSpeed as u8), 0, "{}", a.issue_kinds());
+    }
+    if lines_first {
+        make_ordinary(&mut a);
+    }
+    a
+}
+
+#[test]
+fn tracks_of_two_types_in_one_piece() {
+    lines_on_tracks_of_two_types();
+    some_tracks_rebuilt();
+}
+
+fn lines_on_tracks_of_two_types() {
+    let laid = |a: &TrackApi| {
+        let net = &a.w.net;
+        let tracks = |path: &[crate::track::net::PathEntry]| path.iter().map(|&p| (path_edge(p), path_key(p), path_dir(p))).collect::<Vec<_>>();
+        let lines: Vec<_> = (0..2).map(|l| (tracks(net.line_path(l)), net.back_path(l).map(|p| tracks(&p)), net.line_runs(l).clone())).collect();
+        let ways: Vec<_> = live(a).into_iter().map(|e| (e, net.edge_recs[e as usize].ways(net.right_hand))).collect();
+        (lines, ways, snapshot_rails(net, 5.0))
+    };
+    let timed = |a: &TrackApi, l: usize| a.w.svc.lines[l].runs.each_ref().map(|r| (r.limits.clone(), r.free.clone()));
+    let quad = |a: &TrackApi| piece_near(a, 0.0, -5_000.0);
+    let [fast, mixed, slow] = [&[][..], &[2, 3], &[0, 1, 2, 3]].map(|s| quad_with_a_line_on_each_pair(s, true));
+    let (now, was) = (laid(&mixed), laid(&fast));
+    assert_eq!((now.0, now.1), (was.0, was.1), "only times change");
+    assert!(now.2 == was.2, "rails moved");
+    assert_eq!([&fast, &mixed, &slow].map(|a| a.w.net.edge_kind[quad(a) as usize]), [TrackKind::HighSpeed, TrackKind::HighSpeed, TrackKind::Regular]);
+    assert!(!slow.w.net.edge_recs[quad(&slow) as usize].any_ordinary(), "all ordinary has no marks");
+    assert_eq!(timed(&mixed, 0), timed(&fast, 0), "the line on the high-speed pair");
+    assert_ne!(timed(&mixed, 1), timed(&fast, 1));
+    assert_eq!(timed(&mixed, 1), timed(&slow, 1), "the line on the ordinary pair");
+
+    // Laid after the marks, both lines take the high-speed pair between A and M, and the one for the other double changes
+    // lanes once.
+    let [fast, mixed] = [&[][..], &[2, 3]].map(|s| quad_with_a_line_on_each_pair(s, false));
+    assert_eq!(mixed.w.net.line_runs(0), fast.w.net.line_runs(0), "the line for the high-speed double");
+    let (net, e) = (&mixed.w.net, quad(&mixed));
+    for l in 0..2 {
+        for path in [net.line_path(l).to_vec(), net.back_path(l).unwrap()] {
+            let on: Vec<u8> = path.iter().filter(|&&p| path_edge(p) == e).map(|&p| path_key(p)).collect();
+            assert!(!on.is_empty() && on.iter().all(|&k| net.track_kind(e, k).is_hsr()), "line {l} runs on {on:?}: {path:?}");
+        }
+    }
+}
+
+/// An ordinary run of `n` tracks with three stations, a line, and a crossover between its two tracks on the right.
+fn run_with_a_crossover(n: u8) -> (TrackApi, u32) {
+    let mut a = api_rich();
+    a.set_auto_crossovers(false);
+    route(&mut a, free(0.0, 0.0), free(0.0, -10_000.0), n);
+    let stops = [("A", -500.0), ("M", -5_000.0), ("Z", -9_500.0)].map(|(name, y)| {
+        let on = piece_near(&a, 0.0, y);
+        assert_eq!(a.add_station_as(0, on, 0.0, y, 200, name.into(), TEMPLATE_SIDE, n, 0.0, y), 0, "{name}: {}", a.issue_kinds());
+        node_near(&a, 0.0, y)
+    });
+    let on = piece_near(&a, 0.0, -2_500.0) as f64;
+    let (x, to) = if n == 2 { (-2.0, 2.0) } else { (-6.0, -2.0) };
+    a.set_route_join(&[x, -2_500.0, to, -2_600.0]);
+    let xo = route(&mut a, [2.0, on, x, -2_500.0, 0.0], [2.0, on, to, -2_600.0, 0.0], 1);
+    a.set_route_join(&[]);
+    assert!(a.w.net.is_crossover_single(xo));
+    assert_eq!(a.set_line_with_trains(0, &stops, 3, 2, 1, 6, 0xff0000, "L".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_type(0, TrainType::HighSpeed as u8), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    (a, xo)
+}
+
+fn some_tracks_rebuilt() {
+    use crate::track::net::Priced;
+    use crate::track::wasm::money::edge_upkeep;
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    for (n, picked) in [(2u8, &[0u8][..]), (4, &[1, 2]), (4, &[0]), (4, &[2, 3])] {
+        let row = format!("{picked:?} of {n}");
+        let rest: Vec<u8> = (0..n).filter(|s| !picked.contains(s)).collect();
+        let all: Vec<u8> = (0..n).collect();
+        let (slow, xo) = run_with_a_crossover(n);
+        let [mut mixed, mut fast] = [(); 2].map(|_| run_with_a_crossover(n).0);
+        let before = mixed.save();
+        assert!(before == slow.save() && before == fast.save());
+        let paid = rebuild_tracks(&mut mixed, n, picked, TrackKind::HighSpeed);
+        let paid_all = rebuild_tracks(&mut fast, n, &all, TrackKind::HighSpeed);
+
+        // Rails, heights, directions, stops and crossovers as before; the prices are the tracks' shares.
+        let laid = |a: &TrackApi| {
+            let net = &a.w.net;
+            let at: Vec<_> = live(a).into_iter().map(|e| (e, net.edge_recs[e as usize].ways(net.right_hand), net.edge_vert(e).to_vec(), net.is_crossover_single(e))).collect();
+            (at, a.line_stops(0), snapshot_rails(net, 5.0))
+        };
+        assert!(laid(&mixed) == laid(&slow), "{row}: something moved");
+        let nets = [&slow, &mixed, &fast].map(|a| &a.w.net);
+        let part = picked.len() as f64 / n as f64;
+        for e in live(&mixed) {
+            let cost = nets.map(|net| net.built_edge_cost(e));
+            let upkeep = nets.map(|net| edge_upkeep(net, e as usize).unwrap());
+            if nets[1].edge_tracks[e as usize] != n {
+                // (the line has crossovers of its own, to turn back)
+                let as_in = if nets[1].edge_kind[e as usize].is_hsr() { 2 } else { 0 };
+                assert!(e != xo || (as_in == 2) == (picked == [2, 3]), "{row}: the crossover is as the slower track it joins");
+                assert!(near(cost[1], cost[as_in]) && near(upkeep[1], upkeep[as_in]), "{row}: the crossover costs {cost:?}");
+                continue;
+            }
+            assert!(cost[2] > cost[0] && near(cost[1], cost[0] + part * (cost[2] - cost[0])), "{row}: {cost:?}");
+            assert!(near(upkeep[1], upkeep[0] + part * (upkeep[2] - upkeep[0])), "{row}: {upkeep:?}");
+            let shares: f64 = nets[1].track_shares(e, Priced::Built).iter().map(|s| s.1).sum();
+            assert!(near(shares, crate::track::cost::tracks_share(n)));
+            for (s, t) in nets[1].edge_recs[e as usize].recs().iter().enumerate() {
+                let as_in = if picked.contains(&(s as u8)) { 2 } else { 0 };
+                let time = nets.map(|net| net.track_time(e, t.key));
+                assert_eq!(time[1], time[as_in], "{row}: track {s} of {time:?}");
+                assert!(time[2] < time[0], "{row}: {time:?}");
+            }
+        }
+
+        let pushed: Vec<[f64; 3]> = slow.line_stops(0).iter().map(|&s| nets.map(|net| net.pushes_price(&net.spread_all().pushes.iter().filter(|p| p.0 == s).map(|p| p.1.clone()).collect::<Vec<_>>()).1)).collect();
+
+        // Saved and loaded, split by a station and joined again, each track keeps its type.
+        let kinds = |a: &TrackApi| live(a).into_iter().map(|e| a.w.net.edge_recs[e as usize].recs().iter().map(|t| a.w.net.track_kind(e, t.key)).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let saved = mixed.save();
+        let mut loaded = api_rich();
+        assert!(loaded.load(&saved), "{row}: it loads");
+        assert_eq!(kinds(&loaded), kinds(&mixed), "{row}: loaded");
+        assert!(loaded.save() == saved, "{row}: saved again");
+        let (whole, on) = (kinds(&loaded), piece_near(&loaded, 0.0, -7_000.0));
+        assert_eq!(loaded.add_station_as(0, on, 0.0, -7_000.0, 200, "New".into(), TEMPLATE_SIDE, n, 0.0, -7_000.0), 0, "{row}: {}", loaded.issue_kinds());
+        let own = |a: &TrackApi, e: u32| a.w.net.edge_recs[e as usize].recs().iter().map(|t| a.w.net.track_kind(e, t.key)).collect::<Vec<_>>();
+        for y in [-6_500.0, -7_500.0] {
+            assert_eq!(own(&loaded, piece_near(&loaded, 0.0, y)), own(&mixed, piece_near(&mixed, 0.0, y)), "{row}: split at {y}");
+        }
+        let new = node_near(&loaded, 0.0, -7_000.0);
+        assert_eq!(loaded.remove_station(new), 0, "{row}: {}", loaded.issue_kinds());
+        assert_eq!(kinds(&loaded), whole, "{row}: joined again");
+
+        // A track planned beside either type is quoted with no row below zero, and Construct charges the rows' sum.
+        for side in if n == 2 { &[-1, 1][..] } else { &[] } {
+            let mut wide = api_rich();
+            assert!(wide.load(&saved));
+            // (the app keeps the trains owned and hands them back)
+            wide.set_fleets(&mixed.fleets());
+            let on = piece_near(&wide, 0.0, -7_000.0);
+            assert_eq!(wide.add_track(&[on], *side), 0, "{row}, side {side}: {}", wide.issue_kinds());
+            assert!(wide.w.net.edge_planned(on) && wide.w.net.edge_recs[on as usize].any_ordinary());
+            // Rebuilt whole as the other type, the planned track keeps its own and only the built track that changes is paid;
+            // asked again, nothing changes and nothing is paid.
+            let types = |a: &TrackApi, planned: bool| a.w.net.edge_recs[on as usize].recs().iter().filter(|t| t.planned == planned).map(|t| a.w.net.track_kind(on, t.key)).collect::<Vec<_>>();
+            let own = types(&wide, true);
+            let other = if own[0].is_hsr() { TrackKind::Regular } else { TrackKind::HighSpeed };
+            let mut whole = api_rich();
+            assert!(whole.load(&wide.save()));
+            whole.set_fleets(&mixed.fleets());
+            let (code, was) = (other as i32 + 1, whole.w.net.edge_kind.clone());
+            let quote = whole.rebuild_quote(&[on], &[], 99.0, code, &[])[0];
+            let cash = whole.cash();
+            assert_eq!(whole.rebuild_pieces(&[on], &[], 99.0, code, &[]), 0, "{row}, side {side}: {}", whole.issue_kinds());
+            assert_eq!((types(&whole, true), types(&whole, false)), (own, vec![other; 2]), "{row}, side {side}");
+            let net = &whole.w.net;
+            let crossovers: f64 = live(&whole).into_iter().filter(|&e| e != on && net.edge_kind[e as usize] != was[e as usize]).map(|e| net.built_edge_cost(e)).sum();
+            assert!(near(quote, net.built_edge_cost(on) / 2.0 + crossovers), "{row}, side {side}: {quote}");
+            assert!(near(cash - whole.cash(), quote), "{row}, side {side}: quoted {quote}, paid {}", cash - whole.cash());
+            let (saved, cash) = (whole.save(), whole.cash());
+            assert_eq!(whole.rebuild_quote(&[on], &[], 99.0, code, &[])[0], 0.0);
+            assert_ne!(whole.rebuild_pieces(&[on], &[], 99.0, code, &[]), 0);
+            assert!(whole.save() == saved && whole.cash() == cash, "{row}, side {side}: nothing left to rebuild");
+            for rows in [wide.w.net.blueprint_cost_items(), wide.blueprint_cost_items()] {
+                assert!(!rows.is_empty() && rows.chunks_exact(7).all(|r| r[6] >= 0.0), "{row}, side {side}: {rows:?}");
+            }
+            let quoted: f64 = wide.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+            let cash = wide.cash();
+            assert_eq!(wide.construct_all(), 0, "{row}, side {side}: {}", wide.issue_kinds());
+            assert!(near(cash - wide.cash(), quoted), "{row}, side {side}: quoted {quoted}, paid {}", cash - wide.cash());
+        }
+
+        // The rest next equals all at once, saved bytes included, and back again gives what was there.
+        let paid_rest = rebuild_tracks(&mut mixed, n, &rest, TrackKind::HighSpeed);
+        assert!(near(paid + paid_rest, paid_all), "{row}: paid {paid} and {paid_rest}, all at once {paid_all}; the track each station pushes aside, ordinary, mixed and high speed: {pushed:?}");
+        assert!(mixed.save() == fast.save(), "{row}: in two steps differs from all at once");
+        let limits = |a: &TrackApi| a.w.svc.lines[0].runs.each_ref().map(|r| (r.limits.clone(), r.free.clone()));
+        assert_eq!(limits(&mixed), limits(&fast), "{row}: the line's times");
+        rebuild_tracks(&mut mixed, n, picked, TrackKind::Regular);
+        rebuild_tracks(&mut mixed, n, &rest, TrackKind::Regular);
+        assert!(mixed.save() == before, "{row}: back again");
+        assert_eq!(limits(&mixed), limits(&slow), "{row}: the line's times, back again");
+    }
 }
 
 // Northbound like piece 43. Straighten the approaches, retaining the distances to the fork and crossover.

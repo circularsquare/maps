@@ -1010,10 +1010,10 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
             continue;
         }
         let has_spread = !busway && spreads.pieces.contains(&e);
-        let cap = net.v_cap(e);
-        let old = net.edge_ramp[ei] == 0;
-        let lims = geom::limits(pcs, vert, old, cap);
-        let apart = per_track(n, busway, has_spread, |i| [trs[i].0.own, trs[i].1[0], trs[i].1[1]]);
+        let recs = &net.edge_recs[ei];
+        let own = net.edge_limits(e, net.v_cap(e));
+        let ordinary = recs.any_ordinary().then(|| net.edge_limits(e, net.v_cap_on(e, TrackKind::Regular, vert)));
+        let apart = ordinary.is_some() || per_track(n, busway, has_spread, |i| [trs[i].0.own, trs[i].1[0], trs[i].1[1]]);
         member |= apart;
         let tracks_out: Vec<Option<usize>> = if n > 1 && apart { (0..trs.len()).map(Some).collect() } else { vec![None] };
         let point_at = |only: Option<usize>, s: f64| -> [f64; 3] {
@@ -1033,6 +1033,7 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
             }
         };
         for only in tracks_out.iter().copied() {
+            let lims = ordinary.as_ref().filter(|_| only.is_some_and(|t| net.track_kind(e, trs[t].0.key) != kind)).unwrap_or(&own);
             let ss = if busway {
                 render_chainages(pcs, vert)
             } else {

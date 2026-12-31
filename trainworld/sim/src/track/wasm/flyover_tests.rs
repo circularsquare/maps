@@ -565,7 +565,7 @@ fn t8221_flyovers_go_to_the_branchs_level() {
             assert_eq!(a.construct_all(), 0, "{id}: {}", a.issues());
             run(&a, "at first");
             if let Some(l) = level {
-                assert_eq!(a.rebuild_pieces(&[branch], &[b], l, 0), 0, "{id}: {}", a.issues());
+                assert_eq!(a.rebuild_pieces(&[branch], &[b], l, 0, &[]), 0, "{id}: {}", a.issues());
                 run(&a, "rebuilt");
                 continue;
             }

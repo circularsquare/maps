@@ -194,7 +194,7 @@ fn joint_scan(setup: &dyn Fn(&mut TrackApi, u32, u32), levels: [i8; 3], tracks: 
 #[test]
 fn t6661_type_and_spacing_joints_never_refuse() {
     for east in [false, true] {
-        never(&joint_scan(&|a, l, r| assert_eq!(a.set_edges_kind(&[if east { r } else { l }], 2), 0), [0; 3], [2; 2]));
+        never(&joint_scan(&|a, l, r| assert_eq!(a.set_edges_kind(&[if east { r } else { l }], 2, &[]), 0), [0; 3], [2; 2]));
     }
     for built in [false, true] {
         let setup = |a: &mut TrackApi, l, r| {
@@ -225,7 +225,7 @@ fn t6661_a_joint_changes_no_answer() {
         }
         if high_speed {
             let east = piece_near(&a, 2000.0, 0.0);
-            assert_eq!(a.set_edges_kind(&[east], 2), 0);
+            assert_eq!(a.set_edges_kind(&[east], 2, &[]), 0);
         }
         for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
             for x in (1300..=1700).step_by(20) {

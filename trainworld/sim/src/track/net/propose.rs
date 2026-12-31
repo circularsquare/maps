@@ -338,6 +338,9 @@ impl<'a> Pass<'a> {
             if fits || self.any_room {
                 let short = !fits;
                 let (_, s) = self.s_run(e, gap, if short { 0.0 } else { room });
+                // (a run's crossover is laid where its part starts, so a train runs the part on `t2`, and `p`'s time on `t1` is
+                // paid already. Onto a quicker track none is given back: the search counts on steps that cost no less than 0)
+                let s = if turn { s } else { s + (net.entry_time(q) - net.entry_time(p)).max(0.0) };
                 // (a turn's crossover lies behind where it arrives, a run's at the start of its part: either way at the end
                 // of the part `q` leaves from)
                 let (s0, s1) = if m == 1 { (w1 - tight, w1) } else { (w0, w0 + tight) };
@@ -394,7 +397,8 @@ impl<'a> Pass<'a> {
         // back along the leaving track.
         let stop_to_start = net.platform_reach(n);
         let price = |cand: Candidate, dist: f64, (s_m, s_s): (f64, f64), run: f64, away: PathEntry| {
-            let v = net.v_cap(cand.piece).max(1.0);
+            let kind = net.track_kind(cand.piece, cand.a_key).slower(net.track_kind(cand.piece, cand.b_key));
+            let v = net.v_cap_on(cand.piece, kind, net.edge_vert(cand.piece)).max(1.0);
             let slow = crate::track::stubturn::slow_metres(&[(run, net.track_of(away).is_none())])[0];
             let plain = stop_to_start + dist + run;
             (cand, s_s + (2.0 * plain + s_m) / v + crate::track::stubturn::wrong_way_extra_s(slow, v), plain + s_m)

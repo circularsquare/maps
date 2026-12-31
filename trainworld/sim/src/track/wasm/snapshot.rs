@@ -768,7 +768,8 @@ impl TrackApi {
         let i = e as usize;
         // the track's own: the player's limit on it (T-3405) is not a curve
         // a ramp is named only where it is slower than every curve
-        let (vmin, slow_ramp) = n.edge_limits(e, n.v_kind_cap(e)).iter().fold((n.v_kind_cap(e), false), |(v, ramp), l| if l.v < v || (l.v == v && !l.ramp) { (l.v, l.ramp) } else { (v, ramp) });
+        let cap = n.v_kind_cap(e, n.edge_kind[i]);
+        let (vmin, slow_ramp) = n.edge_limits(e, cap).iter().fold((cap, false), |(v, ramp), l| if l.v < v || (l.v == v && !l.ramp) { (l.v, l.ramp) } else { (v, ramp) });
         let zs = n.edge_vert(e).iter().map(|v| v[1]);
         let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
         let row: [f64; EDGE_INFO_STRIDE] = [e as f64, n.edge_a[i] as f64, n.edge_b[i] as f64, n.edge_tracks[i] as f64, n.edge_built[i] as u8 as f64, n.edge_len[i], n.edge_cost[i], vmin * 3.6, crate::track::cost::level_of(lo).levels(), crate::track::cost::level_of(hi).levels(), slow_ramp as u8 as f64];

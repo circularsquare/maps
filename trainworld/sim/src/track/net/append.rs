@@ -284,7 +284,7 @@ impl Network {
 
             // worked out by the load, or asked of the running game
             dg: _, stubs: _, stub_parts: _, track_changes: _, edge_infer: _, edge_len: _, edge_pieces: _, edge_vert: _, edge_water: _,
-            edge_terrain: _, edge_roads: _, edge_cost: _, edge_time: _, pieces: _, verts: _, water: _, terrain_spans: _, road_spans: _,
+            edge_terrain: _, edge_roads: _, edge_cost: _, edge_time: _, ordinary_time: _, pieces: _, verts: _, water: _, terrain_spans: _, road_spans: _,
             placing_rest: _, mix_moved: _, keep_epoch: _, crossings: _, grid: _, edge_lines_off: _, edge_lines: _, water_mask: _,
             terrain: _, roads: _, streets: _, time_zones: _, touch: _, names_changed: _, names_all: _, repriced: _, priced: _,
             node_wet: _, mask_epoch: _, wet_cache: _, brt_lanes: _, busways: _, busways_planned: _, spread_index: _, held: _, hover: _,

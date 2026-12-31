@@ -5,11 +5,11 @@ use crate::track::wasm::test_util::scenes::{chain, Chain};
 
 // A change of kind bounds Add a track at the two plain joints without changing the approaches.
 pub(super) fn add_outer_tracks(a: &mut TrackApi, e: u32) {
-    assert_eq!(a.set_edges_kind(&[e], 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&[e], 2, &[]), 0, "{}", a.issues());
     for side in [1, -1] {
         assert_eq!(a.add_track(&[e], side), 0, "{}", a.issues());
     }
-    assert_eq!(a.set_edges_kind(&[e], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_kind(&[e], 1, &[]), 0, "{}", a.issues());
 }
 
 // Give both pieces their own picks in one edit so neither direction spreads over the other.
@@ -33,7 +33,7 @@ pub(super) fn lay_auto(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
     let recs = ways
         .iter()
         .enumerate()
-        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], end: [0; 2], planned: false, held: false, set: true, off: None })
+        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], end: [0; 2], planned: false, held: false, set: true, ordinary: false, off: None })
         .collect();
     d.tracks = Tracks::from_recs(recs);
     a.unchecked(|a| assert_eq!(a.run(Op::Batch(Op::lay(e, d).into())), 0, "{}", a.issues()));

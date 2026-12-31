@@ -355,7 +355,7 @@ const fn after(before: fn(&mut blocks::DecodeCtx), block: Block) -> Block {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [Block; 80] = [
+pub const BLOCKS: [Block; 81] = [
     rw(b"LUI1", blocks::early::write_lui1, blocks::early::read_lui1),
     rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
     rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
@@ -433,6 +433,7 @@ pub const BLOCKS: [Block; 80] = [
     rw(b"LPN1", blocks::late::write_lpn1, blocks::late::read_lpn1),
     rw(b"LEK1", blocks::late::write_lek1, blocks::late::read_lek1),
     rw(b"LES1", blocks::late::write_les1, blocks::late::read_les1),
+    rw(b"LOT1", blocks::late::write_lot1, blocks::late::read_lot1),
     ro(b"LWT1", blocks::late::read_lwt1),
     rw(b"LTY1", blocks::early::write_lty1, blocks::early::read_lty1),
     after(blocks::mid::assign_marks, rw(b"LNB1", blocks::mid::write_lnb1, blocks::mid::read_lnb1)),
@@ -827,7 +828,7 @@ fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -
             if way == 0 || partner.is_some_and(|p| p as usize >= n) {
                 *unknown += 1;
             }
-            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, ordinary: false, off: None }
         })
         .collect();
     let mut t = Tracks::from_recs(recs.clone());

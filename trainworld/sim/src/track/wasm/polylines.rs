@@ -219,7 +219,7 @@ fn rail_rows<'a>(net: &'a Network, pieces: &[u32], leads: &[Lead], rail_of: impl
             let slot = net.edge_recs[e as usize].slot_of(tr.key).map_or(-1.0, |s| s as f64);
             let first = (pts.len() / PT_STRIDE) as f64;
             let count = rail.sample(0.0, net.edge_len[e as usize], &mut pts);
-            rows.extend([e as f64, t.0 as f64, tr.key as f64, slot, tr.way as f64, RAIL_TRACK, n, built, kind, first, count as f64]);
+            rows.extend([e as f64, t.0 as f64, tr.key as f64, slot, tr.way as f64, RAIL_TRACK, n, built, net.track_kind(e, tr.key) as u8 as f64, first, count as f64]);
         }
         if net.edge_kind[e as usize].spec().ring && net.edge_tracks[e as usize] == 2 {
             let mut rails = net.piece_tracks(e).map(|t| rail_of(t).unwrap());
@@ -251,7 +251,7 @@ fn rail_rows<'a>(net: &'a Network, pieces: &[u32], leads: &[Lead], rail_of: impl
         let closed_key = if closes { target.key as f64 } else { -1.0 };
         let first = (pts.len() / PT_STRIDE) as f64;
         let count = lead_into(net, l, &reached(l), &mut pts);
-        rows.extend([l.piece as f64, l.single as f64, closed_key, -1.0, l.end as f64, RAIL_LEAD, net.edge_tracks[e] as f64, built as u8 as f64, net.edge_kind[e] as u8 as f64, first, count as f64]);
+        rows.extend([l.piece as f64, l.single as f64, closed_key, -1.0, l.end as f64, RAIL_LEAD, net.edge_tracks[e] as f64, built as u8 as f64, net.track_kind(l.piece, target.key) as u8 as f64, first, count as f64]);
     }
     packed(rows, RAIL_STRIDE, pts)
 }
@@ -1595,7 +1595,7 @@ impl TrackApi {
     }
     /// T-5473: every live track's rail and every single-lead link as drawn: `[rows, rows x RAIL_STRIDE, points]`, each
     /// row `[piece, track id (a lead: its single's piece), key (-1), slot (-1), way, kind (0 track, 1 lead), piece's
-    /// tracks, built, track kind, first point, point count]`, each point `[x, y, height]` m, a to b.
+    /// tracks, built, the track's own kind (a lead: of the track it runs to), first point, point count]`, each point `[x, y, height]` m, a to b.
     pub fn rail_polylines(&self) -> Vec<f64> {
         let n = &self.w.net;
         rail_polylines_drawn(n, &(0..n.edge_count() as u32).collect::<Vec<_>>())

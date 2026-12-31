@@ -254,27 +254,37 @@ impl Network {
     pub fn node_price_kind(&self, n: u32) -> TrackKind {
         if self.node_hsr(n) { TrackKind::HighSpeed } else { self.node_kind(n) }
     }
-    /// The speed limit an edge puts on every piece of it, m/s: its kind's (`v_kind_cap`) under the
+    /// The kind of track `key` of piece `e`; `edge_kind` is what the piece's tracks share (its tightest curve, its trains
+    /// and stations).
+    pub fn track_kind(&self, e: u32, key: u8) -> TrackKind {
+        self.edge_recs[e as usize].kind_of(key, self.edge_kind[e as usize])
+    }
+    /// The highest speed limit of any track of piece `e`, m/s: its kind's (`v_kind_cap`) under the
     /// player's limit on it (T-3405).
     pub fn v_cap(&self, e: u32) -> f64 {
-        self.v_cap_on(e, self.edge_vert(e))
+        self.v_cap_on(e, self.edge_kind[e as usize], self.edge_vert(e))
     }
-    /// `v_cap` for the edge with height breakpoints `vert` (an edge being derived has not stored them yet).
-    pub fn v_cap_on(&self, e: u32, vert: &[[f64; 2]]) -> f64 {
-        let cap = self.v_kind_cap_on(e, vert);
+    /// The speed limit of track `key` of piece `e`, m/s.
+    pub fn track_cap(&self, e: u32, key: u8) -> f64 {
+        self.v_cap_on(e, self.track_kind(e, key), self.edge_vert(e))
+    }
+    /// The speed limit of piece `e`'s tracks of `kind`, with height breakpoints `vert` (an edge being derived has not
+    /// stored them yet).
+    pub fn v_cap_on(&self, e: u32, kind: TrackKind, vert: &[[f64; 2]]) -> f64 {
+        let cap = self.v_kind_cap_on(e, kind, vert);
         match self.edge_limit[e as usize] {
             0 => cap,
             lim => cap.min(lim as f64 / 3.6),
         }
     }
-    /// The speed limit of an edge's kind of track, m/s: 320 km/h on
+    /// The speed limit of an edge's tracks of `kind` without the player's, m/s: 320 km/h on
     /// high-speed track, 160 on other rail, the tram kinds' own (T-817); a drawn crossover's S under it (`s_cap`).
-    pub fn v_kind_cap(&self, e: u32) -> f64 {
-        self.v_kind_cap_on(e, self.edge_vert(e))
+    pub fn v_kind_cap(&self, e: u32, kind: TrackKind) -> f64 {
+        self.v_kind_cap_on(e, kind, self.edge_vert(e))
     }
     /// street tram track raised or sunk takes tram track's cap (`TrackKind::v_cap_on`, T-4438).
-    pub fn v_kind_cap_on(&self, e: u32, vert: &[[f64; 2]]) -> f64 {
-        let kind = self.edge_kind[e as usize].v_cap_on(vert);
+    fn v_kind_cap_on(&self, e: u32, kind: TrackKind, vert: &[[f64; 2]]) -> f64 {
+        let kind = kind.v_cap_on(vert);
         self.s_cap(e).map_or(kind, |s| s.min(kind))
     }
     /// T-3974: the speed of a drawn crossover's S, m/s: single track between the two nodes of a piece of two or more
@@ -406,6 +416,7 @@ impl Network {
             }
             // T-4033: partners by 01-model's rule, whatever laid the tracks
             d.tracks.repair(self.right_hand);
+            d.kind = d.tracks.settle_kind(d.kind);
             if !d.tracks.valid() {
                 return Err(Issue::Tracks { edge: id });
             }
@@ -939,6 +950,6 @@ impl Network {
     /// An edge's price from its derived parts: a crossover's switches, else its track and the roads
     /// it crosses at ground level (T-1929).
     pub(super) fn edge_price(&self, i: usize, vert: &[[f64; 2]], wet: &[[f64; 2]], terrain: &[[f64; 3]], cross: &[[f64; 2]]) -> f64 {
-        cost::track_cost_s(self.edge_len[i], vert, wet, terrain, self.edge_share(i as u32), self.edge_kind[i]) + roads::charge(vert, cross).1
+        cost::track_cost_kinds(self.edge_len[i], vert, wet, terrain, self.track_shares(i as u32, Priced::All)) + roads::charge(vert, cross).1
     }
 }

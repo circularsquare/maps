@@ -357,7 +357,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.delete_station_track(&[u(0)], &[v[1] as u8], &[], u32::MAX);
         }
         "rebuild" => {
-            a.rebuild_pieces(&[u(0)], &[], v[1] as f64, v[2] as i32);
+            a.rebuild_pieces(&[u(0)], &[], v[1] as f64, v[2] as i32, &[]);
         }
         "construct" => {
             let e = u(0);
@@ -428,7 +428,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.set_edges_level(&[u(0)], (v[1] as i8) as f64);
         }
         "kind" => {
-            a.set_edges_kind(&[u(0)], v[1] as i32);
+            a.set_edges_kind(&[u(0)], v[1] as i32, &[]);
         }
         "oneWay" => {
             a.oneway_effects_many(&[u(0)], &[v[1] as u8]);

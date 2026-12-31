@@ -512,7 +512,7 @@ fn t6362_station_over_built_and_planned_track() {
         let pis = [1000.0, 200.0, 0.0, 1800.0, 0.0, 100.0];
         assert_eq!(a.set_edge_pis(e1, &pis), 0, "{}", a.issues());
         assert!(!a.w.net.move_plan.is_empty());
-        assert_eq!(a.set_edges_kind(&[e1], 2), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_kind(&[e1], 2, &[]), 0, "{}", a.issues());
         assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
         assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
         assert_eq!(a.w.net.edge_kind[e1 as usize], TrackKind::HighSpeed);
@@ -559,7 +559,7 @@ fn t6362_station_over_built_and_planned_track() {
             assert_eq!(other.discard_move_plan(), 0, "{case}: {}", other.issues());
             assert_eq!(other.save(), start, "{case}: discarded, it follows its street again");
             if let Some(kind) = pick {
-                let r = if built { a.rebuild_pieces(&[e], &[], f64::NAN, kind) } else { a.set_edges_kind(&[e], kind) };
+                let r = if built { a.rebuild_pieces(&[e], &[], f64::NAN, kind, &[]) } else { a.set_edges_kind(&[e], kind, &[]) };
                 assert_eq!(r, 0, "{case}: {}", a.issues());
             }
             let want = if pick.is_some() { TrackKind::Regular } else { TrackKind::Tram };

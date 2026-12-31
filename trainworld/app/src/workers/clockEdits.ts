@@ -310,7 +310,7 @@ function applyInner(op: EditOp): Applied {
     case "edgesLevel":
       return pickChanged(a, a.set_edges_level(new Uint32Array(op.edges), op.level));
     case "edgesKind":
-      return pickChanged(a, a.set_edges_kind(new Uint32Array(op.edges), op.kind));
+      return pickChanged(a, a.set_edges_kind(new Uint32Array(op.edges), op.kind, new Uint32Array(0)));
     case "rebuild": {
       const r = a.rebuild_pieces(...rebuildArgs(op));
       return { r, skipped: a.last_skipped() };
@@ -787,7 +787,7 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
 }
 
 export function rebuildArgs({ edges, stations, level, kind }: { edges: number[]; stations: number[]; level: number | null; kind: number }) {
-  return [new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind] as const;
+  return [new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, new Uint32Array(0)] as const;
 }
 
 /** The quote and its length prefix, refusal codes, then edge looks and their length suffix. */

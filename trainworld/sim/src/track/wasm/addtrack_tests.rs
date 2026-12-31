@@ -1091,7 +1091,7 @@ fn t7389_edits_near_blueprint_node_keep_all_track() {
         }),
         ("rebuild", || {
             let (a, _) = double_with_crossover();
-            edits_as_split_twin(a, false, |a| a.rebuild_pieces(&mains(a), &[], 99.0, 2));
+            edits_as_split_twin(a, false, |a| a.rebuild_pieces(&mains(a), &[], 99.0, 2, &[]));
         }),
         ("one track of a stretch deleted", || {
             let (a, _) = double_with_crossover();

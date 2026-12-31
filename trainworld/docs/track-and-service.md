@@ -542,6 +542,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Blueprint track changes type with the Select tool's bar (`TrackApi::set_edges_kind`) by the rules of
   rebuilding constructed track below, keeping shape and level. High-speed track's cap is 320 km/h, which only a line's high-speed
   trains use; ordinary trains run on it at their 140. The track inspector shows the limit.
+  **Some tracks of a piece** (T-8494): a piece is high speed if any of its tracks is, and its other tracks are marked ordinary
+  (`TrackRec::ordinary`, save block `LOT1`; `Network::track_kind` is the one reader). `set_edge` keeps one form: all
+  ordinary is an ordinary piece, and neither that nor an all high-speed piece has marks. Each track has its own type's top speed and pays its
+  equal share of `tracks_share` at its own type's rate, in price and upkeep; what the piece shares (the tightest curve,
+  station prices) is high speed's. Rebuilding some tracks moves no rail and pays for the tracks that change; stations and road crossings
+  on the piece pay when the piece itself turns high speed or back. A track still in the blueprint beside built ones keeps its
+  type until Construct, also when the whole piece is rebuilt between ordinary and high speed. A crossover is as the slower of the two tracks it joins.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
   Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced at 1.8 times the double), curves down to 15 m for both kinds of tram track (`TRAM_MIN_RADIUS`, T-2997), 75 km/h cap, priced by level at 0.1x (on streets,

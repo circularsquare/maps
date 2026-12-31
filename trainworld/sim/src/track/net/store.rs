@@ -134,6 +134,7 @@ impl Network {
             edge_roads: vec![],
             edge_cost: vec![],
             edge_time: vec![],
+            ordinary_time: Default::default(),
             edge_free: vec![],
             pis: Pool::default(),
             laid_ramps: Pool::default(),

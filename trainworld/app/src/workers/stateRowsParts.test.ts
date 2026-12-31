@@ -31,6 +31,7 @@ interface EdgeFlags {
   join?: number;
   limit?: number;
   ramp?: number;
+  ordinary?: number;
 }
 
 interface NodeFlags {
@@ -70,12 +71,13 @@ function makeFakeApi(edges: Map<number, EdgeFlags>, nodes: Map<number, NodeFlags
     join_edges: () => { wholeCalls++; return pairs(edges, (e) => e.join ?? 0); },
     edge_limits: () => { wholeCalls++; return pairs(edges, (e) => e.limit ?? 0); },
     edge_ramps: () => { wholeCalls++; return pairs(edges, (e) => e.ramp ?? 0); },
+    ordinary_tracks: () => { wholeCalls++; return pairs(edges, (e) => e.ordinary ?? 0); },
     edge_flags_of: (want: Uint32Array) => {
       const out: number[] = [];
       for (const id of want) {
         const e = edges.get(id);
         if (!e) continue;
-        out.push(id, e.off ? 1 : 0, e.hsr ? 1 : 0, e.oneWay ?? 0, e.join ?? 0, e.limit ?? 0, e.ramp ?? 0);
+        out.push(id, e.off ? 1 : 0, e.hsr ? 1 : 0, e.oneWay ?? 0, e.join ?? 0, e.limit ?? 0, e.ramp ?? 0, e.ordinary ?? 0);
       }
       return Float64Array.from(out);
     },
@@ -130,6 +132,7 @@ function assertEdgeSetsEqual(got: EdgeSets, want: EdgeSets, label: string) {
   sameMap(got.joins, want.joins, `${label}.joins`);
   sameMap(got.limits, want.limits, `${label}.limits`);
   sameMap(got.ramps, want.ramps, `${label}.ramps`);
+  sameMap(got.ordinary, want.ordinary, `${label}.ordinary`);
 }
 
 function assertNodeSetsEqual(got: NodeSets, want: NodeSets, label: string) {
@@ -158,6 +161,7 @@ function restrictEdgeSets(whole: EdgeSets, ids: readonly number[]): EdgeSets {
     joins: fMap(whole.joins),
     limits: fMap(whole.limits),
     ramps: fMap(whole.ramps),
+    ordinary: fMap(whole.ordinary),
   };
 }
 
@@ -181,7 +185,7 @@ function restrictNodeSets(whole: NodeSets, ids: readonly number[]): NodeSets {
 
 // 1. Seed initial map state with varied edge and node flags.
 const edges = new Map<number, EdgeFlags>([
-  [10, { off: true, hsr: true, oneWay: 1, join: 3, limit: 120, ramp: 2 }],
+  [10, { off: true, hsr: true, oneWay: 1, join: 3, limit: 120, ramp: 2, ordinary: 12 }],
   [20, { oneWay: 2, limit: 80 }],
   [30, {}],
 ]);
@@ -206,7 +210,7 @@ assertEdgeSetsEqual(subEdgeSets, restrictEdgeSets(eState, subEdges), "edgeSetsOf
 assertNodeSetsEqual(subNodeSets, restrictNodeSets(nState, subNodes), "nodeSetsOf subset");
 
 // 3. `patchEdgeSets` parity: additions, mutations, flag removals, and edge deletion.
-edges.set(30, { hsr: true, oneWay: 2, join: 5, limit: 200, ramp: 1 }); // add flags to previously empty edge
+edges.set(30, { hsr: true, oneWay: 2, join: 5, limit: 200, ramp: 1, ordinary: 1 }); // add flags to previously empty edge
 edges.set(10, { off: false, hsr: false, oneWay: 0, join: 0, limit: 90, ramp: 0 }); // remove most flags, mutate limit
 edges.delete(20); // delete edge completely
 edges.set(40, { off: true, ramp: 4 }); // brand-new edge

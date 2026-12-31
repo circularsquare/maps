@@ -322,7 +322,7 @@ impl TrackApi {
         }
     }
 
-    /// T-4299: the edges and nodes whose list flags (the sets the rows read: an edge's off, high speed, way, joins, limit and ramp; a station's off, named, unbound, one track, one platform, fare zone, upgrades
+    /// T-4299: the edges and nodes whose list flags (the sets the rows read: an edge's off, high speed, way, joins, limit, ramp and ordinary tracks; a station's off, named, unbound, one track, one platform, fare zone, upgrades
     /// and their upkeep) moved since the last call, as `[edge count, edges..., nodes...]` ascending, or `[u32::MAX]` for
     /// every one: the rows patch their sets by these (`edge_flags_of`, `node_flags_of`) instead of reading every list.
     pub fn take_flag_changes(&mut self) -> Vec<u32> {
@@ -330,8 +330,8 @@ impl TrackApi {
         self.kept.take_flags()
     }
 
-    /// T-4299: per live edge among `ids`, 7 numbers: id, off, high speed, way,
-    /// joins, limit, ramp (`kept::edge_flags`).
+    /// T-4299: per live edge among `ids`, 8 numbers: id, off, high speed, way,
+    /// joins, limit, ramp, ordinary tracks (`kept::edge_flags`).
     pub fn edge_flags_of(&self, ids: &[u32]) -> Vec<u32> {
         ids.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| std::iter::once(e).chain(super::kept::edge_flags(&self.w.net, e))).collect()
     }

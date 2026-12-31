@@ -2029,7 +2029,7 @@ fn t8057_a_level_or_type_change_is_kept_in_both_places() {
             let (was, rail) = (both(&mut a, drawn, far), both(&mut a, built, joint));
             let r = match (level, kind) {
                 (Some(l), _) => a.set_edges_level(&[drawn], l),
-                (_, k) => a.set_edges_kind(&[drawn], k.unwrap()),
+                (_, k) => a.set_edges_kind(&[drawn], k.unwrap(), &[]),
             };
             want!(r == 0, "{case}: refused: {}", a.issues());
             if r != 0 {
@@ -2073,7 +2073,7 @@ fn t8057_a_level_or_type_change_is_kept_in_both_places() {
     // The joint dragged near the far end: the planned curve is too tight for high speed, the old place is straight.
     let (mut a, _, drawn, ..) = extended_and_dragged(false, [5960.0, 40.0], false);
     let start = a.save();
-    let r = a.set_edges_kind(&[drawn], 2);
+    let r = a.set_edges_kind(&[drawn], 2, &[]);
     want!(r != 0 && a.save() == start && a.issue_kinds() == "Geom:RadiusTooSmall", "too tight: {r}, {}, unchanged {}", a.issue_kinds(), a.save() == start);
     want!(a.last_skipped() == 1, "too tight: {} pieces left out", a.last_skipped());
 
@@ -2087,7 +2087,7 @@ fn t8057_a_level_or_type_change_is_kept_in_both_places() {
     };
     let was = mids(&mut a);
     assert!((was[0].0 .1 - was[1].0 .1).abs() > 1.0, "its two places differ: {was:?}");
-    let r = a.set_edges_kind(&[drawn], 4);
+    let r = a.set_edges_kind(&[drawn], 4, &[]);
     want!(r == 0, "tram: {}", a.issues());
     let now = mids(&mut a);
     want!(was.iter().zip(&now).all(|(w, n)| w.0 == n.0 && n.1 as f64 <= TrackKind::Tram.spec().platform.1 as f64), "tram: {was:?} -> {now:?}");
@@ -2136,7 +2136,7 @@ fn t8057_a_level_or_type_change_is_kept_in_both_places() {
     let r = a.set_edges_level(&[drawn], 1.0);
     let now = both(&mut a, drawn, far);
     want!(r == 0 && now.iter().all(|p| p.1 == up && p.2.is_none()) && now[0].0.kind == TrackKind::StreetTram && now[1].0.kind == TrackKind::Tram, "street tram raised: {r} {} {now:?}", a.issues());
-    let r = a.set_edges_kind(&[drawn], 1);
+    let r = a.set_edges_kind(&[drawn], 1, &[]);
     let now = both(&mut a, drawn, far);
     want!(r == 0 && now.iter().all(|p| p.0.kind == TrackKind::Regular && p.1 == up && p.2.is_none()), "street tram made regular: {r} {} {now:?}", a.issues());
 
