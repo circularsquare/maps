@@ -4,3 +4,5 @@
 
 **Call made mid-build, 12-30 23:32 (orchestrator, to t8514):** Cores are scarce tonight: start your game with --cores 1, your pictures need no trips. Stop it as soon as you have them.
 
+**Call made mid-build, 12-30 23:33 (orchestrator, to t8514):** The hosted game's cores can't be changed after all: stay queued for it, do the contact sheet and all else meanwhile, and no need to ask about the wait.
+
