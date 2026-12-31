@@ -245,7 +245,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
-- T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures (taking, 2026-12-31, agent t8559)
+- T-8559 [P2] {L:help-tutorial} Effective time help panel redrawn with pictures
   - Context: Hers, 12-31: a new effective time help panel with example trips, planes and one plot of all modes ("i love effective time panels!"). Third drawing: artifacts/trainworld/review/effective-time-3.png. Plan: notes/T-8559-plan.md
   - Goal: A player sees at a glance why a rider took the train, the car or a plane
 - T-8560 [P2] {L:help-tutorial} Demand window shows world curves with no city in view
@@ -388,15 +388,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
-  - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
-  - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
 - T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back
   - Context: T-8518's trial (notes/T-8518-trial.md): Berlin S41 and S42, Shanghai 4 (two patterns), Moscow metro 5 and 11 are stored as open lines whose two ends are stations of the same name 9 to 64 m apart, so trains turn there. Older than that change; look through all 63 for more.
   - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
-- T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds
-  - Context: T-8515's comparison, 12-31: Norrmalmstorg - Skansen runs 1,225 m from Skansen to Djurgardsskolan, the shipped build 213 m, on a hop partly off the map. In the T-8518 tree too; cause not traced yet (notes/T-8552.md).
-  - Goal: The hop is as short as in the shipped build, and no other rebuilt city has a new detour of this kind
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
   - Goal: Of the drawings that pass a line's stops about equally near, the shortest is taken; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt

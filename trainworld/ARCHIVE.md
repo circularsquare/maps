@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace (2026-12-31): closed without code: Landed in 37aa793c6: a rebuilt real network is compared with the shipped one before it replaces it.
+- T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds (2026-12-31): realnet.py#stops_along picks each call's pass so the line's way is shortest in one direction. Close check (Neon): done.
 - T-8306 [P4] {L:track-rework} A copied line gets its headway back once trains fit (2026-12-31): closed without code: Covered by T-8484 landing 3: a lowered row keeps its old number, and a button puts it back.
 - T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes (2026-12-31): closed without code: Landed with T-8533 in 785b437d8: a loop line's end gets its terminal in real networks.
 - T-8548 [P3] {L:track-rework} An ordinary line's last stop has a lit circle (2026-12-31): closed without code: Landed in aa17ca980: an ordinary line's last stop shows and follows the platform circle you press. notes/T-8548-plan.md.
