@@ -949,7 +949,7 @@ const MONORAIL: TrainSpec = TrainSpec {
     riders_scale: 0.8125,
     max_cars: 6,
     new_cars: None,
-    run_train_km: 4.0,
+    run_train_km: 2.0,
     run_car_km: 2.5,
     run_world_prices: false,
     wear_train_km: 0.5,

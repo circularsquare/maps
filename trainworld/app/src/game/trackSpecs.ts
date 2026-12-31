@@ -44,7 +44,7 @@ export const TRAIN_TYPES = {
     accel: 1, stopAddsS: 52.407407407407845, perHour: 38.00586510263929,
     averageKmh: { km: [35.85392843969015, 61.557948068397714, 71.11761477958662], mi: [31.822105535251385, 61.16746492778687, 70.98672913152153] } },
   monorail: { topKmh: 80, dwellS: 30, turnaroundS: 180, ridersScale: 0.8125, maxCars: 6, newCars: null,
-    runTrainKm: 4, runCarKm: 2.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 3, fleet: 8, pick: false, holdsTrack: true,
+    runTrainKm: 2, runCarKm: 2.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 3, fleet: 8, pick: false, holdsTrack: true,
     accel: 1, stopAddsS: 54.15123456790025, perHour: 33.63321799307958,
     averageKmh: { km: [36.30817120622569, 64.48117640555034, 75.4597357227191], mi: [32.05812226783898, 64.0387013158875, 75.30750339210134] } },
   metro: { topKmh: 100, dwellS: 25, turnaroundS: 180, ridersScale: 1, maxCars: 12, newCars: null,

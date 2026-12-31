@@ -27,7 +27,7 @@ Each line has a train length in cars. A new line starts at the length you set la
 | Intercity | US$2.5M | US$4 | US$2.5 |
 | High speed | US$3.75M | US$5 | US$3.5 |
 | Tram | US$2M | US$4 | US$2.5 |
-| Monorail | US$3M | US$4 | US$2.5 |
+| Monorail | US$3M | US$2 | US$2.5 |
 | Rubber-tired metro | US$2.5M | US$4 | US$4 |
 | Maglev | US$10M | US$10 | US$5 |
 | Cable car | US$0.1M | US$0.3 | |

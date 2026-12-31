@@ -414,11 +414,11 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     // stretch speeds 80 with reason 0
     let speeds = a.line_stretch_speeds(id);
     assert!((speeds[0] - 80.0).abs() < 1e-6 && (speeds[1] - 80.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
-    // running cost is 4 a train-km plus 2.50 a car-km
+    // running cost is 2 a train-km plus 2.50 a car-km
     let info = a.lines_info();
     let (len_km, tph, cars) = (info[9] / 1000.0, info[5], info[21]);
     let tk = tph * 2.0 * len_km;
-    assert!((run_hour(&a, 0) - (4.0 * tk + 2.5 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert!((run_hour(&a, 0) - (2.0 * tk + 2.5 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // high-speed option is refused and the line stays ordinary
     assert_ne!(a.set_line_type(id, TrainType::HighSpeed as u8), 0);
     assert_eq!(a.line_type(id), TrainType::Monorail as u8);
@@ -769,7 +769,7 @@ fn t7691_type_rows_hold_todays_values() {
         (TrainType::Train, 140.0, 1.0, 0.9, 30.0, 180.0, 0.9375, 20, None, 4.0, 2.5, 0, 2.5, Some(TrackKind::Regular)),
         (TrainType::HighSpeed, 320.0, 0.8, 0.9, 60.0, 180.0, 0.875, 20, None, 5.0, 3.5, 1, 3.75, Some(TrackKind::HighSpeed)),
         (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 0.75, 4, Some(2), 4.0, 2.5, 4, 2.0, Some(TrackKind::Tram)),
-        (TrainType::Monorail, 80.0, 1.0, 0.9, 30.0, 180.0, 0.8125, 6, None, 4.0, 2.5, 8, 3.0, Some(TrackKind::Monorail)),
+        (TrainType::Monorail, 80.0, 1.0, 0.9, 30.0, 180.0, 0.8125, 6, None, 2.0, 2.5, 8, 3.0, Some(TrackKind::Monorail)),
         // they run on train track with a top speed and longest train of their own
         (TrainType::Metro, 100.0, 1.2, 0.9, 25.0, 180.0, 1.0, 12, None, 4.0, 3.0, 0, 2.5, None),
         (TrainType::Intercity, 160.0, 0.9, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.5, 0, 2.5, None),
