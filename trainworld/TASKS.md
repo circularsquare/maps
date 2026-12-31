@@ -198,14 +198,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8524 [P2] {L:community} Shared games update themselves once a day
-  - Context: Hers, 12-30: few people share, maybe because a share is a snapshot sent again by hand. A share is at most 1 MB of drawing and 4 MB of save, and replaces the last. The player's browser draws it, so only while they play.
-  - Goal: A shared game stays current without a click, the player can turn it off, and playing doesn't slow while it draws
-- T-8557 [P3] {L:community} Newest in Community sorts by first share
+- T-8557 [P3] {L:community} Newest in Community sorts by first share (taking, 2026-12-31, agent t8557)
   - Context: From T-8524's plan: Newest sorts by last upload, so daily updates would push new shares down. Small shonei-server change (about 30 minutes): an automatic update keeps the place; one shared again with the button moves up. Also refuses an update for a share taken down meanwhile. Goes out with 0.6's server deploy, on Anita's word.
   - Goal: First-time shares stay visible in Newest while shared games update daily
 - T-8561 [P2] {L:community} {waits:the server deploy for 0.6 (deploy.ps1 sends the whole folder, so no half-built work in shonei-server before it)} Shared maps, server part one, who may open a map
-  - Context: First of T-5138's eight tasks (A1 in notes/T-5138-design.md). Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
+  - Context: First of T-5138's eight tasks. Plan: notes/T-5138-A1-plan.md (replaces T-8561-plan.md), next notes/T-5138-A2-plan.md. Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
   - Goal: The server knows a shared map and its people, and nobody else can open it
 - T-8566 [P3] {L:community} Share works with no city chosen on the schematic
   - Context: From T-8524, read in the code, not tried: with 'no city' chosen and the schematic closed, the clock worker sends no whole-network drawing, so Share waits 5 minutes and fails.
@@ -229,9 +226,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8569 [P2] {L:help-tutorial} Phone sliders, tick boxes and tutorial card can be used
-  - Context: From the phone check for 0.6, notes/T-8526.md faults 1 to 5, 6 in part and 14: sliders in Settings have no width, sliders and tick boxes are 5 px on sharp screens, the tutorial card covers the build figures, two tutorial steps and the Select tool's hover speak of a mouse. The live game has them too.
-  - Goal: Every slider, tick box and tutorial step works with a thumb on a phone
 - T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions
   - Context: Hers, 12-31: hovering a region in the achievements map says how many stars it has given in all ('like 8 star'). 'the number of points given by a region scale a bit... maybe for a region with >10m trips it can be double and with >30m trips it can be triple.'
   - Goal: A region's hover shows the stars earned there, and regions over 10M and 30M trips a day give twice and three times as many
