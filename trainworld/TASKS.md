@@ -47,7 +47,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8514 [P2] {L:code-health} Raw boxes, dropdowns and ticks look like the game's own
+- T-8514 [P2] {L:code-health} Raw boxes, dropdowns and ticks look like the game's own (taking, 2026-12-30, agent t8514)
   - Context: notes/code-health-2026-12-30-structure.md item 1, from her words 12-30 23:20. The default style in style.css gives the house border, background and tick; rules that repeat it go. Three dropdowns change: Schedule's station, Advanced fares' country or city, the fare zone bar's area.
   - Goal: No control a player sees has the browser's own look; pictures to her
 - T-8517 [P3] {L:code-health} List the places that decide where trains stop
@@ -377,6 +377,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
+- T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
+  - Context: notes/T-8508-plan.md, 12-30: 26 lines in the 63 real networks turn on one platform because another line runs on past their end, 13.5 trains an hour at most, 90 an hour short in all. Needs the sim's finishing step, untried. Barcelona L8, Shanghai 1.
+  - Goal: Those lines turn on two platforms and run the service the data gives
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -407,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8509 [P2] {L:station-placement} Station tag says the cars it will place (taking, 2026-12-30, agent t8509)
+- T-8509 [P2] {L:station-placement} Station tag says the cars it will place
   - Context: Hers, 12-30 23:20: with Auto and 12 cars set, hovering a tram track still says 12 cars, though a click places a short tram stop. Also the turning stop's dot has a dotted border, she wants plain white.
   - Goal: The tag names what a click places, back to 12 off the tram track; turning dots have a plain white border
 
@@ -429,6 +432,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
+- T-8519 [P2] {L:checks} A panel task's hosted game asks for one core
+  - Context: 12-30 night: four panel builds queued 15 minutes for 3 cores each, to click a panel in a game whose trips nobody needed; the first in line held up everyone behind it with 2 cores free. The launcher hosts the game, workers can't change it.
+  - Goal: UI builds get a one core game unless the brief asks for trips
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
