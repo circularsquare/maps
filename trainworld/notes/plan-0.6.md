@@ -1,7 +1,7 @@
 # Plan: 0.6, the next big update
 
-Kept by the trainworld orchestrator, rewritten in place. **No date.** Smaller updates may go out before it when Anita calls one.
-0.5.2.1 is live since 2026-12-27 17:36 (notes/plan-0.5.2.1.md). State below: 2026-12-31 04:30.
+Kept by the trainworld orchestrator, rewritten in place. **Aim: the evening of January 1 or January 2** (Anita, 12-31: "we should probably aim to get 0.6 out like maybe tomorrow evening or the day after. i feel like theres not much remaining for us to do. i mostly just need to playtest tmr i think to make sure terminals aren't wrong in some weird way").
+0.5.2.1 is live since 2026-12-27 17:36 (notes/plan-0.5.2.1.md). State below: 2026-12-31 09:40.
 
 ## The aim
 
@@ -30,20 +30,28 @@ out but at a high level start thinking". What misses it is decided when release 
 
 ## Being finished now
 
-| Task | For players | State |
+What isn't on master when the release is cut (January 1, about midday) goes in the update after; that is decided then, not before.
+
+| Task | For players | State 12-31 09:40 |
 |---|---|---|
-| T-8399, T-8278 | Planning doesn't move running trains; platform picks look both ways | landing |
-| T-8473 | Any mix of real cities and regions in one game (hers) | joining networks is landing; cutting at region edges and the window's part are planned |
-| T-8498 | Exact stops: a stop past the last one extends the line, the circle you press is the one that lights (hers) | being mended, then lands |
-| T-8371 | Turn back signs and arrows together | after T-8498; its second half waits for her answer on one arrow or two |
-| T-8484 | Red number at the track's limit, clock button to set a cut line back (hers) | red number in; the button after T-8399 |
-| T-8494 | Rebuild only some tracks of a bundle, and as rubber tire, maglev or monorail (hers) | picking them is in; two parts left |
-| T-8511 | Demand window with a map of trips between countries (hers) | in; the map's data comes with the next freeze |
-| T-8203, T-8438 | Each line stores its own mode; planned crossovers go with their track | written, to bring onto master |
-| T-8492, T-8527 | Both platforms at a mended line's ends; the station panel lists only lines that stop there | being built |
-| T-8503, T-8508, T-8405, T-8533, T-8518 | Real networks: Shanghai Line 4, two lines at half service, trams and trains on their own side | wait for the end of the Europe data run |
-| T-8515 | A rebuilt real network that lost many trains is refused | after those; then all 63 networks are rebuilt once |
-| T-8524 | Shared games update themselves once a day (her idea) | waits for her answer on the default |
+| T-8548, T-8528 | Last stops show their platform with Exact off; exact lines survive a side switch | landing now |
+| T-8484 | Clock button to set a cut line back | long checks |
+| T-8494 | Rebuild only some tracks of a piece | under the hood on master, buttons being built |
+| T-8371 | Turn back sign and one arrow together | after T-8548 |
+| T-8438 | Planned crossovers go with their line | merged and reviewed, one finding, then checks |
+| T-8203 1b | Each line stores its own mode | coming onto master; takes a save level, so after part 1 of the 63 |
+| T-8473 | Regions cut out of a real network, the picker | Taipei doesn't cut yet; then the picker |
+| T-8518, T-8533, T-8515, T-8552 | Real networks: Terminals, sides, comparison, Stockholm | checked, wait for world data's run |
+| T-8551, T-8553 | Real ring lines run round; Paris 7 | being built, part 2 of the rebuild |
+| T-8554, T-8558, T-8555, T-8556, T-8560, T-8524, T-8559 | Region colors and stars, failed city tag, thinner black middle, world demand curves, daily community updates, effective time panel | being built or planned |
+
+### The order
+
+1. **Today:** the landings above; the 63 in two parts; 8800 rebuilt this evening with everything on master.
+2. **Tonight:** release review by area, all 43 held saves, riders on the big save (T-7193), full Rust run, the changelog cut to what a player reads, the list of new texts, phone screenshots (T-8526).
+3. **January 1, morning:** one publishable freeze (code, rows, packs, real networks); Anita plays terminals; her look at the phone pictures, new texts and changelog. Cut at about midday on a release branch.
+4. **Afternoon:** 15 languages, smoke, memory and speed against 0.5.2.1, zones that moved, playtest list.
+5. **Her yeses, together:** the server deploy (6 MB saves, Friends, modded scores hidden, Newest by first share), the publish, the website push (with the sources list).
 
 ## What decides when it is ready
 
@@ -72,4 +80,4 @@ data's next pack run, trams and main trains on their own side in real networks (
 
 ## After it
 
-Shared maps, taking turns (T-5138); the bus update (T-8317 to T-8320); the itch.io download (T-3988); T-3453, T-2511, T-3413.
+Shared maps, taking turns (T-5138; started 12-31, switched off, her yes); the bus update (T-8317 to T-8320); the itch.io download (T-3988); T-3453, T-2511, T-3413.
