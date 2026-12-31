@@ -362,9 +362,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8518 [P3] {L:real-networks} {waits:T-8405 on master (same two Rust files); planned and checked, 35 min, before the 63} A Terminal at real line ends another line passes
   - Context: notes/T-8508-plan.md, 12-30: 26 lines in the 63 real networks turn on one platform because another line runs on past their end, 13.5 trains an hour at most, 90 an hour short in all. Needs the sim's finishing step, untried. Barcelona L8, Shanghai 1.
   - Goal: Those lines turn on two platforms and run the service the data gives
-- T-8533 [P3] {L:real-networks} {waits:waits for T-8405 on master} A real line can state its own running side
-  - Context: notes/T-8405-lines.md, 12-31: after T-8405, Roma Viterbo and Stockholm 21 run on the wrong side. Seven lines get a stated side in realauto.json, and the build report lists strong lines that measure otherwise. After T-8405 on master, before the 63 are rebuilt. About 45 minutes.
-  - Goal: Those seven lines run on their real side, and a new city's odd lines show in its report
+- T-8533 [P1] {L:real-networks} {waits:T-8405 on master} A real line runs on the side its tracks show
+  - Context: notes/T-8533-plan.md, 12-31: after T-8405 each kind has one side, but Roma Viterbo, Stockholm 21 and six more run on the other. Trams, light rail and trains follow their own tracks where these show it clearly, metros never. Chicago and Madrid get a stated side by kind. After T-8518, before the 63 are rebuilt.
+  - Goal: Every line in the 63 runs on its real side, and a new city's odd lines show in its report
 - T-8547 [P2] {L:real-networks} {waits:the diagnosis (notes/T-8547.md)} Rome's tram 19 no longer goes round a block
   - Context: Found in T-8405's trial (notes/T-8405-trial.md): a rebuilt Rome has a 1,243 m hop for stops 587 m apart, the shipped one 632 m. Already so on master, commit unknown; the corridor model has the loop too, so the build's detour check misses it. Diagnosis running, before the 63 are rebuilt.
   - Goal: No rebuilt real network has a hop that loops where the shipped one doesn't
@@ -415,7 +415,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8542 [P3] {L:cleanup} One way to start a game in the worker
   - Context: Plan notes/T-8542-plan.md (from notes/code-health-2026-12-31-workers.md). A new game always starts in a fresh page, yet the worker keeps a message and about 30 resets for starting one in place, and five copies of a failed opening. A second open in place stays: a newer account copy and the checks use it. After T-8473 landing 2.
   - Goal: Starting a game and failing to open one are each written once
-- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read (taking, 2026-12-31, agent t8543b)
+- T-8543 [P3] {L:cleanup} The trip snapshot carries only what is read
   - Context: NetworkSnapshot.version is still sent and stored, and read nowhere: remove it (clockDemand.ts, protocolDemand.ts).
   - Goal: Every field of the snapshot has a reader
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
