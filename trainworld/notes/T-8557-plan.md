@@ -100,6 +100,10 @@ All in `C:/Users/anita/projects/shonei-server/`. They are not under the next hea
 ## Production files
 - `trainworld/app/src/game/community.ts#makeShare#lookDaily`
 - `trainworld/docs/ui-windows.md`
+- `trainworld/app/src/workers/clockPost.ts#postDiagram` (T-8566, same tree)
+- `trainworld/app/src/diagram/view.ts` (T-8566)
+- `trainworld/docs/ui-diagram.md` (T-8566)
+- `trainworld/changelog/next.json` (T-8566)
 
 ## Time and builder
 - Server half: about 30 minutes, Sonnet subagent in shonei-server. It can start now. It commits there only if its brief says so, by explicit path.
