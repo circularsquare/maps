@@ -6,11 +6,16 @@ const { gameStamp } = await import("../workers/clockSaves");
 const { demandAskTurn, demandCovered, demandEdit, demandHeld, demandUpdating, networkWorld, sentNetwork, submittedNetwork, networkSent } = await import("../game/demand");
 const { continueWithoutDemand, gameReady, loadFailed, noTrips, tripsOff } = await import("../game/loading");
 const { travelOpen, travelParts, travelPin, travelStatus, travelTarget, travelPinned, travelSpot, travelNote, travelPicture,
-  travelMinutes, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag } = await import("./travelState");
+  travelMinutes, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag, travelPercent, travelColour } = await import("./travelState");
 
 function check(ok: boolean, message: string) {
   if (!ok) throw new Error(message);
 }
+
+const percent = (m: number) => parseFloat(travelPercent(m));
+check(percent(0) === 0 && percent(600) === 100 && percent(601) === 100, "Scale ends at ten hours");
+for (let m = 1; m <= 600; m++) check(percent(m) > percent(m - 1), "Each minute advances the marker");
+check(travelColour(60) === 0xf0609a && travelColour(720) === 0x5c0a12, "Pink at one hour, dark red beyond ten");
 
 const service = (base: number) => ({ fare: { base, perKm: 0.1 }, stations: [], lines: [] });
 const game = gameStamp.peek();
@@ -91,6 +96,8 @@ travelSpot(other, false);
 check(travelTarget.value === point && Number.isNaN(travelMinutes.value), "The pin wins, but the old dot has no pin time");
 travelPicture.value = { ...frame, pinned: true };
 check(travelMinutes.value === 38, "The pinned picture answers the hover");
+travelPicture.value = { ...frame, pinned: true, minutes: () => 190 };
+check(travelTag()?.[0] === "3h 10min to the pin", "Pin times use the scale's duration units");
 travelSpot(null, false);
 check(Number.isNaN(travelMinutes.value) && travelTarget.value === point, "Leaving clears the bar marker only");
 travelSpot(other, true);

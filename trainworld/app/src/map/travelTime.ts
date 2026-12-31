@@ -8,12 +8,14 @@ import { zoneShown } from "../game/realms";
 import { mercLat } from "../game/terrain";
 import { placeAt } from "../game/zones";
 import { REST_MS } from "./hoverRest";
-import { BUBBLE_RES, cellWidthM } from "../workers/commutersProtocol";
+import { BUBBLE_RES, cellWidthM, parentIndex } from "../workers/commutersProtocol";
 import { travelQueries } from "../workers/demandClient";
-import type { TravelPoint } from "../workers/demandProtocol";
+import { travelIndex, type TravelPoint } from "../workers/demandProtocol";
 import { refreshHover } from "./demandHover";
 import { styleUp } from "./styleReady";
 import { mapRaster, rasterBox, type RasterBox } from "./terrainTint";
+import { h3Outline } from "./h3Outline";
+import { ownership, paint, sameView, travelGeometry, type Geometry } from "./travelPicture";
 import { travelColour, travelOpen, travelParts, travelPending, travelPicture, travelPin, travelPinned, travelSpot,
   travelNetwork, travelQuestion, travelStatus, travelTarget, watchTravel, type TravelCells } from "./travelState";
 
@@ -31,44 +33,36 @@ export function travelPointer(map: MlMap, place: { lng: number; lat: number } | 
   travelSpot({ x, y, city }, click);
 }
 
-function picture(box: RasterBox, parts: Float64Array[]) {
+function picture(box: RasterBox, res: number, cities: string[], parts: (Float64Array | undefined)[], old?: Geometry) {
   const { W, H, x0, x1, y0, y1 } = box;
   const sx = W / (x1 - x0), sy = H / (y1 - y0);
-  const minutes = new Float32Array(W * H).fill(NaN);
-  const areas = new Uint32Array(W * H);
-  let area = 0;
-  const distance = new Float32Array(W * H).fill(Infinity);
-  const pixels = new Uint8ClampedArray(W * H * 4);
-  // Assign overlaps to the nearest centre. The radius limits each area's reach at gaps in the data.
-  for (const part of parts) for (let i = 0; i < part.length; i += 4) {
-    area++;
-    const p = MercatorCoordinate.fromLngLat([part[i], part[i + 1]]);
-    const cx = (p.x - x0) * sx - 0.5, cy = (p.y - y0) * sy - 0.5;
-    const r = part[i + 3] * p.meterInMercatorCoordinateUnits() * sx;
-    const left = Math.max(0, Math.ceil(cx - r)), right = Math.min(W - 1, Math.floor(cx + r));
-    const bottom = Math.min(H - 1, Math.floor(cy + r));
-    const time = part[i + 2], rgb = travelColour(time);
-    for (let y = Math.max(0, Math.ceil(cy - r)); y <= bottom; y++) {
-      const dy = (y - cy) ** 2;
-      for (let x = left; x <= right; x++) {
-        const d = (x - cx) ** 2 + dy, j = y * W + x;
-        if (d > r * r || d >= distance[j]) continue;
-        distance[j] = d;
-        minutes[j] = time;
-        areas[j] = area;
-        pixels[4 * j] = rgb >> 16;
-        pixels[4 * j + 1] = rgb >> 8 & 255;
-        pixels[4 * j + 2] = rgb & 255;
-        pixels[4 * j + 3] = 221;
-      }
+  function project(id: bigint, cx: number) {
+    return h3Outline(id).map((ll): [number, number] => {
+      const corner = MercatorCoordinate.fromLngLat(ll);
+      // Unwrap corners on the center's side of the antimeridian.
+      return [(corner.x + Math.round(cx - corner.x) - x0) * sx - 0.5, (corner.y - y0) * sy - 0.5];
+    });
+  }
+  const parentOf = parentIndex(BUBBLE_RES[1]);
+  function* cells(rows: Float64Array[]) {
+    for (const part of rows) for (let i = 0; i < part.length; i += 4) {
+      const p = MercatorCoordinate.fromLngLat([part[i], part[i + 1]]);
+      const id = travelIndex(part[i + 3]);
+      const key = res === BUBBLE_RES[0] ? parentOf(id) : id;
+      const parent = key === id ? undefined : { id: key, outline: () => project(key, p.x) };
+      yield { x: (p.x - x0) * sx - 0.5, y: (p.y - y0) * sy - 0.5, outline: project(id, p.x), parent };
     }
   }
+  const geometry = travelGeometry(box, res, cities, parts, rows => ownership(W, H, cells(rows)), old);
+  const { areas } = geometry;
+  const { pixels, times } = paint(geometry, parts, travelColour);
   function index(point: TravelPoint) {
     const p = MercatorCoordinate.fromLngLat(worldToLonLat(point.x, point.y));
     const x = Math.floor((p.x - x0) * sx), y = Math.floor((p.y - y0) * sy);
     return x >= 0 && x < W && y >= 0 && y < H ? y * W + x : -1;
   }
-  return { pixels, area: (p: TravelPoint) => areas[index(p)] ?? 0, minutes: (p: TravelPoint) => minutes[index(p)] ?? NaN };
+  const area = (p: TravelPoint) => areas[index(p)] ?? 0;
+  return { geometry, pixels, area, minutes: (p: TravelPoint) => times[area(p)] };
 }
 
 type Request = NonNullable<ReturnType<typeof travelQuestion>>;
@@ -80,6 +74,7 @@ export function startTravelTime(map: MlMap) {
   const marker = new Marker({ element });
   const visible = new Map<string, TravelCells>();
   let current: Request | undefined, queued = false, epoch = 0, busy = false;
+  let geometry: Geometry | undefined;
   let rest = 0;
   // A solver may spend minutes between yields. Keep just the newest follow-up per city.
   const slow = new Map<string, () => Promise<void>>();
@@ -106,6 +101,7 @@ export function startTravelTime(map: MlMap) {
       current = undefined;
       queued = false;
       marker.remove();
+      geometry = undefined;
       raster.hide();
       visible.clear();
     }
@@ -130,6 +126,7 @@ export function startTravelTime(map: MlMap) {
     const south = mercLat(box.y1), north = mercLat(box.y0);
     const cities = zonesTouching(box.lonW, south, box.lonE, north)
       .filter(c => isActive(c.id) && zoneShown(c.id) && pool.travelOpen(c.id));
+    const ids = cities.map(c => c.id);
     if (cities.some(c => c.id !== pin.city)) await loadMarketRows();
     const pinRoad = marketRow(cityById(pin.city).place)?.road ?? NaN;
     const metres = 1 / (512 * 2 ** map.getZoom() * MercatorCoordinate.fromLngLat(map.getCenter()).meterInMercatorCoordinateUnits());
@@ -139,7 +136,9 @@ export function startTravelTime(map: MlMap) {
       if (!live()) return;
       const width = cellWidthM(res);
       if (width < 4 * metres && res > 0) return level(res - 1);
-      const [west, s, east, n] = widenBox([box.lonW, south, box.lonE, north], width);
+      // A weighted center can be near the far edge of a merged parent.
+      const margin = 2 * cellWidthM(Math.min(res, BUBBLE_RES[1]));
+      const [west, s, east, n] = widenBox([box.lonW, south, box.lonE, north], margin);
       const request = (c: typeof cities[number]) => pool.travel(c.id, job.version, {
         pin, res, west, south: s, east, north: n, road: marketRow(c.place)?.road ?? NaN, pinRoad,
       });
@@ -164,7 +163,9 @@ export function startTravelTime(map: MlMap) {
         const completeAt = travelStatus.peek() === null ? job.view : null;
         visible.clear();
         parts.forEach((cells, i) => { if (cells) visible.set(cities[i].id, { res, cells }); });
-        const { pixels, area, minutes } = picture(box, parts.filter(v => v !== undefined));
+        const frame = picture(box, res, ids, parts, geometry);
+        geometry = frame.geometry;
+        const { pixels, area, minutes } = frame;
         raster.draw(box, pixels);
         travelPicture.value = { point, pinned: job.pinned, area, minutes, completeAt };
         return undefined;
@@ -179,7 +180,8 @@ export function startTravelTime(map: MlMap) {
         requestAnimationFrame(draw);
       });
     };
-    return level(BUBBLE_RES[0]);
+    // A late city may already have forced this view to coarsen.
+    return level(geometry && sameView(geometry, box, ids) ? geometry.res : BUBBLE_RES[0]);
   };
 
   // Only a view or network change invalidates work in flight. Mouse moves replace the next job.
@@ -247,6 +249,7 @@ export function startTravelTime(map: MlMap) {
   watchTravel();
   effect(() => {
     if (!travelOpen.value) return;
+    void loadMarketRows();
     return () => {
       epoch++;
       current = undefined;

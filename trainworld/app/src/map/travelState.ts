@@ -8,7 +8,7 @@ import { gameStamp } from "../workers/clockSaves";
 import { demandAskTurn, demandEdit, demandHeld, sentNetwork, submittedNetwork } from "../game/demand";
 import type { Service } from "../workers/demandClientCores";
 import type { TravelAnswer, TravelPin, TravelPoint } from "../workers/demandProtocol";
-import { t, tNumber } from "../i18n";
+import { t, tDurationMin } from "../i18n";
 import { touchInput } from "./touch";
 
 export const travelOpen = signal(false);
@@ -60,7 +60,7 @@ export const travelMinutes = computed(() => {
 export function travelTag() {
   const m = travelMinutes.peek();
   if (Number.isNaN(m)) return null;
-  return [Number.isFinite(m) ? t("travel.time", { time: t("inspector.min", { n: tNumber(Math.round(m)) }) }) : t("travel.none")];
+  return [Number.isFinite(m) ? t("travel.time", { time: tDurationMin(m) }) : t("travel.none")];
 }
 
 export function watchTravel() {
@@ -121,19 +121,14 @@ export function travelParts(replies: (TravelAnswer | null)[], hasPicture: boolea
   return parts;
 }
 
-export const travelMarks = [15, 30, 45, 60, 90, 120];
-const stops = [0, ...travelMarks, 150];
-const colours = [0xfff5aa, 0xd3eb83, 0x7ed497, 0x38bbaa, 0x3899c5, 0x5366b5, 0x59358b, 0x321452];
+export const travelMarks = [0, 30, 60, 120, 240, 600];
+const colours = [0xfff6b0, 0xa8e37d, 0x8ac6fa, 0xb893f7, 0xf0609a, 0x93791a, 0x2a6b20, 0x2f4d85, 0x541a78, 0x5c0a12];
 function travelPosition(time: number) {
-  const hi = stops.findIndex(m => m > time);
-  if (hi < 0) return stops.length - 1;
-  if (!hi) return 0;
-  return hi - 1 + (time - stops[hi - 1]) / (stops[hi] - stops[hi - 1]);
+  return time <= 60 ? Math.max(0, time) / 15 : 4 + 5 * Math.log10(Math.min(time / 60, 10));
 }
 
-export const travelPercent = (time: number) => travelPosition(time) * 100 / (stops.length - 1) + "%";
-export const travelGradient = "linear-gradient(to right, " + colours.map((c, i) =>
-  "#" + c.toString(16) + " " + travelPercent(stops[i])).join(",") + ")";
+export const travelPercent = (time: number) => travelPosition(time) * 100 / (colours.length - 1) + "%";
+export const travelGradient = "linear-gradient(to right, " + colours.map(c => "#" + c.toString(16)).join(",") + ")";
 
 export function travelColour(time: number) {
   if (!Number.isFinite(time)) return 0x96969e;

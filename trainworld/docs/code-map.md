@@ -330,6 +330,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `regionMap.ts` draws and navigates the world map in `ui/RegionGoals.tsx` and `ui/RealNetworks.tsx`.
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
 - `demFlat.ts`: flattened hillshade
+- `travelTime.ts` draws the travel times from `travelState.ts` using `h3Outline.ts` for H3 boundaries and `travelPicture.ts` for pixel ownership and colors.
 - `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse
 
 ### src/ferry/

@@ -1,7 +1,7 @@
 import { travel_walkable, type DemandApi } from "../wasm/demand/sim";
 import { cityToLonLat, cityToWorld, worldToCity, type CityId } from "../game/cities";
-import { BUBBLE_RES, cellGroups, cellWidthM } from "./commutersProtocol";
-import type { TravelArea, TravelPoint, TravelPin } from "./demandProtocol";
+import { cellGroups } from "./commutersProtocol";
+import { travelKey, type TravelArea, type TravelPoint, type TravelPin } from "./demandProtocol";
 import type { JobCluster } from "./demandWorkerState";
 import { cityNetwork, fareIn } from "./demandWorkerTools";
 import { popFares } from "./popFares";
@@ -54,7 +54,7 @@ function project(a: DemandApi, c: JobCluster | undefined, city: CityId, q: Trave
 }
 
 function groups(city: CityId, { h3, xy }: Pick<CityGeometry, "h3" | "xy">, res: number) {
-  const { count, groupOf } = cellGroups(h3, res);
+  const { count, groupOf, indices } = cellGroups(h3, res);
   const values = new Float64Array(4 * count);
   const n = new Uint32Array(count);
   for (let i = 0; i < groupOf.length; i++) {
@@ -66,9 +66,11 @@ function groups(city: CityId, { h3, xy }: Pick<CityGeometry, "h3" | "xy">, res: 
   for (let g = 0; g < count; g++) {
     const k = g * 4;
     [values[k], values[k + 1]] = cityToLonLat(values[k] / n[g], values[k + 1] / n[g], city);
-    // A merged cell keeps its larger footprint at the finest detail.
-    const r = res === BUBBLE_RES[0] ? Number(h3[g] >> 52n & 15n) : res;
-    values[k + 3] = cellWidthM(r) * 0.75;
+  }
+  let k = 3;
+  for (const id of indices) {
+    values[k] = travelKey(id);
+    k += 4;
   }
   return { values, groupOf, ready: false };
 }

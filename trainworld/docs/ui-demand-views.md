@@ -96,15 +96,33 @@ network before the first picture. A question waits only for work that will
 wake it when it ends, even on failure. Otherwise answer with what is available.
 Keep the pin and draw the other cities' answers. Choose the resolution from
 fresh answers alone, coarsening the whole picture if a late answer puts it over the limit.
-Reuse a busy city's cells only for the same destination at that resolution,
+Reuse a busy city's times only for the same destination at that resolution,
 otherwise leave its area blank until it answers. Before the first picture
 the key says Calculating travel times.
 
 Start with individual cells regardless of the bubble detail setting. Group
 them only as needed to keep areas about four screen pixels across or larger
 and fit at most 300,000 per picture. Show the fastest time in each area
-without smoothing, at 221/255 opacity. The key marks 15, 30, 45, 60, 90 and 120
-minutes. Grey means unreachable. Water and gaps have no time.
+without smoothing, at 221/255 opacity. Fill the H3 outline of each cell or, when
+grouped, its parent at the chosen resolution. Where outlines overlap,
+including when two zones share one parent, the nearer weighted center wins.
+
+A merged cell can keep just one child's index. At the finest level, fill
+remaining gaps inside each occupied resolution 8 parent with the time of
+its nearest stored cell, measured from weighted centers. This also colors
+empty children of that parent. Leave pixels outside both sets of outlines
+clear and without a time.
+
+Keep every loaded city's outlines for the view and resolution even while its
+times are pending. A new destination only repaints the existing areas. Rebuild
+ownership when the view, resolution, loaded cities or their cell geometry changes.
+Keep the chosen resolution for the same view and cities, including any coarsening
+needed for a late answer.
+
+The key marks 0 and 30 minutes and 1, 2, 4 and 10 hours. Colors change from
+light yellow to pink in four equal steps over the first hour, then to dark red
+in five logarithmic steps up to ten hours. Longer trips stay dark red.
+The hover still shows the full time in hours and minutes. Grey means unreachable. Water and gaps have no time.
 
 The simulation measures journeys **toward** the pin on the whole connected network
 using midday service (10:00–16:00). For each pair of distinct stations, use the

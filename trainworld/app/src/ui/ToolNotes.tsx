@@ -30,7 +30,7 @@ import { InstallBanner, installBannerApplies } from "./InstallBanner";
 import { RetryNote } from "./RetryNote";
 import { FAILED_QUERY, gameStamp, markLegacyAsked, markTypesAsked, purchaseText, queryClock, saveSlotsState, SKIPPED_QUERY } from "../workers/clockClient";
 import { displayedStopCount } from "../game/exactRows";
-import { t, tNumber } from "../i18n";
+import { t, tDurationMin } from "../i18n";
 import { MapScale } from "./MapScale";
 import { travelGradient, travelMarks, travelMinutes, travelNote, travelOpen, travelPercent, travelPinned } from "../map/travelState";
 
@@ -131,7 +131,7 @@ function DistanceBar() {
 function TimeBar() {
   const at = travelMinutes.value;
   return <MapScale gradient={travelGradient} marker={Number.isFinite(at) ? travelPercent(at) : undefined}
-    marks={travelMarks.map(m => ({ at: travelPercent(m), label: t("inspector.min", { n: tNumber(m) }) }))} />;
+    marks={travelMarks.map(m => ({ at: travelPercent(m), label: tDurationMin(m) }))} />;
 }
 
 function Notice() {

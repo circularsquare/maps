@@ -231,7 +231,10 @@ export interface TravelArea {
   road: number; pinRoad: number;
 }
 export type TravelRequest = TravelPoint | TravelArea;
-/** Longitude, latitude, minutes and nominal radius in metres per visible group. */
+// Resolutions through 9 end in at least 18 one bits. Omitting 16 fits the index exactly in a double.
+export const travelKey = (id: bigint) => Number(id >> 16n);
+export const travelIndex = (key: number) => (BigInt(key) << 16n) | 0xffffn;
+/** Longitude, latitude, minutes and travelKey per visible group. */
 export type TravelAnswer = TravelPin | "noCell" | Float64Array;
 export const MARKET_QUERIES: ReadonlySet<QueryKind> = new Set<QueryKind>(["icSel", "icStation", "icTrip", "airLegs", "regLegs", "icEveryday", "icZone"]);
 /** T-3373 B: an answer about a split solve lists the populations it covers (`pops`): zone ids, and this for the
