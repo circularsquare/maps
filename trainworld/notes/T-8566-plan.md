@@ -77,6 +77,6 @@ VERDICT: simplest
 ## After the check (orchestrator, 12-31; overrides the text above)
 
 From `T-8566-check.md`: with the schematic open and no city ticked, a share or a daily update must not show "Calculating diagram" on the empty schematic. In
-`trainworld/app/src/map/diagram/view.ts` the progress line is guarded: it shows only when cities are ticked (`plan.length`). That file's progress handler is a production
+`trainworld/app/src/diagram/view.ts` the progress line is guarded: it shows only when cities are ticked (`plan.length`). That file's progress handler is a production
 file too (add it with `--files` if the brief asks). Step 3 of the game run also reads that the canvas stays empty and `diagramProgress` stays null.
 Built in one landing with T-8557's game half, after T-8524 is on master.
