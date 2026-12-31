@@ -65,7 +65,7 @@ What isn't on master when the release is cut (January 1, about midday) goes in t
 ## Before publishing
 
 - **The phone**: check the controls and show Anita screenshots (T-8526, she asked to be reminded).
-- A game in every language opened once: `sideSwitch.ask` and the other new strings are English only so far.
+- A game in every language opened once: `sideSwitch.ask` and the other new strings are English only so far. `sideSwitch.ask` comes first: its 15 old translations still expect a side, so they always ask about switching to the right (checks/i18n.mjs reports it).
 - The server deploy, one yes for all of it: 6 MB saves (T-8270), Friends, modded scores hidden (T-8264).
 - A new freeze, its rows and packs together (T-7995's lesson: code, rows and freeze from one base), the trials of `docs/orchestrator/publish.md`.
 - Changelog: over 260 lines waiting, to be cut to what a player reads; c014, c015, c042 looked at again; lines that shipped in 0.5.2.1 stay
