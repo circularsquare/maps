@@ -865,8 +865,22 @@ void main() {
   vec2 carD = d + vec2(0.0, offsetM);
   vec4 O; int rowL, rowO; bool contStart, contEnd;
   otherRow(line, g_run, a_bay, O, rowL, rowO, contStart, contEnd);
-  vec4 Rc; vec2 dc; int rc;
-  vec3 p = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD, Rc, rc, dc);
+  // Heading along the chord between the train's two real ends (as its bogies sit on the track), not
+  // the sample segment under its centre, which turns in steps on curves (T-047). Its real length, never
+  // the minimum drawn one: the timetable keeps the real body off a reversal in its row, a longer chord can fold over it.
+  float h = g_round.y < 1.0 || g_round.x > 0.0 ? 5.0 : max(0.5 * (u_detail ? pitchM : totalM), 1.0); // a cabin's way round is its run's last 5 m on
+  // Its middle, back and front, each with its row's lane and place. One call in a loop: Windows' shader compiler copies a function
+  // in wherever it is called, and its time grows far faster than the program, so a second call adds seconds to a first start (T-8581)
+  vec4 Rc; vec2 dc, lb, lbb, lbf;
+  vec3 p, back, front, pl, plb, plf;
+  for (int k = 0; k < 3; k++) {
+    vec4 R; int rr; vec2 rd; vec3 place;
+    vec3 at = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + vec2(0.0, k == 1 ? -h : k == 2 ? h : 0.0), R, rr, rd);
+    vec2 lane = laneAt(R, rd, place);
+    if (k == 0) { p = at; Rc = R; dc = rd; lb = lane; pl = place; }
+    else if (k == 1) { back = at; lbb = lane; plb = place; }
+    else { front = at; lbf = lane; plf = place; }
+  }
   // T-3420: a car on a hidden level is not drawn, one on a ramp toward it fades out
   float lvShown = 1.0;
   if (u_level_hide != 0) {
@@ -882,18 +896,9 @@ void main() {
   if (u_detail) px.x = max(bus ? 2.8 * BUS_LEN * u_dpr : 2.0 * u_dpr, pitchM * (bus ? 1.2 : 1.0) * kM * u_px_per_unit - (tram ? 0.0 : max(1.5 * u_dpr, kM * u_px_per_unit)));
   // on its own track as double track parts (T-658): narrowing to its true 3 m, so two trains
   // passing never touch
-  vec3 pl, plb, plf;
-  vec2 lb = laneAt(Rc, dc, pl);
   float lane = u_lane * lb.x;
   px.y = mix(px.y, (tram ? 2.4 : 3.0) * kM * u_px_per_unit, lane);
   if (cabin) px = vec2(max(0.7 * u_min_px.y, 3.0 * kM * u_px_per_unit));
-  // Heading along the chord between the train's two real ends (as its bogies sit on the track), not
-  // the sample segment under its centre, which turns in steps on curves (T-047). Its real length, never
-  // the minimum drawn one: the timetable keeps the real body off a reversal in its row, a longer chord can fold over it.
-  float h = g_round.y < 1.0 || g_round.x > 0.0 ? 5.0 : max(0.5 * (u_detail ? pitchM : totalM), 1.0); // a cabin's way round is its run's last 5 m on
-  vec4 Rb, Rf; vec2 db, df; int rb, rf;
-  vec3 back = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - vec2(0.0, h), Rb, rb, db);
-  vec3 front = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + vec2(0.0, h), Rf, rf, df);
   vec4 c = project(p.xy);
   vec4 cb = project(back.xy);
   vec4 cf = project(front.xy);
@@ -905,7 +910,6 @@ void main() {
   vec2 nrm = vec2(-sdir.y, sdir.x);
   // T-2182: its two ends each shifted by the band there, so a train easing sideways with its band
   // turns with it rather than sliding crabwise
-  vec2 lbb = laneAt(Rb, db, plb), lbf = laneAt(Rf, df, plf);
   float pxm = kM * u_px_per_unit;
   float shB = shiftAt(lbb, plb.z, back.z, pxm), shF = shiftAt(lbf, plf.z, front.z, pxm);
   float shift = shiftAt(lb, pl.z, p.z, pxm);

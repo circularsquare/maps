@@ -138,11 +138,9 @@ for (const end of [0, 1]) {
 // TRAIN_VS holds waysGlsl, calls trainRowAt for car and chord ends, and has no lineAtX
 assert(TRAIN_VS.includes(glsl), "TRAIN_VS holds waysGlsl");
 assert(!TRAIN_VS.includes("lineAtX"), "TRAIN_VS has no lineAtX");
-for (const call of [
-  "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD, Rc, rc, dc)",
-  "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - vec2(0.0, h), Rb, rb, db)",
-  "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + vec2(0.0, h), Rf, rf, df)",
-]) assert(TRAIN_VS.includes(call), `TRAIN_VS has ${call}`);
+// (one call for all three: each more is another copy for Windows' shader compiler, T-8581)
+assert(TRAIN_VS.includes("carD + vec2(0.0, k == 1 ? -h : k == 2 ? h : 0.0)"), "TRAIN_VS places a car's middle, back and front");
+for (const fn of ["trainRowAt(", "laneAt("]) assert(TRAIN_VS.split(fn).length === 3, `TRAIN_VS calls ${fn}) once`);
 checked += 5;
 
 // u_tail's texture unit stays a vertex-sampler one (WebGL2 guarantees 16: units 0-15), bound in bindTrainTextures

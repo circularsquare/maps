@@ -286,6 +286,8 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
 - `renderer.ts` coordinates the WebGL2 renderer. Follow a pass through `rendererDraw.ts`, `rendererStrokes.ts`, `strokeShaders.ts` and `rendererShaders.ts`.
   `strokeWidth.test.ts` runs built stroke widths from `STROKE_VS` itself.
+  In a shader, call a function with a search or many texture reads from one place, in a loop when several points need it:
+  Windows' shader compiler copies it in at each call, which a player waits through at first start.
 - `linePlace.ts` reads the lines' stored places. Each rail stroke end references its point's Line row and then Traffic's if it has one.
   CPU and shader must interpolate the same map-axis move and width share between zoom keys, independent of travel direction.
   Further out than the first key they move towards the line's slot alone. A one-way arrow belongs on the drawn stroke (`oneWayMarks.test.ts`).
