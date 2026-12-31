@@ -2,6 +2,13 @@
 
 Written 2026-12-31 against master 26f0193e1. Read only: nothing here was run. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`.
 
+## Decided 12-31 (orchestrator): the short version, this overrides everything below
+
+The check (T-8408-check.md) says hiding the towers is nearly as good for what a player sees, at 10 minutes against 60. So only this is built: **`cable_towers` leaves out the
+towers of planned cable that waits to move**, with the same test the crossings use (`waits_to_move` / `crosses_unseen`), so no tower stands where no cable is drawn. A tower shared
+with a cable that stays, stays. No towers at the new place before Construct; built cable keeps its own until Construct. Nothing else of "Changes" is built, the crossing marks stay
+as they are, and the page doesn't change. One step in an existing test of move_plan_tests.rs. R118 in docs/track-rules.md stays true or gets the one word it needs.
+
 ## Is it still there, and would a player see it
 - **Towers: yes.** `cable_towers` (wasm/snapshot.rs) reads today's network and never asks about a move. Planned cable joined to a cable whose end is being moved is drawn at its new place, and its towers stay at the old one, where the map shows no cable. A built cable's planned move shows no towers at the new place.
 - **Crossings: half of it.** Marks of planned track that waits to move are already hidden at the old place (`crosses_unseen`, since T-7546, 12-26), so "still stand where the track was" is no longer true for them. What is missing is the mark at the new place. Planned track that is only pushed aside by another's move, not moved itself, keeps its mark at the old place, a few metres off.
@@ -78,17 +85,9 @@ Changelog: one item, area `track`, `--fix`: "fixed a cable's towers staying behi
 - Tree t8203b changes wasm/tests/fleet_tests.rs, which this only reads.
 
 ## Production files
-- `trainworld/sim/src/track/wasm/move_plan.rs#move_plan_rows`
-- `trainworld/sim/src/track/wasm/kept.rs#inactive_crossings`
-- `trainworld/sim/src/track/wasm/snapshot.rs#cable_towers#inactive_crossings_info`
-- `trainworld/sim/src/track/capacity.rs#append_inactive_diamond_crossings#append_diamond_crossings_where`
-- `trainworld/sim/src/track/wasm/move_plan_tests.rs`
-- `trainworld/app/src/map/movePlan.ts#parseMovePlan`
-- `trainworld/app/src/game/types.ts#MovePlanView`
-- `trainworld/app/src/workers/clockMain.ts#readPlan#buildStateSteps`
-- `trainworld/app/src/map/clickMap.test.ts`
-- `trainworld/docs/track-and-service.md`
-- `trainworld/changelog/next.json`
+
+- trainworld/sim/src/track/wasm/snapshot.rs#cable_towers
+- trainworld/sim/src/track/wasm/move_plan_tests.rs#*
 
 ## Estimate and builder
 About 60 minutes, `sim` (Gemini Neon). The last landing on the same rows, T-8183 part 2 (bf4336d7f), was +483 -238 lines and also built the layout; this is about 120 lines.

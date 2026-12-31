@@ -229,7 +229,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8569 [P2] {L:help-tutorial} Phone sliders, tick boxes and tutorial card can be used (taking, 2026-12-31, agent t8569)
+- T-8569 [P2] {L:help-tutorial} Phone sliders, tick boxes and tutorial card can be used
   - Context: From the phone check for 0.6, notes/T-8526.md faults 1 to 5, 6 in part and 14: sliders in Settings have no width, sliders and tick boxes are 5 px on sharp screens, the tutorial card covers the build figures, two tutorial steps and the Select tool's hover speak of a mouse. The live game has them too.
   - Goal: Every slider, tick box and tutorial step works with a thumb on a phone
 - T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions
@@ -338,19 +338,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8408 [P4] {L:track-rework} {waits:T-8494's second part on master (kept.rs, snapshot.rs)} Crossing marks and cable towers follow a waiting move
+- T-8408 [P4] {L:track-rework} No tower stands where a moved cable was
   - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
-  - Goal: While a move waits, crossing marks and towers show where Construct will put them, read from the same set as the lines.
+  - Goal: While a planned cable waits to move, its towers are not drawn at the old place
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
-  - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Landing 3 (cutting lines at region edges) lands 12-31. The picker is T-8570.
-  - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-  - Plan: notes/T-8473-plan-L3.md
 - T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window
   - Context: Landing 4 of T-8473: click regions to add and remove them, Select all, first picked is the start. Needs T-8473's landing 3 on master for its game run. Ships in the same update as T-8472 and T-8473. Plan: notes/T-8570-plan.md
   - Goal: A sandbox starts with exactly the regions you picked, from any of the built networks
@@ -360,9 +356,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
-  - Context: Landing 3: buttons and look, the wiki pages, the changelog item and the game run. A planned track stays ordinary when its whole piece is rebuilt: settle it there.
-  - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
   - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
@@ -399,7 +392,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
-  - Context: landings 3 and 4: the clock button and the memory behind it, then the Issues rows
+  - Context: Landing 4 is next: the Issues rows for lines full track cut. The clock button and its memory are in.
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
 ## Waits on a rebuild
