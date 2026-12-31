@@ -44,12 +44,12 @@
       "task": "T-8002",
       "by": "newmodes",
       "at": "2026-12-28T17:30:48Z",
-      "rev": 3,
+      "rev": 4,
       "area": "track",
       "fix": false,
       "parent": "c104",
-      "reworded": "added a Modes window to add modes to your game and compare them (the gray plus beside the track buttons)",
-      "changed": "2026-12-31T16:58:13Z",
+      "reworded": "added a Modes window to add modes to your game, compare them and see how full each has to be to break even (the gray plus beside the track buttons)",
+      "changed": "2026-12-31T17:00:43Z",
       "reviewedRev": 3
     },
     {
