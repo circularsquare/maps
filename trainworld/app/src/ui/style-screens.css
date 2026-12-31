@@ -59,7 +59,11 @@
   .blueprint-head > .group { flex-wrap: nowrap; }
   .game-mode { flex-wrap: wrap; }
   .game-mode .btn.text { white-space: normal; height: auto; min-height: 28px; }
-  .slider .slider-pct { width: 5ch; }
+  .slider .slider-pct { width: 5ch; text-align: end; }
+  /* the bar on its own line under the label and the number */
+  .slider:has(> input[type=range]) { flex-wrap: wrap; row-gap: 4px; }
+  .slider > span:first-child:has(+ input[type=range]) { flex: 1; min-width: min-content; }
+  .slider > input[type=range] { order: 1; flex: 1 1 100%; }
   .slider .purpose-filter, .slider .purpose-filter select { min-width: 0; max-width: 100%; }
   /* T-3768: a row's buttons go under its label when both do not fit, so the label is not squeezed to nothing */
   .rows > li:has(> .val .group) { flex-wrap: wrap; row-gap: 4px; padding: 2px 0; }
@@ -270,7 +274,9 @@
 .choosing :is(.guide, .keep-dot, .trouble, .map-zoom) { visibility: hidden; }
 /* a phone held upright (T-951): the heading and the step in hand, all six after a tap on the heading */
 @media (max-width: 600px) and (min-height: 560px) {
-  .guide { width: 184px; }
+  /* this narrow, the card reaches the place being built at and the bars (z-index 7): both go over it */
+  .guide { width: 184px; z-index: 6; }
+  .build-tag { z-index: 7; }
   .guide-title { cursor: pointer; }
   .guide:not(.open) .guide-steps li:not(.now) { display: none; }
   .guide:not(.open) .guide-steps:not(:has(.now)) [data-step]:last-child { display: grid; }

@@ -1270,8 +1270,8 @@ one reaches what is under it (a badge sits on its airport's destination bubble; 
 is picked by the stop tool). Network
 hits reach 7 px from the centre line, or half the drawn width where a line is wider [T-227].
 Demand discs
-drawn under 8 px in radius are hit within 8 px of their centre [T-566, `MIN_PICK_PX` in
-`map/demandHover.ts`; the hover tag follows the same test], unless a disc drawn above them holds
+drawn under 8 px in radius (16 px for a finger) are hit within that of their centre [T-566, `MIN_PICK_PX` and
+`TOUCH_PICK_PX` in `map/demandHover.ts`; the hover tag follows the same test], unless a disc drawn above them holds
 the pointer; where those areas overlap the nearest centre wins.
 Clicking the line already selected selects the track under it. In the Line and Traffic views the view decides what the first click on a line picks, the line; All tracks or One track (and Ctrl, ui-building.md) decides only what the track click after it takes [T-5689]. In the other views, asking for one track picks the track at once, not the line [T-5542]. Clicking the station already selected selects track lying under its box that does not touch its node (a siding), T-3629. Where several lines are under the
 pointer (drawn over each other, or side by side [T-1799]) a click selects the nearest, and between

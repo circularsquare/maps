@@ -39,6 +39,9 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   almost nothing; the one exception is a 28 px
   row of buttons right under a stepper row (2 px, from the row heights above). Where a heading's right part or a
   row's buttons do not fit beside their text, they go under it.
+- **A control's size** (slider, tick box) is in the window's CSS px (`--win-px`), rounded to whole device pixels; `--px`, one
+  device pixel, is only for line widths and small gaps. On a touch screen a slider is 24 px tall to the finger, and steppers
+  and the cross that removes a stop take taps a little past their edges, never past the middle of the gap to the next such button.
 - **Motion where it helps** (Anita 2026-10-29, dropping the old "no motion but trains" rule): state
   changes stay quick and no control waits on an animation. Camera moves the game makes (search, Go to)
   jump with no flight [T-182]; the map's own gestures keep MapLibre's easing. A CSS
@@ -460,7 +463,8 @@ card; the second card's last tick gives a Done button (closes the card for good 
   at most half the line's stretches are past 100%, that more trains would run mostly empty and may cost more than they earn.
 - **Out of the way**: it hides while a confirmation or the saved games panel is open, and with F2.
 - **A phone held upright** (the dock under the map): narrower, only the heading and the step in
-  hand; a tap on the heading opens every step.
+  hand; a tap on the heading opens every step. The build bars and the figures of what is being placed lie over the card;
+  the messages above the bars lie under it.
 
 ### The ripple
 

@@ -6,6 +6,7 @@ import { DISC } from "../workers/commutersProtocol";
 import { toLocal, unitPerPxAt, type Anchor } from "./geo";
 import { hoverHeld } from "../game/blurHold";
 import { hoverOnly } from "./pick";
+import { touchInput } from "./touch";
 import { travelOpen, travelTag } from "./travelState";
 import { restHolds } from "./hoverRest";
 import { bubblePad, setPointerDisc, type DiscHit } from "./hovered";
@@ -20,8 +21,8 @@ export interface Pointer {
   /** local units per CSS px at the current zoom; without it discs have no minimum pick radius */
   lpx?: number;
 }
-/** A disc drawn smaller than this radius (CSS px) is still hit within it (T-566). */
-export const MIN_PICK_PX = 8;
+/** A disc drawn smaller than this radius (CSS px) is still hit within it (T-566); a finger's is wider. */
+const MIN_PICK_PX = 8, TOUCH_PICK_PX = 16;
 /** A finder gets the pointer and answers the tag's lines, or null. */
 export type Finder = (p: Pointer) => string[] | null;
 const finders: { order: number; f: Finder; tagOnly: boolean }[] = [];
@@ -34,7 +35,7 @@ export function addFinder(order: number, f: Finder, tagOnly = false) {
 }
 
 /** The topmost disc of a set (drawn last, built relative to anchor `a`) containing the pointer,
- * or -1; radii times `scale`. A disc drawn under MIN_PICK_PX counts as that wide, unless the
+ * or -1; radii times `scale`. A disc drawn under the least pick radius counts as that wide, unless the
  * topmost disc containing the pointer is drawn above it; where those wider areas overlap the
  * nearest centre wins (T-566). */
 export function discAt(discs: Float32Array | null, p: Pointer, a: Anchor, scale = 1): number {
@@ -56,7 +57,7 @@ export function hoverDisc(): DiscHit | null {
 function discIn(discs: Float32Array | null, p: Pointer, a: Anchor, scale: number): number {
   if (!discs) return -1;
   const [x, y] = toLocal(p.lng, p.lat, a);
-  const n = discs.length / DISC, minR = (p.lpx ?? 0) * MIN_PICK_PX, pad = (p.lpx ?? 0) * bubblePad.px;
+  const n = discs.length / DISC, minR = (p.lpx ?? 0) * (touchInput.peek() ? TOUCH_PICK_PX : MIN_PICK_PX), pad = (p.lpx ?? 0) * bubblePad.px;
   let top = -1;
   for (let i = n - 1; i >= 0; i--) {
     const dx = discs[i * DISC] - x, dy = discs[i * DISC + 1] - y, r = discs[i * DISC + 2] * scale + pad;

@@ -40,6 +40,9 @@
   /* T-1695: one device pixel inside the zoomed panels (game/ui.ts sets --ui and --dpr): a hairline
      measured in these is the same whole pixels at every UI scale */
   --px: calc(1px / (var(--ui, 1) * var(--dpr, 1)));
+  /* one CSS px of the window in there. A control's size is in these, rounded to --px, so it is as big on a sharp screen;
+     --px alone is for line widths and small gaps */
+  --win-px: calc(1px / var(--ui, 1));
   /* the window's size in a zoomed panel's own px: a panel's limits are in these, since a bare vw or vh is zoomed too */
   --win-w: calc(100vw / var(--ui, 1)); --win-h: calc(100dvh / var(--ui, 1));
 }
@@ -573,14 +576,14 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-gear-pop .gear-cities { max-height: 186px; overflow-y: auto; gap: 4px; }
 .lines-gear-pop .gear-sec:has(.gear-cities) .h { margin-bottom: 6px; }
 .lines-box .rows > li.hidden-line > :is(.chip, .group-pill, .line-name) { opacity: 0.4; }
-.lines-box .vis-check { width: calc(12 * var(--px)); height: calc(12 * var(--px)); }
+.lines-box .vis-check { width: round(nearest, 12 * var(--win-px), var(--px)); height: round(nearest, 12 * var(--win-px), var(--px)); }
 /* (the inner box as an inset ring, which stays square at any row position, where a centred ::after blurred) */
-.lines-box .vis-check:is(:checked, .some) { background: var(--accent); box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--tint); }
+.lines-box .vis-check:is(:checked, .some) { background: var(--accent); box-shadow: inset 0 0 0 round(nearest, 2 * var(--win-px), var(--px)) var(--tint); }
 .lines-box .vis-check.some { background: color-mix(in srgb, var(--accent) 40%, var(--tint)); }
 .lines-box .rows > li:has(> .vis-check) { min-height: 24px; }
 .lines-box.vis-on .rows > li.in-group { padding-left: 6px; }
 .lines-box.vis-on .rows > li.in-group > .vis-check { margin-right: calc(18px * var(--depth, 1) - 2px); }
-.lines-box.vis-on .sort-head > :is(.sort-btn, .sort-lead):first-child { padding-left: calc(11 * var(--px) + 8px); }
+.lines-box.vis-on .sort-head > :is(.sort-btn, .sort-lead):first-child { padding-left: calc(round(nearest, 11 * var(--win-px), var(--px)) + 8px); }
 /* T-3420, T-4406: Settings' Show level and mode buttons */
 :is(:root, :root[data-shade="dark"]) :is(.level-toggles .btn.lv, .mode-toggles .btn).on { border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); box-shadow: none; }
 .level-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -711,7 +714,7 @@ body.resizing, body.resizing * { user-select: none; }
 .inspector-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin: 8px 0; gap: 6px 8px; }
 
 /* a hairline slider (the settings pane's) */
-.slider { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.slider { display: flex; align-items: center; gap: 10px; margin-top: 8px; --thumb-h: round(nearest, 15 * var(--win-px), var(--px)); --bar-h: round(nearest, 3 * var(--win-px), var(--px)); }
 .memory-bad { color: var(--bad); }
 /* T-3932: the Cores slider, its lines closer under it than the list's rows are to each other */
 .cores { display: flex; flex-direction: column; gap: 2px; }
@@ -730,12 +733,13 @@ body.resizing, body.resizing * { user-select: none; }
 .slider.wide > span:first-child { min-width: 9.2em; }
 .slider .stepper span { min-width: 0; }
 .slider .slider-pct { flex: none; width: 4ch; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.slider input { flex: 1; min-width: 0; appearance: none; height: calc(15 * var(--px)); background: transparent; margin: 0; }
+.slider input { flex: 1; min-width: 0; appearance: none; height: var(--thumb-h); background: transparent; margin: 0; }
+@media (pointer: coarse) { .slider input[type=range] { height: calc(24 * var(--win-px)); } }
 .settings-list .slider input[type="range"]:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
-.slider input::-webkit-slider-runnable-track { height: calc(3 * var(--px)); background: var(--rule); }
-.slider input::-moz-range-track { height: calc(3 * var(--px)); background: var(--rule); }
-.slider input::-webkit-slider-thumb { appearance: none; width: calc(3 * var(--px)); height: calc(15 * var(--px)); margin-top: calc(-6 * var(--px)); background: var(--accent); }
-.slider input::-moz-range-thumb { width: calc(3 * var(--px)); height: calc(15 * var(--px)); border: 0; border-radius: 0; background: var(--accent); }
+.slider input::-webkit-slider-runnable-track { height: var(--bar-h); background: var(--rule); }
+.slider input::-moz-range-track { height: var(--bar-h); background: var(--rule); }
+.slider input::-webkit-slider-thumb { appearance: none; width: var(--bar-h); height: var(--thumb-h); margin-top: calc((var(--bar-h) - var(--thumb-h)) / 2); background: var(--accent); }
+.slider input::-moz-range-thumb { width: var(--bar-h); height: var(--thumb-h); border: 0; border-radius: 0; background: var(--accent); }
 /* T-804: the two colour pickers of the bubbles' train-share ramp */
 .pickers { display: flex; gap: 16px; }
 .pickers label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -768,13 +772,13 @@ body.resizing, body.resizing * { user-select: none; }
 .settings-list[data-searching] .settings-sec-h > svg { display: none; }
 .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 input:where([type=checkbox], [type=radio]) {
-  appearance: none; width: calc(14 * var(--px)); height: calc(14 * var(--px)); margin: 0; flex: none;
+  appearance: none; width: round(nearest, 14 * var(--win-px), var(--px)); height: round(nearest, 14 * var(--win-px), var(--px)); margin: 0; flex: none;
   display: grid; place-items: center; cursor: pointer;
 }
 input:is(:checked, .some) { border-color: var(--accent); background: var(--tint); }
-input:is(:checked, .some):not(.vis-check)::after { content: ""; width: calc(6 * var(--px)); height: calc(6 * var(--px)); background: var(--accent); }
+input:is(:checked, .some):not(.vis-check)::after { content: ""; width: round(nearest, 6 * var(--win-px), var(--px)); height: round(nearest, 6 * var(--win-px), var(--px)); background: var(--accent); }
 /* T-3826, T-3832: a part-ticked group box, a minus; the schematic's cities list and the Lines gear share it */
-input.some:not(.vis-check)::after { width: calc(8 * var(--px)); height: calc(2 * var(--px)); }
+input.some:not(.vis-check)::after { width: round(nearest, 8 * var(--win-px), var(--px)); height: round(nearest, 2 * var(--win-px), var(--px)); }
 .check:has(input:disabled) { cursor: default; }
 input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: default; }
 .saves-panel:is(.modes-panel, .demand-panel, .effective-panel) { width: min(1080px, calc(var(--win-w) - 40px)); font-size: 12px; }

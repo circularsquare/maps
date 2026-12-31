@@ -275,6 +275,14 @@ rect.now { fill-opacity: .45; }
 .stepper { display: inline-flex; align-items: stretch; vertical-align: middle; }
 .stepper .btn { height: 24px; min-width: 24px; width: 24px; padding: 0; }
 .stepper .btn[aria-disabled="true"] { opacity: 0.45; }
+/* past the 1 px border: 2 px, half the 4 px between two schedule columns, and 1 px below, half the 2 px to a row of buttons
+   under a stepper; nothing on the value's side, which takes taps itself */
+@media (pointer: coarse) {
+  .stepper .btn { position: relative; }
+  .stepper .btn::before { content: ""; position: absolute; inset-block: -3px -2px; inset-inline: 0; }
+  .stepper .btn:first-child::before { inset-inline-start: -3px; }
+  .stepper .btn:last-child::before { inset-inline-end: -3px; }
+}
 .stepper .v { min-width: 38px; min-height: 24px; display: grid; place-items: center;
               border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
               font-variant-numeric: tabular-nums; }
@@ -473,6 +481,13 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 .stops .stop-chip-pop .btn.icon.mini.on { border-color: var(--text); }
 .stops .stop-chip-pop .btn.icon.mini:not(.on) { opacity: 0.55; }
 .stops .btn.icon.mini.danger { width: 14px; min-width: 14px; margin: 0 -2px 0 -3px; }
+/* the cross takes its row's whole height, so two rows' crosses meet at the row's edge; sideways it reaches the pane's edge,
+   and half the 3 px to a button before it */
+@media (pointer: coarse) {
+  .stops .btn.icon.mini.danger { position: relative; align-self: stretch; height: auto; }
+  .stops .btn.icon.mini.danger::before { content: ""; position: absolute; inset-block: 0; inset-inline: -8px -6px; }
+  .stops .btn + .btn.icon.mini.danger::before { inset-inline-start: -1.5px; }
+}
 .stops .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
 .stops .n { width: 40px; text-align: right; }
 /* flat junctions and crossings on the route (T-629): between the dot above and the next one */
