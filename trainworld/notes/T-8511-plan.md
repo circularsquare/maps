@@ -151,7 +151,8 @@ view's By purpose graph (Work + the greens together, since commutes to other pla
 - `trainworld/app/src/game/marketRule.ts#farawayShare`
 - `trainworld/app/src/game/purposeTable.ts`
 - `trainworld/sim/src/demand/purpose.rs`
-- `trainworld/app/src/i18n/`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-panels.md`
 - `trainworld/docs/code-map.md`
 
@@ -178,7 +179,8 @@ compares Norway's pairs in the file with `borderTrips` (within 1%; skipped while
 - `trainworld/app/src/ui/DemandSheet.tsx`
 - `trainworld/app/src/ui/style-screens.css`
 - `trainworld/app/src/game/borderMults.ts#longDay#workDay`
-- `trainworld/app/src/i18n/`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
 - `trainworld/checks/t1148-market-rule.mjs`
 - `trainworld/docs/world-run.md`
 - `trainworld/docs/ui-panels.md`
