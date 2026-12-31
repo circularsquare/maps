@@ -1,6 +1,6 @@
 # T-8498: a stop added past the last one extends the line
 
-**The words of the two rules (Anita, 12-30 22:35):** D4 as in section 6: yes. R48 is worded clearer and with her again: "Running an exact line pins all stops, and every click changes just one stop; past the last stop, trains turn at the platform you click, until you add another." It wins over the text in section 6; landing 2 brings it once she says yes.
+**The words of the two rules (Anita, 12-30 22:35):** D4 as in section 6: yes. R48 worded clearer, yes too (22:4x): "Running an exact line pins all stops, and every click changes just one stop; past the last stop, trains turn at the platform you click, until you add another." It wins over the text in section 6; landing 2 brings it.
 
 **Settled after the second check (12-30, T-8498-check2.md: PASS WITH FIXES):** no new unnamed test: the new cases extend tests R48 and D4 already list (`t7864_a_click_changes_one_stop`, `t5685_click_path_is_the_commit`; a balloon case goes in the listed balloon test), as helpers called from them. Two stops of one station next to each other: 0 m at a line's end, a wrong-way hop anywhere else. `only_clicked_changed` counting a stop turned round on the same one-way platform as unchanged is approved. The words of D4 are with Anita; **R48's gained five words after that (section 6)**.
 
