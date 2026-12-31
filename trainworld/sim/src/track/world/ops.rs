@@ -338,14 +338,8 @@ impl TrackWorld {
                 if changed { holds.push(Op::Station { node, data: Some(d) }); }
             }
         }
-        if !holds.is_empty() {
-            match self.apply_and_derive_with(Op::Batch(holds), true, note) {
-                Ok((undo, touched, derived)) => {
-                    merge_derived(t, der, touched, derived);
-                    *inv = Op::Batch(vec![undo, std::mem::replace(inv, Op::Batch(vec![]))]);
-                }
-                Err(err) => return err,
-            }
+        if let Err(err) = self.follow_up(holds, true, note, inv, t, der) {
+            return err;
         }
         let net = &self.net;
         // A held edit releases no room. Re-solving its former partners would pull back
@@ -453,16 +447,12 @@ impl TrackWorld {
         }
         let mut meetings = plan.meetings;
         let mut apply_batch = |world: &mut Self, ops: Vec<Op>| {
-            if ops.is_empty() { return; }
             for op in &ops {
                 if let Op::Spread { node, pushes } = op {
                     world.net.meeting_pairs(world.net.stored_spread(*node).iter().chain(pushes).map(|p| p.piece), &mut meetings);
                 }
             }
-            if let Ok((inv2, t2, der2)) = world.apply_and_derive_with(Op::Batch(ops), true, note) {
-                merge_derived(t, der, t2, der2);
-                *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
-            }
+            let _ = world.follow_up(ops, true, note, inv, t, der);
         };
         apply_batch(self, spread_ops);
         // Freeze the neighbours before any refresh so a newly met seam cannot propagate the edit.

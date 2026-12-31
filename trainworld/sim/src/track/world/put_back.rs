@@ -3,8 +3,8 @@
 //! T-7966: and a click undone before its train work is worked out leaves the owed run, which then has one click fewer.
 
 use super::*;
-use super::history::Apply;
 use super::ops::sets_rates;
+use super::reroute::Apply;
 use std::collections::BTreeMap;
 
 /// What a click changes on a line: the stops it takes off and adds, or the waypoint it takes out (its place in `vias`).

@@ -1566,9 +1566,9 @@ fn t7403_locals_use_passing_tracks_built_later() {
         let before = a.w.net.line_data(local).unwrap();
         // Construct clears the player's undo, so its edit is taken back by its inverse, as the quote's trial is.
         let (op, _, _) = a.construct_batch(a.construct_all_ops()).unwrap();
-        let (inv, _, _) = a.w.apply_rerouted(op, true).unwrap();
+        let (inv, _, _) = a.w.apply_rerouted(op).unwrap();
         assert_ne!(a.w.net.line_runs(local), before.circuit.runs(), "rh={rh}: Construct moves the local");
-        a.w.apply_rerouted(inv, false).unwrap();
+        a.w.apply_and_derive_raw(inv, true).unwrap();
         assert_eq!(a.w.net.line_data(local).unwrap(), before, "rh={rh}: undoing Construct restores the local");
         construct(&mut a);
         let express = line(&mut a, &[st[0], st[2]]);

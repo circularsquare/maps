@@ -722,7 +722,7 @@ impl TrackWorld {
         let mut ok = !edges.is_empty();
         for ops in [splits, edges] {
             if ok && !ops.is_empty() {
-                match self.apply_rerouted(Op::Batch(ops), true) {
+                match self.apply_rerouted(Op::Batch(ops)) {
                     Ok((inv, _, _)) => undo.push(inv),
                     Err(_) => ok = false,
                 }
@@ -732,7 +732,7 @@ impl TrackWorld {
             return true;
         }
         for inv in undo.into_iter().rev() {
-            let _ = self.apply_rerouted(inv, false);
+            let _ = self.apply_and_derive_raw(inv, true);
         }
         fresh.0.iter().for_each(|&n| self.net.release_node(n));
         fresh.1.iter().for_each(|&e| self.net.release_edge(e));

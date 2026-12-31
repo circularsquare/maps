@@ -3,7 +3,8 @@
 //! (docs/track-and-service.md, "Blueprint, trains and running costs"). The step that takes the edit back or makes it
 //! again takes the crossover back too, with its price, and builds it again where it still stands planned.
 
-use super::history::{construction_charge, Apply, Pricing};
+use super::history::{construction_charge, Pricing};
+use super::reroute::Apply;
 use super::*;
 
 /// A crossover, told from another piece that has its id since: its id, its end nodes and the start of its track.

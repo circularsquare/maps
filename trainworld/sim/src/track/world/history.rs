@@ -1,3 +1,4 @@
+use super::reroute::Apply;
 use super::*;
 
 impl Owed {
@@ -72,20 +73,6 @@ pub enum HistoryMode {
     Built,
     /// `Recorded`, for the newest entry's own inverse (`click_undone`): the rates that entry moved come back too.
     PutBack,
-}
-
-/// How an op goes onto the network (`TrackWorld::apply_checked`).
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Apply {
-    /// a real edit: refused for the problems it adds, the lines it touches routed again, those broken before mended
-    Edit,
-    /// an edit's inverse made as an edit: checked as one, but mending no line, as its undo and the hover before it
-    PutBack,
-    /// an undo, a redo or a rollback: neither checked nor routed
-    Restore,
-    /// `Edit`, rolled back by the caller (`dry_apply`), mending only where `mend` (T-5417: hover previews skip routing
-    /// every broken line)
-    Trial { mend: bool },
 }
 
 #[cfg(feature = "track-api")]
@@ -1584,7 +1571,7 @@ impl TrackWorld {
     /// The edit applied and derived as `how` says; nothing changed where it is refused. Problems
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
     fn apply_checked(&mut self, op: Op, how: Apply) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
-        let probe = if how != Apply::Restore { crate::track::invariants::EditProbe::before(&self.net, &op, matches!(how, Apply::Trial { .. }), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
+        let probe = if how != Apply::Restore { crate::track::invariants::EditProbe::before(&self.net, &op, how.trial(), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, how);
         if let Some(mut p) = probe {
             if let Ok(x) = &r {
@@ -1599,31 +1586,31 @@ impl TrackWorld {
     }
 
     fn apply_checked_core(&mut self, op: Op, how: Apply) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
-        let (checked, trial) = (how != Apply::Restore, matches!(how, Apply::Trial { .. }));
-        let mend = !matches!(how, Apply::PutBack | Apply::Trial { mend: false });
+        let trial = how.trial();
         let drawn_xos = if trial { vec![] } else { std::mem::take(&mut self.drawn_xos) };
-        let info = checked.then(|| impact::op_info(&self.net, &op));
-        let op_lines = info.as_ref().map(|i| i.lines.clone());
+        if how == Apply::Restore {
+            return self.apply_and_derive_raw(op, true).map(|(inv, t, der)| (inv, t, der, vec![]));
+        }
+        let info = impact::op_info(&self.net, &op);
         let again = op.clone();
-        let (inv, t, der, edit_issues, rows) = self.apply_rerouted_inner(op, checked, trial, &drawn_xos, mend, info.clone())?;
-        let mut issues = if checked { self.check(&t, &der, op_lines.as_deref(), &der.checked) } else { vec![] };
-        let mut edit_issues = edit_issues;
+        let (inv, t, der, mut edit_issues, rows) = self.apply_rerouted_inner(op, how, &drawn_xos, info.clone())?;
+        let mut issues = self.check(&t, &der, Some(&info.lines), &der.checked);
         // Nobody sees planned track that is to move where it lies now, so what only that track is in the way of goes ahead.
         [&mut issues, &mut edit_issues].into_iter().for_each(|v| v.retain(|i| !self.net.only_moving_blueprint(i)));
-        if issues.is_empty() && (!checked || edit_issues.is_empty()) {
+        if issues.is_empty() && edit_issues.is_empty() {
             return Ok((inv, t, der, rows));
         }
         let faults = self.faults(issues, &t);
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
-        let watch = !trial || mend;
+        let watch = !trial || how.mends();
         let mut der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
         if !trial { self.note_lines(&t2, &mut der2, watch); }
         if edit_issues.contains(&Issue::MoveKeepsTrack) {
             return Err(vec![Issue::MoveKeepsTrack]);
         }
         // (a problem let off until now is no excuse for one that is real)
-        let mut before = self.check(&t, &der, op_lines.as_deref(), &der2.checked);
+        let mut before = self.check(&t, &der, Some(&info.lines), &der2.checked);
         before.retain(|b| !self.net.only_moving_blueprint(b));
         let mut issues = self.new_faults(faults, &before);
         for issue in edit_issues {
@@ -1641,7 +1628,7 @@ impl TrackWorld {
         if !issues.is_empty() {
             return Err(issues);
         }
-        self.apply_rerouted_inner(again, checked, trial, &drawn_xos, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
+        self.apply_rerouted_inner(again, how, &drawn_xos, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
     }
 
     /// The services an applied edit touched (`t`, `der`) worked out again: rebuilt, settled, placed and timed.

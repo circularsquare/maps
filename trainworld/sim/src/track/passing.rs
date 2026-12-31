@@ -517,7 +517,7 @@ impl TrackWorld {
             if broken.is_empty() {
                 return Ok(all);
             }
-            let _ = w.apply_rerouted(inv, false);
+            let _ = w.apply_and_derive_raw(inv, true);
             let on: Vec<u32> = took.iter().filter(|x| x.1.iter().any(|l| broken.contains(l))).map(|x| x.0).collect();
             Err((all.clone(), if on.is_empty() { all } else { on }))
         };
@@ -574,10 +574,10 @@ impl TrackWorld {
     /// Station `n`'s passing tracks as an edit of their own, kept where every line of `ran` still runs.
     fn lay_one_passing(&mut self, n: u32, ran: &[u32]) -> bool {
         let Ok((ops, fresh)) = self.passing_ops(n, true) else { return false };
-        match self.apply_rerouted(Op::Batch(ops), true) {
+        match self.apply_rerouted(Op::Batch(ops)) {
             Ok(_) if ran.iter().all(|&l| self.net.check_line(l).is_ok()) => return true,
             Ok((inv, _, _)) => {
-                let _ = self.apply_rerouted(inv, false);
+                let _ = self.apply_and_derive_raw(inv, true);
             }
             Err(_) => {}
         }

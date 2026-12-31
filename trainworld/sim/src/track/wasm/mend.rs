@@ -148,10 +148,10 @@ impl TrackApi {
                 continue;
             }
             let ops = self.construct_ops(&edges, &[], &[]);
-            let Ok((inv, _, _)) = self.w.apply_rerouted(Op::Batch(ops), true) else { continue };
+            let Ok((inv, _, _)) = self.w.apply_rerouted(Op::Batch(ops)) else { continue };
             let net = &self.w.net;
             if !net.line_constructed(l) || ran.iter().any(|&x| net.check_line(x).is_err()) {
-                let _ = self.w.apply_rerouted(inv, false);
+                let _ = self.w.apply_and_derive_raw(inv, true);
             }
         }
     }
