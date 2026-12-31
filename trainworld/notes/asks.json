@@ -64,11 +64,19 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-31-9",
-    "title": "nothing. Worth telling her: each new Terminal has",
-    "text": "Ask Anita:** nothing. Worth telling her: each new Terminal has the usual upkeep, US$15k a day on a street tram stop and US$240k at level -2. Only new games on real networks change. (from r-7e6f12f6 T-8518, report)",
+    "id": "a-2026-12-31-10",
+    "title": "Failed city downloads: click to retry",
+    "text": "When a city's data fails to download, a small tag says \"Nagoya could not load\", but only while you look at that city, and the game tries again by itself every minute. Two small extras you didn't ask for: (1) clicking the tag tries again at once, like the terrain tag does; (2) the tag also shows while you look at another city. I'd do both.",
     "since": "2026-12-31",
-    "by": "Plan T-8518: terminals at passed line en",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-11",
+    "title": "Run the count of real networks cut to a region",
+    "text": "The part that cuts a real network to the regions you pick is written. Its builder made a small check program that cuts Taiwan's network to each of its 10 regions and 45 pairs, and counts lines lost and line ends moved in by a stop. It only reads a copy of the Taiwan save and prints a list. The builder's rules refuse to let it start a program it built, and it asked the orchestrator to run it instead. May the orchestrator run it? Path: trainworld/sim/target/agent/realcut.exe in the tree t8473c. I'd say yes; until then the region picker's cut doesn't land. Nothing else waits for it.",
+    "since": "2026-12-31",
+    "by": "orch14",
     "role": "main"
   }
 ]
