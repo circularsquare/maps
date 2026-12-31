@@ -4217,6 +4217,7 @@
   "community.ask": "Anyone can see this network, your name and its points.",
   "community.shared": "Shared",
   "community.stopped": "No longer shared",
+  "community.drawing": "Drawing diagram... (you can leave this panel)",
   "community.sending": "Sending",
   "community.hidden": "Hidden for now after reports",
   "community.empty": "No one has shared a network here yet",

@@ -14,7 +14,7 @@ import { Friends } from "./Friends";
 import { friendError, friendsOn, friendsView } from "../game/friends";
 import { accountOpen, friendsState, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
 import { endSaveRun, loadingSave, runSave, SaveSays } from "./saveRun";
-import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, sharePhase, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
+import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, shareJob, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
 import { shareCopyTip } from "../game/lineageTip";
 import { saveSlotsState } from "../workers/clockClient";
 import { pointsScore, pointsShort } from "../game/points";
@@ -96,6 +96,10 @@ function PointsLine({ row }: { row: ShareRow }) {
   </div>;
 }
 
+function Counts({ row, plain }: { row: ShareRow; plain?: boolean }) {
+  return <div class="small muted num">{t("savesPanel.lines", { count: row.lines })} · {t("savesPanel.stations", { count: row.stations })}<ReleaseTag release={shareRelease(row)} plain={plain} /></div>;
+}
+
 /** T-3685: under the day and night picture, a share's heart while its network, opened from Community, is the game in
  * hand: the same like as on its card. Nothing for a saved game opened again, or a share that is the player's own. */
 export function ViewedLike() {
@@ -156,7 +160,7 @@ function Card({ row, onOpen }: { row: ShareRow; onOpen: () => void }) {
           <Likes row={row} />
         </div>
         <PointsLine row={row} />
-        <div class="small muted num">{t("savesPanel.lines", { count: row.lines })} · {t("savesPanel.stations", { count: row.stations })}</div>
+        <Counts row={row} plain />
       </div>
     </button>
   </li>;
@@ -255,7 +259,7 @@ function Detail({ row, onBack, onChange }: { row: ShareRow; onBack: () => void; 
       <div class="cm-detail-who">
         <Heading row={row} />
         <PointsLine row={row} />
-        <div class="small muted num">{t("savesPanel.lines", { count: row.lines })} · {t("savesPanel.stations", { count: row.stations })}<ReleaseTag release={shareRelease(row)} /></div>
+        <Counts row={row} />
       </div>
       <div class="cm-detail-acts">
         {row.mine && <button type="button" class="btn text cm-share-again" onClick={() => { endSaveRun(); setMsg(shareAgain(row)); }}><Icon.share />{t("community.again")}</button>}
@@ -442,36 +446,24 @@ export function ShareButton({ upload }: { upload?: boolean }) {
 }
 
 function ShareAsk() {
-  const [name, setName] = useState("");
-  const [ask, setAsk] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const job = shareJob.value, end = job?.end, busy = !!job && !end, typed = job?.typed;
+  const [name, setName] = useState(typed?.name ?? "");
   const setting = boardSetting.value;
   const row = currentShare(), left = sharesLeft.value;
-  useEffect(() => { void loadBoardSetting(); void refreshMyShares(); }, []);
-  const needName = ask || (setting !== null && !setting.name);
-  const phase = sharePhase.value, progress = diagramShareProgress.value;
+  useEffect(() => {
+    void loadBoardSetting();
+    void refreshMyShares();
+    return () => { if (shareJob.peek()?.end) shareJob.value = null; };
+  }, []);
+  const needName = end?.code === "need-name" || end?.code === "bad-name" || (setting !== null && !setting.name);
+  const progress = diagramShareProgress.value;
   // T-3115: Let others open a copy, ticked unless the share went up without it
-  const [copyPick, setCopy] = useState<boolean | null>(null);
+  const [copyPick, setCopy] = useState<boolean | null>(typed?.copy ?? null);
   const copy = copyPick ?? (row ? !!row.copy : true);
-  const run = async (f: () => Promise<void>, done: string) => {
-    setBusy(true);
-    setMsg("");
-    setFailed(false);
-    try { await f(); setMsg(done); }
-    catch (e) {
-      setFailed(true);
-      setMsg((e as Error).message);
-      const code = (e as { code?: string }).code;
-      if (code === "need-name" || code === "bad-name") setAsk(true);
-    } finally { setBusy(false); }
-  };
   // T-3144: the title starts as the game's name (or what the last share used) and may be changed
   const st = saveSlotsState.value, gameName = st.slots.find((s) => s.key === st.active)?.name ?? "";
-  const [titlePick, setTitle] = useState<string | null>(null);
+  const [titlePick, setTitle] = useState<string | null>(typed?.title ?? null);
   const title = titlePick ?? row?.title ?? gameName;
-  const go = () => run(() => shareGame(needName ? name.trim() : "", copy, title), t("community.shared"));
   return <>
     <p>{t("community.ask")}</p>
     {row && <p>{t("community.lastSharedOn", { when: sharedWhen(row) })}</p>}
@@ -484,17 +476,17 @@ function ShareAsk() {
       <span>{t("community.letCopy")}</span>
     </label>
     <div class="cm-ask-foot">
-      <button type="button" class={"btn text" + (row ? "" : " save-open")} disabled={busy || (needName && !name.trim())} onClick={() => void go()}>{row ? t("community.again") : t("community.share")}</button>
-      {row && <button type="button" class="btn text danger" disabled={busy} onClick={() => void run(() => stopSharing(row.id), t("community.stopped"))}>{t("community.stop")}</button>}
+      <button type="button" class={"btn text" + (row ? "" : " save-open")} disabled={busy || (needName && !name.trim())} onClick={() => void shareGame({ name: needName ? name.trim() : "", copy, title })}>{row ? t("community.again") : t("community.share")}</button>
+      {row && <button type="button" class="btn text danger" disabled={busy} onClick={() => void stopSharing(row.id)}>{t("community.stop")}</button>}
       {row && !row.hidden && !busy && <CopyLink id={row.id} text />}
       {!busy && <button type="button" class="btn icon cm-ask-browse" data-tip={t("community.title")} aria-label={t("community.title")} onClick={() => { shareAsk.value = false; communityOpen.value = true; }}><Icon.people /></button>}
     </div>
-    {phase === "drawing" && <div class="cm-progress">
-      <span class="small muted">{t("diagramButton.calculating")}</span>
-      {progress !== null && <LoadBar fraction={progress} step={t("diagramButton.calculating")} thin tip={`${Math.floor(progress * 100)}%`} />}
+    {job?.phase === "drawing" && <div class="cm-progress">
+      <span class="small muted">{t("community.drawing")}</span>
+      {progress !== null && <LoadBar fraction={progress} step={t("community.drawing")} thin tip={`${Math.floor(progress * 100)}%`} />}
     </div>}
-    {phase === "sending" && <p class="small muted cm-progress">{t("community.sending")}</p>}
-    {msg && <p class={"acct-msg" + (failed ? " bad" : "")}>{msg}</p>}
+    {job?.phase === "sending" && <p class="small muted cm-progress">{t("community.sending")}</p>}
+    {end && <p class={"acct-msg" + (end.bad ? " bad" : "")}>{end.text}</p>}
   </>;
 }
 

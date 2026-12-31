@@ -494,8 +494,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   small with its title in bold and the player's name after it in grey, their flag after the name (a share from before titles shows the
   name alone, in bold),
   its biggest city in the place, points, lines and stations (the game's own counts,
-  bus and ferry included, as the saves list shows them). On opening a card, the counts end with the release
-  the network was shared from, using the saves menu's version tag. For shares without a recorded release,
+  bus and ferry included, as the saves list shows them), then the release the network was shared from: plain grey on
+  the card, the saves menu's version tag (colored when older or newer) once opened. For shares without a recorded release,
   the date last shared gives the series (v0.3 or v0.4). A card opens the drawing to pan and zoom, with the
   **Calculate trips** tick and View (both when the sharer let others open a copy), Copy link, Report and the heart.
 - **Search**: a box at the right end of the tabs' row (on a phone, beside the place picker),
@@ -525,7 +525,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   account has no display name, a title field (starts as the game's name, 40 characters at most; blank sends the game's
   name; the server refuses a title or display name its word filter blocks), the **Let others open a copy** tick (on by default; a share
   again keeps the tick as it was last sent), Share network or Share again, Stop sharing, Copy link once shared, and the people icon to
-  Community.
+  Community. The window can be closed while a share or Stop sharing runs (`shareJob`): opened again it shows it still running or how
+  it ended, and one that ends with the window closed is told by a notice at the map's bottom left, once no panel covers it.
 - **The link**: on anita.garden `anita.garden/trainsworld/s/<id>` (Copy link), a path of its own that a Cloudflare Worker
   answers with the share's picture, title and counts for link previews and a redirect to `<the game's address>?share=<id>`;
   elsewhere (local, preview hosts) the link is that `?share=<id>` address itself. Both open the game (start menu or not)

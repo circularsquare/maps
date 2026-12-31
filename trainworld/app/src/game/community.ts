@@ -60,8 +60,16 @@ export const myShares = signal<ShareRow[]>([]);
 export const sharesLeft = signal<{ left: number; perDay: number } | null>(null);
 /** counts this page's shares and stops, so an open Community list reloads after one */
 export const shareTick = signal(0);
-/** what a share is doing while it runs */
-export const sharePhase = signal<"" | "drawing" | "sending">("");
+export interface ShareTyped { name: string; copy: boolean; title: string }
+/** The last share or Stop sharing: running until `end` says how it went. It outlives the Share dialog, which clears it
+ * on closing once the end has shown there; an end reached with the dialog closed is `told` by a notice (ui/ToolNotes.tsx). */
+export interface ShareJob {
+  phase: "" | "drawing" | "sending";
+  /** what the dialog's fields held, for one opened again; none for Stop sharing */
+  typed?: ShareTyped;
+  end?: { text: string; bad: boolean; code?: string; told: boolean };
+}
+export const shareJob = signal<ShareJob | null>(null);
 
 // A server in preview (SHONEI_COMMUNITY=preview) says `trainworldCommunityPreview` instead, and Community shows only
 // on a page opened with `?community` in its address; the server takes writes from its tester accounts alone.
@@ -260,13 +268,27 @@ effect(() => {
   shareAfter = null;
 });
 
+async function runShareJob(f: () => Promise<void>, done: string, typed?: ShareTyped): Promise<void> {
+  const was = shareJob.peek();
+  if (was && !was.end) return;
+  shareJob.value = { phase: "", typed };
+  let end: ShareJob["end"];
+  try { await f(); end = { text: done, bad: false, told: false }; }
+  catch (e) { end = { text: (e as Error).message, bad: true, code: (e as { code?: string }).code, told: false }; }
+  shareJob.value = { phase: "", typed, end };
+}
+const setPhase = (phase: ShareJob["phase"]) => { shareJob.value = { ...shareJob.peek(), phase }; };
+
 /** Share or Share again on the playing game, `name` when the account has none, with its save when `copy` (Let others
- * open a copy), under `title` (the game's name when blank). Throws an Error to show. */
-export async function shareGame(name: string, copy: boolean, title: string): Promise<void> {
+ * open a copy), under `title` (the game's name when blank). `shareJob` has how it goes. */
+export const shareGame = (typed: ShareTyped) => runShareJob(() => sendShare(typed), t("community.shared"), typed);
+export const stopSharing = (id: string) => runShareJob(() => takeDown(id), t("community.stopped"));
+
+async function sendShare({ name, copy, title }: ShareTyped): Promise<void> {
   try {
     const game = await gameForShare();
     if (!game) throw new Error(t("community.errNoGame"));
-    sharePhase.value = "drawing";
+    setPhase("drawing");
     const got = await diagramForShare();
     if (!got) throw new Error(t("community.errDraw"));
     const blob = await packShared(got.d, got.names);
@@ -279,7 +301,7 @@ export async function shareGame(name: string, copy: boolean, title: string): Pro
       if (save === "big") throw new Error(t("community.errCopyTooBig"));
       if (!save) throw new Error(t("community.errSend"));
     }
-    sharePhase.value = "sending";
+    setPhase("sending");
     // T-3114: the card counts what the saves list counts, every line and station, bus and ferry ones too
     const st = saveSlotsState.peek(), slot = st.slots.find((s) => s.key === st.active);
     const counts = slot && slot.lines !== undefined && slot.stations !== undefined ? { lines: slot.lines, stations: slot.stations } : {};
@@ -294,12 +316,10 @@ export async function shareGame(name: string, copy: boolean, title: string): Pro
     shareTick.value++;
   } catch (e) {
     throw e instanceof ApiError ? Object.assign(plain(e, "share"), { code: e.code }) : e;
-  } finally {
-    sharePhase.value = "";
   }
 }
 
-export async function stopSharing(id: string): Promise<void> {
+async function takeDown(id: string): Promise<void> {
   try {
     await api("DELETE", `trainworld/community/${encodeURIComponent(id)}`);
     await refreshMyShares();

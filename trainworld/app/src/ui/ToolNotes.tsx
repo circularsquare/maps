@@ -9,6 +9,8 @@ import { choosing, loadingCardShown, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
 import { InvariantPill } from "./InvariantPill";
 import { savesOpen } from "./SavesPanel";
+import { accountOpen, boardsOpen } from "../game/account";
+import { communityOpen, shareAsk, shareJob } from "../game/community";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
 import { answer, reachOn, pinned, calculating, hoverM } from "../map/trackReach";
@@ -388,6 +390,14 @@ export function ToolNotes() {
     loadBought.value = null;
     say(purchaseText(bought));
   }, [bought, seen]);
+  // a share that ended with its dialog closed is told once no other panel hides the notice
+  const job = shareJob.value;
+  const uncovered = seen && !shareAsk.value && !communityOpen.value && !accountOpen.value && !boardsOpen.value;
+  useEffect(() => {
+    if (!job?.end || job.end.told || !uncovered) return;
+    shareJob.value = { ...job, end: { ...job.end, told: true } };
+    say(job.end.text, job.end.bad);
+  }, [job, uncovered]);
   return (
     <div id="tools">
       <AchievementToasts />
