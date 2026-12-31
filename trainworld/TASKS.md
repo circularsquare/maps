@@ -172,7 +172,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8495 [P2] {L:other-modes} Only offer stops the line's trains can reach (taking, 2026-12-30, agent t8495)
   - Context: Anita 12-30: while assigning a tram line's stops she could click cable car stops. Once a line has a stop, hide incompatible ones: with a high speed stop, assume high speed; no tram, cable car or ferry stops, but normal train stops stay, as high speed trains can go there.
   - Goal: Once a line has a stop, only stops its kind of train can go to show and can be clicked
-- T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute
+- T-8499 [P3] {L:other-modes} Getting on and off a cable car takes a minute (taking, 2026-12-30, agent t8499)
   - Context: Anita 12-30: 'maybe add a 1 min boarding penalty for cable car stops'. Today it costs nothing, as do street trams, buses and ferries; a train costs 2 minutes on and 2 off. Proposed: 1 on and 1 off, as stations are often raised. Asked whether off counts too.
   - Goal: A cable car trip counts the climb to the platform, and the wiki says how much
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -439,7 +439,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8501 [P2] {L:edit-speed} Clicks no longer wait while new riders are loaded
+- T-8501 [P2] {L:edit-speed} Clicks no longer wait while new riders are loaded (taking, 2026-12-30, agent t8501)
   - Context: Anita 12-30, her small Macau save: 'quite slow to respond'. A click in the second after trips finish waits up to 1.2 s (33 of 184 edits): the clock worker works out three lines' train loads before it lets go, per kind of day and result. Healthy lines too. notes/diag-slow-stop-clicks-2026-12-30.md
   - Goal: An edit made right after trips finish waits for at most one line's loads, and the loads come out the same
 - T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
@@ -691,6 +691,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md
 
 ### Track and trains
-- T-8471 [P4] {L:timetables} A loop's schedule names directions the same way everywhere (taking, 2026-12-30, agent t8471)
+- T-8471 [P4] {L:timetables} A loop's schedule names directions the same way everywhere
   - Context: From T-8464's plan: on a loop, the Exact tabs name a direction by one stop, while the departures columns and stop time boxes at other stations name it by the next stop. Use the tabs' names at every station, end loops too: on D E F G C B A B C D the first box says "via E" and its tab "via D".
   - Goal: On a loop, a direction has one name in the whole schedule window
