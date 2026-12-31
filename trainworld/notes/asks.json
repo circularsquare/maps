@@ -94,5 +94,13 @@
     "since": "2026-12-31",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-49",
+    "title": "Hover after clicking the arrow at a terminal",
+    "text": "After you click the arrow the hover says 'Trains reverse at the end of the track'. They now turn at a crossover close behind the station, so it says 'Trains reverse past the station' (trams: 'Trams reverse past the station'). OK?",
+    "since": "2026-12-31",
+    "by": "orch14",
+    "role": "main"
   }
 ]

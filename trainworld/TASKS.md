@@ -368,6 +368,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
   - Context: From T-8584: Terminal end, exact stops on, one sign chosen, then the arrow: the sign stays a stop of its own, 1,381 s a round against 813 with both signs lit first. Exact stops off then lights a sign trains don't use.
   - Goal: The arrow adds one stop past the end, whether one sign or two were lit.
+- T-8591 [P3] {L:track-rework} Waypoints keep their place when a crossover cuts the track
+  - Context: From T-8583, on master too: two waypoints past West on one piece, 150 and 500 m out; a new crossover cuts the piece and the first jumps to the track's end, or the line stops. build_pending_line (crossovers.rs) moves only the clicked one.
+  - Goal: Every waypoint on a cut piece stays where it was put.
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first

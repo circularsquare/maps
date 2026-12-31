@@ -120,12 +120,14 @@ Nothing: no path is replaced. The list is taken off by one step in place of none
 
 ## Production files
 
+New test steps for waypoints go in `exact_tests.rs`: T-8579 holds `vias_tests.rs` tonight. If an existing assert there must change, report it.
+
 - `trainworld/sim/src/track/wasm/passed_end.rs#turn_at_waypoints#waypoint_past` (both new)
 - `trainworld/sim/src/track/wasm/stop_places.rs#HopWalks#for_line` (`for_line` new)
 - `trainworld/sim/src/track/net/aims.rs#least_hop_m`
 - `trainworld/sim/src/track/wasm/vias.rs#with_via#via_slot#price_vias#put_via_in`
 - `trainworld/sim/src/track/wasm/platforms.rs#settle_edit#TurnEnd`
-- `trainworld/sim/src/track/wasm/exact_tests.rs`, `trainworld/sim/src/track/wasm/plats_tests.rs`, `trainworld/sim/src/track/wasm/vias_tests.rs`, `trainworld/sim/src/track/wasm/balloon_tests.rs`
+- `trainworld/sim/src/track/wasm/exact_tests.rs`, `trainworld/sim/src/track/wasm/plats_tests.rs`, `trainworld/sim/src/track/wasm/balloon_tests.rs`
 - `trainworld/docs/track-and-service.md` ("Only a line's ends turn its trains"; "Waypoints")
 - `trainworld/changelog/next.json`
 
