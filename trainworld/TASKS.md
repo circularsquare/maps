@@ -209,6 +209,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
+- T-8502 [P2] {L:achievements} No notices for achievements a save already meets when opened
+  - Context: Anita 12-30: trainsfan comes on every new save, and community saves shouldn't notify on opening, 'they should already just have them'. Also the achievement sound 50% quieter. Cause: hours played belong to the browser, not the save, and a community save lacks steps added after it was made.
+  - Goal: Opening or starting a game gives no notice for what it already meets; steps earned while playing still do
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -356,7 +359,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8474 [P2] {L:real-networks} Monorails and maglevs get their own track in real networks
+- T-8474 [P2] {L:real-networks} Monorails and maglevs get their own track in real networks (taking, 2026-12-30, agent t8474)
   - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
   - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
@@ -424,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484)
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
