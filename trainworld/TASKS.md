@@ -198,7 +198,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8557 [P3] {L:community} Newest in Community sorts by first share (taking, 2026-12-31, agent t8557)
+- T-8557 [P3] {L:community} Newest in Community sorts by first share
   - Context: From T-8524's plan: Newest sorts by last upload, so daily updates would push new shares down. Small shonei-server change (about 30 minutes): an automatic update keeps the place; one shared again with the button moves up. Also refuses an update for a share taken down meanwhile. Goes out with 0.6's server deploy, on Anita's word.
   - Goal: First-time shares stay visible in Newest while shared games update daily
 - T-8561 [P2] {L:community} {waits:the server deploy for 0.6 (deploy.ps1 sends the whole folder, so no half-built work in shonei-server before it)} Shared maps, server part one, who may open a map
@@ -207,6 +207,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8566 [P3] {L:community} Share works with no city chosen on the schematic
   - Context: From T-8524, read in the code, not tried: with 'no city' chosen and the schematic closed, the clock worker sends no whole-network drawing, so Share waits 5 minutes and fails.
   - Goal: A share draws the whole network whatever is chosen
+- T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share
+  - Context: From T-8557: dailyShare.ts deletes a share the server made under another id (DailyDeps.remove, its line in lookDaily, its test). Since shonei-server 6c9e89f the server refuses such an update instead. After 0.6's server deploy. Players see no difference.
+  - Goal: One rule for which share a daily update replaces, held by the server
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -378,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
-  - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
+  - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left: track-and-service, cut and split (notes/T-7697-track-plan.md), once T-8203, T-8498 and T-8371 landing 1 are on master.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
