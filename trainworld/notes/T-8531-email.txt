@@ -1,0 +1,21 @@
+Send to: the corresponding author of the article. We have no address on file. It should be on the article's page,
+https://doi.org/10.1038/s41597-025-05401-1, usually under "Corresponding author".
+The dataset's page, https://doi.org/10.6084/m9.figshare.27323106, may also have a contact.
+
+Subject: Licence of the ASPECT population data
+
+Hello,
+
+I make a free map game where people build railways. Its population figures for China come from your ASPECT grid (figshare, doi 10.6084/m9.figshare.27323106). I added the grid up by township and county, and the game uses numbers made from those totals. The grid itself is not in the game. Your article in Scientific Data is credited on the game's page.
+
+The article is CC BY 4.0, but I could not find a licence for the data on figshare. Could you tell me:
+
+1. What licence does the data have?
+2. May the game include numbers made from it, with credit to you? It is free now, and I may sell a version later. Is the answer the same for both?
+3. Is there a credit line you would like me to use?
+
+If someone else has to decide this, for example the publisher of the census tables, please tell me who to ask.
+
+Thank you for making the grid.
+
+[your name]

@@ -50,8 +50,8 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8526 [P1] {L:releases} {waits:0.6 being close to release} Check the phone version and show Anita screenshots before 0.6
   - Context: Hers, 12-30: check that the controls on a phone are reasonable, closer to the 0.6 release, and she wants to see screenshots of what the phone version is like. She asked to be reminded.
   - Goal: Every main panel and building act checked at phone size, the screenshots seen by her, faults fixed before 0.6 is published
-- T-8531 [P2] {L:releases} {waits:agent ab161a056ebb30075 edits the two pages; the website goes out on Anita's word} The credits name every source and its right licence
-  - Context: notes/T-3853-credits.md section 5, 12-31. NOTICE.md and the about page say CC BY for China's population grid (only the article is), credit the Paris start under the wrong licence, and miss the map style, Parastoo font, OCHA, City Population, Mexico, Russia and others. Live site too.
+- T-8531 [P2] {L:releases} {waits:her word on the website push} The credits name every source and its right licence
+  - Context: NOTICE.md is right on master and the about page is corrected in the website folder, not committed: it goes out on her word (a-2026-12-31-3), with the CBS line copied again from cbs.gov.il first. Left in the game: the satellite credit in app/src/map/basemap.ts still has EOX's old address and wording (now EOxCloudless, https://cloudless.eox.at, CC BY-NC-SA 4.0).
   - Goal: Every credit row in that file marked missing or wrong is right on the about page and in NOTICE.md
 
 ## Demand
