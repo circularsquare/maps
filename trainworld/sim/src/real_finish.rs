@@ -139,6 +139,45 @@ mod tests {
 
     // docs/architecture.md "Real networks"
     #[test]
+    fn t8470_real_lines_keep_their_trains_after_reload() {
+        use crate::track::params::{TrackKind, TrainType};
+        use crate::track::wasm::test_util::{api_rich, tool_station};
+
+        let mut a = api_rich();
+        let mut lines = vec![];
+        for (y, name, expected, cars) in [
+            (0.0, "metro", TrainType::Metro, 6),
+            (2000.0, "monorail", TrainType::Monorail, 4),
+            (4000.0, "maglev", TrainType::Maglev, 3),
+        ] {
+            let (kind, train) = TrackKind::of_real_line(name, false).unwrap();
+            a.set_route_kind(kind as u8);
+            assert_eq!(a.add_route(&[free(0.0, y), free(8000.0, y)].concat(), &[], 2, false), 0);
+            let stops = [0.0, 8000.0].map(|x| {
+                let n = node_near(&a, x, y);
+                tool_station(&mut a, n, 120, &format!("{name} {x}"))
+            });
+            let id = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(id, &stops, 2, 1, 1, train.line_cars(cars), 0, name.into()), 0);
+            if TrainType::PICKS.contains(&train) {
+                assert_eq!(a.set_line_type(id, train as u8), 0);
+            }
+            lines.push((id, expected, cars));
+        }
+        assert_eq!(a.construct_all(), 0);
+        let bytes = a.save();
+        let mut loaded = api_rich();
+        assert!(loaded.load(&bytes));
+        for (id, expected, cars) in lines {
+            let svc = &loaded.world().svc.lines[id as usize];
+            assert!(svc.running, "{expected:?}");
+            assert_eq!(loaded.world().net.line_type(id), expected);
+            assert_eq!(svc.cars as u64, cars);
+        }
+    }
+
+    // docs/architecture.md "Real networks"
+    #[test]
     fn merge_shares_room_without_cutting_a_separate_line() {
         let y = scenes::y_junction();
         let mut a = y.a;

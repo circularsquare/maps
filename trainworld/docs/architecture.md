@@ -1131,6 +1131,24 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
 - `pipeline/realauto.py ship` copies a country network's `regions` from `realauto.json` into
   `game/realNetworks.json` with its start region first. A city network covers its start region alone.
 
+When building a new network, `realsave` takes each line's train and track from its stored kind
+(`TrackKind::of_real_line`). Light rail covers both suburban trains and tram-like lines, so it keeps ordinary trains.
+
+| Stored kind | Train | Track |
+|---|---|---|
+| `commuter` | Train | Regular |
+| `commuter` with `hsr` | High speed | High speed |
+| `light_rail` | Train | Regular |
+| `metro` | Metro | Regular |
+| `tram` | Tram | Tram |
+| `monorail` | Monorail | Monorail |
+| `maglev` | Maglev | Maglev |
+
+Unused pieces and pieces shared by different compatible track kinds use regular track.
+Monorail and maglev track each allow only their own kind (R109). An unknown kind, incompatible
+sharing, a refused piece or track below its kind's lowest level stops the build. After reload
+each running line must still have the train type in the table. Existing games keep their trains.
+
 - `pipeline/real_names.py [city ...]` writes `packs/real/<id>.names.json` beside each finished save.
   Station rows hold the saved name, Mercator x and y in whole millimetres and names by locale.
   Line rows hold the zero-based line index, saved name and complete names by locale.

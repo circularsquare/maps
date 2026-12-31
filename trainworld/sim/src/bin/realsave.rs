@@ -25,8 +25,7 @@
 //! with its settled rates, T-3233; each line's turnbacks are laid as a player's line-add lays them,
 //! T-6451; the lines get whole trains
 //! from the real trains per hour when the network is derived, T-1146, unless the network JSON gives
-//! a line `trains`, and `hsr` for high-speed track, T-1625; a line over half on high-speed track runs high-speed
-//! trains, T-3272) and
+//! a line `trains`, with track and trains from the stored line kind and `hsr` flag) and
 //! `nyc_real_track.json`: the stations and lines with the run times the track model gives them,
 //! packed as `DemandApi::set_network` takes them (the clock worker's snapshot), for `calib`.
 
@@ -231,6 +230,39 @@ fn main() {
     // (network line index, track line id)
     let mut line_ids: Vec<(usize, u32)> = vec![];
     let mut n_lines_ok = 0;
+    let modes: Vec<_> = lines.iter().enumerate().map(|(li, l)| {
+        TrackKind::of_real_line(l["kind"].as_str().unwrap_or(""), l["hsr"].as_bool().unwrap_or(false))
+            .unwrap_or_else(|why| panic!("{city}: line {li} ({}): {why}", l["name"]))
+    }).collect();
+    let cars_for = |li: usize| modes[li].1.line_cars(lines[li]["cars"].as_u64().unwrap());
+    let mut lay_line = |net: &mut Network, li: usize, stops: Vec<u32>, path: Vec<PathEntry>, rates: &Value| {
+        let l = &lines[li];
+        let (_, train) = modes[li];
+        let pick = if TrainType::PICKS.contains(&train) { train } else { TrainType::Train };
+        let cars = cars_for(li);
+        let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
+        let tph = [0usize, 1, 2].map(|i| rates[i].as_f64().unwrap() as f32);
+        let id = net.alloc_line();
+        let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
+        let name = names::tidy_line(&name, "").unwrap_or(name);
+        let loop_kind = net.lap_kind(&stops, &path);
+        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
+        if r.is_ok() {
+            n_lines_ok += 1;
+        }
+        line_ids.push((li, id));
+    };
+    let lay_edge = |net: &mut Network, a: u32, b: u32, pis: &[Pi], kind: TrackKind, owner: Option<usize>| {
+        let ramps = net.drawn_ramps([a, b], pis, geom::Ramps::of(0, kind));
+        let lowest = kind.spec().lowest_level;
+        let name = || owner.map(|li| &lines[li]["name"]);
+        assert!([a, b].iter().all(|&n| net.node_level[n as usize] >= lowest) && ramps.iter().all(|r| r.to >= lowest),
+            "{city}: {name:?} has {kind:?} track below {lowest:?} between nodes {a} and {b}", name = name());
+        let e = net.alloc_edge();
+        net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis: geom::corners(pis), ramps, built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() }))
+            .unwrap_or_else(|why| panic!("{city}: {:?} edge {e} refused: {why:?}", name()));
+        e
+    };
     // T-1305: `--shared` builds the network `realcorridors.py` laid out (lines sharing track, one
     // or two pairs a piece) from `<city>_real_corridors.json` instead of a track per line
     let shared = args.iter().any(|a| a == "--shared");
@@ -260,25 +292,25 @@ fn main() {
             node_key.push(st["key"].as_str().unwrap().to_string());
             node_names.push(name);
         }
-        // T-3272 / T-3514: an edge is tram track when every line on it is a tram line (`kind: "tram"`),
-        // or high-speed track when every line on it is a high-speed line (`hsr` in the network JSON)
-        let n_edges = m["edges"].as_array().unwrap().len();
-        let (mut on_hsr, mut on_tram, mut on_other) = (vec![false; n_edges], vec![false; n_edges], vec![false; n_edges]);
-        for (li, l) in lines.iter().enumerate() {
+        let edges = m["edges"].as_array().unwrap();
+        let mut owners: Vec<Option<(usize, TrackKind)>> = vec![None; edges.len()];
+        for (li, &(kind, _)) in modes.iter().enumerate() {
             if m["lines"][li].is_null() {
                 continue;
             }
-            let tram = l["kind"].as_str() == Some("tram");
-            let hsr = !tram && l["hsr"].as_bool().unwrap_or(false);
             for v in m["lines"][li]["path"].as_array().unwrap() {
                 let e = (v.as_u64().unwrap() >> 1) as usize;
-                if tram { on_tram[e] = true } else if hsr { on_hsr[e] = true } else { on_other[e] = true }
+                let (first, track) = owners[e].get_or_insert((li, kind));
+                assert_eq!(track.spec().join_group, kind.spec().join_group,
+                    "{city}: edge {e} shared by {} and {}", lines[*first]["name"], lines[li]["name"]);
+                if *track != kind {
+                    *track = TrackKind::Regular;
+                }
             }
         }
         let mut edge_ids = vec![];
-        let mut refused = 0;
-        for (ei, ed) in m["edges"].as_array().unwrap().iter().enumerate() {
-            let kind = TrackKind::of_real_line(on_hsr[ei] && !on_other[ei] && !on_tram[ei], on_tram[ei] && !on_other[ei] && !on_hsr[ei]);
+        for (ei, ed) in edges.iter().enumerate() {
+            let kind = owners[ei].map_or(TrackKind::Regular, |(_, kind)| kind);
             let (a, b) = (ed["a"].as_u64().unwrap() as u32, ed["b"].as_u64().unwrap() as u32);
             let mut pis = vec![];
             let node_level = |n: u32| Lv::of(m["nodes"][n as usize]["level"].as_i64().unwrap() as i8);
@@ -421,19 +453,13 @@ fn main() {
                 }
                 pis = seq.into_iter().map(|(_, p)| p).collect();
             }
-            let ramps = net.drawn_ramps([a, b], &pis, geom::Ramps::of(0, kind));
-            let e = net.alloc_edge();
-            if net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis: geom::corners(&pis), ramps, built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).is_err() {
-                refused += 1;
-            } else if let Some(g) = ed["beside"].as_array() {
+            let e = lay_edge(&mut net, a, b, &pis, kind, owners[ei].map(|(li, _)| li));
+            if let Some(g) = ed["beside"].as_array() {
                 beside.entry(g[0].as_str().unwrap().to_string()).or_default().push((g[1].as_u64().unwrap(), e));
             }
             edge_ids.push(e);
         }
-        if refused > 0 {
-            eprintln!("{refused} edges refused");
-        }
-        for (li, l) in lines.iter().enumerate() {
+        for li in 0..lines.len() {
             let ml = &m["lines"][li];
             if ml.is_null() {
                 continue;
@@ -443,20 +469,7 @@ fn main() {
                 let c = v.as_u64().unwrap() as u32;
                 net.entry_for(edge_ids[(c >> 1) as usize], c & 1)
             }).collect();
-            let tph: Vec<f32> = ml["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
-            let tram = l["kind"].as_str() == Some("tram");
-            let cars = TrainType::of_line(tram as u8, TrainType::Train).line_cars(l["cars"].as_u64().unwrap());
-            let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
-            let id = net.alloc_line();
-            let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
-            let name = names::tidy_line(&name, "").unwrap_or(name);
-            let loop_kind = net.lap_kind(&stops, &path);
-            // (a new line has no waypoints)
-            let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
-            if r.is_ok() {
-                n_lines_ok += 1;
-            }
-            line_ids.push((li, id));
+            lay_line(&mut net, li, stops, path, &ml["tph"]);
         }
     }
     for (li, (l, g)) in lines.iter().zip(geoms).enumerate() {
@@ -471,12 +484,8 @@ fn main() {
         let route = route_j.as_ref().map(|r| &r["lines"][li]);
         let level = Lv::of(route.unwrap_or(g)["level"].as_i64().unwrap() as i8);
         let pts: Vec<(f64, f64)> = route.unwrap_or(g)["nodes"].as_array().unwrap().iter().map(xy).collect();
-        // T-1625 / T-3514: high-speed and tram lines get their own track kind, curve radii, platform range and turnaround
-        let tram = l["kind"].as_str() == Some("tram");
-        let hsr = !tram && l["hsr"].as_bool().unwrap_or(false);
-        let kind = TrackKind::of_real_line(hsr, tram);
-        let cars = TrainType::of_line(tram as u8, if hsr { TrainType::HighSpeed } else { TrainType::Train }).line_cars(l["cars"].as_u64().unwrap());
-        let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
+        let kind = modes[li].0;
+        let cars = cars_for(li);
         let (pmin, pmax) = kind.spec().platform;
         let platform = ((cars as u16 * CAR_LEN as u16).clamp(pmin, pmax) / PLATFORM_STEP) * PLATFORM_STEP;
         let n = stops.len();
@@ -548,43 +557,11 @@ fn main() {
                 }
             }
             pis.push(Pi::new(lead_b.0, lead_b.1, 0.0, level).quantised());
-            let e = net.alloc_edge();
-            net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis: geom::corners(&pis), ramps: vec![], built: true, off: false, kind, sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+            let e = lay_edge(&mut net, a, b, &pis, kind, Some(li));
             path.push(net.entry_for(e, 0));
         }
-        let tph: Vec<f32> = l["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
-        let id = net.alloc_line();
-        let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
-        let name = names::tidy_line(&name, "").unwrap_or(name);
-        let loop_kind = net.lap_kind(&nodes, &path);
-        // (a new line has no waypoints)
-        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops: nodes.clone(), path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
-        if r.is_ok() {
-            n_lines_ok += 1;
-        }
-        line_ids.push((li, id));
+        lay_line(&mut net, li, nodes, path, &l["tph"]);
     }
-    // T-3272: the game's own rule for a line on high-speed track (clock.worker's `hsrShare`): a line
-    // runs high-speed trains when over half its length is on high-speed track
-    let mut n_fast = 0;
-    for &(_, id) in &line_ids {
-        let (mut all, mut hsr) = (0.0, 0.0);
-        for &p in net.line_path(id) {
-            let Some(e) = net.edge_data(trainworld_sim::track::net::path_edge(p)) else { continue };
-            let m: f64 = e.pis.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum();
-            all += m;
-            if e.kind == TrackKind::from_hsr(true) {
-                hsr += m;
-            }
-        }
-        if all > 0.0 && hsr > all * 0.5 {
-            let mut d = net.line_data(id).unwrap();
-            d.pick = TrainType::HighSpeed;
-            net.set_line(id, Some(d)).unwrap();
-            n_fast += 1;
-        }
-    }
-    eprintln!("lines with over half their length on high-speed track, set to high-speed trains: {n_fast}");
     // T-3233: a real terminus has the tracks to turn trains on both its platforms, so every dead-end
     // station is given a terminal (without one it turns one train at a time, T-2986)
     let mut terminals = 0;
@@ -672,6 +649,19 @@ fn main() {
     assert!(check.load(&bytes), "{city}: encoded network does not load");
     let check_net = &check.world().net;
     check_joins(check_net, &city, "after reload");
+    let mut counts = [0usize; TrainType::ALL.len()];
+    for &(li, id) in &line_ids {
+        if check_net.line_ok(id) && check.world().svc.lines[id as usize].running {
+            let train = check_net.line_type(id);
+            assert_eq!(train, modes[li].1, "{city}: line {li} ({}) after reload", lines[li]["name"]);
+            counts[train as usize] += 1;
+        }
+    }
+    for (train, count) in TrainType::ALL.into_iter().zip(counts) {
+        if count > 0 {
+            eprintln!("{train:?}: {count} lines running after reload");
+        }
+    }
     std::fs::write(format!("{out_dir}/{city}_real.twt2"), &bytes).unwrap();
     let check_live: Vec<u32> = (0..check_net.line_count() as u32).filter(|&l| check_net.line_ok(l)).collect();
     let check_active = check_live.iter().filter(|&&l| check.world().svc.lines[l as usize].running).count();

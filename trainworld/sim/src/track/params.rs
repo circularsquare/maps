@@ -770,9 +770,17 @@ impl TrackKind {
         if hsr { TrackKind::HighSpeed } else { TrackKind::Regular }
     }
 
-    /// Track kind for a real-network line from its high-speed and tram flags.
-    pub fn of_real_line(hsr: bool, tram: bool) -> TrackKind {
-        if tram { TrackKind::Tram } else { TrackKind::from_hsr(hsr) }
+    pub fn of_real_line(kind: &str, hsr: bool) -> Result<(TrackKind, TrainType), String> {
+        Ok(match kind {
+            "commuter" if hsr => (Self::HighSpeed, TrainType::HighSpeed),
+            // Light rail covers both suburban trains and tram-like lines.
+            "commuter" | "light_rail" => (Self::Regular, TrainType::Train),
+            "metro" => (Self::Regular, TrainType::Metro),
+            "tram" => (Self::Tram, TrainType::Tram),
+            "monorail" => (Self::Monorail, TrainType::Monorail),
+            "maglev" => (Self::Maglev, TrainType::Maglev),
+            _ => return Err(format!("unknown kind of line {kind:?}")),
+        })
     }
 
     /// The radius corners of this kind are laid on where the target speed's is `aim`, m; the caller keeps it over the smallest.
@@ -1424,10 +1432,19 @@ mod kind_tests {
         assert!(s.on_sight && t.on_sight);
         assert!(s.family == 1 && t.family == 1);
 
-        assert_eq!(TrackKind::of_real_line(false, true), TrackKind::Tram);
-        assert_eq!(TrackKind::of_real_line(true, true), TrackKind::Tram);
-        assert_eq!(TrackKind::of_real_line(true, false), TrackKind::HighSpeed);
-        assert_eq!(TrackKind::of_real_line(false, false), TrackKind::Regular);
+        for (name, hsr, track, train) in [
+            ("commuter", false, TrackKind::Regular, TrainType::Train),
+            ("commuter", true, TrackKind::HighSpeed, TrainType::HighSpeed),
+            ("metro", false, TrackKind::Regular, TrainType::Metro),
+            ("light_rail", false, TrackKind::Regular, TrainType::Train),
+            ("tram", false, TrackKind::Tram, TrainType::Tram),
+            ("tram", true, TrackKind::Tram, TrainType::Tram),
+            ("monorail", false, TrackKind::Monorail, TrainType::Monorail),
+            ("maglev", false, TrackKind::Maglev, TrainType::Maglev),
+        ] {
+            assert_eq!(TrackKind::of_real_line(name, hsr), Ok((track, train)));
+        }
+        assert!(TrackKind::of_real_line("funicular", false).unwrap_err().contains("funicular"));
 
         assert_eq!(TrackKind::Tram.trace_radii(), (15.0, design_radius(TRAM_V_CAP_KMH)));
         assert_eq!(TrackKind::Regular.trace_radii(), (TRACE_MIN_RADIUS, R_CAP));

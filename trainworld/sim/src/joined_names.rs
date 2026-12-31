@@ -15,7 +15,7 @@ pub fn kind_rank(kind: &str) -> Result<u8, String> {
     match kind {
         "commuter" => Ok(0),
         "metro" => Ok(1),
-        "light_rail" | "monorail" => Ok(2),
+        "light_rail" | "monorail" | "maglev" => Ok(2),
         "tram" => Ok(3),
         _ => Err(format!("unknown kind of line {kind:?}")),
     }
@@ -126,12 +126,12 @@ mod tests {
     fn t8193_the_main_station_is_marked_in_the_save() {
         let mut net = Network::new(145.0, -37.8, false);
         let (mut line_kinds, mut nodes) = (vec![], vec![]);
-        for (li, (y, tram, kind_name)) in [(0.0, true, "tram"), (60.0, false, "commuter")].into_iter().enumerate() {
-            let kind = TrackKind::of_real_line(false, tram);
+        for (li, (y, kind_name)) in [(0.0, "tram"), (60.0, "commuter")].into_iter().enumerate() {
+            let (kind, _) = TrackKind::of_real_line(kind_name, false).unwrap();
             let stops: Vec<u32> = [0.0, 2000.0, 4000.0].map(|x| {
                 let id = net.alloc_node();
                 net.set_node(id, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
-                let name = if tram { format!("Stop {x} (Road)") } else { format!("Station {x} (Tief)") };
+                let name = if kind.is_tram() { format!("Stop {x} (Road)") } else { format!("Station {x} (Tief)") };
                 net.set_station(id, Some(StationData { platform: 60, name, named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
                 id
             }).to_vec();
