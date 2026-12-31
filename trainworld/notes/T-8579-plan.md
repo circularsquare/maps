@@ -125,7 +125,7 @@ Controls: none new. Strings: none new or changed. Reused in a new place: `statio
 - When a station goes, a bus line keeps stopping there, at a stop on the street. Is "Bus 1 will lose its stop at Central." right for
   that, or should it say "Bus 1 will stop on the street at Central."? The plan builds the first, which exists already.
 
-## Production files
+## Landing A's files (tree t8579a)
 
 Landing A:
 - `trainworld/app/src/ui/inspector/MareyChart.tsx#MareyBody`
@@ -135,7 +135,7 @@ Landing A:
 - `trainworld/app/src/ui/trackPrice.ts#stationUpkeepLine`
 - `trainworld/app/src/ui/EffectiveTimeSheet.tsx#ShareCurve`
 
-## Landing B's files
+## Production files
 
 - `trainworld/sim/src/track/wasm/rebuild.rs#rebuild_quote`
 - `trainworld/sim/src/track/circuit.rs#other_lap_first`
