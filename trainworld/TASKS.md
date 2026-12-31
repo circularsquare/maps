@@ -209,9 +209,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8482 [P2] {L:map-look} Travel time to here follows the mouse
-  - Context: T-8482-plan-L2.md: hexagon edge and color scale B
-  - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -300,7 +297,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
-- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
+- T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track (taking, 2026-12-30, agent t8410)
   - Context: Jakarta's CB (Taman Mini - Cawang) and Hamburg's A3 (Henstedt-Ulzburg - Alveslohe) are drawn straight for 3.5 and 4.4 km where the track bends. Trimming at realshared.py:627 drops the bends (T-8215.md). Jakarta A and Sydney BMT are mended by T-8215.
   - Goal: No line in Jakarta, Hamburg or Sydney runs straight over 3 km where its mapped track bends, and all three are ready to ship.
 
@@ -395,6 +392,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters
   - Context: Anita 12-30: the last stop sign looks odd beside normal stop buttons in Simple. 'i kinda wanna just see a normal station dot there'. The sign only in Exact, or where a Terminal is built and the line ends there. Closing a loop by right click must work on the normal dot. Changes T-8371's plan.
   - Goal: In Simple without a Terminal, a last stop shows the normal button, and right click closes a loop
+- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
+  - Context: Anita 12-30, tram Line 2 in Macau on 8800: she clicked a station on track beyond the last stop, Fulin Rd. It went in before Fulin Rd as stop 9, and the line broke: 'No route near South Taipa Old Village'. Picture: artifacts/trainworld/review/t8498-stop-before-terminus.png.
+  - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
