@@ -191,7 +191,7 @@ export const stationUpkeepOf = (m: StationTerms, s: Pick<StationInput, "level" |
   s.port || s.kind === TRACK_SPECS.cable.id ? (m.upkeepPort ?? 0) * m.economy :
   s.tram ? m.upkeepStop * m.economy : s.brt ? m.upkeepBusStation * m.economy : stationUpkeep(m, s.level) * (s.onePlatform ? m.upkeepOnePlatform : 1);
 /** T-3922: a station's or port's flat upkeep a day, US$, what is bought on it included (as the track model's
- * `upkeep_shares` counts it) */
+ * `line_upkeep_periods` counts it) */
 export const nodeUpkeepOf = (m: StationTerms, s: Parameters<typeof stationUpkeepOf>[1] & { upgradeUpkeep?: number }) =>
   stationUpkeepOf(m, s) + (s.upgradeUpkeep ?? 0);
 export const stationUpkeep = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "economy">, level: number) =>

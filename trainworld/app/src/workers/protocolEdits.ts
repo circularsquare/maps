@@ -592,11 +592,11 @@ export type ToClock =
   | { kind: "hideLines"; lines: string[] }
   | { kind: "saveSlot"; action: "refresh" | "earned" | "save" | "create" | "rename" | "delete"; key?: string; name?: string }
   /** inspector queries (T-031), answered with "answer": a junction's moves
-   * (`TrackApi.junction_info`), where a line waits at a demand level (`line_delays`), a blueprint
+   * (`TrackApi.junction_info`), where a line waits in a demand period (`line_delays_in`), a blueprint
    * stretch's PIs with their curves (`edge_pis`, T-064), a flyover's price (`[US$M]`, T-080), or
    * what adding a track adds to the blueprint (`[US$M]`, or `[-1, ...]` and the refusal's
    * kinds as character codes, joined by newlines; T-708), or what removing pieces does to lines
-   * (`removal_lines`, T-859), the blueprint quote (`blueprint_quote`, US$M left unbuilt then
+   * (`removal_report`, T-859), the blueprint quote (`blueprint_quote`, US$M left unbuilt then
    * seven numbers per row) or a planned line's [build, trains, ...line_plan_info] (US$M), both prefixed by
    * 1 for complete ground or 0 for an estimate, its pieces' prices (`blueprint_piece_costs`, five a row, T-2269),
    * or the gaps in the requested lines. `sign`: where the worker sees whether it is called off (workers/stopSign.ts) */

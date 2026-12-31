@@ -676,7 +676,7 @@ impl RouteTrace {
         self.t.step()
     }
 
-    /// `trace_route`'s result: [worst, mean distance (m), corner count, then each corner's x, y,
+    /// The traced corners: [worst, mean distance (m), corner count, then each corner's x, y,
     /// radius (0 auto), level], or empty if it cannot be fitted.
     pub fn result(&mut self) -> Vec<f64> {
         let Some(t) = self.t.take() else { return vec![] };

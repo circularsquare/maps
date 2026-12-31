@@ -6,7 +6,7 @@
 //   the per-km part (T-2440: a line's form of spreading each trip's fare over the km it rides);
 // - running trains: the line's running cost a day (`lineRunningADay`) by length,
 //   between its first and last stop;
-// - upkeep: what the line's trains pay towards the track (`lineWearADay`) by length as their running cost; each edge's flat part split between the lines on it by trains a day, as `line_upkeep` does, over the
+// - upkeep: what the line's trains pay towards the track (`lineWearADay`) by length as their running cost; each edge's flat part split between the lines on it by trains a day, as `line_upkeep_periods` does, over the
 //   whole edge; each station's flat part split so between the lines stopping there, then half to the stretch
 //   on each side; what a line's own riders cost at a station (`useByStop`) wholly to that line, on the same
 //   stretches.
@@ -114,7 +114,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     spans.push(s);
     return s;
   };
-  // trains a day of each running line, the weight `line_upkeep` splits shared upkeep by
+  // trains a day of each running line, the weight `line_upkeep_periods` splits shared upkeep by
   const weight = new Map<string, number>();
   for (const l of w.save.lines) {
     if (w.lineStats[l.id]?.status !== "running") continue;
@@ -279,7 +279,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   const stopping = new Map<string, { l: LineInput; k: number }[]>();
   for (const l of w.save.lines) {
     if (!(weight.get(l.id)! > 0)) continue;
-    // a bus pays no share of the flat part of the stations it stops at, as `line_upkeep` has it (its stops are not the network's)
+    // a bus pays no share of the flat part of the stations it stops at, as `line_upkeep_periods` has it (its stops are not the network's)
     const bus = w.lineStats[l.id]?.bus;
     if (bus && !bus.ferry) continue;
     l.stops.forEach((s, k) => {

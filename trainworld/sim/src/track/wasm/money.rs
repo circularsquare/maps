@@ -1,7 +1,7 @@
 //! Cash, the fleet, running costs, upkeep and the quotes for what an edit costs.
 
 use super::*;
-use crate::track::inactive::{bus_paid, edge_inactive, inactive_at};
+use crate::track::inactive::{edge_inactive, inactive_at};
 use crate::track::net::ConstructionBill;
 
 /// Pieces shorter than this (m) set no stretch's limit when longer ones are on it (`line_stretch_speeds`).
@@ -192,28 +192,23 @@ impl TrackApi {
     /// Each running line's share of the upkeep a game day, US$M, as `[line, share]` pairs, then
     /// `[-1, rest]` for the track and stations no running line uses (T-867). Each edge's upkeep is
     /// split between the lines on it by their vehicles a day, each station's between the lines
-    /// stopping there. `hours`: hours a day at each demand level.
-    pub fn line_upkeep(&self, hours: &[f64]) -> Vec<f64> {
-        let n = &self.w.net;
-        let w: Vec<f64> = self.w.svc.lines.iter().enumerate().map(|(l, s)| {
-            if !s.running { return 0.0 }
-            (0..ROWS).map(|k| n.line_tph[l][n.row_slot(l, k)] as f64 * hours.get(k).copied().unwrap_or(0.0)).sum()
-        }).collect();
-        self.upkeep_shares(w)
-    }
-    /// T-3542: `line_upkeep` with `hours` a day in each demand period (`PERIOD_HOURS`), each period
-    /// at the slot serving it; periods sharing a slot weigh as one stretch, so with every line on
-    /// three rows it gives `line_upkeep`'s shares.
-    ///
+    /// stopping there. `hours`: hours a day in each demand period (`PERIOD_HOURS`), each period
+    /// at the slot serving it (T-3542); periods sharing a slot weigh as one stretch.
     pub fn line_upkeep_periods(&mut self, hours: &[f64]) -> Vec<f64> {
         self.kept_now();
         self.kept.shares_for(&self.w, hours)
     }
 }
 
+#[cfg(test)]
 impl TrackApi {
-    /// The upkeep shares from each line's weight (its trains a day), as `line_upkeep` gives them.
-    fn upkeep_shares(&self, w: Vec<f64>) -> Vec<f64> {
+    /// `line_upkeep_periods` worked out with nothing kept, `hours` a day at each demand level.
+    pub fn line_upkeep(&self, hours: &[f64]) -> Vec<f64> {
+        let n = &self.w.net;
+        let w: Vec<f64> = self.w.svc.lines.iter().enumerate().map(|(l, s)| {
+            if !s.running { return 0.0 }
+            (0..ROWS).map(|k| n.line_tph[l][n.row_slot(l, k)] as f64 * hours.get(k).copied().unwrap_or(0.0)).sum()
+        }).collect();
         upkeep_shares_of(&self.w, w)
     }
 }
@@ -233,7 +228,8 @@ pub(super) fn edge_shares(n: &Network, e: usize, bus_at: &std::collections::Hash
     }
 }
 
-/// `TrackApi::upkeep_shares` of `world` (each line's weight in `w`).
+/// `TrackApi::line_upkeep` of `world` (each line's weight in `w`, its trains a day).
+#[cfg(test)]
 fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
     {
         let n = &world.net;
@@ -245,7 +241,7 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
         let grid = std::cell::OnceCell::new();
         for l in n.bus_lines() {
             let usage = n.bus_busways(l, || grid.get_or_init(|| n.busways()).clone());
-            if let Some(u) = bus_upkeep_with(n, l, n.bus_road_m(l), usage.built_m, bus_paid(n, l), &lanes) {
+            if let Some(u) = bus_upkeep_with(n, l, n.bus_road_m(l), usage.built_m, crate::track::inactive::bus_paid(n, l), &lanes) {
                 if weight(l) > 0.0 { share[l as usize] += u } else { rest += u }
             }
             for e in usage.edges {

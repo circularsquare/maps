@@ -611,16 +611,8 @@ impl TrackApi {
     /// A real railway's line as corners for `add_route` (T-727, `trace.rs`): `lonlat` the line as
     /// lon, lat pairs from one end to the other, `tol` how far the track may lie from it (ground
     /// m), quad track (`tracks` 4) keeping its inner track at 100 m, curves laid out for the design
-    /// speed (`set_design_speed`, T-1290). Returns [worst, mean distance
-    /// (m), corner count, then each corner's x, y, radius (0 auto), level], or empty if it cannot
-    /// be fitted.
-    pub fn trace_route(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> Vec<f64> {
-        let mut t = self.trace_start(lonlat, tol, tracks, level);
-        while !t.step() {}
-        t.result()
-    }
-
-    /// `trace_route` in steps (T-754): `step` until it says done, then `result`.
+    /// speed (`set_design_speed`, T-1290). Traced in steps (T-754): `step` until it says done, then
+    /// `result`.
     pub fn trace_start(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
@@ -826,6 +818,14 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// `trace_start` stepped to the end: `RouteTrace::result`.
+    #[cfg(test)]
+    pub fn trace_route(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> Vec<f64> {
+        let mut t = self.trace_start(lonlat, tol, tracks, level);
+        while !t.step() {}
+        t.result()
+    }
+
     // Stored zero on a quad always means AABB, so only ABAB needs explicit automatic ways.
     pub(super) fn quad_ways(&self, n: u8, right_hand: bool) -> Option<[u8; 4]> {
         (n == 4 && !self.quad_by_direction).then(|| {

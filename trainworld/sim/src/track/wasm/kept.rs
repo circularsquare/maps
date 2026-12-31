@@ -51,7 +51,7 @@ impl std::ops::SubAssign for Fx {
     }
 }
 
-/// a part of a share going to no line (`line_upkeep`'s `[-1, rest]`)
+/// a part of a share going to no line (`line_upkeep_periods`' `[-1, rest]`)
 pub(super) const REST: u32 = u32::MAX;
 
 /// An edge's parts, as last worked out.
@@ -157,7 +157,7 @@ pub(super) struct Kept {
     unit_e: Vec<Vec<(u32, Fx)>>,
     unit_n: Vec<Vec<(u32, Fx)>>,
     unit_b: Vec<Vec<(u32, Fx)>>,
-    /// the lines counted stopping at each station (`upkeep_shares`' stopping), ascending
+    /// the lines counted stopping at each station (`upkeep_shares_of`'s stopping), ascending
     stop_at: HashMap<u32, Vec<u32>>,
     pub(super) bus_at: HashMap<u32, Vec<u32>>,
     /// per edge, how many lines' trains run it (`LineK::used`)

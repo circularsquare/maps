@@ -1217,6 +1217,7 @@ impl Boarding {
     /// departure, less those still waiting after it, less the same at its last departure before
     /// midnight, less those who went another way (`day::Stop`). Riders left behind are counted per departure as in
     /// `simulate` (who arrived since the train before and is still waiting).
+    #[cfg(test)]
     pub fn today(&self, net: &Network, svc: &Service, t: f64) -> Vec<f64> {
         self.window(net, svc, t, false, true)
     }

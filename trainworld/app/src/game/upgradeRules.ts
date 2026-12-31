@@ -16,7 +16,7 @@ export interface PassingInfo {
   passingState: number;
   /** True when passing tracks cannot be laid here (neither already present nor quotable). */
   passingBarred: boolean;
-  /** Barred only because a branch leaves them no room to join the line (`TrackApi.passing_cost` gives `Infinity`). */
+  /** Barred only because a branch leaves them no room to join the line (`TrackApi.station_upgrade_cost` gives `Infinity`). */
   noRoom: boolean;
   /** Price in US$M, or 0 when already present, barred, or not yet loaded. */
   price: number;

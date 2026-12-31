@@ -95,7 +95,6 @@ export function patchList<T extends { id: number }>(list: T[], by: ReadonlyMap<n
 export interface RowEnv {
   /** world metres to longitude and latitude */
   lngLat(x: number, y: number): [number, number];
-  /** hours of each demand level in a day, for `line_upkeep` */
   /** hours a day in each demand period (T-3542) */
   periodHours: Float64Array;
   /** a bus line's row, and the nodes for its stops that are no station (`nodes` is the list so far) */

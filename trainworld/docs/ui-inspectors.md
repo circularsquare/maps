@@ -622,7 +622,7 @@ places under 0.5 s are left out:
 
 - **Waiting at busy track**, or at busy single track when most of the wait is there;
 - **Behind slower trains**: time following slower trains on shared track, its places naming the line ahead;
-- **Waiting for faster trains**: time standing at passing tracks (both directions summed, from `TrackApi.line_waits`);
+- **Waiting for faster trains**: time standing at passing tracks (both directions summed, from `TrackApi.line_waits_in`);
 - **Waiting at the ends for faster trains**: the whole gaps its trains stand at the ends, on top of turning, so that every
   train makes its next departure (the last two of `TrackApi.line_rows`' figures, so they come with the round trip they are
   part of).

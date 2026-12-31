@@ -149,67 +149,16 @@ impl TrackApi {
             .sum()
     }
 
-    /// T-3972 (notes/T-4758.md "Passing tracks as real track"; `track::passing`): passing tracks at each station of
-    /// `nodes` as real track, one more track each way outside its tracks with a platform, in one undoable edit; on
-    /// constructed track the new tracks wait in the blueprint for Construct. A station they can't go at is skipped, and
-    /// with none left the edit is refused with the first one's reason.
-    pub fn add_passing_tracks(&mut self, nodes: &[u32]) -> u32 {
-        match self.passing_plan(nodes) {
-            Ok((ops, fresh)) => {
-                let r = self.run(Op::Batch(ops));
-                if r != 0 {
-                    self.release(&fresh.0, &fresh.1);
-                }
-                r
-            }
-            Err(i) => self.refuse(i),
-        }
-    }
-
-    /// T-3972: read-only quote of what `add_passing_tracks` at `nodes` adds to the blueprint, US$M. Where refused,
-    /// infinity if a station lacks only the room to join the line (`Network::passing_no_room`), else NaN.
-    pub fn passing_cost(&mut self, nodes: &[u32]) -> f64 {
-        let (mut sum, mut any, mut no_room) = (0.0, false, false);
-        for node in self.stop_nodes(nodes) {
-            let c = if self.w.net.node_tracks(node) == 1 {
-                // Single-track stations can change base station price (loop vs 2-track), so price via the edit's own dry run.
-                match self.w.passing_ops(node, false) {
-                    Ok((ops, fresh)) => {
-                        let c = self.trial(Op::Batch(ops)).map_or(f64::NAN, |r| (r.cost_after - r.built_after) - (r.cost_before - r.built_before));
-                        self.release(&fresh.0, &fresh.1);
-                        c
-                    }
-                    Err(_) => f64::NAN,
-                }
-            } else {
-                self.w.net.passing_quote(node)
-            };
-            if c.is_finite() {
-                sum += c;
-                any = true;
-            } else {
-                no_room |= self.w.net.passing_no_room(node);
-            }
-        }
-        if any { sum } else if no_room { f64::INFINITY } else { f64::NAN }
-    }
-
     /// T-3972: whether station `node` already has passing tracks: 0 = none, 1 = planned in the blueprint, 2 = built.
     pub fn station_passing_state(&self, node: u32) -> u8 {
         self.w.net.station_passing_state(node)
     }
 
-    /// T-2231: where `line` (all shares, T-3335) waits for faster trains at passing stations at a demand level
-    /// (resource kind 13): per station, direction and faster line, `[station, faster line, wait per train s]`,
-    /// flat, largest first.
-    pub fn line_waits(&self, line: u32, level: usize) -> Vec<f64> {
-        self.line_waits_at(line, self.w.net.row_slot(line as usize, level.min(crate::track::params::ROWS - 1)))
-    }
-    /// T-3542: `line_waits` in demand period `period` (0-4), at the slot serving it.
+    /// T-2231: where `line` (all shares, T-3335) waits for faster trains at passing stations in demand period
+    /// `period` (0-4, T-3542), at the slot serving it (resource kind 13): per station, direction and faster line,
+    /// `[station, faster line, wait per train s]`, flat, largest first.
     pub fn line_waits_in(&self, line: u32, period: usize) -> Vec<f64> {
-        self.line_waits_at(line, self.w.net.period_slot()[period.min(4)])
-    }
-    fn line_waits_at(&self, line: u32, lev: usize) -> Vec<f64> {
+        let lev = self.w.net.period_slot()[period.min(4)];
         let cap = &self.w.svc.cap;
         let mut v: Vec<[f64; 3]> = (0..cap.res.len())
             .filter_map(|r| {
@@ -320,6 +269,51 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// T-3972 (notes/T-4758.md "Passing tracks as real track"; `track::passing`): passing tracks at each station of
+    /// `nodes` as real track, one more track each way outside its tracks with a platform, in one undoable edit; on
+    /// constructed track the new tracks wait in the blueprint for Construct. A station they can't go at is skipped, and
+    /// with none left the edit is refused with the first one's reason.
+    pub fn add_passing_tracks(&mut self, nodes: &[u32]) -> u32 {
+        match self.passing_plan(nodes) {
+            Ok((ops, fresh)) => {
+                let r = self.run(Op::Batch(ops));
+                if r != 0 {
+                    self.release(&fresh.0, &fresh.1);
+                }
+                r
+            }
+            Err(i) => self.refuse(i),
+        }
+    }
+
+    /// T-3972: read-only quote of what `add_passing_tracks` at `nodes` adds to the blueprint, US$M. Where refused,
+    /// infinity if a station lacks only the room to join the line (`Network::passing_no_room`), else NaN.
+    pub fn passing_cost(&mut self, nodes: &[u32]) -> f64 {
+        let (mut sum, mut any, mut no_room) = (0.0, false, false);
+        for node in self.stop_nodes(nodes) {
+            let c = if self.w.net.node_tracks(node) == 1 {
+                // Single-track stations can change base station price (loop vs 2-track), so price via the edit's own dry run.
+                match self.w.passing_ops(node, false) {
+                    Ok((ops, fresh)) => {
+                        let c = self.trial(Op::Batch(ops)).map_or(f64::NAN, |r| (r.cost_after - r.built_after) - (r.cost_before - r.built_before));
+                        self.release(&fresh.0, &fresh.1);
+                        c
+                    }
+                    Err(_) => f64::NAN,
+                }
+            } else {
+                self.w.net.passing_quote(node)
+            };
+            if c.is_finite() {
+                sum += c;
+                any = true;
+            } else {
+                no_room |= self.w.net.passing_no_room(node);
+            }
+        }
+        if any { sum } else if no_room { f64::INFINITY } else { f64::NAN }
+    }
+
     /// T-3972: `add_passing_tracks`' ops and the node and edge ids they take: each station's laid on the network as the
     /// ones before it leave it (sketched, so stations on one piece each cut it as it then is), refused stations skipped.
     fn passing_plan(&mut self, nodes: &[u32]) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {

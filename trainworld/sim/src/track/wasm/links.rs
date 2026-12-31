@@ -346,11 +346,6 @@ impl TrackApi {
         Ok((Op::Batch(ops), laid, moved))
     }
 
-    /// What a line still needs constructed costs, US$M.
-    pub fn line_build_cost(&mut self, line: u32) -> f64 {
-        self.line_costs(line)[0]
-    }
-
     /// What a line needs constructed to run: its path's edges, its stations, and itself when it is a
     /// bus line (its route; its stations are those its planned route stops at).
     pub(super) fn line_parts(&self, line: u32) -> Option<(Vec<u32>, Vec<u32>, Vec<u32>)> {
@@ -648,12 +643,9 @@ impl TrackApi {
     /// crossover goes whole; nodes left with no track and no station go too. A line that stops at
     /// a removed station loses that stop and is routed again through the rest (T-859), else left
     /// broken, as removed track leaves it.
-    pub fn delete_pieces(&mut self, edges: &[u32], stations: &[u32]) -> u32 {
-        self.delete_parts(edges, &[], stations)
-    }
-
-    /// T-4627, T-5164: `delete_pieces` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
-    /// `u32::MAX` or none the whole piece). Uses the unified per-track removal rule: tracks with a platform keep the
+    ///
+    /// T-4627, T-5164: `parts[k]` is the part of `edges[k]` picked between stations
+    /// (`u32::MAX` or none the whole piece). Uses the unified per-track removal rule: tracks with a platform keep the
     /// platform plus 4 m; tracks without one go straight through; refuses only when nothing would be removed.
     pub fn delete_parts(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> u32 {
         self.removal_done.clear();
@@ -744,21 +736,11 @@ impl TrackApi {
             .collect()
     }
 
-    /// What `delete_pieces` would do to lines (T-859, T-4984), tried and rolled back: per line that stops
-    /// at a removed station, would be left broken (and was not), loses a waypoint, or uses the removed track
-    /// and reroutes, four numbers: the line, 1 if it loses a stop, 1 if broken / 2 if reroutes / 0 else,
-    /// and how many waypoints it loses.
-    pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
-        self.removal_parts_lines(edges, &[], stations)
-    }
-
-    /// T-4627: `removal_lines` for `delete_parts`.
-    pub fn removal_parts_lines(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Vec<f64> {
-        flat_rows(self.removal_rows(stations, |a| a.delete_parts(edges, parts, stations)))
-    }
-
-    /// Removal preview report: `[1.0]` when the edit would be refused, else `[0.0]` followed per affected line by
-    /// `[line, loses, eff, vias, n, lost_0, ..., lost_{n-1}]`. Runs `delete_station_track` when `slots` is non-empty.
+    /// Removal preview report (T-859, T-4984), tried and rolled back: `[1.0]` when the edit would be refused, else
+    /// `[0.0]` followed per line that stops at a removed station, would be left broken (and was not), loses a
+    /// waypoint, or uses the removed track and reroutes, by `[line, loses, eff, vias, n, lost_0, ..., lost_{n-1}]`:
+    /// `loses` 1 if it loses a stop, `eff` 1 if broken / 2 if reroutes / 0 else, `vias` how many waypoints it loses.
+    /// Runs `delete_station_track` when `slots` is non-empty.
     pub fn removal_report(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], stations: &[u32], at: u32) -> Vec<f64> {
         let rows = if slots.is_empty() {
             self.removal_rows(stations, |a| a.delete_parts(edges, parts, stations))
@@ -781,6 +763,29 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// `delete_parts` of whole pieces.
+    pub fn delete_pieces(&mut self, edges: &[u32], stations: &[u32]) -> u32 {
+        self.delete_parts(edges, &[], stations)
+    }
+
+    /// What a line still needs constructed costs, US$M.
+    #[cfg(test)]
+    pub fn line_build_cost(&mut self, line: u32) -> f64 {
+        self.line_costs(line)[0]
+    }
+
+    /// `removal_report` of whole pieces, four numbers a line: the line, `loses`, `eff`, `vias`.
+    #[cfg(test)]
+    pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
+        self.removal_parts_lines(edges, &[], stations)
+    }
+
+    /// `removal_lines` for `delete_parts`.
+    #[cfg(test)]
+    pub fn removal_parts_lines(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Vec<f64> {
+        flat_rows(self.removal_rows(stations, |a| a.delete_parts(edges, parts, stations)))
+    }
+
     /// Run `edit` in dry mode and collect `RemovalRow`s; `None` if refused.
     pub(super) fn removal_rows(&mut self, stations: &[u32], edit: impl FnOnce(&mut Self) -> u32) -> Option<Vec<RemovalRow>> {
         let mut st = stations.to_vec();
@@ -867,6 +872,7 @@ pub(super) struct RemovalRow {
 }
 
 /// Legacy 4-number-per-row adapter for `removal_parts_lines`.
+#[cfg(test)]
 fn flat_rows(rows: Option<Vec<RemovalRow>>) -> Vec<f64> {
     rows.map_or_else(Vec::new, |v| v.into_iter().flat_map(|r| [r.line as f64, r.loses as u8 as f64, r.eff as f64, r.vias as f64]).collect())
 }

@@ -401,7 +401,7 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     [T-2452] has its own stretches. Each stretch between its stops is coloured by its own money by the same rule (fares
     by paid passenger-km, its bus-km or boat-km cost by length, a bus route's road upkeep and busway share by length, a ferry's
     share of each port's upkeep half to each side; a bus pays no share of the stations it stops at, as
-    `line_upkeep` has it), so its stretches sum to its fares and upkeep share too. On a busway, the route keeps
+    `line_upkeep_periods` has it), so its stretches sum to its fares and upkeep share too. On a busway, the route keeps
     its colour and money hover between stops. The busway's edges remain visible and a click opens its inspector. Colours
     (`PROFIT_STOPS`, blended in the stroke shader, the same in both themes): 0 #b2182b, 0.5 #e9853b, 0.95
     #f1d54a (yellow), 1.1 #a6d96a (yellow-green), 1.6 #5cd186 (green), 2.5 #6ec5e6 (light blue), 5 #2166ac (blue), 10

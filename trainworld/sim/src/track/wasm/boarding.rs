@@ -67,10 +67,6 @@ impl TrackApi {
     pub fn line_alight(&self, line: u32, run: u8, departure: f64) -> Vec<f64> {
         self.boarding.line_alight(&self.w.net, &self.w.svc, line as usize, run as usize, departure)
     }
-    /// Every line's day so far at game time `t` (T-293, `Boarding::today` has the layout).
-    pub fn today(&self, t: f64) -> Vec<f64> {
-        self.boarding.today(&self.w.net, &self.w.svc, t)
-    }
     /// Every line's past 24 hours at game time `t` (T-446, `Boarding::past_day`).
     pub fn past_day(&self, t: f64) -> Vec<f64> {
         self.boarding.past_day(&self.w.net, &self.w.svc, t)
@@ -122,5 +118,13 @@ impl TrackApi {
     /// Lines whose account was worked out again since the last call.
     pub fn boarding_redone(&mut self) -> u32 {
         self.boarding.take_redone() as u32
+    }
+}
+
+#[cfg(test)]
+impl TrackApi {
+    /// Every line's day so far at game time `t` (T-293, `Boarding::today` has the layout).
+    pub fn today(&self, t: f64) -> Vec<f64> {
+        self.boarding.today(&self.w.net, &self.w.svc, t)
     }
 }

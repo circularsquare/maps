@@ -2,7 +2,7 @@
 // clicks, off the main thread and off the clock worker. It loads each region's graph
 // (`game/realGraph.ts`) when a click or the view first reaches it, and a neighbour's when the search
 // reaches a junction the two files share, joined there by OSM node id. Then the fit
-// (`TrackApi.trace_route`, sim/src/track/trace.rs) on a TrackApi of its own: the fit needs only the
+// (`TrackApi.trace_start`,sim/src/track/trace.rs) on a TrackApi of its own: the fit needs only the
 // world frame, and a long one (New York to Emeryville) would hold up the clock for a second.
 //
 // The search is A* over chains in each direction: shortest by length, a turn of more than 60

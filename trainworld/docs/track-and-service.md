@@ -3052,7 +3052,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   nothing on top; blueprint nothing, and nothing in an inactive city (6.5, T-7505) (`UPKEEP_GROUND_KM`, `UPKEEP_VIADUCT_KM`, `UPKEEP_CUT_KM`,
   `UPKEEP_BORED_KM`, `UPKEEP_STATION`, `UPKEEP_STATION_UNDER`, real US$350, 500, 1,000, 1,300, 100 and
   400 times `ECONOMY`; `cost::track_upkeep_km`, `cost::station_upkeep`, `TrackApi::upkeep`; the app
-  reads the two levels from `edges_info` and a station's from its own level). A line's share (`TrackApi::line_upkeep`): each edge's
+  reads the two levels from `edges_info` and a station's from its own level). A line's share (`TrackApi::line_upkeep_periods`): each edge's
   upkeep split between the running lines on it by vehicles a weekday (buses on a busway), each station's between
   the running lines stopping there; what no running line uses counts only for the network. Its
   profit (line panel, Lines tab) is fares less its running cost and that share. By region, each

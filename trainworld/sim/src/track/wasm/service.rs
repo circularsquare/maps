@@ -405,18 +405,14 @@ impl TrackApi {
         out
     }
 
-    /// Where a line loses time to capacity at a demand level (T-031): per resource it waits at,
-    /// largest first, `[kind (ResKind as u8), node (or -1), x, y, delay per round trip s]`; delay
-    /// counts each of its directions that waits there. Behind slower trains (kind 11, T-1924) the
-    /// second number is the slower line it follows (or -1), and the delay its one direction's loss
-    /// on that stretch.
-    pub fn line_delays(&self, line: u32, level: usize) -> Vec<f64> {
-        self.line_delays_at(line, self.w.net.row_slot(line as usize, level.min(ROWS - 1)))
-    }
-    /// T-3542: `line_delays` in demand period `period` (0-4), at the slot serving it.
+    /// Where a line loses time to capacity in demand period `period` (0-4, T-3542), at the slot serving it (T-031).
     pub fn line_delays_in(&self, line: u32, period: usize) -> Vec<f64> {
         self.line_delays_at(line, self.w.net.period_slot()[period.min(4)])
     }
+    /// Per resource the line waits at at slot `lev`, largest first,
+    /// `[kind (ResKind as u8), node (or -1), x, y, delay per round trip s]`; delay counts each of its directions that
+    /// waits there. Behind slower trains (kind 11, T-1924) the second number is the slower line it follows (or -1),
+    /// and the delay its one direction's loss on that stretch.
     fn line_delays_at(&self, line: u32, lev: usize) -> Vec<f64> {
         let (net, cap) = (&self.w.net, &self.w.svc.cap);
         let mut v: Vec<(usize, f64)> = vec![];
@@ -773,6 +769,12 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// `line_delays_in` at a demand level.
+    #[cfg(test)]
+    pub fn line_delays(&self, line: u32, level: usize) -> Vec<f64> {
+        self.line_delays_at(line, self.w.net.row_slot(line as usize, level.min(ROWS - 1)))
+    }
+
     // The board and chart must name the same editable departures, even in past hours.
     fn schedule_trips(&self, l: usize, t0: f64, t1: f64) -> (Vec<crate::track::service::Trip>, Option<f64>) {
         let (net, svc) = (&self.w.net, &self.w.svc);

@@ -41,6 +41,7 @@ fn watchdog() {
         }
     });
 }
+use trainworld_sim::shared::PERIODS;
 use trainworld_sim::track::params::TrainType;
 use trainworld_sim::track::wasm::{TrackApi, EDGE_INFO_STRIDE, LINE_INFO_STRIDE};
 
@@ -479,7 +480,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.set_train_counts(u(0), u(1), u(2), u(3));
         }
         "removalQ" => {
-            a.removal_lines(&[u(0)], &[]);
+            a.removal_report(&[u(0)], &[], &[], &[], u32::MAX);
         }
         k => panic!("unknown op {k}"),
     }
@@ -541,7 +542,7 @@ fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
     let _ = (a.line_group(l), a.line_one_stops(l), a.line_stop_only(l), a.line_weekend(l), a.line_tph_rest(l), a.line_period_count(l), a.line_periods_own(l));
     let _ = (a.line_row_trains(l), a.line_row_headways(l), a.line_tph_by_period(l), a.line_demand_tph(l), a.line_hours(l), a.line_hours_own(l), a.line_rows(l), a.line_row_weekend(l));
     let _ = (a.line_auto(l), a.line_stop_picks(l), a.line_stops(l), a.line_path(l), a.line_path_windows(l));
-    let _ = (a.line_back_path(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_build_cost(l));
+    let _ = (a.line_back_path(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_costs(l));
     let stops = a.line_stops(l);
     for run in 0..2 {
         let _ = (a.line_stop_s(l, run), a.run_samples(l, run, 50.0, 0.25, 0, usize::MAX), a.stop_times_in(l, run, 0), a.stop_departures_in(l, run, 0));
@@ -549,8 +550,8 @@ fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
             let _ = a.stop_times(l, run, lev);
         }
     }
-    for lev in 0..3 {
-        let _ = (a.line_delays(l, lev), a.line_waits(l, lev));
+    for p in 0..PERIODS {
+        let _ = (a.line_delays_in(l, p), a.line_waits_in(l, p));
     }
     let _ = a.line_trips(l, now, now + 3600.0);
     if let Some(&s) = stops.first() {
