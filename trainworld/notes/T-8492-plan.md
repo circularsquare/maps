@@ -103,3 +103,9 @@ three lines is drawn first (`passend.mjs`).
 - **The 63 networks:** none of their 28,354 stations has passing tracks (`count.mjs`).
 
 VERDICT: simplest
+
+## Settled after "Code written" (12-31 05:00), wins over the sections above
+1. **Crossovers drawn after the gap is closed (3b): accepted as it is.** The line runs from the first crossover on, and a running line keeps its platforms ("existing rails and routes staying put" comes before "cheapest automatic choice"); a
+   click on the other platform adds it. The test's case for "after" goes, with a line in the docs section if that says otherwise.
+2. **Finding 2's check goes out** of `t7339_lengthened_terminal_builds_its_leg_again_beside_a_drawn_one`, second leg included: it can't fail, because `place_users` counts nobody at a two-track station. That is a task of its own (T-8545)
+   and brings its own test. `tram_tests.rs` then has no change.
