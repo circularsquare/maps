@@ -1,5 +1,7 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Call made mid-build, 12-30 20:23 (orchestrator, to t8473):** Opus's second look found three more pairs that run turned round without the mark: C:\Users\anita\projects\maps\artifacts\trainworld\review\t8473-T-8473-code-written-20261230193854787457-opus.md. The track lead answered with one rule for all three, now at the top of the committed notes/T-8473-plan-L1.md ('Mend after Opus's second look'): build exactly that table, its tests (one per finding, laid the game's way, seen failing first), and take out the marking steps it replaces. Everything else in the review passed: leave it. Then compile checks, the filtered tests in one call, held saves, WASM and typecheck only if the interface changed, gates, report. No full suite and no rebase (the landing does both); cores are tight.
+
 **Mend after Opus's second look, 12-30 night (track lead, to t8473): yes to one rule for its three findings, asked where directions are copied or kept, not over the whole edit.** All three hold by reading; nothing was run.
 
 **The rule: a piece whose directions an edit copied or kept, and which now runs on another side than the piece they came from, gets the mark on all its tracks.** The comparison is `mark_turned(game, near)` as it is.
