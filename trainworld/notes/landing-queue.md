@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 21:15)
+# Trees waiting to land (landing agent, 12-30 22:51)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -10,15 +10,15 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 - `finish` can't read a cloud pass yet (task filed). A landing skips the full run when a newer sim/ is on master, so sim changes land together in one `finish`, which then makes one full run here.
 - GitHub's runs on 12-30: 20 of 20 used. None more today.
 - **Changelog ids**: a tree whose own items carry c-numbers loses those master has used by then. After its rebase, give them ids of their own (`t8232-1`) and put master's back; `finish` prints how many it parked. `--change fix` needs `"fix": true` on its item, feature `false`.
-- A new Rust test needs the doc section it checks in the comment above it, or the gates refuse the tree. A fixed `*_LEVEL` must be the tree's own level (T-8432); master is at 135 (59 + the number of save-levels/*.level files).
+- A new Rust test needs the doc section it checks in the comment above it, or the gates refuse the tree. A fixed `*_LEVEL` must be the tree's own level (T-8432); master is at 136 (59 + the number of save-levels/*.level files).
 - A demand change's figures go with `--market` and the save's own zones, equal to the byte unless the plan says otherwise.
 - A joint tree goes with `remove` once all in it is on master: `rebase` it first, or its older base makes it look unlanded.
 
 ## Landing now
 
-Last in: T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65), T-8482 landing 2 (acaa8486c), T-8395 landing 1 (dfb6dd674, left open), T-8486 (7795b2793). T-8482's first click landing (c1c85adf6, left open), round B = T-7193 a834b352d (level 135), T-8418 2ed6764f7, T-8479 25c740564; T-8491 (9a213e6ef), T-8483 (639b39920). Master's sim/ (that of d017d4b8b) passed the full Rust tests. **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
-World data's run for Indonesia and Timor-Leste goes on since about 19:50: sim/ and app/ land freely, but nothing touches `pipeline/` outside `real*.py`, nor realauto.json, until the orchestrator passes on its word. The next 8800 build goes on freeze **20261230-194418**.
-**Save levels:** t4248c (136), then t8203b (137) may land before the 63 networks are rebuilt; nothing with a level lands while that rebuild runs (the orchestrator says when). The rebuild waits for T-8470, T-8473 landing 1, T-8405's sim part and T-8474.
+Last in: T-8406 (435ab503f), T-8476 (1cc01d375), T-8499 (f5e234ff5), T-8473 landing 1 (ff69ed6dd, left open); the full Rust tests passed on master after them. Helsinki day 77's lines 16 and 17 move with T-8476: approved, but `finish` takes a pin only when save loading changed, so `--pin "trainsworld-helsinki-day-77.save:16,17"` goes with t8484's finish; T-8505 (ef7ce30f9), T-8474 (68252e8f2), T-8395 (a2a075a21), T-8410 (cec6e449a), T-8504 (29687bdf2), T-4248 landing 2 (46d2a941f, level 136, left open), T-8470 (55697c313), T-8481 (5d79e32fb), T-6660 (50591bd5c), T-8468 (d017d4b8b), T-8501 (9058d87c4), T-8500 (6d3db60df), T-8495 (87ca06e1c), T-8471 and T-8496 (5434e9a65). **Owed before the release:** the riders count on the big save (`figures --player big`), master before round B against after; the typical save had 7 of 50 lines over 0.1%, put down to T-7193's moved platforms.
+World data's run for Europe goes on since about 22:20: sim/ and app/ land freely, but nothing touches `pipeline/` until the orchestrator passes on its word.
+**Save levels:** t8203b (137) may land before the 63 networks are rebuilt; nothing with a level lands while that rebuild runs (the orchestrator says when). The rebuild waits for T-8503 and T-8405's sim part.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
 - A `--left` text has at most 60 words. `--task` is refused while the task's newest report says "left", also when that is done since: use `--left T-n "Nothing left, close it."` and close it by hand.
@@ -31,14 +31,12 @@ World data's run for Indonesia and Timor-Leste goes on since about 19:50: sim/ a
 
 ## Next, in this order
 
-1. **t4248c** (T-4248 landing 2, save level 136, `--left T-4248 "landing 3, the schematic"`) with **t8406** (T-8406): landing since 21:12.
-2. **The next round, stack124**: those two, t8476, t8460, t8499 and t8473 in one tree. Its full Rust run goes since 21:00 (full124.log), then WASM, edit-work typical and big, `held-saves.mjs --landing` and by name, trains per hour, typecheck, app tests, a game run. Then one `finish` for the four.
-   - **t8476** (T-8476, r-4a934fb6, item t8476-1, Anita waits for it): last mend and the changed test setup read here, good. Also Anita's save C:\Users\anita\Downloads\trainsworld-mumbai-day-1 (1).save on the round's WASM: line 2 must turn back at Kalbadevi.
-   - **t8460** (T-8460, r-2f11a02d, `--rules-ok a-2026-12-30-30`, item t8460-1, `--keep-tree`): the closing line names what isn't covered: an automatic end can lose its platform list when a stopped line's waypoint lays a crossover.
-   - **t8499** (T-8499, r-e6adb639, a minute on and a minute off a cable car): Neon PASS, no changelog item.
-   - **t8473** (T-8473 landing 1, r-28ad37a8): Opus's last two points are for landing 2 (only games with networks of both sides, which can't be made yet). For the landing: the lead's autoq, widen, single, fresh (`0 2`, `1 2`) and act bru scripts in artifacts/trainworld/scratch/track-lead/sides/, `--left "landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox"`.
-3. **t8484** (T-8484 landing 1): with its builder. A stopped line's weekend trains with a headway go to 0 and stay there (Mernda Line, Melbourne), and weekday trains change on opening (New York day 489 (1), 1X 7.5 to 7.17 an hour). The count and its scripts: artifacts/trainworld/scratch/t8484-count/. Run both again on the mend. `--left T-8484 "landings 3 and 4"`.
-4. **After world data's run** (the orchestrator says when): **t8474** (T-8474, rebased on T-8470, its builder makes four city builds), **t8410** (r-11c1785d, Neon PASS), **t8395b** (r-4830368e, Neon PASS). All three are pipeline.
+1. **t8502** (T-8502, r-4fe8cc69, app only, read here and good): `--task T-8502 --change fix`. Then by hand the reword it makes of c213 ("achievements play a short, quiet sound, and you can look at them in sandbox games"), which `finish` drops.
+2. **The next sim finish: t8497, t8460 and t8484**, in one joint tree: full Rust run, WASM, `held-saves.mjs --landing`, trains per hour, edit-work typical and big, typecheck, app tests, a game run.
+   - **t8497** (T-8497, r-1a3376b4, Neon PASS): `--task`. T-8498 waits for it and t8460.
+   - **t8460** (T-8460, r-09bb71ee): `--task`, `--rules-ok a-2026-12-30-30`, item t8460-1. The closing line names what isn't covered: an automatic end can lose its platform list when a stopped line's waypoint lays a crossover.
+   - **t8484** (T-8484 landing 1, r-2d3cb7df, last Opus review passed): `--left T-8484 "landings 2 to 4: the red number, the clock button and the memory behind it"`. It moves weekend figures on old saves on purpose; weekday trains must equal master's on every held save (weekend.mjs and weekcmp.mjs in artifacts/trainworld/scratch/t8484-count/). Opened twice with a save between, six old saves (Melbourne 336 first) changed no count and bought nothing the second time.
+3. **t8489** (speed limit discount), when built. **t8503** (Shanghai's extra lap, pipeline/realauto.py) after World data's Europe run.
 
 **App trees**
 - A city name on a teal region (Nagoya) is hard to read on the region map: for whoever touches it next.
@@ -50,10 +48,10 @@ World data's run for Indonesia and Timor-Leste goes on since about 19:50: sim/ a
   After t8418 the two meet in `route_faults`: keep from T-8438 `against`, the gap search over every hop and the one `one_way` answer after the loop; from T-8418 the budget wrapper, `missing_return`, `reach` before "can't turn back", `late` and reason 7; and
   `self.turnbacks_enabled()` becomes `self.w.net.turnbacks_enabled()`. Never T-8418's loop whole. Later here: the ten save tests, held saves, edit-work typical and big, a game run.
 
-Still being built, leave alone: t8472, t8477, t8478, t8484, t8474.
+Still being built, leave alone: t8472, t8477, t8478, t8489, t8503.
 
 - **claude/t-8414**: don't land it. The new plan of T-8438 replaces it.
-- Tree **t4248** stays until T-4248 landing 2 is on master.
+- Tree **t4248** can go: T-4248 landing 2 is on master.
 
 ## Not landing
 
