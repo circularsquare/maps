@@ -52,9 +52,10 @@ function rows(flat, stride) {
 }
 
 const daysOf = lineDays => new Map(Object.entries(lineDays ?? {}).filter(([, v]) => v.length).map(([id, v]) => [Number(id), rows(v, 3)]));
-async function ranBefore(lineDays, info) {
-  const { ranInV04 } = await loadApp("export { ranInV04 } from '@app/src/workers/ranInV04.ts';");
-  return ranInV04(info, daysOf(lineDays));
+async function ranBefore(head, info, layout) {
+  if (head.running) return head.running;
+  const { ranAtSave } = await loadApp("export { ranAtSave } from '@app/src/workers/ranAtSave.ts';");
+  return ranAtSave(info, daysOf(head.lineDays), (head.level ?? 0) <= layout.LEGACY_04_LEVEL);
 }
 
 async function extract({ js, wasm }, savePath, layout) {
@@ -107,7 +108,7 @@ async function extract({ js, wasm }, savePath, layout) {
     stations, edges, lines,
     needed: Array.from(api.fleet_needed()), owned: layout.FLEET_FIELDS.map(k => head[k] ?? 0),
     running: layout.PERIOD_HOURS.reduce((sum, h, i) => sum + h * runCost(i), 0), upkeep: Array.from(api.upkeep()),
-    changes: now ? Array.from(api.load_changes(Uint32Array.from(await ranBefore(head.lineDays, info)))) : [], legacy: now ? api.legacy_station_count() : 0,
+    changes: now ? Array.from(api.load_changes(Uint32Array.from(await ranBefore(head, info, layout)))) : [], legacy: now ? api.legacy_station_count() : 0,
     lowered: now ? api.take_counts_lowered() : false,
   };
 }
@@ -353,7 +354,7 @@ async function main() {
   globalThis.self ??= globalThis;
   globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
   const app = await loadApp("export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { PERIOD_HOURS } from '@app/src/game/periods.ts';" +
-    "export { FLEET_FIELDS } from '@app/src/workers/saveFile.ts';" +
+    "export { FLEET_FIELDS } from '@app/src/workers/saveFile.ts'; export { LEGACY_04_LEVEL } from '@app/src/workers/cloud.ts';" +
     "export { EDGE_INFO_STRIDE, NODE_INFO_STRIDE, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';");
   const builds = [args.before, args.after].map(dir => {
     const b = findBuild(resolve(dir));

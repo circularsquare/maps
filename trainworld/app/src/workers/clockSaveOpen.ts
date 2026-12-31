@@ -28,7 +28,7 @@ import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
 import { ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
 import { afterRebuild, isPanic, kept, savedLines, MODEL_RESTORED, openFailReason, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
-import { ranInV04 } from "./ranInV04";
+import { ranAtSave } from "./ranAtSave";
 import { checkOpens, openReal, type ReadSave } from "./realJoin";
 import { copyOf, cs, dayPinned, dayShift, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
@@ -445,7 +445,7 @@ async function openSave(save: Uint8Array | ReadSave, from: "autosave" | "file" |
   cs.opened = h.opened;
   mainState.convertedOnLoad = converted;
   const legacy = !fresh && (decoded.header.level ?? 0) <= LEGACY_04_LEVEL;
-  const ran = fresh ? undefined : h.running ?? (legacy ? ranInV04(a.lines_info(), lineDays) : []);
+  const ran = fresh ? undefined : h.running ?? ranAtSave(a.lines_info(), lineDays, legacy);
   restart(h.clock, from, legacy ? "v0.4" : undefined, ran);
   return converted;
 }

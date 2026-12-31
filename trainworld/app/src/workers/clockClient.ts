@@ -28,7 +28,7 @@ import { forgetMoneyWorld, lastSaved, liveMoney, setMoneyState } from "../game/m
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
-import { display, gameCurrency, setDisplay, autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
+import { display, gameCurrency, setDisplay, autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, loadFrom04, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, busRightHand, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -1283,6 +1283,7 @@ export class ClockClient {
         typesPromptPending.value = false;
         this.pendingChanges = realLoad ? msg.changes ?? [] : [];
         loadChanges.value = [];
+        loadFrom04.value = !!msg.v04;
         this.pendingBought = realLoad ? msg.bought ?? null : null;
         loadBought.value = null;
         if (msg.error) {

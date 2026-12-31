@@ -1002,6 +1002,7 @@ input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: def
 .confirmation-lines li { display: flex; align-items: baseline; gap: 8px; }
 .confirmation-lines .chip { flex: none; }
 .confirmation-rows { overflow-y: auto; min-height: 0; margin-bottom: 18px; border-block: 1px solid var(--rule); }
+.confirmation-rows:first-child { border-top: 0; }
 .confirmation-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
 .confirmation-rows .confirmation-row { padding-block: 10px; }
 .confirmation-row > svg { width: 16px; height: 16px; margin-top: 2px; }

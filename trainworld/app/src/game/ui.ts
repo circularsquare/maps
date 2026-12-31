@@ -496,6 +496,8 @@ export const legacyPromptPending = signal(false);
 /** T-7985: a loaded pre-0.6 save has not yet had its train-type notice/offer checked. */
 export const typesPromptPending = signal(false);
 export const loadChanges = signal<number[]>([]);
+/** The open game's save is from v0.4 or older. */
+export const loadFrom04 = signal(false);
 /** The cars a game bought as it opened, until the notice says so. */
 export const loadBought = signal<VehiclePurchase | null>(null);
 /** The selected line whose stops the map tool is editing. */

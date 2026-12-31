@@ -3,7 +3,7 @@
 
 import { batch, signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { ask, type AskRow, dismissAsk, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loopTap, selection, tool, trackGhostRefusal, typesPromptPending, viaTap, VIDEO } from "../game/ui";
+import { ask, type AskRow, dismissAsk, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loadFrom04, loopTap, selection, tool, trackGhostRefusal, typesPromptPending, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, refusalText, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, loadingCardShown, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
@@ -77,7 +77,7 @@ function Ask() {
   const outsideClose = useOutsideClose(() => dismissAsk());
   if (!q) return null;
   return (
-    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={q.plain ? "confirmation-text" : "confirmation-title"} aria-describedby={q.update?.redraw ? "confirmation-redraw" : q.plain ? undefined : "confirmation-text"} onCancel={e => { if (q.locked) e.preventDefault(); else dismissAsk(); }} {...(q.locked ? {} : outsideClose)} onKeyDown={e => {
+    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={!q.plain ? "confirmation-title" : q.text ? "confirmation-text" : "confirmation-rows"} aria-describedby={q.update?.redraw ? "confirmation-redraw" : q.plain ? undefined : "confirmation-text"} onCancel={e => { if (q.locked) e.preventDefault(); else dismissAsk(); }} {...(q.locked ? {} : outsideClose)} onKeyDown={e => {
       e.stopPropagation();
       // Chrome can make a repeated Escape's cancel event non-cancelable.
       if (e.key === "Escape" && q.locked) e.preventDefault();
@@ -89,9 +89,9 @@ function Ask() {
     }}>
       {/* T-3814: a question that offers its own choices goes without the heading (`plain`) */}
       {!q.plain && <h2 id="confirmation-title">{t("toolNotes.confirm")}</h2>}
-      <p id="confirmation-text">{q.text}</p>
+      {q.text && <p id="confirmation-text">{q.text}</p>}
       {q.lines?.length ? <ConfirmationLines lines={q.lines} limit={MAX_REMOVAL_LINES} /> : null}
-      {!!q.update?.rows.length && <div class="confirmation-rows" tabIndex={0}>
+      {!!q.update?.rows.length && <div id="confirmation-rows" class="confirmation-rows" tabIndex={0}>
         {q.update.rows.map(({ icon, text, lines, stations, limit }, index) => {
           const Glyph = Icon[icon];
           return <div key={index} class={"confirmation-row" + (icon === "alert" ? " stopped" : "")}>
@@ -291,6 +291,8 @@ export function ToolNotes() {
   const ready = startup.value === "ready" && !choosing.value && !savesOpen.value && !ask.value;
   const w = world.value;
   const typesQueryGame = useRef<number | null>(null);
+  // the game whose update card has said `typesLead`, which the types question after it then leaves out
+  const leadSaid = useRef<number | null>(null);
   useEffect(() => {
     if (VIDEO || !ready || !w || (!pending && !changes.length)) return;
     const count = pending ? w.save.stations.filter((s) => s.legacy).length : 0;
@@ -298,9 +300,11 @@ export function ToolNotes() {
     loadChanges.value = [];
     if (!count && !changes.length) return;
     const rows = changeRows(changes);
+    const v04 = loadFrom04.peek();
+    if (rows.length && !v04) leadSaid.current = gameStamp.peek();
     const stationText = count ? t("stationInspector.legacyLoadAsk", { count }) : "";
     ask.value = {
-      text: rows.length ? t("toolNotes.changesLead") : stationText,
+      text: rows.length ? t(v04 ? "toolNotes.changesLead" : "toolNotes.typesLead") : stationText,
       update: { rows, redraw: rows.length ? stationText : undefined },
       plain: true,
       locked: true,
@@ -367,7 +371,7 @@ export function ToolNotes() {
       batch(() => {
         typesPromptPending.value = false;
         ask.value = {
-          text: t("toolNotes.typesLead"),
+          text: leadSaid.current === stamp ? "" : t("toolNotes.typesLead"),
           update: { rows },
           plain: true,
           ...(metro.length

@@ -388,12 +388,15 @@ the button is gone.
 
 When any save opens with changes, one confirmation lists previously running lines that stopped, lines that lost over half
 their trains, lines with a longer route, loops set One way (`track-rules.md` E26), lines given free crossovers and stations that lost their passing tracks, in that
-order (`TrackApi::load_changes`). A line lost its trains if some row of its schedule has under half of them, more than 2
+order (`TrackApi::load_changes`). The card of a v0.4 or older save opens with "Your save was updated. Trains need real track to turn
+back.", a newer save's with "Your save was updated for v0.6.". The v0.6 train-type question has that second sentence too, and
+leaves it out when the card before it has just said it. A line lost its trains if some row of its schedule has under half of them, more than 2
 fewer, and over 5% fewer trains an hour. Its route is longer if either direction is over 5% longer. A return the save
-didn't hold is compared with the way out if v0.4 ran back along it, and otherwise not at all. Buses and ferries are in neither group. A line that only got slower on the same route is not listed. The first three groups compare lines listed in `running` when saved, including built service in inactive cities. Older v0.5 saves without that list skip those groups until saved again. In v0.4 a line ran if the save's
-money record (`lineDays`) has fares or running cost for it in the record's last 7 days, so one the player broke in
-that week is listed too. A v0.4 save whose record is missing or under other line ids counts every running or broken line as
-having run (`workers/ranInV04.ts`). Lines appear with
+didn't hold is compared with the way out if v0.4 ran back along it, and otherwise not at all. Buses and ferries are in neither group. A line that only got slower on the same route is not listed. The first three groups compare lines listed in `running` when saved, including built service in inactive cities. In a v0.4 or
+v0.5 save without that list, a line ran if the save's money record (`lineDays`) has fares or running cost for it: in v0.5
+on the record's newest day or the day before, in v0.4 in its last 7 days. So a line the player broke in that time is listed
+too. Where the record is missing or under other line ids, a v0.4 save counts every running or broken line as having run and
+a v0.5 save counts none (`workers/ranAtSave.ts`). Lines appear with
 their chips and names and can appear in more than one group, but the crossover group is only its count: nothing is wrong with those lines. Stations appear by name. Only the lists scroll. The redraw
 question and its Keep as is and Redraw all buttons stay visible below them. Without a redraw offer,
 the button is Close. Only the buttons dismiss the card. Only v0.4 saves offer a redraw.
