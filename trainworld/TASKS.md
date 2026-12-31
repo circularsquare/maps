@@ -99,6 +99,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: 11-25: no approval to wait for; her itch account exists (shonei); a first paid page may wait a few days for itch's Search and Browse review.
 - T-3853 [P3] {L:steam} {waits:no rush (her 12-29): released once, with offline cities included, never first an online one} Offline version with chosen cities
   - Context: Your TODO.md, 11-20: "when we build standalone, allow offline version, choose which cities you wanna have downloaded i guess (say how much storage each one will take up)". Also from the suggestions: "make downloadable (doesnt have to be offline, but just not on web, i guess)", which T-3729's standalone build covers. Design for you first.
+- T-8512 [P3] {L:steam} Standalone trials before 0.6 ships
+  - Context: Hers, 12-30 23:05. notes/T-3853-plan.md section on work for now: A the live build with the internet blocked, B an Electron window around it, C real street map sizes and Singapore cut, D place sizes tool, E credits file. B and C wait for her yes to the downloads.
+  - Goal: We know how big a city's download is and whether Electron holds the big save
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
@@ -215,6 +218,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8507 [P2] {L:map-look} Travel time map darkens with time
   - Context: Anita 12-30, New York on 8800: 'the dark yellow orange/yellow color is quie ugly. maybe we make it lighter and mroe gradually darken. gray should be much darker, and the water should maybe be darkened too so that we keep dark = inaccessible.'
   - Goal: Colors darken evenly with time, and water and places without an answer are darkest
+- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
+  - Context: Hers, 12-30 23:16: three sections, on top buttons that open panels (the Modes window, a demand explainer from the 12-24 infographic, cleaned up), then the questions, then the controls. Design and pictures first, notes/help-explainer-plan.md.
+  - Goal: She picked a look, and Help opens the modes window and the explainer
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -371,7 +377,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8492 [P2] {L:track-rework} {waits:T-8476 on master (stack125)} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
-- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-30, agent t8493)
+- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev
   - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
   - Goal: Selected track can be rebuilt as every kind of track the game has enabled
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those

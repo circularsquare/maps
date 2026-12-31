@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-30-58",
+    "title": "Downloads for the standalone trial",
+    "text": "Is it OK to download three things for tomorrow's standalone trial: Electron from its GitHub page (159 MB, the program that would hold the game), the pmtiles map tool from its GitHub page (small), and Singapore's street map from Protomaps (tens of MB, a guess)? I'd say yes.",
+    "since": "2026-12-30",
+    "by": "orch14",
+    "role": "main"
+  }
+]
