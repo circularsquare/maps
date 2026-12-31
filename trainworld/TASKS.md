@@ -86,7 +86,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8527 [P2] {L:small-fixes} Station panel lists lines only where their trains stop (taking, 2026-12-31, agent t8527)
+- T-8527 [P2] {L:small-fixes} Station panel lists lines only where their trains stop
   - Context: notes/T-8517.md pair 1. An exact line on double track with its crossover past the last station: Edit stops lights one platform, the station panel also lists the line at the platform across, and transfer walking times there can be wrong. May be T-8168.
   - Goal: One function says where a run first stands; the panel, transfers and stored stops use it
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -389,6 +389,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
+- T-8546 [P3] {L:track-rework} The route search prices a route as it is stored
+  - Context: Found in T-8498 (its notes, rerun 29): for a last stop reached by running past, turning and coming back, the search says 1500.0 s and the stored route 1488.7 s. Ties explain 9.36 s at most. Not known whether master or a player's line shows it. Diagnosis first.
+  - Goal: The search and the stored route agree on a line's round trip
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first

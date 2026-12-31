@@ -310,3 +310,8 @@ now holds only where the platform's track runs both ways. No new wording in R48.
 - **Only the new last stop,** in both kinds of line; every other place is priced as before. A tie keeps the track's way.
 - **Searches:** at most the 3 of the plan for a click; edit-work: no step over 1% more on typical and big. Over either: stop and report.
 - **Expected results:** t6018 stays as it is on master but for the circle pressed. Any other test whose expected order or route changes: list old and new, change none, and report.
+
+## Settled mid-build (12), 12-31 05:05: (11) only where the shortest track in comes against the platform's arrow
+Where trains come in along the platform's own way, a turned end means running past, turning and coming back in: two turns more, so it doesn't win in a normal shape, and it cost a search on every ordinary extension. Both ways are priced only where the
+shortest track in comes against the arrow (landing 1's condition). Missed, and accepted: a turned end that would be quicker although trains come in the arrow's way.
+Found on the way, a task of its own: the route search's price and the stored route's price differ by 11.3 s for such an end (t7163's scene, 1500.0 s against 1488.7 s; at most 9.36 s of it can be ties). The test builds' check stays as strict as it is.
