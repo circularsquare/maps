@@ -1,5 +1,7 @@
 # T-8499 plan: boarding a cable car costs 1 minute, getting off 1
 
+**Call made mid-build, 12-30 20:39 (orchestrator, to t8499):** Good. Finish the verification now, no waiting for a review: a_cabin_every_twelve_seconds, a_train_trip_pays_its_way_in_and_out and the other kernel and trip filters in one call, on the final code (your last build began before the final cleanup), then typecheck and gates. No full suite, the landing runs it. Don't change code unless one of these fails for a reason of yours; a reviewer reads the tree meanwhile. Report with Fate done if all pass.
+
 Written 2026-12-30 by reading master 646992f25. Nothing was built or run. Paths are from `trainworld/`.
 [R] = read in the code, [C] = counted, [H] = worked out by hand, [G] = guessed, check it first.
 
