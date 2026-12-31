@@ -148,6 +148,8 @@ test('preparing a pin leaves the reference alone until publication under the loc
   writeFileSync(check, '');
   mkdirSync(join(tree, 'trainworld/app/src/workers'), { recursive: true });
   writeFileSync(join(tree, 'trainworld/app/src/workers/railPolylines.ts'), '');
+  const rows = join(tree, 'trainworld/app/src/workers/infoRows.ts');
+  writeFileSync(rows, '');
   writeFileSync(join(wasm, 'sim_bg.wasm'), 'build');
   const save = 'Korea.save', file = join(held, 'reference.json');
   const bytes = JSON.stringify({ pins: [], saves: { [save]: { railMetres: 900, lines: { 93: { stops: 3 } } } } });
@@ -158,6 +160,9 @@ test('preparing a pin leaves the reference alone until publication under the loc
   const pin = { ...parseLines(save + ':93'), why: 'approved reroute' };
   const landing = verdict(held, createHash('sha1').update('build').digest('hex'), bytes, check, 'landing');
   assert.notEqual(landing, memo);
+  writeFileSync(rows, 'a wider row');
+  assert.notEqual(verdict(held, createHash('sha1').update('build').digest('hex'), bytes, check), memo);
+  writeFileSync(rows, '');
   writeFileSync(landing, readFileSync(memo));
   const review = output => preparePins(tree, [pin], ['t6544'], output, () => {}, 'landing');
   assert.throws(() => review(memo), /No matching/);

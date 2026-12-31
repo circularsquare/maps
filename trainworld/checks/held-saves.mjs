@@ -372,8 +372,8 @@ export const LANDING = [
 ];
 
 export function verdict(root, hash, bytes, check, set = 'all') {
-  const i5 = join(dirname(check), '../app/src/workers/railPolylines.ts');
-  const key = [hash, sha(bytes), sha(Buffer.concat([readFileSync(check), readFileSync(i5)]))].join('-');
+  const files = [check, ...['railPolylines', 'infoRows'].map(f => join(dirname(check), `../app/src/workers/${f}.ts`))];
+  const key = [hash, sha(bytes), sha(Buffer.concat(files.map(f => readFileSync(f))))].join('-');
   return join(root, 'verdicts', key + (set === 'all' ? '' : '-' + set) + '.json');
 }
 
