@@ -9,7 +9,7 @@ import { BUSWAY_LOOK, F_BLUEPRINT, F_CABLE, F_HSR, F_MONORAIL, F_PAIR_XO, F_RUBB
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, placesClosed, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./strokeShaders";
-import { CABLE_K, CABLE_WIDTH, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { CABLE_K, CABLE_WIDTH, HSR_ONE_SOLID, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, pxPerUnitAt } from "./geo";
 import { BAND_SHARE, bandGapPx, bandWidth } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
@@ -299,6 +299,12 @@ const views = viewsAt(Z, kinds[0]);
 // 4 m on screen as it grows (4 to 7 px) and as the tracks part (7 to 10 px), rendererParts' LANE_*_PX
 const gapAt = (z: number, t: number) => (t > 0 ? 7 + 3 * t : 4 + 3 * z);
 const solidAt = (t: number) => Math.min(1, t / HSR_SOLID_BY);
+const oneSolidAt = (z: number) => clamp((z - HSR_ONE_SOLID[0]) / (HSR_ONE_SOLID[1] - HSR_ONE_SOLID[0]), 0, 1);
+// One track turns solid as a double does, half a zoom level further out, at every latitude.
+for (const lat of [0, 41, 60]) for (let zoom = 9; zoom <= 20; zoom += 0.01) {
+  const one = oneSolidAt(laneState(zoom, kAtLat(lat)).grow), double = solidAt(laneState(zoom + 0.5, kAtLat(lat)).t);
+  assert(Math.abs(one - double) < 1e-6, `one high-speed track is ${one} solid at zoom ${zoom}, a double ${double} half a level in`);
+}
 for (const lane of [0, 1, 2.5]) {
   const G = 2, cap = 1;
   const bare = env({ kind: 0, traffic: 0, z: 0, flags: 0, mode: 0, lane, G });
@@ -319,7 +325,7 @@ for (let i = 90; i <= 200; i++) {
     const wantGap = lineSpreadPx(G, 1 - closed, loneW);
     assert(Math.abs(outer - one.w - wantGap) <= 0.5, `high speed, traffic ${traffic}, zoom ${zoom}: middle ${outer} px, two tracks ${one.w + wantGap} px`);
     assert(one.stripe === 0 && pair.stripe === 0 && one.offset === 0 && pair.offset === 0, "high speed line paints centred white only, no stripe");
-    assert(near(one.wire, (HSR_WHITE_SHARE / 2) * one.cw * (1 - solidAt(t))), "single high speed white fades early");
+    assert(near(one.wire, (HSR_WHITE_SHARE / 2) * one.cw * (1 - oneSolidAt(z))), "single high speed white fades before a double parts");
     assert(near(pair.wire, (HSR_WHITE_SHARE / 2) * pair.cw), "double high speed white is a third of cw");
   }
 }
@@ -398,7 +404,7 @@ for (const blueprint of [false, true]) {
           const paleSingleBand = m === 1 && lane === 0;
           const plainCol = lane > 1 ? drawnOf({ ...base, u_lane_mode: m, a_lane: { x: LANE_ONE / 255, y: LANE_ONE / 255 } })! : col;
           const wireCw = m === 1 && tv.traffic ? Math.max(plainCol.lineWidth + plainCol.pairW, 1) : plainCol.cw;
-          const expectedWire = partedDoubleRail || paleSingleBand ? 0 : (HSR_WHITE_SHARE / 2) * wireCw * (lane > 0 ? 1 : 1 - solidAt(t));
+          const expectedWire = partedDoubleRail || paleSingleBand ? 0 : (HSR_WHITE_SHARE / 2) * wireCw * (lane > 0 ? 1 : 1 - oneSolidAt(z));
           assert(near(col.wire, expectedWire), `white hw ${col.wire} != ${expectedWire} at z=${zoom} m=${m}`);
           if (lane === 0 && m !== 1) {
             const white = 2 * col.wire, expected = 2 * expectedWire;

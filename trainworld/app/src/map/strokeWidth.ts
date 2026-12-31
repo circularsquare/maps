@@ -27,6 +27,9 @@ export const TRACK_K = 0.71, LINE_K = 1.24;
 export const HSR_WHITE_SHARE = 1 / 3;
 /** Finish the middle's colour change early so the white disappears before the tracks thin much. */
 export const HSR_SOLID_BY = 0.25;
+/** One track loses its white half a zoom level further out than a double, or a double splitting into two singles looks
+ * like two doubles. From and to, as shares of `laneState`'s growth (4 m on screen from 4 to 7 px; it parts over the next 3). */
+export const HSR_ONE_SOLID = [7, 7 + 3 * HSR_SOLID_BY].map((px) => (px * Math.SQRT1_2 - 4) / 3) as [number, number];
 /** Tram cables (T-2927, T-7001): each wire's offset from centre and width as shares of the stroke width. */
 export const WIRE_OFF = 0.17, WIRE_SHARE = 0.11;
 export const BEAM_K = 0.6, PILLAR_TINT = 0.35;

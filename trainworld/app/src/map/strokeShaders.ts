@@ -6,7 +6,7 @@ import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, strokeModeGlsl } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
-import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, PAIR_XO_CAS, PAIR_XO_FADE, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, PAIR_XO_CAS, PAIR_XO_FADE, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_ONE_SOLID, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 import { BP_FADE_GLSL, CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR, LINES_W, PROFIT_GLSL, rampBlend, SEL_GLSL, SEL_SET_MAX, TEX_W, TRACK_PAINT_GLSL } from "./rendererShaders";
 
@@ -557,13 +557,14 @@ void main() {
     v_stripe.xy = mix(vec2(e0.innerGap, 0.5 * (e0.lineWidth + cas)), vec2(e1.innerGap, 0.5 * (e1.lineWidth + cas)), u);
   }
   // High-speed and maglev lines paint their centre stripe as part of the stroke itself (HSR_WHITE_SHARE of the plain double's cw,
-  // no fade or floor; T-7028 keeps one width along widened islands). Single HSR and all maglev lines lose the middle as tracks part (T-7003).
+  // no fade or floor; T-7028 keeps one width along widened islands). A maglev double loses the middle as its tracks part (T-7003), either
+  // kind on one track before that (HSR_ONE_SOLID).
   if (u_kind == 1 && (hsr || maglev) && !placement && !casing && !full && (lm < 2 || lfm <= 0.0)) {
     bool hsrMid = builtLine && hsr && lfm > 0.0 && u_cap <= 0.0;
     if (lm != 1 || hsrFill) {
       float pMid0 = lane0 > 1.0 ? strokeEnd(1.0, narrowed0).midCw : e0.midCw;
       float pMid1 = lane1 > 1.0 ? strokeEnd(1.0, narrowed1).midCw : e1.midCw;
-      float solid = min(1.0, t / ${HSR_SOLID_BY});
+      float solid = lfm > 0.0 ? min(1.0, t / ${HSR_SOLID_BY}) : clamp((u_lanes.z - ${HSR_ONE_SOLID[0]}) / ${HSR_ONE_SOLID[1] - HSR_ONE_SOLID[0]}, 0.0, 1.0);
       float hsrK = ${HSR_WHITE_SHARE / 2} * (hsr && lfm > 0.0 ? 1.0 : 1.0 - solid);
       v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), solid) : maglev ? u_maglev_mid : u_wire, 0.0);
       v_wire_hw = mix(hsrK * pMid0, hsrK * pMid1, u);

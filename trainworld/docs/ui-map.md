@@ -269,8 +269,9 @@ and follows the blueprint width on planned single and double track.
   to part, the pale middle draws in the under-pass so bare track (including crossovers) and lines
   over it show through, as with a regular double's gap, and inside station boxes the see-through
   gap takes over as before [T-7004], except that Line view keeps the middle there too. A stroke on one track (single track, or one track of a crossover or
-  four-track piece) loses its white in that same first quarter [T-7003]. Track widths still change over
-  the full parting, as 4 m grows from 7 px to 10 px on screen.
+  four-track piece) loses its white half a zoom level further out [T-7003, T-8520], as 4 m grows from about 4.95 to
+  5.48 px on screen (`HSR_ONE_SOLID`), so a double splitting into two singles does not look like two doubles; a maglev
+  line on one track does the same. Track widths still change over the full parting, as 4 m grows from 7 px to 10 px.
 
 ### Lines sharing track
 
