@@ -401,6 +401,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
+- T-8530 [P1] {L:track-rework} Very short lines get both crossovers at a Terminal
+  - Context: Since T-7911 (c428247a8): a two stop line under about 1 km with Terminals gets one crossover per end, so one platform turns its trains and service halves. Istanbul F3, Nagoya K, Taipei Xinbeitou in the rebuild; players too. scratch/t8515 has the trials.
+  - Goal: A 777 m line with Terminals gets 4 crossovers; F3 runs about 14.6 trains an hour again
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
