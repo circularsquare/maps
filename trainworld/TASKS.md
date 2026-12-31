@@ -169,6 +169,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
   - Context: {waits:her talk about it} Anita 12-30: 'if we lower the speed limit of a line it reduces the costs slightly up to a point? we can discuss later'. Facts for the talk: notes/line-speed-cost-2026-12-30.md
   - Goal: Agreed with Anita what a lower speed limit saves, and where it stops saving
+- T-8495 [P2] {L:other-modes} Only offer stops the line's trains can reach
+  - Context: Anita 12-30: while assigning a tram line's stops she could click cable car stops. Once a line has a stop, hide incompatible ones: with a high speed stop, assume high speed; no tram, cable car or ferry stops, but normal train stops stay, as high speed trains can go there.
+  - Goal: Once a line has a stop, only stops its kind of train can go to show and can be clicked
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -206,7 +209,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8482 [P2] {L:map-look} Travel time to here follows the mouse (taking, 2026-12-30, agent t8482c)
+- T-8482 [P2] {L:map-look} Travel time to here follows the mouse
   - Context: T-8482-plan-L2.md: hexagon edge and color scale B
   - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
 
@@ -285,18 +288,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
-- T-8277 [P4] {L:track-rework} Older games' lines that turn past their last station
-  - Context: 27 of 869 lines counted 12-28, in 7 games, half of them in one; usually 65-105 s, 3-4% of a round trip. Any stop edit cures a line. New games don't get it. notes/T-8277-plan.md has a small version: the line panel says so, with a button that looks for a crossover. After T-7911.
-  - Goal: A player whose trains turn past the last station is told, and can look for a crossover there
-  - Other: notes/T-7751-count-l3-result.md
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
 - T-8347 [P3] {L:real-networks} {waits:T-8470 and T-8395 landing 1 on master; world data runs it, notes/T-8347-check.md} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
-- T-8395 [P3] {L:real-networks} Split realauto.py before its next change
-  - Context: pipeline/realauto.py is at 1,997 lines and the gate stops at 2,000, so no real-network fix fits. Fukuoka's wrong line grouping (route master 12103631 names the Kagoshima line Nagasaki) needs one, and so does a list per city in realauto.json of lines to leave out (T-8073's hand drops). Seam: names, lines and routes, writing the save. Start after T-8215's landing B is on master.
+- T-8395 [P3] {L:real-networks} Split realauto.py before its next change (taking, 2026-12-30, agent t8395b)
+  - Context: landing 2: the per-city leave-out list, always extracting again, Fukuoka's line names
   - Goal: Fukuoka's lines are named right at its next build, a line dropped by hand stays out, and every other city's save is the same to the byte.
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
@@ -363,10 +362,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
   - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
   - Goal: In a real network each line has the mode the map data gives it, and every line still runs
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-30, agent t8473)
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Plan: notes/T-8473-plan-L1.md (stored directions), then joining, cutting and the app part by notes/real-network-join-design.md. No update goes out between T-8472 and the last.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-- T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks (taking, 2026-12-30, agent t8474)
+- T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
   - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
   - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
@@ -387,6 +386,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8492 [P2] {L:track-rework} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
+- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev
+  - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
+  - Goal: Selected track can be rebuilt as every kind of track the game has enabled
+- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
+  - Context: Anita 12-30: rebuild one or two tracks of a bundle as another kind, e.g. 2 of a quad as high speed; it may split the bundle if one can't hold several kinds. Shift clicking on the map should add tracks of the same bundle to the selection; today 2 parallel tracks of a quad can't be selected.
+  - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
+- T-8497 [P2] {L:track-rework} Last stops look like normal stops unless it matters
+  - Context: Anita 12-30: the last stop sign looks odd beside normal stop buttons in Simple. 'i kinda wanna just see a normal station dot there'. The sign only in Exact, or where a Terminal is built and the line ends there. Closing a loop by right click must work on the normal dot. Changes T-8371's plan.
+  - Goal: In Simple without a Terminal, a last stop shows the normal button, and right click closes a loop
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -419,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds (taking, 2026-12-30, agent t8460)
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
@@ -431,6 +439,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: landing 1 (weekend headways, tree t8484), then landings 3 and 4
   - Goal: Nobody's number changes without saying so, and one click sets it back
+- T-8496 [P3] {L:timetables} Exact's schedule window opens on the second stop
+  - Context: Anita's yes, 12-30 (a-2026-12-30-37). It opens on the first stop, where trains turn around and there is no Stop time box, so players don't find the box. Lines with only two stops keep opening on the first.
+  - Goal: In Exact, on a line with stops in between, the Stop time boxes show as the window opens
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe

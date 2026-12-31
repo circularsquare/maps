@@ -6,52 +6,5 @@
     "since": "2026-12-30",
     "by": "orch14",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-30-34",
-    "title": "Passenger counts for 500 small airports",
-    "text": "Can I ask Wikidata (query.wikidata.org, free) for the passenger counts of about 500 more small airports: 383 around the world and 113 in Canada? It is well under 1 MB and takes under a minute. Your yes on 12-29 was for about 1,500 medium and large ones; the list left out small airports with scheduled flights. Without the answer the big data run for denser city centers can't do Indonesia and Timor-Leste, and other countries with such airports stop the same way. Where Wikidata has no number, the game keeps its usual estimate. My pick: yes. (First asked by the world data session before this one, 12-30 01:29.)",
-    "since": "2026-12-30",
-    "by": "world",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-30-35",
-    "title": "Drop: old games' trains turning past the last stop",
-    "text": "T-8277. In older games, on 27 of 869 lines counted, trains run 50 to 225 m past the last station before they turn back, usually 65 to 105 s more per round trip. New games don't do it, and changing any stop on the line cures it. Drop it, or build a note in the line panel with a button that looks for a crossover? Recommended: drop.",
-    "since": "2026-12-30",
-    "by": "track lead"
-  },
-  {
-    "id": "a-2026-12-30-37",
-    "title": "Exact opens on a stop with a stop time box",
-    "text": "In Exact, should the schedule window open on the second stop instead of the first, on lines with stops in between? The Stop time boxes would then show at once. Today it opens on the first stop, where trains turn back, and that one has no box. No new text. Lines with only two stops still show no box. I'd say yes.",
-    "since": "2026-12-30",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-30-40",
-    "title": "Rubber-tired metros in real networks",
-    "text": "In real networks, should metros that run on rubber tires in real life get the game's rubber-tired trains and track? Metro lines will start as Metro instead of plain Train. The map data only says \"metro\", so rubber-tired ones need a short list by hand, which we'd check against sources first: Montreal, Sapporo, most of Mexico City, some lines in Paris and Santiago. Until you say yes they start as ordinary metro. My pick: yes, with the checked list.",
-    "since": "2026-12-30",
-    "by": "world",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-30-45",
-    "title": "Phone: line list full width when nothing is selected",
-    "text": "On a phone the line list now shows whole names, but that leaves no room for riders or money, while the right side of the panel is empty until you select something. Let the list use the full width while nothing is selected, and go back to side by side when you tap a line? I'd do it. The panel would jump when you tap. Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t8465-phone-lines.png",
-    "since": "2026-12-30",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-30-46",
-    "title": "Macau's few long trips",
-    "text": "May Macau keep its new data, with 7.6% of trips over 10 km? It was 7.8% before this run, so it barely moved. My limit for accepting a country without asking is 9%. Macau is only about 10 km from end to end, so few trips can be longer. I'd say yes. Until then the new data for China, Macau, Taiwan and Mongolia can't be used for 8800 or a publish.",
-    "since": "2026-12-30",
-    "by": "world",
-    "role": "world"
   }
 ]
