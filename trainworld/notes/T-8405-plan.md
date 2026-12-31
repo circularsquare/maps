@@ -13,7 +13,7 @@ The buses part is on master. T-8473 landing 1 (ff69ed6dd) is too, and does part 
 - **Docs:** only the sentence on real networks in world.md, and architecture.md.
 - **Workers can't run realsave or `realauto.py build`:** the report says when the tree is ready and the orchestrator runs Rome, Lisbon and Brussels.
 
-**Production files, in place of the list below:** `trainworld/sim/src/track/tracks.rs`, `trainworld/sim/src/track/world/load.rs`, `trainworld/sim/src/real_finish.rs`, `trainworld/sim/src/bin/realsave.rs`, `trainworld/sim/src/track/wasm/flip_tests.rs`, `trainworld/pipeline/realside.py`, `trainworld/pipeline/realauto.py`, `trainworld/pipeline/test_realauto_places.py`, `trainworld/docs/world.md`, `trainworld/docs/architecture.md`.
+**Later in the same tree,** because other trees change them now: the helper in flip_tests.rs (t8490), realauto.py with its test, and docs/architecture.md (t8503). Write these last; what can't go in by then is named in the report.
 # T-8405: metro, trams, main trains and buses each on their own side
 
 **Anita's yes, 12-30:** "yes, though ideally we support buses too". Real networks only; a new game keeps one side for all (hers, 11-12).
@@ -102,36 +102,5 @@ Anita said yes on 12-30, so nothing here waits for her.
 - trainworld/sim/src/track/world/load.rs
 - trainworld/sim/src/real_finish.rs
 - trainworld/sim/src/bin/realsave.rs
-- trainworld/sim/src/track/wasm/flip_tests.rs
-- trainworld/docs/world.md
-- trainworld/docs/architecture.md
 - trainworld/pipeline/realside.py
-- trainworld/pipeline/realauto.py
-- trainworld/pipeline/test_realauto_places.py
-
-Buses part:
-- trainworld/app/src/game/runningSide.ts
-- trainworld/app/src/game/runningSide.test.ts (new)
-- trainworld/app/src/game/sharedSave.ts
-- trainworld/app/src/workers/saveFile.ts
-- trainworld/app/src/workers/clockSaveOpen.ts
-- trainworld/app/src/workers/clockState.ts
-- trainworld/app/src/i18n/messages/en.json
-- trainworld/app/src/i18n/context.json
-- trainworld/app/src/ui/SideSwitch.tsx
-- trainworld/app/src/game/world.ts
-- trainworld/app/src/workers/clockMain.ts
-- trainworld/app/src/workers/protocolState.ts
-- trainworld/app/src/workers/clockClient.ts
-- trainworld/app/src/map/halfDot.ts
-- trainworld/app/src/map/busLayer.ts
-- trainworld/app/src/map/busStops.ts
-- trainworld/app/src/map/stopMarkers.ts
-- trainworld/app/src/ui/inspector/stopOnly.tsx
-- trainworld/app/src/ui/inspector/BusInspector.tsx
-- trainworld/app/src/ui/inspector/LineInspector.tsx
-- trainworld/app/src/ui/inspector/RelatedStops.tsx
 - trainworld/docs/world.md
-- trainworld/docs/ui-map.md
-
-VERDICT: simplest
