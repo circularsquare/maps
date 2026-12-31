@@ -406,7 +406,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
   - Goal: Of the drawings that pass a line's stops about equally near, the shortest is taken; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
-- T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
+- T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
