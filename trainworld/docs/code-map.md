@@ -600,7 +600,8 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 ### Real networks, calibration and adapters
 
 - `realnet.py`, `realnet_n02.py`, `n02_trim.json`: GTFS/OSM/N02 -> demand networks and game saves; `realnet_ends.json`: lines that end at another station than in the sources, since their trains can't turn back there
-- `realroute.py`, `realcorridors.py`, `realshared.py`, `reallevels.py`, `realcolour.py`, `realtracks.py`, `realside.py`: corridor routing, shared tracks, levels, colours, side conversion
+- `realroute.py`, `realcorridors.py`, `realshared.py`, `reallevels.py`, `realcolour.py`, `realtracks.py`: corridor routing, shared tracks, levels and colours
+- `realconfig.py`, `reallabels.py`, `realstops.py`, `realside.py`, `realextract.py`: settings, names, stop order, running side and OSM extraction
 - `realauto.py`, `realauto.json`, `realauto_keep/`: automatic city and country networks, rates and ship list
 - `realgraph.py`, `real_extra.py`: real-network snap graphs and freight/abandoned archives
 - `calib.py` runs calibration against the city targets in `calib_*.py`.

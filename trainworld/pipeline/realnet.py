@@ -64,6 +64,7 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # a script run as `python -I` has no script folder on sys.path
 import checkout  # noqa: E402
+import realconfig
 
 MAPS = str(checkout.MAPS)
 RAW = os.path.join(ROOT, "data", "raw")
@@ -307,12 +308,11 @@ def secs(t):
 
 
 def boundary(pack="nyc"):
-    import realauto
     from geom import unite
     from shapely.geometry import shape
-    country = realauto.entry(pack).get("country")
+    country = realconfig.entry(pack).get("country")
     if country:
-        return unite([boundary(z) for z, c in realauto.registry().items() if c.get("country") == country])
+        return unite([boundary(z) for z, c in realconfig.registry().items() if c.get("country") == country])
     g = json.load(open(os.path.join(PACKS, pack + ".boundary.geojson")))
     geoms = [shape(f["geometry"]) for f in g["features"]] if "features" in g else [shape(g)]
     geoms = [x if x.is_valid else x.buffer(0) for x in geoms]  # London's has a self-touching ring
@@ -1558,26 +1558,24 @@ SHIPPED = ["nyc", "lon", "par", "tyo", "seo", "tor", "sdj"]
 def auto_city(city, region):
     """T-3225: a city built with no hand work (pipeline/realauto.py): one `osm` source, the extract
     `realauto.py extract` cut to the pack; every file in OUT."""
-    import realauto
-    return {"pack": realauto.entry(city).get("start", city), "area": city, "region": region, "out": os.path.join(OUT, f"{city}_real.json"),
+    return {"pack": realconfig.entry(city).get("start", city), "area": city, "region": region, "out": os.path.join(OUT, f"{city}_real.json"),
             "what": f"{city}'s rail network from noritetsu's OSM extract, default frequencies (T-3225, automatic)",
             "sources": [{"name": "osm", "adapter": "osm", "file": os.path.join(OUT, f"osm_{city}.json"), "min_share": 0.05, "min_trips": 4,
                          "split_tph": True, "near_m": NEAR_M}]}
 
 
 def _register_auto():
-    import realauto
-    reg = realauto.registry()
-    ids = [c["id"] for c in realauto.listed()]
+    reg = realconfig.registry()
+    ids = [c["id"] for c in realconfig.listed()]
     # a city named on the command line but not listed can be built too (`realauto.py build <id>`)
     ids += [a for a in sys.argv[2:3] if a in reg and a not in CITIES and a not in ids]
     for c in ids:
         if c in CITIES:
             continue
-        cc = realauto.region_of(c, reg)
+        cc = realconfig.region_of(c, reg)
         CITIES[c] = auto_city(c, cc)
         REGION[c] = cc
-    SHIPPED.extend(c["id"] for c in realauto.listed() if c.get("ship") and c["id"] not in SHIPPED)
+    SHIPPED.extend(c["id"] for c in realconfig.listed() if c.get("ship") and c["id"] not in SHIPPED)
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

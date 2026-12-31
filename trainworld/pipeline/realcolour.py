@@ -20,7 +20,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from realauto import shared_path  # noqa: E402
+from realconfig import shared_path  # noqa: E402
 
 NORI = shared_path("noritetsu", "dist", "data")
 

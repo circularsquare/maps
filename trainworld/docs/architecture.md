@@ -1149,7 +1149,7 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   extract: route relations cut to the pack, intercity, high-speed and heritage trains left out (Kansai and Nagoya
   also get the lines OSM maps only as track, from N02 [`pipeline/realtracks.py`]), stations
   by name within 400 m, where a stop's name is its place's with any platform ending off (a bare number
-  as in "Craigieburn 1" only where a route numbers its platforms at 2 or more places, `realauto.place_names`), trains an
+  as in "Craigieburn 1" only where a route numbers its platforms at 2 or more places, `reallabels.place_names`), trains an
   hour from OSM's `interval` else a default by kind of line shared by the route's patterns;
   a route whose tags come to far more trains than its timetable has them stated in `realauto.json`
   `tph` and runs them on its longest pattern each way only (a suburban
@@ -1191,14 +1191,14 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   keeps running even above the usual 15 km mean stop spacing.
   A route calls at every station OSM lists for it, whatever role the node has (a bus platform beside
   the track is none), in the order they lie along its own track, twice where it passes twice
-  [T-8194, `realauto.read_roles`, `route_line`]; a ring keeps to the ring, and a stop off a fully
+  [T-8194, `realstops.read_roles`, `realstops.route_line`]; a ring keeps to the ring, and a stop off a fully
   mapped track goes. A train or metro runs to the station where its track ends (an express only to
   one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
   or goes (`name_unnamed`), so no station is blank [T-8193].
   A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue
   is dropped as a mapper's default only in Japan, and lines still without a colour share one palette
   colour a name. An automatic city keeps to the side its metro's two directions are mapped on (without
-  a metro, its light rail and trams', then its trains'; `realauto.running_side`); `left` in `realauto.json` wins, and a
+  a metro, its light rail and trams', then its trains'; `realside.running_side`); `left` in `realauto.json` wins, and a
   city whose tracks give no majority does not build until it has one.
   After all turnbacks are in place, each line takes a quicker, shorter valid round trip if one is
   available on existing track. The detour report compares both runs between stops with the corridor

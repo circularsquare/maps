@@ -5,8 +5,9 @@ import os
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from realauto import LIST, MOSTLY, metres
-from realtracks import INFRA_ID, NORI_DIST, ROUTE_OF_TRACK, _m, name_of
+from realconfig import LIST, MOSTLY, metres
+from reallabels import pick_name
+from realtracks import INFRA_ID, NORI_DIST, ROUTE_OF_TRACK, _m
 
 REGISTER_STOP_M = 500
 
@@ -277,7 +278,7 @@ def register_locals(cc, routes, nodes, ways, stops, shapeless=None):
                 rid = int(s[1:])
                 tags = stops[rid][0] if rid in stops else {"name": stations[s]["e"]}
                 stop_nodes.append((rid, xy[s], tags))
-            names = [name_of(tags, cc) for _, _, tags in stop_nodes]
+            names = [pick_name(tags, cc) for _, _, tags in stop_nodes]
             length = sum(km[frozenset(pair)] for pair in zip(run, run[1:]))
             found.append({"id": INFRA_ID + len(found), "source": "register", "line": line["id"],
                           "route": mode, "name": line["name_en"], "names": names, "stops": len(run),

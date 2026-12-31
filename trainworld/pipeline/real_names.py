@@ -14,7 +14,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import readsave
-import realauto
+import realconfig
+import reallabels
 import realnet
 import shared_lock
 
@@ -34,18 +35,18 @@ NAMES = shared_lock.read_json(Path(__file__).with_suffix(".json"))
 
 
 def folded_name(name):
-    return realauto.fold(name).replace(" ", "").replace("_", "")
+    return reallabels.fold(name).replace(" ", "").replace("_", "")
 
 
 def key(name):
     name = BRACKETS.sub("", name)
-    name = realauto.unplatformed(name) if "駅" in name else name
+    name = reallabels.unplatformed(name) if "駅" in name else name
     name = re.sub(r"(?<=.)駅(?=前?$)", "", name)
     return folded_name(name).replace("ヶ", "ケ").replace("ヵ", "カ")
 
 
 def in_script(name, lang):
-    return realauto.latin(name) if lang == "en" else bool(re.search(SCRIPT[lang], name))
+    return reallabels.latin(name) if lang == "en" else bool(re.search(SCRIPT[lang], name))
 
 
 def translation(tags, lang, cc, *, allow_codes=True):
@@ -104,9 +105,9 @@ def match_stations(nodes, stops, cc, langs):
             continue
         x = radius * math.radians(lon)
         scale = math.cos(math.radians(lat))
-        if max(left - x, x - right) * scale > realauto.PLACE_M:
+        if max(left - x, x - right) * scale > realconfig.PLACE_M:
             continue
-        aliases = {realauto.pick_name(tags, cc), tags.get("name:en", ""), tags.get("name", "")}
+        aliases = {reallabels.pick_name(tags, cc), tags.get("name:en", ""), tags.get("name", "")}
         for k in {key(s) for s in aliases if s}:
             if not k or k not in by_name:
                 continue
@@ -114,7 +115,7 @@ def match_stations(nodes, stops, cc, langs):
             for i in by_name[k]:
                 node = nodes[i]
                 distance = math.hypot(node["x"] - x, node["y"] - y) * scale
-                if distance <= realauto.PLACE_M:
+                if distance <= realconfig.PLACE_M:
                     # Prefer the station's own spelling to a nearby qualified or platform name.
                     loose = cc == "jp" and in_script(node["name"], "ja") and node["name"] not in aliases
                     near[i].append((loose, distance, sid))
@@ -133,7 +134,7 @@ def match_stations(nodes, stops, cc, langs):
             value = next((v for codes in (False, True) for _, _, sid in candidates
                           if (v := translation(stops[sid][0], lang, cc, allow_codes=codes))), "")
             if value:
-                found[lang] = realauto.unplatformed(value, keep_eki=True)
+                found[lang] = reallabels.unplatformed(value, keep_eki=True)
     return names, called
 
 
@@ -179,11 +180,11 @@ def route_choices(label, ids, routes, cc):
     for rid, count in services(ids, routes):
         marked, entries = candidates[rid]
         for tags in entries:
-            route = realauto.line_name(tags, cc)
+            route = reallabels.line_name(tags, cc)
             names = (route, tags.get("name", ""), tags.get("name:en", ""))
             aliases = {key(n) for n in names}
             if wanted and any(n.endswith(wanted) for n in aliases):
-                exact = BRACKETS.search(label) and any(realauto.ARROW.sub(" - ", n) == label for n in names)
+                exact = BRACKETS.search(label) and any(reallabels.ARROW.sub(" - ", n) == label for n in names)
                 rank = 3 if exact else 2 if wanted in aliases else 1
             elif wanted and wanted in (key(tags.get("ref", "")), key(route.replace(" Subway Line ", " Line "))):
                 rank = 0
@@ -204,11 +205,11 @@ def route_names(label, ids, routes, cc, langs):
         if in_script(label, lang):
             continue
         value = next((v for _, _, tags in choices if (v := translation(tags, lang, cc))), "")
-        # realauto.line_name also picks a Latin spelling, losing the chosen script.
+        # reallabels.line_name also picks a Latin spelling, losing the chosen script.
         prefix, sep, rest = value.partition(": ")
         if sep:
             value = prefix if any(c.isdigit() for c in prefix) else rest
-        value = realauto.ARROW.sub(" - ", value)
+        value = reallabels.ARROW.sub(" - ", value)
         if not BRACKETS.search(label):
             value = re.sub(r"\s*[(（][^()（）]* - [^()（）]*[)）]$", "", value)
         if value and value != label:
@@ -224,7 +225,7 @@ def clipped_ends(first, last, ids, routes, rels, stops, cc, langs):
         for sid in unmarked + marked:
             if sid in stops:
                 tags = stops[sid][0]
-                pair[realauto.pick_name(tags, cc)] = tags
+                pair[reallabels.pick_name(tags, cc)] = tags
         if first in pair and last in pair:
             for lang in langs:
                 if (a := translation(pair[first], lang, cc)) and (b := translation(pair[last], lang, cc)):
@@ -306,7 +307,7 @@ def write(city, save, out):
     cc = realnet.REGION[city]
 
     def load(name):
-        with Path(realauto.NORI_PROC, cc, name + ".pkl").open("rb") as f:
+        with Path(realconfig.NORI_PROC, cc, name + ".pkl").open("rb") as f:
             return pickle.load(f)
 
     network = readsave.read(save)

@@ -33,8 +33,8 @@ def pick_saves(old, new, extras, limit):
     countries = {reg[z]["country"] for z in freeze.changed_zones(old, new)
                  for reg in (before, after) if z in reg and reg[z].get("country")}
     starts = {p.stem: p for p in sorted((old / "packs/real").glob("*.save"))}
-    import realauto
-    networks = {z: before.get(z) or realauto.entry(z) for z in starts}
+    import realconfig
+    networks = {z: before.get(z) or realconfig.entry(z) for z in starts}
     eligible = [z for z in starts if networks[z].get("country") in countries]
     eligible.sort(key=lambda z: -starts[z].stat().st_size)
 

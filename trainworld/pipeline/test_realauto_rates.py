@@ -7,8 +7,9 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
-import realauto
+import realconfig
 import realcountry
+import realextract
 import realnet
 from shapely.geometry import box
 
@@ -65,9 +66,9 @@ class Rates(unittest.TestCase):
         members = [("n", i, "platform") for i in (1, 3, 2, 4, 5)] + [("w", 7, "")]
         rels = {1: ({"type": "route", "route": "train", "ref": "Z"}, members)}
         with mock.patch.object(realnet, "boundary", return_value=box(-1, -1, 1, 1)), \
-                mock.patch.object(realauto, "airports_near", return_value=[]), mock.patch.object(realauto, "stated", return_value={}), \
+                mock.patch.object(realextract, "airports_near", return_value=[]), mock.patch.object(realextract, "stated", return_value={}), \
                 mock.patch("realcountry.register_lines", return_value=[]):
-            result = realauto.cut("tw", rels, stops, {7: ({"railway": "rail"}, FULL)}, lambda i: stops[i][1:])
+            result = realextract.cut("tw", rels, stops, {7: ({"railway": "rail"}, FULL)}, lambda i: stops[i][1:])
         route, = [e for e in result["elements"] if e["type"] == "relation"]
         self.assertEqual([m["ref"] for m in route["members"]], FULL)
 
@@ -95,12 +96,12 @@ class Rates(unittest.TestCase):
         ways = {2: ({"railway": "preserved"}, SHORT), 3: ({"usage": "tourism"}, SHORT),
                 7: ({"highspeed": "yes"}, SHORT)}
         with mock.patch.object(realnet, "boundary", return_value=box(-1, -1, 1, 1)), \
-                mock.patch.object(realauto, "airports_near", return_value=[]), mock.patch.object(realauto, "stated", return_value={}), \
+                mock.patch.object(realextract, "airports_near", return_value=[]), mock.patch.object(realextract, "stated", return_value={}), \
                 mock.patch("realcountry.register_lines", return_value=[]), mock.patch("realtracks.lines", return_value=([], [])):
-            city = realauto.cut("tai", rels, stops, ways, lambda i: stops[i][1:])
+            city = realextract.cut("tai", rels, stops, ways, lambda i: stops[i][1:])
             self.assertEqual(city["realauto"]["dropped"], {"service tag": 5, "heritage track": 2,
                                                           "high-speed track": 1, "stops far apart": 1})
-            country = realauto.cut("tw", dict(list(rels.items())[:4]), stops, ways, lambda i: stops[i][1:])
+            country = realextract.cut("tw", dict(list(rels.items())[:4]), stops, ways, lambda i: stops[i][1:])
             self.assertEqual(country["realauto"]["dropped"], {"service tag": 2, "heritage track": 2})
 
     def test_country_uses_start_only_for_coordinates(self):
@@ -108,13 +109,13 @@ class Rates(unittest.TestCase):
         rels = {i: ({"type": "route", "route": "train", "service": "high_speed", "ref": str(600 + i)},
                     [("n", j, "stop") for j in (FULL if i % 2 else FULL[::-1])]) for i in range(1, 5)}
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(realnet, "OUT", folder), \
-                mock.patch.object(realauto, "OUT", folder), mock.patch.object(realauto, "load_region", return_value=(rels, stops, {})), \
-                mock.patch.object(realauto, "airports_near", return_value=[]), mock.patch.object(realauto, "stated", return_value={}), \
+                mock.patch.object(realextract, "OUT", folder), mock.patch.object(realextract, "load_region", return_value=(rels, stops, {})), \
+                mock.patch.object(realextract, "airports_near", return_value=[]), mock.patch.object(realextract, "stated", return_value={}), \
                 mock.patch("realcountry.register_lines", return_value=[]), mock.patch("realcolour.line_colours", return_value=[]), \
                 mock.patch.object(realnet, "origin", return_value=(0, 0)) as origin, \
                 mock.patch.object(realnet, "boundary", return_value=box(-2, -2, 2, 2)) as boundary:
             with mock.patch.dict(realnet.CITIES, tw=realnet.auto_city("tw", "tw")):
-                realauto.cmd_extract(["tw"])
+                realextract.cmd_extract(["tw"])
                 realnet.cmd_net("tw")
             self.assertEqual(sorted(p.name for p in Path(folder).iterdir()), ["osm_tw.json", "tw_real.json"])
             self.assertEqual(boundary.call_args_list, [mock.call("tw"), mock.call("tw")])
@@ -149,11 +150,11 @@ class Rates(unittest.TestCase):
                 for i, name, seq in [(11, "A - B", FULL), (12, "B - A", FULL[::-1])]}
         ways = {11: ({}, FULL), 12: ({}, FULL[::-1])}
         with mock.patch.object(realnet, "boundary", return_value=box(-1, -1, 1, 1)), \
-                mock.patch.object(realauto, "region_of", return_value="xx"), mock.patch.object(realauto, "airports_near", return_value=[]), \
-                mock.patch.object(realauto, "listed", return_value=[]), mock.patch.object(realauto, "stated", return_value={}), \
+                mock.patch.object(realextract, "region_of", return_value="xx"), mock.patch.object(realextract, "airports_near", return_value=[]), \
+                mock.patch.object(realconfig, "listed", return_value=[]), mock.patch.object(realextract, "stated", return_value={}), \
                 mock.patch("realtracks.lines", return_value=([], [])):
             with mock.patch("realcountry.register_locals") as locals_for_country:
-                d = realauto.cut("x", rels, stops, ways, lambda i: stops[i][1:])
+                d = realextract.cut("x", rels, stops, ways, lambda i: stops[i][1:])
                 locals_for_country.assert_not_called()
         self.assertNotIn("rates", d)
         master, = [e for e in d["elements"] if e["tags"].get("type") == "route_master"]
@@ -168,7 +169,7 @@ class Rates(unittest.TestCase):
         self.assertEqual(Counter(dr for _, dr, _, at in trips if 12 <= at[0] / 3600 < 13), {"0": 2, "1": 2})
 
     def test_stated_trains_run_on_the_longest_pattern_each_way(self):
-        rows = [[realauto.relations_re([11, 12, 13, 14]), {"tph": [6, 3, 1]}]]
+        rows = [[realextract.relations_re([11, 12, 13, 14]), {"tph": [6, 3, 1]}]]
         self.assertEqual(eight_o_clock("10", rows), {("0", 5): 6, ("1", 5): 6})
 
     def test_tags_run_on_every_pattern(self):
@@ -182,10 +183,10 @@ class Rates(unittest.TestCase):
     def test_a_row_is_all_of_one_route(self):
         refs = {11: "X", 12: "X", 13: "", 14: "Y"}
         route = {11: "m1", 12: "m1", 13: "m2", 14: "m2"}.get
-        self.assertEqual(realauto.stated_rows({"X": [6, 3, 1]}, refs, route, []), [[r"\| r(11|12)$", {"tph": [6, 3, 1]}]])
+        self.assertEqual(realextract.stated_rows({"X": [6, 3, 1]}, refs, route, []), [[r"\| r(11|12)$", {"tph": [6, 3, 1]}]])
         for ref, heavy in (("Y", []), ("Z", []), ("X", [12])):
             with self.assertRaises(SystemExit):
-                realauto.stated_rows({ref: [6, 3, 1]}, refs, route, heavy)
+                realextract.stated_rows({ref: [6, 3, 1]}, refs, route, heavy)
 
 
 if __name__ == "__main__":

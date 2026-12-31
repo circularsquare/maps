@@ -10,7 +10,7 @@
 //
 // Names: the nearest real station supplies a candidate (map/stationNames.ts),
 // written as the game writes place names: Latin letters, the local name where it is in them, else the
-// English one, else Cyrillic transliterated (pipeline/realauto.py `pick_name`); a station with none of those
+// English one, else Cyrillic transliterated (pipeline/reallabels.py `pick_name`); a station with none of those
 // gives no name, and naming goes on as before. For a Japanese, Chinese or Korean player the local name comes
 // first where it is in a script they read (i18n/nativeNames.ts, T-3631).
 
@@ -70,7 +70,7 @@ const CYR: Record<string, string> = Object.fromEntries(
   [..."абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґ"].map((c, i) =>
     [c, ["a", "b", "v", "g", "d", "e", "yo", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya", "i", "yi", "ye", "g"][i]]),
 );
-/** Cyrillic in Latin letters (BGN/PCGN, simplified, as pipeline/realauto.py), other letters as they are */
+/** Cyrillic in Latin letters (BGN/PCGN, simplified, as pipeline/reallabels.py), other letters as they are */
 function translit(s: string): string {
   let out = "";
   for (const ch of s) {
