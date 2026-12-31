@@ -12,8 +12,8 @@ export const GL_LOST = "the graphics context was lost"; // i18n-ignore: error co
 const compileError = (gl: WebGL2RenderingContext, step: "shader" | "link", log: string | null) =>
   new Error(gl.isContextLost() || !log?.trim() ? GL_LOST : `${step}: ${log}`);
 
-export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feedback?: string[]): WebGLProgram {
-  if (gl.isContextLost()) throw new Error(GL_LOST);
+/** Compile and link without asking for a result: the first question waits for the browser to finish. */
+function begin(gl: WebGL2RenderingContext, vs: string, fs: string, feedback?: string[]): WebGLProgram {
   const prog = gl.createProgram()!;
   // a phone may compute a fragment shader's whole numbers in 16 bits unless told otherwise (T-7670); put before the
   // second line's own text, so an error's line numbers are the source's
@@ -22,13 +22,37 @@ export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feed
     const sh = gl.createShader(type)!;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw compileError(gl, "shader", gl.getShaderInfoLog(sh));
     gl.attachShader(prog, sh);
   }
   if (feedback) gl.transformFeedbackVaryings(prog, feedback, gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw compileError(gl, "link", gl.getProgramInfoLog(prog));
   return prog;
+}
+
+/** Programs `startPrograms` began that `compile` has not taken yet, by their source. */
+const started = new WeakMap<WebGL2RenderingContext, Map<string, WebGLProgram>>();
+
+/** Begin these programs together, so the browser can prepare several at once; `compile` with the same source then takes
+ * each. A restored context is the same object: `isProgram` is false for what was begun before it was lost, which
+ * `deleteProgram` would answer with an error. */
+export function startPrograms(gl: WebGL2RenderingContext, pairs: readonly (readonly [vs: string, fs: string])[]) {
+  for (const p of started.get(gl)?.values() ?? []) if (gl.isProgram(p)) gl.deleteProgram(p);
+  started.delete(gl);
+  if (!gl.isContextLost()) started.set(gl, new Map(pairs.map(([vs, fs]) => [vs + fs, begin(gl, vs, fs)])));
+}
+
+export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feedback?: string[]): WebGLProgram {
+  if (gl.isContextLost()) {
+    started.delete(gl);
+    throw new Error(GL_LOST);
+  }
+  // (`startPrograms` begins none with feedback)
+  const ready = feedback ? undefined : started.get(gl), prog = ready?.get(vs + fs) ?? begin(gl, vs, fs, feedback);
+  ready?.delete(vs + fs);
+  if (gl.getProgramParameter(prog, gl.LINK_STATUS)) return prog;
+  for (const sh of gl.getAttachedShaders(prog) ?? [])
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw compileError(gl, "shader", gl.getShaderInfoLog(sh));
+  throw compileError(gl, "link", gl.getProgramInfoLog(prog));
 }
 
 /** How often `takeErrors` took each code since the page opened: reading an error clears it, and a report wants them all. */

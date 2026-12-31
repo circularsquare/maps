@@ -2,7 +2,8 @@
 // algorithm does it (ANGLE's VariablePacker, which Firefox runs at link time). 8 because Firefox with
 // fingerprinting resistance (privacy.resistFingerprinting: LibreWolf, Mullvad, Tor; also
 // webgl.min_capability_mode) reports MAX_VARYING_VECTORS 8 for WebGL2 too, and refuses a program that
-// needs more: a player's game stopped at startup there. Prints one row per program; exits 1 if any is over.
+// needs more: a player's game stopped at startup there. Prints one row per program; exits 1 if any is over, or if
+// `startPrograms` begins a program its function doesn't compile.
 //   node trainworld/checks/shader-varyings.mjs [--budget N]
 // The programs are the app's `compile(gl, VS, FS)` calls; their sources are the real strings, the
 // shader modules bundled by Vite with their top-level shader consts exported.
@@ -46,6 +47,18 @@ for (const f of files) {
   }
 }
 if (programs.length < 10) throw new Error(`only ${programs.length} programs found`);
+
+// ---- each pair `startPrograms` begins is one the same function compiles after it: another would be prepared for nothing,
+// and the one it stood for would wait its turn again
+const unmatched = [];
+for (const f of files) {
+  for (const m of f.text.matchAll(/(?<!function )\bstartPrograms\(gl, ([\s\S]*?)\);/g)) {
+    const rest = f.text.slice(m.index, f.text.indexOf('\n  }\n', m.index));
+    const pairs = [...m[1].matchAll(/\[(\w+), (\w+)\]/g)].map((p) => `${p[1]}, ${p[2]}`);
+    if (!pairs.length) throw new Error(`${relative(SRC, f.p)}: no [VS, FS] pairs read in its startPrograms call`);
+    unmatched.push(...pairs.filter((p) => !rest.includes(`compile(gl, ${p})`)).map((p) => `${relative(SRC, f.p)}: startPrograms begins [${p}], which no compile(gl, ${p}) takes`));
+  }
+}
 
 // ---- their sources, bundled: each shader file also exports its shader consts as __glsl
 const modules = [...shaderConsts.keys()];
@@ -190,5 +203,7 @@ for (const pr of programs) {
 }
 const w = Math.max(...rows.map((r) => r[0].length));
 for (const [name, n, count] of rows.sort((a, b) => b[1] - a[1])) console.log(`${n > BUDGET ? 'OVER' : '    '}  ${name.padEnd(w)}  ${String(n).padStart(2)} vectors  (${count} varyings)`);
-console.log(`${bad ? 'FAIL' : 'PASS'}  shader-varyings: ${programs.length} programs, ${bad} over ${BUDGET} vectors`);
-process.exit(bad ? 1 : 0);
+for (const u of unmatched) console.log(u);
+const failed = bad || unmatched.length;
+console.log(`${failed ? 'FAIL' : 'PASS'}  shader-varyings: ${programs.length} programs, ${bad} over ${BUDGET} vectors, ${unmatched.length} started and not compiled`);
+process.exit(failed ? 1 : 0);

@@ -22,7 +22,7 @@ import { PlatformCrowds } from "./platformCrowds";
 import { TransferBubbles } from "./transferBubbles";
 import { BusLayer } from "./busLayer";
 import { kAtY, pxPerUnitAt } from "./geo";
-import { compile, GpuTimer, interp, PROJECT_UNIFORMS, uniforms, type Camera } from "./gl";
+import { compile, GpuTimer, interp, PROJECT_UNIFORMS, startPrograms, uniforms, type Camera } from "./gl";
 import { GradeMarks } from "./gradeMarks";
 import { OneWayChevrons } from "./oneWayMarks";
 import { StrokeCache } from "./strokeCache";
@@ -398,6 +398,8 @@ export class NetworkRenderer {
 
   init(gl: WebGL2RenderingContext) {
     this.gl = gl;
+    // the slowest to prepare
+    startPrograms(gl, [[STROKE_VS, STROKE_FS], [TRAIN_VS, TRAIN_FS], [STATION_VS, STATION_FS], [BRIDGE_VS, STATION_FS], [PLATFORM_VS, PLATFORM_FS], [SEL_VS, SEL_FS]]);
     this.mainCache = this.snapCache = null;
     this.strokeCheck = new StrokeCheck(gl, this.strokeCheck?.wholeOnly);
     this.trainGather = null;
