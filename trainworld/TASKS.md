@@ -343,7 +343,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
-- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace (taking, 2026-12-31, agent t8515)
+- T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
 - T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
@@ -625,11 +625,14 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
   - Other: notes/someday.md
+- T-8550 [P4] {L:real-networks} Moscow's ring in games already started
+  - Context: T-8518: the shipped Moscow save stores line 14 from Likhobory and from Nizhegorodskaya as turning back, not as rings; loading keeps that. Trains wait 3 minutes there and turn. Service isn't short of what riders ask for. New games are right after the 63 are rebuilt.
+  - Goal: Only if a player notices: both run round in games already started
 - T-803 [P4] {L:map-look} More station faces by time of day
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days (taking, 2026-12-31, agent t8301)
+- T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days
   - Context: Was T-6538, closed 12-24 as about 1.4 px at closest zoom and unreported. After about 3 days a trip's elapsed time is too coarse, so trains move in small steps.
   - Goal: Drawn and worked out positions agree within 0.05 m however long a trip has run
   - Other: artifacts/trainworld/claude-reviews/t6201-diag.md
