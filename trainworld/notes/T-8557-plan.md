@@ -117,3 +117,6 @@ From `T-8557-check.md` (it could not read the server's code, so the server half 
 - The share is found by account and game as today, never by `replaces.id`; missing, other id, other rev and hidden give the same answer.
 - Anita's Keep is cleared by a daily update as by any upload: the drawing is new.
 - Game half: the test command is `npm run test:ts --prefix trainworld/app -- src/game/dailyShare.test.ts`; the game run copies setup.js into its own scratch folder and logs `meta.replaces`.
+
+**State 12-31 12:45:** the server half is committed in shonei-server (6c9e89f, test path a4b2ee0; not pushed, not deployed; all Go tests pass). Its Opus review runs after 13:00
+(artifacts/trainworld/review/server8557-opus.md). Left: the game half, with T-8566, after T-8524 lands.
