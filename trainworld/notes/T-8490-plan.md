@@ -65,7 +65,7 @@ None made less true. No refusal is added; one a player met wrongly goes.
 - `trainworld/sim/src/track/wasm/flip_tests.rs#t8490_continue_widened_double#t3297_flip_keeps_a_flyover_grade_separated` (the first is new)
 - `trainworld/docs/track-and-service.md` ("Stored ways and lay-time copying": when the copy happens, and that `lay_joins` does it)
 - `trainworld/docs/track-rules.md` (only R55's list of code places, if `end_ops` is no longer the right name there; not its words)
-- `trainworld/changelog/next.json` (through `changelog.py add`)
+- `trainworld/changelog/next.json` (through its tool, never by hand)
 
 ## Deletes
 The copy loop in `end_ops`. Nothing else is replaced.
