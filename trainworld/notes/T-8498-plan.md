@@ -276,3 +276,17 @@ DECISIONS.md has nothing against this. T-7618 and T-7726 stand: a click is never
 - **Landing 3** any time after landing 2; before or after T-8371 L1 makes no difference to either.
 - **T-8495: any order.** App only; shares docs and changelog.
 - The slow clicks have their own diagnosis. Landing 3 takes the stopped line's searches, its second and smaller part.
+
+## Settled mid-build (9), 12-31 04:25: the pressed circle is the lit one
+Found by the builder in the game on her save: Faculty's arrow to town pressed, the line runs, but the 9 lights on the gray circle (the way against the track), and a second press adds a second stop and stops the line. Landing 1 is
+held and goes in together with landing 2 (one landing from tree t8498).
+
+**Rule:** a line's stop is shown on the circle the player can press for that platform, and pressing a lit circle takes that stop off. On track that runs one way a platform has one arrow to press, the track's own; a last stop trains turn
+at there shows on that arrow, though it is stored as arriving against it. This is choice (b), with (a) following from it.
+- One function turns a stored stop into the circle it shows on; the map's circles, the click, the hover and the "takes one off" check all ask it. No stored field, no save change, nothing remembered about which circle was pressed.
+- For every line, not only Exact, and for ends stored so before this change. Where Terminal signs show, nothing changes (T-8371).
+- Both arrows at one platform are offered only where the track there runs both ways; there each arrow is a stop of its own, as today. On one-way track the other circle stays gray and refuses, as today, also while the end is lit beside it.
+- The stop list's number, the red mark for a last stop and the circle agree.
+**Tests, by the click the player makes:** row 1 again with the same circle pressed twice (the stop is gone, the line as before); the circle that lights is the one pressed; the same with Exact off if a normal line can store such an end.
+Every row of section 7 that says "off again" presses the same circle.
+**In the game:** her clicks once more, a picture after the first press and after the second.
