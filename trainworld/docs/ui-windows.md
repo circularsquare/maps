@@ -632,7 +632,7 @@ notes/T-3817.md]
 - **Offset**: a rail line's last column, a stepper in each Weekdays and Weekends row, hidden until the icon button (two opposite arrows)
   in the "Set by" header turns it on (kept per player in `display.scheduleOffsets`, off by default); grey while the
   row is not held; clicking the value opens a box for typing an offset in seconds, `m:ss`, or `1m30s`/`4 min`; a step is 1 min, with
-  Shift 15 s, with Ctrl 10 min (track-and-service.md 6.3 "Departures"); past half the row's headway it is refused with the
+  Shift 15 s, with Ctrl 10 min (track-and-service.md 6.3 "Nudges"); past half the row's headway it is refused with the
   knock and a shake (typing past it clamps to half the headway and shakes); the value's hover on a line timed with others names the lines
   that move with it. A weekend row's offset is its own; a row with no trains
   is empty. Each click is one undoable edit; clicks while one is out go as the next.

@@ -1238,6 +1238,9 @@ The notice gives the distance beyond the pick. See [Select](#the-select-tool) fo
 whether it is flat or flying. A flat junction offers a flyover with its price and the waiting it saves
 per train at the chosen demand (savings shown from 1 s). The button adds it to blueprint or constructs
 it at once at a built junction. A blueprint flyover can be removed. A junction's capacity tag opens it.
+It lists the junction's moves (from
+one station or direction to another), with the lines on each, trains an hour at the level in
+force, the wait per train, which moves each crosses, and the busiest crossing's utilisation.
 
 ## Making and editing lines
 

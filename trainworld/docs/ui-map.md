@@ -252,6 +252,14 @@ and follows the blueprint width on planned single and double track.
   track is four tracks 4 m apart at standard spacing; a crossover between double tracks is two double tracks in an
   X. Clicks and the hover reach half the pair's width from the centre line once it has grown.
 
+**Tram track**. Both kinds look
+alike on the map: bare track takes rail's widths, Line-view tram lines (and the diagram's) are 0.75 of a train line's
+width at every zoom, and Traffic-view tram lines keep rider widths as rail. Tram strokes carry two thin wires
+along the middle, white in light and near white in dark (`tramWire`), at their true width with no cut-off
+(drawn fainter when under a pixel, as high speed's white is). Wires on a line move onto its tracks as a
+double's tracks part (4 m from 7 to 10 px on screen), so on single track the two meet as one down its middle; bare
+track keeps one along each track once drawn apart; blueprint's only then.
+
 ### High-speed track
 
 - **High-speed track** [T-817, `F_HSR` in `map/networkTypes.ts`, the stroke shaders in
@@ -734,6 +742,32 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
 - Car parks go outside the outline: the lot search tries beside its edges first, longest edge first,
   and counts any overlap with a building as bad.
 
+#### Station upgrades on the map
+
+**How they are drawn** (`map/facilityPlace.ts`, placed in the clock worker): from zoom 14.
+The waiting room joins one box's side at its middle, one outline and one white round box and
+annex: of the stations with one and both sides of each, the spot with the fewest other
+platforms, tracks, car parks and the name label's patch nearby, else outside the platform's
+bend; a station with one platform (a one way station, a single-track station with no passing loop) has it on
+the platform's side, joined to its bar. The car park is a lot of its own outside the boxes (`map/parkingLots.ts`), drawn under
+the track and stations, true to size: a 6 m aisle with a row of 2.5 by 5 m spaces either side
+(a bay, 16 m), one bay for each station with park and ride up to three, as long as the
+longest such platform within 80-300 m, rounded to whole spaces, along a platform of the
+complex. Its spot is the first found, nearest first (near edge 20, 30, 42, 56 or 72 m from the
+platform's centre line, past a box drawn at zoom 14; along that platform's middle, then a
+quarter and a half of it either way; each platform of the complex, those with park and ride
+first; the side away from the name label first) that comes within 18 m of no platform's centre
+line, 6 m of no track and 4 m of no waiting room or other lot, and misses the label's patch
+(below the complex for an east-west platform, to its right otherwise, as the names are
+placed); failing that one bay, then 0.6 of the length (at least 60 m); failing all, the spot
+with the least in the way. The surface and its lines are a little off the land's colour
+(`lot`, `lotLine` in shadeTable.ts); the spaces' lines fade in once they are 2.5-4.5 px
+apart (about zoom 16). Its hover names park and ride, the station and how many stations
+share it, and a click selects that station's complex. A terminal's hover is on its buffer
+stop: a dark bar only at the end of its platform where the track ends (a station with one
+track leaving it, flag 512); a terminal with track on both sides has none. Station
+flags 32 (the room drawn on this box), 64 (its side), 128 (park and ride), 256 and 512.
+
 ## Trains
 
 - **Shape** [T-103, T-107, T-189, T-199]: not drawn below zoom 10 [T-542, `TRAINS_ZOOM`]; pills from 10, separate 20 m cars
@@ -1043,8 +1077,8 @@ those who got on, less the load carried on.
   Lines tab counts up from 0 to its figure over 2.4 s, eased out, starting when the figure first reads above 0
   with the tab open ([ui-inspectors.md](ui-inspectors.md) Lines tab). Not saved: a loaded game
   shows no opening days, and one in progress ends with the page.
-- **Capacity dots** [T-184, T-224, T-256, T-1772; `map/capacityMarkers.ts`; what they mean and
-  how they look in [track-and-service.md](track-and-service.md) 6.2]: a 16 px dot centred on its
+- **Capacity dots** [T-184, T-224, T-256, T-1772; `map/capacityMarkers.ts`; what they mean is in
+  [track-and-service.md](track-and-service.md) 6.2]: a 16 px dot centred on its
   resource's point, a 1.5 px ring in the casing colour (white, near-black in the dark theme). Dots
   keep 6 px clear of one another below zoom 14 and 3 px from it; the worst delays place first and a
   dot that would crowd one already placed hides. Station names neither move nor hide them: names
@@ -1053,6 +1087,17 @@ those who got on, less the load carried on.
   than select is on they take no pointer events, so a press reaches what is under them. With
   select, a dot that opens nothing of its own (not a junction) selects what is under it, its station
   first.
+  **Shown** on the map as a round dot on every resource at 75% and up, for the demand period in
+  force (its slot's); nothing shows below 75%. It is a gauge (before it a clock face whose hand was the
+  wait): a white disc with a ring whose colour runs from yellow at 75% through orange at 90% to red
+  at 100%, red when over 100% or full with some line's trains waiting for room (overloaded). Inside,
+  a three quarter dial and a needle at the utilisation (full scale at 100%, so lower right when full
+  or over). No number on the dot; the wait is in the hover. Hovering it shows three lines: what it is and its
+  utilisation ("shared track at 81% of capacity", ">100%" when over), its trains an hour against the
+  most it takes ("20/25 trains per hour"), and the wait per train in the period in force ("Slows
+  trains by 1m21s in the morning peak", at midday, in the evening peak, in the evening, at night; no line without a wait).
+  Dots sit over the network, under station names and the demand views' bubbles. Of equal delays the higher
+  utilisation places first. A junction's dot, like the junction itself, opens the junction inspector.
 - **Reversal icons** [T-797, T-1581, T-4178; `map/reversalMarks.ts`]: over a station where a line's trains
   reverse partway (`LineStats.reversals`, from `TrackApi::line_reversals`) or a bare track end
   they reverse at (`LineStats.endTurns`, `TrackApi::line_end_turns`), only where that turn limits the line
