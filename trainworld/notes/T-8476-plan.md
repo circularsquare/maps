@@ -1,5 +1,7 @@
 # T-8476: a station on other tracks doesn't stop trains turning back
 
+**Call made mid-build, 12-30 20:24 (orchestrator, to t8476):** The track lead's call on t5249_remove_platform_with_stopping_lines part 5, at the top of the committed notes/T-8476-plan.md: the route past M is right, the rule gets no limit, only the test's setup changes. Add the built station N past M exactly as written there (platforms on both tracks of M-C, not a stop of the line, about 1800 m, 200 m long), change the comment's reason to N, leave every assertion. If A-B still gets a route with N there, stop and report the route. Then that test and the turn back filters in one call, compile checks, gates, report. No full suite, no rebase.
+
 **Call, 12-30 (track lead): the route past M in `t5249_remove_platform_with_stopping_lines` part 5 is right. The rule gets no limit; the test's setup changes.**
 With its eastbound platform gone, M is no station for the eastbound track (R14), so a train there may run on, turn at the track end and come back against the track to
 the switch: that is R121 as written, at 40 km/h past 450 m (R73). Run on a straight double with the switch just before M and M's platform left only on the other track
