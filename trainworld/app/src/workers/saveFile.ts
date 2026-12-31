@@ -431,8 +431,9 @@ export type GameMode = "normal" | "sandbox";
 /** `rightHand` defaults to true for empty starts. Real networks carry their side in the save. */
 export interface NewGameSpec { mode: GameMode; start?: string; real?: RealPart[]; realId?: string; realName?: string; rightHand?: boolean; mod?: import("../game/modSettings").ModSettings }
 
-/** One real network: its save's bytes, and its names in the player's language where it has any. */
-export interface RealPart { id: string; save: ArrayBuffer; names?: RealNames }
+/** One real network: its save's bytes, its names in the player's language where it has any, and the stations left out
+ * (Mercator x and y in turn, whole millimetres, as `packs/real/<id>.regions.json` lists them). */
+export interface RealPart { id: string; save: ArrayBuffer; names?: RealNames; drop?: number[] }
 
 export function newGameHeader(spec?: NewGameSpec) {
   return {

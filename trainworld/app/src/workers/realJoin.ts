@@ -15,14 +15,14 @@ export function checkOpens({ header, track }: ReadSave) {
 }
 
 /** What `openSave` opens: the downloaded file itself for one network, several joined. */
-export async function openReal(parts: RealPart[]): Promise<{ save: Uint8Array | ReadSave; names?: RealNames }> {
-  if (parts.length === 1) return { save: new Uint8Array(parts[0].save), names: parts[0].names };
-  const { header, track, names } = await joinReal(parts);
-  return { save: { header, track }, names };
+export async function openReal(parts: RealPart[]): Promise<{ save: Uint8Array | ReadSave; names?: RealNames; drop?: number[] }> {
+  if (parts.length === 1) return { save: new Uint8Array(parts[0].save), names: parts[0].names, drop: parts[0].drop };
+  const { header, track, names, drop } = await joinReal(parts);
+  return { save: { header, track }, names, drop };
 }
 
-/** The networks as one, in order: the first one's header with every fleet added up, and their names. */
-export async function joinReal(parts: RealPart[]): Promise<ReadSave & { names: RealNames }> {
+/** The networks as one, in order: the first one's header with every fleet added up, their names and the stations left out. */
+export async function joinReal(parts: RealPart[]): Promise<ReadSave & { names: RealNames; drop: number[] }> {
   const join = new NetworkJoin();
   try {
     let header: SaveHeader | undefined;
@@ -36,7 +36,7 @@ export async function joinReal(parts: RealPart[]): Promise<ReadSave & { names: R
       for (const row of p.names?.stations ?? []) names.stations.push(row);
       for (const [id, ...row] of p.names?.lines ?? []) names.lines.push([id + first, ...row]);
     }
-    return { header: { ...header!, level: TrackApi.save_level() }, track: join.bytes(), names };
+    return { header: { ...header!, level: TrackApi.save_level() }, track: join.bytes(), names, drop: parts.flatMap((p) => p.drop ?? []) };
   } finally {
     join.free();
   }

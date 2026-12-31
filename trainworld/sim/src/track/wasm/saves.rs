@@ -15,7 +15,6 @@ impl LoadNames {
         let stations: HashMap<_, _> = self.xy_mm.chunks_exact(2).zip(self.stations.chunks_exact(2))
             .map(|(xy, names)| ((names[0].as_str(), xy[0] as i64, xy[1] as i64), &names[1]))
             .collect();
-        let mm = |v: f64| (v / QUANT).round() as i64;
         for station in net.stations.iter_mut().flatten() {
             let n = station.nodes[0] as usize;
             let key = (station.name.as_str(), mm(net.node_x[n]), mm(net.node_y[n]));
@@ -33,6 +32,24 @@ impl LoadNames {
             }
         }
     }
+}
+
+fn mm(v: f64) -> i64 {
+    (v / QUANT).round() as i64
+}
+
+/// Every stop node of the stations at `xy_mm`, x and y in turn. None where a place has no station.
+pub fn stations_at(net: &Network, xy_mm: &[f64]) -> Option<Vec<u32>> {
+    let places: HashMap<_, _> = net.stations.iter().flatten().flat_map(|station| {
+        station.nodes.iter().map(move |&n| ((mm(net.node_x[n as usize]), mm(net.node_y[n as usize])), &station.nodes))
+    }).collect();
+    let mut nodes = vec![];
+    for xy in xy_mm.chunks_exact(2) {
+        nodes.extend_from_slice(places.get(&(xy[0] as i64, xy[1] as i64))?);
+    }
+    nodes.sort_unstable();
+    nodes.dedup();
+    Some(nodes)
 }
 
 /// T-2871: the stored build days as the game days `edge_built_days` documents.
@@ -244,11 +261,32 @@ impl TrackApi {
         self.mend.relaid.extend(moved.into_iter().filter(|l| !restored.contains(l)));
     }
 
+    /// Drop what the edits before now left to be read, on a network other than the one they made.
+    pub(super) fn forget_edits(&mut self) {
+        self.last = None;
+        self.impact.clear();
+        self.removal_done.clear();
+        self.crossover_offer = None;
+        self.trains_bought.clear();
+        self.bought_fleets = 0;
+        self.owed_pending = None;
+        self.owed_from = None;
+        self.settled_demand.clear();
+        self.settled_running = false;
+        self.last_trains = 0.0;
+        self.touched.everything();
+        self.kept.everything();
+        let mut placed = std::mem::take(&mut self.placed_turnbacks);
+        placed.retain(|&(xo, end)| self.w.net.edge_ok(xo) && self.w.net.edge_recs[xo as usize].recs()[0].end[0] == end);
+        self.placed_turnbacks = placed;
+    }
+
     /// Replace the network with a saved one, without posting loading progress. False if the bytes are not a save.
     pub(super) fn open_save(&mut self, bytes: &[u8]) -> bool {
         crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
         let names = self.load_names.take();
+        let drop = std::mem::take(&mut self.load_drop);
         let (bytes, eras) = split_eras(bytes);
         // One conversion path (`save::convert_frame`): legacy equirect/conic saves convert to Mercator before decoding.
         let converted;
@@ -261,6 +299,7 @@ impl TrackApi {
         };
         match save::decode_at(bytes, level) {
             Ok(mut net) => {
+                let Some(dropped) = stations_at(&net, &drop) else { return false };
                 // saves made from a real network before T-1442 carry its untidy names
                 super::super::names::tidy_network(&mut net);
                 if let Some(names) = names {
@@ -288,13 +327,7 @@ impl TrackApi {
                 self.mend = Default::default();
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::opened(net, level <= save::OLD_NODE_STATIONS);
-                self.impact.clear();
-                self.trains_bought.clear();
-                self.bought_fleets = 0;
-                self.owed_pending = None;
-                self.owed_from = None;
-                self.touched.everything();
-                self.kept.everything();
+                self.forget_edits();
                 self.old_names = level <= save::OLD_BOUND_NAMES;
                 // (a station pinned two-way may now want its passing loop, T-3971: laid by the reload)
                 if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
@@ -418,7 +451,6 @@ impl TrackApi {
                     }
                 }
                 self.joints_onto_track();
-                self.crossover_offer = None;
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
                 // again with them
                 if self.w.allocate_unallocated() {
@@ -443,7 +475,7 @@ impl TrackApi {
                 self.mend.was = self.w.load_lines.take().unwrap_or_default();
                 let moved = self.w.net.refresh_all_held();
                 self.note_held(&moved);
-                true
+                dropped.is_empty() || self.cut_regions(&dropped).is_ok()
             }
             Err(_) => false,
         }
@@ -461,6 +493,12 @@ impl TrackApi {
     /// Only the next load gets these names. Each xy pair has old and new names, each line id also its old bullet.
     pub fn set_load_names(&mut self, xy_mm: Vec<f64>, stations: Vec<String>, ids: Vec<u32>, lines: Vec<String>) {
         self.load_names = Some(LoadNames { xy_mm, stations, ids, lines });
+    }
+
+    /// Only the next load leaves out the stations at these places, x and y in whole millimetres, with the lines cut there
+    /// (`cut_regions`). It fails where a place has no station.
+    pub fn set_load_drop(&mut self, xy_mm: Vec<f64>) {
+        self.load_drop = xy_mm;
     }
 
     /// Replace the network with a saved one. False if the bytes are not a save.

@@ -402,10 +402,45 @@ impl TrackApi {
     }
 }
 
-/// Test fixtures and the synthetic network (`bench::synth`): line `id` as `d`, with the crossovers its
-/// cycle needs laid as the game's line-add lays them (built like their hosts) and its runs written as that cycle: one
-/// op, so one undo. A crossover that makes a fault gives way to the next place for it; also given, why the line was left
-/// without a way back.
+impl TrackApi {
+    /// Line `id` as `d`, with the crossovers its cycle needs laid as the game's line-add lays them (built like their hosts)
+    /// and its runs written as that cycle: one op, so one undo. A crossover that makes a fault gives way to the next place
+    /// for it; also given, why the line was left without a way back. `from`: the line as it was.
+    pub(super) fn cycle_line(&mut self, id: u32, mut d: LineData, from: crate::track::net::EditFrom) -> (Op, Option<Issue>) {
+        let net = &self.w.net;
+        if !d.exact && !d.stops.is_empty() && (d.circuit.runs()[0].is_empty() || d.circuit.runs()[0].len() != d.stops.len() || d.circuit.runs()[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
+            use crate::track::runs::PathHint;
+            let hint = if d.path.is_empty() { PathHint::Search(View::Planned.with_pick(d.pick)) } else { PathHint::Run0(&d.path, None) };
+            d.circuit.set_runs(net, crate::track::runs::autofill(net, d.circuit.runs(), &d.stops, d.one_way, hint));
+            d.back = None;
+        }
+        if !d.one_way && d.back.as_ref().is_none_or(|b| b.path.is_empty()) {
+            let _ = CycleInput::on_track(net, id, &mut d, View::Planned);
+        }
+        let line = Op::Line { id, data: Some(d) };
+        let (mut ops, mut why) = (vec![line.clone()], None);
+        if let Ok(inv) = self.w.sketch(line, false) {
+            let mut laid = Laid { checked: true, from, ..Laid::default() };
+            self.pick_before_laying(id, Some(true), &mut laid);
+            let res = self.lay_line(id, true, MidRun::Never, true, false, View::Planned, &mut laid, None);
+            if !self.runs_join(id) {
+                why = laid.fault.take().or(Some(match res {
+                    Err(e) => {
+                        let (from, to) = e.stops();
+                        Issue::NoRoomForCrossovers { line: id, from, to }
+                    }
+                    Ok(()) => Issue::NoWayBack { line: id },
+                }));
+            }
+            self.unsketch_laid(&mut laid);
+            self.w.unsketch(inv);
+            ops.extend(laid.ops);
+        }
+        (if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) }, why)
+    }
+}
+
+/// `TrackApi::cycle_line` for test fixtures and the synthetic network (`bench::synth`).
 #[cfg(any(test, not(target_arch = "wasm32")))]
 pub fn cycle_line(w: &mut TrackWorld, id: u32, d: LineData) -> (Op, Option<Issue>) {
     let from = w.net.edit_from(id);
@@ -420,38 +455,11 @@ pub fn cycle_new_line(w: &mut TrackWorld, id: u32, d: LineData) -> (Op, Option<I
 }
 
 #[cfg(any(test, not(target_arch = "wasm32")))]
-fn cycle_line_from(w: &mut TrackWorld, id: u32, mut d: LineData, from: crate::track::net::EditFrom) -> (Op, Option<Issue>) {
-    if !d.exact && !d.stops.is_empty() && (d.circuit.runs()[0].is_empty() || d.circuit.runs()[0].len() != d.stops.len() || d.circuit.runs()[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
-        use crate::track::runs::PathHint;
-        let hint = if d.path.is_empty() { PathHint::Search(crate::track::net::View::Planned.with_pick(d.pick)) } else { PathHint::Run0(&d.path, None) };
-        d.circuit.set_runs(&w.net, crate::track::runs::autofill(&w.net, d.circuit.runs(), &d.stops, d.one_way, hint));
-        d.back = None;
-    }
-    if !d.one_way && d.back.as_ref().is_none_or(|b| b.path.is_empty()) {
-        let _ = crate::track::net::CycleInput::on_track(&w.net, id, &mut d, crate::track::net::View::Planned);
-    }
+fn cycle_line_from(w: &mut TrackWorld, id: u32, d: LineData, from: crate::track::net::EditFrom) -> (Op, Option<Issue>) {
     let mut api = TrackApi::of_world(std::mem::replace(w, TrackWorld::new(Network::new(0.0, 0.0, true))));
-    let line = Op::Line { id, data: Some(d) };
-    let (mut ops, mut why) = (vec![line.clone()], None);
-    if let Ok(inv) = api.w.sketch(line, false) {
-        let mut laid = Laid { checked: true, from, ..Laid::default() };
-        api.pick_before_laying(id, Some(true), &mut laid);
-        let res = api.lay_line(id, true, MidRun::Never, true, false, crate::track::net::View::Planned, &mut laid, None);
-        if !api.runs_join(id) {
-            why = laid.fault.take().or(Some(match res {
-                Err(e) => {
-                    let (from, to) = e.stops();
-                    Issue::NoRoomForCrossovers { line: id, from, to }
-                }
-                Ok(()) => Issue::NoWayBack { line: id },
-            }));
-        }
-        api.unsketch_laid(&mut laid);
-        api.w.unsketch(inv);
-        ops.extend(laid.ops);
-    }
+    let out = api.cycle_line(id, d, from);
     *w = api.into_world();
-    (if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) }, why)
+    out
 }
 
 #[cfg(test)]

@@ -56,6 +56,12 @@ name = "realsave"
 path = "src/bin/realsave.rs"
 required-features = ["demand", "track-api"]
 
+# T-8473: checks a country's real network cut to its regions.
+[[bin]]
+name = "realcut"
+path = "src/bin/realcut.rs"
+required-features = ["demand", "track-api"]
+
 # T-276: one commute gravity over every zone pack (pipeline/intercity.py runs it).
 [[bin]]
 name = "joint_gravity"

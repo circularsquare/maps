@@ -144,7 +144,7 @@ impl Op {
 /// place on full track depends on the way there. A table not reaching the
 /// line reads as its default, a weekend departure value as the weekday one (`LineSchedule::phases_of`).
 #[derive(Clone, Debug, PartialEq)]
-struct LineRates {
+pub(crate) struct LineRates {
     tph: [f32; SLOTS],
     tph_rest: [f32; SLOTS],
     ask: LineAsk,
@@ -154,6 +154,13 @@ struct LineRates {
     kept: [Vec<(u32, usize, u32, u64, u32)>; 2],
     /// T-7192/T-7202: stored whole-gap end stands (`Network::line_end_k`)
     end_k: [Option<[u32; 2]>; SLOTS],
+}
+
+/// A line cut from the lines `from`, with the trains it gets (`TrackWorld::settle_cut`).
+pub(crate) struct CutLine {
+    pub id: u32,
+    pub from: Vec<u32>,
+    pub trains: [u32; ROWS],
 }
 
 /// T-3646: an edit's effect on the settled state, to undo exactly: per line it moved, its state

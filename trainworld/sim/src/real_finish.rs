@@ -1,5 +1,6 @@
 //! docs/architecture.md "Real networks"
 
+use crate::track::names::end_names;
 use crate::track::net::{LoopKind, Network};
 use crate::track::params::ROW_SLOT;
 use crate::track::upgrades::TERMINAL;
@@ -171,11 +172,10 @@ fn fit_once(w: &mut TrackWorld) -> bool {
 }
 
 fn ends(net: &Network, line: u32) -> String {
-    let stops = net.line_stops(line);
-    let Some((&first, &last)) = stops.first().zip(stops.last()) else { return String::new() };
-    let name = |n| net.station_name(n).split(" / ").next().unwrap();
-    let (a, b) = (name(first), name(last));
-    if a == b { a.to_owned() } else { format!("{a} - {b}") }
+    match end_names(net, net.line_stops(line)) {
+        None => String::new(),
+        Some([a, b]) => if a == b { a } else { format!("{a} - {b}") },
+    }
 }
 
 // Real network codes follow letterOf in app/src/game/lineLetter.ts before the ends are added.

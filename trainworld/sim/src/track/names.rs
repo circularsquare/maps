@@ -191,6 +191,22 @@ pub fn tidy_network(net: &mut Network) -> (usize, usize) {
     (stations, lines)
 }
 
+/// The names a line with these stops is called by, first end first.
+pub(crate) fn end_names(net: &Network, stops: &[u32]) -> Option<[String; 2]> {
+    let name = |n: u32| net.station_name(n).split(JOIN).next().unwrap().to_owned();
+    Some([name(*stops.first()?), name(*stops.last()?)])
+}
+
+/// `name` with the ends it is called by moved, either way round. A name that doesn't hold both stays.
+pub(crate) fn rename_ends(name: &str, [a, b]: &[String; 2], [p, q]: &[String; 2]) -> String {
+    for (old, new) in [(format!("{a} - {b}"), format!("{p} - {q}")), (format!("{b} - {a}"), format!("{q} - {p}"))] {
+        if name.contains(&old) {
+            return name.replacen(&old, &new, 1);
+        }
+    }
+    name.to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

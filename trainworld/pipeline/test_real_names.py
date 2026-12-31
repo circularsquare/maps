@@ -180,13 +180,13 @@ class RealNamesTest(unittest.TestCase):
         self.assertEqual(names.translation(tags, "ja", "jp"), "本線2")
         self.assertEqual(names.translation({**tags, "name:ja": "別名"}, "ja", "jp"), "別名")
 
-    def test_freeze_includes_only_save_and_names(self):
+    def test_freeze_includes_only_what_the_game_reads(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(freeze.shared_lock, "read_json", return_value={"cities": []}):
             real = Path(tmp, "data/packs/real")
             real.mkdir(parents=True)
-            for file in ("city.names.json", "city.save", "city.json"):
+            for file in ("city.names.json", "city.regions.json", "city.save", "city.json"):
                 (real / file).touch()
-            self.assertEqual(freeze.build_files(tmp)[0], ["real/city.names.json", "real/city.save"])
+            self.assertEqual(freeze.build_files(tmp)[0], ["real/city.names.json", "real/city.regions.json", "real/city.save"])
 
     def test_labels_ends_and_suffixes(self):
         self.stops[11][0]["name:ko"] = "쇼지"

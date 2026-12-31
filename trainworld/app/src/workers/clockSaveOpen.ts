@@ -317,7 +317,7 @@ export async function loadGame(save: Uint8Array | RealPart[], from: "autosave" |
   try {
     if (save instanceof Uint8Array) return await openSave(save, from, fresh);
     const real = await openReal(save);
-    return await openSave(real.save, from, fresh, real.names);
+    return await openSave(real.save, from, fresh, real.names, real.drop);
   } catch (err) {
     putInactive(inactive);
     // A refused file leaves the previous game running without a restart.
@@ -327,12 +327,18 @@ export async function loadGame(save: Uint8Array | RealPart[], from: "autosave" |
     cs.midLoad = false;
   }
 }
-/** `xy` (x, y pairs, world metres) without the stations in inactive cities, whose riders are no one's to load, and
- * `stops` (`TrackApi.save_line_stops`) as each line's places in it, where two or more are left */
-function activeStations(xy: Float64Array, stops: Uint32Array): { xy: Float64Array; lines: number[][] } {
+/** Whether the station at x, y (world metres) opens with the network, given the ones left out (`RealPart.drop`). */
+function keptStations(drop: number[] = []): (x: number, y: number) => boolean {
+  const gone = new Set<string>();
+  for (let k = 0; k + 1 < drop.length; k += 2) gone.add(`${drop[k]},${drop[k + 1]}`);
+  return (x, y) => !gone.size || !gone.has(`${Math.round(x * 1000)},${Math.round(y * 1000)}`);
+}
+/** `xy` (x, y pairs, world metres) without the stations not `kept` and those in inactive cities, whose riders are no one's
+ * to load, and `stops` (`TrackApi.save_line_stops`) as each line's places in it, where two or more are left */
+function activeStations(xy: Float64Array, stops: Uint32Array, kept: (x: number, y: number) => boolean): { xy: Float64Array; lines: number[][] } {
   const out: number[] = [], place: number[] = [], all = !inactiveCities().length;
   for (let k = 0; k + 1 < xy.length; k += 2) {
-    const on = all || !inactiveAt(...packLngLat(xy[k], xy[k + 1]));
+    const on = kept(xy[k], xy[k + 1]) && (all || !inactiveAt(...packLngLat(xy[k], xy[k + 1])));
     place.push(on ? out.length / 2 : -1);
     if (on) out.push(xy[k], xy[k + 1]);
   }
@@ -340,11 +346,12 @@ function activeStations(xy: Float64Array, stops: Uint32Array): { xy: Float64Arra
   for (let k = 0; k < stops.length; k += 1 + stops[k]) lines.push(Array.from(stops.subarray(k + 1, k + 1 + stops[k]), (i) => place[i]).filter((i) => i >= 0));
   return { xy: Float64Array.from(out), lines: lines.filter((l) => l.length > 1) };
 }
-function busiestAnchorCell(st: Float64Array): [number, number] | null {
+function busiestAnchorCell(st: Float64Array, kept: (x: number, y: number) => boolean): [number, number] | null {
   const f = cs.frame;
   const counts = new Map<string, { n: number; lng: number; lat: number }>();
   let best: { n: number; lng: number; lat: number } | null = null;
   for (let k = 3; k + 1 < st.length; k += 2) {
+    if (!kept(st[k], st[k + 1])) continue;
     const [lng, lat] = f.toLonLat(st[k], st[k + 1]);
     const cell = anchorGrid(lng, lat);
     if (!cell) continue;
@@ -356,7 +363,7 @@ function busiestAnchorCell(st: Float64Array): [number, number] | null {
   return best ? [best.lng, best.lat] : null;
 }
 
-async function openSave(save: Uint8Array | ReadSave, from: "autosave" | "file" | "new", fresh?: NewGameSpec, names?: RealNames): Promise<boolean> {
+async function openSave(save: Uint8Array | ReadSave, from: "autosave" | "file" | "new", fresh?: NewGameSpec, names?: RealNames, drop?: number[]): Promise<boolean> {
   todayState.todayGen++;
   todayState.todayLast = null;
   cs.rowsSent = ""; // a load's service starts with no line calendars (`TrackApi.set_line_rows`)
@@ -382,19 +389,20 @@ async function openSave(save: Uint8Array | ReadSave, from: "autosave" | "file" |
   cs.demandCosts = h.demandCosts;
   if (st.length > 3) {
     // Start the first network on the busiest station cell so the first deep zoom avoids a full re-anchor.
-    const at = busiestAnchorCell(st);
+    const kept = keptStations(drop);
+    const at = busiestAnchorCell(st, kept);
     const cur = anchor();
     if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) setAnchor(makeAnchor(at[0], at[1], cur.version + 1));
-    send({ kind: "stationsAhead", ...activeStations(st.slice(3), TrackApi.save_line_stops(net)), fine: cs.demandFine?.filter(isActive) ?? null, built: cs.demandBuilt ? activeBuilds(cs.demandBuilt) : null, home: h.home, costs: cs.demandCosts ?? null });
+    send({ kind: "stationsAhead", ...activeStations(st.slice(3), TrackApi.save_line_stops(net), kept), fine: cs.demandFine?.filter(isActive) ?? null, built: cs.demandBuilt ? activeBuilds(cs.demandBuilt) : null, home: h.home, costs: cs.demandCosts ?? null });
   }
   // T-1539: the demand result kept for this save's network can show while the network is worked out
-  // (China's 17-42 s); awaited here, since the load below holds the worker
-  if (st.length > 3) {
+  // (China's 17-42 s); awaited here, since the load below holds the worker. A network with stations left out has none.
+  if (st.length > 3 && !drop?.length) {
     send({ kind: "loadStep", step: "kept trips' key" }); // i18n-ignore
     await sendNetKey(net, h, false);
   }
   // The network bytes determine which repairs apply, even when a new game resets the clock and finances.
-  await openNetwork(net, decoded.header.level ?? 0, names);
+  await openNetwork(net, decoded.header.level ?? 0, names, drop);
   const a = cs.api!;
   a.set_fleets(Uint32Array.from(FLEET_FIELDS, key => h[key] ?? 0));
   cs.fares = fresh ? startFares(fresh) : loadFares(h.fares);

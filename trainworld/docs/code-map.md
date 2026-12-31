@@ -145,7 +145,7 @@ Built into the demand WASM module. The native tools also use this code.
 
 See `sim/Cargo.toml` for each binary's required features. `pipeline/simbin.py` builds with defaults off, normally under
 `data/work/target/` (or `TW_CARGO_TARGET_DIR`). Builds with `track-api` go under `track/` there to keep the two libraries apart.
-`realsave`, `frontier` and `demand_mem` need both `demand` and `track-api`.
+`realsave`, `realcut`, `frontier` and `demand_mem` need both `demand` and `track-api`.
 
 - `calib.rs`: native weekday solve for `pipeline/calib.py`
 - `cross_everyday.rs`: offline cross-border outings
@@ -156,6 +156,7 @@ See `sim/Cargo.toml` for each binary's required features. `pipeline/simbin.py` b
 - `market_pack.rs` computes rows from market packs. `pipeline/market_zones.py` runs it and merges the rows into `app/src/game/market-rows.json`.
 - `pack_gravity.rs`: single-pack gravity solver
 - `pack_walk.rs`: routed walk/drive pack builder
+- `realcut.rs`: checks a country's real network cut to its regions
 - `realsave.rs`: real networks -> game `.save` files
 - `start_difficulty.rs` counts weekday trips with both ends inside each start circle, without rail. `pipeline/start_difficulty.py` adds the packs up.
 - `trip_bands.rs`: one-way trips per resident by straight-line band, kind and scope (domestic, international, both); the average day by default

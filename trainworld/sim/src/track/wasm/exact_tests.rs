@@ -159,6 +159,21 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
     assert!([l, waits].iter().all(|&l| t.w.net.line_constructed(l)));
 
+    // Cut where a station is left out, both lines it becomes keep the stops of each way.
+    let mut s = scenes::straight(2, 10000.0, &[(500.0, "A1"), (1900.0, "A2"), (3300.0, "A3"), (4700.0, "B"), (6100.0, "C1"), (7500.0, "C2"), (8900.0, "C3")]);
+    let (t, st) = (&mut s.a, s.stations.clone());
+    let l = exact_line(t, &st, &[st[6], st[4], st[3], st[2], st[0]]);
+    t.construct_all();
+    assert!(t.w.svc.lines[l as usize].running, "premise: {:?}", t.w.net.check_line(l));
+    t.cut_regions(&[st[3]]).unwrap();
+    let net = &t.w.net;
+    let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
+    assert_eq!(lines.iter().map(|&l| net.line_run_stops(l).to_vec()).collect::<Vec<_>>(), [
+        vec![vec![st[0], st[1], st[2]], vec![st[2], st[0]]],
+        vec![vec![st[4], st[5], st[6]], vec![st[6], st[4]]],
+    ]);
+    assert!(lines.iter().all(|&l| net.line_exact[l as usize] && t.w.svc.lines[l as usize].running));
+
     // Switched back from exact stops, a line keeps its stop at a platform in blueprint over save and load, though the
     // station's other track, constructed and quicker, serves that way.
     use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near};

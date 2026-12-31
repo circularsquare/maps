@@ -1644,6 +1644,7 @@ def copy_shipped(cities):
     import readsave
     import shared_lock
     import real_names
+    import real_regions
     stamp = world_stamp()
     out = os.path.join(ROOT, "data", "packs", "real")
     os.makedirs(out, exist_ok=True)
@@ -1654,10 +1655,12 @@ def copy_shipped(cities):
         header.update(stamp)
         # new files, not rewrites: data/frozen/ holds hard links to the old ones (T-1751); swapped in together, so a
         # crash while they are made leaves the old city whole
-        files = p, names = [os.path.join(out, city + end) for end in (".save", ".names.json")]
+        files = p, names, regions = [os.path.join(out, city + end) for end in (".save", ".names.json", ".regions.json")]
         with open(p + ".new", "wb") as f:
             f.write(gzip.compress(_game_bytes(header, track, header["level"]), mtime=0))
         real_names.write(city, p + ".new", names + ".new")
+        if not real_regions.write(city, p + ".new", regions + ".new"):
+            files.remove(regions)
         for path in files:
             shared_lock.replace_atomic(path + ".new", path)
         print(f"{city}: {os.path.getsize(p):,} bytes -> {p}")
@@ -1676,6 +1679,7 @@ def cmd_resave():
     import shared_lock
     import simbin
     import real_names
+    import real_regions
     src, out = (os.path.abspath(p) for p in sys.argv[2:4])
     # an older build still in an open tab, and the freezes, hold the originals
     assert not os.path.exists(out) or not os.path.samefile(src, out), "resave writes to another folder than it reads"
@@ -1702,6 +1706,7 @@ def cmd_resave():
             f.write(gzip.compress(_game_bytes(header, track, r["level"]), mtime=0))
         shared_lock.replace_atomic(p + ".new", p)
         real_names.copy_checked(city, src, p)
+        real_regions.write(city, p, os.path.join(out, f"{city}.regions.json"))
         lines += r["lines"]
         stopped += [f"{city} {line}" for line in r["stopped"]]
         print(f"{k} of {len(cities)} {city}: {r['lines'] - len(r['stopped'])} of {r['lines']} lines run, {r['stops']:,} stops, "

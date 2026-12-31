@@ -399,6 +399,12 @@ impl TrackWorld {
         }
     }
 
+    /// Nothing done before now can be undone.
+    pub(crate) fn forget_history(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+    }
+
     pub(crate) fn resettle(&mut self) {
         self.settle_net();
         self.rebuild_service();
@@ -429,7 +435,34 @@ impl TrackWorld {
         }
     }
 
+    /// Work the service out once lines were cut, `was` being every line's rates from before. Each line of `cut` starts from
+    /// the rates of the lines it was and gets departures of its own. Every other line keeps its own, as a load keeps them.
+    pub(crate) fn settle_cut(&mut self, was: &[Option<LineRates>], cut: &[CutLine]) -> Result<(), Issue> {
+        let new: Vec<u32> = cut.iter().map(|c| c.id).collect();
+        let kept: Vec<(u32, LineRates)> = (0..).zip(was).filter(|(l, _)| self.net.line_ok(*l) && !new.contains(l))
+            .filter_map(|(l, r)| Some((l, r.clone()?))).collect();
+        self.put_rates(&kept);
+        self.put_phases(&kept);
+        self.net.settle_kept.retain(|k| !new.contains(&k.0));
+        self.net.settle_kept_rest.retain(|k| !new.contains(&k.0));
+        for CutLine { id, from, trains } in cut {
+            self.net.set_auto(*id, None, Some(*trains))?;
+            let ran = |tph: fn(&LineRates) -> &[f32; SLOTS]| std::array::from_fn(|s| from.iter().filter_map(|&l| was[l as usize].as_ref()).map(|r| tph(r)[s]).sum());
+            self.net.line_tph[*id as usize] = ran(|r| &r.tph);
+            put_at(&mut self.net.line_tph_rest, *id as usize, ran(|r| &r.tph_rest), [0.0; SLOTS]);
+        }
+        self.net.rates_from_save = true;
+        self.end_k_owed = new.clone();
+        self.rebuild_service_placing(&new);
+        Ok(())
+    }
+
     pub(crate) fn rebuild_service(&mut self) {
+        self.rebuild_service_placing(&[]);
+    }
+
+    /// `rebuild_service`, with the departures of the lines `new` placed whatever they were.
+    fn rebuild_service_placing(&mut self, new: &[u32]) {
         use crate::progress::step;
         self.counts_lowered = false;
         self.first = self.net.rates_from_save.then(|| FirstCome::saved(&self.net));
@@ -452,6 +485,8 @@ impl TrackWorld {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
             self.place_departures(&all, &[]);
             self.net.phases_placed = true;
+        } else if !new.is_empty() {
+            self.place_departures(new, &[]);
         }
         // T-3735: the weekends' too, where a save carried none (`LWP1`)
         if !self.net.rest_solved || self.net.line_phase_rest.is_empty() {
@@ -459,6 +494,9 @@ impl TrackWorld {
             self.place_weekend(&all, &[], &[]);
         } else {
             self.place_moved_weekends(&moved);
+            if !new.is_empty() {
+                self.place_weekend(new, &[], &[]);
+            }
         }
         let old_load = self.net.end_k_old;
         if old_load {

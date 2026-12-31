@@ -65,6 +65,8 @@ async function names_and_fleets_join() {
   const a = new TrackApi(0, 0, true);
   assert(a.load(save.track), "the joined track opens");
   same([0, 1, 2].map((l) => a.line_name(l)), ["1", "2", "1"], "lines");
+  const cut = await openReal([{ ...parts[0], drop: [1, 2] }, { ...parts[1], drop: [3, 4] }]);
+  same(cut.drop, [1, 2, 3, 4], "the stations left out");
   // a part without names adds none, and still moves the ids after it
   const later = await openReal([{ ...parts[0], names: undefined }, parts[1]]);
   same(later.names, { stations: parts[1].names!.stations, lines: [[2, "1", "two 1", ""]] }, "names of the second alone");

@@ -1307,6 +1307,28 @@ each running line must still have the train type in the table. Existing games ke
   and saved with their settled rates, so a start loads them without settling again
   (a converted save loses its rates and settles in full).
 
+##### Some regions of a country network
+
+`pipeline/real_regions.py` writes `packs/real/<id>.regions.json` beside the save of a network with `regions`: per region its
+stations' Mercator x and y in whole millimetres, each station in the first listed region whose outline holds it, else the
+nearest. Shipping and resaving write it again. After a build, `realcut` checks the network cut to each region and each two.
+
+A country network opens with only some regions through `TrackApi::set_load_drop`, the places of the stations left out, read
+by the next load alone, which cuts the network once it is open (`wasm/cut.rs`). No dropped station is left, each line runs
+only between kept stations, and every line left can turn round at both ends:
+
+- A line is cut where it stops at or passes a dropped station, either way. One whose trains only turned through a dropped
+  station keeps its stops and turns before it, as at a new end. Each run of two or more stops left is a line. The first
+  keeps the id, and the others copy its name, color, symbol, train type, cars and settings. A cut ring runs there and back.
+- A new end gets a Terminal unless another kept line runs on past it. Trains turn there before the next station. Where they
+  can't, the end moves in one stop at a time, as few in all as will do. A line down to one stop goes.
+- Each cut line keeps its trains an hour, with at least 1 train (2 in pairs) at each level it ran. Cut lines left with the
+  same stops, train type and cars become one, with the trains of all. Every other line keeps its trains and departures as a
+  load does.
+- Stations that lost their last line go, and track no line runs or turns on, where it was joined to a dropped station.
+  Everything else stays, other networks included. Where removing any of it is refused, the network doesn't open.
+- A line named after its two ends is named after the new ones.
+
 ##### Several real networks as one
 
 A new game can open several real networks as one (`realJoin.ts`, `NetworkJoin`). Each keeps what its own file has, with an

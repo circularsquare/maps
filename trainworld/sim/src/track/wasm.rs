@@ -273,6 +273,8 @@ pub struct TrackApi {
     /// T-3647: the save level of the game the next `load` opens (`set_load_level`), else this build's.
     load_level: u32,
     load_names: Option<saves::LoadNames>,
+    /// The stations the next `load` leaves out (`set_load_drop`).
+    load_drop: Vec<f64>,
     /// What the last `load`'s one-time cycle mend did (`mend.rs`).
     pub(super) mend: mend::MendOut,
     /// T-3759: new stations start bound to their complex's name (the game's setting, sent by the app).
@@ -498,6 +500,7 @@ impl TrackApi {
             last_brt_station: u32::MAX,
             load_level: save::LEVEL,
             load_names: None,
+            load_drop: vec![],
             mend: Default::default(),
             bind_new: true,
             level_reach: BASE_REACH,
@@ -612,6 +615,9 @@ mod onetrack;
 mod touched;
 mod kept;
 mod copy;
+mod cut;
+pub use cut::Cut;
+pub use saves::stations_at;
 mod trip_memo;
 pub(super) mod platforms;
 pub(super) mod vias;

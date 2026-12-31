@@ -9,6 +9,13 @@ use crate::track::upgrades;
 /// drawn far out of the area does not.
 pub(super) const NEIGHBOUR_FARE_M: f64 = 2000.0;
 
+impl TrackApi {
+    /// T-3332: a one-track station has no terminal, nor a cable's, whose cabins need no other platform to turn.
+    pub(super) fn no_terminal(&self, node: u32, d: &StationData) -> bool {
+        d.one != 0 || self.w.net.node_kind(node).spec().ring
+    }
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// [line, outward reason, return reason] for each running line after building the Terminals together.
@@ -45,8 +52,7 @@ impl TrackApi {
         let (mut ops, mut built, mut quoted) = (vec![], false, 0.0);
         for node in self.stop_nodes(nodes) {
             let Some(mut d) = self.w.net.station_data(node) else { return self.refuse(Issue::NoSuchNode { node }) };
-            // T-3332: a one-track station has no terminal, nor a cable's, whose cabins need no other platform to turn
-            if on && bit == upgrades::TERMINAL && (d.one != 0 || self.w.net.node_kind(node).spec().ring) {
+            if on && bit == upgrades::TERMINAL && self.no_terminal(node, &d) {
                 return self.refuse(Issue::OneTrackHere { node });
             }
             // T-3419: a port takes the waiting room and nothing else

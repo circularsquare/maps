@@ -1222,7 +1222,7 @@ impl TrackWorld {
     }
 
     /// T-3646: each line's `LineRates`, None for a line not there.
-    pub(super) fn line_rates_all(&self) -> Vec<Option<LineRates>> {
+    pub(crate) fn line_rates_all(&self) -> Vec<Option<LineRates>> {
         (0..self.net.line_count() as u32).map(|l| self.line_rates_of(l)).collect()
     }
 

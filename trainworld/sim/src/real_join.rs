@@ -48,7 +48,7 @@ mod tests {
     use super::*;
     use crate::track::frame::FrameKind;
     use crate::track::net::Network;
-    use crate::track::wasm::test_util::{api_rich_side, ends, free, light_all_ends, scenes};
+    use crate::track::wasm::test_util::{api_rich, api_rich_side, at_node, auto_off, ends, free, light_all_ends, node_near, scenes};
     use crate::track::wasm::{NetworkJoin, TrackApi};
 
     /// docs/architecture.md "Several real networks as one"
@@ -167,5 +167,236 @@ mod tests {
             assert_eq!(net.line_rank, [2, 1, 4, 3]);
             assert_eq!(net.node_rank.iter().filter(|&&r| r != 0).count(), 7, "a rank for each station");
         }
+    }
+
+    const LOCAL_COLOUR: u32 = 0x3366cc;
+
+    fn add_line(a: &mut TrackApi, name: &str, stops: &[&str], cars: u8) -> u32 {
+        add_line_with(a, name, stops, cars, [6, 4, 2])
+    }
+
+    fn add_line_with(a: &mut TrackApi, name: &str, stops: &[&str], cars: u8, trains: [u32; 3]) -> u32 {
+        let stops: Vec<u32> = stops.iter().map(|s| scenes::station_named(a, s)).collect();
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, trains[0], trains[1], trains[2], cars, LOCAL_COLOUR, name.into()), 0, "{name}: {}", a.issue_text());
+        light_all_ends(a);
+        // (a line over built track with its crossovers there leaves nothing to construct)
+        a.construct_all();
+        assert!(a.w.svc.lines[l as usize].running, "{name}: {:?}", a.w.net.check_line(l));
+        l
+    }
+
+    const REGIONS: [(f64, &str); 6] = [(500.0, "A1"), (1900.0, "A2"), (3300.0, "B1"), (4700.0, "B2"), (6100.0, "C1"), (7500.0, "C2")];
+
+    /// Regions A, B and C along one double track.
+    fn three_regions() -> TrackApi {
+        scenes::straight(2, 8000.0, &REGIONS).a
+    }
+
+    /// `a`'s save opened without the stations `dropped`.
+    fn cut(a: &TrackApi, dropped: &[&str]) -> TrackApi {
+        let net = &a.w.net;
+        let places = dropped.iter().map(|s| scenes::station_named(a, s) as usize)
+            .flat_map(|n| [net.node_x[n], net.node_y[n]]).map(|v| (v * 1000.0).round()).collect();
+        let mut out = TrackApi::new(0.0, 0.0, true);
+        out.set_load_drop(places);
+        assert!(out.load(&a.save()), "{}", out.issue_text());
+        for s in dropped {
+            assert!((0..out.w.net.node_count() as u32).all(|n| !out.w.net.is_station(n) || out.w.net.station_name(n) != *s), "{s} is gone");
+        }
+        for l in lines_of(&out) {
+            assert!(out.w.svc.lines[l as usize].running, "line {l}: {:?}", out.w.net.check_line(l));
+        }
+        out
+    }
+
+    fn lines_of(a: &TrackApi) -> Vec<u32> {
+        (0..a.w.net.line_count() as u32).filter(|&l| a.w.net.line_ok(l)).collect()
+    }
+
+    fn stops_of(a: &TrackApi, l: u32) -> Vec<&str> {
+        a.w.net.line_stops(l).iter().map(|&s| a.w.net.station_name(s)).collect()
+    }
+
+    fn trains_an_hour(a: &TrackApi, l: u32) -> [(f64, f64); 3] {
+        let svc = &a.w.svc.lines[l as usize];
+        std::array::from_fn(|row| {
+            let slot = a.w.net.row_slot(l as usize, row);
+            (svc.trains[slot] as f64, svc.round_trip[slot] / 3600.0)
+        })
+    }
+
+    /// docs/architecture.md "Real networks"
+    #[test]
+    fn a_cut_line_turns_at_its_new_end() {
+        let mut a = three_regions();
+        let l = add_line(&mut a, "A1 - C2", &REGIONS.map(|s| s.1), 0);
+        let out = cut(&a, &["C1", "C2"]);
+        assert_eq!(lines_of(&out), [l]);
+        assert_eq!(stops_of(&out, l), ["A1", "A2", "B1", "B2"]);
+        assert_eq!(out.w.net.line_name[l as usize], "A1 - B2");
+        assert!(out.w.net.line_back[l as usize].is_some());
+        for ((was, was_hours), (now, hours)) in trains_an_hour(&a, l).into_iter().zip(trains_an_hour(&out, l)) {
+            assert!((was / was_hours * hours - now).abs() <= 1.0, "{was} trains in {was_hours} h, now {now} in {hours} h");
+        }
+        let end = scenes::station_named(&out, "B2");
+        assert_ne!(out.w.net.station_data(end).unwrap().upgrades & crate::track::upgrades::TERMINAL, 0);
+        let turn = out.w.svc.lines[l as usize].ends.iter().find(|x| x.station == Some(end)).unwrap();
+        assert_eq!(turn.places(), 2, "{:?}", turn.why);
+        let net = &out.w.net;
+        let far = (0..net.node_count()).filter(|&n| net.node_ok(n as u32)).map(|n| net.node_x[n]).fold(0.0, f64::max);
+        assert!(far < 6100.0, "track goes on to {far}");
+    }
+
+    /// docs/architecture.md "Real networks"
+    #[test]
+    fn a_gap_makes_two_lines() {
+        let mut a = api_rich();
+        for (from, to) in [(0.0, 2000.0), (4000.0, 8500.0)] {
+            assert_eq!(a.add_route(&ends(free(from, 0.0), free(to, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+        }
+        let (west, east) = (node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
+        scenes::one_way_legs(&mut a, west, east, 3000.0, 300.0);
+        let mut station = |name: &str, x: f64, y: f64, template, tracks| {
+            let e = scenes::piece_near(&a, x, y);
+            assert_eq!(a.add_station_as(3, e, x, y, 120, name.into(), template, tracks, x, y), 0, "{name}: {}", a.issue_text());
+        };
+        for (x, name) in [(400.0, "A1"), (1200.0, "A2"), (4800.0, "B1"), (5700.0, "B2"), (6700.0, "C1"), (7700.0, "C2")] {
+            station(name, x, 0.0, scenes::TEMPLATE_SIDE, 2);
+        }
+        station("Back", 2700.0, -210.0, scenes::TEMPLATE_SINGLE, 0);
+        let local = add_line(&mut a, "Local", &["A1", "A2", "B1", "B2", "C1", "C2"], 2);
+        let express = add_line(&mut a, "Express", &["A1", "A2", "C1", "C2"], 3);
+        let back = scenes::station_named(&a, "Back");
+        let passes = |path: &[crate::track::net::PathEntry]| path.iter().any(|&p| a.w.net.path_nodes(p).1 == back);
+        for l in [local, express] {
+            assert!(!passes(a.w.net.line_path(l)) && passes(&a.w.net.line_back[l as usize].as_ref().unwrap().path), "Back is on the way back alone");
+        }
+        let check = |dropped: &str, local_stops: [&[&str]; 2]| {
+            let out = cut(&a, &[dropped]);
+            for (l, name, want) in [(local, "Local", local_stops), (express, "Express", [&["A1", "A2"], &["C1", "C2"]])] {
+                let parts: Vec<u32> = lines_of(&out).into_iter().filter(|&m| out.w.net.line_name[m as usize] == name).collect();
+                assert_eq!(parts.iter().map(|&m| stops_of(&out, m)).collect::<Vec<_>>(), want, "{name} without {dropped}");
+                assert!(parts[0] == l && parts[1] > express, "{parts:?}");
+                assert!(parts.iter().all(|&m| out.w.net.line_colour[m as usize] == LOCAL_COLOUR));
+            }
+        };
+        // Local stops at B2 and Express runs through it.
+        check("B2", [&["A1", "A2", "B1"], &["C1", "C2"]]);
+        check("Back", [&["A1", "A2"], &["B1", "B2", "C1", "C2"]]);
+    }
+
+    /// "Tight" is among stations end to end on two one-way tracks: no crossover fits beside it, trains can't reach it on the
+    /// wrong track, and a cut line doesn't go on through other stations to turn.
+    /// docs/architecture.md "Real networks"
+    #[test]
+    fn an_end_without_room_moves_one_stop_in() {
+        let mut a = api_rich();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2500.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+        for (x, ways) in [(4500.0, &[2, 1][..]), (6000.0, &[])] {
+            a.set_route_ways(ways);
+            let from = at_node(&a, node_near(&a, if ways.is_empty() { 4500.0 } else { 2500.0 }, 0.0));
+            assert_eq!(a.add_route(&ends(from, free(x, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+        }
+        let mut places = vec![(500.0, "A1".to_owned()), (1900.0, "A2".to_owned()), (5200.0, "Far".to_owned())];
+        places.extend((0..15).map(|k| (2575.0 + 130.0 * k as f64, if k == 7 { "Tight".into() } else { format!("T{k}") })));
+        for (x, name) in places {
+            let e = scenes::piece_near(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.clone(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{name}: {}", a.issue_text());
+        }
+        let l = add_line(&mut a, "A1 - Far", &["A1", "A2", "Tight", "Far"], 0);
+        let out = cut(&a, &["Far"]);
+        assert_eq!(stops_of(&out, l), ["A1", "A2"]);
+        assert_eq!(out.w.net.line_name[l as usize], "A1 - A2");
+    }
+
+    /// docs/architecture.md "Real networks"
+    #[test]
+    fn a_line_that_turned_through_a_dropped_station_turns_before_it() {
+        let mut a = three_regions();
+        auto_off(&mut a);
+        for (x, dy) in [(50.0, 2.0), (250.0, -2.0), (6300.0, 2.0), (6600.0, -2.0)] {
+            let e = scenes::piece_near(&a, x, 0.0) as f64;
+            a.set_route_join(&[x, dy, x + 100.0, -dy]);
+            assert_eq!(a.add_route(&[2.0, e, x, 0.0, 0.0, 2.0, e, x + 100.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issue_text());
+        }
+        a.set_route_join(&[]);
+        a.construct_all();
+        let l = add_line(&mut a, "A1 - B2", &["A1", "A2", "B1", "B2"], 0);
+        let dropped = scenes::station_named(&a, "C1");
+        let back = &a.w.net.line_back[l as usize].as_ref().unwrap().path;
+        assert!(a.w.net.line_path(l).iter().chain(back).any(|&p| a.w.net.path_nodes(p).1 == dropped), "premise: trains turn past C1");
+        let out = cut(&a, &["C1", "C2"]);
+        assert_eq!(stops_of(&out, l), ["A1", "A2", "B1", "B2"]);
+        let net = &out.w.net;
+        let far = (0..net.node_count()).filter(|&n| net.node_ok(n as u32)).map(|n| net.node_x[n]).fold(0.0, f64::max);
+        assert!(far < 6100.0, "track goes on to {far}");
+    }
+
+    /// docs/architecture.md "Real networks"
+    #[test]
+    fn one_stop_left_removes_the_line() {
+        let mut a = three_regions();
+        add_line(&mut a, "A2 - C2", &["A2", "B1", "B2", "C2"], 2);
+        let stays = add_line(&mut a, "A1 - A2", &["A1", "A2"], 3);
+        let out = cut(&a, &["B1", "B2", "C1", "C2"]);
+        assert_eq!(lines_of(&out), [stays]);
+        assert_eq!(stops_of(&out, stays), ["A1", "A2"]);
+    }
+
+    /// docs/architecture.md "Real networks"
+    #[test]
+    fn same_stops_become_one_line() {
+        let mut a = three_regions();
+        let long = add_line(&mut a, "A1 - C2", &REGIONS.map(|s| s.1), 0);
+        let short = add_line(&mut a, "A1 - C1", &["A1", "A2", "B1", "B2", "C1"], 0);
+        let out = cut(&a, &["C1", "C2"]);
+        assert_eq!(lines_of(&out), [long]);
+        for row in 0..3 {
+            let (now, hours) = trains_an_hour(&out, long)[row];
+            let want: f64 = [long, short].into_iter().map(|l| trains_an_hour(&a, l)[row]).map(|(n, h)| n / h * hours).sum();
+            assert!((want - now).abs() <= 2.0, "{now} trains for {want}");
+        }
+    }
+
+    /// docs/architecture.md "Real networks"
+    #[test]
+    fn the_other_network_is_untouched() {
+        let mut a = three_regions();
+        add_line(&mut a, "A1 - C2", &REGIONS.map(|s| s.1), 0);
+        let beside = add_line(&mut a, "A1 - B1", &["A1", "A2", "B1"], 0);
+        for (y, len) in [(9000.0, 3000.0), (12000.0, 1000.0)] {
+            assert_eq!(a.add_route(&ends(free(0.0, y), free(len, y)), &[], 2, false), 0, "{}", a.issue_text());
+        }
+        for (x, name) in [(300.0, "N1"), (1500.0, "N2"), (2700.0, "N3")] {
+            let e = scenes::piece_near(&a, x, 9000.0);
+            assert_eq!(a.add_station_as(3, e, x, 9000.0, 120, name.into(), scenes::TEMPLATE_SIDE, 2, x, 9000.0), 0, "{}", a.issue_text());
+        }
+        let north = ["North", "North express"].map(|name| add_line_with(&mut a, name, if name == "North" { &["N1", "N2", "N3"] } else { &["N1", "N3"] }, 0, [3, 2, 1]));
+        // One North line leaves close to the other, where nothing would place it.
+        a.w.net.line_phase[north[1] as usize].iter_mut().for_each(|p| *p += 40.0);
+        let open = || {
+            let mut b = TrackApi::new(0.0, 0.0, true);
+            assert!(b.load(&a.save()));
+            b
+        };
+        let (alone, mut placed) = (open(), open());
+        (placed.w.net.rates_from_save, placed.w.net.phases_placed) = (false, false);
+        placed.w.rebuild_service();
+        assert!(north.iter().any(|&l| line_changes(&placed.w, l, &alone.w, l).contains(&"phases")), "premise: placed again, they leave at other times");
+        let out = cut(&a, &["C1", "C2"]);
+        for l in north {
+            assert!(alone.w.svc.lines[l as usize].running);
+            assert_eq!(line_facts(&out.w, l), line_facts(&alone.w, l));
+        }
+        let kept = |w: &TrackWorld| line_facts(w, beside).into_iter().filter(|f| ["trains", "phases"].contains(&f.0)).collect::<Vec<_>>();
+        assert_eq!(kept(&out.w), kept(&alone.w), "a line beside the cut one");
+        let track = |a: &TrackApi| -> Vec<_> {
+            let net = &a.w.net;
+            (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).map(|e| [net.edge_a[e as usize], net.edge_b[e as usize]])
+                .filter(|n| net.node_y[n[0] as usize] > 8000.0).map(|n| n.map(|n| (net.node_x[n as usize], net.node_y[n as usize]))).collect()
+        };
+        assert!(track(&out).len() > 1);
+        assert_eq!(track(&out), track(&alone));
     }
 }

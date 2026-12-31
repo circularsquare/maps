@@ -121,6 +121,9 @@ class WorldStampTests(unittest.TestCase):
                 write_names.assert_not_called()
                 with self.assertRaises(OSError):
                     realnet.copy_shipped(["seo"])
+                write_names.side_effect = None
+                with mock.patch("real_regions.write", side_effect=ValueError), self.assertRaises(ValueError):
+                    realnet.copy_shipped(["seo"])
             for city in ("seo", "tor"):
                 self.assertEqual((real / f"{city}.save").read_bytes(), b"old save")
                 self.assertEqual((real / f"{city}.names.json").read_bytes(), b"old names")

@@ -212,7 +212,7 @@ function packs(): Plugin {
       // T-731: the real networks a sandbox can start from (pipeline/realnet.py ship)
       if (existsSync(real)) {
         mkdirSync(join(out, "real"), { recursive: true });
-        for (const f of readdirSync(real)) if (f.endsWith(".save") || f.endsWith(".names.json")) put(join(real, f), join(out, "real", f));
+        for (const f of readdirSync(real)) if ([".save", ".names.json", ".regions.json"].some((end) => f.endsWith(end))) put(join(real, f), join(out, "real", f));
       } else this.warn("real networks missing: run pipeline/realnet.py ship");
       // T-727: the real network's routing graphs the track tool snaps along (pipeline/realgraph.py)
       const graphs = join(root, "realgraph");

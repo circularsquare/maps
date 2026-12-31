@@ -850,6 +850,12 @@ impl TrackWorld {
             | (Issue::Tracks { .. }, Issue::Tracks { .. })
             | (Issue::FlatCrossing { .. }, Issue::FlatCrossing { .. }) => true,
             (Issue::PlatformCrossing { node: a } | Issue::TrackPlatformBlock { node: a }, Issue::PlatformCrossing { node: b } | Issue::TrackPlatformBlock { node: b }) => a == b,
+            // Taking track away where a platform is stopped changes what stops it, not its room.
+            (Issue::PlatformRoom { node: a, meets, at, room }, Issue::PlatformRoom { node: b, meets: old, at: there, room: was }) if *was >= 0.0 => {
+                use super::net::Meets::*;
+                let no_worse = meets == old || matches!((old, meets), (Junction, Joint | End) | (Joint, End));
+                a == b && at == there && room >= was && no_worse
+            }
             (a, b) => a == b,
         };
         let named = b.named();
