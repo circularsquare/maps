@@ -587,8 +587,8 @@ const endMarks = new EndMarkers(map, overlay);
 const onMark = (x: number, y: number) => endMarks.at(x, y);
 const prevAbove = hoverAbove.at;
 // T-526: with a build tool on, the demand views are drawn beneath the network, so the network and
-// the tool's own tag come before a bubble's tag
-const buildAbove = (x: number, y: number) => isBuildTool(tool.peek()) && (tools.tagShown || !!pick(overlay, x, y, display.peek().trains));
+// the tool's own tag come before a bubble's tag. A tap puts both at one point, so on touch there is no bubble tag.
+const buildAbove = (x: number, y: number) => isBuildTool(tool.peek()) && (touchInput.peek() || tools.tagShown || !!pick(overlay, x, y, display.peek().trains));
 // T-1515 (Anita): with the select tool a line, bus line, station or train within its own reach is
 // picked over a demand bubble drawn above it, for clicks and hovers alike; a bubble keeps its wider
 // reach (MIN_PICK_PX, bubblePad) only where none of those is near; so is a badge, a bus stop or a junction's mark (T-6167)

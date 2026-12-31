@@ -228,15 +228,25 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
     fit = Math.min(width / (2 * half), (height - 4) / (north - south));
     if (!previous) view = { scale: fit, x: 0, y: 0 };
     move(old, { x: width / 2, y: height / 2 }, previous ? fit / previous : 1);
-    if (!previous && openOn?.length) {
-      const bounds = openOn.map(id => zoneBox(cityById(id)));
+    if (!previous && openOn) open(openOn);
+    drawRegions();
+  }
+
+  /** The first view: the picked regions, else in a tall window the map's height, where the whole world is a thin band. */
+  function open(picked: string[]) {
+    let x: number, y: number, scale: number;
+    if (picked.length) {
+      const bounds = picked.map(id => zoneBox(cityById(id)));
       const [left, bottom] = merc.fromLonLat(Math.min(...bounds.map(b => b[0])), Math.min(...bounds.map(b => b[1])));
       const [right, top] = merc.fromLonLat(Math.max(...bounds.map(b => b[2])), Math.max(...bounds.map(b => b[3])));
-      const scale = 0.9 * Math.min(width / (right - left), height / (top - bottom));
-      move({ x: view.x + (left + right) / 2 * fit, y: view.y - (top + bottom) / 2 * fit },
-        { x: width / 2, y: height / 2 }, scale / fit);
-    }
-    drawRegions();
+      x = (left + right) / 2; y = (top + bottom) / 2;
+      scale = 0.9 * Math.min(width / (right - left), height / (top - bottom));
+    } else if (height > width) {
+      x = markers.map(m => m.mx).sort((a, b) => a - b)[markers.length >> 1];
+      y = (north + south) / 2;
+      scale = (height - 4) / (north - south);
+    } else return;
+    move({ x: view.x + x * fit, y: view.y - y * fit }, { x: width / 2, y: height / 2 }, scale / fit);
   }
 
   function hover({ x, y }: Point) {

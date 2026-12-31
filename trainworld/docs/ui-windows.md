@@ -359,7 +359,8 @@ then removed from the address bar; other URL parameters are untouched.
   "Zoomed far out").
 - **Real world network** (a sandbox only) opens a map of the shipped networks. Drag to pan and use the
   wheel or pinch to zoom in to individual cities. The background shows land and water as on the region
-  goals map. It opens on the world or fits the picked regions when reopened. Regions with
+  goals map. It opens on the world or fits the picked regions when reopened. In a window taller than it is wide
+  the world view fills the height, centred on the middle marker. Regions with
   a network have a marker, filled when picked, whose name has the room before an unpicked neighbour's. Tab visits
   markers in name order. Enter or Space picks one.
   A click takes the closest marker within 12 px (20 on touch), then the region underneath. Pale regions

@@ -428,7 +428,8 @@ Track is drawn through points, double and quad alike. The geometry is in [track-
   priced. The track count scales both the price and its base, leaving the multiplier unchanged. Where the segment could not be
   built ending at the cursor, the reason comes first, in red, and the cost line is left out. With the
   ramp switch on, a junction the segment makes that has no room for a flyover adds a warning after the cost line. The
-  build tools' tags are drawn over the bubbles' tags; the track tag shows above the pointer when
+  build tools' tags are drawn over the bubbles' tags, and on touch, where a tap would put both at one
+  point, a build tool shows no bubble tag. The track tag shows above the pointer when
   it is on existing track. A third line names the roughest terrain class charged with its
   surcharge, water when the segment crosses water, and the roads it crosses at ground level with what
   they add, each with an icon. Both the tag and the blueprint price breakdown omit terrain and water charges of zero.
