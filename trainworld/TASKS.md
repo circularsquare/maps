@@ -86,16 +86,16 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
+- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review (taking, 2026-12-31, agent t8579a)
   - Context: notes/release-review-0.6.md 'Can wait': items 4, 5, 7 to 12, 14, 15 and 17, most old or rare. Item 12: the question before deleting a station never names a bus line that loses its stop.
   - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
-- T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
+- T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6 (taking, 2026-12-31, agent t8582)
   - Context: Second phone look of 12-31 (notes/T-8526.md, last section): the real networks map is a thin band, boxes overlap while drawing, a hover covers the line title, plus and minus are 13 px, the select bar runs off, Modes scrolls sideways.
   - Goal: Each is fixed or closed with a reason, seen at 390 px.
-- T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped (taking, 2026-12-31, agent t8585)
+- T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped
   - Context: Anita 12-31: yes, also for 0.5 saves. A line that ran on the save's newest day or the day before and doesn't run now is named. notes/live-saves-0.6.md, Fix proposal. For 0.6.
   - Goal: Opening a 0.5 save whose line stops names it; no other save names one.
-- T-8587 [P1] {L:small-fixes} Phone texts say hold and tap (taking, 2026-12-31, agent t8587)
+- T-8587 [P1] {L:small-fixes} Phone texts say hold and tap
   - Context: Anita 12-31: yes to three wordings, on touch only: 'Hold, then drag to select track and stations.', 'Tap the red and green bar at the top of the screen to see how people travel', 'Tap the dot by High to see if there are enough trains'. For 0.6.
   - Goal: No text on touch says Hover or a plain Drag for these three.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains

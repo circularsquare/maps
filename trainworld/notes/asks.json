@@ -1,13 +1,5 @@
 [
   {
-    "id": "a-2026-12-31-22",
-    "title": "Maglev's running cost by country",
-    "text": "Should maglev's running cost follow the country's income, like other trains? Today it is the same worldwide while fares are lower in poorer countries: with a new game's fares and trips of 200 km a maglev must be 23% full in the US, 36% in Japan, 57% in China, and 134% in India, so it can't pay there. I'd do it.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-31-28",
     "title": "The new text of 0.6",
     "text": "Which of the 18 suggested changes in artifacts/trainworld/new-text-0.6.txt are OK (I'd make all), and is there anything in the rest (19 to 102) you'd change?",
@@ -83,6 +75,22 @@
     "id": "a-2026-12-31-44",
     "title": "Deleting a station that a bus line uses",
     "text": "When you delete a station, a bus line that stopped there keeps stopping at the same place, on the street. Today the question before deleting doesn't mention the bus line. Should it say 'Bus 1 will stop on the street at Central.'? I'd add it.",
+    "since": "2026-12-31",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-45",
+    "title": "on phones, should the tutorial also say \"Tap",
+    "text": "Ask Anita: on phones, should the tutorial also say \"Tap a red bubble to see where its trips go\", \"Tap one of its destinations to see that trip\" and \"Tap Destinations to see where trips end\"? (from r-ee8455df T-8587, report)",
+    "since": "2026-12-31",
+    "by": "t8587",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-46",
+    "title": "Hover on maglev's running cost",
+    "text": "Is this hover on maglev's running cost in the Modes window good: 'Only half scales with country's income'? It replaces 'The same in every country', since half of the cost now follows the country's income.",
     "since": "2026-12-31",
     "by": "orch14",
     "role": "main"
