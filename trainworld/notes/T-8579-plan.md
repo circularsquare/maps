@@ -143,7 +143,6 @@ Landing A:
 - `trainworld/sim/src/track/wasm/links.rs#removal_rows`
 - `trainworld/sim/src/track/wasm/rebuild_tests.rs#t5603_a_rebuild_under_a_platform_pays_for_the_piece_rebuilt`
 - `trainworld/sim/src/track/wasm/vias_tests.rs`
-- `trainworld/sim/src/track/wasm/plats_tests.rs#a_line_laid_before_its_track_joins_has_new_ends`
 - `trainworld/sim/src/track/wasm/service.rs#bus_line_at_station_counted_and_listed`
 
 Docs: none, no rule changes. Changelog: one raw item each for 4, 8 and 12.
@@ -159,7 +158,7 @@ Docs: none, no rule changes. Changelog: one raw item each for 4, 8 and 12.
     least one of its two cases; if not, set the line to a headway that needs more trains.
   - 10: the letters table in `vias_tests.rs`. Turned round twice, a loop with a waypoint is the line it was; turned once, its laps
     are swapped and the waypoint is in its own gap.
-  - 11: `a_line_laid_before_its_track_joins_has_new_ends` in `plats_tests.rs`. With platforms picked at a Terminal before the track there is
+  - 11: a test beside `touches` in `world/remap.rs`, the scene copied from `a_line_laid_before_its_track_joins_has_new_ends` in `plats_tests.rs` (T-8583 holds that file: leave it alone). With platforms picked at a Terminal before the track there is
     joined, the picked platforms are the same ones after it.
   - 12: `bus_line_at_station_counted_and_listed` in `service.rs`. The removal question names the bus line.
 - Stop rule: if an existing expected result changes, compare with master and report it, as CLAUDE.md says.
