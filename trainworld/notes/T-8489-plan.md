@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-30 22:42 (orchestrator, to t8489):** Good work. One look thing in your desktop picture, in the row you changed: the speed limit's stepper is broken up, the box around '80 km/h' has no room (the text touches its left edge) and stands apart from the + button with a gap. Find out whether master draws it the same way; either way mend it, so minus, value and plus sit together as in 'Train length' above, with the green saving to its left on the same middle line. Check the longest value (a high-speed line, 320 km/h, and mph). One picture of the row, typecheck, gates, report with Fate done. No Rust run, nothing else changes.
 
+**Call made mid-build, 12-30 22:47 (orchestrator, to t8489):** The row looks right now, thank you. Anita changed the two strings (12-30): she wants the word off removed, since the arrow already says it, and her own words on hover. So: (1) beside the arrow only the percent, as pctWhole gives it; the string lineInspector.limitSaving goes everywhere it exists (all languages), nothing replaces it. (2) lineInspector.limitSavingTip becomes exactly: Lower speed limit reduces running cost. No period. If other languages already hold the old tip, handle them the way the i18n rules say for a changed English string. Docs or wiki that quote the old words follow. Typecheck, gates, one picture of the row, report with Fate done. No Rust run.
+
 ## Settled after the check (12-30, notes/T-8489-check.md; this wins over the text below)
 - The new Rust assertions extend `a_piece_limit_is_kept_within_its_kind` in `limits_tests.rs` (rule row R96); no new unmapped test.
 - No saving where a stretch has no speed or length (`free`, the hop length or the total is 0), so no NaN reaches the money.
