@@ -1179,9 +1179,49 @@ def simplify(pts, tol):
     return pts[keep]
 
 
+PASS_M = 30.0  # at 60 m two stops close together on Hong Kong's trams move onto one another
+OFF_WEIGHT = 3.0  # a metre from the stop to the route counts as this many along it
+BACK_WEIGHT = 10.0  # so does a metre back along it: allowed, since a drawing can have its ways out of order
+
+
+def stops_along(shape, pts):
+    """Per stop of a line, in order, its index into the drawn route, or None for a stop off it (400 m away, or given as
+    None). A route may pass a stop more than once: of each pass's nearest point, those within PASS_M of the nearest
+    are tried, and the line takes the shortest way through its stops in one direction, as drawn or reversed."""
+    cum = np.r_[0.0, np.hypot(*np.diff(shape, axis=0).T).cumsum()]
+    passes = []
+    for p in pts:
+        dist = np.full(len(shape), np.inf) if p is None else np.hypot(*(shape - p).T)
+        near = np.flatnonzero((dist < 400) & (dist <= dist.min() + PASS_M))
+        runs = np.split(near, np.flatnonzero(np.diff(near) > 1) + 1) if len(near) else []
+        at = np.array([r[np.argmin(dist[r])] for r in runs], int)
+        passes.append((at, OFF_WEIGHT * dist[at]))
+    drawn, turned = _one_way(cum, passes), _one_way(-cum, passes)
+    # an out-and-back line costs the same both ways but for rounding: as drawn
+    return (turned if turned[0] < drawn[0] - 1.0 else drawn)[1]
+
+
+def _one_way(cum, passes):
+    """(cost, the point chosen per stop) of the cheapest way through `passes` with `cum` rising."""
+    best, prev, links = np.zeros(1), [], []
+    for at, off in passes:
+        if len(at) and len(prev):
+            step = cum[at] - cum[prev][:, None]
+            reach = best[:, None] + np.where(step < 0, -BACK_WEIGHT * step, step)
+        else:  # a hop with an end off the route is a straight line, whichever pass the other end takes
+            reach = np.repeat(best[:, None], max(len(at), 1), 1)
+        links.append(reach.argmin(0))
+        best, prev = reach.min(0) + (off if len(at) else 0.0), at
+    k, out = int(best.argmin()), []
+    for (at, _), link in zip(reversed(passes), reversed(links)):
+        out.append(int(at[k]) if len(at) else None)
+        k = int(link[k])
+    return float(best.min()), out[::-1]
+
+
 def cmd_geom():
-    """Track geometry for the save (T-007): per line, a node per stop on the line's own GTFS shape
-    nearest its station, and the shape between consecutive stops, simplified to 15 m. A hop with no
+    """Track geometry for the save (T-007): per line, a node per stop on the line's own drawn route
+    (stops_along), and the shape between consecutive stops, simplified to 15 m. A hop with no
     shape near both ends is a straight line."""
     city = sys.argv[2] if len(sys.argv) > 2 else "nyc"
     o = origin(CITIES[city]["pack"])
@@ -1230,17 +1270,10 @@ def cmd_geom():
             d = sum(np.min(np.hypot(*(s - p).T)) for p in xy)
             if d < best_d:
                 best, best_d = s, d
-        nodes, hops = [], []
-        idx = []
-        for k, p in zip(l["stops"], xy):
-            if best is not None and st[k]["key"] not in l.get("at_station", ()):
-                dd = np.hypot(*(best - p).T)
-                i = int(np.argmin(dd))
-                idx.append(i if dd[i] < 400 else None)
-                nodes.append(best[i].tolist() if dd[i] < 400 else p.tolist())
-            else:
-                idx.append(None)
-                nodes.append(p.tolist())
+        hops = []
+        idx = [None] * len(xy) if best is None else \
+            stops_along(best, [None if st[k]["key"] in l.get("at_station", ()) else p for k, p in zip(l["stops"], xy)])
+        nodes = [(p if i is None else best[i]).tolist() for i, p in zip(idx, xy)]
         for k in range(len(xy) - 1):
             i, j = idx[k], idx[k + 1]
             seg = best[min(i, j):max(i, j) + 1] if i is not None and j is not None and abs(j - i) >= 2 else None

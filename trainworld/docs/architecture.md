@@ -1241,8 +1241,9 @@ each running line must still have the train type in the table. Existing games ke
   A route calls at every station OSM lists for it, whatever role the node has (a bus platform beside
   the track is none), in the order they lie along its own track, twice where it passes twice
   [T-8194, `realstops.read_roles`, `realstops.route_line`]; a ring keeps to the ring, and a stop off a fully
-  mapped track goes. A train or metro runs to the station where its track ends (an express only to
-  one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
+  mapped track goes. Where the drawn route passes a stop more than once, each call takes the pass, among those within
+  30 m of the nearest, that keeps the line's whole way shortest running along the route in one direction (`realnet.stops_along`).
+  A train or metro runs to the station where its track ends (an express only to one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
   or goes (`name_unnamed`), so no station is blank [T-8193].
   A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue
   is dropped as a mapper's default only in Japan, and lines still without a colour share one palette

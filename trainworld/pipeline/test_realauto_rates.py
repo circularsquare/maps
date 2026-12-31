@@ -11,7 +11,7 @@ import realconfig
 import realcountry
 import realextract
 import realnet
-from shapely.geometry import box
+from shapely.geometry import LineString, box
 
 FULL = [1, 2, 3, 4, 5]
 SHORT = [1, 2, 3]
@@ -31,6 +31,20 @@ def eight_o_clock(interval, rows=()):
             mock.patch.object(realnet, "origin", return_value=(0.0, 0.0)), mock.patch("builtins.print"):
         trips = realnet.load_osm(src, lambda lon, lat: True)[1]
     return dict(Counter((d, len(ks)) for _, d, ks, at in trips if 8 * 3600 <= at[0] < 9 * 3600))
+
+
+def geometry(shapes, stations, lines):
+    """The geometry step's lines for {route: its drawn route in degrees}, stations in metres and lines."""
+    with tempfile.TemporaryDirectory() as folder, mock.patch.object(realnet, "OUT", folder), \
+            mock.patch.object(realnet, "origin", return_value=(0, 0)), mock.patch.object(sys, "argv", ["", "geom", "xx"]):
+        cfg = realnet.auto_city("xx", "xx")
+        src = cfg["sources"][0]
+        Path(src["file"]).write_text(json.dumps({"shapes": {r: [s] for r, s in shapes.items()}}))
+        Path(cfg["out"]).write_text(json.dumps({"stations": [dict(key=str(i), x=x, y=y) for i, (x, y) in enumerate(stations)],
+                                                "lines": [dict(l, feed=src["name"]) for l in lines]}))
+        with mock.patch.dict(realnet.CITIES, xx=cfg):
+            realnet.cmd_geom()
+        return json.loads(Path(folder, "xx_real_geom.json").read_text())["lines"]
 
 
 class Rates(unittest.TestCase):
@@ -70,21 +84,32 @@ class Rates(unittest.TestCase):
                     self.assertEqual(master, {1: 10, 2: 10, 3: 10})
 
     def test_long_coastal_shape_survives_geometry_extraction(self):
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(realnet, "OUT", folder), \
-                mock.patch.object(realnet, "origin", return_value=(0, 0)), mock.patch.object(sys, "argv", ["", "geom", "xx"]):
-            cfg = realnet.auto_city("xx", "xx")
-            src = cfg["sources"][0]
-            shape = [[0, 0], [0.05, 0.1], [0.1, 0]]
-            longer = [[0, 0], [0.05, 0.13], [0.1, 0]]
-            Path(src["file"]).write_text(json.dumps({"shapes": {"r": [shape], "s": [longer]}}))
-            stations = [dict(key=str(i), x=x, y=0) for i, x in enumerate([0, 11119])]
-            line = {"kind": "commuter", "feed": src["name"], "route": "r", "stops": [0, 1]}
-            lines = [line, dict(line, kind="metro"), dict(line, hsr=True), dict(line, route="s")]
-            Path(cfg["out"]).write_text(json.dumps({"stations": stations, "lines": lines}))
-            with mock.patch.dict(realnet.CITIES, xx=cfg):
-                realnet.cmd_geom()
-            geo = json.loads(Path(folder, "xx_real_geom.json").read_text())
-            self.assertEqual([len(g["hops"][0]) for g in geo["lines"]], [1, 0, 0, 0])
+        line = {"kind": "commuter", "route": "r", "stops": [0, 1]}
+        lines = geometry({"r": [[0, 0], [0.05, 0.1], [0.1, 0]], "s": [[0, 0], [0.05, 0.13], [0.1, 0]]}, [(0, 0), (11119, 0)],
+                         [line, dict(line, kind="metro"), dict(line, hsr=True), dict(line, route="s")])
+        self.assertEqual([len(g["hops"][0]) for g in lines], [1, 0, 0, 0])
+
+    def test_a_stop_passed_twice_takes_the_pass_in_order(self):
+        # the way out round the loop is shorter than the way back, 3 m beside it
+        out_and_back = [[0, 0], [0.002, 0], [0.004, 0], [0.006, 0.001], [0.008, 0], [0.006, -0.002], [0.004, -0.00003],
+                        [0.002, -0.00003], [0, -0.00003]]
+        ring = [[0, 0], [0.002, 0], [0.004, 0], [0.004, 0.002], [0.004, 0.004], [0.002, 0.004], [0, 0.004], [0, 0.002], [0, 0]]
+        hook = [[0, 0], [0.004, 0], [0.008, 0], [0.008, -0.00724], [0.004, -0.00724]]
+        # stop 1 is nearest the way back; stop 3 is far off the route; stop 4 is 410 m from the hook's first pass, 395 from its last
+        stations = [(0, 0), (445, -3), (890, 0), (445, 2000), (445, -410), (445, 222)]
+        lines = geometry({"r": out_and_back, "o": ring, "back": ring[::-1], "h": hook}, stations, [
+            {"kind": "tram", "route": "r", "stops": [0, 1, 2, 1, 0]},
+            {"kind": "tram", "route": "o", "stops": [0, 1, 5, 0]},
+            {"kind": "tram", "route": "back", "stops": [0, 1, 5, 0]},
+            {"kind": "tram", "route": "r", "stops": [0, 1, 3, 1]},
+            {"kind": "tram", "route": "h", "stops": [0, 4]}])
+        ways = [[round(LineString([g["nodes"][k], *h, g["nodes"][k + 1]]).length, -1) for k, h in enumerate(g["hops"])] for g in lines]
+        y = [[round(p[1]) for p in g["nodes"]] for g in lines]
+        self.assertEqual((ways[0], y[0]), ([440, 500, 630, 440], [0, 0, 0, -3, -3]))
+        # the last hop is over half the ring, and closes it whichever way the ring is drawn
+        self.assertEqual(ways[1:3], [[440, 220, 1110]] * 2)
+        self.assertEqual((ways[3][0], y[3][2:]), (440, [2000, -3]))
+        self.assertEqual(y[4], [0, -805])
 
     def test_whole_country_trains(self):
         self.assertEqual(realcountry.whole_trains([0.1, 0.1, 0], [1, 1, 0], [0.5, 0.5, 0]), [1, 0, 0])
