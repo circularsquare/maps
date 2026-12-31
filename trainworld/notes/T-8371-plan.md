@@ -1,5 +1,19 @@
 # T-8371: turn back signs and arrows show together
 
+**Changed 12-30 night by T-8497 (`T-8497-plan.md`), which lands first. Signs show with Exact stops or at a Terminal, and only there.** Hers: "we only really need to see the new last stop icons if we're in exact mode or if there's a terminal
+constructed there and it's the last stop of the line." Her 12-29 ask, sign and arrow both showing, holds where signs show. Where the text below says otherwise, this counts:
+- **"Every last station" is every last station with signs.** At the others the last stop is a normal stop, and the quickest round trip decides, as today. `TurnEnd` is asked T-8497's question first; then L1's change applies: signs also where trains run on.
+- **A list means "turn back here" only where signs show.** So L1 point 1's "Terminal taken off: a pinned end keeps a list of its own platform" is for lines with Exact stops. On a normal line the list goes, as today, and the stop stays at its platform: else
+  trains would be bound by a button the player can't see. L2's `past` goes with it. Switching Exact off makes the stop Auto, and an Auto stop's list doesn't bind already.
+- **L1 point 3:** the click on a sign "on a normal line" is only at a Terminal, so there it adds or takes off. `Moves` is left for an Auto end with Exact stops, and for the plain circles of a normal last stop, which send no `SIGN` bit and bind nothing.
+- **L1 test 1 and L2's** use a Terminal or Exact stops at East. One more: the same scene with neither has no sign, and a click on a circle there doesn't bind.
+- **`TurnEnd` still exists at an end without signs** (a click there moves the stop). So L1 point 3's refusal of a sign click "where there is no `TurnEnd` any more" asks T-8497's question, does this end have signs, and not only whether there is a `TurnEnd`.
+- **L2 point 3:** an arrow sets `past` only where signs show. A plain circle at a normal last stop moves the stop and sets nothing.
+- **L2 points 4, 5 and 7, and section 7** (arrows at a turning end, the lit `<` of a normal line, "signs and all arrows, always", the skip of an end's other side that goes): only where signs show. Other last stops stay in the normal stop's branch.
+- **L2's files** also have `wasm/upgrades.rs`: taking a Terminal off clears `past` on normal lines there, with the list.
+- **R93's new words need nothing more from her.** They say "At a Terminal, clicking a platform's turn back sign", which is still so, and she said yes to them 12-30 (a-2026-12-30-24).
+- **Size:** the search and the stop's meaning are the same work. The cases at normal last stops without a Terminal go, about 1,700 of the 2,600 last stops with signs in the held saves, so a wrong step reaches fewer lines. L1 about 80 minutes, L2 about 50.
+
 Track lead, 2026-12-30. Second piece of `platforms-per-line-design.md` ("The signs", her yes 12-28) and step 1 of the order in
 `T-7911-terminal-diagnosis.md`. Hers, 12-29: "i often see one when i want to click the other. shouldnt both show?"
 Read on master with T-8370 in. [R] = read in the code, [I] = inferred, check it first. Rust paths are under `trainworld/sim/src/track/`.
