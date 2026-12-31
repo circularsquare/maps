@@ -1,5 +1,8 @@
 // docs/ui-windows.md "Achievements" and docs/ui-map.md "Faces".
 import { awards, changePurchase, hatAt, hats, knownPurchases, points } from "./shop";
+import { regionStars } from "./goalRules";
+import sizes from "./big-regions.json";
+import registry from "./registry.json";
 
 function check(ok: boolean, claim: string) {
   if (!ok) throw new Error(claim);
@@ -18,6 +21,14 @@ check(points({ ...big, stars, goals: { 0: { 20: 1 }, 1: { 20: 2 } } }, bought).t
 const region = { stars: { london: 0 }, goals: { london: { 20: 0, 30: 0, 40: 0, 50: 0 } } };
 const owned = knownPurchases();
 check(points(region, owned).total === 21, "all five goals");
+for (const [id, total] of [[sizes.double.regions[0], 42], [sizes.triple.regions[0], 63]] as const) {
+  check(points({ stars: { [id]: 0 }, goals: { [id]: region.goals.london } }, owned).total === total, `all five goals, ${total}`);
+}
+check(regionStars(sizes.double.regions[0], 30) === 12, "a double region at 30%");
+const listed = [...sizes.double.regions, ...sizes.triple.regions];
+check(new Set(listed).size === listed.length, "one size per big region");
+const registered = new Set(registry.cities.map(c => c.id));
+check(listed.every(id => registered.has(id)), "big regions are registered: run pipeline/big_regions.py");
 check(changePurchase("normal", region, owned, "buy", "cat"), "buy with goals alone");
 check(points(region, owned).unspent === 11 && points(region, owned).total === 21, "only unspent falls");
 check(points(typical, bought).unspent === 40 && points(big, bought).unspent === 123, "older games with recorded steps");

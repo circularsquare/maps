@@ -198,7 +198,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   ("invalid commute between zones"): `market_zones.py <the group's other ids>` rewrites them without
   it (T-1113). The old units' joint and everyday files stay in `data/built/pairs/`, read by nothing; once the
   solve is done, `pipeline\pair_files.py unused` lists them and `--move` puts them in
-  `data/built/pairs/retired/` (T-1976).
+  `data/built/pairs/retired/` (T-1976). Before a release that carries new world data, run
+  `pipeline\big_regions.py` after `zone_successors.py`, so a big region's successor keeps its achievement points;
+  `big-regions.json` is not in `freeze.GAME` and is committed by hand.
 
 ### Inputs, rows and the gate
 
@@ -415,7 +417,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   shows as hard. After a solve, `venv\Scripts\python.exe trainworld\pipeline\start_difficulty.py --fresh --jobs N`
   (claim N cores; docs/zones.md "Start tiers"). Both `start_difficulty.py` and `zone_successors.py` write working game
   files (`freeze.GAME`); their output reaches master at the next freeze + sync (or run them as a rebuild-queue job that
-  freezes).
+  freezes). Before a release that carries new world data, also run `pipeline\big_regions.py` (after
+  `zone_successors.py`): regions that have grown past 10M or 30M trips a day join `big-regions.json`, committed by
+  hand so one freeze's bad figure can't make a region big for good.
 
 #### Freeze, run commit and clean up
 

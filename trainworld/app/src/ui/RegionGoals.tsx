@@ -4,10 +4,11 @@ import { pctWhole } from "../game/tripText";
 import { shade, theme } from "../game/ui";
 import { t, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
-import { GOAL_SHARES } from "../game/goalRules";
+import { GOAL_SHARES, regionStars } from "../game/goalRules";
 import { regionMap } from "../map/regionMap";
 import { Check } from "./widgets";
 import { Modal } from "./Modal";
+import { tipPoints } from "./tip";
 
 const shares = [0, ...GOAL_SHARES];
 const colors = shares.map((_, i) => `--goal-${i}`);
@@ -32,7 +33,7 @@ export function RegionGoals({ onClose }: { onClose: () => void }) {
     tip: city => {
       const name = tPlace(city.id, city.name);
       const share = shares[tier(goals[city.id])];
-      return share ? name + "\n" + t("achievements.goalToast", { share: tNumber(share) }) : name;
+      return share ? [name, t("achievements.goalToast", { share: tNumber(share) }), tipPoints(regionStars(city.id, share))].join("\n") : name;
     },
   }), [JSON.stringify(goals), theme.value, shade.value]);
 

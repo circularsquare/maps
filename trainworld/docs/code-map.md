@@ -227,7 +227,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `inactiveCities.ts`, `pickCities.ts`: the inactive cities in force, and the pick being made with what it will do
 - `income.ts`, `countryIncome.json`, `fareBits.json`: national income fare scales and car costs
 - `borderMults.ts`, `borderTable.ts`: sandbox country-pair border multipliers
-- `points.ts`, `goalRules.ts`: region points, stars, score, goals
+- `points.ts`, `goalRules.ts`, `big-regions.json`: region points, stars, score, goals and the achievement points they give
 - `profitEstimate.ts`, `editNote.ts`: instant profit estimate and post-edit note
 - `quotes.ts`, `blueprintStretches.ts`: cost quotes and breakdown stretches
 
@@ -585,7 +585,7 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 - `world_plan.py` brings sources and zones together in `world_plan.json`. See `zone_size.py` for floor and cap by land, `zone_travel.py` for commuting and `plan_config.py` for city configs.
 - `country_rules.py`, `ground_detour.py`: per-country zoning/`admin_totals.py` tables and mountain-gate detour
 - `world_run.py`, `rebuild.py`, `solve_stage.py`, `run_redirect.py`, `built_dirs.py`: region-by-region pipeline runner (`build`, `solve`, `rebuild`, `stop`, `status`), staged joint solves, scratch-tree path redirection, and `data/built/res9` / `data/built/pairs` paths
-- `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`: registry, boxes, outlines, aliases, successors, realms
+- `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`, `big_regions.py`: registry, boxes, outlines, aliases, successors, realms, big regions
 - `intercity.py`, `cross_everyday.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings and border factors
 - `borders.py`, `run_report.py`: national border factors, and `world_run.py`'s text for people
 - `world_field_build.py`, `world_field.py`, `longhaul.json`: global H3 r5 market field and trip parameters

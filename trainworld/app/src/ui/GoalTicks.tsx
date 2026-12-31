@@ -7,7 +7,7 @@ import { clockTime, dayOf } from "../game/format";
 import { AVERAGE_DAY, weekdayOf } from "../game/days";
 import { shiftAt } from "../game/localTime";
 import { GOAL_SHARES, goalsReached, STAR_SHARE } from "../game/points";
-import { GOAL_POINTS } from "../game/goalRules";
+import { goalStars } from "../game/goalRules";
 import { moneyState } from "../game/money";
 import { realShare } from "../game/realShare";
 import { shownDay, shownDayOn } from "../game/ui";
@@ -25,7 +25,7 @@ export function goalWhen(city: City, at: number): string {
 
 export function goalTip(city: City, share: number, at: number | undefined): string {
   const tip = t("goalTicks.tip", { star: share === STAR_SHARE, reached: at !== undefined, share: tNumber(share), city: tPlace(city.id, city.name), when: at === undefined ? "" : goalWhen(city, at) });
-  return moneyState.value?.mode === "normal" ? tip + "\n" + tipPoints(GOAL_POINTS[GOAL_SHARES.indexOf(share)]) : tip;
+  return moneyState.value?.mode === "normal" ? tip + "\n" + tipPoints(goalStars(city.id, share)) : tip;
 }
 
 /** T-2145 (Anita: "the bars at 10%, 20%, etc are a bit much"): the goals drawn as ticks; the higher

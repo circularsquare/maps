@@ -2,12 +2,28 @@
 
 import type { CityId } from "./cities";
 import type { MoneyState } from "../workers/protocol";
+import big from "./big-regions.json";
 
 /** T-685: the rail share (%) a region's star is earned at */
 export const STAR_SHARE = 10;
 /** T-1437: a region's goals, rail shares (%): the star's first, each kept once reached */
 export const GOAL_SHARES = [STAR_SHARE, 20, 30, 40, 50];
 export const GOAL_POINTS = [1, 2, 3, 5, 10];
+// Saves hold the goals reached, never their points, so this list may only move a region up (pipeline/big_regions.py).
+const TIMES = new Map<string, number>([
+  ...big.double.regions.map(id => [id, 2] as const),
+  ...big.triple.regions.map(id => [id, 3] as const),
+]);
+
+/** The achievement points one goal gives in region `id`. */
+export function goalStars(id: string, share: number): number {
+  return GOAL_POINTS[GOAL_SHARES.indexOf(share)] * (TIMES.get(id) ?? 1);
+}
+
+/** The points region `id` has given with `share` as its best goal: a game records every lower goal with it. */
+export function regionStars(id: string, share: number): number {
+  return GOAL_SHARES.reduce((sum, g) => g <= share ? sum + goalStars(id, g) : sum, 0);
+}
 
 export function bestGoals(stars?: MoneyState["stars"], goals?: MoneyState["goals"]): Record<string, number> {
   const best = Object.fromEntries(Object.keys(stars ?? {}).map(z => [z, STAR_SHARE]));

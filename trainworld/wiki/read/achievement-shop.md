@@ -2,7 +2,7 @@
 
 Open Cities, click the medal and click the shop button beside Total. Click a picture to see that hat on three riders.
 
-You earn points for each achievement, including each tier. Hover over a medal or an empty spot to see how many. You also earn points for each [region goal](points-and-goals.md). By the time a region reaches 50% transit share, you’ve earned 21 achievement points from its goals.
+You earn points for each achievement, including each tier. Hover over a medal or an empty spot to see how many. You also earn points for each [region goal](points-and-goals.md). By the time a region reaches 50% transit share, you’ve earned 21 achievement points from its goals. That is for a region with up to 10M trips a day, and [bigger regions](points-and-goals.md) give more.
 
 A pale medal is one you earned in another game. Its points count only in that game.
 

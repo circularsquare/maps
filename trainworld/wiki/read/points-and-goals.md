@@ -20,6 +20,8 @@ Outside sandbox games you also earn [achievement points](achievement-shop.md) fo
 | 40% | 5 |
 | 50% | 10 |
 
+Big regions give more. A region with over 10M trips a day within it gives double these points, and one with over 30M gives triple. Hover a region on the Region achievements map to see how many it has given.
+
 **Where the money goes.** The Money tab also keeps fares, running costs and rides for each region, and the regions add up to the whole network. Fares are split by where riders board and by the km they ride, each stretch between two stops going half to each stop's region. Running cost is shared by route km. Construction goes to the regions the new track or stations are in.
 
 Money is settled as the game runs, not once an hour, so cash moves smoothly. A day runs midnight to midnight in the start zone's local time.

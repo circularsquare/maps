@@ -101,7 +101,9 @@ keeps what it had and earns no more.
   Hover a medal or its empty place for the award. Total beside the medal count sums the
   current awards for recorded steps (104 steps worth 1,255 points in all, by key in `game/shop.ts`)
   and each region's saved goals. At 10%, 20%, 30%, 40% and 50% transit they add 1, 2, 3, 5 and
-  10 achievement points respectively, 21 in all (`game/goalRules.ts`). Old goals count immediately.
+  10 achievement points respectively, 21 in all (`game/goalRules.ts`), twice that in a region with over 10M
+  local trips a day and three times over 30M (the fixed list `game/big-regions.json`, which only moves a region
+  up). Old goals count immediately.
   Click the square shop button beside Total to see Unspent, the total minus current prices of distinct
   purchases, floored at zero. A price change never takes a hat away. Buy requires enough unspent
   points. Return removes the item and its cost. Neither affects cash, network undo or leaderboard
@@ -132,7 +134,7 @@ keeps what it had and earns no more.
   darker shades in the light theme (pale green through teal and blue to violet) and lighter shades in the
   dark theme (blue through teal and green to pale yellow). A sandbox contributes none. Include other games
   starts off and appears only when another eligible game saved in this browser has a goal. Tick it for the
-  best across games, with the same exclusions as pale medals. Hover or tap for the name and best goal.
+  best across games, with the same exclusions as pale medals. Hover or tap for the name, best goal and the achievement points its goals give.
   A dot marks a region until its outline loads or while it spans less than four pixels. Drag to pan and
   use the wheel or pinch to zoom. Reopening starts at the whole world. This map and the real network
   picker draw water from the game's coarse world water mask (`world.water`) over the region colours

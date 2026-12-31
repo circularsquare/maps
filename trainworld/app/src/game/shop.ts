@@ -1,7 +1,7 @@
 import type { FirstId, TieredId } from "./achievements";
 import type { GameMode } from "../workers/saveFile";
 import type { MoneyState } from "../workers/protocol";
-import { GOAL_POINTS, GOAL_SHARES } from "./goalRules";
+import { bestGoals, regionStars } from "./goalRules";
 import type { drawings } from "../map/riderHats";
 
 // docs/ui-windows.md "Achievements". Thresholds are integer keys, in ascending order.
@@ -59,13 +59,9 @@ export function knownPurchases(keys?: string[]): Set<string> {
 type Progress = Partial<Pick<MoneyState, "achievements" | "stars" | "goals">>;
 
 export function points(earned: Progress | null | undefined, bought: ReadonlySet<string>) {
-  let total = Object.keys(earned?.stars ?? {}).length * GOAL_POINTS[0], spent = 0;
+  let total = 0, spent = 0;
   for (const key in earned?.achievements) total += awards.get(key) ?? 0;
-  for (const goals of Object.values(earned?.goals ?? {})) {
-    for (let i = 1; i < GOAL_SHARES.length; i++) {
-      if (goals[GOAL_SHARES[i]] !== undefined) total += GOAL_POINTS[i];
-    }
-  }
+  for (const [id, share] of Object.entries(bestGoals(earned?.stars, earned?.goals))) total += regionStars(id, share);
   for (const h of hats) if (bought.has(h.id)) spent += h.price;
   return { total, unspent: Math.max(0, total - spent) };
 }
