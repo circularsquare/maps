@@ -6,6 +6,7 @@ import { t, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { GOAL_SHARES } from "../game/goalRules";
 import { regionMap } from "../map/regionMap";
+import { Check } from "./widgets";
 import { Modal } from "./Modal";
 
 const shares = [0, ...GOAL_SHARES];
@@ -43,10 +44,9 @@ export function RegionGoals({ onClose }: { onClose: () => void }) {
           <i style={{ background: `var(${colors[i]})` }} />{share ? pctWhole(share / 100) : t("regionGoals.none")}
         </span>)}
       </div>
-      {!!Object.keys(goalsElsewhere.value).length && <label>
-        <input type="checkbox" checked={others} onChange={e => setOthers(e.currentTarget.checked)} />
+      {!!Object.keys(goalsElsewhere.value).length && <Check checked={others} onChange={setOthers}>
         {t("regionGoals.others")}
-      </label>}
+      </Check>}
     </div>
     <canvas ref={canvas} data-tip="" />
   </Modal>;

@@ -150,7 +150,7 @@ export function AchievementsView() {
         <span class="ach-mark"><Icon.medal /></span>
         <span class="name">{tr("achievementsView.title")}</span>
         <button class="btn icon" data-tip={tr("regionGoals.title")} aria-label={tr("regionGoals.title")}
-          onClick={() => setMap(true)}><Icon.world /></button>
+          onClick={() => setMap(true)}><Icon.globe /></button>
       </div>
       {map && <RegionGoals onClose={() => setMap(false)} />}
       {m && (m.mode === "sandbox" ? <p class="muted">{tr("achievementsView.sandbox")}</p> : <section class="ach-shop">

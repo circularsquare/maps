@@ -1,7 +1,5 @@
 import { dataUrl } from "../game/dataBase";
 import { EARTH_R, makeFrame } from "../game/frame";
-import { SHADES } from "../game/shades";
-import { shade } from "../game/ui";
 import { groundFetch } from "../workers/patientFetch";
 
 const merc = makeFrame({ kind: "merc", lon: 0, lat: 0 });
@@ -51,26 +49,24 @@ export function regionWater() {
 
 export function drawRegionWater(ctx: CanvasRenderingContext2D, mask: Awaited<ReturnType<typeof readWater>>,
   view: { x: number; y: number; scale: number }, ratio: number) {
-  const { land, water } = SHADES[shade.peek()];
   const { rows, edges, per, w } = mask;
   const { width, height } = ctx.canvas;
   const scale = view.scale * ratio, cell = 2 * Math.PI * EARTH_R * scale / w;
   const left = view.x * ratio - w * cell / 2;
   ctx.save();
   ctx.resetTransform();
-  ctx.fillStyle = water;
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = land;
+  const start = Math.round(left), end = Math.round(left + w * cell);
+  if (start > 0) ctx.fillRect(0, 0, start, height);
+  if (end < width) ctx.fillRect(end, 0, width - end, height);
   // Sample just the visible scanlines. Pixel-aligned spans leave no seams between rows.
   for (let y = 0; y < height; y++) {
     const lat = merc.toLonLat(0, (view.y * ratio - y - 0.5) / scale)[1];
     const r = Math.floor((lat + 90) * per);
-    let x = Math.max(0, Math.round(left));
-    for (let i = rows[r]; i <= rows[r + 1] && x < width; i += 2) {
-      const end = i === rows[r + 1] ? w : edges[i];
-      const right = Math.round(left + end * cell);
-      if (right > x) ctx.fillRect(x, y, right - x, 1);
-      if (i < rows[r + 1]) x = Math.max(0, Math.round(left + edges[i + 1] * cell));
+    for (let i = rows[r]; i < rows[r + 1]; i += 2) {
+      const x = Math.round(left + edges[i] * cell);
+      if (x >= width) break;
+      const right = Math.round(left + edges[i + 1] * cell);
+      if (right > 0 && right > x) ctx.fillRect(x, y, right - x, 1);
     }
   }
   ctx.restore();

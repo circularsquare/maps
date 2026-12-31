@@ -342,8 +342,8 @@ section + section > .changelog-head { margin-top: 16px; }
 .new-game-cities { display: flex; flex-wrap: wrap; gap: 6px; }
 .new-game-map { align-self: flex-start; }
 .btn.text.new-game-real { align-self: flex-start; max-width: 100%; white-space: normal; height: auto; min-height: 28px; }
-.real-networks { --real-pale: #e3e3e0; --real-available: #65acb4; }
-:root[data-shade="dark"] .real-networks { --real-pale: #3b3d42; --real-available: #488d98; }
+.real-networks { --real-available: #65acb4; }
+:root[data-shade="dark"] .real-networks { --real-available: #488d98; }
 .real-list { display: flex; flex-wrap: wrap; gap: 5px; overflow-y: auto; min-height: 28px; max-height: 94px; margin-bottom: 8px; }
 .real-list .btn { height: 28px; }
 @container (max-width: 680px) {

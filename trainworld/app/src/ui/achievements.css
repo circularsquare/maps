@@ -3,23 +3,26 @@
 /* each achievement's colour (its ring and its medals' ribbon), and the firsts' */
 :root { --ach-cities: #3a78c9; --ach-trips: #c8423b; --ach-station: #c97a12; --ach-line: #2f8f5b; --ach-first: #8558c2; }
 :root[data-shade="dark"] { --ach-cities: #6aa2ea; --ach-trips: #ec7b7b; --ach-station: #e9a24a; --ach-line: #5fbf87; --ach-first: #b28ae6; }
-.ach-title { margin-bottom: 8px; }
 .ach-title .btn { margin-inline-start: auto; }
 .saves-panel:is(.region-goals, .real-networks) {
   width: min(1320px, calc(var(--win-w) - 40px)); height: calc(var(--win-h) - 60px);
+  --region-land: #e3e3e0; --region-water: #d1dde2;
 }
-.saves-panel.region-goals {
-  --goal-0: #e3e3e0; --goal-1: #a9dcae; --goal-2: #4fb9b0; --goal-3: #2b8fbe; --goal-4: #2559a5; --goal-5: #2a1a5e;
+:root[data-shade="dark"] :is(.region-goals, .real-networks) {
+  --region-land: #3b3d42; --region-water: #455463;
+}
+.region-goals {
+  --goal-0: var(--region-land); --goal-1: #ffc485; --goal-2: #fa856f; --goal-3: #db4b79; --goal-4: #932b80; --goal-5: #461761;
 }
 :root[data-shade="dark"] .region-goals {
-  --goal-0: #3b3d42; --goal-1: #34569c; --goal-2: #2b8fbe; --goal-3: #4fc0b4; --goal-4: #a6e0a0; --goal-5: #fff3a3;
+  --goal-1: #763789; --goal-2: #bb4285; --goal-3: #ec6179; --goal-4: #fe9970; --goal-5: #ffe09a;
 }
 :is(.region-goals, .real-networks) .saves-inner { display: flex; flex-direction: column; flex: 1; container-type: inline-size; }
-.region-key, .region-colors, .region-key span, .region-key label { display: flex; align-items: center; gap: 5px; }
+.region-key, .region-colors, .region-colors span { display: flex; align-items: center; gap: 5px; }
 .region-key, .region-colors { flex-wrap: wrap; gap: 6px 14px; }
 .region-key { margin-bottom: 12px; font-size: 13px; }
 .region-key i { width: 14px; height: 14px; border-radius: 3px; }
-.region-key label { margin-inline-start: auto; cursor: pointer; }
+.region-key .check { margin-inline-start: auto; }
 @container (max-width: 680px) {
   .region-colors { order: 1; flex-basis: 100%; column-gap: 6px; justify-content: space-between; font-size: 12px; }
   .region-colors span { gap: 3px; }
@@ -30,10 +33,9 @@
 .shop-totals, .shop-totals > span, .shop-actions, .shop-preview, .shop-item { display: flex; align-items: center; gap: 6px; }
 .shop-totals { flex-wrap: wrap; }
 .shop-actions { margin-inline-start: auto; }
-.shop-actions .btn.icon { width: 24px; min-width: 24px; height: 24px; }
-.shop-actions .btn.icon:hover { background: var(--tint); }
-.shop-totals > span > svg, .shop-actions button svg { width: 16px; height: 16px; color: var(--accent); }
-.ach-shop { border-bottom: 1px solid var(--rule); padding-bottom: 8px; margin-bottom: 10px; }
+:is(.ach-title, .shop-actions) .btn.icon:hover { background: var(--tint); }
+.shop-totals > span > svg, :is(.ach-title, .shop-actions) button svg { width: 16px; height: 16px; color: var(--accent); }
+.ach-shop { margin-top: 8px; border-bottom: 1px solid var(--rule); padding-bottom: 8px; margin-bottom: 10px; }
 .shop-preview { justify-content: center; background: var(--tint); border-radius: 10px; margin: 6px 0; padding: 6px; }
 .shop-preview canvas { width: 26%; max-width: 72px; }
 .shop-balance { text-align: end; margin: 6px 0; }

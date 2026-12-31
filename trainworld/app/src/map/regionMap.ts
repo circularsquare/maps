@@ -101,16 +101,15 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
     const style = getComputedStyle(canvas);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    if (water) drawRegionWater(ctx, water, view, ratio);
-    ctx.strokeStyle = style.getPropertyValue("--bg");
-    ctx.lineWidth = 0.5;
+    ctx.fillStyle = style.getPropertyValue(colors[0]);
+    ctx.fillRect(0, 0, width, height);
+    const borders = scale >= 1 / 2000 ? new Path2D() : null;
     dots.length = shapes.length = 0;
     if (marked) placeNames(markers, project, width, height);
     const groups = colors.map(() => [] as City[]);
     for (const city of CITIES) groups[paint.level(city)].push(city);
     groups.forEach((cities, i) => {
       const color = style.getPropertyValue(colors[i]);
-      ctx.globalAlpha = water && i === 0 ? 0.65 : 1;
       ctx.fillStyle = color;
       for (const city of cities) {
         const b = boxes.get(city.id);
@@ -123,7 +122,8 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
         }
         if (!overlaps(b, -x / scale, (width - x) / scale) || y + b.bottom * scale < 0 || y + b.top * scale > height) continue;
         shapes.push({ city, ...b });
-        ctx.beginPath();
+        if (!i && !borders) continue;
+        const path = new Path2D();
         for (let r = p.zoneRing[b.k]; r < p.zoneRing[b.k + 1]; r++) {
           let px = Infinity, py = Infinity;
           forEachRingXY(p, r, (_, lon, lat) => {
@@ -131,17 +131,25 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
             const dx = x + lon * degree / p.q * scale;
             const dy = y + (ys[j] + (ys[j + 1] - ys[j]) * (t - j)) * scale;
             if ((dx - px) ** 2 + (dy - py) ** 2 < 0.7 ** 2) return;
-            if (px === Infinity) ctx.moveTo(dx, dy);
-            else ctx.lineTo(dx, dy);
+            if (px === Infinity) path.moveTo(dx, dy);
+            else path.lineTo(dx, dy);
             px = dx; py = dy;
           });
-          ctx.closePath();
+          path.closePath();
         }
-        ctx.fill("evenodd");
-        if (scale >= 1 / 2000) ctx.stroke();
+        if (i) ctx.fill(path, "evenodd");
+        borders?.addPath(path);
       }
     });
-    ctx.globalAlpha = 1;
+    if (borders) {
+      ctx.strokeStyle = style.getPropertyValue("--bg");
+      ctx.lineWidth = 0.5;
+      ctx.stroke(borders);
+    }
+    if (water) {
+      ctx.fillStyle = style.getPropertyValue("--region-water");
+      drawRegionWater(ctx, water, view, ratio);
+    }
     for (const dot of dots) {
       ctx.fillStyle = dot.color;
       ctx.beginPath();

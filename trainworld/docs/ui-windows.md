@@ -127,14 +127,16 @@ keeps what it had and earns no more.
   alone (hover, for the busiest station or line, which). Then, after a gap, the firsts, earned ones first and the rest after them, each
   group in the list's order: a gold medal once earned, else an outline in its place, the name, the day at the right; one not earned is
   muted with its rule in the hover, an earned one's hover says what earned it and when.
-- **Region goals** opens from the map button beside the title. Each region has a colour for its highest
-  transit share goal in this game, or one for no goal yet. A sandbox contributes none. Include other games
+- **Region achievements** opens from the globe button beside the title. Each region has a colour for its highest
+  transit share goal in this game. A region with no goal yet keeps the land colour. Higher goals have
+  darker shades in the light theme and lighter shades in the dark theme, on a scale from peach through
+  pink and magenta to purple. A sandbox contributes none. Include other games
   starts off and appears only when another eligible game saved in this browser has a goal. Tick it for the
   best across games, with the same exclusions as pale medals. Hover or tap for the name and best goal.
   A dot marks a region until its outline loads or while it spans less than four pixels. Drag to pan and
   use the wheel or pinch to zoom. Reopening starts at the whole world. This map and the real network
-  picker draw land and water under the regions from the game's coarse world water mask (`world.water`),
-  using the light or dark map palette. The regions work while the mask loads.
+  picker draw water from the game's coarse world water mask (`world.water`) over the region colours
+  and borders, under the markers. The regions work while the mask loads.
 - **The toast**: at the map's bottom left, above the tool notes (`#tools`): the step's medal (the highest tier's, or gold for a first;
   the folded one the accent's medal icon), the name in bold, one muted line of what was reached. Held 10 s (the pointer over it holds
   it), then a fade, in real seconds. Up to three stacked, newest at the bottom, the next shown at least 1 s after the

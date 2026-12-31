@@ -8,7 +8,7 @@ A trip is a rider's whole rail journey, however many lines it uses, and counts i
 
 Each line's points also depend on how much of its running cost its fares pay on that weekday. A line whose fares pay half its running cost gets half its points, and one whose fares pay all of it or more gets them all. Upkeep is not counted. A trip that changes lines gets its points from each line it rides, so a free feeder bus costs the paying line it feeds nothing. A line with free fares gets no points.
 
-**Goals.** A region's goal is the share of the trips within it that go by train: its own trips, the long ones between its far-apart parts too, but not the ones to other places. The share is measured on the average day, so switching the day you are viewing earns nothing. Each goal is kept once it is reached, even if the share falls back again. The first one is the star. To see every region's best goal on a world map, open Achievements and click the map button.
+**Goals.** A region's goal is the share of the trips within it that go by train: its own trips, the long ones between its far-apart parts too, but not the ones to other places. The share is measured on the average day, so switching the day you are viewing earns nothing. Each goal is kept once it is reached, even if the share falls back again. The first one is the star. To see every region's best goal on a world map, open Achievements and click the globe for Region achievements. The higher the goal you reach, the darker the region looks in the light theme and the lighter it looks in the dark theme.
 
 Outside sandbox games you also earn [[achievement-shop|achievement points]] for each goal in each region.
 
