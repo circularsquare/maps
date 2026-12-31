@@ -109,7 +109,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Hers, 12-30 23:05. notes/T-3853-plan.md section on work for now: A the live build with the internet blocked, B an Electron window around it, C real street map sizes and Singapore cut, D place sizes tool, E credits file. B and C wait for her yes to the downloads.
   - Goal: We know how big a city's download is and whether Electron holds the big save
 - T-8532 [P3] {L:steam} Replace data a paid download may not ship
-  - Context: notes/licences-before-money.md and notes/T-3853-credits.md section 1: EOX satellite, EU region grouping, Kyrgyzstan's census, real New York and London starts, snap.wav, Sao Paulo jobs, Monaco, the unused car ownership layer. China's grid waits for its authors' answer.
+  - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound can go any time.
   - Goal: Nothing in a paid download has a licence that forbids it
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
@@ -224,7 +224,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots (taking, 2026-12-31, agent t8522)
+- T-8522 [P2] {L:map-look} Rubber-tired lines get a thin black middle, monorails white dots
   - Context: Hers, 12-30, two pictures. Rubber-tired: a black line down the middle, about 1/8 of the line's width. Monorail: white dots about a third of its width, evenly spaced and semi far apart, like the pillars on single tracks. Same shader as T-8520, so after it.
   - Goal: On the map you can tell a rubber-tired metro and a monorail from other lines, with dots evenly spaced at every zoom
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
