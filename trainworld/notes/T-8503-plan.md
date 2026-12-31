@@ -4,6 +4,8 @@ Diagnosis and plan, 2026-12-30, second version after `T-8503-check.md`. [R] read
 
 **Why the pick before laying stays** (the check asked for one pick, after laying): crossovers are laid for the platform the end is on. Picked only afterwards, an end can leave the crossover just laid for it, and `lay_used` takes that one off only where the others serve the first platform too (section 4, "Not chosen"). So the pick stays first, but only where the trip it counts from is close to the least the track allows. Both faults the check found are real and mended here.
 
+**Settled after the second check (12-30, this wins over section 5):** the two new cases for `crossover_tests.rs` are helper functions called from `t7006_scissors_on_the_outer_tracks_past_a_fan` (named on R74), not new `#[test]` functions; the new test in `real_finish.rs` carries the comment `// docs/architecture.md "Real networks"`.
+
 ## 1. The cause
 
 **7795b2793 (T-8486, 12-30 19:15).** It made `realsave` lay every line with new ends, so the game may move each end to a freer platform (`pick_free_platforms`), if that adds at most 60 s to the round trip.
