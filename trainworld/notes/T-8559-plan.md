@@ -135,3 +135,14 @@ Worth doing for the car, before the release. The metro parts are already held by
 
 ## Estimate
 90 minutes, one builder. The layout is copied from `c3.js`; the care is in the port and the Rust table.
+
+## After the check (orchestrator, 12-31; overrides the above)
+
+- Also in this landing: `app/src/i18n/glossary.json`, `app/src/i18n/messages/*.json` and `app/src/i18n/sources/*.json`, where a deleted key
+  leaves an entry; `.help-topic ul` goes from `style-screens.css`.
+- The table is written by `agent_cargo.py test --demand write_effective_table --ignored` (no bare `--`).
+- `{time}, counts as {effective}` becomes `{value}, counts as {effective}`.
+- `effectiveTime.test.ts` cites `docs/ui-panels.md` "Help". The changelog item's area is ui: "effective time help is now a window with example
+  trips and a chart of modes by distance".
+- Maglev's fare is read from the code (`railFare`), never copied: T-8567 changes it to 1.25.
+- It doesn't wait for T-8567 or T-8564 to land: merge at the end.
