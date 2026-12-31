@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 21:17 (orchestrator, to t8497):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8497-T-8497-code-written-20261230211423352972-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-30 21:22 (orchestrator, answering t8497's question 1):** Your first way: open cable Line 1's ring in the copy and close it again by right click on the station's box, away from the dot. That is the very case she reported. One right click on the tram's box too: the hover must not offer a loop there. Both pictures of tram Line 3 at Qiaoguang Rd, without and with a Terminal. No new track. Question: "Macau day 2 read-only inspection shows neither tram has a close-loop offer. Tram Line 3 is Simple and can show the dot and Terminal at Qiaoguang Rd. Cable Line 1 is a closed ring and can be opened and reclosed on the station box. I would verify right click on both the tram box (no loop available feedback) and cable box (closes), and take both pictures of Line 3. Alternative is laying new tram track in the copy to make a loop. Which do you prefer?"
+
 Track lead, 2026-12-30. Read on master (4 files, all [R]); counted on 36 held saves; no game run. One small landing, before T-8371 L1. Checked (`T-8497-check.md`), its points are in.
 
 Hers, 12-30: "i guess i feel like the last stop icon looks a bit unconcordant with the normal stop buttons, especially in simple mode. like i kinda wanna just see a normal station
