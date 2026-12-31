@@ -56,8 +56,8 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu (taking, 2026-12-31, agent t8581)
-  - Context: On Windows the first opening shows nothing for 16 s, in Chrome too: the graphics driver prepares 49 drawing programs one after another (trains 10.8 s, track 2.8 s). The browser keeps the result until an update changes them, as 0.6 does. notes/T-8512-BC.md.
+- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu
+  - Context: start the slow drawing programs together, after 0.6, with a look on a phone
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.

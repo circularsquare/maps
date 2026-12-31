@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c362",
+      "text": "on Windows the game opens faster the first time, and the first time after an update",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8581",
+      "by": "t8581",
+      "at": "2026-12-31T21:58:37Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    },
+    {
       "id": "c361",
       "text": "at a terminal, an arrow shows beside the turn back signs. click it and trains go past the station, turn farther out and stop on the way back",
       "edited": null,
