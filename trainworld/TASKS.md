@@ -380,6 +380,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
   - Context: notes/T-8508-plan.md, 12-30: 26 lines in the 63 real networks turn on one platform because another line runs on past their end, 13.5 trains an hour at most, 90 an hour short in all. Needs the sim's finishing step, untried. Barcelona L8, Shanghai 1.
   - Goal: Those lines turn on two platforms and run the service the data gives
+- T-8533 [P3] {L:real-networks} {waits:waits for T-8405 on master} A real line can state its own running side
+  - Context: notes/T-8405-lines.md, 12-31: after T-8405, Roma Viterbo and Stockholm 21 run on the wrong side. Seven lines get a stated side in realauto.json, and the build report lists strong lines that measure otherwise. After T-8405 on master, before the 63 are rebuilt. About 45 minutes.
+  - Goal: Those seven lines run on their real side, and a new city's odd lines show in its report
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
