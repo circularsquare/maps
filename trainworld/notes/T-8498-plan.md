@@ -301,3 +301,12 @@ arrow. Anita's decision of 12-17 (DECISIONS.md, T-6827) is "stop circles follow 
 - Point 3 (closing onto a one-way loop drops the end): refuted by a test; the end stays as an automatic stop. The test stays, no code.
 - Point 2 (a two-way loop closed at a turning end loses its closing stop): true, one-line fix, a case in `t7864_a_click_changes_one_stop`.
 - Point 1 (the spur test walks backwards on one-way track): no scene reached it in four tries, so no code and no case; a line in notes/T-8498.md.
+
+## Settled mid-build (11), 12-31 04:55: at a new last stop on one-way track, the quicker way in wins
+Found by t6018 with one circle per platform: E taken off and pressed again was reached by running past it, over a crossover not built yet, in place of the short turn it had. Part B asked for the turned end only where the normal way has no route.
+**Now:** a new last stop on a platform of one-way track is priced both ways, trains coming in the track's way and against it, and the quicker one is taken, crossovers counted as today. Why: with one circle there the press says which platform, not which
+way trains come in; what a player hasn't set goes by round-trip time (top of track-rules.md), and R48 as Anita approved it says trains turn at the platform clicked. "An arrow keeps its meaning where trains can do what it says" (section 2)
+now holds only where the platform's track runs both ways. No new wording in R48.
+- **Only the new last stop,** in both kinds of line; every other place is priced as before. A tie keeps the track's way.
+- **Searches:** at most the 3 of the plan for a click; edit-work: no step over 1% more on typical and big. Over either: stop and report.
+- **Expected results:** t6018 stays as it is on master but for the circle pressed. Any other test whose expected order or route changes: list old and new, change none, and report.
