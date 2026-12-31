@@ -59,6 +59,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
+- T-8555 [P2] {L:loading} Failed city tag retries on click, shows everywhere (taking, 2026-12-31, agent t8555)
+  - Context: Hers, 12-31: 'yeah' to both: clicking 'Nagoya could not load' tries again at once, as the terrain tag does, and the tag also shows while the player looks at another city.
+  - Goal: A failed city's tag is on screen until it loads, and a click tries again at once
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -172,7 +175,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8203 [P2] {L:other-modes} {waits:t8530, t8498, t8399 and t8487 on master (same files); then the branch in tree t8203b is rebased, brief text in the shell history: bring it onto master, do not rewrite} Each line stores its own mode
+- T-8203 [P2] {L:other-modes} {waits:t8530, t8498, t8399 and t8487 on master (same files); then the branch in tree t8203b is rebased, brief text in the shell history: bring it onto master, do not rewrite} Each line stores its own mode (taking, 2026-12-31, agent t8203b)
   - Context: 1b and later: lines store tram; waits for Anita's answer.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
@@ -224,6 +227,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
+- T-8554 [P2] {L:achievements} Region achievements in blue-green, 50% color lighter (taking, 2026-12-31, agent t8554)
+  - Context: Hers, 12-31: 'lets do A but i think the 50% color is too dark. it almost looks like its the lowest one.. other ones look mostly good... might wanna extend this past 50% in the future. not now.' A: artifacts/trainworld/review/region-ramp-a-light.png; the code has B.
+  - Goal: Five steps read as one gradient up to 50%, the last clearly the highest and not near black, with room for darker steps later
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -352,20 +358,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8533 [P1] {L:real-networks} A real line runs on the side its tracks show
   - Context: notes/T-8533-plan.md, 12-31: after T-8405 each kind has one side, but Roma Viterbo, Stockholm 21 and six more run on the other. Trams, light rail and trains follow their own tracks where these show it clearly, metros never. Chicago and Madrid get a stated side by kind. After T-8518, before the 63 are rebuilt.
   - Goal: Every line in the 63 runs on its real side, and a new city's odd lines show in its report
-- T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back
+- T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back (taking, 2026-12-31, agent t8551)
   - Context: T-8518's trial (notes/T-8518-trial.md): Berlin S41 and S42, Shanghai 4 (two patterns), Moscow metro 5 and 11 are stored as open lines whose two ends are stations of the same name 9 to 64 m apart, so trains turn there. Older than that change; look through all 63 for more.
   - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
 - T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds
   - Context: T-8515's comparison, 12-31: Norrmalmstorg - Skansen runs 1,225 m from Skansen to Djurgardsskolan, the shipped build 213 m, on a hop partly off the map. In the T-8518 tree too; cause not traced yet (notes/T-8552.md).
   - Goal: The hop is as short as in the shipped build, and no other rebuilt city has a new detour of this kind
-- T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
+- T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie (taking, 2026-12-31, agent t8553)
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
   - Goal: Of the drawings that pass a line's stops about equally near, the shortest is taken; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
-- T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them (taking, 2026-12-31, agent t8438)
+- T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
-  - Context: Landing 1 is on master: Shift+click takes single tracks in and out of the pick, and what changes whole pieces is greyed meanwhile. Landings 2 and 3 are left, in trees of their own.
+- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those (taking, 2026-12-31, agent t8494c)
+  - Context: Landing 3: buttons and look, the wiki pages, the changelog item and the game run. A planned track stays ordinary when its whole piece is rebuilt: settle it there.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
   - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
@@ -634,10 +640,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days
-  - Context: Was T-6538, closed 12-24 as about 1.4 px at closest zoom and unreported. After about 3 days a trip's elapsed time is too coarse, so trains move in small steps.
-  - Goal: Drawn and worked out positions agree within 0.05 m however long a trip has run
-  - Other: artifacts/trainworld/claude-reviews/t6201-diag.md
 
 ### Track and trains
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
