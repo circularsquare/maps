@@ -1288,7 +1288,7 @@ turn back sign the lines of both directions are one list, with no arrow and no g
 ways. A normal line's circles have the same symbols (`usersOf`).
 
 Circles are anchored
-on their tracks and appear from zoom 12.5 at every station, regardless of platform length or track count.
+on their tracks and appear from zoom 12.5 at every offered station, regardless of platform length or track count.
 Below that zoom they merge into a numbered station circle. A single circle stays visible at every zoom.
 Each track's pair alternates between two columns along the platform. The first pair sits toward the end
 opposite side 0's direction. A lone track's buttons sit in the middle.
@@ -1322,8 +1322,11 @@ gesture hints and Done. Enter and Escape also leave. Red removal crosses show in
   the network, with no hover tags; the trip route, capacity tags, traffic widths
   and station circles go; the other lines and their trains are drawn at 30%; the edited line's trains
   stay full.
-- A round toggle marker on every station with track, over everything (a ferry port or BRT station has none,
-  and a click on it as drawn says why the line can't stop there): a stop is a disc in the line's colour
+- A round toggle marker over every station with track until the first stop. Then only stations on track
+  the line's trains can use get markers and platform circles (R109, R26). Existing stops stay removable
+  even on a broken line. For a tram line that also uses train stations, add a tram stop first.
+  Ferry ports and bus stations never get markers. Hovering over or clicking a station without a marker
+  says why the line can't stop there. A stop is a disc in the line's colour
   inside a white ring inside a dark one; other stations are hollow. Stations a stop can be added at
   without changing the line's path (on track the route passes over, or past either end on track
   the line can carry on over) are drawn on top at 80% of a stop's size, white inside a
@@ -1337,8 +1340,8 @@ gesture hints and Done. Enter and Escape also leave. Red removal crosses show in
   platform or a platform on blueprint track at a built station. The station marker stays white or grey
   in that case. Away from the pointer,
   bulk tiers come from the clock worker reading the line's stored route and three track walks (E25). On entering
-  stop editing every station has its marker at once, the line's stops as stops and the others at 65% until the
-  worker answers. After an edit the last answer stands with only the stops changed. A click on a marker adds or
+  stop editing every offered station has its marker at once, the line's stops as stops and the others at 65% until the
+  worker answers. After an edit the stops and track compatibility update immediately. A click on a marker adds or
   removes a stop in one edit among the stops the worker holds then, and never turns the line around a loop. On a stop it
   takes out every visit of it (`toggleStop`), and a loop that loses its first stop closes again on its new first stop, both ways.
   A **shift-click** (mouse only; `oneWayStop`, `TrackApi::one_way_stop`) adds the station as a stop served
@@ -1374,6 +1377,7 @@ gesture hints and Done. Enter and Escape also leave. Red removal crosses show in
 
 `linePlace` (`TrackApi::add_line_via`, `put_via`, `take_place`, `line_vias`). See [Waypoints in track and service](track-and-service.md).
 
+Once the line has a stop, placing or dragging a waypoint passes over track its trains can't use.
 With Shift held over track (a station's marker and a waypoint's dot come first, and a station drawn under
 the pointer is still a stop click), a click puts a waypoint on the one track
   under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping.

@@ -37,7 +37,7 @@ export function toggleReach() {
 }
 
 export function reachPointer(tk: Tools, p: { x: number; y: number } | null, click: boolean) {
-  const hit = p && trackPoint(tk, p.x, p.y, true);
+  const hit = p && trackPoint(tk, p.x, p.y, e => e.kind !== 4);
   if (click && !hit) return toggleReach();
   if (click) pinned.value = hit;
   hover.value = touchInput.peek() ? null : hit;

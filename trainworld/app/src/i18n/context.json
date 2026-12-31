@@ -2765,6 +2765,7 @@
   "stopMarkers.wrongWay": "Hover tag row over a station joined by track that one-way direction prevents this line from reaching, or on a red ring marking that track.",
   "stopMarkers.breaksLine": "Red final row of a station or platform circle hover when adding this stop (or moving it to this platform) would leave the line without a route. The click is allowed.",
   "stopMarkers.breaksLineVia": "Red final row of the Add waypoint hover when a Shift click on track would add the waypoint and leave the line without a route. The click is allowed.",
+  "stopMarkers.otherTrack": "Hover or click refusal when adding a stop or waypoint on track the line's vehicles cannot use. mode is the line's mode.",
   "stopMarkers.unreachable": "Last hover tag row, in red under the click hints, over a station the line being edited has no route to.",
   "stopMarkers.unreachableVia": "Last hover tag row, in red under \"Add waypoint\", over track that no track joins to the stops of a line that isn't running.",
   "stopMarkers.thatStation": "Stands for a station with no name in stopMarkers.oneWayBlocked.",

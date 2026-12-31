@@ -3,7 +3,8 @@
 import "./bubbleTestEnv";
 import "./clock"; // before world: the game modules import each other in a loop
 import { setModeChecked, trackTypeShown } from "./modes";
-import { TRACK_SPECS, TRACK_TYPES } from "./trackKinds";
+import { modeTrack, runsOn, TRACK_SPECS, TRACK_TYPES } from "./trackKinds";
+import { LINE_TYPE_OF, modeOfLineType } from "./trainTypes";
 import { buildLevel, setTrackType } from "./ui";
 
 function same(got: unknown, want: unknown, msg: string) {
@@ -37,4 +38,18 @@ setTrackType("cable");
 same(buildLevel.peek(), 3, "cable starts at +3");
 setTrackType(2);
 same(buildLevel.peek(), -2, "regular level after cable");
+
+// T-8495: docs/ui-building.md "Markers and clicks" and "Waypoints", track rules R109 and R26.
+const rail = ["regular", "highSpeed"];
+const expected = {
+  train: rail, metro: rail, intercity: rail, highSpeed: rail,
+  tram: [...rail, "streetTram", "tram"],
+  monorail: ["monorail"], rubberTyred: ["rubberTyred"], maglev: ["maglev"], cabin: ["cable"],
+};
+for (const [type, allowed] of Object.entries(expected)) {
+  const own = modeTrack(modeOfLineType(LINE_TYPE_OF[type as keyof typeof expected]));
+  if (!own) throw new Error(`Missing track for ${type}`);
+  same(Object.values(TRACK_SPECS).filter(at => runsOn(own, at)).map(at => at.name), allowed, type);
+}
+same(modeTrack("ferry"), undefined, "Ferries have no track");
 console.log("trackKinds: ok");

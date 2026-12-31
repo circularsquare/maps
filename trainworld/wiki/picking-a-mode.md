@@ -18,6 +18,8 @@ Speeds are in [[train-speed]], and how many each holds in [[train-length-and-car
 
 **What can share track.** Train, Metro, Intercity and High speed stop at the same stations and run on train track and high-speed track. High speed only reaches its top speed on high-speed track. Trams have tram track and can run on train and high-speed track too, but trains can't run on tram track. Monorail, rubber-tired metro, maglev and cable cars each keep to their own.
 
+Once a line has a stop, you can only add stops its trains can run to. For a tram line that also uses train stations, add a tram stop first.
+
 **Turning a mode on.** Some modes start switched off. Press the gray plus after the last icon to open the Modes window, then tick the ones you want.
 
 Exact rule: `docs/track-and-service.md` "Trains and lines".

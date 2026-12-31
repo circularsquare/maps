@@ -14,7 +14,7 @@ import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
-import type { LineVia } from "../game/types";
+import type { LineVia, TrackEdge } from "../game/types";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import type { EditOp, PlaceOut, PlaceStop, PlaceVia } from "../workers/protocol";
 import { slotLines } from "./trackStrokes";
@@ -65,7 +65,7 @@ export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim
   };
   const waypoint = (row?: RailAddPosition): Aim => {
     const spot = viaTrack(tk, px, py, hit);
-    if (!spot) return { hint: tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), bad: true };
+    if (!spot) return { hint: waypointHint(tk, px, py), bad: true };
     const op = row ? placeOp(line, row.by, (by) => viaBy(line, row, by, spot)) : { op: "linePlace" as const, line, ...spot };
     return op ? { op, over: onMark } : rowGone();
   };
@@ -105,7 +105,7 @@ export function lineClick(tk: Tools, e: MapMouseEvent): Promise<void> | void {
       tk.addVia(via);
       return;
     }
-    say(tr("toolNotes.viaTap"), true);
+    say(waypointHint(tk, x, y, true), true);
     return;
   }
   if (tk.stops?.swallowed()) return;
@@ -149,10 +149,15 @@ export function lineClick(tk: Tools, e: MapMouseEvent): Promise<void> | void {
 export function viaTrack(tk: Tools, px: number, py: number, hit?: StopHit | null): TrackSpot | null {
   const stops = tk.stops;
   if (!stops?.hasLine()) return null;
-  return stops.platformTrack(hit === undefined ? stops.hit(px, py) : hit) ?? trackPoint(tk, px, py);
+  return stops.platformTrack(hit === undefined ? stops.hit(px, py) : hit) ?? trackPoint(tk, px, py, e => stops.canRun(e));
 }
 
-export function trackPoint(tk: Tools, px: number, py: number, skipBusways = false) {
+function waypointHint(tk: Tools, px: number, py: number, tap = false) {
+  if (tk.stops?.hasLine() && trackPoint(tk, px, py)) return tk.stops.otherTrackText();
+  return tap ? tr("toolNotes.viaTap") : tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() });
+}
+
+export function trackPoint(tk: Tools, px: number, py: number, can?: (e: TrackEdge) => boolean) {
   const w = clickWorld(), n = tk.pickNet, at = pointerLocal(tk.overlay, px, py);
   if (!w || !n || !at) return null;
   // each track as drawn, within the pointer's usual reach of it (`snap` measures from a piece's centre line, which an
@@ -162,7 +167,7 @@ export function trackPoint(tk: Tools, px: number, py: number, skipBusways = fals
   let best = Infinity, hit: { edge: number; slot: number; at: number } | null = null;
   for (const { edge } of edgesNear(n, at[0], at[1], reach) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
     const e = edgeOf(w, edge), pts = n.edgePts.get(edge);
-    if (!e || (skipBusways && e.kind === 4) || !pts || pts.length < 6) continue;
+    if (!e || (can && !can(e)) || !pts || pts.length < 6) continue;
     const r = railAt(rnd, pts, e, at[0], at[1], unit);
     if (!r || r.px >= best) continue;
     best = r.px;

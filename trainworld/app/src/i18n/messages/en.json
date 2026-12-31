@@ -2789,6 +2789,7 @@
   "stopMarkers.wrongWay": "One-way track runs the wrong way",
   "stopMarkers.breaksLine": "Unreachable stop. The line will not run if this stop is added.",
   "stopMarkers.breaksLineVia": "Unreachable waypoint. The line will not run if this waypoint is added.",
+  "stopMarkers.otherTrack": "{mode, select, tram {Trams can't run here.} monorail {Monorails can't run here.} rubberTyred {Rubber-tired metros can't run here.} maglev {Maglevs can't run here.} cable {Cable cars can't run here.} other {Trains can't run here.}}",
   "stopMarkers.unreachable": "Unreachable stop",
   "stopMarkers.unreachableVia": "Unreachable waypoint",
   "stopMarkers.thatStation": "That station",

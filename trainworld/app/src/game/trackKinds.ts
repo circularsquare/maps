@@ -19,6 +19,8 @@ export function specOf(e: Piece | number): TrackSpec {
   return spec;
 }
 export const joins = (a: TrackSpec, b: TrackSpec) => a.joinGroup === b.joinGroup;
+// Within the shared group, trams can use train track but trains can't use tram track (R26).
+export const runsOn = (own: TrackSpec, at: TrackSpec) => joins(own, at) && at.family <= own.family;
 /** A kind's upkeep a day per km of double track where ground rail's rate (`upkeepRateAt`) is `rate`, before the economy. */
 export const flatRate = (spec: TrackSpec, rate: number) => rate * spec.upkeep - spec.upkeepCut;
 export const isTram =(e: Piece) => specOf(e).family === TRACK_SPECS.tram.family;
@@ -39,6 +41,7 @@ export const TRACK_TYPES = {
   kind: TrackSpec; look: string; snaps: string | null; real: string | null; plain: boolean; ramps: boolean; startLevel: number | null;
 }>;
 export type TrackType = keyof typeof TRACK_TYPES;
+export const modeTrack = (mode: TransitMode): TrackSpec | undefined => Object.values(TRACK_TYPES).find(row => row.mode === mode)?.kind;
 export const drawingSpec = (type: TrackType, street = false) =>
   street && TRACK_TYPES[type].snaps === "tram" ? TRACK_SPECS.streetTram : TRACK_TYPES[type].kind;
 

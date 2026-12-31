@@ -1,5 +1,5 @@
 // Stop editing on the map (T-233, docs/ui-building.md): while a line's stops are being edited every
-// station with track carries a round toggle marker over everything else. A stop is a disc in the line's
+// station with usable track carries a round toggle marker over everything else. A stop is a disc in the line's
 // colour inside a white or blueprint ring inside a dark one; the others are hollow, with no
 // line colour at all (a plain grey ring, T-476). Stations a stop can be added at without changing
 // the line's path (on it, or past an end on track it can carry on over, T-237) are drawn on top, a
@@ -27,7 +27,8 @@ import { stationNodes } from "../game/links";
 import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
-import { TRACK_SPECS } from "../game/trackKinds";
+import { modeTrack, runsOn, specOf, TRACK_SPECS } from "../game/trackKinds";
+import { modeOf } from "../game/vehicle";
 import type { LineInput, LineVia, StationInput, TrackEdge, TrackNode, WorldView } from "../game/types";
 import { stopRowAdd, lineDraft, loopTap, newLine, stopEditing, viaTap } from "../game/ui";
 import { afterStopEdits, rightHand, say, stopsQueued, world } from "../game/world";
@@ -87,6 +88,7 @@ export type StopTier =
   | "tram"
   /** a ferry port or BRT station, which has no track */
   | "noTrack"
+  | "otherKind"
   /** track joins it to the line, but one-way track direction blocks it (T-5193) */
   | "oneWay"
   /** adding it makes the line's trains reverse at a station where they did not (T-797) */
@@ -121,7 +123,8 @@ const LOOP_REST_MS = 600;
  * took its place), or no worker to ask */
 type LoopRead = "in" | "skipped" | "none";
 /** the tiers a plain click refuses */
-const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["tram", "noTrack", "oneWay"]);
+const HIDDEN_TIERS: ReadonlySet<StopTier> = new Set(["noTrack", "otherKind"]);
+const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set([...HIDDEN_TIERS, "tram", "oneWay"]);
 /** the marker tiers of a stop of the line (its loop offers are kept apart, `loopOffers`) */
 const isStop = (tier: StopTier | undefined) => tier === "on" || tier === "open";
 /** the tiers whose right click does something */
@@ -241,7 +244,7 @@ function platUsersFrom(d: Float64Array, w: WorldView): Map<string, number[]> {
 }
 
 /** In the order a click prefers when markers overlap: the stops, then the ones that can be added. */
-const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, noTrack: 0, oneWay: 0 };
+const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, noTrack: 0, otherKind: 0, oneWay: 0 };
 
 export class StopMarkers {
   private box: HTMLDivElement;
@@ -277,7 +280,7 @@ export class StopMarkers {
   private loopWait: { line: number } | null = null;
   /** T-7575: the pointer still on stop `id`, and the timer that asks the loop offers for its tag */
   private rest: { id: string; timer: number } | null = null;
-  private tram = false;
+  private mode: ReturnType<typeof modeOf> = "train";
   private seenWorld: WorldView | null = null;
   private seenLine: number | null = null;
   /** T-3159: a clicked marker drawn in its new tier at the click, until its edit is answered; `n` clicks are out */
@@ -423,7 +426,7 @@ export class StopMarkers {
       }
       const st = w.lineStats[this.line.id];
       this.colour = this.line.colour;
-      this.tram = !!st?.tram;
+      this.mode = modeOf(st);
       this.exact = !!st?.exact;
       this.visits = st?.visits ?? [];
       this.oneWay = new Map(Object.entries(st?.oneWayAt ?? {}));
@@ -443,9 +446,10 @@ export class StopMarkers {
       const stops = new Set(this.line.stops), last = sameLine ? this.tiers : null;
       this.tiers = new Map(w.save.stations.map((s): [string, StopTier] => {
         const was = last?.get(s.id);
-        return [s.id, s.port || s.brt ? "noTrack" : stops.has(s.id) ? "on" : !was ? "reroute" : isStop(was) ? "route" : was];
+        return [s.id, s.port || s.brt ? "noTrack" : stops.has(s.id) ? "on" : !was || was === "otherKind" ? "reroute" : isStop(was) ? "route" : was];
       }));
       this.applyGuesses();
+      this.applyKinds(stops);
       // ask markers before platforms so non-stop markers don't queue behind `askPlats`
       const asked = ++this.asked;
       void queryClock({ what: "markerTiers", line: id }).then((d) => {
@@ -454,6 +458,7 @@ export class StopMarkers {
         this.tiers = parsed.tiers;
         this.oneWayStations = parsed.oneWayStations;
         this.applyGuesses();
+        this.applyKinds(stops);
         this.place();
         this.overlay.invalidate();
       });
@@ -837,6 +842,25 @@ export class StopMarkers {
     return this.tiers.get(id) ?? "cut";
   }
 
+  private applyKinds(stops: ReadonlySet<string>) {
+    if (!stops.size) return;
+    const own = modeTrack(this.mode);
+    if (!own) return;
+    // Even on a broken mixed line every existing stop must stay removable.
+    for (const [id, s] of this.stations) {
+      if (!stops.has(id) && this.tierOf(id) !== "noTrack" && !runsOn(own, specOf(s))) this.tiers.set(id, "otherKind");
+    }
+  }
+
+  canRun(edge: TrackEdge) {
+    const own = this.line?.stops.length && modeTrack(this.mode);
+    return !own || runsOn(own, specOf(edge));
+  }
+
+  otherTrackText() {
+    return t("stopMarkers.otherTrack", { mode: this.mode });
+  }
+
   private applyGuesses() {
     if (!this.line) return;
     const head = `${this.line.num}:`;
@@ -909,8 +933,8 @@ export class StopMarkers {
       let on = false, x = 0, y = 0;
       const box = i === undefined ? undefined : this.placeOf(n, id, i);
       const headingOf = (h: number) => headingOnScreen(this.overlay, n, id, h + (box?.turn ?? 0), this.index);
-      // a station with no track gets no marker; its tier stays, for the click on the station as drawn (`isRefused`)
-      if (i !== undefined && box && tier !== "noTrack" && !this.overlay.renderer.stationHidden(i) && !(box.moved && hidden.blueprints)) {
+      // Keep the tier for a click on the station as drawn (`isRefused`).
+      if (i !== undefined && box && !HIDDEN_TIERS.has(tier) && !this.overlay.renderer.stationHidden(i) && !(box.moved && hidden.blueprints)) {
         // the platform's middle, as the station is drawn
         [x, y] = this.overlay.toScreen(box.x + box.mx, box.y + box.my);
         on = x > -pad && y > -pad && x < this.overlay.cssW + pad && y < this.overlay.cssH + pad;
@@ -1176,8 +1200,9 @@ export class StopMarkers {
 
   private reverseWords(node: number): string {
     const id = this.byNum.get(node), name = id && this.names.get(id);
-    if (!id) return t("stopMarkers.reverseEnd", { tram: this.tram });
-    return name ? t("stopMarkers.reversedAt", { name, tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram });
+    const tram = this.mode === "tram";
+    if (!id) return t("stopMarkers.reverseEnd", { tram });
+    return name ? t("stopMarkers.reversedAt", { name, tram }) : t("stopMarkers.reverseSome", { tram });
   }
 
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
@@ -1244,7 +1269,7 @@ export class StopMarkers {
     if (!hit || hit.side === null) return null;
     const node = world.peek()?.nodes.get(Number(hit.id));
     const edge = this.stationEdge(node), slot = platformSlots(node)?.get(hit.place);
-    if (!node || !edge || slot === undefined) return null;
+    if (!node || !edge || slot === undefined || !this.canRun(edge)) return null;
     const at = node.anchorM === undefined ? (edge.a === node.id ? 0 : 1) : node.anchorM / edge.lengthM;
     return { edge: edge.id, slot, at };
   }
@@ -1286,7 +1311,7 @@ export class StopMarkers {
   /** What hovering `aim` says: its click, with what the click does to the line, then the right click where that does
    * something (T-3109). */
   private words(aim: Aim): (string | HTMLElement)[] {
-    if ("refused" in aim) return [this.nameOf(aim.refused.id), this.noTrackText(aim.refused.id)];
+    if ("refused" in aim) return [this.nameOf(aim.refused.id), this.noStopText(aim.refused.id)];
     if ("via" in aim) return [t("stopMarkers.removeWaypoint"), t("ferryDraw.dragMove")];
     if ("over" in aim) return this.addWords(aim.op, aim.over ? [this.nameOf(aim.over.id)] : [], t("ferryDraw.addWay"));
     if (!("mark" in aim)) return [];
@@ -1384,7 +1409,8 @@ export class StopMarkers {
     return this.addWords(op, [name, ...oneWayNote], t("stopMarkers.add"), shiftAdd);
   }
 
-  private noTrackText(id: string): string {
+  private noStopText(id: string): string {
+    if (this.tierOf(id) === "otherKind") return this.otherTrackText();
     return t(world.peek()?.nodes.get(Number(id))?.brtStation ? "issues.brtStop" : "issues.portStop");
   }
 
@@ -1486,6 +1512,12 @@ export class StopMarkers {
     this.pointer = { px, py };
     this.clicked = keyOf(mark);
     const refusedAt = stopClick();
+    const bulk = this.tierOf(id);
+    if (HIDDEN_TIERS.has(bulk)) {
+      loopTap.value = false;
+      this.refuseMark(id, [this.noStopText(id)], px, py);
+      return;
+    }
     // T-3118: the touch Loop button was on
     if (loopTap.peek()) {
       loopTap.value = false;
@@ -1493,10 +1525,9 @@ export class StopMarkers {
     }
     const plain: PathTarget | null = this.line && side === null ? { what: "editPath", op: { op: "toggleStop", line: this.line.num, station: Number(id) } } : null;
     const dry = plain && hoverAnswer(plain), hoverWhy = dry?.routed === null ? dry.code : undefined;
-    const bulk = this.tierOf(id);
     const refused: StopTier = hoverWhy === 9 ? "tram" : hoverWhy === 11 ? "oneWay" : bulk;
-    if (refused === "tram" || refused === "noTrack") {
-      this.refuseMark(id, [refused === "noTrack" ? this.noTrackText(id) : t("issues.tramTrack")], px, py);
+    if (refused === "tram") {
+      this.refuseMark(id, [t("issues.tramTrack")], px, py);
       return;
     }
     if (refused === "oneWay") {
