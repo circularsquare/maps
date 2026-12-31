@@ -392,13 +392,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8490 [P2] {L:track-rework} {after:T-8473} Track drawn on from a widened double takes its directions
   - Context: Draw a double, add a track on each side, then draw four tracks on from its end: every track meets one running the other way, and no train gets through. On master too, rare. Plan, checked: notes/T-8490-plan.md. The old aim, the side of a double the player reversed, is dropped: none in 36 saves.
   - Goal: Four tracks drawn on from a widened double run the same ways as the track they start from
-- T-8492 [P2] {L:track-rework} {waits:T-8476 on master (stack125)} A mended line takes the free platform at its ends
+- T-8492 [P2] {L:track-rework} {waits:T-8503 on master, same functions in turns.rs} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
 - T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev (taking, 2026-12-31, agent t8493)
   - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
   - Goal: Selected track can be rebuilt as every kind of track the game has enabled
-- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
+- T-8494 [P2] {L:track-rework} {waits:T-8493 on master, it builds on it} Select some tracks of a bundle and rebuild only those
   - Context: Anita 12-30: rebuild one or two tracks of a bundle as another kind, e.g. 2 of a quad as high speed; it may split the bundle if one can't hold several kinds. Shift clicking on the map should add tracks of the same bundle to the selection; today 2 parallel tracks of a quad can't be selected.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (taking, 2026-12-31, agent t8498)
