@@ -19,9 +19,14 @@ Tree t8533 at 1a5514e63 against the T-8518 tree at bcba16709: each its own pipel
   `own side: Roma Viterbo (Urbana) left (243 of 243). Drawn otherwise: C runs left, drawn right (409 of 409)` and `own side: 21 left (88 of 88)`. Madrid has none.
   Rome's C stays on the left, as the plan decides for metros.
 
+## Against the shipped builds (T-8515's compare, run after the above)
+- Rome: nothing moved. Madrid: only R moves, 7.1 -> 21.9 trains an hour (asks 19.8).
+- **Stockholm stops:** tram 7 (Norrmalmstorg - Skansen) runs 1,225 m from Skansen to Djurgårdsskolan, where the shipped one runs 213 m, partly on track the map doesn't have.
+  Its trains go 3.5 -> 3.2 an hour and its round trip 34 -> 38 min. The T-8518 tree has the same detour, so neither T-8533 nor its sides cause it. The cause was not traced.
+
 ## Not checked
 - The other cities the rule or the entries touch: Buenos Aires, Hangzhou, Sao Paulo, Budapest, Chicago, Kolkata.
-- No comparison with the shipped builds. No map or game was looked at; sides were read from the saves.
+- No map or game was looked at; sides were read from the saves.
 - No tests were run here.
 
 Scripts and logs: `artifacts/trainworld/scratch/trial-1231/t8533/` (`drive3.py`, `lines3.py`, `rep.py`, `run.log`, `old/`, `new/`).

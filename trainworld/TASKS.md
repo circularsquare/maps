@@ -355,6 +355,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back
   - Context: T-8518's trial (notes/T-8518-trial.md): Berlin S41 and S42, Shanghai 4 (two patterns), Moscow metro 5 and 11 are stored as open lines whose two ends are stations of the same name 9 to 64 m apart, so trains turn there. Older than that change; look through all 63 for more.
   - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
+- T-8552 [P2] {L:real-networks} Stockholm's tram 7 takes a detour in fresh builds
+  - Context: T-8515's comparison, 12-31: Norrmalmstorg - Skansen runs 1,225 m from Skansen to Djurgardsskolan, the shipped build 213 m, on a hop partly off the map. In the T-8518 tree too; cause not traced yet (notes/T-8552.md).
+  - Goal: The hop is as short as in the shipped build, and no other rebuilt city has a new detour of this kind
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -364,7 +367,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
   - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
-- T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
+- T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too (taking, 2026-12-31, agent t8528)
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
 - T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle (taking, 2026-12-31, agent t8548)
@@ -402,7 +405,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-31, agent t8484c)
   - Context: landings 3 and 4: the clock button and the memory behind it, then the Issues rows
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
