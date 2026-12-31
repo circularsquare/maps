@@ -138,3 +138,7 @@ VERDICT: simplest
 
 ## Added by the orchestrator (12-31 06:35)
 Madrid is part of this build: its entry in `realauto.json` goes from `"left": true` to `"left": {"metro": true}` (trains measure right 10 to 0, trams and light rail 4 to 0, metro left 12 to 0). The order is T-8518, then this one; T-8515 beside either. The orchestrator builds Rome, Stockholm and Madrid before the landing.
+From the check (notes/T-8533-check.md, PASS WITH FIXES), all three taken:
+- `running_side` counts every kind in `OSM_KIND` for the report, monorail too (Cairo, Kitakyushu); only trams, light rail and trains may follow their own tracks.
+- With Madrid's new entry its trains, trams and light rail go by their kinds' measured side: no Madrid line in `odd`, and `other` holds kinds, no route keys. This replaces the two notes on Madrid above.
+- Compile with `venv/Scripts/python.exe trainworld/tools/agent_cargo.py check`. A line without a `route` value counts as having no side of its own; it doesn't stop the build.
