@@ -21,3 +21,7 @@ Budget: logic
 
 ## Production files
 - `trainworld/app/src/ui/inspector/TrainTable.tsx`
+- `trainworld/docs/ui-windows.md`
+
+## From the check (12-31, notes/T-8444-check.md), all taken
+The fault is still there on master in a narrower form (T-8454 fills an Exact line's past hours; a line on Simple is still empty, and Exact opens at the start of the day). Hoist `k` so `zoomAt` can commit it; the line numbers have moved, see the check; the proof is its (a) and (b) on helsinki-day-121; docs/ui-windows.md says when the chart opens where.
