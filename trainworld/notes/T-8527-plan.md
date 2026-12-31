@@ -66,3 +66,8 @@ In the docs: `Run::platform_span` by name and R40's code list. The changelog thr
 1. `start_stand` keeps its last answer, `Some((self.leave_side(p0)?, None))`, when `start_point` is `None`: `settle_auto` and `migrate_runs` read it (a station with no platform on that track).
 2. Build the tree's WASM (`agent_cargo.py wasm`) before `edit-work.mjs`.
 3. Changelog items with `--area track --fix`.
+
+## Settled at the review (12-31 04:50), wins over step 2 of part A
+A circle (`LoopKind::Circle`) never turns at its first stop: that stop is the same arrival as its last, so `stop_platform` reads the lap's last hop there as for any later stop and doesn't call `start_point`. A balloon still does. Reason: with
+`start_point` a circle whose track has no platform at that station would get the platform across the tracks, which master never gave. `stop_platform` answering None when the run before lost its last track is accepted: only the guard's spans see
+it, for the moment before the line is worked out again. `picture_rows` for the test is accepted.
