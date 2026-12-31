@@ -14,7 +14,7 @@ A line over the joint [run, `artifacts/trainworld/scratch/track-lead/sides/on3.m
 | The same with the directions matched by hand | runs, 669 s | asks for crossovers, as any double does |
 
 With one track added and three drawn on, 121 meets a default triple: one of the three tracks is head-on. That line still runs.
-In the saves: 30,648 joints between pieces with the same number of tracks, one like this with nothing set by the player, a triple (`ho2.mjs`; it finds both known scenes). So it is rare, but a player who meets it has track that looks right and carries no trains.
+In the saves: 30,648 joints between pieces with the same number of tracks, one like this with nothing set by the player, a triple (`ho2.mjs`; it finds both known scenes). So it is rare, but a player can see it: with four tracks no train gets through, on track that looks right, and nothing says why. (An earlier message of mine gave about 1,100 joints: that count left out pieces on default directions.)
 
 **Cause [read]:** `lay_joins` (`world/reroute.rs`) works in this order: store the drawn joins; `end_ops`, which copies directions; then clear the loose ends that meet the new track and join them (`meet_pairs_skip`).
 An added track's end stays loose until something meets it. So when `end_ops` asks, `carried_partner` finds nothing for the outer slots, and `carried_ways` gives up for the whole piece, as it should for a real partial fork. A drawn quad has no loose ends and copies today [run].
@@ -36,7 +36,7 @@ changes, or an end that had one partner now has two, stop and send it to me with
 
 ## Tests
 In `wasm/flip_tests.rs`, in place. No new test function with its own `#[test]`.
-- A new helper `t8490_continue_widened_double`, called from `t3297_flip_keeps_a_flyover_grade_separated` like the t8473 ones. Landing 1 took its own version out before it landed (it expected the fault). The scene: `TrackApi::new(-73.985, 40.758, true)`, automatic
+- A new helper `t8490_continue_widened_double`, called from `t3297_flip_keeps_a_flyover_grade_separated` like the t8473 ones. Landing 1's own version, `t8473_continue_widened_double`, expects the fault: if it is still on master, delete it and its call (approved). The scene: `TrackApi::new(-73.985, 40.758, true)`, automatic
   crossovers on, cash 1e9, `set_quad_by_direction(false)`; `let d = stretch(&mut a, 0.0, 3000.0, 2)`; `add_track(&[d], 1)`, then `-1`; `slot_ways(d)` is `[1, 2, 1, 2]`. `set_route_pick(&[d, recs[0].key, edge_len, recs[1].key, -1.0, -1.0, -1.0, -1.0])`, all as f64, then
   `let e = stretch(&mut a, 3000.0, 6000.0, 4)`. `joined_ends(e, 0, slot)` is `[(d, 1, slot)]` for all four.
   Expected: `slot_ways(e)` is **`[1, 2, 1, 2]`, all four marked**; after Automatic `[2, 1, 2, 1]`, unmarked. Today it gives `[2, 1, 2, 1]` at once.
