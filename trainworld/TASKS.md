@@ -59,7 +59,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8536 [P3] {L:loading} Old saves convert the same whatever has loaded (taking, 2026-12-31, agent t8536)
+- T-8536 [P3] {L:loading} Old saves convert the same whatever has loaded
   - Context: Landing B of notes/T-8534-plan.md, 12-31: the typical save counts 464 old stations with all files, 491 without water, 536 without water and heights, because the merge tests the track's price. The plan takes that test out, so the save alone decides. About 40 minutes, sim/src/track/legacy.rs.
   - Goal: An old save opens with the same stations every time, online or off
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -236,11 +236,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian (taking, 2026-12-31, agent t4248c)
-  - Context: landing 3, the schematic
-  - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
-  - Other: notes/T-4248.md
-  - Plan: notes/T-4248-L3-plan.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
@@ -363,7 +358,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (taking, 2026-12-31, agent t8473b)
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox
   - Plan: notes/T-8473-plan-L2.md
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
@@ -397,7 +392,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
-- T-8530 [P1] {L:track-rework} Very short lines get both crossovers at a Terminal (taking, 2026-12-31, agent t8530)
+- T-8530 [P1] {L:track-rework} Very short lines get both crossovers at a Terminal
   - Context: Since T-7911 (c428247a8): a two stop line under about 1 km with Terminals gets one crossover per end, so one platform turns its trains and service halves. Istanbul F3, Nagoya K, Taipei Xinbeitou in the rebuild; players too. scratch/t8515 has the trials.
   - Goal: A 777 m line with Terminals gets 4 crossovers; F3 runs about 14.6 trains an hour again
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
