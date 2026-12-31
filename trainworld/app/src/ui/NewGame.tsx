@@ -1,6 +1,6 @@
 // T-728: the new game sheet, shared by the start menu and the saves panel. Normal or sandbox, then
 // where to start: one of five suggested cities or the player's location (T-1132), any registry city
-// or zone found by name, or the world map. In a sandbox, the player can start from a real network (T-731).
+// or zone found by name, or the world map. In a sandbox, the player can start from real networks (T-731).
 
 import { FindInput } from "./FindInput";
 import { Icon } from "../map/icons";
@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { CITIES, cityById, isCity, zonesTouching, ZONE_REACH_M, type City, type CityId } from "../game/cities";
 import { zoneHolding } from "../game/realms";
 import { cityMatch, matchScore, normalise } from "../game/search";
-import type { GameMode, NewGameSpec, RealNames } from "../workers/saveFile";
+import type { GameMode, NewGameSpec, RealNames, RealPart } from "../workers/saveFile";
 import { letterOf } from "../game/lineLetter";
 import { dataUrl } from "../game/dataBase";
 import { display } from "../game/ui";
@@ -18,9 +18,10 @@ import { startTier } from "../game/startDifficulty";
 import { newGameEnd, setStartAt } from "./locate";
 import { language, t, tCountry } from "../i18n";
 import { tPlace } from "../i18n/places";
-import { REAL_STARTS, networkOf, pickNames } from "../game/realStarts";
+import { REAL_STARTS, countryAlone, partsOf, pickNames, type RealPick } from "../game/realStarts";
 import { RealNetworks } from "./RealNetworks";
 import { patientFetch } from "../workers/patientFetch";
+import { FetchLine } from "../workers/fetchLine";
 import { startRightHand } from "../game/runningSide";
 import { homeCountry } from "../game/flags";
 import { readMod, modEntries, type ModSettings } from "../game/modSettings";
@@ -113,19 +114,39 @@ function usePinnedTop(sheet: RefObject<HTMLElement | null>) {
   }, []);
 }
 
-/** The real network's save for a start city (T-731). */
-async function realNetwork(id: string): Promise<ArrayBuffer> {
-  const r = await patientFetch(dataUrl(`real/${id}.save`));
+/** Files of the picked real networks downloading at once */
+const REAL_FILES = 8;
+
+const arrived = (r: Response) => {
   if (!r.ok) throw new Error(`${r.status}`);
-  return r.arrayBuffer();
+  return r;
+};
+
+/** The picked networks' files. The first that can't be had stops them all, and its network's name is the error. */
+async function realNetworks(picks: RealPick[], lang: string, signal: AbortSignal): Promise<RealPart[]> {
+  const line = new FetchLine(REAL_FILES);
+  // read to its end within its place in the line, so the wait for a place never counts as silence
+  const get = <T,>(file: string, read: (r: Response) => Promise<T>) =>
+    line.run(() => 2, async () => read(await patientFetch(dataUrl(`real/${file}`), { signal })));
+  return Promise.all(picks.map(async ({ row: { id }, drop, name }) => {
+    try {
+      const [save, names, stations] = await Promise.all([
+        get(`${id}.save`, (r) => arrived(r).arrayBuffer()),
+        get(`${id}.names.json`, (r) => realNames(r, lang)),
+        // without its places the whole country would open, so a missing or unreadable one is a failed download
+        drop.length ? get(`${id}.regions.json`, (r): Promise<Record<CityId, [number, number][]>> => arrived(r).json()) : undefined,
+      ]);
+      return { id, save, names, drop: drop.length ? drop.flatMap((region) => stations![region].flat()) : undefined };
+    } catch (cause) {
+      throw new Error(name, { cause });
+    }
+  }));
 }
 
-async function realNames(id: string, lang: string): Promise<RealNames | undefined> {
-  const r = await patientFetch(dataUrl(`real/${id}.names.json`));
+async function realNames(r: Response, lang: string): Promise<RealNames | undefined> {
   if (r.status === 404) return;
-  if (!r.ok) throw new Error(`${r.status}`);
   type Translations = Record<string, string>;
-  const data: { stations: [string, number, number, Translations][]; lines: [number, string, Translations][] } = await r.json();
+  const data: { stations: [string, number, number, Translations][]; lines: [number, string, Translations][] } = await arrived(r).json();
   const names: RealNames = { stations: [], lines: [] };
   for (const [old, x, y, row] of data.stations) {
     if (row[lang]) names.stations.push([old, x, y, row[lang]]);
@@ -162,7 +183,7 @@ export function ModButton({ draft, onFile }: { draft: Draft; onFile?: () => void
   </>;
 }
 
-/** The sheet. `onStart` gets the new game, with its real network downloaded when chosen. */
+/** The sheet. `onStart` gets the new game, with its real networks downloaded when chosen. */
 export function NewGameSheet({ onStart, onBack, heading = true, draft, children }: {
   onStart: (spec: NewGameSpec) => void; onBack: () => void; heading?: boolean;
   draft: Draft; children?: ComponentChildren;
@@ -182,25 +203,26 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
   const [here, setHere] = useState<"idle" | "asking" | "failed">("idle");
   const [located, setLocated] = useState<{ zone: string | null; at: [number, number] } | null>(null);
   const asked = useRef(0);
+  const download = useRef<AbortController>(null);
   const first = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   usePinnedTop(root);
   useEffect(() => first.current?.focus(), []);
-  useEffect(() => () => { asked.current++; }, []);
+  useEffect(() => () => { asked.current++; download.current?.abort(); }, []);
   const hits = useMemo(() => (start && isCity(start) && text === shown(cityById(start)) ? [] : findStart(text)), [text, start]);
   const startId = located ? located.zone : start;
   const city = startId ? cityById(startId) : null;
-  const real = mode === "sandbox" ? networkOf(regions) : undefined;
+  const country = mode === "sandbox" ? countryAlone(regions) : undefined;
   const names = pickNames(regions);
-  const selectedCity = real?.country ? null : start;
-  const name = real ? names[0].name : city && shown(city);
+  const selectedCity = country ? null : start;
+  const name = country ? country.name : city && shown(city);
   const setPlace = (id: CityId | null, next: CityId[]) => {
     asked.current++;
     setHere("idle");
     setRegions(next);
     setStart(id);
     setLocated(null);
-    setText(id && !networkOf(next)?.country && !START_CITIES.includes(id) ? shown(cityById(id)) : "");
+    setText(id && !countryAlone(next) && !START_CITIES.includes(id) ? shown(cityById(id)) : "");
     setCursor(0);
     draft.error.value = null;
   };
@@ -223,23 +245,27 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
     }, () => { window.clearTimeout(timer); fail(); }, { timeout: LOCATE_WAIT_MS });
   };
   const go = async () => {
-    if (busy) return;
+    if (draft.busy.peek()) return;
+    draft.busy.value = true;
+    draft.error.value = null;
+    // a location still on its way would change the start under the download
+    asked.current++;
+    setHere("idle");
     const spec: NewGameSpec = { mode, mod, start: startId ?? undefined };
-    if (real) {
-      spec.realId = real.id;
-      if (real.country) spec.realName = names[0].name;
-      draft.busy.value = true;
+    if (mode === "sandbox" && regions.length) {
+      const picks = partsOf(regions), { signal } = download.current = new AbortController();
+      spec.realId = picks[0].row.id;
+      if (country) spec.realName = country.name;
       try {
-        spec.real = await Promise.all([real.id].map(async (id) => {
-          const [save, names] = await Promise.all([realNetwork(id), realNames(id, language.peek())]);
-          return { id, save, names };
-        }));
-        if (!root.current) return;
-      } catch {
+        spec.real = await realNetworks(picks, language.peek(), signal);
+      } catch (err) {
+        if (signal.aborted) return;
+        download.current.abort();
         draft.busy.value = false;
-        draft.error.value = t("newGame.downloadFailed", { city: names[0].name });
+        draft.error.value = t("newGame.downloadFailed", { city: (err as Error).message });
         return;
       }
+      if (signal.aborted) return;
     } else {
       spec.rightHand = startRightHand(startId, home);
     }
@@ -250,64 +276,66 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
   };
   const modeBtn = (m: GameMode, label: string, tip: string | undefined, ref?: typeof first) => (
     <button ref={ref} class={"btn" + (mode === m ? " on" : "")} aria-pressed={mode === m} data-mode={m} data-tip={tip} onClick={() => {
-      if (m === "normal" && real?.country) pick(real.start);
+      if (m === "normal" && country) pick(start);
       setMode(m);
     }}>{label}</button>
   );
   return (
     <div class="new-game" ref={root}>
       {heading && <h2 class="new-game-title">{t("newGame.title")}</h2>}
-      <div class="group new-game-mode">
-        {modeBtn("normal", t("newGame.normal"), undefined, first)}
-        {modeBtn("sandbox", t("newGame.sandbox"), t("newGame.sandboxTip"))}
-      </div>
-      <div class="new-game-where">
-        <span class="start-head">{t("newGame.startIn")}</span>
-        <div class="new-game-cities">
-          {START_CITIES.map((id) => (
-            <button class={"btn text" + (selectedCity === id ? " on" : "")} aria-pressed={selectedCity === id} data-city={id} onClick={() => pick(id)}>{shown(cityById(id))}</button>
-          ))}
-          {CAN_LOCATE && <button class={"btn text new-game-here" + (located ? " on" : "") + (here === "failed" ? " muted" : "")} aria-pressed={!!located} data-state={located ? "located" : here} disabled={here === "asking"} onClick={locate}>
-            {here === "asking" ? t("newGame.locating") : here === "failed" ? t("newGame.locationUnavailable") : t("newGame.currentLocation")}
-          </button>}
+      <div class="new-game-choices" inert={busy}>
+        <div class="group new-game-mode">
+          {modeBtn("normal", t("newGame.normal"), undefined, first)}
+          {modeBtn("sandbox", t("newGame.sandbox"), t("newGame.sandboxTip"))}
         </div>
-        <span class="new-game-or muted small">{t("newGame.or")}</span>
-        <FindInput type="text" class="new-game-find" onClear={() => pick(null)} aria-label={t("newGame.findCity")} placeholder={t("newGame.findCity")} value={text} maxLength={60}
-          onInput={(e) => { setText((e.target as HTMLInputElement).value); setCursor(0); setRegions([]); if (start && !START_CITIES.includes(start)) setStart(null); setLocated(null); }}
-          onKeyDown={(e) => {
-            if (composing(e)) return;
-            if (e.key === "ArrowDown" && hits.length) { e.preventDefault(); setCursor((cursor + 1) % hits.length); }
-            else if (e.key === "ArrowUp" && hits.length) { e.preventDefault(); setCursor((cursor + hits.length - 1) % hits.length); }
-            else if (e.key === "Enter" && hits.length) { e.preventDefault(); pick(hits[cursor].city.id); }
-            else if (e.key === "Escape" && text) { e.preventDefault(); e.stopPropagation(); pick(null); }
-          }} />
-        {hits.length > 0 && <ul class="new-game-hits" role="listbox">
-          {hits.map(({ city: c, matched }, i) => (
-            <li role="option" aria-selected={i === cursor} class={i === cursor ? "on" : ""} data-city={c.id} onMouseDown={(e) => { e.preventDefault(); pick(c.id); }}>
-              <span>{shown(c)}{matched && <span class="muted small">{t("newGame.matched", { alias: matched })}</span>}<TierWord id={c.id} /></span><span class="muted small">{countryOf(c)}</span>
-            </li>
-          ))}
-        </ul>}
-        <span class="new-game-or muted small">{t("newGame.or")}</span>
-        <button class={"btn text new-game-map" + (!startId && !located ? " on" : "")} aria-pressed={!startId && !located} onClick={() => pick(null)}>{t("newGame.chooseOnMap")}</button>
-      </div>
-      {mode === "sandbox" && REAL_STARTS.length > 0 && <button class={"btn text new-game-real" + (regions.length ? " on" : "")}
-        disabled={busy} aria-haspopup="dialog" onClick={() => setShowNetworks(true)}
-        data-tip={real ? t("newGame.realTip", { city: names[0].name }) : undefined}>
-        {names.length > 1 ? t("newGame.realPickedMany", { count: regions.length })
-          : names.length ? t("newGame.realPicked", { name: names[0].name }) : t("newGame.realNetwork")}
-      </button>}
-      {showNetworks && <RealNetworks regions={regions} onPick={pickRegions} onClose={() => setShowNetworks(false)} />}
-      {mod && <div style={{ overflowWrap: "anywhere" }}>
-        <button class="btn text" disabled={busy} onClick={() => { draft.mod.value = undefined; draft.error.value = null; }}>{t("newGame.removeMod")}</button>
-        <div class="callout">
-          <strong>{mod.name}</strong>
-          <div class="small" dir="ltr" style={{ maxHeight: "16vh", overflowY: "auto" }}>
-            {modEntries(mod).map(entry => <div>{entry}</div>)}
+        <div class="new-game-where">
+          <span class="start-head">{t("newGame.startIn")}</span>
+          <div class="new-game-cities">
+            {START_CITIES.map((id) => (
+              <button class={"btn text" + (selectedCity === id ? " on" : "")} aria-pressed={selectedCity === id} data-city={id} onClick={() => pick(id)}>{shown(cityById(id))}</button>
+            ))}
+            {CAN_LOCATE && <button class={"btn text new-game-here" + (located ? " on" : "") + (here === "failed" ? " muted" : "")} aria-pressed={!!located} data-state={located ? "located" : here} disabled={here === "asking"} onClick={locate}>
+              {here === "asking" ? t("newGame.locating") : here === "failed" ? t("newGame.locationUnavailable") : t("newGame.currentLocation")}
+            </button>}
           </div>
-          {t("newGame.modWarning")}
+          <span class="new-game-or muted small">{t("newGame.or")}</span>
+          <FindInput type="text" class="new-game-find" onClear={() => pick(null)} aria-label={t("newGame.findCity")} placeholder={t("newGame.findCity")} value={text} maxLength={60}
+            onInput={(e) => { setText((e.target as HTMLInputElement).value); setCursor(0); setRegions([]); if (start && !START_CITIES.includes(start)) setStart(null); setLocated(null); }}
+            onKeyDown={(e) => {
+              if (composing(e)) return;
+              if (e.key === "ArrowDown" && hits.length) { e.preventDefault(); setCursor((cursor + 1) % hits.length); }
+              else if (e.key === "ArrowUp" && hits.length) { e.preventDefault(); setCursor((cursor + hits.length - 1) % hits.length); }
+              else if (e.key === "Enter" && hits.length) { e.preventDefault(); pick(hits[cursor].city.id); }
+              else if (e.key === "Escape" && text) { e.preventDefault(); e.stopPropagation(); pick(null); }
+            }} />
+          {hits.length > 0 && <ul class="new-game-hits" role="listbox">
+            {hits.map(({ city: c, matched }, i) => (
+              <li role="option" aria-selected={i === cursor} class={i === cursor ? "on" : ""} data-city={c.id} onMouseDown={(e) => { e.preventDefault(); pick(c.id); }}>
+                <span>{shown(c)}{matched && <span class="muted small">{t("newGame.matched", { alias: matched })}</span>}<TierWord id={c.id} /></span><span class="muted small">{countryOf(c)}</span>
+              </li>
+            ))}
+          </ul>}
+          <span class="new-game-or muted small">{t("newGame.or")}</span>
+          <button class={"btn text new-game-map" + (!startId && !located ? " on" : "")} aria-pressed={!startId && !located} onClick={() => pick(null)}>{t("newGame.chooseOnMap")}</button>
         </div>
-      </div>}
+        {mode === "sandbox" && REAL_STARTS.length > 0 && <button class={"btn text new-game-real" + (regions.length ? " on" : "")}
+          aria-haspopup="dialog" onClick={() => setShowNetworks(true)}
+          data-tip={names.length === 1 ? t("newGame.realTip", { city: names[0].name }) : undefined}>
+          {names.length > 1 ? t("newGame.realPickedMany", { count: regions.length })
+            : names.length ? t("newGame.realPicked", { name: names[0].name }) : t("newGame.realNetwork")}
+        </button>}
+        {mod && <div style={{ overflowWrap: "anywhere" }}>
+          <button class="btn text" onClick={() => { draft.mod.value = undefined; draft.error.value = null; }}>{t("newGame.removeMod")}</button>
+          <div class="callout">
+            <strong>{mod.name}</strong>
+            <div class="small" dir="ltr" style={{ maxHeight: "16vh", overflowY: "auto" }}>
+              {modEntries(mod).map(entry => <div>{entry}</div>)}
+            </div>
+            {t("newGame.modWarning")}
+          </div>
+        </div>}
+      </div>
+      {showNetworks && <RealNetworks regions={regions} start={startId} onPick={pickRegions} onClose={() => setShowNetworks(false)} />}
       {error && <p class="callout bad">{error}</p>}
       <div class="pane-foot new-game-foot">
         <button class="btn text start-new new-game-start" disabled={busy} onClick={() => void go()}>{name ? t("newGame.startInCity", { city: name }) : t("newGame.start")}</button>

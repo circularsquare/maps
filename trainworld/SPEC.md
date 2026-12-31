@@ -352,8 +352,8 @@ another game [T-743]. Beside the bytes, each stored record keeps its card's fact
 wrote it, shown on the saves menu [T-5799]. The save header records that update too. Community shows the release a network was shared from [T-7250]. The Select tool's pick can be copied into another saved game as blueprint, kept in this browser
 and added when that game next opens here [T-1447]. A game is normal or a sandbox (nothing refused for money, the cash hidden;
 a normal game can become one once, never back), starts in a city or on the world map, and a sandbox
-can start from any real network in `app/src/game/realNetworks.json` [T-728, T-731, T-3225; docs/ui-panels.md "Saved
-games"]. A real network starts with station and line names in the game's language where available.
+can start from the real networks of any mix of the regions in `app/src/game/realNetworks.json` [T-728, T-731, T-3225,
+T-8570; docs/ui-windows.md "A new game"]. A real network starts with station and line names in the game's language where available.
 Changing the language later leaves them alone [T-3836, docs/architecture.md "Real networks"].
 In New game, a local [settings file](docs/modding.md) can set editable timetables for new lines and fare
 multipliers for the game. Its name stays on the game and copies, which never rank [T-3377].

@@ -576,7 +576,8 @@ def cmd_compare(a):
 
 
 def write_app_list():
-    """Only offer networks with a shipped save."""
+    """Only offer networks with a shipped save. A region in two of them stops the write: a pick is a list of regions, so
+    it could not say which network to open."""
     import realnet
     have = []
     for network in realnet.SHIPPED:
@@ -586,6 +587,9 @@ def write_app_list():
             if row.get("country"):
                 item.update(country=row["country"], regions=row["regions"])
             have.append(item)
+    count = Counter(region for item in have for region in item.get("regions", [item["start"]]))
+    if twice := sorted(region for region, n in count.items() if n > 1):
+        sys.exit(f"in more than one shipped network: {', '.join(twice)} (`ship` in {LIST})")
     body = json.dumps(have) + "\n"
     if not os.path.exists(APP_LIST) or open(APP_LIST, encoding="utf-8").read() != body:
         open(APP_LIST + ".part", "w", encoding="utf-8").write(body)

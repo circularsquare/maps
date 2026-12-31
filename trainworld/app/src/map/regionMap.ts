@@ -71,6 +71,8 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
     const label = el.firstElementChild as HTMLElement;
     return { city, el, mx, my, w: label.offsetWidth, h: label.offsetHeight };
   });
+  // the first in line gets its name shown where two would overlap: the picked ones, not a neighbour's beside their dot
+  let toName = markers;
   function project({ mx, my }: typeof markers[number]) {
     return { x: view.x + mx * view.scale, y: view.y - my * view.scale };
   }
@@ -105,7 +107,7 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
     ctx.fillRect(0, 0, width, height);
     const borders = scale >= 1 / 2000 ? new Path2D() : null;
     dots.length = shapes.length = 0;
-    if (marked) placeNames(markers, project, width, height);
+    if (marked) placeNames(toName, project, width, height);
     const groups = colors.map(() => [] as City[]);
     for (const city of CITIES) groups[paint.level(city)].push(city);
     groups.forEach((cities, i) => {
@@ -202,7 +204,7 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
 
   function preview() {
     frame = 0;
-    if (marked) placeNames(markers, project, width, height);
+    if (marked) placeNames(toName, project, width, height);
     const f = view.scale / drawn.scale;
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(picture, view.x - drawn.x * f, view.y - drawn.y * f, width * f, height * f);
@@ -283,6 +285,7 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
   return {
     update(next: Paint) {
       paint = next;
+      toName = [...markers].sort((a, b) => next.level(b.city) - next.level(a.city));
       drawRegions();
     },
     destroy() {

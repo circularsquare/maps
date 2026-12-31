@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { cityById, type CityId } from "../game/cities";
-import { clickRegion, pickNames, REAL_STARTS, widerNetwork } from "../game/realStarts";
+import { allRegions, clickRegion, pickNames, REAL_REGIONS, widerNetwork } from "../game/realStarts";
 import { shade, theme } from "../game/ui";
 import { language, t, tCountry } from "../i18n";
 import { tPlace } from "../i18n/places";
@@ -9,10 +9,10 @@ import { Modal } from "./Modal";
 import { Icon } from "./widgets";
 import "./achievements.css";
 
-const available = new Set(REAL_STARTS.flatMap(row => row.regions));
+const available = new Set(REAL_REGIONS);
 
-export function RealNetworks({ regions, onPick, onClose }: {
-  regions: CityId[]; onPick: (ids: CityId[]) => void; onClose: () => void;
+export function RealNetworks({ regions, start, onPick, onClose }: {
+  regions: CityId[]; start: CityId | null; onPick: (ids: CityId[]) => void; onClose: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const marked = useRef<HTMLDivElement>(null);
@@ -51,14 +51,19 @@ export function RealNetworks({ regions, onPick, onClose }: {
   }, [regions]);
 
   return <Modal open onClose={onClose} title={t("newGame.realNetwork")} cls="real-networks">
-    <div class="real-list">
-      {names.map(({ name, regions: row }, i) => <button key={row[0]} class="btn text"
-        ref={i === names.length - 1 ? last : undefined} aria-label={t("newGame.realRemove", { name })}
-        onClick={() => onPick(regions.filter(id => !row.includes(id)))}>{name}<Icon.cross /></button>)}
-      {wider && <button class="btn text" data-network={wider.id} onClick={() => onPick(wider.regions)}>
-        {t("newGame.realWhole", { country: tCountry(wider.country!) })}
-      </button>}
-      {!!regions.length && <button class="btn text" onClick={() => onPick([])}>{t("newGame.realClear")}</button>}
+    <div class="real-picks">
+      <div class="real-actions">
+        {wider && <button class="btn text" data-network={wider.id} onClick={() => onPick([...new Set([...regions, ...wider.regions])])}>
+          {t("newGame.realWhole", { country: tCountry(wider.country!) })}
+        </button>}
+        {regions.length < available.size && <button class="btn text" data-all onClick={() => onPick(allRegions(regions, start))}>{t("newGame.realAll")}</button>}
+        {!!regions.length && <button class="btn text" onClick={() => onPick([])}>{t("newGame.realClear")}</button>}
+      </div>
+      <div class="real-list">
+        {names.map(({ name, regions: row }, i) => <button key={row[0]} class="btn text"
+          ref={i === names.length - 1 ? last : undefined} aria-label={t("newGame.realRemove", { name })}
+          onClick={() => onPick(regions.filter(id => !row.includes(id)))}>{name}<Icon.cross /></button>)}
+      </div>
     </div>
     <div class="real-map">
       <canvas ref={canvas} data-tip="" />

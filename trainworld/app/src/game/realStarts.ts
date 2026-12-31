@@ -3,24 +3,45 @@ import networks from "./realNetworks.json";
 import { tCountry } from "../i18n";
 import { tPlace } from "../i18n/places";
 
+/** The built networks. A region is in one of them only. */
 export const REAL_STARTS = networks.map(row => ({ ...row, regions: row.regions ?? [row.start] }))
-  .filter(row => row.regions.every(isCity))
-  .sort((a, b) => a.regions.length - b.regions.length);
+  .filter(row => row.regions.every(isCity));
+export const REAL_REGIONS: CityId[] = REAL_STARTS.flatMap(row => row.regions);
 
 const countries = REAL_STARTS.filter(row => row.country);
 
-export function networkOf(regions: CityId[]) {
-  return REAL_STARTS.find(row => row.regions.length === regions.length && row.regions.every(id => regions.includes(id)));
+export function clickRegion(regions: CityId[], id: CityId) {
+  if (!REAL_REGIONS.includes(id)) return regions;
+  return regions.includes(id) ? regions.filter(other => other !== id) : [...regions, id];
 }
 
-export function clickRegion(regions: CityId[], id: CityId) {
-  const row = REAL_STARTS.find(network => network.regions.includes(id));
-  if (!row) return regions;
-  return networkOf(regions) === row ? [] : row.regions;
+/** Every built region: the picked ones keep their places, since the first is the start, then the sheet's own start. */
+export function allRegions(regions: CityId[], start: CityId | null) {
+  return [...new Set([...regions, ...REAL_REGIONS.filter(id => id === start), ...REAL_REGIONS])];
 }
 
 export function widerNetwork(regions: CityId[]) {
   return countries.find(row => row.regions.some(id => regions.includes(id)) && row.regions.some(id => !regions.includes(id)));
+}
+
+/** The networks to open for the picked regions, in the order picked. `drop`: a network's regions left out. `name`: what
+ * its picked regions are called together. */
+export function partsOf(regions: CityId[]) {
+  const rows = new Set(regions.map(id => REAL_STARTS.find(row => row.regions.includes(id))!));
+  return Array.from(rows, row => {
+    const picked = row.regions.filter(id => regions.includes(id));
+    return {
+      row, drop: row.regions.filter(id => !regions.includes(id)),
+      name: row.country && picked.length > 1 ? tCountry(row.country) : tPlace(picked[0], cityById(picked[0]).name),
+    };
+  });
+}
+export type RealPick = ReturnType<typeof partsOf>[number];
+
+/** The network picked where it is a whole country and nothing else. */
+export function countryAlone(regions: CityId[]) {
+  const parts = partsOf(regions);
+  return parts.length === 1 && parts[0].row.country && !parts[0].drop.length ? parts[0] : undefined;
 }
 
 export function pickNames(regions: CityId[]) {

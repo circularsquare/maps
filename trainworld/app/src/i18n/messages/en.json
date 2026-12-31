@@ -2097,6 +2097,7 @@
   "newGame.realPicked": "Real world network: {name}",
   "newGame.realPickedMany": "Real world network: {count, plural, one {# region} other {# regions}}",
   "newGame.realWhole": "All of {country}",
+  "newGame.realAll": "Select all",
   "newGame.realClear": "Clear",
   "newGame.realRemove": "Remove {name}",
   "newGame.realTip": "Start with {city}'s real rail lines already built.",

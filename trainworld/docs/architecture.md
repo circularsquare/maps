@@ -1136,7 +1136,9 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
 #### Real networks
 
 - `pipeline/realauto.py ship` copies a country network's `regions` from `realauto.json` into
-  `game/realNetworks.json` with its start region first. A city network covers its start region alone.
+  `game/realNetworks.json` with its start region first. A city network covers its start region alone. No region is in
+  two shipped networks (`write_app_list` refuses the list), so the regions picked say which networks to open
+  (`partsOf`, `game/realStarts.ts`). Taipei and Kaohsiung are still built alone, but not shipped.
 
 ##### Running side and track kinds
 
@@ -1181,8 +1183,10 @@ each running line must still have the train type in the table. Existing games ke
   and resaving checks every row against the new save before copying it.
   A language needs names for at least 80% of the city's named stations to appear in either list.
   English and the city's own language always qualify.
-- A new real network game downloads both files. A missing names file (404) leaves the saved names
-  in place. Other download errors stop the start. Only the selected language reaches the next
+- A new real network game downloads both files of every network picked, 8 files at a time, and for a country with
+  regions left out its `<id>.regions.json`, whose places of those regions become `RealPart.drop`. A missing names file
+  (404) leaves the saved names in place. Any other download error stops the start, a missing regions file too, since
+  without it the whole country would open. Only the selected language reaches the next
   network load, which consumes the rows even on failure. After cleanup and before deriving the
   network, stations match by saved name and position, lines by index and saved name. A line
   without a symbol keeps the bullet from its old name. The results are ordinary saved names.
