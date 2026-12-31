@@ -1141,31 +1141,7 @@ impl TrackWorld {
             }
         }
         self.net.right_hand = !self.net.right_hand;
-        // T-3954: every one-way track runs the other way, so every kept return is routed again (`reload`)
-        self.net.line_back.iter_mut().for_each(|b| *b = None);
-        // junction capacity moves with the side: rates are settled again, not kept from the save
-        self.net.rates_from_save = false;
-        self.reload();
-        // T-4033: a double's tracks swap ways with the side, so each entry and waypoint takes the track that runs its way now
-        let mut rekeyed = false;
-        for l in 0..self.net.line_count() as u32 {
-            let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
-            let path: Vec<PathEntry> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
-            let was = d.circuit.clone();
-            d.circuit.each_spot(|v| v.key = self.net.rekeyed_via(v));
-            if path != d.path || d.circuit != was {
-                d.path = path;
-                // (dropped below, but on the line until then: its waypoints may take new places in the stop order here)
-                for p in d.back.iter_mut().flat_map(|b| &mut b.path) {
-                    *p = self.net.rekeyed(*p).unwrap_or(*p);
-                }
-                rekeyed |= self.net.set_line(l, Some(d)).is_ok();
-            }
-        }
-        if rekeyed {
-            self.net.line_back.iter_mut().for_each(|b| *b = None);
-            self.reload();
-        }
+        self.reload_turned(|_| true);
         self.undo.clear();
         self.redo.clear();
         let (mut ops, mut moved, mut broken) = (vec![], vec![], vec![]);
@@ -1206,5 +1182,47 @@ impl TrackWorld {
             self.redo.clear();
         }
         (reversed, moved, broken)
+    }
+
+    #[cfg(any(test, not(target_arch = "wasm32")))]
+    pub(crate) fn turn_pieces(&mut self, pieces: &[bool]) {
+        for (tracks, &turn) in self.net.edge_recs.iter_mut().zip(pieces) {
+            if turn {
+                tracks.turn_round(self.net.right_hand);
+            }
+        }
+        self.reload_turned(|e| pieces[e as usize]);
+    }
+
+    fn reload_turned(&mut self, turned: impl Fn(u32) -> bool) {
+        // Kept returns can now run against the track.
+        self.net.line_back.iter_mut().for_each(|b| *b = None);
+        // junction capacity moves with the side: rates are settled again, not kept from the save
+        self.net.rates_from_save = false;
+        self.reload();
+        // T-4033: a double's tracks swap ways with the side, so each entry and waypoint takes the track that runs its way now
+        let mut rekeyed = false;
+        for l in 0..self.net.line_count() as u32 {
+            let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
+            let path: Vec<PathEntry> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
+            let was = d.circuit.clone();
+            d.circuit.each_spot(|v| {
+                if turned(v.piece) {
+                    v.key = self.net.rekeyed_via(v);
+                }
+            });
+            if path != d.path || d.circuit != was {
+                d.path = path;
+                // (dropped below, but on the line until then: its waypoints may take new places in the stop order here)
+                for p in d.back.iter_mut().flat_map(|b| &mut b.path) {
+                    *p = self.net.rekeyed(*p).unwrap_or(*p);
+                }
+                rekeyed |= self.net.set_line(l, Some(d)).is_ok();
+            }
+        }
+        if rekeyed {
+            self.net.line_back.iter_mut().for_each(|b| *b = None);
+            self.reload();
+        }
     }
 }

@@ -1132,6 +1132,17 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
 - `pipeline/realauto.py ship` copies a country network's `regions` from `realauto.json` into
   `game/realNetworks.json` with its start region first. A city network covers its start region alone.
 
+##### Running side and track kinds
+
+`realside.running_side` measures the default from metro lines, then trams and light rail together, then commuter lines,
+using the first group with votes. Without a majority or a stated default the build stops.
+A kind differs only with at least two votes and at least two thirds in agreement.
+In `realauto.json`, `left` sets all kinds as a boolean or individual stored kinds as a map. The metro setting sets
+the default. `realauto` passes the default to `realsave` with `--left` for left and names exceptions with `--other-side`.
+After station merging and before initial joins, every line votes once on the track connected through shared nodes,
+weighted by its higher peak or midday frequency. A tie keeps the default. The builder stores opposite directions
+as laid track so Automatic and extensions keep them. Switching sides turns both groups.
+
 When building a new network, `realsave` takes each line's train and track from its stored kind
 (`TrackKind::of_real_line`). Light rail covers both suburban trains and tram-like lines, so it keeps ordinary trains.
 
@@ -1149,6 +1160,8 @@ Unused pieces and pieces shared by different compatible track kinds use regular 
 Monorail and maglev track each allow only their own kind (R109). An unknown kind, incompatible
 sharing, a refused piece or track below its kind's lowest level stops the build. After reload
 each running line must still have the train type in the table. Existing games keep their trains.
+
+##### Names and source data
 
 - `pipeline/real_names.py [city ...]` writes `packs/real/<id>.names.json` beside each finished save.
   Station rows hold the saved name, Mercator x and y in whole millimetres and names by locale.
@@ -1227,9 +1240,7 @@ each running line must still have the train type in the table. Existing games ke
   or goes (`name_unnamed`), so no station is blank [T-8193].
   A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue
   is dropped as a mapper's default only in Japan, and lines still without a colour share one palette
-  colour a name. An automatic city keeps to the side its metro's two directions are mapped on (without
-  a metro, its light rail and trams', then its trains'; `realside.running_side`); `left` in `realauto.json` wins, and a
-  city whose tracks give no majority does not build until it has one.
+  colour a name.
   After all turnbacks are in place, each line takes a quicker, shorter valid round trip if one is
   available on existing track. The detour report compares both runs between stops with the corridor
   model, flagging a hop more than 300 m longer and over 1.5 times as long. A flagged hop

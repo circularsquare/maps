@@ -1,5 +1,5 @@
 {
-  "what": "T-3225: the real networks built with no hand work from noritetsu's OSM extract (pipeline/realauto.py). Cities picked by annual metro ridership, the biggest 30 with a city pack that are not hand-made, from Wikipedia's List of metro systems (fetched 2026-11-11; the figure for each city is the sum of its metro systems in that table, millions a year, the table's own year). Tehran (820M) was skipped: Iran has no city packs. 'ship': false keeps a built city off the new game sheet; 'left' says which side its network keeps to (true is left), over the side measured from its tracks (realside.running_side). 'tracks': true adds the lines OSM maps only as track (pipeline/realtracks.py, T-3935).",
+  "what": "T-3225: the real networks built with no hand work from noritetsu's OSM extract (pipeline/realauto.py). Cities picked by annual metro ridership, the biggest 30 with a city pack that are not hand-made, from Wikipedia's List of metro systems (fetched 2026-11-11; the figure for each city is the sum of its metro systems in that table, millions a year, the table's own year). Tehran (820M) was skipped: Iran has no city packs. 'ship': false keeps a built city off the new game sheet; 'left' says which side its network or individual stored line kinds keep to (true is left), over the side measured from its tracks (realside.running_side). 'tracks': true adds the lines OSM maps only as track (pipeline/realtracks.py, T-3935).",
   "kinds": {
     "sha": {"Shanghai Maglev Line": "maglev"},
     "chs": {"Maglev": "maglev"}
@@ -27,7 +27,7 @@
     "mel": {"FKN": [10, 6, 3], "BEG": [6, 2, 1]}
   },
   "cities": [
-    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "regions": ["tai", "kao", "tac", "tig", "yil", "zhb", "zhn", "taa", "eai", "huw"], "left": true, "ship": true},
+    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "regions": ["tai", "kao", "tac", "tig", "yil", "zhb", "zhn", "taa", "eai", "huw"], "ship": true},
     {"id": "sha", "name": "Shanghai", "riders_m": 3774, "ship": true},
     {"id": "bei", "name": "Beijing", "riders_m": 3621, "ship": true},
     {"id": "gua", "name": "Guangzhou", "riders_m": 3255, "ship": true},
@@ -74,7 +74,7 @@
     {"id": "wdc", "name": "Washington, DC", "ship": true},
     {"id": "mon", "name": "Montreal", "ship": true},
     {"id": "cic", "name": "Chicago", "ship": true},
-    {"id": "bus", "name": "Busan", "ship": true},
+    {"id": "bus", "name": "Busan", "left": {"commuter": true}, "ship": true},
     {"id": "mum", "name": "Mumbai", "ship": true},
     {"id": "ben", "name": "Bengaluru", "ship": true},
     {"id": "rom", "name": "Rome", "ship": true,

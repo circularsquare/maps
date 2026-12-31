@@ -373,6 +373,19 @@ impl Tracks {
         }
     }
 
+    #[cfg(any(test, not(target_arch = "wasm32")))]
+    pub(crate) fn turn_round(&mut self, right_hand: bool) {
+        if self.0.len() >= 2 {
+            let ways = self.ways(right_hand);
+            for (t, way) in self.0.iter_mut().zip(ways) {
+                t.way = way;
+                t.set = false;
+            }
+        }
+        self.mirror_ways();
+        self.repair(right_hand);
+    }
+
     /// T-4770: each track's own way turned round (a to b and b to a swap, two-way stays), as the running side's
     /// defaults turn when it switches.
     pub fn mirror_ways(&mut self) {

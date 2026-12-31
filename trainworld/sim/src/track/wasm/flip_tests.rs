@@ -483,11 +483,43 @@ fn t8473_added_over_both_sides() {
     }
 }
 
+fn t8405_opposite_groups() {
+    let mut a = crate::track::wasm::test_util::api_rich();
+    for y in [0.0, 2000.0] {
+        assert_eq!(a.add_route(&ends(free(0.0, y), free(4000.0, y)), &[], 2, false), 0);
+    }
+    assert_eq!(a.add_route(&ends(free(0.0, 4000.0), free(4000.0, 4000.0)), &[], 1, false), 0);
+    assert_eq!(a.construct_all(), 0);
+    let mut turn = vec![false; a.w.net.edge_count()];
+    turn[piece_near(&a, 2000.0, 2000.0) as usize] = true;
+    let single = piece_near(&a, 2000.0, 4000.0) as usize;
+    turn[single] = true;
+    a.w.turn_pieces(&turn);
+    assert_eq!(a.w.net.edge_recs[single].single_way(), 0);
+    let check = |a: &TrackApi| {
+        for y in [0.0, 2000.0] {
+            assert_eq!(a.w.net.side_of(piece_near(a, 2000.0, y)), a.right_hand() == (y == 0.0));
+        }
+    };
+    check(&a);
+    let right = a.right_hand();
+    let bytes = a.save();
+    assert!(a.load(&bytes));
+    check(&a);
+    a.flip_right_hand();
+    assert_eq!(a.right_hand(), !right);
+    check(&a);
+    let joint = at_node(&a, node_near(&a, 4000.0, 2000.0));
+    assert_eq!(a.add_route(&ends(joint, free(7000.0, 2000.0)), &[], 2, false), 0);
+    assert_eq!(a.w.net.side_of(piece_near(&a, 5500.0, 2000.0)), right);
+}
+
 #[test]
 fn t3297_flip_keeps_a_flyover_grade_separated() {
     t8473_drawn_on_in_turned_network();
     t8473_added_over_both_sides();
     t8490_continue_widened_double();
+    t8405_opposite_groups();
     t8473_added_way_from_free_track();
     t8473_delete_in_turned_network();
     t8473_branch_off_quad();

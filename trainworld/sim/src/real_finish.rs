@@ -25,6 +25,57 @@ pub fn reroute_lines(api: &mut TrackApi) {
     }
 }
 
+// Each real line has a continuous path, so its first piece identifies the whole group it votes in.
+pub fn keep_sides(w: &mut TrackWorld, lines: &[(u32, &str, f64)], other_side: &[&str]) {
+    let net = &w.net;
+    let mut group = vec![None; net.edge_count()];
+    let mut votes = vec![];
+    for e in 0..net.edge_count() {
+        if group[e].is_some() || !net.edge_ok(e as u32) {
+            continue;
+        }
+        let id = votes.len();
+        votes.push([0.0, 0.0]);
+        group[e] = Some(id);
+        let mut stack = vec![e];
+        while let Some(piece) = stack.pop() {
+            for n in [net.edge_a[piece], net.edge_b[piece]] {
+                for &end in net.node_ports[n as usize].ends() {
+                    let next = (end >> 1) as usize;
+                    if group[next].is_none() {
+                        group[next] = Some(id);
+                        stack.push(next);
+                    }
+                }
+            }
+        }
+    }
+    let mut voters = vec![];
+    for &(l, kind, tph) in lines {
+        if let Some(&p) = net.line_path(l).first() {
+            let id = group[crate::track::net::path_edge(p) as usize].unwrap();
+            let other = other_side.contains(&kind);
+            votes[id][usize::from(other)] += tph;
+            voters.push((l, kind, id, other));
+        }
+    }
+    let turn = |id: usize| votes[id][1] > votes[id][0];
+    for (id, [home, other]) in votes.iter().enumerate() {
+        if turn(id) {
+            eprintln!("turning group {id}: {other} against {home} trains per hour");
+        }
+    }
+    for (l, kind, id, other) in voters {
+        if turn(id) != other {
+            eprintln!("group {id}: {kind} line {l} ({}) runs opposite to its kind", net.line_name[l as usize]);
+        }
+    }
+    let pieces: Vec<_> = group.into_iter().map(|id| id.is_some_and(turn)).collect();
+    if pieces.contains(&true) {
+        w.turn_pieces(&pieces);
+    }
+}
+
 const TARGET: f64 = 0.9;
 
 // Same visible capacity rows as itemsOf in TroubleList.tsx.
@@ -135,6 +186,94 @@ mod tests {
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, stops, 2, 1, 1, 0, 0, name.into()), 0, "line {name}");
         id
+    }
+
+    // Real saves choose sides before the return paths and their crossovers exist.
+    fn real_lines<'a>(mut a: TrackApi, routes: &[([u32; 2], &'a str, f64)]) -> (TrackWorld, Vec<(u32, &'a str, f64)>) {
+        assert_eq!(a.construct_all(), 0);
+        let mut w = a.into_world();
+        crate::track::tests::terminals_at_dead_ends(&mut w);
+        let mut lines = vec![];
+        for &(stops, kind, tph) in routes {
+            let id = w.net.alloc_line();
+            let mut d = crate::track::tests::line_data(&w, &stops, id, None);
+            d.tph[0] = tph as f32;
+            w.net.set_line(id, Some(d)).unwrap();
+            lines.push((id, kind, tph));
+        }
+        w.reload();
+        if w.merge_old_stations().0 > 0 {
+            w.reload();
+        }
+        (w, lines)
+    }
+
+    // docs/world.md "Design"
+    #[test]
+    fn t8405_each_group_keeps_its_kinds_side() {
+        use crate::track::params::TrackKind;
+        use crate::track::wasm::test_util::{api_rich, tool_station};
+
+        let mut a = api_rich();
+        let mut routes = vec![];
+        for (kind, y) in [("metro", 0.0), ("tram", 2000.0)] {
+            a.set_route_kind(TrackKind::of_real_line(kind, false).unwrap().0 as u8);
+            assert_eq!(a.add_route(&[free(0.0, y), free(4000.0, y)].concat(), &[], 2, false), 0);
+            let stops = [0.0, 4000.0].map(|x| {
+                let n = node_near(&a, x, y);
+                tool_station(&mut a, n, 60, &format!("{kind} {x}"))
+            });
+            routes.push((stops, kind, 6.0));
+        }
+        let (mut w, lines) = real_lines(a, &routes);
+        keep_sides(&mut w, &lines, &["tram"]);
+        for &(l, kind, _) in &lines {
+            assert!(!w.net.line_path(l).is_empty());
+            for &p in w.net.line_path(l) {
+                assert_eq!(w.net.side_of(crate::track::net::path_edge(p)), w.net.right_hand == (kind == "metro"));
+            }
+        }
+        w.store_initial_joins().unwrap();
+        for &(id, _, _) in &lines {
+            let d = w.net.line_data(id).unwrap();
+            let (op, left) = crate::track::wasm::cycle_new_line(&mut w, id, d);
+            assert!(left.is_none(), "{left:?}");
+            w.apply(op).unwrap();
+        }
+        w = reroute(w);
+        w.allocate_unallocated();
+        fit_trains(&mut w);
+        for (l, kind, _) in lines {
+            let svc = &w.svc.lines[l as usize];
+            assert!(svc.running, "{kind}");
+            assert_eq!(svc.ends.each_ref().map(|end| end.station), [Some(svc.stops[1]), Some(svc.stops[0])], "{kind}");
+        }
+    }
+
+    // docs/world.md "Design"
+    #[test]
+    fn t8405_shared_track_takes_the_side_with_more_trains() {
+        use crate::track::wasm::test_util::{api_rich, tool_station};
+
+        for tph in [6.0, 8.0] {
+            let mut a = api_rich();
+            assert_eq!(a.add_route(&[free(0.0, 0.0), free(5000.0, 0.0)].concat(), &[], 2, false), 0);
+            let e = scenes::piece_near(&a, 2500.0, 0.0);
+            let joint = [2.0, e as f64, 2500.0, 0.0, 0.0];
+            assert_eq!(a.add_route(&[joint, free(4500.0, 2000.0)].concat(), &[], 2, false), 0);
+            let [trunk, main, branch] = [(0.0, 0.0), (5000.0, 0.0), (4500.0, 2000.0)].map(|(x, y)| {
+                let n = node_near(&a, x, y);
+                tool_station(&mut a, n, 120, &format!("S{x}"))
+            });
+            let (mut w, lines) = real_lines(a, &[([trunk, main], "metro", 6.0), ([trunk, branch], "commuter", tph)]);
+            keep_sides(&mut w, &lines, &["commuter"]);
+            for (l, _, _) in lines {
+                assert!(!w.net.line_path(l).is_empty());
+                for &p in w.net.line_path(l) {
+                    assert_eq!(w.net.side_of(crate::track::net::path_edge(p)), w.net.right_hand == (tph == 6.0));
+                }
+            }
+        }
     }
 
     // docs/architecture.md "Real networks"

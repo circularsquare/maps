@@ -75,7 +75,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   the new game sheet works out without asking (`NewGameSpec.rightHand`; ui-windows.md "The new game sheet"; T-3367): the side its start country's railways keep to (`game/runningSide.ts`: where roads keep left, but
   Indonesia, whose railways keep right; and where railways kept left though roads keep right, British-built
   networks, Sweden, mainland China and South Korea's mainlines), on the world map the player's own country's side (browser time zone), else right; `?new=1` is right
-  unless `&side=left`. A real network keeps the side stored in its shipped save, even where the metro and mainline railways run on different sides. `TrackApi::set_right_hand` sets an empty network's side. Where no track was set by the player and the innermost pairs agree,
+  unless `&side=left`. A real network stores its default side and the directions of tracks where trams, metro or mainline trains keep to the other side. On connected track the side with more trains per hour wins, with ties keeping the default. `TrackApi::set_right_hand` sets an empty network's side. Where no track was set by the player and the innermost pairs agree,
   their directions give the local running side. A pair surrounding another pair is ignored, so a double keeps its side when tracks are added around it. A piece with no stored directions uses the game's default.
   Joins, flyover legs and platform choices use the local side. A double with a local side draws as one pair
   unless its tracks are spread or one is still planned. Waiting riders and rail stop dots use the station's home piece.

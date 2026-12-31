@@ -185,6 +185,29 @@ class Places(unittest.TestCase):
         # one shared track, one direction ending 11 m sooner: no side
         self.assertEqual(realside.line_side([shape(0.0, (0.0, 0.00045)), shape(0.0, (0.00035, 0.0))]), 0)
 
+    def test_each_kind_has_its_own_side(self):
+        osm = {"elements": [], "shapes": {}}
+        for i, (route, left) in enumerate([("subway", True), ("subway", True), ("tram", False),
+                                           ("light_rail", False), ("tram", True), ("train", False)]):
+            osm["elements"].append({"type": "relation", "id": i, "tags": {"route": route}})
+            y = -0.0001 if left else 0.0001
+            osm["shapes"][f"r{i}"] = [[[0, 0], [0.01, 0]], [[0.01, y], [0, y]]]
+        with mock.patch.object(realside, "entry", return_value={}) as entry:
+            sides = realside.side("x", osm)
+            self.assertIs(sides["left"], True)
+            self.assertEqual(sides["votes"], {"metro": [2, 0], "tram": [1, 1], "light_rail": [0, 1], "commuter": [0, 1]})
+            self.assertEqual(sides["other"], ["tram", "light_rail"])
+            entry.return_value = {"left": {"commuter": False}}
+            self.assertEqual(realside.side("x", osm)["other"], ["tram", "light_rail", "commuter"])
+            entry.return_value = {"left": {"train": False}}
+            with self.assertRaisesRegex(SystemExit, "'train'"):
+                realside.side("x", osm)
+            for stated in (True, False):
+                entry.return_value = {"left": stated}
+                sides = realside.side("x", osm)
+                self.assertIs(sides["left"], stated)
+                self.assertEqual(sides["other"], [])
+
     def test_worded_endings(self):
         for was, now in (("Central, Platform 9", "Central"), ("Epping Station, Platform 1", "Epping"),
                          ("Paris Gare du Nord – Voie 41", "Paris Gare du Nord"), ("Atocha - Vía 1", "Atocha"),
@@ -413,7 +436,7 @@ class Turnbacks(unittest.TestCase):
                "lines": [{"path": [[0, 1, 0]], "stops": [0, 1], "tph": [6, 6, 6]}]}
         key = realconfig.line_key(net, line)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(realauto, "OUT", tmp), \
-                mock.patch.object(realauto, "side", return_value={"left": False}), mock.patch.object(realauto, "report"):
+                mock.patch.object(realauto, "side", return_value={"left": False, "other": []}), mock.patch.object(realauto, "report"):
             root = Path(tmp)
             (root / "osm_x.json").write_text("{}")
             (root / "x_real.json").write_text(json.dumps(net))

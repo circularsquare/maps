@@ -1,9 +1,9 @@
 //! T-007: New York's real network as a track-model save, and the snapshot demand would get from it.
 //!
-//!   cargo run --release --features demand --bin realsave -- [--dir data/work/realnet] [--city nyc] [--out DIR] [--shared] [--left]
+//!   cargo run --release --features demand --bin realsave -- [--dir data/work/realnet] [--city nyc] [--out DIR] [--shared] [--left] [--other-side tram,light_rail]
 //!
 //! `--left` (T-3297): the network keeps left (a city whose metro runs on the left; `pipeline/realauto.py`'s `side`
-//! says which of its cities do).
+//! says which of its cities do). --other-side lists stored line kinds running opposite to that default.
 //!
 //! `--shared` (T-1305) builds instead the network `pipeline/realcorridors.py` laid out in
 //! `<city>_real_corridors.json` ("model": lines sharing track, one or two pairs a piece, junctions
@@ -236,6 +236,7 @@ fn main() {
     let mut node_names: Vec<String> = vec![];
     // (network line index, track line id)
     let mut line_ids: Vec<(usize, u32)> = vec![];
+    let mut side_votes = vec![];
     let mut n_lines_ok = 0;
     let modes: Vec<_> = lines.iter().enumerate().map(|(li, l)| {
         TrackKind::of_real_line(l["kind"].as_str().unwrap_or(""), l["hsr"].as_bool().unwrap_or(false))
@@ -256,6 +257,7 @@ fn main() {
         let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
         if r.is_ok() {
             n_lines_ok += 1;
+            side_votes.push((id, l["kind"].as_str().unwrap(), tph[0].max(tph[1]) as f64));
         }
         line_ids.push((li, id));
     };
@@ -609,6 +611,9 @@ fn main() {
         w.reload();
     }
     eprintln!("stations made anchors: {merged}");
+    if let Some(kinds) = get("--other-side") {
+        real_finish::keep_sides(&mut w, &side_votes, &kinds.split(',').collect::<Vec<_>>());
+    }
     w.store_initial_joins().unwrap_or_else(|issues| panic!("{city}: cannot store initial joins: {issues:?}"));
     let line_kinds: Vec<_> = line_ids.iter().map(|&(li, id)| (id, lines[li]["kind"].as_str().unwrap_or(""))).collect();
     joined_names::name_joined(&mut w.net, &line_kinds);

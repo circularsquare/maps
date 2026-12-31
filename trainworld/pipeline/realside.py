@@ -8,7 +8,7 @@ from realconfig import entry
 SIDE_M = (2.0, 25.0)
 SIDE_STEP_M = 100.0
 # the metro's side is the city's; a city without one goes by its trams, then its trains
-SIDE_KINDS = (("subway",), ("light_rail", "tram"), ("train",))
+SIDE_KINDS = (("metro",), ("tram", "light_rail"), ("commuter",))
 
 
 def line_side(polys):
@@ -44,8 +44,8 @@ def line_side(polys):
 
 
 def running_side(osm):
-    """(whether the city's trains keep left, or None with no majority; [lines measuring left, right]), from an
-    extract's relations and `shapes`."""
+    """Network majority and [left, right] line counts by stored kind, in network priority order."""
+    from realnet import OSM_KIND
     rel = {e["id"]: e for e in osm["elements"] if e["type"] == "relation"}
     kind = {}
     for i, e in rel.items():
@@ -53,15 +53,40 @@ def running_side(osm):
             kind[f"m{i}"] = next((rel[m["ref"]]["tags"].get("route") for m in e["members"] if m["ref"] in rel), None)
         else:
             kind[f"r{i}"] = e["tags"].get("route")
-    for kinds in SIDE_KINDS:
-        sides = Counter(line_side(q) for key, q in osm["shapes"].items() if kind.get(key) in kinds)
-        if sides[1] or sides[-1]:
-            return (None if sides[1] == sides[-1] else sides[1] > sides[-1]), [sides[1], sides[-1]]
-    return None, [0, 0]
+    counts = {k: Counter() for group in SIDE_KINDS for k in group}
+    for key, shapes in osm["shapes"].items():
+        k = OSM_KIND.get(kind.get(key))
+        if k in counts:
+            counts[k][line_side(shapes)] += 1
+    votes = {k: [c[1], c[-1]] for k, c in counts.items()}
+    for group in SIDE_KINDS:
+        left, right = totals(votes, group)
+        if left or right:
+            return (None if left == right else left > right), votes
+    return None, votes
+
+
+def totals(votes, group):
+    return [sum(votes[k][i] for k in group) for i in (0, 1)]
 
 
 def side(city, osm):
-    """The side the city is built on: `left` in its realauto.json entry, else the measured one (None: unknown)."""
+    """A stated boolean sets every kind. A mapping overrides only its named kinds."""
     measured, votes = running_side(osm)
     stated = entry(city).get("left")
-    return {"left": measured if stated is None else stated, "measured": measured, "votes": votes}
+    other = []
+    if isinstance(stated, bool):
+        left = stated
+    else:
+        overrides = stated or {}
+        for kind in overrides:
+            if kind not in votes:
+                raise SystemExit(f"{city}: unknown line kind {kind!r} in realauto.json left")
+        left = overrides.get("metro", measured)
+        for group in SIDE_KINDS:
+            n_left, n_right = totals(votes, group)
+            count = n_left + n_right
+            # A lone line or a narrow majority cannot overrule the network.
+            choice = n_left > n_right if count >= 2 and 3 * max(n_left, n_right) >= 2 * count else left
+            other.extend(k for k in group if overrides.get(k, choice) != left)
+    return {"left": left, "measured": measured, "votes": votes, "other": other}

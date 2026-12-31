@@ -212,16 +212,19 @@ def build_one(city, exe):
     log = os.path.join(OUT, f"auto_{city}.log")
     env = {**os.environ, "REALNET_OUT": OUT, "OMP_NUM_THREADS": "1", "PYTHONIOENCODING": "utf-8"}
     with open(os.path.join(OUT, f"osm_{city}.json"), encoding="utf-8") as f:
-        left = side(city, json.load(f))["left"]
-    if left is None:
+        sides = side(city, json.load(f))
+    if sides["left"] is None:
         with open(log, "w", encoding="utf-8") as f:
             f.write(f"== side unknown: give {city} `left` in {LIST}\n")
         return report(city, {}, failed="side unknown")
+    flags = ["--left"] if sides["left"] else []
+    if sides["other"]:
+        flags += ["--other-side", ",".join(sides["other"])]
     steps = [("net", py(os.path.join(HERE, "realnet.py"), "net", city)),
              ("drop", py(os.path.abspath(__file__), "drop", city)),
              ("geom", py(os.path.join(HERE, "realnet.py"), "geom", city)),
              ("corridors", py(os.path.join(HERE, "realnet.py"), "corridors", city)),
-             ("realsave", [str(exe), "--dir", OUT, "--city", city, "--out", OUT, "--shared", "--slow"] + (["--left"] if left else [])),
+             ("realsave", [str(exe), "--dir", OUT, "--city", city, "--out", OUT, "--shared", "--slow"] + flags),
              ("gamesave", py(os.path.join(HERE, "realnet.py"), "gamesave", city))]
     if entry(city).get("country"):
         steps += [("fleet", None), *steps[-2:]]
