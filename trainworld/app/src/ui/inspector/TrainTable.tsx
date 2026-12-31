@@ -28,6 +28,7 @@ import { queryClock } from "../../workers/clockClient";
 import { useClockQuery, useFirstAsk } from "../useClockQuery";
 import { Chip, Segmented } from "../widgets";
 import { GUTTER, MareyBody, PAD_R, type DailyMove, type Links } from "./MareyChart";
+import { exactTimeText } from "../../game/format";
 import { onGrid } from "./mareyMeet";
 import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
@@ -517,6 +518,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // hover redraws neither the table nor the chart's trains
   const hot = useMemo(() => signal<string | null>(null), []);
   const colAt = useMemo(() => new Map(cols.map((c, i) => [c.key, i])), [cols]);
+  useEffect(() => { if (adding) hot.value = null; }, [adding]);
   // T-4555: the picked train found again in each answer (trainPick.ts); one of the other way turns the table round to it
   const sel = pickedTrain.value;
   const foundLine = sel ? linesByNum(w).get(sel.line) : undefined;
@@ -565,7 +567,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const dragged = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number; sl: number; st: number; moved: boolean } | null>(null);
   const onOver = (e: PointerEvent) => {
-    if (drag.current?.moved) return;
+    if (adding || drag.current?.moved) return;
     const k = (e.target as Element).closest?.(".tt-body [data-k]")?.getAttribute("data-k") ?? null;
     if (k !== null || !(e.target as Element).closest?.(".tt-head")) { if (hot.value !== k) hot.value = k; }
   };
@@ -581,6 +583,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // the time at the view's left edge, kept as the table's start or scale moves under it
   const leftT = useRef(0);
   const onScroll = () => {
+    hidePlacement();
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       const x = scroller.current?.scrollLeft ?? 0;
@@ -667,6 +670,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
       d.moved = true;
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
       el.classList.add("dragging");
+      hidePlacement();
       hot.value = null;
     }
     el.scrollLeft = d.sl - dx;
@@ -698,10 +702,26 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const onTouchEnd = (e: TouchEvent) => { pinch.current = e.touches.length === 2 ? span(e) : 0; };
   const timeAt = (el: HTMLElement, cx: number) => day0 + (el.scrollLeft + cx - GUTTER) / scale;
   const localSec = (at: number) => ((Math.round(at + shift) % DAY) + DAY) % DAY;
-  const addAt = onAddAt ? (gameSec: number) => {
-    const local = localSec(onGrid(gameSec, shift));
-    onAddAt(dir, local, isWeekendAt(gameSec));
-  } : undefined;
+  const marker = useRef<HTMLDivElement>(null);
+  const hidePlacement = () => { if (marker.current) marker.current.hidden = true; };
+  const placementTime = (e: MouseEvent) => {
+    const sc = scroller.current;
+    if (!sc) return null;
+    // Click events floor clientX. A fractional hover can otherwise preview the next 15-second slot.
+    const cx = (Math.floor(e.clientX) - sc.getBoundingClientRect().left) / zoomOf(sc);
+    return cx >= GUTTER && cx < sc.clientWidth ? onGrid(timeAt(sc, cx), shift) : null;
+  };
+  const showPlacement = (e: PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const at = drag.current?.moved ? null : placementTime(e);
+    if (at === null) hidePlacement();
+    else if (marker.current) {
+      marker.current.style.top = scroller.current!.offsetTop + "px";
+      marker.current.hidden = false;
+      marker.current.style.left = GUTTER + (at - day0) * scale - scroller.current!.scrollLeft + "px";
+    }
+    el.dataset.tip = at === null ? "" : `${t("schedulePanel.addingTrain")} (${exactTimeText(at, shift)})`;
+  };
   // the bullet nearest the pointer in the head row, so one under others is reached too
   const bulletAt = (e: MouseEvent): { k: string | null; tip: string } => {
     const el = scroller.current;
@@ -734,18 +754,20 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // trains come through `onPick`)
   const onClick = (e: MouseEvent) => {
     const el = e.target as Element, sc = scroller.current;
-    if (dragged.current || el.closest?.(".marey-layer") || el.closest?.(".tt-move")) return;
+    if (dragged.current || el.closest?.(".tt-move")) return;
     // nor a click on the table's own scrollbars
     if (el === sc && (e.offsetX >= sc.clientWidth || e.offsetY >= sc.clientHeight)) return;
-    if (adding && addAt && sc) {
-      const cx = (e.clientX - sc.getBoundingClientRect().left) / zoomOf(sc);
-      if (cx >= GUTTER) return addAt(timeAt(sc, cx));
+    if (adding && onAddAt) {
+      const at = placementTime(e);
+      if (at !== null) onAddAt(dir, localSec(at), isWeekendAt(at));
+      return;
     }
+    if (el.closest?.(".marey-layer")) return;
     const k = el.closest?.(".tt-body [data-k]")?.getAttribute("data-k") ?? (el.closest?.(".tt-head") ? bulletAt(e).k : null);
     pickKey(k);
   };
   const onChartPick = (k: string | null) => { if (!dragged.current) pickKey(k); };
-  const grab = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp, onWheel, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: onTouchEnd, onClick };
+  const grab = { onPointerLeave: hidePlacement, onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp, onWheel, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: onTouchEnd, onClick };
   const onHeadMove = (e: PointerEvent) => {
     if (!scroller.current || drag.current?.moved) return;
     const { k, tip } = bulletAt(e);
@@ -815,7 +837,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const HEAD = band + MARK_H + (tallest > 1 ? tallest * STRIP_CH + 6 : 20) + (srcs.some((s) => s.rank) ? REL_DROP : 0);
   const win = useMemo(() => windowOf(day0), [day0]);
   return (
-    <div class="tt">
+    <div class={adding ? "tt adding" : "tt"}>
       <div class="sp-tabs">
         <Segmented<number> options={[[down, label(down)], [1 - down, label(1 - down)]]} value={dir} onChange={(d) => { setPick(d); pickedTrain.value = null; }} />
         {otherDay !== null && (
@@ -824,9 +846,10 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         )}
         {tools}
       </div>
+      {adding && <div class="tt-place" hidden ref={marker} />}
       <div class="tt-scroll" ref={scroller} onScroll={onScroll} {...grab} style={{ marginRight: PAD_R + "px", maxHeight: `min(${rowsH + HEAD + 14}px, .44 * var(--win-h))` }}>
         <div class="tt-inner" style={{ width: GUTTER + width + "px", height: HEAD + rowsH + "px" }} onPointerOver={onOver} onPointerLeave={onOut}>
-          <div class="tt-head" style={{ height: HEAD + "px" }} data-tip="" onPointerMove={onHeadMove}>
+          <div class="tt-head" style={{ height: HEAD + "px" }} data-tip="" onPointerMove={adding ? showPlacement : onHeadMove}>
             <div class="tt-corner" style={{ width: GUTTER + "px" }} />
             {marks.map((s) => (
               <span class={"tt-hour" + (s % HOUR ? "" : " full")} style={{ left: GUTTER + s * scale + "px", top: band + 2 + "px" }}>{markText(h0, s)}</span>
@@ -849,7 +872,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
               </div>
             )}
           </div>
-          <div class="tt-body" style={{ height: rowsH + "px", "--row": ROW + "px" }}>
+          <div class="tt-body" data-tip={adding ? "" : undefined} onPointerMove={adding ? showPlacement : undefined} style={{ height: rowsH + "px", "--row": ROW + "px" }}>
             <div class="tt-names" style={{ width: GUTTER + "px" }}>{rowNames}</div>
             {viewing === null && <span class="tt-now" style={{ left: GUTTER + (now - day0) * scale + "px" }} />}
             {marks.map((s) => <span class={"tt-hour-rule" + (s % HOUR ? "" : " full")} style={{ left: GUTTER + s * scale + "px" }} />)}
@@ -864,8 +887,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}
             win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={onChartPick}
-            exact={exact} adding={adding} weekendAt={isWeekendAt}
-            onAddAt={addAt}
+            exact={exact} onPlaceMove={adding ? showPlacement : undefined} weekendAt={isWeekendAt}
             onDragMove={onDragMove ? (run, dep, newDep) => {
               const m = { line: axis.num, run, at: dep, exact: true, shift };
               const to = onGrid(newDep, shift);

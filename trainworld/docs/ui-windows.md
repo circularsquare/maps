@@ -592,8 +592,8 @@ notes/T-3817.md]
   the count of daily trains for today's kind of day, one number or both counts in timetable tab order if they differ
   (`dailyCount`). The window has a typed count with - and + for each direction, in the same order and with the same
   names as the tabs. A one-way line has one box. The fleet needed is for the whole line (track-and-service.md "Exact daily trains").
-  The departures board, timetable and chart show each Exact line's stored departures, including past hours. With Add armed, a click
-  in the time area of the table or chart places a departure. A refused edit gives its reason. Only a change plays the success sound.
+  The departures board, timetable and chart show each Exact line's stored departures, including past hours. With Add armed, the pointer shows the departure time on a 15-second grid, with a vertical line through both views.
+  Click in the time area of the table or chart to place a departure. A refused edit gives its reason. Only a change plays the success sound.
 - **Left**: the line panel's schedule table, its steppers, dots and hovers, under a "Set by" Trains / Headway
   switch; an edit here is the line panel's edit.
 - **Periods** (a bus or ferry line's window too): under Set by,
@@ -652,9 +652,10 @@ notes/T-3817.md]
 
 - **Right**: the timetable over the chart.
 - **Departures**: headed with a station picker (the line's stops in order, each station once). Until the player picks a station,
-  it shows the first stop, or in Exact the first stop other than either end if there is one. Below it is
-  the board: one row per local hour of the line, from 4:00 through to 3:00, kept to the hours from the first train to
-  the last, each direction's minutes in its own column. The headings, waits, train counts, tabs and Stop time boxes
+  it shows the first stop, or in Exact the first stop other than either end if there is one. When stop times can be set, the picker reads "Set stop time for".
+  Type a duration for each visit or step by 5 seconds (Shift for 15 seconds, Ctrl for a minute).
+  Below it is the board: one row per local hour of the line, from 4:00 through to 3:00, kept to the hours from the first train to
+  the last, each direction's minutes in its own column. The headings, waits, train counts, tabs and stop time controls
   name each direction by the same stop at every station. It's the terminus on an open line, the second stop that
   way around a ring or the first stop on the loop that way around an end loop. When a train visits a station twice
   in one direction, each box adds the station timetable's departure label after ` · ` if it differs.
@@ -751,9 +752,9 @@ notes/T-3817.md]
   a crowding alert in the trouble list. A centred modal in the saved games panel's frame; Esc, the
   close button, or an outside click closes it, and Ctrl+Z / Ctrl+Y undo inside it.
 - **Day and time**: Day (`Current`, today's local day kind; `Weekday`; `Weekend`) and Time (`Current`, the line's
-  current local hour; `All`, one row per demand interval; the 5 demand intervals). Both start on `Current`. The panel
-  opens on the view last picked with these buttons, on any line, until the page closes; a crowding dot's own
-  day and period win for that opening and aren't remembered. The right side shows what `Current` resolves to while
+  current local hour; `All`, one row per demand interval; the 5 demand intervals). Day starts on `Current`.
+  The panel remembers the last day picked until the page closes. Time starts on `All` each time the panel opens.
+  A crowding dot opens its own day and period for that opening only. The right side shows what `Current` resolves to while
   both are on it, and the vehicle rated/maximum capacity.
 - **Horizontally scrollable schematic** (sticky left column for row labels and bulk buttons):
   - **Segment crowding bars**: two stacked bars for two-way lines (`→` and `←`), one bar for one-way lines and one-way

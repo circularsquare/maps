@@ -37,7 +37,7 @@ import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { dailyRuns, headwaySets, NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { callDirection, depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
-import { stopEditor, type StopError } from "./stopTime";
+import { parseStopTime, type StopError } from "./stopTime";
 import { runsOf, runStops } from "../../game/lineRuns";
 import { crowdingShown } from "./CrowdingPanel";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
@@ -116,6 +116,8 @@ function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: 
   const [station, setStation] = useState<string | null>(null);
   const initial = (st.daily && stops.find((s) => s !== l.stops[0] && s !== l.stops[l.stops.length - 1])) || stops[0];
   const at = station !== null && stops.includes(station) ? station : initial;
+  const calls = useStopTimes(l, st, exact);
+  const here = calls?.filter((c) => c.at === at);
   // T-4013, T-4333: trains still leave a disembarking-only stop, so its departures stay, marked per direction
   const onlyPacked = st.stopOnly?.[at] ?? 0;
   const shift = st.shift ?? 0;
@@ -152,12 +154,16 @@ function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: 
   return (
     <>
       <div class="sp-tools">
-        <span class="h sp-board-h">{t("schedulePanel.departures")}</span>
+        <span class="h sp-board-h">{t(calls?.length ? "schedulePanel.stopTime" : "schedulePanel.departures")}</span>
         <select aria-label={t("schedulePanel.station")} value={at} onChange={(e) => setStation(e.currentTarget.value)}>
           {stops.map((s) => <option value={s}>{stopLabel(w, s)}</option>)}
         </select>
       </div>
-      {exact && <StopTimes key={l.num} l={l} st={st} station={at} />}
+      {!!here?.length && <div class="sp-exact">
+        {here.map(({ run, stop, row, seconds, maximum }) =>
+          <StopTime maximum={maximum} key={run + "/" + stop + "/" + seconds} line={l.num} run={run} stop={stop} seconds={seconds}
+            st={st} direction={callDirection(w, l, st, run, row)} />)}
+      </div>}
       {waitRows.map((r) => <div class="sp-wait muted" key={r.key} data-tip={r.even}>{r.text}</div>)}
       <div class="sp-board" ref={body} style={{ "--runs": Math.max(1, runs.length) }}>
         {shown && !rows.length && <p class="muted">{t("schedulePanel.noDepartures")}</p>}
@@ -272,61 +278,47 @@ function decodeDaily(d: Float64Array | null | undefined): DailyState {
   return { isDaily: true, hasWeekend, fleet, run0, run1 };
 }
 
-function StopTimes({ l, st, station }: { l: LineInput; st: LineStats; station: string }) {
+function useStopTimes(l: LineInput, st: LineStats, exact: boolean) {
   const w = world.value!;
-  const calls = useClockQuery({ what: "lineStopTimes", line: l.num }, [l.num, w.version], (d) => {
+  return useClockQuery(exact ? { what: "lineStopTimes", line: l.num } : null, [exact, l.num, w.version], (d) => {
     const stops = [0, 1].map((r) => runStops(l.stops, st.backRun, r));
     return Array.from({ length: (d.length - 1) / 4 }, (_, i) => {
       const [run, stop, row, seconds] = d.subarray(1 + i * 4, 5 + i * 4);
       return { maximum: d[0], run, stop, row, seconds, at: stops[run][row] };
     });
   }, true);
-  const here = calls?.filter((c) => c.at === station);
-  if (!here?.length) return null;
-  return <div class="sp-exact">
-    <span class="sp-periods-label">{t("schedulePanel.stopTime")}</span>
-    {here.map(({ run, stop, row, seconds, maximum }) =>
-      <StopTime maximum={maximum} key={run + "/" + stop + "/" + seconds} line={l.num} run={run} stop={stop} seconds={seconds}
-        st={st} direction={callDirection(w, l, st, run, row)} />)}
-  </div>;
 }
 
 function StopTime({ line, run, stop, seconds, maximum, direction, st }: {
   line: number; run: number; stop: number; seconds: number; maximum: number; direction: string; st: LineStats;
 }) {
   const [error, setError] = useState<StopError>();
-  const [draft, setDraft] = useState<string | null>(null);
-  const finish = useRef<ReturnType<typeof stopEditor> | null>(null);
   const shown = duration(seconds);
-  return <label class="sp-exact-row sp-stop-row">
-    {direction}
-    <input class="sp-stop-time" value={draft ?? shown} onInput={(e) => setDraft(e.currentTarget.value)} aria-invalid={!!error}
-      onFocus={(e) => {
-        setError(undefined);
-        finish.current = stopEditor(st.dwellS, maximum, (value) => {
-          pickedTrain.value = null;
-          void edit({ op: "setStopTime", line, run, stop, seconds: value });
-        });
-        e.currentTarget.select();
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== "Enter" && e.key !== "Escape") return;
-        e.stopPropagation();
-        e.preventDefault();
-        if (e.key === "Escape") finish.current?.("", true);
-        e.currentTarget.blur();
-      }}
-      onBlur={(e) => {
-        const el = e.currentTarget;
-        if (el.value !== shown) setError(finish.current?.(el.value));
-        setDraft(null);
-        el.value = shown;
-      }} />
+  const set = (value: number) => {
+    setError(undefined);
+    if (value === seconds) return;
+    pickedTrain.value = null;
+    void edit({ op: "setStopTime", line, run, stop, seconds: value });
+  };
+  const parse = (text: string) => {
+    const result = parseStopTime(text, st.dwellS, maximum);
+    if (typeof result === "number") return result;
+    setError(result);
+    return null;
+  };
+  return <>
+    <div class="sp-exact-row sp-exact-way" onFocusIn={() => setError(undefined)}>
+      <span class="sp-periods-label" data-tip={direction}>{direction}</span>
+      <Stepper value={shown} label={direction} wide type={{ text: shown, parse, set }}
+        spent={seconds <= st.dwellS ? "down" : seconds >= maximum ? "up" : undefined}
+        steps={{ by: [5, 15, 60], tip: t("schedulePanel.stopSteps") }}
+        onStep={(by) => set(Math.max(st.dwellS, Math.min(maximum, seconds + by)))} />
+    </div>
     {error && <span class="bad small" role="alert">{error === "invalid"
       ? t("schedulePanel.stopInvalid", { time: duration(300) })
       : error === "long" ? t("schedulePanel.stopMaximum", { time: duration(maximum), vehicle: vehicleOf(st) })
       : t("schedulePanel.stopMinimum", { time: duration(st.dwellS), vehicle: vehicleOf(st) })}</span>}
-  </label>;
+  </>;
 }
 
 function ExactControls({ l, st, daily, viewingWeekend }: {
@@ -355,10 +347,9 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
     <div class="sp-exact">
       <div class="sp-exact-row">
         <span class="sp-periods-label">{label}</span>
-        {st.oneWay && stepper(0, direction(0))}
         <span class="muted sp-exact-fleet">{t("schedulePanel.dailyFleet", { count: daily.fleet, vehicle })}</span>
       </div>
-      {!st.oneWay && runs.map((run) => {
+      {runs.map((run) => {
         const name = direction(run);
         return <div class="sp-exact-row sp-exact-way" key={run}>
           <span class="sp-periods-label" data-tip={name}>{name}</span>
@@ -422,7 +413,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
           } : undefined}
           onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
           tools={daily.isDaily
-            ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain", { vehicle: rv })}</button><OthersToggle any={any} /></>
+            ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => { pickedTrain.value = null; setAdding(!adding); }}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain", { vehicle: rv })}</button><OthersToggle any={any} /></>
             : <><AutoSpace l={l} vehicle={rv} shares={any} /><ResetMoves l={l} vehicle={rv} /><OthersToggle any={any} /></>} />
       </div>
     </div>

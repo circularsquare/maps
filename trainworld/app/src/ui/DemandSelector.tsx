@@ -44,13 +44,13 @@ export function MapTopLeft() {
     {trips && <StationRidership />}
     <div class="map-find">
       <Search />
-      {showDrawings.value && <button class={"btn icon map-pencil" + (tool.value === "draw" ? " on" : "")}
-        aria-pressed={tool.value === "draw"} aria-label={t("draw.title")} data-tip={t("draw.title")}
-        onClick={() => pickTool("draw")}><Icon.pencil /></button>}
-      {!noTrips.value && <TravelButton />}
       <NorthButton />
       <KeepDot />
     </div>
+    {showDrawings.value && <button class={"btn icon map-pencil" + (tool.value === "draw" ? " on" : "")}
+      aria-pressed={tool.value === "draw"} aria-label={t("draw.title")} data-tip={t("draw.title")}
+      onClick={() => pickTool("draw")}><Icon.pencil /></button>}
+    {!noTrips.value && <TravelButton />}
     <EditNote />
     <PassingNote />
   </div>;

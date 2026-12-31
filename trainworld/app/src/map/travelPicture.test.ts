@@ -1,4 +1,4 @@
-// docs/ui-demand-views.md "Travel time to here"
+// docs/ui-demand-views.md "Isochrone map"
 import { cellGroups, parentIndex } from "../workers/commutersProtocol";
 import { travelIndex, travelKey } from "../workers/demandProtocol";
 import { h3Outline } from "./h3Outline";

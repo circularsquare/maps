@@ -606,7 +606,7 @@ to the bit to the same zone solved with no station in it.
 
 Each full zone opens fine or coarse in its solving holders. Dedicated aux keeps fine copies for the view,
 nearby zones, the selected city and the travel destination. It sets up subzones on demand from
-recent solve networks for `cellModes`. For [travel times](ui-demand-views.md#travel-time-to-here)
+recent solve networks for `cellModes`. For [travel times](ui-demand-views.md#isochrone-map)
 it uses the latest network sent for this game, restoring it if a bubble query installed an older one.
 Track the game stamp, service and version together. Compare the service with the submitted one
 to detect a pending edit, including a fare change that keeps the world number. After a game

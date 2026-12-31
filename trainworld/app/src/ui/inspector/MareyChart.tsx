@@ -191,11 +191,11 @@ export interface DailyMove {
  * strength (T-3346). T-3475: `dir` the run of `l` the table shows, drawn in front, the other way dimmed
  * behind; `hot` the train hovered (line@profile@departure), lit over the rest faded, set by `onHot`. T-4555: `picked`
  * the train picked, drawn lit; a click on the chart gives `onPick` the train under it, or null. */
-export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, hot, onHot, picked = null, onPick, exact = false, adding = false, onAddAt, onDragMove, weekendAt }: {
+export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, hot, onHot, picked = null, onPick, exact = false, onPlaceMove, onDragMove, weekendAt }: {
   l: LineInput; st: LineStats; links: Links | null; width: number; plotH?: number; group?: ReadonlySet<number>;
   win: { t0: number; t1: number }; view: { t0: number; k: number }; dir?: number; hot: string | null; onHot: (k: string | null) => void;
   picked?: string | null; onPick?: (k: string | null) => void;
-  exact?: boolean; adding?: boolean; onAddAt?: (gameSec: number) => void;
+  exact?: boolean; onPlaceMove?: (e: PointerEvent) => void;
   onDragMove?: (run: number, dep: number, newDep: number) => DailyMove;
   weekendAt?: (gameSec: number) => boolean;
 }) {
@@ -542,9 +542,9 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   });
   // the train or pass dot under the pointer: the one drawn last there. The canvas always has a data-tip, so
   // the tag (tip.ts) watches it from the first move and shows a change as it is made
-  const hitAt = (e: MouseEvent): { key: string | null; tip: string | null; run: Run | null; px: number } => {
+  const hitAt = (e: MouseEvent): { key: string | null; tip: string | null; run: Run | null } => {
     const cv = canvas.current, ctx = cv?.getContext("2d");
-    if (!cv || !ctx) return { key: null, tip: null, run: null, px: 0 };
+    if (!cv || !ctx) return { key: null, tip: null, run: null };
     const z = (cv as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1, r = cv.getBoundingClientRect();
     const px = (e.clientX - r.left) / z, py = (e.clientY - r.top) / z;
     let key: string | null = null, tip: string | null = null;
@@ -566,10 +566,10 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     if (run) { key = run.key; tip = run.tip; }
     if (clashesNow.some((m) => Math.hypot(x0 + m.x * k - px, m.y - py) <= CLASH_R + 2)) tip = tr("mareyChart.clashTip");
     ctx.restore();
-    return { key, tip, run, px };
+    return { key, tip, run };
   };
   const onDown = (e: PointerEvent) => {
-    if (!exact || !st.daily || adding || !onDragMove || e.button !== 0) return;
+    if (!exact || !st.daily || onPlaceMove || !onDragMove || e.button !== 0) return;
     const { run } = hitAt(e);
     if (!run || run.colour || run.run === undefined || run.dep === undefined) return;
     e.stopPropagation();
@@ -605,13 +605,6 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       });
       return;
     }
-    if (adding) {
-      cv.style.cursor = "crosshair";
-      const z = (cv as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1, r = cv.getBoundingClientRect();
-      const px = (e.clientX - r.left) / z;
-      cv.setAttribute("data-tip", `${tr("schedulePanel.addingTrain")} (${local(view0 + px / k)})`);
-      return;
-    }
     if (e.buttons) return;
     const { key, tip, run } = hitAt(e);
     const hint = exact && run && !run.colour && tip === run.tip;
@@ -629,11 +622,6 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   };
   const onClick = (e: MouseEvent) => {
     if (justDragged.current) { justDragged.current = false; return; }
-    if (adding && onAddAt) {
-      const { px } = hitAt(e);
-      onAddAt(view0 + px / k);
-      return;
-    }
     onPick?.(hitAt(e).key);
   };
   const passAt = (px: number, py: number): string | null => {
@@ -686,7 +674,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         <svg class="marey-ticks" width={PLOT_W} height={height}>
           {ticks.map((t) => <line class="marey-tick" x1={(t - view0) * k} x2={(t - view0) * k} y1={TOP} y2={height - AXIS} />)}
         </svg>
-        <canvas class="marey-layer" ref={canvas} data-tip="" style={{ width: PLOT_W + "px", height: height + "px" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onLeave} onClick={onPick || adding ? onClick : undefined} />
+        <canvas class="marey-layer" ref={canvas} data-tip="" style={{ width: PLOT_W + "px", height: height + "px" }} onPointerDown={onDown} onPointerMove={onPlaceMove ?? onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onLeave} onClick={onPick && !onPlaceMove ? onClick : undefined} />
         <svg class="marey-over" width={PLOT_W} height={height}>
           <rect class="marey-past" x={0} y={TOP - 2} width={nowX} height={H + 4} />
           {ticks.map((t) => {

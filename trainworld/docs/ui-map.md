@@ -102,7 +102,7 @@ the terrain blocks the clock worker sends the page (track-and-service.md 6.4), o
 one image over the view and half its size again around it, rows even in mercator, each hex (T-2890,
 T-3372: the hexes track is charged by, track-and-service.md 6.4) the class of the lattice cell at its centre
 (halved in size once a hex is under an image pixel), above the hillshade, under the
-water, roads and labels; hidden below zoom 9, where a view is wider than the blocks the view brings in. Keep `water_over_shade` on while Terrain or [Travel time to here](ui-demand-views.md#travel-time-to-here) is on. Washed ground
+water, roads and labels; hidden below zoom 9, where a view is wider than the blocks the view brings in. Keep `water_over_shade` on while Terrain or [Isochrone map](ui-demand-views.md#isochrone-map) is on. Washed ground
 has no hover of its own; the track tool's tag names the class and its factor [T-1797].
 
 When the camera stops or the wash shows again, reuse the image while it covers the view and the
@@ -1228,7 +1228,7 @@ On the map and diagram, daily riders and money stay visible under one “calcula
 
 ## Drawings
 
-The pencil beside search draws freehand lines on the ground under the network (3 px, 70% opacity).
+The pencil below search draws freehand lines on the ground under the network (3 px, 70% opacity).
 The preview and finished line round corners alike, keeping both endpoints fixed. The eraser follows the visible curve.
 Drag with one finger or the left button. Two fingers or the right or middle button move the map.
 Choose a color with the line picker. It starts red and remembers the last choice in this browser.

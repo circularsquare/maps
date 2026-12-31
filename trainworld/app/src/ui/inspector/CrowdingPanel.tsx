@@ -47,7 +47,6 @@ interface CrowdingView {
   interval: IntervalChoice;
 }
 
-/** Without a day or interval, the panel shows the player's last pick (`pickedView`). */
 export interface CrowdingShown extends Partial<CrowdingView> {
   line: string;
   /** Optional run-0 stretch index to scroll into view. */
@@ -56,8 +55,7 @@ export interface CrowdingShown extends Partial<CrowdingView> {
 
 export const crowdingShown = signal<CrowdingShown | null>(null);
 
-/** The view last picked with the panel's own buttons, kept until the page closes. */
-let pickedView: CrowdingView = { day: "current", interval: "current" };
+let pickedDay: DayChoice = "current";
 
 interface CrowdingDetail {
   runs: number;
@@ -279,10 +277,10 @@ function useWaitingTicker(): number {
 }
 
 function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: LineStats; initial: CrowdingShown }) {
-  const { day, interval } = { ...pickedView, ...initial };
+  const { day = pickedDay, interval = "all" } = initial;
   const pickView = (v: Partial<CrowdingView>) => {
-    pickedView = { day, interval, ...v };
-    crowdingShown.value = { ...initial, ...pickedView };
+    pickedDay = v.day ?? day;
+    crowdingShown.value = { ...initial, day, interval, ...v };
   };
 
   const scrollRef = useRef<HTMLDivElement>(null);

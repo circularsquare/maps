@@ -52,9 +52,9 @@ length graph, a selection's rows and the trip explorer. No legend entry.
 social/leisure purple, shopping/errands red, airport olive, medical pink, attractions orange, Holidays yellow, Long trips dark green [T-7841] (CIEDE2000 16 apart at the
 closest pair, airport and Holidays), the same in the pie, bars, filter swatch and purpose split.
 
-## Travel time to here
+## Isochrone map
 
-With trips enabled, the clock beside the pencil in the Find row hides
+With trips enabled, the clock below Search and the pencil hides
 demand bubbles and their picks. Hover to see travel
 times to a point. A dot moves with each new picture. Click or tap to pin
 or move the destination. With a pin, hovering shows the time to it and

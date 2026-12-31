@@ -1,4 +1,4 @@
-// docs/ui-demand-views.md "Travel time to here" (T-3418)
+// docs/ui-demand-views.md "Isochrone map" (T-3418)
 import "../game/testBrowser";
 const { CITIES } = await import("../game/cities");
 const { startup, takeGameLoadHold } = await import("../game/loading");

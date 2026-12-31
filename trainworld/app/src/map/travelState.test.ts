@@ -1,4 +1,4 @@
-// docs/ui-demand-views.md "Travel time to here" (T-3418)
+// docs/ui-demand-views.md "Isochrone map" (T-3418)
 import "../game/testBrowser";
 const { activeCity, CITIES } = await import("../game/cities");
 const { touchInput } = await import("./touch");
@@ -51,7 +51,7 @@ check(travelVersion.value === -1, "Walking remains available after removing all 
 const point = { city: activeCity.peek(), x: 1, y: 2 };
 const other = { ...point, x: 3 };
 const note = () => travelNote.value.text;
-check(note() === "Travel time to here", "The clock opens without a pin");
+check(note() === "Isochrone map", "The clock opens without a pin");
 travelSpot(point, false);
 check(travelTarget.value === point, "A hover chooses the destination");
 travelStatus.value = "travel.calculating";
@@ -72,7 +72,7 @@ demandUpdating.value = demandHeld.value = false;
 networkSent(idle.svc, -1);
 travelSpot(other, false);
 travelStatus.value = null;
-check(note() === "Travel time to here", "A quick hover keeps the title");
+check(note() === "Isochrone map", "A quick hover keeps the title");
 travelStatus.value = "travel.updating";
 check(note() === "Updating travel times", "A slow hover explains the previous picture");
 const abroad = { ...point, city: CITIES.find(c => c.id !== point.city)!.id };
@@ -138,7 +138,7 @@ gameStamp.value = game;
 travelSpot(null, true, {});
 check(!travelPicture.value && !travelTarget.value && note() === "Nothing modeled here", "A blocked click clears the picture");
 travelSpot(null, false);
-check(note() === "Travel time to here", "Leaving clears the blocked note");
+check(note() === "Isochrone map", "Leaving clears the blocked note");
 travelPinned.value = point;
 for (const shown of [false, true]) {
   const waiting = shown ? "travel.updating" : "travel.calculating";

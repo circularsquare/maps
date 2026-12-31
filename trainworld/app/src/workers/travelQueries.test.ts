@@ -1,4 +1,4 @@
-// docs/ui-demand-views.md "Travel time to here" (T-3418)
+// docs/ui-demand-views.md "Isochrone map" (T-3418)
 import "../game/testBrowser";
 import init from "../wasm/demand/sim";
 import type { DemandApi } from "../wasm/demand/sim";
