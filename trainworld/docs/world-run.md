@@ -361,8 +361,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   when only parks happened). That step's time limit is 1800 s plus 2 s per registered zone, since the local trips
   run over every registered zone whatever the ids (3,545 zones took 26 minutes on a busy machine, T-2595); a hung
   step is told by the quiet-log stack dump, not the limit. After a market step that did not fail, `market_drives.py
-  build --jobs N` (T-2054; log `join.drives.log`, limit `DRIVES_S` 3600 s) routes the drives of the places it added or
-  moved over the rows it wrote. Searches are cached in `data/built/market_drives/sources/`. With the same recipe
+  build --jobs N` (T-2054; log `join.drives.log`) routes the drives of the places it added or moved over the rows
+  it wrote. Its limit is 3600 s plus 20 s per place solved, counting every registered zone when the solve has no
+  ids. Searches are cached in `data/built/market_drives/sources/`. With the same recipe
   and zone count, the place and all its zone centres keep their stored coordinates if every move is under 1 km.
   Road detours can therefore start up to 1 km away. Each comparison uses the stored points so small moves add up.
   New or changed zones also affect partners within 400 km.

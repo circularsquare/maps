@@ -65,7 +65,7 @@ STEP_ALARM_S = 3600  # a step still running after 1 h dumps its stack once and a
 STEP_LIMIT_S = {"build_city": 5400, "routes": 3600, "pack_gate": 5400, "intercity": 7200, "fit_board": 7200, None: 1800}
 SHARE_S_PER_PACK = 30
 MARKET_BASE_S, MARKET_S_PER_ZONE = 1800, 2  # the solve's market step: 1800 s plus 2 s per registered zone (T-2627)
-DRIVES_S = 3600  # the solve's routed drives (T-2054): minutes for a country; routing every place, after a recipe change, is longer
+DRIVES_BASE_S, DRIVES_S_PER_PLACE = 3600, 20  # Twice the time per place China needed on two workers.
 BIG_PEOPLE = 15e6
 # T-1978, T-5932: a region's built rows are gated in chunks of at most this many (while building once
 # GATE_CHUNK wait, and in chunks of GATE_CHUNK after builds end so a fault costs one small chunk;
@@ -1472,15 +1472,17 @@ class Run(Rebuild):
             # the packs are registered and gated; a market failure leaves them so and says it
             self.problem(f"market step failed: {str(tail)[-300:]}")
             return ok
-        self.drives(L)
+        self.drives(ids, L)
         return ok
 
-    def drives(self, L):
+    def drives(self, ids, L):
         """T-2054: the routed drives (market_drives.py) for the places the market step added or moved, over the market
         rows it wrote. Each place's searches are cached, so a solve routes its new places and their partners within
         ZONE_MAX_KM only. A failure leaves the old table, where a missing place takes the drive rule, so it parks
         nothing and does not stop the freeze."""
-        ok, _, tail = self.step("market_drives", ["build", "--jobs", str(self.jobs)], f"{L}.drives.log", threads=1, limit=DRIVES_S)
+        places = len(ids or self.registry()["cities"])
+        limit = DRIVES_BASE_S + DRIVES_S_PER_PLACE * places
+        ok, _, tail = self.step("market_drives", ["build", "--jobs", str(self.jobs)], f"{L}.drives.log", threads=1, limit=limit)
         if not ok:
             self.problem(
                 f"routed drives not rebuilt, so the new zones take the drive rule (again: world_run.py step market_drives build): {str(tail)[-300:]}")
