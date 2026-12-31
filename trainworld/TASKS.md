@@ -181,7 +181,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8203 [P2] {L:other-modes} {waits:T-8314 on master (same files); then 1b on Opus, tree t8203b} Each line stores its own mode
+- T-8203 [P2] {L:other-modes} {waits:t8530, t8498, t8399 and t8487 on master (same files); then the branch in tree t8203b is rebased, brief text in the shell history: bring it onto master, do not rewrite} Each line stores its own mode
   - Context: 1b and later: lines store tram; waits for Anita's answer.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
@@ -370,6 +370,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
   - Context: landings 2 to 4: joining networks, cutting at region edges, picking regions in the sandbox
+  - Plan: notes/T-8473-plan-L2.md
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: The sim part is on master: the pick before laying only counts near the routing floor, and a spare crossover stays while its platforms work. Left in tree t8503: pipeline/realauto.py, its test and the architecture sentence, after the Europe run.
@@ -395,10 +396,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8492 [P2] {L:track-rework} {waits:T-8503 and T-8530 on master, same functions} A mended line takes the free platform at its ends
   - Context: Left by T-8486's Neon review: (1) a line that ran, lost track and got it back keeps one platform where its crossovers already stand (lay_line, turns.rs:1160); (2) the new tram_tests.rs check can't fail; (3) with automatic crossovers off, or one drawn by hand, a closed gap keeps one platform per end. Look at ends inside passing tracks (T-7193) too.
   - Goal: A line that gets its way back uses the same platforms at its ends as one drawn new
-- T-8493 [P2] {L:track-rework} Rebuild built track as rubber tire, monorail or maglev
-  - Context: Anita 12-30: 'when we select track we should be able to rebuild it not only as tram/train/high speed, but also as rubber tire or maglev or monorail (if those modes are enabled)'. The inspector's buttons offer three kinds. R109: these join only their own kind.
-  - Goal: Selected track can be rebuilt as every kind of track the game has enabled
-- T-8494 [P2] {L:track-rework} {waits:T-8493 on master, it builds on it} Select some tracks of a bundle and rebuild only those
+- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Anita 12-30: rebuild one or two tracks of a bundle as another kind, e.g. 2 of a quad as high speed; it may split the bundle if one can't hold several kinds. Shift clicking on the map should add tracks of the same bundle to the selection; today 2 parallel tracks of a quad can't be selected.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
 - T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (taking, 2026-12-31, agent t8498)
@@ -407,7 +405,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8528 [P2] {L:track-rework} {waits:T-8405 on master, it changes flip_right_hand} Switching the running side moves picked platforms too
   - Context: By reading, 12-31 (notes/T-8527-plan.md): flip_right_hand moves paths and waypoints but not picked platforms, so after the switch an exact line on double track stops and is listed as broken. A lone waypoint already moves; stops should work the same.
   - Goal: After the switch an exact line runs, each stop on the platform its trains now pass
-- T-8530 [P1] {L:track-rework} {waits:T-8503's sim part on master (tree t8503s)} Very short lines get both crossovers at a Terminal
+- T-8530 [P1] {L:track-rework} Very short lines get both crossovers at a Terminal (taking, 2026-12-31, agent t8530)
   - Context: Since T-7911 (c428247a8): a two stop line under about 1 km with Terminals gets one crossover per end, so one platform turns its trains and service halves. Istanbul F3, Nagoya K, Taipei Xinbeitou in the rebuild; players too. scratch/t8515 has the trials.
   - Goal: A 777 m line with Terminals gets 4 crossovers; F3 runs about 14.6 trains an hour again
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
