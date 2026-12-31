@@ -101,7 +101,7 @@ Landing A:
 2. **The list empties when another game is opened**, on the page as well as in the clock worker.
 3. **A failure alone sends a feed**: `demandFeed.ts` reads the signal in its effect, so the charge stops without waiting for a new result.
 4. Tests by their path from `app/`: `npm run test:ts --prefix trainworld/app src/workers/clockMoney.test.ts`, and `src/workers/demandKept.test.ts`.
-5. **Accepted:** a network that loses money loses nothing while its city is missing. It earns nothing either, and points don't gain.
+5. **Settled 02:35, after the game run** (cash rose $237M a day on fares for trips between cities): what runs or stands in a missing city neither pays nor earns. A line's fares go through the same share as its costs, so blocking a file gains nothing. A city whose kept figures are shown pays and earns as usual.
 
 Landing B is T-8536. Its test goes into an existing one in `ground_tests.rs` (a new track test needs a rule row). Its conversion run uses the tree's own WASM and a copy of `run.mjs` in the tree's scratch folder.
 
