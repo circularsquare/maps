@@ -41,14 +41,26 @@ sliders and tick boxes multiply `--px`, so they shrink as the screen gets sharpe
 
 The three phone wordings (faults 4 and 5) wait for Anita's words and go in by themselves. Faults 7 to 13, 15 and 17 stay as they are.
 
+## After the check (overrides the text above)
+
+From `T-8569-check.md`, all five taken over:
+- **Each control keeps its own size** (`.vis-check` 12, tick box 14, slider and thumb 15, slider bar 3): each number goes through
+  `round(nearest, Npx, var(--px))`, no shared property for all. The thumb's `margin-top` is (bar - thumb) / 2. The ring inside
+  `.lines-box .vis-check` and the padding of `.lines-box.vis-on .sort-head` follow, or the header stops lining up.
+- **Dots**: `demandHover.ts` reads `touchInput.peek()` (map/touch.ts) where the least width is used; that covers every way a tap comes in. `main.ts` is not touched.
+- **Where things are**: the stepper's buttons and the stop cross are in `style-inspector.css`; the build tag's order goes into `style-screens.css` beside `.guide`.
+  `widgets.tsx` and `style-main.css` need nothing.
+- **Settings**: the order in the page is label, bar, number, so the bar needs `order: 1` to go under both; the label's least width (9.2em on `.slider.wide`)
+  is let go there. It goes in the `@container pane (max-width: 200px)` block, so rows are on one line again when the player widens the pane. Look at the
+  Cores row with its Auto button.
+- Margins and paddings stay logical (start, end), for `rtlCss.test.ts`.
+
 ## Production files
 
 - trainworld/app/src/ui/style.css
-- trainworld/app/src/ui/style-main.css
+- trainworld/app/src/ui/style-inspector.css
 - trainworld/app/src/ui/style-screens.css
-- trainworld/app/src/ui/widgets.tsx
 - trainworld/app/src/map/demandHover.ts
-- trainworld/app/src/main.ts#pickBubble
 
 ## Done when
 
