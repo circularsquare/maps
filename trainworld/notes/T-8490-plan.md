@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 23:28 (orchestrator, to t8490):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t8490-T-8490-code-written-20261230232636420764-neon.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-31 00:14 (orchestrator, answering t8490's question 1):** Yes: defer the big count to the landing after its rebase. Let the held saves finish, then report done with the count named as left for the landing. Question: "Full Rust, gates, WASM passed. Typical edit-work same all 93 steps. Big edit-work stopped before measuring as master WASM stale. Master 9bc892ccc now differs in sim/ from 48ee98e66, so even after master rebuild the comparison requires rebase. Worker cannot rebase or rebuild master. Held saves running. Please handle rebase after held saves or defer big count to landing? I recommend landing runs big after rebase to avoid repeating tests during other landings."
+
 **Track lead, 12-30 night. The task gets smaller and changes its aim.** It was: read a track's side from its directions alone, also where the player reversed it. Counted since: in 36 saves, 42,097 pieces have two or more tracks and
 **none is a double that runs on the other side by the player's hand**. That half is dropped (last section). What is left is a fault found by t8473's fourth scene, on master too, that stops lines.
 Suggested title: "Track drawn on from a widened double takes its directions". P2, after T-8473 landing 1. One landing, about 40 minutes with checks. Gemini Neon, or Sonnet: the call is made below.
