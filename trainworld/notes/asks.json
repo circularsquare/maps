@@ -104,11 +104,11 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-31-39",
-    "title": "nothing new. If she turns down item 4",
-    "text": "Ask Anita: nothing new. If she turns down item 4 of her text list (\"while the game is open\"), c353 should follow her wording. (from r-70fede96 0.6 texts: changelog, new strings, report)",
+    "id": "a-2026-12-31-40",
+    "title": "Ship the arrow at terminals as it is?",
+    "text": "The arrow beside the turn back signs is refused when another station stands farther along the track, with a misleading 'No room for a turnback crossover'; the line keeps running. The fix is in the search every line edit uses, so I'd do it right after 0.6 (T-8583). Release 0.6 with the arrow like this, or hold the arrow back until then? I'd release it.",
     "since": "2026-12-31",
-    "by": "0.6 texts: changelog, new strings",
+    "by": "orch14",
     "role": "main"
   }
 ]
