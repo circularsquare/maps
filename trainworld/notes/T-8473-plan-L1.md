@@ -1,5 +1,21 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Call made mid-build, 12-30 19:21 (track lead, to t8473): the app's side comes from the sim, in this landing.** It agrees with the orchestrator's answer to question 8 except for which pieces are sent.
+Why now: with the app's own reading, a double with a track added on each side in an ordinary game gets no Automatic button (`canMakeAuto` thinks it is there already; master offers it), and the stop halves, the
+station's side and both inspectors flip at its stations. Landing 1 promises that one-side games stay as they are.
+- **The sim sends** `own_way_sides()` and `own_way_sides_of(ids)` beside `own_way_pieces` in `wasm/snapshot.rs`: pairs of edge id and side (1 right-hand, 2 left-hand), for each piece with `piece_own_ways` whose
+  `laid_side` is Some. The side itself, also where it is the game's: sent only where it differs, it would go stale when the player switches the game's side, since that edits no piece. Nothing for a marked piece or one
+  without a clear side. `own_way_pieces` keeps its format, the check scripts read it.
+- **The app keeps it** as `side?: boolean` (true right-hand) on `ClockEdge` and `TrackEdge`, by the same way as `setSlots`: a map in `trackSets` (`stateRowsParts.ts`; `patchTrackSets` and `trackDifference` then take
+  it along), `edgeRow`, the comparison at 579 (so a side that changes alone reaches the page), `clockSnapshot.ts` 209, `types.ts`.
+- **Three readers, and `sideOf` and `SideEdge` in `trackShare.ts` go:** `canMakeAuto`: `e.side ?? game`. `stationSide`: `edge?.side ?? rightHand`. `isApart`: `!!e.ways && e.side === undefined`, which keeps a double
+  the player reversed and one running [1, 1] in two strokes. None of them needs `setSlots` for it any more. All three read pieces of the world only; if you find one that reads a preview, it uses the game's side.
+- **Tests:** the `sideOf` cases in `trackShare.test.ts` go; the mock in `stateRowsParts.test.ts` gets the two reads. In the Rust test of the widened double: `own_way_sides` gives the game's side before Automatic. One
+  game run: a double, Add a track on each side, Automatic is offered and turns it to the game's side, and a station there keeps its sides.
+- **`station_add_ops`, `loose_near: Option<bool>` in place of `loose_new`:** yes. It has two callers, a platform's track (Some) and passing tracks (None), and the mark goes on before `meet_across`. Its doc line says both
+  things it means: the new tracks' outer ends stay loose, and the side the piece had.
+- **T-8490 stays after this.** It adds the side of a piece the player reversed, for stations, and one read for what Automatic would give.
+
 **Call made mid-build, 12-30 evening (track lead, to t8473): `t6108_wide_track` keeps its setup and its expected ways. It found a fault, and reversing the feeders first won't cure it.**
 The feeders aren't the cause. The quad there is a double with a track added on each side, which runs [1, 2, 1, 2] in a right-hand game (run on master). `laid_side` looks at the outermost two only and calls that
 left-hand; `side_near` takes the piece's own side before any neighbour's, so Automatic gives [1, 1, 2, 2]. A player gets this from a double, Add a track on each side and Automatic, with nothing reversed:
