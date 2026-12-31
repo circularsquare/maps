@@ -1,6 +1,15 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8544 [P4] {L:cleanup} Eleven unused track functions leave the game's WASM (2026-12-31): closed without code: The eleven are out (13c84a2f6); three more found by its close check (stop_departures, markers, full_track) go with T-8203 landing 2, notes/T-8203-2-plan.md.
+- T-8408 [P4] {L:track-rework} No tower stands where a moved cable was (2026-12-31): cable_towers in wasm/snapshot.rs skips cable that waits to move. Close check (Neon): done.
+- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (2026-12-31): The stop click on a stopped line in sim/src/track/wasm tries at most three places; its tests are in the same folder. Close check (Neon): done.
+- T-8566 [P3] {L:community} Share works with no city chosen on the schematic (2026-12-31): makeShare's replaces field in game/community.ts (the server half waits for 0.6's deploy); clockPost.ts postDiagram sends the whole network with no city ticked. Close check (Neon): done.
+- T-8557 [P3] {L:community} Newest in Community sorts by first share (2026-12-31): makeShare's replaces field in game/community.ts (the server half waits for 0.6's deploy); clockPost.ts postDiagram sends the whole network with no city ticked. Close check (Neon): done.
+- T-8569 [P2] {L:help-tutorial} Phone sliders, tick boxes and tutorial card can be used (2026-12-31): --win-px in style.css, touch areas for steppers and stop crosses, TOUCH_PICK_PX in map/demandHover.ts. Close check (Neon): done.
+- T-8524 [P2] {L:community} Shared games update themselves once a day (2026-12-31): game/dailyShare.ts; the tick is in the Share network window, kept in the browser by game and share. Close check (Neon): done.
+- T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game (2026-12-31): wasm/cut.rs#cut_regions, set_load_drop, real_regions.py, realcut; the picker is T-8570. Rest: T-8570. Close check (Neon): done.
+- T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those (2026-12-31): blueprintPick.ts and rebuild.rs take picked tracks; compile.rs#built_edge_kind prices built tracks at their own type. Close check (Neon): done.
 - T-7581 [P2] {L:other-modes} A plan for new modes and how you pick one (2026-12-31): closed without code: The design was agreed 12-24, checked and split; every mode, trams' 15 m curves and upkeep by use are on master for 0.6.
 - T-8423 [P4] {L:cleanup} Scripts nobody can run any more are deleted (2026-12-31): closed without code: Landed 041216d29 on 12-30 (1,891 lines gone); the scripts are off master and DECISIONS.md has Anita's yes.
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often (2026-12-31): closed without code: All 63 networks rebuilt or kept were scanned 12-31: 2,247 lines, 75,350 hops, none far longer than its straight distance. What is left open near its own start (Yamanote, Madrid ML4) is filed apart.

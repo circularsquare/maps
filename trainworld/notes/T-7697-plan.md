@@ -38,14 +38,13 @@ report), docs another tree is changing, and the wording of what stays (Anita: sh
 
 ## Production files
 
-- `trainworld/docs/demand-worldwide.md`
-- `trainworld/docs/country-data.md` (new)
-- `trainworld/docs/data-register.md`
-- `trainworld/docs/world-run.md`
-- `trainworld/docs/orchestrator-world.md`
-- `trainworld/docs/adding-a-country.md`
-- `trainworld/SPEC.md`
-- `trainworld/notes/T-7697-country-data.md` (new)
+The last part: `trainworld/notes/T-7697-track-plan.md`, sittings 1 to 3 in this run (cuts in place, all headings kept). The earlier parts are on master.
+
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/ui-building.md`
+- `trainworld/docs/ui-map.md`
+- `trainworld/notes/T-7697-track-check.md` (new)
+- `trainworld/notes/T-7697.md`
 
 ## Checks
 

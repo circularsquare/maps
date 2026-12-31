@@ -323,15 +323,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together
+- T-8371 [P2] {L:track-rework} Turn back signs and arrows show together (taking, 2026-12-31, agent t8371b)
   - Context: Landing 2 is next: the arrows beside the signs. The turn back signs hold trains (RunStop::turns_here).
   - Goal: A click on the turn back sign always turns trains there
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8408 [P4] {L:track-rework} No tower stands where a moved cable was
-  - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
-  - Goal: While a planned cable waits to move, its towers are not drawn at the old place
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -618,6 +615,3 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
-- T-8544 [P4] {L:cleanup} Eleven unused track functions leave the game's WASM
-  - Context: Finding 4 of notes/code-health-2026-12-31-workers.md: replaced by newer ones, no call from the app, checks or tools. After T-8492 and T-8527 (draw.rs, service.rs).
-  - Goal: Every function the track WASM offers is called by the app or a tool
