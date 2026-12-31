@@ -391,9 +391,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8515 [P1] {L:real-networks} Rebuilt real networks are compared with the ones they replace
   - Context: notes/code-health-2026-12-30-structure.md, 12-30: a rebuild is refused only when it loses a line or station. Tokyo once came out at 1,693 trains for 2,346 and would have passed. Before the 63 are rebuilt; realauto.py is T-8503's until it lands.
   - Goal: A rebuild names each line whose trains or round trip moved a lot, and stops on a big loss
-- T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes
-  - Context: Nothing left, close it.
-  - Goal: Those lines turn on two platforms and run the service the data gives
 - T-8551 [P2] {L:real-networks} Real ring lines run round instead of turning back
   - Context: T-8518's trial (notes/T-8518-trial.md): Berlin S41 and S42, Shanghai 4 (two patterns), Moscow metro 5 and 11 are stored as open lines whose two ends are stations of the same name 9 to 64 m apart, so trains turn there. Older than that change; look through all 63 for more.
   - Goal: Every ring of a real network is one closed line, its first and last stop one station, and trains run round
@@ -409,12 +406,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8494 [P2] {L:track-rework} Select some tracks of a bundle and rebuild only those
   - Context: Landing 3: buttons and look, the wiki pages, the changelog item and the game run. A planned track stays ordinary when its whole piece is rebuilt: settle it there.
   - Goal: Two tracks of a quad can be shift clicked and rebuilt as high speed, the other two stay
-- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line
+- T-8498 [P2] {L:track-rework} A stop added past the last one extends the line (taking, 2026-12-31, agent t8498b)
   - Context: Landing 3: a stop click on a stopped line answers quickly (at most 3 searches). Neon's findings 1 and 2 are T-8548.
   - Goal: Clicking a station past a line's end makes it the new last stop, and a click never breaks a line that another place in the list would keep running
-- T-8548 [P3] {L:track-rework} {waits:T-8498 on master} An ordinary line's last stop has a lit circle
-  - Context: Nothing left, close it.
-  - Goal: A last stop shows the same circles as any other stop, one lit, and pressing another moves it there
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -572,10 +566,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7418, closed 12-26 as unreported; drawing from the arm works. Drawing a branch from the marker or trunk is refused. Anita kept a nearby refusal (a-2026-12-20-21); a new rule needs her OK.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
-- T-8306 [P4] {L:track-rework} A copied line gets its headway back once trains fit
-  - Context: Was T-7568, closed 12-24 as read in code only, needing an edit within the second a copy is worked out. A line copied onto full track can keep a lowered headway.
-  - Goal: The copied line runs the headway it was copied with, wherever it fits
-  - Other: notes/T-7568-plan.md
 - T-8288 [P4] {L:passing-tracks} New York's A uses the passing track at Fulton St
   - Context: Was T-7416, closed 12-27 as one line, old saves only, platform pickable by hand. On loading, the A stays off the passing track though its own track with the other platform would do.
   - Goal: A local moves to the passing track whenever its own track allows, without going another way

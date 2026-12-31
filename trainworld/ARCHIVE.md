@@ -1,6 +1,14 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8306 [P4] {L:track-rework} A copied line gets its headway back once trains fit (2026-12-31): closed without code: Covered by T-8484 landing 3: a lowered row keeps its old number, and a button puts it back.
+- T-8518 [P3] {L:real-networks} A Terminal at real line ends another line passes (2026-12-31): closed without code: Landed with T-8533 in 785b437d8: a loop line's end gets its terminal in real networks.
+- T-8548 [P3] {L:track-rework} An ordinary line's last stop has a lit circle (2026-12-31): closed without code: Landed in aa17ca980: an ordinary line's last stop shows and follows the platform circle you press. notes/T-8548-plan.md.
+- T-8533 [P1] {L:real-networks} A real line runs on the side its tracks show (2026-12-31): realsave works out loop kinds on the derived network and gives line ends terminals; realside.py measures each line's own side. Close check (Neon): done.
+- T-8528 [P2] {L:track-rework} Switching the running side moves picked platforms too (2026-12-31): reload_turned gives each picked platform the one that runs its way now; an end trains cannot reach keeps its old platform. Close check (Neon): done.
+- T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days (2026-12-31): The train shader keeps a place as whole samples plus metres, and counts time from its phase's start. Close check (Neon): done.
+- T-8300 [P4] {L:small-fixes} Undo's instant preview shows the track as it was (2026-12-31): keepReplaced copies what a network replaces before the write; undoAhead draws that copy, and the idle hashing is gone. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are (2026-12-31): TrainTable places its first view once the line has trains, on the next of them where none is in view. Close check (Neon): done.
 - T-8549 [P3] {L:track-rework} Longer platforms slide further along clear track (2026-12-31): closed without code: Not worth it, by reading (notes/T-8549.md): growing already goes to either end, so any place by hand on the same clear track also covers the old platform. What is left (a second try after a curve or spread refuses) needs a player who meets it.
 - T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once (2026-12-31): apply_and_derive_raw takes an edit back; follow_up applies what an edit lays after itself; Apply replaces three booleans. Close check (Neon): done.
 - T-8405 [P3] {L:real-networks} Trams and trains keep their own side in real networks (2026-12-31): realside measures a side per kind; realsave --other-side turns each connected group of track to the side with more trains. Close check (Neon): done.
