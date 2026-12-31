@@ -1,5 +1,7 @@
 # T-8410: real networks keep the bends in their track
 
+**Call made mid-build, 12-30 20:06 (orchestrator, to t8410):** World data's proof passed on nine networks, so realshared.py stays exactly as it is. The code review (Neon) asks for one test, and I agree: test_a_branch_keeps_its_bends would also pass if trimming did nothing. Add a neighbouring case in test_real_tram.py where trimming must still act: a sharp kink near a lead whose cut stays within LEAD_CUT and whose track then goes on gently, asserting that the kink's points are dropped. Check that it fails when trim returns its points unchanged. No other change; then report again.
+
 **World data orchestrator, 12-30:** settled at 80 m. The check's points (T-8410-check.md) are in. World data's proof also covers Washington and London (`jak,ham,syd,tw,bei,ber,tyo,was,lon`). It lands once the Indonesia run has ended.
 
 One function in `realshared.py`, one constant, one test, one doc sentence. No change anywhere else, so it needn't wait. Lands after T-8395's first landing and before the rebuild of the 63. T-8474 doesn't touch `realshared.py`: the two can land in either order (both add a test to `test_real_tram.py`, in different places).
