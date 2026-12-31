@@ -358,15 +358,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
 - T-8473 [P2] {L:real-networks} Any mix of real cities and regions in one game
-  - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Landing 3 (cutting lines at region edges) lands 12-31. Left: landing 4, picking several regions in a sandbox.
+  - Context: Landing 2 is on master: NetworkJoin and realJoin.ts open several real networks as one; the New game window still picks one. Landing 3 (cutting lines at region edges) lands 12-31. The picker is T-8570.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
-  - Plan: notes/T-8473-plan-L4.md
+  - Plan: notes/T-8473-plan-L3.md
 - T-8503 [P2] {L:real-networks} Shanghai Line 4 goes round its loop once too often
   - Context: All code is on master and both edit-work counts are done. Close it once the orchestrator is content with the rebuilt networks.
   - Goal: Every loop line in the rebuilt real networks runs each stretch once; none of the 63 has a hop many times its length
 - T-8553 [P3] {L:real-networks} Paris metro 7 folds back on itself at Place d'Italie
   - Context: Traced 12-31 (notes/T-8553.md): the feed's southbound drawings of line 7 run 290 m past Place d'Italie, back and south again; `realnet.py#cmd_geom` takes the drawing nearest the stops and ignores its length. Shipped Paris has it too (1,134 m for a 616 m hop). Tried: patch2.py, about 10 lines on top of T-8552's stops_along. A fresh Paris is held for Orlyval (21 -> 26 min; one way 10.1 min against 7.0 in the feed), so Paris waits for both.
   - Goal: Of the drawings that pass a line's stops about equally near, the shortest wins; line 7's hop is about 620 m; Orlyval's run is near the feed's; Paris is rebuilt
+- T-8570 [P2] {L:real-networks} Pick any mix of regions in the New game window
+  - Context: Landing 4 of T-8473: click regions to add and remove them, Select all, first picked is the start. Needs T-8473's landing 3 on master for its game run. Ships in the same update as T-8472 and T-8473. Plan: notes/T-8570-plan.md
+  - Goal: A sandbox starts with exactly the regions you picked, from any of the built networks
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included

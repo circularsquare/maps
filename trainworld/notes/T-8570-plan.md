@@ -97,7 +97,7 @@ In a game of both sides, on a network of the side that isn't the game's. Neither
 
 ## After the check (orchestrator, 12-31; overrides the above)
 
-`T-8473-check-L4.md`: passes with fixes. Settled:
+`T-8570-plan-check.md`: passes with fixes. Settled:
 - **State now:** T-8405 is on master and Taiwan's `left` is gone from `realauto.json`; all 63 are being rebuilt today. `tw.regions.json` is written by world data
   after landing 3 lands; until then make one in your scratch folder with `pipeline/real_regions.py` (one core, seconds) from the shipped Taiwan save.
 - **The regions file** is `real/<id>.regions.json`, `{ region: [[xMm, yMm], ...] }`; the dropped regions' pairs are flattened into `RealPart.drop`. Unlike the names,
