@@ -1,5 +1,7 @@
 # T-8507: the travel time map darkens with time
 
+**Call made mid-build, 12-30 22:46 (orchestrator, to t8507):** Anita picked C, with a new scale: read the top of C:/Users/anita/projects/maps/trainworld/notes/T-8507-plan.md (committed on master) and build that. Her words: 'its a lot of pink. i think we should just start the logarithmic scaling earlier so that the light purple is like ~ 2 hours'. The endpoints and marks in travelState.test.ts change with the scale: approved, list old and new. The managed game with 3 cores is fine again. Two pictures: the same New York view as before (final-near.png), and one zoomed out until trips of 4 hours and more show, with the scale in view (final-far.png). Look at both, then typecheck, gates, report with Fate done.
+
 ## Her pick, and a new scale (Anita, 12-30 22:4x; this wins over the text below)
 "ok it looks better but its a lot of pink. i think we should just start the logarithmic scaling earlier so that the light purple is like ~ 2 hours. this can just push out the scale so that the last color is like way longer than 10h. also i think C looks the best."
 
