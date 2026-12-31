@@ -304,7 +304,7 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
   void sendLineEdit(tk, async (line) => {
     const last = twice ? await lastStopAt(line, `${station}/${side}/${place}`) : null;
     return last ?? { op: "platformStop", line, station, side, place, autoFast: tk.autoFast(line) };
-  }, { station, undo: () => tk.stops?.clearHot() }).finally(() => tk.stops?.settlePlatform(id, station, side));
+  }, { station, undo: () => tk.stops?.clearHot() }).finally(() => tk.stops?.settlePlatform(id, station));
 }
 
 /** A stop edit of line `id` is in the world: the line tool's stops follow, and a new line's type and colour. `spot`: what was

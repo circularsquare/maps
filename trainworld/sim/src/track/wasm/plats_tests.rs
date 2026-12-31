@@ -1049,6 +1049,152 @@ fn t6902_any_end_turns_from_the_quicker_side() {
         assert_eq!(b.platform_stop(l, east, 0, place), 0, "{}", b.issues());
     }
     assert!(!b.w.net.line_stops(l).contains(&east));
+    an_arrow_stands_beside_the_signs();
+}
+
+/// `double_line` with track to turn on past East, its Terminal: the line, East, the signs there and the arrow of trains
+/// coming back, each a side and a platform.
+fn terminal_with_track_past() -> (TrackApi, u32, u32, Vec<(u32, u32)>, (u32, u32)) {
+    let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
+    lay_tail_crossover(&mut a);
+    a.w.settle_owed();
+    let signs = lit_at(&a, l, east);
+    assert_eq!((signs.len(), signs_at(&a, l, east).len()), (2, 2), "premise: trains turn back on both");
+    let back = 1 - signs[0].0;
+    let arrow = (back, a.w.net.side_places(east, back as u8)[0] as u32);
+    (a, l, east, signs, arrow)
+}
+
+/// Line `l` runs, turning back at East or going on past it, with only the buttons `lit` lit of the two signs and the arrow.
+fn stands_at_east(a: &mut TrackApi, (l, east): (u32, u32), turns: bool, lit: &[(u32, u32)], what: &str) {
+    a.w.settle_owed();
+    let [out, back] = a.stored_paths(l);
+    assert!(runs(a, l), "{what}: {}", a.issues());
+    assert_eq!(a.w.net.turns_back(*out.last().unwrap(), back[0]), turns, "{what}");
+    assert_eq!(lit_at(a, l, east), lit, "{what}");
+    assert_eq!((signs_at(a, l, east).len(), plat_rows(a, l, east).len()), (2, 3), "{what}: signs and arrow together");
+}
+
+/// R93: at a Terminal the arrow of trains coming back from past the station stands beside the turn back signs. A click on it
+/// sends them on past, and one on a sign turns them at the station again, over a new crossover where that takes one.
+fn an_arrow_stands_beside_the_signs() {
+    let (mut a, l, east, signs, arrow) = terminal_with_track_past();
+    let at = (l, east);
+    let click = |a: &mut TrackApi, (side, place): (u32, u32)| a.platform_stop(l, east, side, place);
+    let hover = |a: &mut TrackApi, (side, place): (u32, u32)| {
+        let h = a.platform_reach_at(l, east, side as u8, place, false);
+        (h[2], h[5])
+    };
+    let reopened = |a: &TrackApi| {
+        let mut b = api();
+        assert!(b.load(&a.save()));
+        b
+    };
+    stands_at_east(&mut a, at, true, &signs, "at first");
+    assert_eq!(hover(&mut a, arrow), (1.0, 1.0), "the arrow moves the stop");
+    assert_eq!(click(&mut a, arrow), 0, "{}", a.issues());
+    stands_at_east(&mut a, at, false, &[arrow], "arrow clicked");
+    stands_at_east(&mut reopened(&a), at, false, &[arrow], "arrow clicked, opened again");
+    assert_eq!(a.undo(), 0);
+    stands_at_east(&mut a, at, true, &signs, "undone");
+    assert_eq!(a.redo(), 0);
+    for &sign in &signs {
+        assert_eq!(hover(&mut a, sign), (1.0, 0.0), "the sign turns trains back");
+        assert_eq!(click(&mut a, sign), 0, "{}", a.issues());
+        stands_at_east(&mut a, at, true, &[sign], "sign clicked");
+        stands_at_east(&mut reopened(&a), at, true, &[sign], "sign clicked, opened again");
+        assert_eq!(a.undo(), 0);
+        stands_at_east(&mut a, at, false, &[arrow], "sign undone");
+    }
+
+    // Without the crossover before East either sign needs a new one.
+    let near = |a: &TrackApi| {
+        let net = &a.w.net;
+        (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.is_crossover_single(e) && (2000.0..2700.0).contains(&net.node_x[net.edge_a[e as usize] as usize]))
+    };
+    while let Some(x) = near(&a) {
+        assert_eq!(a.delete_edge(x), 0, "{}", a.issues());
+    }
+    stands_at_east(&mut a, at, false, &[arrow], "no crossover before East");
+    for &sign in &signs {
+        auto_off(&mut a);
+        let was = a.w.net.line_runs(l).clone();
+        assert_ne!(click(&mut a, sign), 0);
+        assert!(a.issue_text().contains("NeedCrossovers"), "{}", a.issues());
+        assert_eq!(*a.w.net.line_runs(l), was);
+        (a.auto_crossovers, a.auto_turnbacks) = (true, true);
+        assert_eq!(click(&mut a, sign), 0, "{}", a.issues());
+        stands_at_east(&mut a, at, true, &[sign], "a crossover laid with the click");
+        assert_eq!(a.undo(), 0);
+    }
+}
+
+/// At a Terminal with too little track past it to turn on, the arrow is refused with its reason, and the hover gives the same.
+fn an_arrow_without_room_to_turn_is_refused() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(600.0, "A"), (5930.0, "B")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = line(&mut a, &stations);
+    assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let east = stations[1];
+    let signs = lit_at(&a, l, east);
+    stands_at_east(&mut a, (l, east), true, &signs, "premise");
+    let refused = |a: &mut TrackApi, l: u32, s: u32| {
+        a.w.settle_owed();
+        let look = |a: &TrackApi| (a.w.net.line_runs(l).clone(), a.stored_paths(l).map(|p| p.to_vec()), lit_at(a, l, s));
+        let was = look(a);
+        assert!(runs(a, l) && signs_at(a, l, s).len() == 2, "premise: {}", a.issues());
+        let back = 1 - was.2[0].0;
+        let arrow = a.w.net.side_places(s, back as u8)[0] as u32;
+        let hover = a.platform_reach_at(l, s, back as u8, arrow, false);
+        assert_eq!(hover[2..5], [4.0, s as f64, s as f64], "no room for crossovers there");
+        assert_ne!(a.platform_stop(l, s, back, arrow), 0);
+        assert_eq!(a.issue_kinds(), format!("NoRoomForCrossovers:{l}:{s}:{s}"));
+        a.w.settle_owed();
+        assert!(runs(a, l) && look(a) == was, "{:?}", a.w.net.line_runs(l));
+    };
+    refused(&mut a, l, east);
+
+    // The stem end of a loop line that runs one way, whose one lap starts and ends at the stop, 15 m from the track's end.
+    let mut t = scenes::teardrop(scenes::TeardropShape { tail_len: 625.0, stem_len: 3375.0, ..Default::default() });
+    let tail = scenes::piece_near(&t.a, 300.0, 0.0);
+    assert_eq!(t.a.delete_edge(tail), 0, "{}", t.a.issues());
+    let l = line(&mut t.a, &[t.first, t.mid, t.k, t.mid, t.first]);
+    assert_eq!(t.a.set_line_one_way(l, true), 0, "{}", t.a.issues());
+    assert_eq!(t.a.set_station_upgrade(&[t.first], crate::track::upgrades::TERMINAL, true), 0, "{}", t.a.issues());
+    assert_eq!(t.a.construct_all(), 0, "{}", t.a.issues());
+    assert!(t.a.w.net.line_balloon(l) && t.a.w.net.line_runs(l)[1].is_empty(), "premise: one lap");
+    refused(&mut t.a, l, t.first);
+    set_end(&mut t.a, l);
+    refused(&mut t.a, l, t.first);
+}
+
+/// A lit arrow at a Terminal takes the stop off, as at any station. With Exact stops an unlit one adds a stop past the end.
+fn an_arrow_at_a_terminal_is_a_stop_like_any() {
+    let (mut a, l, east, signs, arrow) = terminal_with_track_past();
+    assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
+    assert!(!a.w.net.line_stops(l).contains(&east) && !a.line_broken(l), "the lit arrow takes the stop off");
+    assert_eq!((a.undo(), a.undo()), (0, 0));
+
+    // With one sign lit, then with both.
+    for lit in [&signs[..1], &signs[..]] {
+        let (mut a, l, east, signs, arrow) = terminal_with_track_past();
+        if lit.len() == 1 {
+            assert_eq!(a.platform_stop(l, east, signs[1].0, signs[1].1), 0, "{}", a.issues());
+        }
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        stands_at_east(&mut a, (l, east), true, lit, "Exact stops on");
+        assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
+        a.w.settle_owed();
+        let on = lit_at(&a, l, east);
+        assert!(runs(&a, l) && on.contains(&arrow) && on.len() == 2, "{} lit, a stop past the end: {:?}", lit.len(), a.w.net.line_runs(l));
+        assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert!(runs(&a, l) && !lit_at(&a, l, east).contains(&arrow));
+        assert_eq!(signs_at(&a, l, east).len(), 2, "taken off, the signs are back");
+    }
 }
 
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
@@ -1134,6 +1280,8 @@ fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     check_end_move(&[0.0, 1.0]);
     super::tests::exact_tests::a_moved_end_is_passed_each_way();
     a_turned_end_moves_to_its_neighbour();
+    an_arrow_at_a_terminal_is_a_stop_like_any();
+    an_arrow_without_room_to_turn_is_refused();
 }
 
 /// T-8548: a normal line's last stop whose trains come in against its platform's track is lit on that track's own arrow,

@@ -1429,10 +1429,13 @@ Where the signs show, the platforms on the side trains arrive by each get a
 round button with the **turn back sign**: an arrow against a bar, pointing the way trains come in. Every platform has it,
 whichever way its track runs, as trains turn back on one-way track too. With no Terminal, a platform on track that runs
 the other way has its sign on the track's own arrow, its one circle. Lit ones are in the line's colour, the others white
-with a grey ring, with the blueprint tint as above. The line's buttons on the other side show only where it stops there.
+with a grey ring, with the blueprint tint as above. The other side's platforms have their arrows beside the signs, but not the dim ones of track that runs against the arrival.
 
 - **At a Terminal** a click on an unlit platform lets the line's trains turn back there too, and a click on a lit one takes
   it away from them. They stay one stop, with one number and one row. A click on the only lit one removes the stop (R93).
+- **The arrow at a Terminal** is of trains coming back from past the station. On a normal line a click on it moves the stop there:
+  trains go on past, turn farther out and stop on the way back. The signs stay, unlit, and a click on one turns trains at the station
+  on that platform again. With Exact stops the arrow adds a stop past the end.
 - **With Exact stops and no Terminal** a click moves the stop (R67), and the hover adds that more than one platform needs a terminal. It
   never buys one. A click on a platform past the last stop makes it the new end, whichever way its arrow points. An end the player picked stays, and a click on another platform adds a stop: the lit
   platform has the sign and the others keep their arrows.
@@ -1441,7 +1444,7 @@ with a grey ring, with the blueprint tint as above. The line's buttons on the ot
 - While a waypoint or a row's stop is being added, the buttons show arrows, as a click there adds to the line.
 
 A click shows at once and the worker's answer replaces it. A line on exact stops has a circle for each platform everywhere.
-On a normal line buttons show from zoom 14.5, and at any zoom where there are one or two. Shift+click on a button is one
+On a normal line buttons show from zoom 14.5, and at any zoom where there are one or two. Where signs and arrows don't fit yet, two signs show without the arrows. Shift+click on a button is one
 on its station.
 
 **A normal line's stops** show circles from zoom 14.5 where trains arriving one way have two or more platforms: those of

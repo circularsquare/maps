@@ -502,12 +502,16 @@ export class StopMarkers {
   }
 
   /** Without turn back signs a normal line needs circles only where it has a choice on a side it stops on. */
-  private buttonsFor(id: string, tier: StopTier): Plat[] | null {
+  private buttonsFor(id: string, tier: StopTier, zoom: number): Plat[] | null {
     const rows = this.plats.get(id);
     if (!rows || NO_CLICK_TIERS.has(tier)) return null;
     const turns = rows.some((p) => !!p.turn);
     if (this.adding()) return this.exact ? rows.filter((p) => !p.against && p.turn !== 2) : null;
-    if (turns) return rows.filter((p) => p.turn !== undefined || this.platOn(id, p));
+    if (turns) {
+      const all = rows.filter((p) => !p.against);
+      // Further out only the signs have room.
+      return platsFit(all, this.exact, zoom) ? all : all.filter((p) => p.turn !== undefined || this.platOn(id, p));
+    }
     if (this.exact) return rows;
     if (!isStop(tier)) return null;
     const sides = new Set(rows.filter((p) => this.platOn(id, p)).map((p) => p.side)), at = rows.filter((p) => sides.has(p.side));
@@ -737,13 +741,15 @@ export class StopMarkers {
   }
 
   private guessPlat(id: string, side: number, place: number) {
-    const rows = this.plats.get(id)?.filter((q) => q.side === side);
-    const p = rows?.find((q) => q.place === place);
+    const rows = this.plats.get(id);
+    const p = rows?.find((q) => q.side === side && q.place === place);
     if (!p || !rows || !this.line) return;
     const on = !this.platOn(id, p) || this.platStandsIn(id, p);
     const moves = on && this.platMoves(id, side, place);
     for (const q of rows) {
-      if (q !== p && !(moves && this.platOn(id, q))) continue;
+      // (trains turn back here or go on past, so a sign puts the arrows out and an arrow the signs)
+      const goesOut = q.side === side ? moves : on && !!q.turn !== !!p.turn;
+      if (q !== p && !(goesOut && this.platOn(id, q))) continue;
       const key = `${this.line.num}:${id}/${q.side}/${q.place}`, g = this.platGuess.get(key);
       this.platGuess.set(key, { on: q === p ? on : false, n: (g?.n ?? 0) + 1, asked: 0 });
     }
@@ -751,11 +757,14 @@ export class StopMarkers {
   }
 
   /** T-4749: the edit of a platform click is answered: the guess stands until the platforms asked now are in */
-  settlePlatform(line: number, id: number, side: number) {
-    // (T-4773: every platform of the side the click turned, the one that came on and the one that went off)
-    const head = `${line}:${id}/${side}/`;
+  settlePlatform(line: number, id: number) {
+    // (every platform of the station: a click can put out those of the other side too)
+    const head = `${line}:${id}/`;
     for (const [k, g] of this.platGuess) {
-      if (!k.startsWith(head) || --g.n > 0) continue;
+      if (!k.startsWith(head)) continue;
+      // (one the click left alone has nothing to wait for)
+      g.n = Math.max(0, g.n - 1);
+      if (g.n > 0) continue;
       if (this.line?.num !== line) {
         this.platGuess.delete(k);
         continue;
@@ -937,7 +946,7 @@ export class StopMarkers {
         [x, y] = this.overlay.toScreen(box.x + box.mx, box.y + box.my);
         on = x > -pad && y > -pad && x < this.overlay.cssW + pad && y < this.overlay.cssH + pad;
       }
-      const all = on ? this.buttonsFor(id, tier) : null;
+      const all = on ? this.buttonsFor(id, tier, zoom) : null;
       const plats = all?.length && platsFit(all, this.exact, zoom) ? all : null;
       const ref = plats && (plats.find((p) => p.side === 0) ?? plats[0]);
       const refDeg = ref && headingOf(ref.heading);
