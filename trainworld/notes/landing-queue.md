@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 17:00)
+# Trees waiting to land (landing agent, 12-31 19:00)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,7 +16,7 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in: T-8581 part 1 (ffc7827b7, app only; open for part 2 after 0.6). Before: round of T-8371 landing 2 (4f559c7d7, closed; exact stops past a Terminal is T-8580) with T-8578 (395445de0); T-8577 (ce7dc6d46). Before: T-7697 (2800329ef, documents, open for the split after 0.6), T-8570 (dbbcc52b7, the region picker; pipeline suite and app tests pass). Sim round (joint tree stack147): T-8371 landing 1 (2a69179c7, stays open for the arrows), T-8408 (2372803b9), T-8544 (13c84a2f6, open for three leftover exports). Before: T-8203 landing 1b (5f01fce53, save level 138, open for landing 2) with T-8498 (e672f6ad3); app T-8557 with T-8566 (4f99a15a2), T-8569 (337de2ecb), T-8524 (98cf83c49); T-8484 landing 3 (1c6e49e9e, open for 4), T-8494 (aab09868c), T-8473 landing 3 (30b926590, the picker is T-8570); T-8559 (d2684ce48). Full Rust, small held-saves set, trains per hour, riders and edit-work passed for each sim round.
+Last in: T-8582 A (36aae8d46, open for B), T-8581 part 2 (190f20d19, open for a phone look and a timed start), T-8579 A (324c4f24e, open for B in Rust); T-8558 (36a0515db), T-8587 (1964d9f50), T-8585 (b7ea6a7ff). Before: T-8581 part 1 (ffc7827b7, app only; open for part 2 after 0.6). Before: round of T-8371 landing 2 (4f559c7d7, closed; exact stops past a Terminal is T-8580) with T-8578 (395445de0); T-8577 (ce7dc6d46). Before: T-7697 (2800329ef, documents, open for the split after 0.6), T-8570 (dbbcc52b7, the region picker; pipeline suite and app tests pass). Sim round (joint tree stack147): T-8371 landing 1 (2a69179c7, stays open for the arrows), T-8408 (2372803b9), T-8544 (13c84a2f6, open for three leftover exports). Before: T-8203 landing 1b (5f01fce53, save level 138, open for landing 2) with T-8498 (e672f6ad3); app T-8557 with T-8566 (4f99a15a2), T-8569 (337de2ecb), T-8524 (98cf83c49); T-8484 landing 3 (1c6e49e9e, open for 4), T-8494 (aab09868c), T-8473 landing 3 (30b926590, the picker is T-8570); T-8559 (d2684ce48). Full Rust, small held-saves set, trains per hour, riders and edit-work passed for each sim round.
 **Held saves:** the 46 differences are in the reference (12-31 14:55, notes/heldsaves-2026-12-31.md). The whole set on main's WASM of 15:52 (sim/ of 4f559c7d7): 42 saves, 1,899 running lines, 0 failures. Compare with zero again.
 **World data:** the real networks are at save level 138. A fix for the networks held back for too few trains may still come as its own landing.
 
@@ -34,7 +34,7 @@ Last in: T-8581 part 1 (ffc7827b7, app only; open for part 2 after 0.6). Before:
 
 ## Next, in this order
 
-Nothing waits here. T-8438 goes after 0.6. T-8558 waits for a yes from Anita.
+In its checks: sim round t8584 with t8586 (joint tree stack150). Next sim round, on the orchestrator's word: t8583, T-8579 B, perhaps T-8580. T-8438 goes after 0.6.
 - An app tree made before a sim/ landing fails the typecheck on missing TrackApi functions: run its own `agent_cargo.py wasm` first.
 - A worker's `test --full` leaves out the demand tests (about 380 of 1,841): its lower count is no fault.
 
