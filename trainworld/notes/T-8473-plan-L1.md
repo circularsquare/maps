@@ -1,5 +1,39 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Mend after Opus's second look, 12-30 night (track lead, to t8473): yes to one rule for its three findings, asked where directions are copied or kept, not over the whole edit.** All three hold by reading; nothing was run.
+
+**The rule: a piece whose directions an edit copied or kept, and which now runs on another side than the piece they came from, gets the mark on all its tracks.** The comparison is `mark_turned(game, near)` as it is.
+`near` is always `net.side_near(source)`, never the game's side. It is asked once per piece, after the last direction is written.
+
+| Edit | The piece it came from | Where |
+|---|---|---|
+| Tracks deleted | the same piece before the edit | `Tracks::without` takes `near` as an argument; `wasm/links.rs` 1423, its one caller outside tests, gives `side_near(edge)`. The `if laid_side ...` round the call goes. |
+| A track added | the same piece before the edit | `segment_ops` and the platform track in `addtrack.rs` keep their call: a ring, and a track added without joining, never reach `end_ops`. |
+| An added track then takes the direction of the track it meets | the same piece before | `end_ops`, the `laid.added` loop: for each piece it writes to, `side_near(e)` read from `self.net`, which this loop doesn't change; the comparison after the whole loop, since two added tracks can be on one piece. There the piece still has the provisional direction, which has the old side or none. |
+| New track drawn on from, or branching off | the piece slot 0 copies from | `carry_run`, so flyovers have it too. `carried_ways` also gives that piece, from the end it copied from. |
+
+- **`carry_run` skips a piece when no direction changes.** Compare the side there too: a pair copied from a network of the other side can be the game's own default, and then needs the mark with no direction written.
+- **Where two pieces meet:** an added track's piece is compared with itself before the edit, whatever it joins. Drawn track copies from one end only (`carried_ways` takes the first end that gives every slot a direction); if its
+  slots come from two pieces, slot 0's counts. Two placed pieces are never merged with different marks (`net/corridor.rs` 422), so merging needs nothing.
+- **A new piece that comes from none** has copied nothing: it is laid by its side, and isn't compared. The same for a station's loop and passing tracks, whose side is given.
+- **Automatic, Reverse, a direction the player picks, undo and loading** go through none of these four places, so Automatic can't mark its own result. That is why this isn't one pass at the end of every edit: such a pass sees only
+  that a side changed, not that Automatic changed it on purpose, and would need an exception for each of them.
+- **What comes out:** the condition in `without`. The two calls for added tracks stay. The copied mark in `carried_ways` stays as well: it carries a direction the player set where no side changes, such as both tracks one way.
+- **Replaces two lines below.** "`without` does the same", with the game's side: now the piece's own. "Left as it is", four tracks drawn on from a double widened on both sides: they come from a piece of the game's side and read
+  as the other, so they get the mark and Automatic turns them, as on master.
+- **What a player sees:** a double branched off the middle two of a default quad shows its arrows as set, and Automatic turns it. Name it in the report.
+
+*Tests, each seen to fail first, in t8473 tests; after each edit no piece it touched is unmarked with a side other than the network's.*
+1. Finding 1 as Opus wrote it: the piece runs [1, 2] marked; Automatic on the reversed double turns both back.
+2. A left-hand network in a right-hand game, its quad [1, 2, 1, 2] with the outer tracks deleted on one piece: [2, 1] marked, also after save and load; with quad left beside it, `side_near` there is left, and
+   Automatic gives what the same edit gives in a left-hand game. The mirror in a left-hand game. A
+   default quad in a one-side game still behaves as `t8473_outer_tracks_deleted` says.
+3. A double off the middle two of a default quad: [1, 2] marked, Automatic gives [2, 1]. The same off a left-hand network's quad in a right-hand game: marked, though it is the game's default. A double off the outer two of a default quad: no mark.
+4. Four tracks drawn on from a double with a track added on each side: marked, Automatic gives the game's side.
+In 3, off the left-hand network's quad, don't assert what Automatic gives: `side_near` doesn't walk through a branch, so it gives the game's side. That is T-8490's, and such games can't be started yet.
+
+The marks in `t6080_carried`, `t6080_t6108_wider` and `t6188` should stay as they are now. If one changes, or any direction in an older test does, stop and send it to me. Then `autoq.mjs`, `widen.mjs` and `single.mjs` again as below.
+
 **Call made mid-build, 12-30 19:21 (track lead, to t8473): the app's side comes from the sim, in this landing.** It agrees with the orchestrator's answer to question 8 except for which pieces are sent.
 Why now: with the app's own reading, a double with a track added on each side in an ordinary game gets no Automatic button (`canMakeAuto` thinks it is there already; master offers it), and the stop halves, the
 station's side and both inspectors flip at its stations. Landing 1 promises that one-side games stay as they are.
