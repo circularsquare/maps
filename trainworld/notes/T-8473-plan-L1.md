@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-30 19:01 (orchestrator, answering t8473's question 2):** Yes to both, they are setup changes: built rail runs both ways until Construct, so compare the laid ways before it (as stored_sides reads them) and slot_ways with the picture after it; and turn automatic crossovers off in the single's scene so only the side is tested. Keep every expected value, and both must still fail for the side on the code without the mend. If one passes there with the new setup, it no longer tests the fault: stop and tell me. Question: "Red run: copied pair and quad fail missing mark as expected. Joint at 2000 gives [1,2] vs picture [2,3] because west built rail held two-way. I would compare slot_ways to picture after Construct. Single drawn from free to B endpoint then normal double, Construct, Add track gave [2,1,2] not [2,3]. I would disable auto crossovers there, check single count and use laid ways as stored_sides does (held rail at station). Keep every expected value. OK to rerun those two before code?"
 
+**Call made mid-build, 12-30 19:02 (orchestrator, to t8473):** The cores are needed for an urgent landing. After the run you are in, write the code, docs and changelog of all the mends before your next Rust run, so that one build tests them together.
+
 **Mends after the Opus review, 12-30 evening (track lead, to t8473; do them after the rebase on round B).** All four points hold in the code. 1, 2 and one line of 4
 are this landing. 3 and the rest of 4 are a landing of their own before mixed games ship (landing 4), text below. No rule row changes its words: R68 says a
 drawn-on track takes the direction, R55 that a direction is the player's or automatic; the mark only says which. The comment on `TrackRec::set` and the paragraph "Stored
