@@ -138,3 +138,10 @@ edit time ok
 derived state: none
 visible: as asked
 controls: none new
+
+## Settled after the check (12-31), overrides the text above
+1. `big_regions.py` follows a removed id through every successor to one that is registered, as `zoneNow` in saveFile.ts does.
+2. `shop.test.ts` also asserts that every id in `big-regions.json` is in `registry.json`.
+3. `node trainworld/checks/t4117-coarse-goals.mjs`: run it on master first and give both results in the report.
+4. Anita, 12-31: don't worry about shop balance. The amounts stand: double over 10M trips a day (120 regions), triple over 30M (40).
+
