@@ -2072,7 +2072,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   route is judged as if the drawn crossovers it turns by were built. One whose
   track is gone is passed over, and one no loop-free route reaches leaves the hop with no route and the line broken.
   Trains cannot take waypoints on tram track, and neither trains nor trams can take one on a busway (R26).
-  An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A row pinned to the wrong
+  On a stopped line a waypoint goes where it adds the least straight-line distance, within the chosen hop for a row click.
+  On a tie try the way out first (the original direction for a drag), then the other direction.
+  Search one place per direction. Keep automatic ends' platform lists and retry without them only if no trip works.
+  On an exact loop that went around without reversing partway, allow a partway reversal only after those tries fail.
+  With Auto-build crossovers on, each search can include new crossovers
+  if the waypoint is on two or more tracks outside a ring. A row gets only its own direction, even on one-way track.
+  The first trip found goes through the usual commit. With no trip the waypoint stays in the first place and the line stays stopped.
+  On a running line an unreachable waypoint uses the same distance rule. A row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
   a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) estimates every hop on both runs
   and picks the quickest round trip it finds (run 0 wins ties). Each search on existing track tries all places without estimates
@@ -2080,7 +2087,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   a trip that keeps the return run and has no step the router ranks last (`RouteCost::past`), such as a shunt
   across an unbuilt station.
   For a line with a waypoint, where the game may build crossovers, a
-  waypoint or stop edit looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
+  stop edit or a waypoint edit on a running line looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
   new crossovers (`propose_cycle`), and then on existing track again, up to that one's time or without a limit where there is none: new
   crossovers are looked for on built track first, so a planned line can have a quicker way over blueprint track. A running line's near trip that waits on something unbuilt may
   hide a slower one on built track (`RouteCost::may_hide`), so existing track is then searched without the limit before any new crossover. Without that order, a waypoint one row off its

@@ -5,15 +5,15 @@ use super::*;
 use super::stop_places::HOVER_PAUSED;
 use crate::track::circuit::Ground;
 use crate::track::hover::Pointed;
-use crate::track::net::{At, Candidates, Cycle, CycleInput, EditFrom, HopBounds, LineView, RouteCost};
+use crate::track::net::{At, Candidates, Cycle, CycleInput, CycleRuns, EditFrom, HopBounds, LineView, RouteCost};
 use crate::track::runs::RunStop;
 use crate::track::vias::TrackSpot;
 
 #[wasm_bindgen]
 impl TrackApi {
     /// T-4929: a waypoint on the track in `slot` of piece `edge` (0 for its one track), `at` its share of the way along
-    /// the piece from end a, added to rail line `id`: in the hop, and among that hop's waypoints, where the line's full
-    /// cycle costs least among the places searched (`price_vias`); its stops stay as they are. One undoable edit.
+    /// the piece from end a, added to rail line `id` where its cycle costs least among the places searched,
+    /// or in the nearest gap on a broken line. Its stops stay as they are. One undoable edit.
     /// An unreachable waypoint stays on the line, which then has no route.
     pub fn add_line_via(&mut self, id: u32, edge: u32, slot: u32, at: f64) -> u32 {
         self.clicked(Pointed::Track { line: id, edge, slot, at }, |a| a.recorded(id, |a| a.put_via_in(id, None, None, edge, slot, at)))
@@ -188,15 +188,15 @@ fn run_hop_cands(run: usize, own: &[u32], prefer: Option<(usize, usize)>) -> Vec
 pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: bool, ub: f64, view: LineView) -> Option<Cycle> {
     let inp = CycleInput::filled(net, id, d, view)?;
     let inp = if free_plats { inp.without_plats() } else { inp };
-    let mut cr = inp.runs();
-    if cr.no_partway {
-        net.route_cycle(&cr).or_else(|| {
-            cr.no_partway = false;
-            net.route_cycle_under(&cr, ub)
-        })
-    } else {
-        net.route_cycle_under(&cr, ub)
-    }
+    via_search(inp.runs(), |cr| if cr.no_partway { net.route_cycle(cr) } else { net.route_cycle_under(cr, ub) })
+}
+
+fn via_search<T>(mut runs: CycleRuns, search: impl Fn(&CycleRuns) -> Option<T>) -> Option<T> {
+    search(&runs).or_else(|| {
+        if !runs.no_partway { return None; }
+        runs.no_partway = false;
+        search(&runs)
+    })
 }
 
 /// Trips this close count as equally quick, s.
@@ -244,8 +244,14 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
         Some((n, before)) => Some(d.circuit.gap_beside(n as usize, before).filter(|&(run, hop, _)| hop + 1 < own[run].len())?),
         None => None,
     };
-    let hops = gap.map_or_else(|| (0..2).flat_map(|r| run_hop_cands(r, &own[r], prefer)).collect(), |(run, hop, _)| vec![(run, hop)]);
-    let places = via_places(d, spot, hops, gap.and_then(|g| g.2), left_out);
+    let stopped = net.line_broken[id as usize];
+    let start_run = prefer.filter(|_| stopped).map_or(0, |p| p.0);
+    let hops = gap.map_or_else(
+        || [start_run, 1 - start_run].into_iter().flat_map(|r| run_hop_cands(r, &own[r], prefer)).collect(),
+        |(run, hop, _)| vec![(run, hop)],
+    );
+    // A retry must see the original nearest places so it cannot promote a farther one.
+    let places = via_places(d, spot, hops, gap.and_then(|g| g.2), if stopped { &[] } else { left_out });
     if places.is_empty() {
         return None;
     }
@@ -258,13 +264,13 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
         net.joined_any(net.edge_a[spot.piece as usize], &stands, net.stands_tram(&stands, &d.path))
     };
     #[cfg(test)]
-    if !joined && crate::track::net::bound_mode() == crate::track::net::Bound::Check {
+    if !stopped && !joined && crate::track::net::bound_mode() == crate::track::net::Bound::Check {
         assert_eq!(price(&places), None, "a trip to unjoined track on line {id}");
         if let Some((run, ..)) = gap {
             assert_eq!(price(&other_run(run)), None, "a trip to unjoined track on line {id}, other run");
         }
     }
-    if joined {
+    if joined && !stopped {
         if let Some(pick) = price(&places) {
             return Some(ViaSlot::Trip(pick));
         }
@@ -286,7 +292,33 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
         let held: Vec<TrackSpot> = d.circuit.vias(p.run).filter(|x| x.0 == p.hop).map(|x| x.1).collect();
         net.added_behind(&spot, [0, 1].map(|i| RunStop::auto(own[p.run][p.hop + i])), &held, p.slot)
     };
-    places.into_iter().min_by(|a, b| added(a).total_cmp(&added(b))).map(ViaSlot::Unrouted)
+    let mut ranked: Vec<_> = places.into_iter().map(|p| (added(&p), p)).collect();
+    ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (least, first) = ranked[0];
+    if stopped && joined {
+        let other = ranked.iter().find(|(m, p)| *m == least && p.run != first.run).map(|x| x.1);
+        // Every place through the last rejected trip has already been searched.
+        let start = match left_out.last() {
+            None => 0,
+            Some(last) if *last == first => 1,
+            Some(_) => return None,
+        };
+        for place in std::iter::once(first).chain(other).skip(start) {
+            let trip = net.hover.step(|| (place, auto_xo), || {
+                let cand = with_via(d, place);
+                let input = CycleInput::of(net, id, &cand, from.see(net, &cand))?;
+                let prop = via_search(input.runs(), |runs| net.waypoint_cycle(runs, spot.piece, auto_xo))?;
+                let runs = prop.cycle.runs;
+                let on_track = prop.laid.is_empty();
+                let ok = if on_track { via_trip_ok(net, id, d, place.run, &runs) } else { via_runs_ok(net, id, d, place.run, &runs) };
+                ok.then_some(ViaPick { place, runs: on_track.then_some(runs) })
+            })?;
+            if let Some(pick) = trip {
+                return Some(ViaSlot::Trip(pick));
+            }
+        }
+    }
+    left_out.is_empty().then_some(ViaSlot::Unrouted(first))
 }
 
 fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, slot: Option<usize>, left_out: &[ViaPlace]) -> Vec<ViaPlace> {
@@ -326,12 +358,16 @@ fn had_back(net: &Network, id: u32, d: &LineData) -> bool {
     !crate::track::net::line_runs_once(d) && (!closed(&d.stops) || !net.runs_once(id, &d.stops, &d.path))
 }
 
-/// Whether trip `runs` over existing track goes there and back, for a waypoint on run `run`.
-fn via_trip_ok(net: &Network, id: u32, d: &LineData, run: usize, runs: &[Vec<PathEntry>; 2]) -> bool {
+fn via_runs_ok(net: &Network, id: u32, d: &LineData, run: usize, runs: &[Vec<PathEntry>; 2]) -> bool {
     let is_loop = closed(&d.stops);
     !runs[0].is_empty()
-        && (is_loop || (!runs[1].is_empty() && net.runs_gap(false, [&runs[0], &runs[1]]).is_none()))
+        && (is_loop || !runs[1].is_empty())
         && !(runs[1].is_empty() && (run == 1 || (is_loop && had_back(net, id, d))))
+}
+
+// runs_gap checks compiled moves only, so it cannot check a trip over proposed crossovers.
+fn via_trip_ok(net: &Network, id: u32, d: &LineData, run: usize, runs: &[Vec<PathEntry>; 2]) -> bool {
+    via_runs_ok(net, id, d, run, runs) && (closed(&d.stops) || net.runs_gap(false, [&runs[0], &runs[1]]).is_none())
 }
 
 /// Earlier places win ties. A trip on existing track is taken before one over new crossovers, but where those may be laid
@@ -480,12 +516,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
             let cand = with_via(d, *place);
             let inp = CycleInput::of(net, id, &cand, from.see(net, &cand))?.without_plats();
             let prop = net.propose_cycle(&inp.runs(), &mut Candidates::default())?;
-            // `runs_gap` checks compiled moves only and rejects proposed crossovers; `propose_cycle` only returns a
-            // closed cycle over existing + proposed moves.
-            if prop.cycle.runs[0].is_empty()
-                || (!is_loop && prop.cycle.runs[1].is_empty())
-                || (prop.cycle.runs[1].is_empty() && (place.run == 1 || (is_loop && had_back(net, id, d))))
-            {
+            if !via_runs_ok(net, id, d, place.run, &prop.cycle.runs) {
                 return None;
             }
             Some((one_way_loop || !is_loop || !prop.cycle.runs[1].is_empty(), prop.cycle.rank()))

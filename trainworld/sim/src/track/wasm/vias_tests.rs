@@ -994,7 +994,30 @@ fn t6022_unreachable_waypoint_breaks_line() {
 
     let vias_before = a.w.net.line_vias(l).to_vec();
     let runs_before = a.w.net.line_runs(l).clone();
+    use crate::track::net::Network;
+    // The counter measures settled states. Compare with routing the committed place once.
+    let check_work = |a: &TrackApi, limit| {
+        let (settled, _, proposals, _) = Network::take_search_counts();
+        assert_eq!(proposals, 0);
+        let net = &a.w.net;
+        let d = net.line_data(l).unwrap();
+        assert!(vias::route_via_cand(net, l, &d, false, f64::INFINITY, net.edit_from(l).see(net, &d)).is_none());
+        let once = Network::take_search_counts().0;
+        assert!(settled <= limit * once, "{settled} states, {once} for one search");
+    };
+    assert!(a.auto_crossovers());
+    let row = place_of(&a, l, 0, 0);
+    let out = via_at(&a, l, 0);
+    for (drag, by, limit) in [(Some(out), None, 2usize), (None, Some(row), 1)] {
+        Network::take_search_counts();
+        assert_eq!(a.put_via(l, far, 0, 0.5, drag, by, false), 0, "{}", a.issues());
+        assert!(a.line_broken(l));
+        check_work(&a, limit);
+        assert_eq!(a.undo(), 0);
+    }
+    Network::take_search_counts();
     assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    check_work(&a, 2);
     assert!(a.line_broken(l));
     assert_eq!(a.w.net.line_vias(l).len(), 3);
     assert_eq!(a.w.net.line_runs(l), &runs_before);
@@ -1021,7 +1044,80 @@ fn t6022_unreachable_waypoint_breaks_line() {
     assert_eq!(a.w.net.line_vias(l), [missed], "a live waypoint its path misses stays");
 
     t7785_broken_line_waypoint_survives_stop_edit_and_save();
+    t8460_waypoint_retries_an_unreachable_auto_end();
     a_stop_after_a_row_past_the_line_is_refused();
+}
+
+fn stopped_with_auto_end(reachable: bool) -> (TrackApi, u32, u32, u32, u16) {
+    let test_util::scenes::DoubleLine { mut a, line, main, east, .. } = test_util::scenes::double_line();
+    let net = &a.w.net;
+    let path = net.line_path(line).iter().copied().find(|&p| path_edge(p) == main).unwrap();
+    let slot = net.edge_recs[main as usize].slot_of(crate::track::net::path_key(path)).unwrap() as u32;
+    let mut d = net.line_data(line).unwrap();
+    let last = d.circuit.runs()[0].len() - 1;
+    let end = d.circuit.runs()[0][last];
+    let list = if reachable { 1 << end.place.unwrap() } else { 0b11 << 12 };
+    d.circuit.change_stop(0, last, |s| {
+        if !reachable {
+            s.put(east, crate::track::runs::EXACT_ONLY, None);
+        }
+        s.light(list);
+    });
+    assert_eq!(a.commit_unrouted(line, &d, vec![], super::crossovers::EditKind::Add), 0, "{}", a.issues());
+    assert!(a.line_broken(line));
+    let held = a.w.net.line_runs(line)[0].last().unwrap();
+    assert!(!held.is_pinned() && held.lit == list, "{held:?}");
+    (a, line, main, slot, list)
+}
+
+fn t8460_waypoint_retries_an_unreachable_auto_end() {
+    let (mut a, line, main, slot, _) = stopped_with_auto_end(false);
+    test_util::auto_off(&mut a);
+    assert_eq!(a.add_line_via(line, main, slot, 0.25), 0, "{}", a.issues());
+    assert!(!a.line_broken(line), "the waypoint is reachable on another platform");
+    a.w.settle_owed();
+    let end = a.w.net.line_runs(line)[0].last().unwrap();
+    assert_eq!(end.place, Some(0));
+    let alt = a.terminal_alt_ends(line).into_iter().find(|alt| alt.station == end.node).unwrap();
+    let other = a.w.net.arrive_place(end.node, end.side, alt.alt_track).unwrap();
+    assert_ne!(other, 0);
+    assert_eq!(end.lit, (1 << 0) | (1 << other), "only the arrival and its reachable alternate");
+}
+
+fn t8460_waypoint_keeps_a_reachable_auto_end() {
+    let (mut a, line, main, slot, list) = stopped_with_auto_end(true);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_line_via(line, main, slot, 0.25), 0, "{}", a.issues());
+    assert!(!a.line_broken(line));
+    let end = a.w.net.line_runs(line)[0].last().unwrap();
+    assert_eq!((end.place, end.lit), (Some(list.trailing_zeros() as u8), list));
+}
+
+fn t8460_stopped_waypoint_searches_only_the_nearest_directions() {
+    use crate::track::net::Network;
+    use test_util::{ends, free, scenes::{double_line, piece_near}};
+    let test_util::scenes::DoubleLine { mut a, line, .. } = double_line();
+    assert_eq!(a.add_route(&ends(free(-3000.0, -2000.0), free(-2000.0, -2000.0)), &[], 1, false), 0, "{}", a.issues());
+    let apart = piece_near(&a, -2500.0, -2000.0);
+    assert_eq!(a.add_line_via(line, apart, 0, 0.5), 0, "{}", a.issues());
+    assert!(a.line_broken(line));
+    let east = piece_near(&a, 2200.0, 0.0);
+    let row = place_of(&a, line, 0, 1);
+    for (listed, attempts) in [(true, 2), (false, 1)] {
+        if !listed {
+            a.w.net.each_line_stop(line, |s| s.lit = 0);
+        }
+        let d = a.w.net.line_data(line).unwrap();
+        assert_eq!(CycleInput::of(&a.w.net, line, &d, View::Planned).unwrap().runs().unlisted().is_some(), listed);
+        for (auto, by, proposals) in [(true, None, 2 * attempts), (true, Some(row), attempts), (false, None, 0)] {
+            a.set_auto_crossovers(auto);
+            Network::take_search_counts();
+            assert_eq!(a.put_via(line, east, 0, 0.75, None, by, false), 0, "{}", a.issues());
+            assert_eq!(Network::take_search_counts().2, proposals);
+            assert!(a.line_broken(line));
+            assert_eq!(a.undo(), 0);
+        }
+    }
 }
 
 /// T-6146: lay real crossovers + two-way south approaches on `a - ja` and `jb - b` so westbound trains can reach a
@@ -1694,6 +1790,20 @@ fn t7618_a_waypoint_click_builds_what_its_hover_showed() {
     assert!(a.line_broken(1));
     assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[1]));
 
+    for exact in [false, true] {
+        if exact {
+            assert_eq!(a.set_line_exact(1, true), 0, "{}", a.issues());
+        }
+        let joined = piece_near(&a, 3750.0, -400.0);
+        let hover = a.via_path(1, joined, 0, 0.1);
+        assert_eq!(a.add_line_via(1, joined, 0, 0.1), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!(a.line_vias(1).len(), 12);
+        assert!(a.line_broken(1));
+        assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[1]));
+        assert_eq!(a.undo(), 0);
+    }
+
     let (mut a, _) = line();
     add(&mut a);
     assert_eq!((crossovers(&a), len(&a)), (0, around), "premise: Auto-build off");
@@ -1716,6 +1826,8 @@ fn t7618_a_waypoint_click_builds_what_its_hover_showed() {
     assert_eq!(crossovers(&a), 0, "premise: none before the turn");
     assert_eq!(a.turn_end(1, b), 0, "{:?} {}", a.stop_tiers(1), a.issues());
     assert!(crossovers(&a) > 0, "turned: {} m", len(&a));
+    t8460_waypoint_keeps_a_reachable_auto_end();
+    t8460_stopped_waypoint_searches_only_the_nearest_directions();
 }
 
 /// T-7785: a waypoint on a broken line keeps its row and survives save/load when a stop beside it is added or removed
@@ -1725,6 +1837,21 @@ fn t7785_broken_line_waypoint_survives_stop_edit_and_save() {
     use crate::track::net::path_key;
     use super::platforms::NO_PLACE;
     let only = crate::track::net::EXACT_ONLY as u32;
+
+    let (mut a, l, _, far, detour) = single_bypass_line();
+    assert_eq!(a.set_edges_oneway(&detour, &[2, 2, 2]), 0, "{}", a.issues());
+    let d = a.w.net.line_data(l).unwrap();
+    assert_eq!(a.commit_unrouted(l, &d, vec![], super::crossovers::EditKind::Add), 0);
+    assert!(a.line_broken(l));
+    let row = place_of(&a, l, 0, 0);
+    assert_eq!(a.put_via(l, far, 0, 0.5, None, Some(row), false), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    assert_eq!(a.w.net.line_vias(l)[0].run, 0);
+    assert_eq!(a.undo(), 0);
+    assert!(a.line_broken(l));
+    assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert_eq!(a.w.net.line_vias(l)[0].run, 1);
 
     // 1. Add and remove a stop beside a waypoint on a broken line (run 0 LRW1 and run 1 LRW2), and put one in among the waypoints of a row.
     for (run, at, open_ways, broken_ways) in [
@@ -1758,6 +1885,11 @@ fn t7785_broken_line_waypoint_survives_stop_edit_and_save() {
         let lv_add = a.line_vias(l);
         assert_eq!(lv_add.len(), 6, "run {run}: waypoint present after add");
         assert_eq!(lv_add[4], 1.0, "run {run}: waypoint moved to hop 1 after add");
+        let out = via_at(&a, l, 0);
+        assert_eq!(a.put_via(l, far, 0, 1.0 - at, Some(out), None, false), 0, "{}", a.issues());
+        let moved = a.w.net.line_vias(l)[0];
+        assert_eq!((moved.run, moved.hop_idx), (run, 0), "nearest hop, original direction on a tie");
+        assert_eq!(a.undo(), 0);
         let bytes = a.save();
         let mut b = TrackApi::new(-73.985, 40.758, true);
         assert!(b.load(&bytes), "run {run}: load after add");

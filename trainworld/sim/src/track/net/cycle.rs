@@ -1468,6 +1468,17 @@ impl Network {
         self.route_cycle_in(c, None, CYCLE_SETTLE_MAX, f64::INFINITY).map(|p| p.cycle)
     }
 
+    fn can_propose_on(&self, e: u32) -> bool {
+        self.edge_tracks[e as usize] >= 2 && !self.edge_kind[e as usize].spec().ring
+    }
+
+    /// A stopped line can consider crossovers in the same search as existing track.
+    /// Built-first planning waits for the commit, but the end lists apply to both.
+    pub(in crate::track) fn waypoint_cycle(&self, runs: &CycleRuns, piece: u32, auto_xo: bool) -> Option<Proposal> {
+        let mut candidates = (auto_xo && self.can_propose_on(piece)).then(Candidates::default);
+        self.route_cycle_in(runs, candidates.as_mut(), CYCLE_SETTLE_MAX, f64::INFINITY)
+    }
+
     #[cfg(test)]
     pub(crate) fn set_proof_at(at: usize) -> usize {
         ASK_AT.replace(at)

@@ -1386,8 +1386,8 @@ the pointer is still a stop click), a click puts a waypoint on the one track
   on that track of the piece, and its tag has a stop's rows: where trains newly reverse, the red warnings, and in place of
 the action the reason it would be refused (tram track, one-way track). On touch, the
   **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
-  places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;
-  an unreachable waypoint stays on the map and the line shows as broken. The reason for a refusal appears
+  places one. It waits its turn among the stop edits. A free click picks the nearest hop on a stopped line and the quickest round trip on a running line.
+  An unreachable waypoint stays on the map and the line shows as broken. The reason for a refusal appears
 in the notice and, red, in the tag at the click for four seconds (a refused removal or move too).
 Each waypoint is a dot in the line's colour on its track, at its share along the track as drawn.
 Over it the tag explains removal and dragging, and the band is the line without it. A click or tap
