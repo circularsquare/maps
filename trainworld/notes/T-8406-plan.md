@@ -1,5 +1,7 @@
 # T-8406 plan: a line that ends at a station doesn't count as running through it
 
+**Call made mid-build, 12-30 19:02 (orchestrator, to t8406):** No full Rust suite in your tree, whatever the plan's budget row says: the landing runs it. Only the filter with your new test line (failing without the fix, passing with it), then gates and the report. The cores are full: batch what you can into one build.
+
 Read 12-30 against T-7193 as staged in `.tw-trees/stack119` (index on e60e6803c; not on master yet). By reading, plus platform lists the track lead's scripts had already saved from player-big. Nothing was run.
 
 **The fix is one line in `plat_uses`, one test line and one doc sentence.** The claim is right. But T-7193 already hides it at Banha, so a player sees less of a change than the task says (below).
