@@ -94,5 +94,13 @@
     "since": "2027-01-01",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-16",
+    "title": "people on islands make 2 to 4.6 times",
+    "text": "Ask Anita: people on islands make 2 to 4.6 times as many trips over the water as in real life, wherever we found a full count. May we cut those trips to 40% everywhere? Ferries and trains over water in Hawaii, the Philippines or Greece would lose up to 60% of their longer trips, also in running games. (from r-15df4f6c T-7965, report)",
+    "since": "2027-01-01",
+    "by": "Count: nearby trips between islands",
+    "role": "main"
   }
 ]
