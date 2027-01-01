@@ -81,11 +81,16 @@ function wayLook(way: Way): { name: string; colour: string; Glyph: () => JSX.Ele
   return { name: t(l.name), colour: l.colour, Glyph: Icon[l.icon] };
 }
 
-/** The way's name on a chart's line, with its fare multiple where that isn't the ordinary one. */
-function chartName(way: Way, name: string): string {
+/** The way's name on a chart's line, with its fare multiple where that isn't the ordinary one; `narrow`: the multiple on
+ * a line of its own. */
+function chartName(way: Way, name: string, narrow: boolean): string[] {
   const mul = WAY_FARE[way] ?? 1;
-  return mul === 1 ? name : t("effectiveTime.wayFare", { name, fare: tNumber(mul) });
+  if (mul === 1) return [name];
+  const named = (name: string) => t("effectiveTime.wayFare", { name, fare: tNumber(mul) });
+  // every language has the name first, so what is left without it stands alone once its comma is off
+  return narrow ? [name, named("").replace(/^[\p{P}\s]+/u, "")] : [named(name)];
 }
+const NAME_LINE_PX = 14;
 
 const minutes = (n: string) => t("inspector.min", { n });
 const wholeMin = (v: number) => minutes(tNumber(Math.round(v)));
@@ -168,10 +173,11 @@ function PlotHalf({ spec, title, width, narrow, note }: { spec: typeof NEAR; tit
   const unit = distUnit(), marks = spec[metresFromShown(1) === 1000 ? "km" : "mi"];
   const from = metresFromShown(marks[0].v) / 1000, to = metresFromShown(marks[marks.length - 1].v) / 1000;
   const { km, cost, share }: Half = useMemo(() => spec.half(from, to), [spec, from, to]);
-  const ways = Object.keys(cost) as Way[], looks = Object.fromEntries(ways.map((w) => { const l = wayLook(w); return [w, { ...l, name: chartName(w, l.name) }]; })) as Record<Way, ReturnType<typeof wayLook>>;
+  const ways = Object.keys(cost) as Way[], looks = Object.fromEntries(ways.map((w) => [w, wayLook(w)])) as Record<Way, ReturnType<typeof wayLook>>;
+  const names = Object.fromEntries(ways.map((w) => [w, chartName(w, looks[w].name, narrow)])) as Record<Way, string[]>;
   const minLabels = spec.mins.map(wholeMin), shareLabel = t("effectiveTime.share");
   const x0 = Math.ceil(Math.max(...[...minLabels, shareLabel].map((s) => textWidth(s, 11)))) + 8;
-  const x1 = Math.floor(width - 14 - Math.max(...ways.map((w) => textWidth(looks[w].name, 12, 700))));
+  const x1 = Math.floor(width - 14 - Math.max(...ways.flatMap((w) => names[w]).map((s) => textWidth(s, 12, 700))));
   const y0 = 26, y1 = narrow ? 290 : 366, stripY = y1 + 10, stripH = 32, height = stripY + stripH + 20;
   const sx = (d: number) => x0 + (Math.log(d / from) / Math.log(to / from)) * (x1 - x0), sy = (v: number) => y1 - (Math.log(v / spec.lo) / Math.log(spec.hi / spec.lo)) * (y1 - y0);
   const at = (w: Way, i: number) => { const v = cost[w]![i]; return v !== null && v <= spec.hi ? v : null; };
@@ -199,7 +205,8 @@ function PlotHalf({ spec, title, width, narrow, note }: { spec: typeof NEAR; tit
   const ends = ways.map((w) => { let i = last; while (i > 0 && at(w, i) === null) i--; const y = sy(at(w, i)!); return { w, x: sx(km[i]), y, text: y, edge: i === last }; });
   const right = ends.filter((e) => e.edge).sort((a, b) => a.y - b.y);
   for (let n = 0; n < 80; n++) for (let i = 1; i < right.length; i++) {
-    const short = 15 - (right[i].text - right[i - 1].text);
+    // `text` is the middle of a name's lines
+    const short = 15 + (names[right[i - 1].w].length + names[right[i].w].length - 2) * NAME_LINE_PX / 2 - (right[i].text - right[i - 1].text);
     if (short > 0) { right[i - 1].text -= short / 2; right[i].text += short / 2; }
   }
   return <div class="et-half">
@@ -213,7 +220,9 @@ function PlotHalf({ spec, title, width, narrow, note }: { spec: typeof NEAR; tit
       {strips}
       {ends.map((e) => <g key={e.w}>
         {e.edge && <path class="tg-edge" style={{ stroke: iconInk(looks[e.w].colour) }} d={`M${e.x + 1} ${e.y}L${e.x + 9} ${e.text}`} />}
-        <text class="et-line-name" x={e.x + (e.edge ? 12 : 7)} y={e.edge ? e.text + 4 : e.y + 10} style={{ fill: iconInk(looks[e.w].colour) }}>{looks[e.w].name}</text>
+        <text class="et-line-name" y={e.edge ? e.text + 4 - (names[e.w].length - 1) * NAME_LINE_PX / 2 : e.y + 10} style={{ fill: iconInk(looks[e.w].colour) }}>
+          {names[e.w].map((s, i) => <tspan key={i} x={e.x + (e.edge ? 12 : 7)} dy={i ? NAME_LINE_PX : 0}>{s}</tspan>)}
+        </text>
       </g>)}
       <text class="et-line-name" x={x0 + 8} y={16}>{title}</text>
       <text class="tg-label" x={x0 - 6} y={stripY + stripH / 2 + 4} text-anchor="end">{shareLabel}</text>

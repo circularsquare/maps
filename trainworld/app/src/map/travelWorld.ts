@@ -154,12 +154,13 @@ export function waysNear(row: MarketRow, mid: Vec, reach: number, stops: Stop[],
 
 /** The trip explorer's drives within the pin's own city (`rows`, a `TravelAnswer`), as parts of the rule's straight drive, by
  * resolution and cell number. Merged cells have their least part, which stands in for those of their children without one.
+ * `park`: the pin's parking, which every row has and which doesn't grow with the distance, so the parts are of the rest.
  * Yields between cells. */
-export function* ownDrives(rows: Float64Array, pin: Vec): Generator<void, Map<number, number>[]> {
+export function* ownDrives(rows: Float64Array, pin: Vec, park: number): Generator<void, Map<number, number>[]> {
   const levels = Array.from({ length: BUBBLE_RES[0] + 1 }, () => new Map<number, number>());
   for (let i = 0; i < rows.length; i += 4) {
     yield;
-    levels[BUBBLE_RES[0]].set(Math.floor(rows[i + 3] / 4) % 2 ** 34, rows[i + 2] / ruleMin(km(pin, unit(rows[i], rows[i + 1]))));
+    levels[BUBBLE_RES[0]].set(Math.floor(rows[i + 3] / 4) % 2 ** 34, (rows[i + 2] - park) / ruleMin(km(pin, unit(rows[i], rows[i + 1]))));
   }
   for (let r = BUBBLE_RES[0]; r > 0; r--) for (const [n, part] of levels[r]) {
     yield;
@@ -220,7 +221,7 @@ function* fill({ box, areas, times, parked, pixels }: Picture, res: number, pin:
   const home = marketRow(cityById(pin.point.city).place);
   if (!home) return;
   const stops = pin.stops ??= yield* worldStops(pin.at, home, CITIES.flatMap(c => marketRow(c.place) ?? []), pin.square!);
-  pin.own ??= yield* ownDrives(pin.drives!, pin.at);
+  pin.own ??= yield* ownDrives(pin.drives!, pin.at, pin.target.park);
   const park = pin.target.park / CAR_SHARED_BY;
   const { W, H } = box, frame = boxFrame(box), colours = new Uint32Array(pixels.buffer);
   const start = Math.min(res, FILE_RES), pad = cellWidthM(start) / 1000, group = 8 ** (FILE_RES - start);
@@ -278,10 +279,10 @@ function* fill({ box, areas, times, parked, pixels }: Picture, res: number, pin:
           continue;
         }
         const drive = own && ownDrive(own, n, r, at, pin.at);
-        const time = drive === undefined ? minutesBy(ways, at) : drive - pin.target.park;
+        const time = drive ?? minutesBy(ways, at);
         if (time >= (seen.get(n) ?? Infinity)) continue;
         if (group > 1) seen.set(n, time);
-        parked.push(drive ?? minutesBy(ways, at, park));
+        parked.push(drive === undefined ? minutesBy(ways, at, park) : drive + pin.target.park);
         const area = times.push(time) - 1, rgb = travelWorldColour(time);
         const colour = (255 << 24 | (rgb & 255) << 16 | rgb & 0xff00 | rgb >> 16) >>> 0;
         // a view wider than the world shows a cell more than once
