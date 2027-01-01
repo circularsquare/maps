@@ -393,6 +393,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8656 [P3] {L:real-networks} China, India and Türkiye's track graphs match their newer maps
   - Context: Their map extracts are newer than the track graphs in use (found with T-8641). Cutting the graphs again moves 319 hops in their 22 networks, and hops with no track to follow fall from 335 to 142, Xi'an's from 115 to 0. About 6 minutes, one core. Judge it alone, then rebuild with T-8572, T-8573 and T-8641.
   - Goal: Lines in those 22 networks follow mapped track wherever the map has it
+- T-8657 [P4] {L:real-networks} Real lines get the train that still fits
+  - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. In Rome nine lines share a track that ends 84 percent full under a 90 percent target, and FL7 drops from 4.8 to 3.7 an hour. From T-8593's plan. T-8572 may hide it: count again after it lands.
+  - Goal: No line in the starting networks loses a train its track has room for
 - T-8438 [P3] {L:track-rework} {waits:T-8640, which changes the same two files} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
