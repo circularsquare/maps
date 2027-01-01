@@ -1666,3 +1666,25 @@ checks that every id each save stores moves.
   Nothing is sent with `notrack` in localStorage (the website's owner opt-out; `?notrack` sets it,
   `?track` clears it), on localhost or from an automated browser (smoke, screenshots) unless the address
   has `?track`, and a localhost page also needs `?acct=local` or `?acct=live` selected to have a server. Failures are silent.
+
+### Taking turns on a shared map
+
+`workers/turn.ts`; the server's `docs/trainworld-api.md` "Shared maps". Nothing calls it yet, as no slot has a `shared` record.
+
+A page changes a shared map only while it has the turn, on the newest version, and a change that isn't on the server when the
+turn is gone becomes a game of that player's own before anything replaces it. `decide` takes the facts (what the page wants, and
+for the memory and the slot the version each is built on and what is unsent) and the server's answer, and gives one step. It
+remembers nothing, so a page that reloads decides the same.
+
+- **The facts stand in the slot's record** (`SharedTie`): the turn id, picked and stored before it is asked for; each save sent, with
+  the last edit time in its bytes, so a lost answer confirms those edits and no later one; and a random write id that the slot's
+  bytes carry too. Bytes without it came from an older build's tab: what they are built on isn't known, and they are never sent.
+- **Such a slot isn't `tiedTo` the account**, so nothing of "Games on the account" that compares edit times or uses `force`
+  touches it. A refused save (`saveShared`) is never sent again on the version the server names: a check follows, and the rule.
+  Its upload id is kept all the same, as the browser may have sent the save twice and the first is in.
+- **A turn id that is over goes with `done` in every check** until a new one is picked: a single `done` can be lost, and the
+  request would wait on for a page that no longer asks.
+- **Unsent means "not the time the server has"**, never "later", as a computer's clock can be set back.
+- **The own copy** (`ownCopy`) and the settled old record are written in one transaction.
+- **Two players' clocks don't agree**: a fetched version's `edit` is by this browser's clock at the latest, and `editedThere` is always
+  true of a newer copy that a friend saved or that was shared until now.

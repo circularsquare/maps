@@ -7,7 +7,8 @@
 // start menu before the worker starts, and downloads or deletes the account's other games.
 
 import { t, tNumber } from "../i18n";
-import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+import { confirmed, copyOf, type Sent, type TurnAnswer, type TurnState } from "./turn";
+import { backupBeforeReplace, changeCloudDeletes, changeShared, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readShared, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type SharedTie, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS, SAVE_UPLOAD_STALL_MS } from "./patientFetch";
@@ -45,7 +46,7 @@ export function isOtherChannelGame(g: Pick<AccountGame, "facts">): boolean {
 /** One of a game's account backups (newest first in `backups`): no picture or facts, only its bytes. */
 export interface AccountBackup { rev: number; savedAt: number; bytes: number; writer: string; /** T-3395 */ check?: string }
 export interface AccountGame {
-  id: string; name: string; rev: number; writer: string; writerAt: number; savedAt: number;
+  id: string; name: string; rev: number; writer: string; writerAt: number; savedAt: number; /** T-8659: the friend who saved this rev of a shared game */ by?: string;
   facts?: Partial<GameFacts>; saveBytes: number; pictureRev?: number; backups?: AccountBackup[];
   /** T-3395 (a server with `trainworldSaveCheck`): the server's check of the current rev, absent for a rev
    * stored before it; and the newest rev that passed, kept whatever the backups do, absent when none has */
@@ -109,13 +110,16 @@ export function whySentence(why: string): string {
 let tokenGone: (token: string) => void = () => {};
 export function onTokenGone(f: (token: string) => void) { tokenGone = f; }
 
-/** A slot tied to this account and synced (not kept here only). */
-export const tiedTo = (rec: SyncRecord | null | undefined, ctx: CloudContext): rec is SyncRecord => !!rec && rec.acct === ctx.acct && !rec.local;
+/** A slot tied to this account and synced (not kept here only) as a game of the account's. A shared map's isn't (T-8659): what
+ * follows from a tie compares edit times and saves with `force`, which would write over another player's turn. */
+export const tiedTo = (rec: SyncRecord | null | undefined, ctx: CloudContext): rec is SyncRecord => !!rec && rec.acct === ctx.acct && !rec.local && !rec.shared;
 /** T-2030: a player change made here since its last sync; the clock's own saves are not one. */
 export const editedHere = (slot: { at: number; edit?: number }, rec: SyncRecord) => editOf(slot) > syncedEditOf(rec);
 /** T-2030: the account's copy has a player change this slot neither had at its last sync nor sent itself (an upload whose
- * answer a reload cut off, T-7505). */
-export const editedThere = (g: AccountGame, rec: SyncRecord) => g.rev !== rec.rev && accountEditOf(g) > syncedEditOf(rec) && accountEditOf(g) !== rec.sent;
+ * answer a reload cut off, T-7505). T-8659: always so of a newer copy a friend saved, or of a game that was shared until now
+ * (`writer`): two players' clocks can't be compared. */
+export const editedThere = (g: AccountGame, rec: SyncRecord) => g.rev !== rec.rev
+  && (!!g.by || g.writer === "friend" || g.writer === "shared" || (accountEditOf(g) > syncedEditOf(rec) && accountEditOf(g) !== rec.sent));
 
 // ---------------------------------------------------------------- HTTP
 
@@ -189,16 +193,17 @@ export async function fetchGame(ctx: CloudContext, g: AccountGame): Promise<Fetc
     return null;
   }
   if (damagedGames.delete(g.id)) damagedSeen();
-  const f = g.facts ?? {};
   const thumb = g.pictureRev ? await gamePicture(ctx, g.id) : undefined;
-  const stored: StoredSave = {
-    bytes: a.bytes, at: typeof f.at === "number" ? f.at : savedAt * 1000, day: f.day ?? 0, city: f.city, name: g.name,
+  return { stored: storedOf(a.bytes, g.name, savedAt, g.facts, thumb), id: g.id, rev, savedAt };
+}
+function storedOf(bytes: Uint8Array, name: string, savedAt: number, f: Partial<GameFacts> = {}, thumb?: string): StoredSave {
+  return {
+    bytes, at: typeof f.at === "number" ? f.at : savedAt * 1000, day: f.day ?? 0, city: f.city, name,
     thumb, panels: thumb ? f.panels : undefined, shade: f.shade, cities: f.cities ?? [], lines: f.lines ?? 0, stations: f.stations ?? 0, cash: f.cash ?? 0, mode: f.mode,
     origin: typeof f.origin === "string" ? f.origin : undefined, edit: typeof f.edit === "number" ? f.edit : undefined,
     release: typeof f.release === "string" ? f.release : undefined,
     ...(Array.isArray(f.inactive) && f.inactive.length ? { inactive: f.inactive } : {}),
   };
-  return { stored, id: g.id, rev, savedAt };
 }
 
 /** A downloaded game written into slot `key` (whose lock the caller holds), its record synced to it;
@@ -210,8 +215,8 @@ export async function writeFetched(ctx: CloudContext, key: string, got: Fetched)
 }
 
 /** The account's copy of `g` written into slot `key` (whose lock the caller holds); null if it could
- * not be downloaded. */
-export async function takeInto(ctx: CloudContext, key: string, g: AccountGame): Promise<StoredSave | null> {
+ * not be downloaded. Only for `settleSlot`, which has seen that the slot is tied to `g` (`tiedTo`). */
+async function takeInto(ctx: CloudContext, key: string, g: AccountGame): Promise<StoredSave | null> {
   const got = await fetchGame(ctx, g);
   if (!got) return null;
   await writeFetched(ctx, key, got);
@@ -325,6 +330,17 @@ async function checkCopy(key: string, stored: StoredSave): Promise<SaveCheck> {
   return check;
 }
 
+/** A save's request body: what every save carries, and `meta` of its own. */
+function saveForm(ctx: CloudContext, stored: StoredSave, meta: object): FormData {
+  const fd = new FormData();
+  // i18n-ignore: a stored name or a developer diagnostic
+  fd.append("meta", JSON.stringify({ name: clip(stored.name || "Saved game"), facts: { ...factsOf(stored), level: SAVE_LEVEL, ...(isBetaChannel() ? { channel: BETA_CHANNEL } : {}) }, device: ctx.device, level: SAVE_LEVEL, ...meta }));
+  fd.append("save", new Blob([stored.bytes as BlobPart], { type: "application/octet-stream" }), "game.save");
+  const pic = pictureOf(stored.thumb);
+  if (pic) fd.append("picture", pic, "game.png");
+  return fd;
+}
+
 /** Upload slot `key` as stored now. A "moved" (this device's own write whose answer was lost) is sent
  * again on the account's rev; a game deleted on the account is kept as a new account game. */
 export async function upload(ctx: CloudContext, key: string, force = false): Promise<Upload> {
@@ -356,12 +372,7 @@ export async function upload(ctx: CloudContext, key: string, force = false): Pro
       await writeSync(key, { ...rec, error: WHY_DAMAGED });
       return "failed";
     }
-    const fd = new FormData();
-    // i18n-ignore: a stored name or a developer diagnostic
-    fd.append("meta", JSON.stringify({ name: clip(stored.name || "Saved game"), facts: { ...factsOf(stored), level: SAVE_LEVEL, ...(isBetaChannel() ? { channel: BETA_CHANNEL } : {}) }, baseRev: rec.rev, device: ctx.device, force, level: SAVE_LEVEL }));
-    fd.append("save", new Blob([stored.bytes as BlobPart], { type: "application/octet-stream" }), "game.save");
-    const pic = pictureOf(stored.thumb);
-    if (pic) fd.append("picture", pic, "game.png");
+    const fd = saveForm(ctx, stored, { baseRev: rec.rev, force });
     await writeSync(key, { ...rec, sent: editOf(stored) });
     const a = await call(ctx, "PUT", `trainworld/games/${rec.id}`, fd, "json", SAVE_UPLOAD_STALL_MS);
     const now = await readSync(key); // a rename or delete may have come meanwhile
@@ -396,11 +407,118 @@ export async function upload(ctx: CloudContext, key: string, force = false): Pro
 /** Claim the game this device is opening. "ok"; "moved": the account's copy is newer than this
  * slot's (download it, or fork); "gone": the account does not have it (or deleted it); "failed". */
 export async function claim(ctx: CloudContext, rec: SyncRecord): Promise<"ok" | "moved" | "gone" | "failed"> {
+  if (rec.shared) return "failed";
   const a = await call(ctx, "POST", `trainworld/games/${rec.id}/claim`, { device: ctx.device, baseRev: rec.rev });
   if (a.status === 200) return "ok";
   if (a.status === 409) return "moved";
   if (a.status === 404 || a.status === 410) return "gone";
   return "failed";
+}
+
+// ---------------------------------------------------------------- a shared map (T-8659)
+//
+// What `decide` (turn.ts) asks for, as calls: the check, the save, and the newest version fetched and then written. The own
+// copy is saveFile.ts `ownCopy`. None of them decides anything about the turn. The routes: shonei-server's
+// docs/trainworld-api.md "Shared maps". Nothing calls these yet: no slot has a `shared` record.
+
+/** The map is closed to this account, whoever has the turn. */
+export type SharedEnd = "gone" | "off" | "banned";
+const sharedEnd = (a: Answer): SharedEnd | null => a.json?.code === "gone" || a.json?.code === "off" || a.json?.code === "banned" ? a.json.code : null;
+
+export interface SharedPlayer { id: string; name: string }
+/** `wanted`: who waits for this page's turn; `now`: it goes to them in 40 s. */
+export interface TurnNews { savedAt: number; by: SharedPlayer; who?: SharedPlayer; since?: number; wanted?: { who: SharedPlayer; now: boolean } }
+export type TurnCheck = { answer: Unnumbered<TurnAnswer>; news?: TurnNews } | { end: SharedEnd };
+type Unnumbered<T> = T extends unknown ? Omit<T, "n"> : never;
+
+/** How long a check is waited for, as long as the time between two: a shorter wait could never take the turn on a slow line. */
+const CHECK_MS = 20_000;
+/** One check of map `map`. `turn`: the id kept in the slot's record, or "" from a tab without the slot's lock, as the server
+ * takes a browser's tabs for one. `want` asks for the turn, `done` gives it or the request back. Null: no answer. */
+export async function checkTurn(ctx: CloudContext, map: string, ask: { turn: string; want?: boolean; done?: boolean }): Promise<TurnCheck | null> {
+  const a = await call(ctx, "POST", `trainworld/shared/${map}/check`, { device: ctx.device, ...ask }, "json", CHECK_MS);
+  const end = sharedEnd(a), j = a.json;
+  if (end) return { end };
+  if (a.status === 409 && j?.code === "turn-used") return { answer: { state: "used" } };
+  if (a.status !== 200 || typeof j?.rev !== "number" || !(j.state in TURN_STATES)) return null;
+  return { answer: { state: j.state, rev: j.rev, upload: j.upload ?? "" }, news: { savedAt: j.savedAt, by: j.by, who: j.who, since: j.since, wanted: j.wanted } };
+}
+const TURN_STATES: Record<TurnState, true> = { free: true, yours: true, coming: true, asked: true, taken: true };
+
+/** A new turn id in slot `key`'s record, there before anything is asked with it; null if it can't be kept. */
+export async function newTurn(key: string): Promise<string | null> {
+  const turn = newGameId();
+  return await changeShared(key, (rec, shared) => ({ ...rec, shared: { ...shared, turn } })) ? turn : null;
+}
+
+/** `ok`: the slot's record has it too (`confirmed`, for the game in hand, takes `rev` and `upload`). `check`: refused for the
+ * turn or the version, or not answered: nothing follows from it but a check. `skip`: nothing that can be sent from here. Else why
+ * this save can't be sent now. */
+export type SharedSave = { is: "ok"; rev: number; upload: string } | { is: "check" | "skip" | "full" | "tooBig" | "daily" | "newer" | "damaged" | "marked" | "failed" } | { end: SharedEnd };
+const SAVE_REFUSED = {
+  elsewhere: "check", moved: "check", full: "full", "server-full": "full", "too-big": "tooBig", daily: "daily", newer: "newer", damaged: "damaged", marked: "marked",
+} as const;
+
+/** Slot `key` as stored saved to its map, with the turn in its record; `done` gives the turn back with it. `begun` gets what is
+ * sent before it goes out: with its answer lost, only that tells the page that the newest version is its own. */
+export async function saveShared(ctx: CloudContext, key: string, begun: (sent: Sent) => void, done = false): Promise<SharedSave> {
+  const at = ctx.on ? await readShared(key) : null;
+  if (!at) return { is: "skip" };
+  const { stored, rec } = at, { shared } = rec, { rev, edit } = copyOf(stored, rec, true);
+  if (shared.acct !== ctx.acct || !shared.turn || !rev) return { is: "skip" }; // no version known: never sent as built on one
+  if (stored.bytes.length > MAX_SAVE) return { is: "tooBig" };
+  const check = stored.damaged ? "damaged" : await checkCopy(key, stored);
+  if (check === "unchecked") return { is: "failed" };
+  if (check === "damaged") {
+    await markDamaged(key, stored.at);
+    await rescueGood(key);
+    return { is: "damaged" };
+  }
+  const upload = newGameId(), sent: Sent = { id: upload, edit, at: stored.at };
+  if (!await changeShared(key, (r, t) => t.write === shared.write && r.rev === rev ? { ...r, shared: { ...t, sent: [...t.sent, sent] } } : null)) return { is: "failed" };
+  begun(sent);
+  const a = await call(ctx, "PUT", `trainworld/shared/${shared.map}/save`, saveForm(ctx, stored, { baseRev: rev, turn: shared.turn, upload, done }), "json", SAVE_UPLOAD_STALL_MS);
+  if (a.status === 200 && typeof a.json?.rev === "number") {
+    await confirmShared(key, { rev: a.json.rev, upload });
+    return { is: "ok", rev: a.json.rev, upload };
+  }
+  // refused, it can be stored all the same, as the browser sends a request again when its connection drops: the id stays
+  const end = sharedEnd(a), why = SAVE_REFUSED[a.json?.code as keyof typeof SAVE_REFUSED] as (typeof SAVE_REFUSED)[keyof typeof SAVE_REFUSED] | undefined;
+  return end ? { end } : { is: why ?? "check" };
+}
+
+/** What an answer says the server has, into slot `key`'s record (`confirmed`, as `decide` has done for the copies). */
+export async function confirmShared(key: string, now: { rev: number; upload: string }): Promise<void> {
+  await changeShared(key, (rec, shared) => {
+    if (!shared.sent.some((s) => s.id === now.upload)) return null;
+    const c = confirmed({ rev: rec.rev, edit: 0, at: 0, savedEdit: syncedEditOf(rec), savedAt: rec.syncedAt, sent: shared.sent }, now);
+    return { ...rec, rev: c.rev, edit: c.savedEdit, syncedAt: c.savedAt, upAt: Date.now(), error: undefined, shared: { ...shared, sent: c.sent } };
+  });
+}
+
+/** The newest version of map `map`, checked and not written anywhere. `card`: what the card shows until the next save; the
+ * facts of a friend's map come from another player's page, so the caller has checked each. */
+export async function fetchShared(ctx: CloudContext, map: string, card: { name: string; facts?: Partial<GameFacts> }): Promise<Omit<Fetched, "id"> | { failed: "damaged" | "newer" | "failed" } | { end: SharedEnd }> {
+  const a = await call(ctx, "GET", `trainworld/shared/${map}/save`, undefined, "bytes");
+  const end = sharedEnd(a), rev = Number(a.headers?.get("X-Rev")), savedAt = Number(a.headers?.get("X-Saved-At"));
+  if (end) return { end };
+  if (a.status !== 200 || !a.bytes || !rev || !savedAt) return { failed: "failed" };
+  const check = await checkSave(a.bytes);
+  if (check !== "intact") return { failed: check === "other" ? "newer" : check === "damaged" ? "damaged" : "failed" };
+  // by this browser's clock at the latest: lists put the newest slot first, whatever another player's clock said
+  const at = Math.min(savedAt * 1000, Date.now());
+  return { stored: { ...storedOf(a.bytes, card.name, savedAt, card.facts), at, edit: at }, rev, savedAt };
+}
+
+/** A fetched version written into slot `key` once it has loaded whole (the caller holds the lock). `seen`: the write id of the
+ * slot's bytes as this page last read them, null for a new slot; other bytes throw a SlotTakenError. `tie`: whose record it is, a friend's `local`
+ * with no `acct`. Returns the write id of these bytes. */
+export async function writeShared(key: string, got: Omit<Fetched, "id">, seen: string | null, tie: Pick<SyncRecord, "id" | "acct" | "local">, shared: Pick<SharedTie, "map" | "acct" | "turn">): Promise<string> {
+  const write = newGameId();
+  const sync: SyncRecord = { ...tie, rev: got.rev, syncedAt: got.stored.at, edit: editOf(got.stored), okAt: got.savedAt * 1000, shared: { ...shared, write, sent: [] } };
+  await backupBeforeReplace(key, got.stored);
+  await withRoom(() => writeSlot(key, got.stored, undefined, undefined, { sync, write: { seen, next: write } }));
+  return write;
 }
 
 // ---------------------------------------------------------------- settling
@@ -411,7 +529,7 @@ export async function claim(ctx: CloudContext, rec: SyncRecord): Promise<"ok" | 
  * version of the same game. The caller holds the slot's lock. */
 export async function splitOff(ctx: CloudContext, key: string): Promise<Upload> {
   const [stored, rec] = await Promise.all([readStored(key), readSync(key)]);
-  if (!stored || !rec) return "skip";
+  if (!stored || !rec || rec.shared) return "skip";
   // the origin before the id changes, or a save from before T-2037 would read as a game of its own
   if (!stored.origin) await stampOrigins(new Map([[key, rec.id]]));
   await writeSync(key, { id: newGameId(), acct: ctx.acct, rev: 0, syncedAt: 0 });
@@ -505,6 +623,7 @@ export const untied = (slots: SaveSlot[]) => slots.filter((s) => !s.cloud?.acct 
  * or kept in this browser only. */
 export async function answerMerge(ctx: CloudContext, slots: SaveSlot[], add: boolean) {
   for (const s of slots) {
+    if (s.cloud?.shared) continue; // a friend's map is never a game of this account
     const id = s.cloud?.id || ctx.ids?.[s.key] || newGameId();
     await writeSync(s.key, add ? { id, acct: ctx.acct, rev: 0, syncedAt: 0 } : { id, rev: 0, syncedAt: 0, local: true });
   }

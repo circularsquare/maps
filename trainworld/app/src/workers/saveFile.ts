@@ -26,6 +26,7 @@ import { compressGzip, decompressGzip, decompressSaveFront } from "./gzip";
 import { SAVE_MAGIC, saveHeaderLength } from "./saveCodec";
 import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
 import { editOf, isSlotKey, ORIGINAL_SLOT, slotOrigins } from "./versions";
+import type { Sent } from "./turn";
 import type { LineShape } from "../game/lineShape";
 import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb } from "../game/trackBuild";
 
@@ -783,6 +784,9 @@ export interface StoredSave extends Partial<SlotSummary> {
   /** T-2037: Date.now() of the latest player change in these bytes (an edit, a list order, sandbox;
    * not the clock's own saves); absent before T-2037, read as `at` (versions.ts `editOf`) */
   edit?: number;
+  /** T-8659: on a shared map, the random id of this write, also in the slot's record (`SharedTie.write`): without it the
+   * bytes came from a tab that knows nothing of sharing */
+  write?: string;
 }
 
 export interface SaveSlot extends Partial<SlotSummary> { key: string; name: string; at: number; day: number; /** T-2569: an account card whose picture is still being fetched */ loading?: boolean; /** T-988 */ cloud?: SyncRecord; /** T-2037 */ origin?: string; edit?: number; /** T-3395 */ damaged?: boolean; /** T-3610: the browser could not read the record at all, so only the key is known (also `damaged`) */ unreadable?: boolean; }
@@ -820,6 +824,22 @@ export interface SyncRecord {
   /** T-6420: the game's origin, kept here only for a slot the browser cannot read whose tie was given up (cloud.ts
    * `settleSlot`), so it stays on its game's card; a record that reads has its own */
   origin?: string;
+  /** T-8659: the slot is a shared map's, saved by whoever has the turn and never as a game of the account (cloud.ts
+   * `tiedTo`). `rev`, `syncedAt` and `edit` are then the map's version the slot is built on and what the server has of it. */
+  shared?: SharedTie;
+}
+/** T-8659: a slot's tie to a shared map. A friend's slot is `local` with no `acct`, so that builds from before sharing leave it
+ * alone; the owner's keeps its account and game id. */
+export interface SharedTie {
+  map: string;
+  /** whose page it is: nobody else's sign-in sends it */
+  acct: string;
+  /** `StoredSave.write` of the bytes this record is about */
+  write: string;
+  /** the turn's id, picked here and kept before it is asked for, so a page that reloads still has its turn */
+  turn?: string;
+  /** the saves begun and not confirmed, all on `rev` */
+  sent: Sent[];
 }
 export const ORIGINAL_NAME = "Original game"; // i18n-ignore: a slot's saved name
 export function slotName(key: string, save?: StoredSave | null): string { return save?.name || (key === ORIGINAL_SLOT ? ORIGINAL_NAME : "Saved game"); } // i18n-ignore: a slot's saved name
@@ -1284,16 +1304,26 @@ function replacesOldSave(old: StoredSave, v: StoredSave): boolean {
  * (T-2037); true if the slot was not there before. With `seenEdit`, a slot whose latest change is newer
  * is left as it is and a SlotTakenError thrown (T-3611). */
 /** `drop`: keys deleted in the same transaction (T-1447: clips the save now holds, so a page closed after the write never pastes them again) */
-export async function writeSlot(key: string, v: StoredSave, lastName?: string, seenEdit?: number, extras: { drop?: string[]; sync?: SyncRecord } = {}): Promise<boolean> {
+/** `write` (T-8659), for a shared map's slot: these bytes' write id and the id of the bytes this page last read or wrote there.
+ * (null: nothing was there). Other bytes in the slot are another write's: a SlotTakenError, and nothing is written. The record
+ * gets the id with the bytes. */
+export async function writeSlot(key: string, { write: _, ...v }: StoredSave, lastName?: string, seenEdit?: number, extras: { drop?: string[]; sync?: SyncRecord; write?: { seen: string | null; next: string } } = {}): Promise<boolean> {
   const s = await store("readwrite");
   const done = committed(s.transaction);
   const old = await req<StoredSave | undefined>(s.get(key));
   // T-3611: the slot holds a change this tab never read (another tab saved it): nothing is written
   if (seenEdit !== undefined && old && editOf(old) > seenEdit) throw new SlotTakenError();
+  const { write } = extras;
+  if (write && old && old.write !== write.seen) throw new SlotTakenError();
+  let sync = extras.sync;
+  if (write) {
+    const rec = sync ?? await req<SyncRecord | undefined>(s.get(SYNC_PREFIX + key)) ?? lastSync(key);
+    if (rec?.shared) sync = { ...rec, shared: { ...rec.shared, write: write.next } };
+  }
   if (old && replacesOldSave(old, v)) await req(s.put(old, OLD_MODEL_PREFIX + key));
   try {
-    await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit }, key));
-    if (extras.sync) await req(s.put(extras.sync, SYNC_PREFIX + key));
+    await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit, ...(write ? { write: write.next } : {}) }, key));
+    if (sync) await req(s.put(sync, SYNC_PREFIX + key));
     for (const k of extras.drop ?? []) s.delete(k);
   } catch (err) {
     // A synchronous refusal creates no failed request to roll back the original's put.
@@ -1301,8 +1331,74 @@ export async function writeSlot(key: string, v: StoredSave, lastName?: string, s
     throw err;
   }
   await done;
-  if (extras.sync) seeSync(key, extras.sync);
+  if (sync) seeSync(key, sync);
   return !old;
+}
+
+/** T-8659: slot `key` and its record in one read, so neither is from before a write the other has. */
+export async function readShared(key: string): Promise<{ stored: StoredSave; rec: SyncRecord & { shared: SharedTie } } | null> {
+  const [stored, rec] = await retried(`slot ${key}`, async () => {
+    const s = await store("readonly");
+    return Promise.all([req<StoredSave | undefined>(s.get(key)), req<SyncRecord | undefined>(s.get(SYNC_PREFIX + key))]);
+  });
+  return stored && rec?.shared ? { stored, rec: { ...rec, shared: rec.shared } } : null;
+}
+
+/** T-8659: `readShared` for the tab that just got the slot's lock. Bytes an older build's tab wrote, without the record's write id,
+ * get one here, on no version and all of them unsent: with none, a second such write would look like the bytes this tab read. */
+export async function adoptShared(key: string): ReturnType<typeof readShared> {
+  const at = await readShared(key);
+  if (!at || at.stored.write === at.rec.shared.write) return at;
+  await together(await store("readwrite"), async (s) => {
+    const stored = await req<StoredSave | undefined>(s.get(key)), rec = await req<SyncRecord | undefined>(s.get(SYNC_PREFIX + key));
+    if (!stored || !rec?.shared || stored.write === rec.shared.write) return;
+    const write = newGameId();
+    await req(s.put({ ...stored, write }, key));
+    await req(s.put({ ...rec, rev: 0, edit: 0, syncedAt: 0, shared: { ...rec.shared, write, sent: [] } } satisfies SyncRecord, SYNC_PREFIX + key));
+  });
+  return readShared(key);
+}
+
+/** T-8659: a shared slot's record changed by `f` in one transaction (null: left as it is), as a save under way, a write of the
+ * slot and a turn all change it. True once the change is in storage. */
+export async function changeShared(key: string, f: (rec: SyncRecord, tie: SharedTie) => SyncRecord | null): Promise<boolean> {
+  try {
+    const next = await together(await store("readwrite"), async (s) => {
+      const rec = await req<SyncRecord | undefined>(s.get(SYNC_PREFIX + key));
+      const next = rec?.shared ? f(rec, rec.shared) : null;
+      if (next) await req(s.put(next, SYNC_PREFIX + key));
+      return next;
+    });
+    if (next) seeSync(key, next);
+    return !!next;
+  } catch {
+    return false;
+  }
+}
+
+/** T-8659: a shared map's changes the server will not get, made a game of the player's own in the new slot `to` (whose lock the
+ * caller holds), all of it or nothing in one transaction. Copied is `memory`, the game in hand (`write`: the id of the slot's
+ * bytes as it last read or wrote them), else the slot as it is. The shared slot then has nothing unsent and is on no version,
+ * so the next load replaces it; not when what was copied may lack something of it (`memory` of a tab without the slot's lock,
+ * or another tab wrote it since). Call it in the game's message queue, so no change falls between `memory` and the move to `to`. */
+export async function ownCopy(key: string, to: string, memory?: { save: StoredSave; write: string; locked: boolean }): Promise<void> {
+  const [own, left] = await withRoom(async () => together(await store("readwrite"), async (s) => {
+    const old = await req<StoredSave | undefined>(s.get(key)), rec = await req<SyncRecord | undefined>(s.get(SYNC_PREFIX + key));
+    const from = memory?.save ?? old, tie = (rec ?? lastSync(key))?.shared;
+    if (!from || !tie || (await req(s.getKey(to))) !== undefined) throw new Error("The shared map's slot has gone."); // i18n-ignore: internal
+    const { write: _, ...copy } = from;
+    const own: SyncRecord = { id: newGameId(), acct: tie.acct, rev: 0, syncedAt: 0 };
+    await req(s.put({ ...copy, name: copy.name ?? slotName(key, old), origin: copy.origin ?? old?.origin } satisfies StoredSave, to));
+    await req(s.put(own, SYNC_PREFIX + to));
+    if (!old || !rec || (memory && !(memory.locked && memory.write === old.write))) return [own, null] as const;
+    const write = newGameId();
+    const left: SyncRecord = { ...rec, rev: 0, edit: editOf(old), syncedAt: old.at, shared: { map: tie.map, acct: tie.acct, write, sent: [] } };
+    await req(s.put({ ...old, write }, key));
+    await req(s.put(left, SYNC_PREFIX + key));
+    return [own, left] as const;
+  }));
+  seeSync(to, own);
+  if (left) seeSync(key, left);
 }
 
 /** T-2037: an origin written into each slot that has none (`origins`, by slot key), in one transaction,
