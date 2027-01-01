@@ -88,9 +88,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8667 [P3] {L:small-fixes} {waits:0.6's release branch (built, reviewed)} The map's drawing programs take a third less to prepare
   - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
   - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
-- T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
-  - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
-  - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
 - T-8675 [P3] {L:small-fixes} {waits:0.6's release branch (built and reviewed, tree phonetools)} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
@@ -240,19 +237,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8703 [P2] {L:map-look} {waits:0.6's release branch (built and reviewed, tree crowddots, two small fixes running)} Station dots hide by how crowded the stations are
+- T-8703 [P2] {L:map-look} {waits:0.6's release branch (built and reviewed, tree crowddots)} Station dots hide by how crowded the stations are
   - Context: Anita, 01-01: dots were hidden sooner (T-8392) to thin out areas full of stations, but lone lines lose theirs too; maybe make it density sensitive. T-8701 first puts back train dots for 0.6.
   - Goal: Zooming out, dots go first where stations crowd together and stay on lines with room around them, without a patchy look along one line.
   - Other: Plan: notes/T-8703-plan.md; design notes/T-8703-design.md
 - T-8563 [P3] {L:help-tutorial} {waits:0.6's release branch, and her yes to putting country-arcs.json back (tree regionsmap, reviewed)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding
+- T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding (taking, 2027-01-01, agent navi)
   - Context: Anita, 01-01: 'maybe we also include a little module about how trains take 2 min to board, transfers are 2 min, cross platform transfers are instant, etc. and like maybe show crowding as a curve for different modes and how that works.' Design first, with a picture to her.
   - Goal: The Navigation window says what boarding and each kind of transfer costs, and draws how a crowded ride feels longer by mode.
-- T-8709 [P2] {L:help-tutorial} Modes window explains which prices count 100 times (taking, 2027-01-01, agent hundred)
-  - Context: Anita, 01-01: 'could you also explain to me how this 100x multiple works exactly? … might be worth putting it as an explanation in this empty space at the bottom right', beside the third table. Draft checked by Neon: scratch/orchestrator/neontext8709-out.md; the wording waits for her.
-  - Goal: A player can tell from the window that fares and running costs are multiplied by 100, upkeep is shown with it, and building isn't.
 - T-8590 [P1] {L:translations} {waits:the cut: changelog.py publish, then the changelog in 15 languages} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
@@ -327,7 +321,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
+- T-8273 [P3] {L:track-rework} {waits:a player who meets it: rare, planner says not needed; small version in notes/T-8273-plan.md} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
@@ -385,9 +379,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
-- T-8683 [P1] {L:passing-tracks} Lines wait whole headways at their ends and run rarely
-  - Context: T-8679, 01-01: opening 0.5 saves in 0.6, 35 lines in 12 of 53 games wait whole headways at their ends so faster trains can pass (T-7192's rule): round trip 22 percent longer at the median, 215 at worst. 8ng66bk6 line 126: 91 to 286 min, 2.0 to 0.6 trains an hour with 3 trains. 0.5.2.1 doesn't do it.
-  - Goal: No line in the measured saves runs over 10 percent less often because it waits at its ends.
 - T-8692 [P2] {L:passing-tracks} An express is placed where it meets fewest slow trains
   - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
   - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
@@ -465,7 +456,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8686 [P3] {L:timetables} {waits:T-8689 on master} A stop nobody can use says so
   - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
   - Goal: Setting such a stop shows one line that says what is wrong.
-- T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted (taking, 2027-01-01, agent linemarks)
+- T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted
   - Context: From T-8677: after the click is gone, a save's platform settings become line settings on loading (the game already works out the sum per line, stop and direction), then the stored bits, drawing and strings go. 6 of 29 saves have it; where line and platform disagree the line's stays. File list in notes/T-8677.md.
   - Goal: No platform has a setting of its own, and trips in those 6 saves stay the same.
 - T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board

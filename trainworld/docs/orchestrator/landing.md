@@ -88,6 +88,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   others landed. After publication, `finish` prints what is left to do (missing ledger rows, parked changelogs, WASM, removals); a tree
   that gained edits is kept and named: look before removing it.
 - After rebase, the gates require each new or renumbered numeric `*_LEVEL` in `sim/src/track/save.rs` to match the tree's save level, except for TWT7's independent `BODY_LEVEL` and `*_BODY_LEVEL`.
+- **Order of a sim/ change's last round**: the full Rust run first, held saves beside it, then edit-work and riders on the typical save. A tree has one
+  build folder, so a riders run holds up the full run. Riders on the big save only when the change can move riders on a line that save holds.
 - Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` including the typical save. Release prep checks all held saves.
   Every line that runs on opening needs an entry in the reference; `--pin` adds a missing one.
   A drop of more than 2% in peak trains an hour needs its own approval per line, even alongside a route change.
