@@ -142,5 +142,13 @@
     "since": "2027-01-01",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-25",
+    "title": "A test version online for your iPhone",
+    "text": "May I put 0.6 online as a beta this afternoon, for about five minutes of trying on your iPhone? It needs one website push. Pinching, typing and the trains' new drawing were never tried on a real iPhone, and the faster first visit (menu after 4.2 s, was 8.7) can only go into 0.6 if it starts well there. Without it 0.6 goes out without the faster first visit. My pick: yes.",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
   }
 ]

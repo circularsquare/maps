@@ -49,7 +49,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} {waits:the Opus review of tree menufirst} The first visit no longer freezes before the menu
+- T-8581 [P1] {L:loading} {waits:Anita's try on an iPhone} The first visit no longer freezes before the menu
   - Context: a look on a real phone, and the first start of a built game timed
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -85,7 +85,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8664 [P2] {L:small-fixes} {waits:world data's place lists with island names from OpenStreetMap, in a data run after 0.6} Ports on islands take the island's name
   - Context: No code yet: the base map has no island label for Alcatraz or Liberty Island. The note lists three ways on.
   - Goal: A new port within 400 m of a named island takes its name, if that name is free.
-- T-8667 [P3] {L:small-fixes} The map's drawing programs take a third less to prepare
+- T-8667 [P3] {L:small-fixes} The map's drawing programs take a third less to prepare (taking, 2027-01-01, agent fastprograms)
   - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
   - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
 - T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end
@@ -235,7 +235,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:Anita's pick of the picture (a-2027-01-01-17)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
+- T-8590 [P1] {L:translations} {waits:0.6's cut, when the texts are final} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6, and Anita's answer a-2027-01-01-21} Visitors to an attraction near a zone border count once
@@ -358,13 +358,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station
   - Context: From T-2241's counts (notes/T-2241.md): in 6 of 35 saves with two or more faster lines, one faster line's waits count 3 to 5 times at a station, where two is the most. Korea save, Line 1 express: 17.5 min of waits one way in the figures, about 4.4 on the trains. Likely overlapping stretches from capacity::stretches.
   - Goal: A slow line's figures count each wait behind a faster train once
-- T-8652 [P3] {L:passing-tracks} Busy slow lines show longer waits than their trains make
+- T-8652 [P3] {L:passing-tracks} {waits:tree t8651, built together with T-8651} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
-- T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one
+- T-8665 [P3] {L:passing-tracks} {waits:T-8651 on master, same code} The slowest of three speeds leaves before the middle one
   - Context: Opus review of T-8651, finding 4 (artifacts/trainworld/review/t8651-T-8651-final-20270101073826579866-opus.md). passing_waits in timing.rs times every line before installing any waits, so the slowest line sees the middle one on its average waits and can leave ahead of it. Time the lines fastest first, installing each before the next. After T-8652.
   - Goal: Where three speeds share a track, no train leaves a passing station ahead of a faster one it then holds up.
-- T-8666 [P3] {L:passing-tracks} Trains an hour in the line panel match the map
+- T-8666 [P3] {L:passing-tracks} {waits:T-8651 on master, same code} Trains an hour in the line panel match the map
   - Context: Same review, finding 7. A train that waits long for faster ones misses its next departure, but the panel's trains an hour and headway count it as run; map and timetables don't. Big save on master: 2.6 percent of such trips, worst line 11 of 87. Count again after T-8652. Show only, never fed back into the rate.
   - Goal: Trains an hour and headway in the line panel count only trips that run.
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-8565 [P4] {L:accounts-server} A new game shows another game's old versions (taking, 2027-01-01, agent savecards)
+- T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
 - T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
