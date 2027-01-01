@@ -46,7 +46,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 
 ## Demand
 
-- T-4074 [P4] {L:loading} Spain blocks the game during football matches
+- T-4074 [P4] {L:loading} Spain blocks the game during football matches (taking, 2027-01-01, agent lostconn)
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
 - T-8581 [P1] {L:loading} {waits:0.6's release branch; then how it starts on an iPhone (Anita has an Android)} The first visit no longer freezes before the menu
@@ -244,10 +244,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6's release branch, and her yes to putting country-arcs.json back (tree regionsmap, reviewed)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding (taking, 2027-01-01, agent navi)
+- T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding
   - Context: Anita, 01-01: 'maybe we also include a little module about how trains take 2 min to board, transfers are 2 min, cross platform transfers are instant, etc. and like maybe show crowding as a curve for different modes and how that works.' Design first, with a picture to her.
   - Goal: The Navigation window says what boarding and each kind of transfer costs, and draws how a crowded ride feels longer by mode.
-- T-8590 [P1] {L:translations} {waits:the cut: changelog.py publish, then the changelog in 15 languages} 0.6's new texts in 15 languages
+- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2027-01-01, agent words06)
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6} Visitors to an attraction near a zone border count once
@@ -388,7 +388,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
   - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
   - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
-- T-8704 [P2] {L:passing-tracks} {waits:T-8651 on master, same code} Gaps at line ends lose the fewest trips
+- T-8704 [P2] {L:passing-tracks} {waits:T-8651 on master, then the track lead with T-8699 and T-8302 (its plan is in report r-976a0417)} Gaps at line ends lose the fewest trips
   - Context: From T-8683's review, findings 3 and 4: the cap of 1 in 10 lets a line of 20 trains run 18 where 19 ran 19, lines still miss up to 13% of departures, and a new search can jump from two gaps to none.
   - Goal: The game picks the number of empty gaps that loses the fewest trips, counting standing trains and missed departures, and adding a train never lowers the trips.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses

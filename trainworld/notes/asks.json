@@ -1,26 +1,34 @@
 [
   {
-    "id": "a-2027-01-01-33",
-    "title": "for Poland the suggestions would be Warsaw and",
-    "text": "Ask Anita: for Poland the suggestions would be Warsaw and Katowice (the whole Upper Silesian urban area) instead of Kraków. Is that all right? (from r-3273c44d T-8705, report)",
-    "since": "2027-01-01",
-    "by": "startcities",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-34",
-    "title": "on the Demand window's new map of one",
-    "text": "Ask Anita: on the Demand window's new map of one country, is this line good? \"Most long trips go to nearby places with many people. Regions with many hotels per resident get extra holiday visitors.\" (C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\regionsmap\\real-JP.png) (from r-cb83cf13 T-8563, report)",
-    "since": "2027-01-01",
-    "by": "regionsmap: T-8563",
-    "role": "main"
-  },
-  {
     "id": "a-2027-01-01-35",
     "title": "Regions map: its line of text, and putting a file back",
     "text": "On the Demand window's new map of one country, is this line good: 'Most long trips go to nearby places with many people. Regions with many hotels per resident get extra holiday visitors.' And may I put the file with the country shapes back to its committed version in the map's working copy (the builder was not allowed to)?",
     "since": "2027-01-01",
     "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-41",
+    "title": "is a service worker that keeps only a",
+    "text": "Ask Anita: is a service worker that keeps only a \"can't be reached\" page fine, given your 11-19 decision against one? (from r-f4f31593 T-8675, report)",
+    "since": "2027-01-01",
+    "by": "Plan: playing from Spain on match days",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-42",
+    "title": "leave the second address (landing 3) until more",
+    "text": "Ask Anita: leave the second address (landing 3) until more players in Spain write in? I'd leave it. (from r-f4f31593 T-8675, report)",
+    "since": "2027-01-01",
+    "by": "Plan: playing from Spain on match days",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-43",
+    "title": "On a line set by number of trains,",
+    "text": "Ask Anita: On a line set by number of trains, slow trains that let expresses pass can come in too late for their next trip, which is then not run. May every train of the line wait a few extra minutes at the ends, only where the line then runs more trips in total? Example: a line with 3 trains, one every 32 min, misses about 1 in 3 busy trips by my count. With at most 14 more minutes on a 95 minute round trip it would run one about every 36 min and miss few. You agreed to whole gaps between trains on 12-20, but that would stand one of the 3 trains. I'd do minutes. (from r-976a0417 T-8683, report)",
+    "since": "2027-01-01",
+    "by": "endcap: T-8683",
     "role": "main"
   }
 ]
