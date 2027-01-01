@@ -36,7 +36,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites
   - Context: About 20 pipeline and tool scripts each have their own User-Agent, and most say trainworld. Requests should name neither Anita nor her projects. One shared, neutral line that every script reads; the game's own server calls may keep theirs. T-7201 changes attractions_json.py's.
   - Goal: No data script tells an outside site which project it is for.
-- T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
+- T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go (taking, 2027-01-01, agent t8634-plan)
   - Context: Ha Long Bay, Uluru, the Grand Canyon and Yosemite have no sight in the game at all. You, 01-01: 'we might wanna disperse them to nearby tourist sites if thats possible', Fuji 'should probably not be one attraction', Uluru maybe; research it and tell you. Words and figures: notes/T-7201-nature.md. After T-7201.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -301,6 +301,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
+- T-8635 [P1] {L:open-source} 0.6 goes out without the Load a mod button (taking, 2027-01-01, agent t8635)
+  - Context: Anita, January 1: 'we might wanna disable the mod button for 0.6 given how limited the scope of possible mods is right now, and how visible the button is'. The settings file mods (T-3377) are only on master, never released.
+  - Goal: No player meets mods in 0.6, and games that carry a mod still open.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
@@ -311,10 +314,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: The code is on master. The tests' click guard (only_clicked_changed, R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes.
   - Goal: One test makes the real click
-- T-8279 [P4] {L:track-simplify} Crossovers fit where the player can fit them
-  - Context: Was T-7962, merged 12-27 into T-7751, which closed with it undone. Counted 12-28: three saved lines still get no crossover for want of a few metres on one piece, though hand drawing works.
-  - Goal: The game finds room for a crossover wherever the player's own tool does
-  - Other: notes/T-7751-count-l3-result.md part 3, T-7960.md
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -450,10 +449,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7730, closed 12-24 as rare and only read in code: four tracks, automatic crossovers off, a hand-drawn crossover between same-way tracks. Construct charges, then the line can't run. Reproduce first.
   - Goal: Constructing a station never stops a line that was running
   - Other: notes/T-7487.md
-- T-8284 [P4] {L:track-rework} Passing tracks priced, then refused, at one station
-  - Context: Was T-7771, closed 12-24 as one station in 4,708 and unreported. Al Fanniyah St on the big save: the button shows a price and the click is refused.
-  - Goal: The price and the edit agree there
-  - Other: notes/T-7667.md
 - T-8285 [P4] {L:track-rework} {goal:S1} One old line still stops after converting
   - Context: Was T-7554, closed 12-26 as named on the update card and slowing every load. C06 L415 needs a longer route search. The other line's naming is done (T-7469).
   - Goal: C06 L415 runs after loading if that costs other saves nothing

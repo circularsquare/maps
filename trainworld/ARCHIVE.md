@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8279 [P4] {L:track-simplify} Crossovers fit where the player can fit them (2027-01-01): Closed without code: of the three lines one runs again, and at the other two the player's own tool refuses too (Mikawa line C19 L42's detour looks like T-7961, Tarnow-Kielce is stopped as approved); notes/T-8279-plan.md.
+- T-8284 [P4] {L:track-rework} Passing tracks priced, then refused, at one station (2027-01-01): No longer happens: the price shows and the edit goes through at Al Fanniyah St and at all 611 priced stations of 763 sampled on the big save (not traced why); notes/T-8284-plan.md keeps the fix in case one turns up.
 - T-8630 [P2] {L:small-fixes} The board keeps offering work when P1-P3 run out (2027-01-01): A priority only orders tasks: P4s are open, counted and offered, and only a wait mark holds one back; the Someday section is gone, its tasks sit by their lines. test_disk ran on Anita's word, 18 passed; the three old failures it met are T-8632. Rest: T-8632.
 - T-8597 [P4] {L:translations} An open line panel changes language whole (2027-01-01): Text a panel keeps past a render follows the language: memos list it, kept answers are worded when read. Close check (Neon): done.
 - T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab (2027-01-01): The isochrone button moved from the map's corner to the Cities tab; turning it on from the diagram goes back to the map. Close check (Neon): done.
