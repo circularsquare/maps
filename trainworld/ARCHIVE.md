@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8630 [P2] {L:small-fixes} The board keeps offering work when P1-P3 run out (2027-01-01): A priority only orders tasks: P4s are open, counted and offered, and only a wait mark holds one back; the Someday section is gone, its tasks sit by their lines. test_disk ran on Anita's word, 18 passed; the three old failures it met are T-8632. Rest: T-8632.
+- T-8597 [P4] {L:translations} An open line panel changes language whole (2027-01-01): Text a panel keeps past a render follows the language: memos list it, kept answers are worded when read. Close check (Neon): done.
+- T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab (2027-01-01): The isochrone button moved from the map's corner to the Cities tab; turning it on from the diagram goes back to the map. Close check (Neon): done.
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes (2026-12-31): closed without code: No player can see it: the game is published only from a freeze, and a freeze that lacks a zone can't be published (T-5705). A failed zone keeps its built pack, so a fix costs a check and no rebuild (T-5931), and a data run keeps an undo copy.
 - T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice (2026-12-31): The arrow takes the last stop's place where its only platform's track runs back, else it goes in beside it; adding the stop by a row or a waypoint is the same click. Close check (Neon): done.
 - T-8624 [P3] {L:map-look} Read the driving times table without decoding it (2026-12-31): driveOf searches the table's bytes instead of a map of decoded pairs, with the same figures; a bad table fails the load and is fetched again. Close check (Neon): done.

@@ -1,65 +1,73 @@
 # T-8366: a waypoint stays put when its track is reshaped
 
-**Track lead's call, 2026-12-29:** yes, the order along the track stays, over the exact nearest point. Two limits:
-- The neighbours a waypoint is held between are its own line's waypoints, stations and branch ends. Another line's waypoint doesn't count: the order between two lines means nothing, and would only push this one off its nearest point.
-- Step 5: R25's wording in `track-rules.md` stays as it is (Anita approves rule texts, and planned stations have no row for this either). Only its code and test columns get the new names. The rule itself goes in `track-and-service.md`, beside planned stations.
+Medium. Safe for 0.6 if it is built overnight and reviewed by noon on January 1. Most of it is built and reviewed: `origin/claude/t-8366` (9969995b6), review
+`T-8366-review.md` (FIX 3). Rewritten 12-31 from master c44739298; this replaces the older plan and its waiting-move model (`git show c21b2e6d5`).
 
-## The model for a waiting move (track lead, 12-30, after `T-8366-review.md`; wins over Change 3 and the rest below)
+**What a player sees.** Drag a corner so the track gets 600 m longer and every waypoint after it slides up to 600 m along: at once on planned track, at Construct on
+built track. Since T-8251 the planned stations on that track stay where they are, so a waypoint can also end up on the other side of a station. Trains then run past
+the stop to reach it, or the line stops running.
 
-**What holds the place: nothing per waypoint. Each planned shape remembers how far its piece was dragged whole.** `PlannedShape` gets `by: (f64, f64)`, the sum of the drags that moved the piece whole. A waypoint's planned place is worked out, never
-stored: where it is laid, plus `by`, then the nearest point of the planned shape, held in order as built. `rides_whole` goes.
+**Cause.** `TrackSpot.s` (`vias.rs:21`) is metres along the piece from end a. Only cuts and joins carry it (`world/remap.rs:401`, T-8591). A reshape doesn't:
+`stations_stay` (`wasm/edits.rs:770-884`) writes stations only, and `move_plan_ops` (`net/move_plan.rs:831-913`) nodes, pieces and stations. [read, not run]
 
-- **Why not a place per waypoint, as `anchors` has for stations:** a station has an id, a waypoint has none. Stored places would have to follow every line edit, cut and undo while the move waits. Worked out from the laid place, there is nothing to follow.
-- **Writing it:** `merge_op_into_plan` adds the drag's step to `by` for each piece in `rigid_edges`, which all moved by that one step. `MovePlan::shape` keeps the `by` a piece had, as it does `off_street`.
-- **Fault 1:** 300 m along itself, then a corner 20 m: projected from 300 m along, so it rode, as the station did. A radius alone leaves `by` at 0, so it is projected too. A whole drag alone gives the old `s`, with no case of its own.
-- **Not the same as a station, on purpose:** a station is projected at each drag, a waypoint once from its laid place. After several reshapes they can come out some metres apart; the order between them holds. Dragged away and back, the waypoint is exactly where it was.
-- **A cut while the move waits:** `TrackRemap` carries the laid spot to its part, as today; `cut_moving` gives each part the whole piece's `by`. A piece that loses its planned shape loses `by` with it.
-- **A waypoint deleted, added or dragged, the line edited or deleted, undo, discard, one move group of several:** nothing to do. The next view works it out from the line as it is then.
-- **Fault 2 can't happen, by one rule at the one way out:** a line taken out of the planned view gets its laid spots back. Both edits that copy a line out go through `laid_drawing` (`change_blueprint`, `add_route`). Do it there, before its early return
-  for pieces that don't move, for every line op. A spot the edit left as the view had it goes back to the laid spot it came from, to the bit, as a station's `Mid` does in `laid_ops`; one the edit itself moved, to another piece say, goes through
-  `carried`, as a joint does. Two laid spots can share one planned spot (the clamp), so match them by their place in the line's own order, not by `s`.
-- **Fault 3:** the dots of a line that waits come from the same planned view as its drawn line (`in_move_layout`, T-8183 part 2). `line_vias` divides by that view's length there. No second way to work a dot out.
-- **Save:** `by` is stored with the planned shape, as `docs/` says for a new field; a save without it reads 0. So a move already waiting in an older save projects its waypoints from the ground. That is right for every reshape, and for a drag sideways.
-- **Work:** return at once when no planned shape holds a waypoint. Fit each planned shape once per call: `move_plan_ops` asks for the same fit for the eases.
-
-**Tests on top of those below**, on built track, each compared with a station beside the waypoint where there is one: moved whole along itself, then a corner; a radius alone; cut while waiting, then Construct; saved and loaded while waiting, then
-Construct; reshape, then rail to tram, then discard, `s` the same to the bit; the same with a new planned branch.
-
-**Stop and tell me** if a line leaves the planned view anywhere but `laid_drawing`, or if a piece in `rigid_edges` can move by another step than the drag's.
-
-**Files on top of those below:** `wasm/move_plan.rs`, `wasm/move_draw.rs`, `wasm/vias.rs`, the save code of the planned shape (`save/blocks/mid.rs` and its writer).
-
-Sim, about 60 lines. Opus, about 50 minutes. After T-8362 (it holds edits.rs and wasm/move_plan.rs). From reading master 12-29.
-
-## Now
-`TrackSpot.s` is metres along the piece from its end a. No reshape changes it, so a longer or shorter way round slides the waypoint along: at once on planned track, at Construct on built track. At a cut or join it is already carried right (`TrackRemap::via`).
-
-## One rule for all of them
-**What stands on a reshaped piece goes to the point of the new track nearest where it stood; on a piece that moves whole it rides along.** Planned stations have it (`stations_stay`, T-8251), ramps (`heights::keep_on_ground`, R114) and the ends of branches (`joints_follow`). Waypoints are the ones left out. A station adds one thing of its own, room for its platform.
+**The rule, the same as a planned station's (T-8251).** A waypoint on reshaped track goes to the point of the new track nearest where it stood. On a piece that moves
+whole it rides along. It stays on its side of the stations and branch ends on its own track, and of its own line's other waypoints there. Another line's don't count.
+An exact stop needs nothing: it is stored by its station. The waypoint a click past an exact stop adds is a waypoint like any other.
 
 ## Change
-1. `Network::waypoints_stay(shapes, rigid) -> Vec<Op>` in net/move_plan.rs. `shapes`: each reshaped piece with its new fit. For every rail line with a waypoint on one of them, one `Op::CarryLine` with the new `s`: `geom::project` with `frame::near_x`, clamped to 0..len. Within 1 mm the old `s` stays, bit for bit. It never reads the stop list and adds no search over all pieces: lines are found in one pass over the lines' waypoints.
-2. **Planned track:** `stations_stay` calls it before both of its successful returns, with its own `rigid`. Pieces with a waypoint must survive its early `retain`, or they have no fit. With neither station nor waypoint nothing more is fitted than today.
-3. **Built track:** `move_plan_ops` calls it for `plan.edges` with `planned_fit`. Every Construct and planned view goes through it. It has no `rigid`: a piece whose ends and corners all moved by the same step rides whole. The waypoint goes from the laid shape to the final one once, however many drags came between, and until Construct it stays on the laid track.
-4. Undo needs nothing: the op's inverse holds the old lines. `CarryLine`, not `Line`, so a line that can't run afterwards is left broken as today, and the drag isn't refused.
-5. Docs: the sentence at track-and-service.md:122 names waypoints too; R25 in track-rules.md gets the rule and its test.
+1. Take `waypoint_pieces` and `waypoints_stay` from the branch into `net/move_plan.rs` (one import conflicts). Leave out `rides_whole`. Each shape passed in is
+   (piece, new fit, step): the step is added to the waypoint's old place before it looks for the nearest point.
+2. One helper, nearest point of a fit to (x, y), with `near_x` inside. `waypoints_stay` and the three copies of it in `stations_stay` use it.
+3. **Planned track:** the branch's two hunks in `stations_stay`, unchanged (they still apply). Pieces in `rigid` are skipped, the step is zero.
+4. **Built track: only where Construct builds**, not in `move_plan_ops`. Two callers build: `move_plan_construct_ops` (`wasm/move_plan.rs:453`) and
+   `construct_ops_with_moves` (`wasm/links.rs:435`). Give them one function in `net/move_plan.rs`: `move_plan_ops`, then `waypoints_stay` for `plan.edges`. (Not by
+   `include_faces`: planned views pass false too.) The step is how far the plan moves the piece's two ends, if both move alike (within 5 cm, `SAME_M`), else zero.
+5. `CarryLine`, as on the branch: an edit isn't refused for a line that can't run afterwards. Undo puts the old line back.
 
-## What could go wrong
-- **Order on the piece.** Round a sharp corner the nearest point can jump past a second waypoint, a station or a branch's end, and the line would then have to turn back. So the new `s` is held between the new places of its neighbours on that piece, in the order they had. **For the track lead:** is staying in order right, over the exact nearest point? I'd say yes: order is what the player set, the metres follow.
-- **Two waypoints of one line or of two lines** at one spot stay together (same input, same answer).
-- **Station and waypoint in one drag:** place the stations first; the waypoints read those places.
-- **Other edits that change a piece's length a little** (radius, target speed, level) make their own `Op::Edge`. Not in this task: a shift of metres. Name them in the report if one moves a waypoint more than 5 m.
+**How this answers the review's three faults.**
+- *Moved whole, then a corner dragged, before Construct:* the ends still show the step. No new field, so nothing changes in the save. Left: a piece moved whole
+  along itself whose end is then dragged too. The waypoint goes to the point nearest where it is laid. Rare, and no player has met it.
+- *Planned places leaking into today's lines:* the view that planned edits are made in (`try_with_planned_view`) no longer moves waypoints, so nothing leaks.
+- *The dot while a move waits:* not in this task, see Left.
 
-## Tests (built networks, no save)
-In `wasm/vias_tests.rs`: a corner dragged on planned track, waypoint within 0.5 m of its nearest point, undone to the bit; the same on built track, unmoved until Construct; a whole piece dragged, `s` unchanged; two waypoints and a station round a sharp corner keep their order and the line runs; a piece with no waypoint gives the same ops as before. `agent_cargo.py test --full`, then `edit-work.mjs <tree> --saves typical`, then `--saves big` (the orchestrator's, if a cloud builder has no saves).
+## Cases
+Radius only on built track (the ends don't move: nearest point). Cut or joined while the move waits (`carry_moves` cuts the planned line, `TrackRemap` the waypoint,
+step 4 reads the result). One move group constructed, another waiting (`subset`). Construct of a line alone. Discard (nothing was stored). Two waypoints whose nearest
+points swap (both at the first one's place, the line runs). A waypoint past a Terminal stays past it, 5.1 m clear (`CUT_ROOM`), or as near as it was.
 
-## After the check (this wins over the steps)
-From `T-8366-check.md` (pass with fixes); the track lead has answered the order question at the top.
-- R25 holds five tests already: the new cases extend `vias_tests.rs` tests R25 names, or go under R52.
-- `agent_cargo.py wasm` comes before `edit-work.mjs`.
-- `waypoints_stay` is needed only at `stations_stay`'s last return, and takes the new places of stations and joints too (`extra`, and `plan.anchors` in `move_plan_ops`) to keep the order.
+## Tests
+The branch's `a_waypoint_stays_put_when_its_track_is_reshaped`, under R52 (R25 has its five). Add to it: built track moved 300 m along itself and then a corner
+20 m, compared with a station beside the waypoint; a radius alone; reshape, then rail to tram on planned track beside it, then discard, `s` the same to the bit; cut
+while waiting, then Construct. No changed expected results are approved.
+
+**Checks:** module tests, `check`, gates, `agent_cargo.py wasm`, then `edit-work.mjs <tree> --saves typical` once and `--saves big` once. One game look: a planned line with a
+station and a waypoint, a corner dragged, screenshot. Full Rust and held saves are the landing's. Opus builds, about 50 minutes; Opus reviews the difference from
+the branch.
+
+**Docs:** the branch's sentence in `track-and-service.md` ("Constructed track is reshaped the same way"). In `track-rules.md` only code and test columns: no rule is added
+or reworded. Changelog, the branch's: "a waypoint now stays where it is when you move its track, instead of sliding along".
+
+**Old saves:** loading moves nothing. A move already waiting in a save puts its waypoints at the nearest point at Construct.
+
+**If it runs late:** land steps 1 to 3 (planned track) and leave step 4 for after 0.6. Either part is right alone.
+
+## Left, for a task of its own after 0.6 (small to medium)
+While a move waits, the map puts a waypoint's dot at its share of the piece's length (`wasm/vias.rs:155`, `stopMarkers.ts:1094`). Planned track joined to moved track is drawn
+where it will be, so there the dot slides during the drag and goes to its right place at Construct. A waypoint clicked there is also stored by share, so Construct can
+put it some way from the click. Both need the same answer in `line_vias` and `put_via_in`: the place on the piece as shown.
 
 ## Production files
-- `trainworld/sim/src/track/net/move_plan.rs`, `trainworld/sim/src/track/wasm/edits.rs` (T-8362 has edits.rs)
-- `trainworld/sim/src/track/wasm/vias_tests.rs`, `trainworld/docs/track-and-service.md`, `trainworld/docs/track-rules.md`
-- None of world.rs, history.rs, reroute.rs, save.rs, remap.rs, vias.rs, service.rs, ring.rs, turns.rs, platforms.rs, stubturn.rs.
+- `trainworld/sim/src/track/net/move_plan.rs`
+- `trainworld/sim/src/track/wasm/move_plan.rs`
+- `trainworld/sim/src/track/wasm/links.rs`
+- `trainworld/sim/src/track/wasm/edits.rs`
+- `trainworld/sim/src/track/wasm/vias_tests.rs`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/track-rules.md`
+
+## After the plan check (Neon, January 1; notes/T-8366-check.md)
+
+- `waypoints_stay` clamps with `.min(hi).max(lo)`: where two planned joints stand closer than twice `CUT_ROOM`, lo is over hi and the waypoint lands past the upper branch. Take the middle there.
+- Ends are read through `planned_at` and `wrap_dx`, so a piece ending at a blueprint joint works too.
+- Accepted and written down in the notes: one end dragged along the track and then the other by the same amount before Construct looks like a whole move, so the waypoint moves with it. It stays between its stations.
+- A move already waiting in an old save places its waypoints by the new rule at Construct. Opening a save changes nothing.
