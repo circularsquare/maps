@@ -3125,3 +3125,21 @@
 {"t": "2027-01-01T00:43:27Z", "name": "t8588", "tasks": ["T-8588"], "tree": "t8588", "trivial": "one check at the start of one tool: an unknown city id is refused with the nearest ids named"}
 {"t": "2027-01-01T01:05:24Z", "name": "tbus", "tasks": ["T-8595"], "tree": "tbus", "trivial": "one closure in hop_time and one expected number, already worked out in T-8317's plan; Neon reviews the finished diff"}
 {"t": "2027-01-01T01:12:08Z", "name": "t8484d", "tasks": ["T-8484"], "tree": "t8484d"}
+{"t": "2027-01-01T01:25:36Z", "name": "t8596", "tasks": ["T-8596"], "tree": "t8596", "trivial": "CSS of two tables, pictures prove it"}
+{"t": "2027-01-01T01:26:12Z", "name": "t8594", "tasks": ["T-8594"], "tree": "t8594", "trivial": "one missing function in a check"}
+{"t": "2027-01-01T01:33:16Z", "name": "t8596b", "tasks": ["T-8596"], "tree": "t8596b", "diagnosis": "The first run built nothing: my brief asked for a rebase, which a builder may not do. This tree starts from master with T-8590's texts in. Its measurements on the older texts are in notes/T-8596.md.", "trivial": "CSS of two tables, pictures prove it"}
+{"t": "2027-01-01T01:37:14Z", "name": "t8603", "tasks": ["T-8603"], "tree": "t8603", "trivial": "one color ramp and its legend"}
+{"t": "2027-01-01T01:38:30Z", "name": "t8602", "tasks": ["T-8602"], "tree": "t8602", "trivial": "layout of one screen, pictures prove it"}
+{"t": "2027-01-01T01:38:56Z", "name": "t8604", "tasks": ["T-8604"], "tree": "t8604", "trivial": "drawing marks that exist on the map, in a second view"}
+{"t": "2027-01-01T01:39:30Z", "name": "t8609", "tasks": ["T-8609"], "tree": "t8609", "trivial": "CSS of a few buttons, measured in the page"}
+{"t": "2027-01-01T01:51:00Z", "name": "t8606", "tasks": ["T-8606"], "tree": "t8606"}
+{"t": "2027-01-01T01:53:37Z", "name": "t8599", "tasks": ["T-8599"], "tree": "t8599"}
+{"t": "2027-01-01T01:56:33Z", "name": "t8610", "tasks": ["T-8610"], "tree": "t8610", "trivial": "one hover; designed and checked in section 1 of trainworld/notes/T-8607-plan.md"}
+{"t": "2027-01-01T02:17:05Z", "name": "t8605", "tasks": ["T-8605"], "tree": "t8605", "trivial": "two texts and one constant back to its old value, all settled in the brief"}
+{"t": "2027-01-01T02:25:10Z", "name": "t8591b", "tasks": ["T-8591"], "tree": "t8591b"}
+{"t": "2027-01-01T02:25:41Z", "name": "t8589", "tasks": ["T-8589"], "tree": "t8589"}
+{"t": "2027-01-01T02:40:42Z", "name": "t8616", "tasks": ["T-8616"], "tree": "t8616", "trivial": "two hovers removed"}
+{"t": "2027-01-01T02:41:23Z", "name": "t8614", "tasks": ["T-8614"], "tree": "t8614"}
+{"t": "2027-01-01T02:44:53Z", "name": "t8617", "tasks": ["T-8617"], "tree": "t8617", "trivial": "a longer list of phrases"}
+{"t": "2027-01-01T03:01:11Z", "name": "t8618", "tasks": ["T-8618"], "tree": "t8618"}
+{"t": "2027-01-01T03:14:35Z", "name": "t8621", "tasks": ["T-8621"], "tree": "t8621", "trivial": "her own wording; merging four rows into two in one window"}

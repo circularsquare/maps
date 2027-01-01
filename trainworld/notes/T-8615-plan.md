@@ -97,7 +97,6 @@ Docs: "Isochrone map" in `ui-demand-views.md` (scope, gaps, "without smoothing",
 Later, not in either: the player's stations as sources (drive to a station, then ride), which shows drives riders don't make and is a yes of its own; the freeze writing the cell file.
 
 ## Production files
-Landing 1:
 - `trainworld/pipeline/world_cells.py` (new)
 - `trainworld/app/src/game/world-cells.bin` (new)
 - `trainworld/app/src/map/travelWorld.ts` (new)
@@ -115,7 +114,8 @@ Landing 1:
 - `trainworld/docs/ui-demand-views.md`
 - `trainworld/docs/code-map.md`
 
-Landing 2, beside `travelTime.ts`, `travelContours.ts`, `travelWorld.ts`, `travelState.ts` and the doc again:
+## Files of landing 2 (when it starts, move them up; landing 1 needs none of them)
+Beside `travelTime.ts`, `travelContours.ts`, `travelWorld.ts`, `travelState.ts` and the doc again:
 - `trainworld/sim/src/demand/travel_time.rs`
 - `trainworld/sim/src/demand/travel_time/tests.rs`
 - `trainworld/app/src/workers/demandProtocol.ts`

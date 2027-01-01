@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches (2026-12-31): speed_saving in track/profile.rs, averaged by distance in service/build.rs; the percent stands beside Top speed in ui/inspector/LineTopSpeed.tsx. Close check (Neon): done.
+- T-8617 [P2] {L:small-fixes} Riders at stations say many more things (2026-12-31): map/facePhrases.ts; a phrase said lately isn't said again. Close check (Neon): done.
 - T-8596 [P3] {L:translations} Table headings fit in every language (2026-12-31): closed without code: a1391a530: no heading crosses another in any language, and names keep their room. The Modes money table still scrolls sideways in nine languages (Russian most, 155 px): left, it scrolls and nothing is cut. orchestrator's call 12-31; T-8596-text none.
 - T-8616 [P2] {L:small-fixes} Random rider's From and To rows have no hover (2026-12-31): ui/inspector/OneRider.tsx, and the two texts are gone from every language. Close check (Neon): done.
 - T-8613 [P2] {L:other-modes} Modes window in red and green again (2026-12-31): breakEven in game/modeFigures.ts; MAGLEV_FARE in game/fareCurve.ts and WAY_FARE in game/effectiveTime.ts; data-colorblind in game/palette.ts. Close check (Neon): done.

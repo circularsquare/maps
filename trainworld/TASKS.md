@@ -229,7 +229,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8619 [P2] {L:help-tutorial} Plainer names and minute list in the Effective time window
   - Context: Anita 12-31 22:15, 4 pictures: names, the four captions, Canada, the Lowest key and the minute list
   - Goal: The window reads as she listed, and the minute list goes waiting, walking, riding, driving
-- T-8621 [P2] {L:help-tutorial} Demand window has one row for long trips, shorter captions
+- T-8621 [P2] {L:help-tutorial} Demand window has one row for long trips, shorter captions (taking, 2026-12-31, agent t8621)
   - Context: Anita 12-31 22:20: her captions for every row; nearby and faraway merged, abroad too
   - Goal: The window reads as she wrote it, and the merged rows add up to the old four
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
@@ -421,9 +421,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8601 [P2] {L:timetables} The first and last stop show their stop time
   - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
   - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
-- T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches
-  - Context: Anita 12-31: full running cost only for a line that reaches its mode's top speed (metro 100); one that peaks at 70 pays less by itself; a limit lowers it more. Stepping the limit down stops once where the saving ends. Changes T-8489.
-  - Goal: A metro line that never passes 70 km/h costs less to run without a limit
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
