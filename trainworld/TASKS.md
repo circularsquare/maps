@@ -230,9 +230,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself
-  - Context: Landing 2: an attraction with no home or job within 2 km, such as Alcatraz (5.8k visits a day), still draws nobody, and ferries and cable cars have to reach it. Plan: notes/T-8614-plan.md. Landing 1's figures: notes/T-8614.md.
-  - Goal: An attraction has its own spot and bubble, and a stop beside it gets its visitors
+- T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
+  - Context: Step 1 (islands and 3 km reach) lands for 0.6. Left: 4,291 sights near a zone border send full visitors from every open zone near. notes/T-8614-3-plan.md shares them by the people near, with the game's border factors, one file made with each freeze. After T-8642's data run and Anita's answer on West Jerusalem and Ramallah.
+  - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.
