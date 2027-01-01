@@ -21,7 +21,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Map files and page views are approved; the map reading tool is asked (a-2027-01-01-26). Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:the bus update, with a softer figure than planned} Driving in the hills inside a zone is too fast
-  - Context: Planned at half the first strength, as Anita asked on 01-01 (Shimla to Solan 44 to 60 minutes): main roads and highways slow by the slope round both ends of a drive, buses too. Goes with the bus update, its data as the last data pass. No commute solves. The sim half is the trainworld orchestrator's. notes/T-7723-plan.md
+  - Context: Anita 01-01: full first strength, buses too, with the bus update after 0.6. Open: real steepness round both ends, or the map's four classes (world data's pick: high hills x1.5, mountains x2.5, no highway exception). notes/T-7723-plan.md has both; after her answer the plan is rewritten and checked again. The sim half is the trainworld orchestrator's.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
@@ -85,7 +85,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8664 [P2] {L:small-fixes} {waits:world data's place lists with island names from OpenStreetMap, in a data run after 0.6} Ports on islands take the island's name
   - Context: No code yet: the base map has no island label for Alcatraz or Liberty Island. The note lists three ways on.
   - Goal: A new port within 400 m of a named island takes its name, if that name is free.
-- T-8667 [P3] {L:small-fixes} The map's drawing programs take a third less to prepare (taking, 2027-01-01, agent fastprograms)
+- T-8667 [P3] {L:small-fixes} {waits:0.6's release branch (built, reviewed)} The map's drawing programs take a third less to prepare
   - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
   - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
 - T-8669 [P4] {L:small-fixes} Cable joins stations placed first, from either side
@@ -103,6 +103,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8679 [P2] {L:small-fixes} Before and after 0.6, measured on real players' saves
   - Context: Anita, 01-01: what share more trains does a line need now they are slower, worst case; and 'for the maintenance changes we might wanna take a real save and show a before/after 0.6 profit map mode screenshot for communicating what changed.' Old figures (12-27, T-7581-short-of-cars.md): at most 14 percent more cars for a game.
   - Goal: Anita has the worst case by line and by game on 0.6's final numbers, and two matching profit maps to post.
+- T-8681 [P1] {L:small-fixes} Longer trains start a new trip calculation at once
+  - Context: T-8676, played on 8800's def061ce6, 01-01: on a Simple schedule every 20 min, changing a line's train length started no new trip calculation for over 40 s; the next headway edit brought it in. On Exact every 10 min it came at once. A player who lengthens full trains may see no gain.
+  - Goal: A change of train length is counted in trips as soon as any other edit, or the cause is known and is right.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -157,6 +160,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8672 [P4] {L:demand-ideas} {waits:T-3077 on master, same code} An opened city counts trips from unopened neighbors
   - Context: Opening a city lowers its trips to other places, 19 percent at the median city, until its neighbors are open, since outings that start there aren't counted. Anita 01-01: 'doesn't matter that much. ideally yeah but is it hard'. The stored everyday total already holds them (notes/T-3077-plan.md, line 46). Train share of opened cities falls slightly.
   - Goal: A city's trips to other places stay the same when it is opened.
+- T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips
+  - Context: T-8677, played 01-01: with a stop disembarking only both ways, 30,178 of the city's 159,628 rail trips were commutes whose way home doesn't exist. A commute counts as rail if the way to work does. Moves trip figures: say by how much on the typical save.
+  - Goal: A commute counts as rail only if there is a way home.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -240,6 +246,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
+- T-8685 [P1] {L:map-look} The travel time map drives around water (taking, 2027-01-01, agent isowater)
+  - Context: Anita, 01-01 (picture, pin at Toba, Irago across Ise Bay: '34min to the pin by car or plane'): 'seems to show cars driving over water ... in practice we actually have cars go around'. Within one city the map seems to add a straight drive (ui-demand-views.md: 'taken to be on one landmass'); trips use routed roads.
+  - Goal: From Irago to Toba the map says about what the trip explorer's car takes, and no color jumps straight across a bay.
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -375,6 +384,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
+- T-8683 [P1] {L:passing-tracks} Lines wait whole headways at their ends and run rarely
+  - Context: T-8679, 01-01: opening 0.5 saves in 0.6, 35 lines in 12 of 53 games wait whole headways at their ends so faster trains can pass (T-7192's rule): round trip 22 percent longer at the median, 215 at worst. 8ng66bk6 line 126: 91 to 286 min, 2.0 to 0.6 trains an hour with 3 trains. 0.5.2.1 doesn't do it.
+  - Goal: No line in the measured saves runs over 10 percent less often because it waits at its ends.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -391,9 +403,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8638 [P3] {L:real-networks} {waits:T-8653 and T-8661 on master, same file} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
-- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
-  - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
-  - Goal: PATH has its own track from 33 St, as on the map
 - T-8653 [P4] {L:real-networks} {waits:0.6's release branch, as it changes sim/ (built, reviewed, ready)} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
@@ -418,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8607 [P2] {L:track-rework} {waits:the split is after 0.6, about two days; the hover is its own task} Some tracks of a bundle can become any type
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
-- T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform
+- T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform (taking, 2027-01-01, agent ringclose)
   - Context: Was T-7669, folded into T-8065 and taken out again 12-28, since it changes where trains stop. No player report. Section 5 of notes/T-8065-plan.md has what was tried, notes/T-7661-check.md point 6 the gaps. First put the lap right in edited_stops_in, where a loop against a one-sided platform comes out several laps long. Needs a plan by the track lead
   - Goal: One rule says where each lap of a loop stops, and no loop comes out longer than drawn
 - T-8304 [P4] {L:track-rework} {goal:T4} {waits:Anita: a new rule needs her OK} Branch from a station whose platform splits over a fork
@@ -428,15 +437,33 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8633 [P4] {L:track-rework} {waits:a player who meets it} A waypoint's dot stays right while a track move waits
   - Context: Plan: notes/T-8633-plan.md, medium, needs a new save level. While a move of built track waits for Construct, a waiting line's waypoint dot stays on the old track, and a click on the line where it is drawn misses. Dot and click have to land together.
   - Goal: A waiting line's waypoint is shown and clicked where Construct puts it
+- T-8682 [P3] {L:track-rework} {waits:0.6's release branch} A Rust test for cables run through lone stations
+  - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
+  - Goal: A later sim change that breaks joining cable stations fails a test.
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8676 [P2] {L:timetables} Test that an express can wait for a local
-  - Context: Anita, 01-01: 'did you guys actually test whether setting stop time actually let you make a situation where express trains waited for local trains? like does it actually help anywhere?' Stop time boxes and Exact schedules are new in 0.6. Play it like a player: two lines, one interchange, riders changing across; count their waits and trips before and after.
-  - Goal: Anita knows whether a player can set up a timed change, how, and what it gains.
-- T-8677 [P2] {L:timetables} Boarding only and disembarking only do what players expect
-  - Context: Anita, 01-01: 'one kinda small but persistent category of complaints is about disembarking and boarding only not working as expected. do we think we've addressed these concerns? ... what things should we support and do we support them?' T-8160 mended one case. Gather every player report, list what should work, test each in the game.
-  - Goal: Each use players asked for works, or is filed with its picture and cost.
+- T-8680 [P2] {L:timetables} Riders who board don't pay a stop's extra time
+  - Context: T-8676, played 01-01: a stop's whole length is added to the ride (app/src/workers/demandPack.ts:173), for people boarding there too, on top of half the gap, so they wait twice; a player reported 'Wait counted twice at timed transfers'. Express stop 31 s to 11:10: 63,250 transit trips to 58,057.
+  - Goal: A longer stop costs the riders staying aboard, and those who board wait once.
+- T-8684 [P2] {L:timetables} A well-timed change shortens riders' wait
+  - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
+  - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
+- T-8686 [P3] {L:timetables} A stop nobody can use says so
+  - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
+  - Goal: Setting such a stop shows one line that says what is wrong.
+- T-8688 [P1] {L:timetables} One click on a platform in the panel removes it (taking, 2027-01-01, agent platclick)
+  - Context: Anita, 01-01: 'lets just have one setting the lines. and maybe on tooltip of platform we can just say click to remove platform'. Today a click goes through boarding only and disembarking only first, so removing takes three. First part, for 0.6: the click and its hovers; a marked platform's first click clears the mark. Notes/T-8677.md.
+  - Goal: One click removes a platform, its hover says so, and no click sets boarding only on a platform anymore.
+- T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted
+  - Context: From T-8677: after the click is gone, a save's platform settings become line settings on loading (the game already works out the sum per line, stop and direction), then the stored bits, drawing and strings go. 6 of 29 saves have it; where line and platform disagree the line's stays. File list in notes/T-8677.md.
+  - Goal: No platform has a setting of its own, and trips in those 6 saves stay the same.
+- T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board
+  - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
+  - Goal: A stop set through the line shows its arrows on the map's platform.
+- T-8691 [P1] {L:timetables} A new line doesn't open in Exact
+  - Context: Anita, 01-01 (picture, La Paz, new cable car Line 12): 'i made a new line and im confused why it assumes i want exact mode in schedule.' The window shows Exact, 122 trains each way, No departures; the panel has 0 cabins and no headway in every period. Perhaps a deleted line's timetable, or a copied line.
+  - Goal: A new line is on Simple with its mode's default, and a deleted line's timetable never reaches another line.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -479,9 +506,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
-- T-8658 [P2] {L:memory} {waits:Anita: two additions to the privacy page, ask a-2027-01-01-20} The phone crash count says when a game died
-  - Context: Reports of a page that ran out of memory carry no step and not whether it was loading or playing, and a game that reopens lighter is not counted at all. So 0.6 cannot be compared with 0.5.2 on phones. notes/phone-memory-2027-01-01.md section 5.
-  - Goal: Each such report names the step and loading or playing, and every lighter reopening sends one.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
