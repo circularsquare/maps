@@ -59,7 +59,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-7229 [P3] {L:edit-speed} {waits:T-7911, then the track lead's plan for always cutting (her yes 12-28)} Automatic turnback crossovers wait as blueprint nodes
+- T-7229 [P3] {L:edit-speed} {waits:the track lead's plan for always cutting (her yes 12-28)} Automatic turnback crossovers wait as blueprint nodes
   - Context: No design does all of it and leaves the code simpler. The simplest cuts the track at every click and deletes planned junctions, at the price of slower clicks on busy track. First count that price: notes/T-7229-plan3.md, landing 1, checked. Then it goes to Anita with the numbers.
   - Goal: A stop click on a busy trunk laying a turnback no longer reworks trains until leaving Edit stops; passing loops and planned track leave trains alone until Construct.
   - Other: notes/T-7229-diagnosis3.md lists the places. Design: notes/T-7229-design2.md, option 2 (Anita 12-27, 'ok yes lets do neat': a planned crossover is a real junction from the start); a fresh plan first, stop if it leaves the code no simpler. Passing loops and planned track too (from T-7244, her yes 12-20: 'if it simplifies / makes things more consistent'). Old code: scratch/treesweep-2026-12-23/t7229 Plan: notes/T-7229-plan3.md
@@ -67,7 +67,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7973 [P2] {L:edit-speed} {waits:T-7911; then the track lead plans its fourth part} Pointing at a platform trains can reach is quick
+- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
@@ -275,20 +275,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: The code is on master. The tests' click guard (only_clicked_changed, R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes.
   - Goal: One test makes the real click
-- T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
+- T-6195 [P3] {L:track-rework} {waits:the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
 - T-6873 [P3] {L:track-rework} {waits:the track goals to be done (her 12-16 rule)} Platforms of different lengths on one piece of track
   - Context: Folds in T-6874: a station placed level with a built one joins it as one station (sketch: notes/T-6318-plan-L3.md; its price is open). On 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level (notes/T-6318-plan-L2.md). Held under her 12-16 rule until the track goals are done.
   - Goal: A station click lays platforms of the length the bar shows, and one level with a built station joins it
-- T-6334 [P2] {L:track-rework} {goal:T8} {waits:T-7911, T-8174, T-8176 and T-8177; then count and close} Track rules at most 120, by handling more cases alike
+- T-6334 [P2] {L:track-rework} {goal:T8} {waits:T-8174, T-8176 and T-8177; then count and close} Track rules at most 120, by handling more cases alike
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-7911 [P1] {L:track-rework} {waits:T-8371, and Anita playing it on 8800} Terminals work the way players expect
-  - Context: Landing 6 is on master. T-8370, T-8169's map part and T-8188 go with it before any update.
-  - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
-  - Other: notes/T-7911.md
 - T-7961 [P3] {L:track-rework} {waits:T-7229} Crossovers where trains must turn away from a stop
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one

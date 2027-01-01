@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7911 [P1] {L:track-rework} Terminals work the way players expect (2027-01-01): Anita 12-31: 'terminals look great to me :)'. Landings 1 to 6, T-8370 and T-8371 are on master, for 0.6; the design is notes/T-7911.md.
+- T-8294 [P4] {L:edit-speed} A new line's second stop shows up at once (2027-01-01): Done: a rail line whose trains are still being worked out is drawn as soon as its route is known, faded where a piece, track or station on it isn't built. Close check (Neon): done.
+- T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders (2027-01-01): Done: four loop lines on the typical save show 99.75 to 100% of demand's riders, where they showed 66 to 96%. The other 46 lines are the same to the bit. Close check (Neon): done.
+- T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives (2027-01-01): Done: parking, the car's total and the shares leave it out for such a start. Trip counts and riders are the same to the byte on both saves. Close check (Neon): done.
+- T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening (2027-01-01): Done: figures are the same to the byte on the typical and the big save. Dakhla on the big save, native build, one run each: setting its network took 74 s and 80 s, now 11 s and 14 s. Close check (Neon): done.
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks (2027-01-01): Closed after counting 288 lines in 35 saves: working all faster lines out together would put the figures further from the trains on average (2.7 min off, 2.4 now). The two real faults found are tasks of their own.
 - T-8643 [P2] {L:accounts-server} Signing out clears the list of account games (2027-01-01): Done: after a sign-out or a switch the games, shares, rank and feedback are empty until the next account's own come, and a late answer for the last account is dropped. Close check (Neon): done.
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains (2027-01-01): Done: the share of high-speed track counts only the stretch the trains run. Undoing the second stop is T-8639. Close check (Neon): done.
