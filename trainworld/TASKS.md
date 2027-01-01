@@ -151,7 +151,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Plan: notes/T-8308-plan.md. Where trains carry riders on past an end, the account guesses the fewest aboard at the first stop: Yamanote's trains show 66% of their riders, Meijo's 74%, New York's Line 1 85%. Demand knows the number and isn't asked. Trips and money are right.
   - Goal: Trains on loop lines show the riders demand has aboard, on the typical save within 3%
   - Other: notes/someday.md
-- T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives
+- T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives (taking, 2027-01-01, agent t8636)
   - Context: From T-8615: trip.rs charges home parking for a start nobody lives at when either end has no station in reach, and nowhere else. Up to 20 min in the densest zones. Only the Trip panel's Parking, car total and shares use it; the isochrone map's darker line already leaves it out.
   - Goal: One rule for home parking everywhere in the Trip panel: none where nobody lives.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -467,7 +467,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
 - T-8294 [P4] {L:edit-speed} New line shows up at the click
-  - Context: Plan: part B of notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows. Answer first, as stop edits do. About 600 test calls make lines the old way, which is its size; joined settings must skip the cash check, and the next click waits for the one before.
+  - Context: Plan: notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows. First the map draws a line whose trains are still being worked out (app only), then the sim answers first, with type, headways and weekend share in the same edit.
   - Goal: Construct and New line show up at the click on big saves
   - Other: notes/T-6567-plan.md landing 12b
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains (taking, 2027-01-01, agent t8637)

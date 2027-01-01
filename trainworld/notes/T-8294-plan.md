@@ -1,65 +1,66 @@
 # T-8294: a new line on a busy track shows at the click
 
-From T-6567's landing 12b. Rewritten after notes/T-8294-check.md, whose findings hold. It is no longer small: part B waits until after 0.6. Part A is a live bug found on the way, small enough for 0.6.
+After 0.6. Build on T-8637's tree (`line_fast_share`, `clockEdits.ts`). Line numbers are that tree's. Settled by reading; nothing was run for it. Its own two steps land apart, each whole.
 
-**What a player sees.** On a big save, New line in the inspector of a track that trains run on shows nothing for 5 to 7 s. The Lines tab's New line starts empty and is quick.
+**What a player sees.** On a big save, New line in the inspector of a track that trains run on does nothing for 5 to 7 s (26,785M instructions before the answer on the big save, 303M on typical, `artifacts/trainworld/scratch/t8292p/busy-*.json`).
+The Lines tab's New line starts empty and is quick (808M). Almost all of the wait is the trains of every line sharing the track; the route itself is about 20M.
 
-**Counted** (millions of WASM instructions before the answer, `artifacts/trainworld/scratch/t8292p/busy.mjs` and its JSON files; seconds at T-8006's 3.6 to 5.4 billion a second):
+**The rule.** Making a line is a stop edit like any other: it answers at the click, and its trains are worked out and bought after. Everything the line starts with is part of that one edit, so nothing is refused alone.
+Cash may go below zero for it (Anita 12-20, asks-log a-2026-12-20-23).
 
-| | typical save | big save |
-|---|---|---|
-| New line, 2 stops of the busiest line | 303 | 26,785 (5 to 7.4 s) |
-| New line, no stops | 114 | 808 (0.2 s) |
-| Construct a station on the busiest track (5 lines) | 849 (0.2 s) | 3,783 (0.7 to 1.1 s) |
-| Construct a branch off it | 988 (0.2 to 0.3 s) | 1,013 (0.2 to 0.3 s) |
+**In those seconds** the player has the line tool, the name box, the line in the list and, with step 1, the line on the map in its colour. The line's panel leaves its figures out (status "owed", `LineInspector.tsx:656`, as after any
+stop click; it doesn't show a length of 0), and its bullet is dimmed. Then the trains and figures come in.
 
-**Construct is dropped.** Only about a fifth of its count is train work, judging by the empty new line, so answering first would hardly help.
+## Step 1: a line is drawn from its route while its trains are worked out (app only)
+The path the click found is already in the line's row (`heavy.path`), but the map skips every row that isn't `ok`, and a line with no services yet isn't. The same happens today to an empty line's second stop, so this step helps alone.
+- `clockPatchLines.ts`, beside `lineStatus`: `drawnLine(l)`: `l.ok`, or a rail line with a path whose status is "owed". Broken and stopless lines stay out.
+- Use it for `l.ok` in `map/networkLines.ts:62, 129, 130, 996` and `map/networkMarks.ts:548`. Leave every other `ok` test alone: trips, money, schematic and bays wait for the trains.
+- `strokeFlags` gets faded from `!l.running` (`networkLines.ts:989` and the row form). An owed line is faded only if a piece of its path isn't built, or it would be drawn as planned and then change.
+- `stateRowsParts.ts:729`, `readHeavy`: the way back is read only when `ok`; read it for an owed line with a path too (`line_back_path` comes from the network).
+**Tests:** `clockPatchLines.test.ts` for `drawnLine`; in `stateRows.test.ts`, beside "a line owed its timetable keeps its way back", a new line's second stop, owed: path and way back in the row. One game look: new line, two stops, big save.
 
-## Part A, for 0.6: a new line on high-speed track gets high-speed trains from its first two stops
-File it as its own task. Found by reading, not seen in the game: write the failing test first, and close this part if it passes on master.
+## Step 2: New line answers first
+**Cause.** `wasm/lines.rs:104`: a new id goes as `EditKind::Priced`, so through `commit` (`crossovers.rs:312`, `platforms.rs:1319`), which works out the trains first. After it the app sends up to three joined edits (type, weekend share,
+default headways), each a whole edit that checks the cash and is dropped without a word when short.
 
-**What a player sees.** Lines tab, New line, two stops clicked on high-speed track: the line stays an ordinary train line. A third stop makes it high-speed. The type is always one click late.
-**The rule** (T-1899, docs/ui-building.md:1334): more than half the route's km on high-speed track gives high-speed trains, read from the route the click just made.
-**Cause.** `withAutoFast` and `addLine` (`app/src/workers/clockEdits.ts:125`, `:456`) ask `hsrShare` (`:81`), which reads `line_run_rows`. That comes from the services (`wasm/runrows.rs:207`, `service.rs:1019`).
-Since stop edits answer first (c8743c214, 12-14) those are still from before the click: none for a line that had no route, so the share is 0.
-**Change.** One function in `wasm/runrows.rs`, `line_fast_share(id)`: `entry_len` summed over `net.line_path` and, unless the line runs once or `mirrors`, `net.back_path`; the part where `track_kind` is HighSpeed over the
-total. `hsrShare` goes, both callers use it. Whole path pieces are counted, where today the last ones count only to the platform, so a route within a few hundred metres of exactly half could change type.
-**Tests:** a line with stops set by `set_stops`, answered and not settled: 1 on high-speed track, 0 on ordinary, a bundle with one ordinary track, mirrored and one-way lines; the same value after settling.
+**Sim.** Rename `set_line_with_trains` to `add_line` and give it what `copy_line` (`lines.rs:277`) already takes in one answered edit:
+- `headways: Option<Vec<u32>>` and `weekend: Option<u32>`, set in the `LineData` as `copy_line` does (`placed_headways` over `game_periods()` rows, `auto` and `x.auto`, `weekend_share`), but keep `trains`. Only for a line with two stops or more:
+  an empty line gets its headways at its first stops, as today. The weekend share goes on both.
+- `auto_fast: bool` and `fast_headways`: where the network has high-speed track, run the same line in `self.dry(false, ..)`, read `line_fast_share` inside it, and over 0.5 make the line with `pick: HighSpeed` and `fast_headways`.
+  Don't make it and take it back: a new line's inverse sets rates (`history.rs:144`), so `take_back` would finish and pay all the train work first.
+- Kind: always `EditKind::Add`. Correct the comment on `EditKind` (`crossovers.rs:829`). The other Priced uses stay.
 
-## Part B, after 0.6: New line answers first
-**The rule.** Making a line is a stop edit like any other: it answers at the click, its trains are bought after, and cash may go below zero (Anita 12-20, asks-log a-2026-12-20-23).
-Five changes, all needed:
-1. `wasm/lines.rs:104`: a new id goes as `EditKind::Add`, so through `run_answered`. Correct the comment on `EditKind` (`crossovers.rs:829`).
-2. Part A, or a track's New line loses its high-speed trains, which it gets today.
-3. The joined settings (high-speed type, weekend share, default headways) still check the cash. With cash below zero they are refused without a word and the line keeps the defaults. A joined stop edit is already never refused
-   (`run_answered`, `edits.rs:185`): do the same for the edits joined to a new line, with `unrefused`. `set_unlimited` from the app would work too, but it is the sandbox switch.
-4. The map. Stop edits do have an early route state: the trait `lineStops` sends the line's route before the trains are worked out (`clockFollowUp.ts:141`), and `lineOneWay` already has it with `rowsFirst`.
-   Give it to `addLine`. An empty line must stay as quick as today: in `answerAt` (`clockFollowUpOrder.ts:178`) `named` has to come before `lineStops`, and `stopsFirst` (`clock.worker.ts:784`) must leave named edits out.
-5. The Rust tests. Answering first is the default there too (`wasm.rs:508`; my first plan said otherwise). `set_line_with_trains` is called about 600 times in 86 test files, and those that read trains, cash or rows straight after need a settle.
-   Run them with change 1 alone first and count. This is the size of the task.
+**App.** `clockEdits.ts`, `addLine`: one call, returning `{ r, line: id }` as `copyLine` does; the trains are booked when settled. `joinAfter` and the two joined edits go from this case, and `withKindHeadways` returns early for every op without a
+line. `tram` picks the tram or train headways; high-speed ones go in `fast_headways` (`headwaysFor`). Buses and ferries keep their own way: they are paid for on Construct.
+`editTraits.ts`: `addLine` also gets `lineStops: true`, as `lineOneWay` has, which sends its route before the trains (`clockFollowUp.ts:141`). An empty line must stay as quick as now: `answerAt` (`clockFollowUpOrder.ts:178`) tests `named`
+before `lineStops`, and `stopsFirst` (`clock.worker.ts:784`) leaves named edits out.
 
-**In those 5 to 7 seconds** the player would have the line tool, the name box, the line in the list and, with 4, the line on the map; its length, round trip and trains fill in after. Without 4 it isn't on the map until the end.
-A joined setting works out everything owed first, so a new line on high-speed track, or with own default headways or weekends, still waits as today.
+**The tests' 600 calls stay as they are.** `wasm/tests/util.rs` already has an `impl TrackApi` for tests. Put `set_line_with_trains` there, same arguments: for a new id outside a dry run, `pay_owed()`, `add_line(..)` with no extras, `settle_owed()`, then
+drop what that settle put in `trains_bought`, `bought_fleets` and `settled_running`, which the old way never filled. For an existing id or in a dry run, just `add_line`. So the tests also run the path players use.
+By reading, left to change by hand:
+- 2 tests in `stop_edit_tests.rs` (about 813 and 895) use a new line refused for money. Move both to an edit that still checks cash (`set_line_one_way`). These are the only changed expected results approved; report any other.
+- 22 calls outside the Rust tests, in 10 files: `bin/edit_fuzz.rs`, `bin/frontier.rs`, `real_join.rs`, `real_finish.rs`, `checks/t4153-net.mjs`, `checks/incremental-state-rows.mjs`, `checks/lib/edit-steps.mjs`, `stateRows.test.ts`, `realJoin.test.ts`, and the app's own.
+  Each settles after. `edit-steps` also runs older WASM: use `a.add_line ?? a.set_line_with_trains`, and count answer and settle together there or its new-line row stops comparing.
 
-**The next click waits too, today as well.** `withAutoFast` begins with `settleOwedNow()`, so each stop clicked on a new line first finishes the train work of the click before. After part B the first stop would wait out the rest of
-the 5 to 7 s. It settles only to be able to put cash and fleets back when the type changes. Settle only then: edit, read the share, and if the type stays, done. If it changes, take the click back, settle, set the type, click again.
-First read: an edit that went the whole way (`Local::Whole`) has bought trains, so cash and fleets still need putting back there. Not counted; by reading it may help more players than the new line itself.
+**New tests,** in `wasm/tests/answer_tests.rs` beside `t6567_line_delete_and_new_are_answered`: `add_line` with headways and weekend, answered then settled, against the same with `set_answer_first(false)`: same save, cash, fleet, one undo. Short of cash:
+made, settings kept, cash below zero once settled. High-speed track: the type and `fast_headways`, and no ordinary cars bought. Undo while owed, then redo: same save as on the whole path. `answerAt` for an empty and a stopped new line.
 
-**Cases:** busy track; no line; tram track; high-speed track; ends that can't be joined (falls back to an empty line, as today); short of cash, with each joined setting; undo and redo before and after settling; a stop clicked at once.
-**Tests:** in `wasm/tests/answer_tests.rs` beside `t6567_line_delete_and_new_are_answered`; `answerAt` for an empty and a stopped new line. Only one changed result is allowed: a new line refused for money is now made.
-**Checks, both parts:** module tests, `check`, WASM, gates. B also `edit-work.mjs <tree> --saves typical` once, `busy.mjs big` once, and a game look on the big save. Docs for B: `track-and-service.md` about 2929, `DECISIONS.md`.
-Changelog: a line each. Opus reviews both.
+**Undo while owed is right but not quick.** For the reason above it finishes the train work, then undoes, so it waits for the rest of the 5 to 7 s. (T-8294-check.md says it takes the line back at once: not so, `put_back.rs:107`.) Leave it.
+**The next stop click waits too,** as today: `withAutoFast` settles what is owed before every click on a new line. Not in this task; it needs its own (reported 1-1).
+
+**Other cases:** a tram track; ends that can't be joined (falls back to an empty line, as today); a planned track (no trains, faded); auto-crossovers on and off.
+**Checks, each step:** module tests, `check`, WASM, gates. Step 2 also `edit-work.mjs <tree> --saves typical` once, `busy.mjs big` once (rename its call), and the game look again with a stop click and an undo straight after.
+Docs, step 2: `track-and-service.md` about 2929 (making a line is never refused for money), `DECISIONS.md` (her 12-20 answer; Construct still checks cash), `architecture.md` "Order of answers". Changelog: one line, at step 2. Opus reviews both.
+Construct is not in this task: only about a fifth of its 0.7 to 1.1 s on the busiest track is train work.
 
 ## Production files
-Part A. Safe for 0.6 by about 15:00 on January 1: yes.
-- trainworld/sim/src/track/wasm/runrows.rs: small
-- trainworld/app/src/workers/clockEdits.ts: small
+Step 1 (after 0.6):
+- trainworld/app/src/workers/clockPatchLines.ts, trainworld/app/src/workers/stateRowsParts.ts, trainworld/app/src/map/networkMarks.ts: small each
+- trainworld/app/src/map/networkLines.ts: small
 
-Part B. Not for 0.6.
-- trainworld/sim/src/track/wasm/lines.rs: small
+Step 2 (after 0.6):
+- trainworld/sim/src/track/wasm/lines.rs: medium
 - trainworld/sim/src/track/wasm/crossovers.rs: small (a comment)
-- trainworld/sim/src/track/wasm/edits.rs: small
+- trainworld/sim/src/real_join.rs, trainworld/sim/src/real_finish.rs, trainworld/sim/src/bin/edit_fuzz.rs, trainworld/sim/src/bin/frontier.rs: small each (the call)
 - trainworld/app/src/workers/clockEdits.ts: medium
-- trainworld/app/src/workers/editTraits.ts: small
-- trainworld/app/src/workers/clockFollowUpOrder.ts: small
-- trainworld/app/src/workers/clock.worker.ts: small
+- trainworld/app/src/workers/editTraits.ts, trainworld/app/src/workers/clockFollowUpOrder.ts, trainworld/app/src/workers/clock.worker.ts: small each
