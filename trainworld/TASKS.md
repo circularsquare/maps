@@ -191,10 +191,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
-  - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
-  - Goal: Measured on a three-line test, then changed only if it matters.
-  - Other: notes/T-2228.md section 8
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
   - Context: Three single branches meeting at J, two trains by the game's own timetable: one stood 1,109 s just before J on its way back, on the map only. Seen by t8170 in a made-up New York network. notes/T-8170.md, last lines. First see whether a real save shows it.
   - Goal: On single track a drawn train waits about as long as its timetable says
@@ -354,9 +350,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
-  - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
-  - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
@@ -368,6 +361,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7655, closed 12-24 as not worth about 4% of those lines' trains (24% at worst). 49 of 90 such lines need an end wait to let expresses pass and get none. Plan written.
   - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
   - Other: notes/T-7655-plan.md, T-7653.md
+- T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station
+  - Context: From T-2241's counts (notes/T-2241.md): in 6 of 35 saves with two or more faster lines, one faster line's waits count 3 to 5 times at a station, where two is the most. Korea save, Line 1 express: 17.5 min of waits one way in the figures, about 4.4 on the trains. Likely overlapping stretches from capacity::stretches.
+  - Goal: A slow line's figures count each wait behind a faster train once
+- T-8652 [P3] {L:passing-tracks} Busy slow lines show longer waits than their trains make
+  - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
+  - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -380,10 +379,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
-- T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows (taking, 2027-01-01, agent t8573)
+- T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
   - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
   - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
-- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces (taking, 2027-01-01, agent t8574)
+- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
   - Context: Plan notes/T-8574-plan.md, checked January 1: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. Can be built now; the last proof and the rebuild come after T-8572 and T-8573.
   - Goal: No rebuilt real network has a piece of track under 3 m
 - T-8593 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
@@ -396,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8550 [P4] {L:real-networks} {waits:a player noticing} Moscow's ring in games already started
   - Context: T-8518: the shipped Moscow save stores line 14 from Likhobory and from Nizhegorodskaya as turning back, not as rings; loading keeps that. Trains wait 3 minutes there and turn. Service isn't short of what riders ask for. New games are right after the 63 are rebuilt.
   - Goal: Only if a player notices: both run round in games already started
-- T-8638 [P3] {L:real-networks} {waits:T-8573's new track plans, then counts for Anita} Suburban lines without a mapped frequency share their railway's trains
+- T-8638 [P3] {L:real-networks} {waits:Anita, who sees the counts first} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
 - T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
@@ -405,7 +404,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
+- T-8598 [P3] {L:track-rework} A waypoint past a ring line's end goes past it
   - Context: From T-8580's tests (its notes): on a ring line with an end at C, Shift+click 600 m past C puts the waypoint at B, the ring's other end, so C keeps its signs. By either click trains go 10.7 km farther and don't turn close behind C, as the ring offers another trip.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
 - T-8607 [P2] {L:track-rework} {waits:the split is after 0.6, about two days; the hover is its own task} Some tracks of a bundle can become any type
@@ -436,12 +435,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
-- T-8643 [P2] {L:accounts-server} Signing out clears the list of account games
-  - Context: Found by reading, in T-5138-A4's check: signing out or changing account doesn't empty accountList, and a list request under way for the old account is used for the new one (account.ts:286, :748; accountGames.ts:105-109). The next person on that browser can see the last one's game names. Fix as friends.ts:28 does.
-  - Goal: After signing out or changing account, no game of the last account is listed or asked for
 - T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
   - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
   - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on
+- T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel
+  - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
+  - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
@@ -467,9 +466,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Built in tree t8294, in review: on the big save a new line is on the map 0.4 s after its second stop (was 4.1). New line on an unused track takes 0.26 to 0.83 s, so the second landing isn't needed.
   - Goal: The line is on the map within a second of the click, without fading or flickering
   - Other: notes/T-6567-plan.md landing 12b
-- T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
-  - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
-  - Goal: The line's type follows the route the click just made, from the first two stops.
 - T-8639 [P4] {L:edit-speed} {waits:T-8640, whose plan takes it in} Undoing a stop keeps the line's own choice of trains
   - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
   - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
@@ -479,9 +475,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
   - Goal: No one city takes more than a few seconds of a save's opening
-- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
-  - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
-  - Goal: A train picked in those panels is the same one the schedule window shows after a change
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
@@ -568,7 +561,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: notes/someday.md
 
 ### The next data batch on every pack
-- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
+- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve (taking, 2027-01-01, agent t5848-plan)
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
 - T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips
