@@ -509,21 +509,24 @@ export function SchedulePanel() {
   const line = s && w && s.kind === "line" ? linesById(w).get(s.line) : undefined;
   const lineSt = line && w ? w.lineStats[line.id] : undefined;
   const viewingWeekend = line && lineSt ? dayViewRow(line, lineSt) === 1 : dayKind.value === 1;
-  const daily = useClockQuery(
-    line && charted(lineSt, line) && holdsTrack(lineSt.type) ? { what: "lineDaily", line: line.num, weekend: viewingWeekend } : null,
+  const asks = !!line && charted(lineSt, line) && holdsTrack(lineSt.type);
+  const answer = useClockQuery(
+    asks ? { what: "lineDaily", line: line!.num, weekend: viewingWeekend } : null,
     [line?.num, w?.version, viewingWeekend],
-    decodeDaily,
-  ) ?? EMPTY_DAILY;
+    (d) => ({ line: line!.num, ...decodeDaily(d) }),
+  );
+  // null until the worker has said whether this line is Exact: nothing that changes the line is shown before that
+  const daily = !asks ? EMPTY_DAILY : answer?.line === line!.num ? answer : null;
   let body: ComponentChildren = null;
   if (s && w && s.kind === "line") {
     const l = line, st = lineSt;
     if (l && scheduled(st, l)) {
       const vehicle = vehicleOf(st);
       const switchMode = (to: string) => {
-        if (to === "exact" && !daily.isDaily) {
+        if (to === "exact" && !daily?.isDaily) {
           pickedTrain.value = null;
           void edit({ op: "setDailyMode", line: l.num, on: true });
-        } else if (to === "simple" && daily.isDaily) {
+        } else if (to === "simple" && daily?.isDaily) {
           ask.value = {
             text: t("schedulePanel.leaveExactAsk", { vehicle }),
             yes: t("schedulePanel.dropChanges"),
@@ -534,7 +537,7 @@ export function SchedulePanel() {
       };
       body = (
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
-          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip", { vehicle })}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
+          mode={holdsTrack(st.type) && daily ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip", { vehicle })}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
           actions={
             <button
               type="button"
@@ -546,7 +549,7 @@ export function SchedulePanel() {
               <Icon.crowding />
             </button>
           }>
-          {st.bus ? <BusBody l={l} st={st} /> : <LineBody l={l} st={st} daily={daily} />}
+          {st.bus ? <BusBody l={l} st={st} /> : daily && <LineBody l={l} st={st} daily={daily} />}
         </Frame>
       );
     }

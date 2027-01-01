@@ -31,7 +31,7 @@ export function useClockQuery<T>(req: ClockQuery | null, deps: unknown[], parse:
   // `parse` may word text, so a kept answer is parsed again in a new language. Untracked: only a new answer or
   // language reparses, so the signals `parse` reads have nothing to redraw
   const value = useMemo(() => got && untracked(() => got.parse(got.data)), [got, language.value]);
-  return got && (!reset || deps.every((d, i) => d === got.deps[i])) ? value : null;
+  return got && req && (!reset || deps.every((d, i) => d === got.deps[i])) ? value : null;
 }
 
 export function useClockRead(req: ClockQuery | null, deps: unknown[], take?: (data: Float64Array) => void) {
