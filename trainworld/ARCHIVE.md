@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8635 [P1] {L:open-source} 0.6 goes out without the Load a mod button (2027-01-01): The Load a mod button is off for 0.6 (MODS_SHOWN in NewGame.tsx) and its changelog line c223 is hidden; games that carry a mod still open. 4423e24f9. Rest: T-3377.
+- T-8627 [P2] {L:map-look} Save the network diagram as SVG (2027-01-01): The network diagram saves as SVG too, drawn by the same painters as the PNG. Close check (Neon): done.
+- T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again (2027-01-01): One rule for the sweep and a run's own clean-up; T-5933's leftover guard and move script are gone. Close check (Neon): done.
 - T-8281 [P4] {L:track-rework} Construct doesn't charge for a crossover that stops the line (2027-01-01): Closed, never seen: read in code only, no scene shows it, and the line stops with or without that crossover; notes/T-8281-plan.md.
 - T-8280 [P4] {L:track-rework} No room at one end keeps the other end's crossover (2027-01-01): Closed without code: real on master but no player has met it (a running line stops when only one of two planned stations is constructed and the far end has no room for a crossover), and the fix grew to 75 lines in code that platforms share; the whole fix is in notes/T-8281-plan.md if someone reports it.
 - T-8622 [P4] {L:timetables} Page check message after the last waypoint is removed (2027-01-01): The page's patch and the rows state build an owed line's way back with the same function, withWayBack. Close check (Neon): done.
