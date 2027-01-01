@@ -347,10 +347,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7655, closed 12-24 as not worth about 4% of those lines' trains (24% at worst). 49 of 90 such lines need an end wait to let expresses pass and get none. Plan written.
   - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
   - Other: notes/T-7655-plan.md, T-7653.md
-- T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station (taking, 2027-01-01, agent t8651)
+- T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station
   - Context: From T-2241's counts (notes/T-2241.md): in 6 of 35 saves with two or more faster lines, one faster line's waits count 3 to 5 times at a station, where two is the most. Korea save, Line 1 express: 17.5 min of waits one way in the figures, about 4.4 on the trains. Likely overlapping stretches from capacity::stretches.
   - Goal: A slow line's figures count each wait behind a faster train once
-- T-8652 [P3] {L:passing-tracks} {waits:T-8651, which is built first} Busy slow lines show longer waits than their trains make
+- T-8652 [P3] {L:passing-tracks} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
@@ -481,6 +481,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8654 [P3] {L:checks} The riders tool gives each sight to one zone
   - Context: demand_mem gives an attraction to every open zone within reach, the game only to the zone whose boundary it is in. With the reach now 3 km, 20 sights count twice on the typical save, and riders differ from the game's by 376 of 10.2 million. Found by the landing agent in T-8614's checks.
   - Goal: demand_mem's riders equal the game's on both players' saves
+- T-8658 [P2] {L:memory} The phone crash count says when a game died (taking, 2027-01-01, agent phonecount)
+  - Context: Reports of a page that ran out of memory carry no step and not whether it was loading or playing, and a game that reopens lighter is not counted at all. So 0.6 cannot be compared with 0.5.2 on phones. notes/phone-memory-2027-01-01.md section 5.
+  - Goal: Each such report names the step and loading or playing, and every lighter reopening sends one.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
