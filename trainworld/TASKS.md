@@ -251,9 +251,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.
   - Other: notes/T-263.md
-- T-8642 [P4] {L:attractions} Four sights stand in the water, and wrecks count (taking, 2027-01-01, agent t8642-plan)
-  - Context: Goat Island and Belle Isle have their bridges already, nothing for the sim. Left: the attractions script puts Jinji Lake, Qiandao Lake, Nagore Dargah and Suro Tomb where people visit them, and leaves out wrecks far at sea. Then the data run with T-7201 and T-8634. notes/T-8642-plan.md
-  - Goal: Jinji Lake's mark stands on its shore, and no wreck out at sea is a sight
+- T-8642 [P4] {L:attractions} Jinji Lake's point stands in the lake (taking, 2027-01-01, agent t8642-plan)
+  - Context: Goat Island and Belle Isle have their bridges in their own zones' packs, so nothing is left there. Jinji Lake's point and three others are out in the water: world data corrects them in the attractions list after 0.6, and leaves out wrecks far at sea. Six small sights with a probable road stay on transit.
+  - Goal: Those sights stand on their shore and get drivers
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
