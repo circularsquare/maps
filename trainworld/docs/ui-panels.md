@@ -623,10 +623,11 @@ A control added or changed that a button does not show gets its row here.
 **The Demand window** (`ui/DemandSheet.tsx`, its rows in `game/demandSheet.ts`): every type of trip, one row each, for the city
 in view on the day shown, which its Day buttons change as the Settings row does (one control, `ui/DayChoice.tsx`).
 
-- **Rows**: the purposes within a city's reach, nearest first, then the longer trips told apart by near or far and by border,
-  then the holidays. Work holds the commutes to other cities. A longer trip is far as far as the rule's far term draws it
-  (`farawayShare`), so one pair of cities can be part near and part far. The holidays are a part of the four
+- **Rows**: the purposes within a city's reach, nearest first, then the longer trips in the country (Long trips) and abroad
+  (International long trips), then the holidays. Work holds the commutes to other cities. The holidays are a part of the two
   rows above, so they have a figure and no share.
+- **Size bars**: beside each figure a thin bar in the row's color, on a log scale from 1,000 trips (1 px, as anything less) to
+  the window's biggest row (full height, that of a time of day slot, both ways together).
 - **Figures** are the ones the city view's By purpose graph adds up: the city's trips by length and its corridors. Where
   nothing can carry a trip between cities (no station in the game, or its load over and no solve with a market on its way, as with
   stations near no city), they and the city view's To other places come from the market rows, the same as a solve's (`placeCorridors`).

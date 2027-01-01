@@ -507,19 +507,6 @@ export function holidayShare(a: number, b: number): number {
   return res * out + (1 - res) * home;
 }
 
-/** The share of two places' longer trips, both ways together, drawn over any distance (`directed`'s tail) and not
- * by nearness (its ground); 0 for places under `near_km` or with no row. */
-export function farawayShare(a: number, b: number): number {
-  const p = marketRow(a), q = marketRow(b);
-  if (!p || !q) return 0;
-  const km = placeKm(p, q);
-  if (km < RULE.near_km) return 0;
-  const out = pairFactors(p, q, km), back = pairFactors(q, p, km), tl = tail(km);
-  const both = (gr: number) => directed(p, q, out, gr, tl) + directed(q, p, back, gr, tl);
-  const all = both(ground(km));
-  return all > 0 ? both(0) / all : 0;
-}
-
 /** T-8511: place `a`'s corridors as the sim's table has them (`place_rows`), from the market rows alone: with each other place
  * the stored longer trips both ways, the commute legs, and the shares of the longer trips not by rail that fly and that drive. */
 export function placeTable(a: number): { other: number; longer: number; commute: number; air: number; car: number }[] {
