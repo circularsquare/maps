@@ -223,11 +223,11 @@ console.log(`station width: ${checked} box/zoom/latitude cases hold`);
   const glslRank = new Function("flags", glslBody(DOT_GLSL, "int dotRank"));
   const fades = (z: number, scale: number) => dotFades(z, stationRadii(z, scale), dotRing(z));
   for (const [scale, ...cutoffs] of [
-    [0.5, 13, 12.2, 11.2, 10.1],
-    [0.7, 11.5, 10.1, 9.9, 9.2],
-    [0.85, 10.4, 9.6, 9.5, 9],
-    [1, 9.9, 9.2, 9.2, 9],
-    [1.1, 9.7, 9.1, 9, 9],
+    [0.5, 13, 13, 10.1, 10.1],
+    [0.7, 11.5, 11.5, 9.2, 9.2],
+    [0.85, 10.4, 10.4, 9, 9],
+    [1, 9.9, 9.9, 9, 9],
+    [1.1, 9.7, 9.7, 9, 9],
     [2, 9, 9, 9, 9],
   ]) {
     cutoffs.forEach((z, rank) => {

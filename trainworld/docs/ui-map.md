@@ -592,9 +592,11 @@ number) and shows n as its symbol.
 - **Dots, zoom 9 to 14** [T-189, T-313, T-322, T-542; `map/stationGeometry.ts`]: white with a dark rim (in both themes, T-039; the rim, a terminal's buffer stop and the selection outline are the map's dark grey in light and a warm grey #8f8b85 in dark, `stationInk` in `game/shadeTable.ts`, T-1432) at
   the platform's middle. Radius 1.7/4.3/5/7.4 px at zoom 9/11/12/15 for an ordinary station, 2.4/5.6/6.6/9.5
   px for one served by more than one line (`stationRadii`; linear between, held outside), never narrower than the lines through
-  it, the rim 1.5 px at zoom 13. Below zoom 13, test the radius at the player's Station size before
-  widening it to cover the line. A dot fades in as the white radius inside the rim grows from 1 to 1.15 px,
-  or from zoom 12.8 to 13, whichever gives more opacity. It can be picked from half opacity.
+  it, the rim 1.5 px at zoom 13. Below zoom 13, all dots of a kind (tram, train) fade together, whatever
+  their number of lines: a test radius at the player's Station size, before widening to cover the line, which
+  is the one-line dot for trams and the several-lines dot for trains. A dot fades in as the white radius
+  inside the rim at the test radius grows from 1 to 1.15 px, or from zoom 12.8 to 13, whichever gives more
+  opacity. It can be picked from half opacity.
   The exceptions below zoom 9 stay visible here too. A connector fades with its less visible end.
   A complex's dots are one shape: every dark disc is drawn first,
   then every white, so overlapping dots have one outline. Dots that do not touch are joined by a

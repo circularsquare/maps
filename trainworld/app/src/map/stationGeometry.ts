@@ -786,7 +786,10 @@ export function dotFades(zoom: number, [single, shared]: StationStyle["radius"],
   // Test the unexpanded radius so the minimum drawn size doesn't override the slider.
   const minimum = interp(zoom, [[12.8, 0], [13, 1]]);
   const fade = (r: number) => zoom < STATIONS_ZOOM ? 0 : Math.min(1, Math.max(minimum, (r - ringPx - 1) / 0.15));
-  return [fade(single * TRAM_DOT), fade(shared * TRAM_DOT), fade(single), fade(shared), 1];
+  // One value per kind, so a whole line's dots go together. Trams take their smallest dot, which hides a
+  // dense network's unreadable ones; trains their largest, which keeps them from STATIONS_ZOOM at size 1.
+  const tram = fade(single * TRAM_DOT), rail = fade(shared);
+  return [tram, tram, rail, rail, 1];
 }
 
 export function dotPickable(style: StationStyle, flags: number) {
