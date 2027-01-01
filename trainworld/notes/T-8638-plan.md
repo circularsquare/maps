@@ -58,3 +58,12 @@ Anita, 01-01: "sure", with Saint Petersburg's 11 Vitebsky lines going from a tra
 - **Osaka's airport lines** aren't part of this task: stated frequencies for them belong to T-8670.
 - **Order:** T-8653 and T-8641, then T-8661 (it merges doubled lines in Saint Petersburg, Moscow and Osaka, so the counts change), then this.
   Count again after T-8661, before building: the proof compares with that new count, not with T-8638-counts.md. Then a short last check.
+
+## Next step: metro and tram lines too (from T-8744, 01-01). Not approved yet: counts per city first, then Anita
+- **What:** the same rule for guessed metro and tram lines: drop the "commuter line" condition from the mark and nothing else. Her yes of 01-01 was for suburban lines only, so until she has seen these counts the build stays with those.
+- **Why:** Chicago at Ashland. The map has 2 tracks, but the guesses (Green 17.75 and Pink 18.75 trains an hour) come to 1.22 of a double track, so the planner lays a second one. Under the rule the two would ask for about 22 together.
+- **Size today, in extra track** (`artifacts/trainworld/scratch/realstations/guess.py`, made from the published saves): metro 216 km in 18 networks: Chengdu 45, New Delhi 26, Washington 23, Shanghai 22, Beijing 21, Taiwan 19, Chongqing 13, Changsha 11, Chicago 9, Istanbul 7, Hong Kong 5, Riyadh 5, Shenzhen 4, Rio de Janeiro 3, Suzhou 2, others under 1. Trams 34 km, shared metro and suburban stretches 15. It says nothing yet about trains lost.
+- **Count first** (track plans only, no saves), together with this task's own recount: per city, metro and trams apart, trains an hour asked before and after, the lines that drop most and to what, and km of extra track saved.
+- **Look hard at** cities where the real metro does run that often on the mapped tracks (Chengdu, Shanghai, Beijing): three quarters of a double track may be too low for a metro, and the floor of 2 an hour is a suburban figure. If the counts show a busy metro thinned out, the answer there is a stated frequency or no change.
+- **Then** one question to Anita with the worst cities by name. Yes before this task is built: same landing, about 10 minutes more. Later: its own small change, before the joint rebuild.
+- **Order:** T-8744 also lands before this task, and it makes lines longer, so the recount comes after T-8661 and T-8744.

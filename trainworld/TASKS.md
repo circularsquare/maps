@@ -34,7 +34,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: Built 01-01 in tree t8722, 771 pipeline tests pass; in review, lands in the gap of India's run. Then the list is made once, with T-7201's, T-8634's and T-8642's data step, when Anita has downloaded the page view file.
   - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
   - Other: notes/T-7201.md, notes/T-8634.md
-- T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures
+- T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures (taking, 2027-01-01, agent qlever)
   - Context: 01-01: query.wikidata.org refuses our scripts (403), so zones with a university not asked about before fail. QLever's public copy, which attractions_json.py already asks, gave the same student counts for 399 of 400 universities. Plan: notes/T-8749-plan.md.
   - Goal: A zone build gets student and airport figures without asking Wikidata's own server, before batch 6
   - Other: tier0.py, enrich_airports.py, netget.py
@@ -428,7 +428,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8550 [P4] {L:real-networks} {waits:a player noticing} Moscow's ring in games already started
   - Context: T-8518: the shipped Moscow save stores line 14 from Likhobory and from Nizhegorodskaya as turning back, not as rings; loading keeps that. Trains wait 3 minutes there and turn. Service isn't short of what riders ask for. New games are right after the 63 are rebuilt.
   - Goal: Only if a player notices: both run round in games already started
-- T-8638 [P3] {L:real-networks} {waits:T-8653 and T-8661 on master, same file} Suburban lines without a mapped frequency share their railway's trains
+- T-8638 [P3] {L:real-networks} {waits:T-8653, T-8661 and T-8744 on master, same file} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
 - T-8653 [P4] {L:real-networks} {waits:0.6's release branch, as it changes sim/ (built, reviewed, ready)} Rings mapped one way run one way
