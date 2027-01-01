@@ -342,6 +342,14 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert!(b.crossover_offer_info().is_empty());
     assert_eq!(b.crossover_offer_saved_s(), 0.0);
 
+    // On constructed track Done builds the crossovers that were taken.
+    let mut b = make_line();
+    assert!(b.crossover_offer_saved_s() > 0.0);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(b.accept_crossover_offer(), 0, "{}", b.issues());
+    assert_eq!(b.finalize_line_crossovers(1)[0], info[1], "{}", b.issues());
+    assert!(b.w.net.line_constructed(1));
+
     offer_price_is_the_cost_rise(make_line());
     crossover_prices_beside_a_passage_and_on_a_passing_loop();
     offer_price_is_the_charge_where_built_value_falls();
@@ -463,4 +471,5 @@ fn t5420_offer_with_two_crossovers_on_one_piece() {
     let (lo, hi) = (piece.0.min(piece.1), piece.0.max(piece.1));
     let on_piece = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.is_crossover_single(e)).filter(|&e| (lo..hi).contains(&net.node_x[net.edge_a[e as usize] as usize])).count();
     assert!(on_piece >= 2, "two crossovers where the piece under M was: {on_piece}, {info:?}");
+    assert_eq!(a.finalize_line_crossovers(1), [0.0, 0.0, 0.0, 0.0, info[1], 0.0], "on planned track they all stay planned");
 }

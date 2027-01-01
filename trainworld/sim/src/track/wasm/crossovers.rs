@@ -1047,10 +1047,6 @@ impl TrackApi {
         if !self.lay_specs(&offer.specs, false, &mut laid) {
             return abort(self, laid);
         }
-        if !self.auto_crossovers {
-            let mut specs = offer.specs.iter();
-            laid.placed.retain(|_| specs.next().is_some_and(|s| s.turn));
-        }
         let Some((id, mut d)) = build_pending_line(&self.w.net, &offer.edit, &laid) else { return abort(self, laid) };
         d.clear_circle_lists();
         let line_op = Op::Line { id, data: Some(d) };

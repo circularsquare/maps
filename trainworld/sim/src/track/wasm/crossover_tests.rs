@@ -1357,6 +1357,67 @@ pub(super) fn t8078_a_planned_branch_takes_no_turn_once_its_junction_is_real() {
     assert!(!f.a.line_broken(l) && f.a.w.net.line_constructed(l) && runs_over(&f.a, l, f.crossovers()[0], f.branch), "and turns at the join once it is built");
 }
 
+/// T-8623: automatic crossovers off, an offer of a crossover to turn on and one to change track on: Done builds both at the
+/// offer's price, and one undo takes them and the line's edit back. An offer not taken builds nothing, and short of money
+/// both stay planned.
+#[test]
+fn done_builds_every_crossover_of_a_taken_offer() {
+    use crate::track::wasm::test_util::{auto_off, click_via, runs_with_vias_at, scenes};
+    let via = [(0, 3500.0)];
+    let scenes::Straight { mut a, stations } = scenes::straight(4, 7000.0, &[(1000.0, "West"), (3000.0, "Mid"), (5000.0, "East")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_auto_crossovers(true);
+    assert_eq!(a.set_line_with_trains(0, &stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(click_via(&mut a, 0, via[0].0, via[0].1, None), 0, "{}", a.issues());
+    a.finalize_line_crossovers(0);
+    a.settle_owed();
+    assert!(a.w.net.line_constructed(0), "premise: it runs");
+    auto_off(&mut a);
+    let (start, cash, before) = (a.save(), a.cash(), singles(&a));
+    let offered = |a: &mut TrackApi| {
+        assert_ne!(a.platform_stop(0, stations[1], 1, 2), 0, "no offer");
+        assert_eq!(a.issue_kinds(), "NeedCrossovers:0");
+        let offer = a.resolved_offer().unwrap();
+        let mut turns: Vec<bool> = offer.specs.iter().map(|s| s.turn).collect();
+        turns.sort();
+        assert_eq!(turns, [false, true], "premise: one of each");
+        offer.price
+    };
+
+    offered(&mut a);
+    a.clear_crossover_offer();
+    assert_eq!(a.finalize_line_crossovers(0), [0.0; 6], "not taken");
+    assert!(a.save() == start && a.cash() == cash);
+
+    let price = offered(&mut a);
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    let new: Vec<u32> = singles(&a).into_iter().filter(|x| !before.contains(x)).collect();
+    let built = |a: &TrackApi| new.iter().filter(|&&x| a.w.net.edge_ok(x) && a.w.net.edge_built[x as usize]).count();
+    let left = a.cash();
+    a.set_cash(price * 0.75);
+    assert_eq!((a.finalize_line_crossovers(0)[..3].to_vec(), built(&a)), (vec![0.0, 0.0, 2.0], 0), "short of money");
+    a.set_cash(left);
+    let fin = a.finalize_line_crossovers(0);
+    a.settle_owed();
+    assert_eq!((fin[0], built(&a), new.len()), (2.0, 2, 2), "{fin:?}: {}", a.issues());
+    // (to the shown digits: taking the offer lays its crossovers again from their positions, centimetres off)
+    assert!((cash - a.cash() - price).abs() < 0.01, "offered at {price}, paid {}", cash - a.cash());
+    runs_with_vias_at(&a, 0, &via, "after Done");
+    assert!(a.w.net.line_constructed(0), "it runs on built track");
+
+    let done = (a.save(), a.cash());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.save() == start && (a.cash() - cash).abs() < 1e-6, "one undo takes it all back: {} of {cash}", a.cash());
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert!(a.save() == done.0 && (a.cash() - done.1).abs() < 1e-6, "and one redo brings it back");
+
+    // The game takes back only its planned ones, so a line that goes leaves these.
+    a.set_auto_crossovers(true);
+    assert_eq!(a.remove_line(0), 0, "{}", a.issues());
+    assert_eq!(built(&a), 2);
+}
+
 /// T-7401 (D1): the same crossover is offered where automatic ones are off, and none is laid where there is no room, no
 /// need or no edit.
 #[test]
@@ -1384,6 +1445,19 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     let xo = f.crossovers();
     assert!(xo.len() == 1 && !f.a.line_broken(l) && runs_over(&f.a, l, xo[0], f.branch), "{xo:?}: {}", f.a.issues());
     assert!((span_of(&f.a, xo[0]) - laid).abs() < 0.1, "{} offered, {laid} laid", span_of(&f.a, xo[0]));
+
+    // On constructed track the offer has one to turn on too, and Done builds both.
+    let (mut f, l, stops) = fork(false, &[2500.0, 3500.0]);
+    assert_eq!(f.a.construct_all(), 0, "{}", f.a.issues());
+    let before = singles(&f.a);
+    assert_ne!(f.a.set_stops(l, &stops), 0);
+    let specs: Vec<_> = f.a.resolved_offer().unwrap().specs.iter().map(|s| (s.ends, s.turn, s.node)).collect();
+    assert!(specs.iter().any(|s| s.2.is_some()), "premise: one at the join, {specs:?}");
+    assert_eq!(f.a.accept_crossover_offer(), 0, "{}", f.a.issues());
+    let new: Vec<u32> = singles(&f.a).into_iter().filter(|x| !before.contains(x)).collect();
+    assert_eq!(f.a.finalize_line_crossovers(l)[0], specs.len() as f64, "{specs:?}, {new:?}: {}", f.a.issues());
+    assert!(new.len() == specs.len() && new.iter().all(|&x| f.a.w.net.edge_built[x as usize]), "{specs:?}, {new:?}");
+    assert!(f.a.w.net.line_constructed(l));
 
     // A platform right past the join leaves no room: the line stays without a route, as it did.
     let (mut f, l, stops) = fork(true, &[2070.0, 3500.0]);
