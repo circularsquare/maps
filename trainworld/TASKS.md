@@ -147,9 +147,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8308 [P4] {L:demand-ideas} Train empties fully mid-line
-  - Context: Was T-873, closed 12-24 as seen once in October and not measured again. The boarding account lets a train empty completely partway along a line. Check it still happens first.
-  - Goal: The boarding account no longer empties trains mid-line
+- T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders
+  - Context: Plan: notes/T-8308-plan.md. Where trains carry riders on past an end, the account guesses the fewest aboard at the first stop: Yamanote's trains show 66% of their riders, Meijo's 74%, New York's Line 1 85%. Demand knows the number and isn't asked. Trips and money are right.
+  - Goal: Trains on loop lines show the riders demand has aboard, on the typical save within 3%
   - Other: notes/someday.md
 - T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives
   - Context: From T-8615: trip.rs charges home parking for a start nobody lives at when either end has no station in reach, and nowhere else. Up to 20 min in the densest zones. Only the Trip panel's Parking, car total and shares use it; the isochrone map's darker line already leaves it out.
@@ -244,9 +244,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
-  - Context: draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed (T-8615's measurements, notes/T-8615.md).
-  - Goal: No task over 50 ms on this PC after a pin or a pan, and the same picture.
+- T-8625 [P4] {L:map-look} {waits:0.6's release} Draw the isochrone picture in slices
+  - Context: Plan: notes/T-8625-plan.md. draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed, and the darker line 91 to 120 ms. One helper slices all of it. After 0.6.
+  - Goal: No task of the isochrone picture over 50 ms on this PC, and the same picture
 - T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
   - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
@@ -369,10 +369,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8288 [P4] {L:passing-tracks} New York's A uses the passing track at Fulton St
-  - Context: Was T-7416, closed 12-27 as one line, old saves only, platform pickable by hand. On loading, the A stays off the passing track though its own track with the other platform would do.
-  - Goal: A local moves to the passing track whenever its own track allows, without going another way
-  - Other: notes/T-7416.md
 - T-8298 [P4] {L:passing-tracks} {waits:Anita: changing R82 needs her OK} Passing tracks button also joins loose outer tracks
   - Context: Was T-7659, closed 12-24 as only 2 of 26 such stations have room to join. The button refuses, though no train can pass. Changing rule R82 needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing

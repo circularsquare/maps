@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8288 [P4] {L:passing-tracks} New York's A uses the passing track at Fulton St (2027-01-01): Closed without code: T-7193 (a834b352d, December 30) fixed it. On New York days 489 and 506 the A loads on the outer tracks both ways and the C on the inner ones; the same code runs after every edit. notes/T-8288-plan.md.
+- T-8632 [P3] {L:workflow} Three tooling tests fail on master (2027-01-01): A snapshot and a frozen pipeline sim are rebuilt when any file the sim includes changes, and the three stale tooling tests pass. Close check (Neon): done.
 - T-8561 [P2] {L:community} Shared maps, server part one, who may open a map (2027-01-01): Built and switched off in shonei-server (branch tw-shared-maps, 204ff3c and 80048bd, not pushed or deployed): who may list and open a shared map. Independent review PASS, its small findings fixed. Taking turns is T-5138's next part, notes/T-5138-A2-plan.md.
 - T-8297 [P4] {L:track-drawing} A line swells where its two tracks close in (2027-01-01): Closed again: one place, 7 px too thick for 130 px, no player report, and the fix could pull together any line whose two tracks part and meet again. notes/T-8297-plan.md.
 - T-8303 [P4] {L:edit-speed} One-way platform lines are rebuilt only by edits near them (2027-01-01): Closed without code, measured: an edit 200 km away rebuilds 0 of 50 lines on the typical save and at most 3 of 336 on the big one, whole edit 3 and 8 ms. notes/T-8303-plan.md.
