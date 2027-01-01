@@ -89,6 +89,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
+- T-8611 [P2] {L:small-fixes} Pin and globe icons a tad bigger
+  - Context: Anita 12-31: the just this city and whole world icons in the Stations, Lines and Cash tabs' buttons could be a tad bigger. Buttons stay 28 px.
+  - Goal: The pin and globe icons match their neighbours in size
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -238,7 +241,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8596 [P3] {L:translations} Table headings fit in every language (taking, 2026-12-31, agent t8596b)
   - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
-- T-8604 [P2] {L:schematic} The schematic marks rubber tires, monorails and cable cars (taking, 2026-12-31, agent t8604)
+- T-8604 [P2] {L:schematic} The schematic marks rubber tires, monorails and cable cars
   - Context: Anita 12-31: the black stripe and white dots 'look ok and we should draw them on the schematic map too. also cable car towers i guess and cable car lines can be a bit thinner'. On the map since T-8522.
   - Goal: The schematic shows a line's kind the way the map does, and cable car lines are thinner
 
@@ -368,7 +371,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off (taking, 2026-12-31, agent t8580)
+- T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off
   - Context: With Exact stops at a Terminal, a waypoint past the last stop can't be reached because the turn back sign holds the trains; the refusal wrongly blames one-way track. Without a Terminal it works. Found by T-8371 landing 2.
   - Goal: Trains stop on the way out and turn at the waypoint; one undo brings the sign back.
 - T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
@@ -383,7 +386,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8607 [P2] {L:track-rework} {waits:the split is after 0.6, about two days; the hover is its own task} Some tracks of a bundle can become any type
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
-- T-8610 [P2] {L:track-rework} Greyed track type buttons say which types work
+- T-8610 [P2] {L:track-rework} Greyed track type buttons say which types work (taking, 2026-12-31, agent t8610)
   - Context: T-8607's plan, section 1 (checked): for 0.6 the hover says to select all tracks for this type, and that some tracks can be regular or high speed. The split itself comes after 0.6.
   - Goal: With some tracks selected, a greyed type button says what works
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -666,3 +669,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8597 [P4] {L:translations} An open line panel changes language whole
   - Context: From T-8590: switching language with a line's panel open left 'Turning is full' in English, though its translations exist. Not traced; not compared with a panel opened straight in the other language.
   - Goal: Everything on screen is in the new language right after switching
+- T-8612 [P4] {L:schematic} Community cards mark monorail, rubber-tired and cable car lines
+  - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
+  - Goal: Cards draw those lines as the schematic does
