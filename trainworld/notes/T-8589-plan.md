@@ -1,6 +1,6 @@
 # T-8589: the arrow after a sign on the platform whose track runs back
 
-Checked: pass with fixes (`T-8589-check.md`), all worked in.
+Checked: pass with fixes (`T-8589-check.md`), all worked in. Section 3b came after the check and adds no game code.
 
 Plan, 2026-12-31, by the track lead. [R] = read in the code of tree `t8580` (T-8580 as built so far), [T] = tried on master's WASM of 12-31 19:06 (T-8584 in). Rust paths are under `trainworld/sim/src/track/`. Scripts: `artifacts/trainworld/scratch/track-lead/t8589/` (`c89b.mjs`, `c89q.mjs`, `c89r.mjs`, each with its `.txt`).
 
@@ -47,6 +47,22 @@ Edit time: one more look at the line's own end per click on a platform, no walk,
 
 **Stops and waypoints:** for a waypoint past the end T-8580 does this. Nothing else to change there.
 
+## 3b. Two findings from T-8580's review (`artifacts/trainworld/review/t8580-opus.md`), decided 12-31 evening
+
+**Finding 1: a waypoint past East turned the sign at platform 0 into a stop on the way back, and it stays one when the waypoint goes later. Right as it is, no code.**
+- It is shown. That stop is the arrow, and the arrow is lit from the moment the waypoint goes in. Taking the waypoint off changes nothing at East: trains still pass, turn and stop on the way back, which is what a lit arrow says. No sign shows, as at any stop trains go past with Exact stops.
+- It can't be told from an arrow the player lit. Both are stored the same [R], so turning it round would also turn round a player's own arrow when a waypoint past it is taken off. With Exact stops a stop changes only by a click on it.
+- **Getting the signs back takes two clicks, not one** [T, `c89t.mjs`]: platform 1 (it is added, 913 s), then the arrow off: the signs are there, platform 1's lit, 823 s. Arrow off first, then platform 1, ends the same. One click less would need platform 1's click to turn trains there, where R67 says it adds a stop. With Exact stops off one click on a sign does it.
+- Taken off straight after it went in, the waypoint still puts the line back as it was, sign included: that is taking back the last act.
+- The same for the waypoint dragged back to between Mid and East.
+
+To do: one test step (section 5) and the sentence in `track-and-service.md` that says trains turn there again once the waypoint is off. That holds for a stop on the way out; one on the way back stays so, as the arrow.
+
+**Finding 2: an end loop run both ways, one lap with one platform, the other with two. Left, no task.**
+- It takes an end loop run both ways, a Terminal at the end of its stem, a waypoint past that, another edit, then the waypoint off. No line has that yet, as the Terminal refuses the waypoint today. The line runs and nothing is lost: one of its two laps uses one platform. At worst one click on a sign seems to do nothing, and that click puts both laps right [R, `TurnEnd::clicked` changes both].
+- **Not the reviewer's fix (turned ends per run):** an edit of an exact line can count its runs from another stop (`stop_at_turns`) [R], and then an end that always turned trains would pass for a new one and could move to another platform.
+- If a player meets it: where one lap turns again and has no list, it takes the other lap's, as the two are one circle to the player.
+
 ## 4. What the player will see
 
 At a Terminal with Exact stops and only the sign on the far platform lit, clicking the arrow beside it turns the sign into the arrow: trains run past, turn and stop there on the way back. No line runs twice. One undo brings the sign back.
@@ -66,6 +82,7 @@ Steps in existing tests, no new `#[test]`.
 - The same test, by `put_stop_by` after and before East, each sign alone: the same line as by the click.
 - The line's first station, one step, one sign lit: no stretch of track driven twice the same way in a round trip.
 - Quad track (`c89q.mjs`, stations on all four tracks): the sign at one return platform, the arrow at the other. Both stay picked, the line runs, no sign lights.
+- In T-8580's `a_waypoint_past_the_end_takes_its_sign_off` (`wasm/exact_tests.rs`), one sign lit on the platform whose track runs back: the waypoint in, Mid taken off, the waypoint off. The arrow is lit before and after the last step and East's stop is the same one; then platform 1 and the arrow off: the signs are back, platform 1's lit.
 - Undo after each: the stored line is as before.
 
 `only_clicked_changed` runs on all of these and accepts a stop turned round at its platform [R]. If it refuses the third pass (a list that becomes one of its other platforms), report it: don't loosen it.
@@ -81,8 +98,8 @@ The `if lit.len() == 2` in the test. In the code nothing: one function gets a se
 
 - `trainworld/sim/src/track/wasm/passed_end.rs#turn_at_waypoints#passed_as#send_past` (the last two new)
 - `trainworld/sim/src/track/wasm/platforms.rs#plan_click#put_stop_by_in#reach_row#TurnEnd`
-- `trainworld/sim/src/track/wasm/plats_tests.rs`
-- `trainworld/docs/track-and-service.md` ("Only a line's ends turn its trains": one sentence)
+- `trainworld/sim/src/track/wasm/plats_tests.rs`, `trainworld/sim/src/track/wasm/exact_tests.rs`
+- `trainworld/docs/track-and-service.md` ("Only a line's ends turn its trains": one sentence; and the one on a waypoint taken off later, section 3b)
 - `trainworld/changelog/next.json`
 
 Builder: Astra, with an Opus review. One landing, about 45 minutes, on T-8580.
