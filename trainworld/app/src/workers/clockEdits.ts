@@ -2,7 +2,6 @@
 
 import { specOf, TRACK_SPECS } from "../game/trackKinds";
 import { TRAIN_TYPES } from "../game/trackSpecs";
-import { runRowsOf, runTracks } from "../map/runRows";
 import { headwayKind, trainTypeCode, trainTypeOf, type HeadwayKind } from "../game/trainTypes";
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { isCity } from "../game/cities";
@@ -26,7 +25,6 @@ import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
 import { cs, freezeCheckpoint, loanOp, send } from "./clockState";
-import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 import { TRAITS } from "./editTraits";
 
 // ---------------------------------------------------------------- edits
@@ -77,27 +75,6 @@ export function cornersArr(p: CornerInput[]): Float64Array {
   return new Float64Array(p.flatMap((v) => [v.x, v.y, v.radius ?? 0]));
 }
 
-/** T-1899: the share of a line's route km on high-speed track, 0 with no route. */
-function hsrShare(a: TrackApi, line: number): number {
-  // (the way back may take other tracks than the way out)
-  const tracks = runTracks(runRowsOf(a.line_run_rows(line)));
-  if (!tracks) return 0;
-  const hsr = new Set(a.hsr_edges()), len = new Map<number, number>(), info = a.edges_info();
-  for (let i = 0; i < info.length; i += EDGE_INFO_STRIDE) len.set(info[i], info[i + EDGE_COL.length]);
-  const marks = a.ordinary_tracks(), ordinary = new Map<number, number>();
-  for (let k = 0; k + 1 < marks.length; k += 2) ordinary.set(marks[k], marks[k + 1]);
-  let all = 0, fast = 0;
-  for (const [piece, { runs }] of tracks) for (const rows of runs) {
-    for (let i = 0; i < rows.length; i += 4) {
-      const [slot, from, to] = [rows[i], rows[i + 1], rows[i + 2]];
-      const m = (len.get(piece) ?? 0) * Math.max(0, to - from);
-      all += m;
-      if (hsr.has(piece) && !(((ordinary.get(piece) ?? 0) >> slot) & 1)) fast += m;
-    }
-  }
-  return all > 0 ? fast / all : 0;
-}
-
 /** `why`: the edit's reasons where they are not the track model's own (`issues`) */
 export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string; /** T-7163 */ clickTier?: [number, number] };
 
@@ -129,7 +106,7 @@ function withAutoFast(a: TrackApi, line: number, edit: () => number): Applied {
   const back = () => (a.take_back(), a.set_cash(cash), a.set_fleets(fleets));
   const r = edit();
   if (r !== 0 || !a.line_path(line).length) return { r };
-  const fast = hsrShare(a, line) > 0.5;
+  const fast = a.line_fast_share(line) > 0.5;
   if (fast === (trainTypeOf(a.line_type(line)) === "highSpeed")) return { r };
   back();
   if (a.set_line_type(line, trainTypeCode(fast ? "highSpeed" : "train")) !== 0) return { r: edit() };
@@ -453,7 +430,7 @@ function applyInner(op: EditOp): Applied {
       if (r !== 0) return { r, line: id };
       // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();
-      if (op.autoFast && hsrShare(a, id) > 0.5 && a.set_line_type(id, trainTypeCode("highSpeed")) === 0) {
+      if (op.autoFast && a.line_fast_share(id) > 0.5 && a.set_line_type(id, trainTypeCode("highSpeed")) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }

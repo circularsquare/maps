@@ -191,6 +191,28 @@ fn drawing(out: &mut Vec<f64>, net: &Network, id: u32, runs: &[Run], paths: &[Ve
 
 #[wasm_bindgen]
 impl TrackApi {
+    /// T-1899: the share of what rail line `id`'s trains run, both ways, on high-speed track; 0 with no route.
+    pub fn line_fast_share(&self, id: u32) -> f64 {
+        let net = &self.w.net;
+        if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) || net.line_broken[id as usize] {
+            return 0.0;
+        }
+        // (the network's route, not the trains': an answered edit still owes their services)
+        let back = net.back_path(id);
+        let (mut all, mut fast) = (0.0, 0.0);
+        for (r, path) in [Some(net.line_path(id)), back.as_deref()].into_iter().enumerate() {
+            let Some(path) = path else { continue };
+            for (&p, win) in path.iter().zip(net.line_windows(id, r, path)) {
+                let m = win.map_or_else(|| net.entry_len(p), |(a, b)| b - a);
+                all += m;
+                if net.track_kind(path_edge(p), path_key(p)).is_hsr() {
+                    fast += m;
+                }
+            }
+        }
+        if all > 0.0 { fast / all } else { 0.0 }
+    }
+
     /// T-4811: where each run of a rail line's trains runs, as `[flags, n0, rows of run 0, n1, rows of run 1, throat0,
     /// throat1, nPlaces0, places0..., nPlaces1, places1..., nWays, ways..., nWalks, walks..., drawing per sent run]`;
     /// `ROW` numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are then not sent, nor are they for a line run

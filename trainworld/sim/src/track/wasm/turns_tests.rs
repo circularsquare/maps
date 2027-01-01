@@ -104,6 +104,7 @@ fn t7639_the_nearest_spot_on_each_side_decides() {
     a_waypoint_no_trip_reaches();
     an_end_with_a_crossover_gets_no_second();
     two_waypoints_past_an_end_stay();
+    t8637_a_turn_past_the_last_stop_counts_only_the_stretch_run();
 }
 
 /// West (1000), Mid (3000) and East (5000), a Terminal where `terminal`, on a built double `len` m long, with a station at each of `more`: line 0
@@ -142,6 +143,27 @@ fn click_arrow(a: &mut TrackApi, east: u32) -> u32 {
     let r = a.platform_stop(0, east, 1, place);
     a.settle_owed();
     r
+}
+
+/// T-8637: trains that turn past East on a long high-speed piece cover only its start, so the ordinary line stays
+/// ordinary, answered and settled.
+fn t8637_a_turn_past_the_last_stop_counts_only_the_stretch_run() {
+    let (mut a, [_, _, east]) = past_east(true, 12_000.0, &[], false, TrackKind::Regular, true, &[]);
+    // (a joint close past East, so the turning trains go on over it)
+    assert_eq!(a.add_point(edge_at(&a, 5200.0), 5200.0, 0.0), 0, "{}", a.issues());
+    let beyond = edge_at(&a, 9000.0);
+    assert_eq!(a.rebuild_pieces(&[beyond], &[], 99.0, TrackKind::HighSpeed as i32 + 1, &[]), 0, "{}", a.issues());
+    a.settle_owed();
+    a.set_answer_first(true);
+    let place = a.w.net.side_places(east, 1)[0] as u32;
+    assert_eq!(a.platform_stop(0, east, 1, place), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert!(a.w.net.line_runs(0).iter().all(|r| r.iter().filter(|s| s.node == east).all(|s| s.side == 1)), "premise: turns past East");
+    assert!(a.w.net.line_path(0).iter().any(|&p| path_edge(p) == beyond), "premise: they turn on the high-speed piece");
+    let answered = a.line_fast_share(0);
+    a.settle_owed();
+    let got = [answered, a.line_fast_share(0)];
+    assert!(got.iter().all(|&s| s > 0.0 && s < 0.2), "{got:?}");
 }
 
 /// The spans of the crossovers past East, west to east.

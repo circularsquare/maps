@@ -240,6 +240,8 @@ fn t4811_a_ring_of_one_way_track_sends_both_halves() {
     assert_eq!(rows(&s.own), [(e[0], 0, 0, 0.5, 1.0), (e[1], 0, 0, 0.0, 0.5)], "{}", s.show());
     assert_eq!(rows(&s.back), [(e[1], 0, 0, 0.5, 1.0), (e[2], 0, 0, 0.0, 1.0), (e[0], 0, 0, 0.0, 0.5)], "{}", s.show());
     assert!(s.own.iter().chain(&s.back).all(|r| r[6] == -1.0), "single track is drawn alone");
+    t8637_the_high_speed_share_follows_the_route_the_click_made();
+    t8637_a_loop_run_one_way_has_the_share_of_its_way_round();
 }
 
 /// X - M - Y has four tracks between double approaches. From the left looking east: two-way, two-way, east, west (the east and west pair keeping left, against the
@@ -519,4 +521,58 @@ fn t6477_runs_on_sends_no_walk() {
     let s = sent(&a, l);
     assert_eq!(s.flags, (RUNS_ON_0 + RUNS_ON_1) as u32);
     assert!(s.walks.is_empty(), "runs-on ends send no walk, got {}", s.walks.len());
+}
+
+/// A built double track with two stations, high-speed or not, its track in slot `ordinary` made ordinary; and a line
+/// with only its first stop, as a new line has after one click.
+fn one_stop_line(hsr: bool, ordinary: Option<u32>) -> (TrackApi, u32, [u32; 2]) {
+    use crate::track::params::TrackKind;
+    use crate::track::wasm::test_util::{ends, free, place};
+    let mut a = api();
+    a.set_route_hsr(hsr);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let stops = [place(&mut a, 300.0, 0.0, 120, "West"), place(&mut a, 2700.0, 0.0, 120, "East")];
+    if let Some(slot) = ordinary {
+        let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+        assert_eq!(a.set_edges_kind(&edges, TrackKind::Regular as i32 + 1, &vec![1 << slot; edges.len()]), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops[..1], 6, 4, 2, 0, 0, "R".into()), 0, "{}", a.issues());
+    (a, l, stops)
+}
+
+/// The high-speed share of line `l` as the click that sets `stops` leaves it, and once settled.
+fn shares_after_click(a: &mut TrackApi, l: u32, stops: &[u32]) -> [f64; 2] {
+    a.settle_owed();
+    a.set_answer_first(true);
+    assert_eq!(a.set_stops(l, stops), 0, "{}", a.issues());
+    assert!(a.owes());
+    let answered = a.line_fast_share(l);
+    a.settle_owed();
+    [answered, a.line_fast_share(l)]
+}
+
+fn t8637_the_high_speed_share_follows_the_route_the_click_made() {
+    // (one track of two ordinary: the automatic crossover at each end, 58 m, is ordinary track too)
+    for (hsr, ordinary, want) in [(true, None, 1.0), (false, None, 0.0), (true, Some(0), (2400.0 - 58.0) / 4800.0)] {
+        let (mut a, l, stops) = one_stop_line(hsr, ordinary);
+        let got = shares_after_click(&mut a, l, &stops);
+        assert!(got.iter().all(|s| (s - want).abs() < 0.01), "hsr {hsr}, ordinary {ordinary:?}: {got:?}, not {want}");
+    }
+}
+
+fn t8637_a_loop_run_one_way_has_the_share_of_its_way_round() {
+    let (mut w, n, e) = crate::track::tests::single_triangle();
+    for &x in &e {
+        w.net.edge_kind[x as usize] = crate::track::params::TrackKind::HighSpeed;
+    }
+    let mut a = api();
+    a.w = w;
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[n[0], n[1], n[0]], 6, 4, 2, 0, 0, "R".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    let got = shares_after_click(&mut a, l, &[n[0], n[1], n[2], n[0]]);
+    assert!(a.w.net.line_runs_once(l));
+    assert!(got.iter().all(|s| (s - 1.0).abs() < 0.01), "{got:?}");
 }
