@@ -394,6 +394,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
+- T-8656 [P3] {L:real-networks} China, India and Türkiye's track graphs match their newer maps
+  - Context: Their map extracts are newer than the track graphs in use (found with T-8641). Cutting the graphs again moves 319 hops in their 22 networks, and hops with no track to follow fall from 335 to 142, Xi'an's from 115 to 0. About 6 minutes, one core. Judge it alone, then rebuild with T-8572, T-8573 and T-8641.
+  - Goal: Lines in those 22 networks follow mapped track wherever the map has it
 - T-8438 [P3] {L:track-rework} {waits:T-8640, which changes the same two files} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
