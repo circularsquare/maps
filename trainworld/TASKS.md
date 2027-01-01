@@ -27,7 +27,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
   - Context: Done 12-29 and 12-30 and checked on disk: 227 of 228 US zones, all 114 in China and North Korea, and the five airports. Left: Onslow County in North Carolina, whose two small colleges stopped the step before T-8259's own rule let it through. One zone, a few minutes, with the first data run after 0.6.
   - Goal: Onslow County's students come from the official counts, as in the other 227 zones.
-- T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites
+- T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites (taking, 2027-01-01, agent t8631)
   - Context: About 20 pipeline and tool scripts each have their own User-Agent, and most say trainworld. Requests should name neither Anita nor her projects. One shared, neutral line that every script reads; the game's own server calls may keep theirs. T-7201 changes attractions_json.py's.
   - Goal: No data script tells an outside site which project it is for.
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go (taking, 2027-01-01, agent t8634)
@@ -440,9 +440,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-8576 [P3] {L:cleanup} The old saves check watches every running line
-  - Context: Nothing left, close it: the full run on 42 saves named ten running lines with no entry (game-day-324 L48, L132; Korea day 1737 L9, L125, L151, L152; Helsinki day 75 and 77 L23; New York day 1 L1, both copies). Each runs on master's build too, and all are pinned on 2027-01-01.
-  - Goal: No line in an old save can stop on opening without the check saying so
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too

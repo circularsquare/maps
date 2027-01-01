@@ -35,18 +35,17 @@ On master (19:10): everything planned before today and the evening's ten landing
 **Speed against 0.5.2.1** (typical, 3 pairs, scratch/bench06/compare.txt): every wait and memory the same within the range; processor time while loading 12% more (range 7%).
 The 12 terminal steps of the playtest list were played on 8800: one fault (T-8584).
 
-On master since 8800's 53eb28e4a, in the build running now (9b58e0ef2): T-8596, T-8599 to T-8601, T-8589, T-8591, T-8597, T-8610, T-8611, T-8613, T-8605, T-8608, T-8614 landing 1, T-8615 (both), T-8617 to T-8619, T-8621 to T-8624, T-8627 (SVG export), T-8628, T-8635 (mod button hidden), T-6436. On master after it: T-8590 (15 languages). **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
+On master since 8800's 53eb28e4a, in 8800 (9b58e0ef2): T-8596, T-8599 to T-8601, T-8589, T-8591, T-8597, T-8610, T-8611, T-8613, T-8605, T-8608, T-8614 landing 1, T-8615 (both), T-8617 to T-8619, T-8621 to T-8624, T-8627 (SVG export), T-8628, T-8635 (mod button hidden), T-6436. On master after it: T-8590 (15 languages). **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
 
 | Task | For players | State (01:50) |
 |---|---|---|
 | T-8626, T-8620 | Dakhla's stations no longer hold up a big save; the schedule marks the train you picked | sim round under way |
-| T-8366 | A waypoint stays put when you reshape its track | ready, next sim round |
-| T-8637 | New lines on high-speed track get high-speed trains at once | review's finding fixed, tests running |
+| T-8366 | A waypoint stays put when you reshape its track | in the running sim round |
+| T-8637 | New lines on high-speed track get high-speed trains at once | in the running sim round |
 | T-8308 | Trains on loop lines show all their riders | building; Opus review after |
 | T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | building, report by 11:00 |
 | T-8292 part 1 | Less memory on big saves | Opus PASS; old saves compared byte for byte |
 | T-8636 | Trip panel counts no home parking where nobody lives | building |
-| T-8294 landing 1 | A line shows on the map while its trains are worked out | plan only; its planner says whether it is safe for 0.6 |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.
 Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (never ask again), arrow's hover "Trains reverse past the station", today's finger snap stays (only its credit changes, CC0 by banan_), no bus change in 0.6.
