@@ -470,12 +470,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
   - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
   - Goal: The line's type follows the route the click just made, from the first two stops.
-- T-8639 [P4] {L:edit-speed} Undoing a stop keeps the line's own choice of trains
+- T-8639 [P4] {L:edit-speed} {waits:T-8640, whose plan takes it in} Undoing a stop keeps the line's own choice of trains
   - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
   - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
 - T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait
-  - Context: From T-8294's plan: withAutoFast finishes all owed train work before each stop click, to put cash and cars back if the train type changes, so a stop clicked right after New line waits out the rest of 5 to 7 s on a big save. No small safe fix found by reading. After T-8294.
-  - Goal: A stop clicked right after another answers at once, and no trains of the wrong type are bought
+  - Context: New plan January 1: the train type of a line being drawn is worked out as its route is stored, in the click's own edit, where trams already are. withAutoFast goes, and T-8639 is folded in. After T-8637 and T-8294. Estimated on the big save: third quick stop 0.5 to 1 s (4 to 5 now).
+  - Goal: A stop clicked right after another answers at once, no trains of the wrong type are bought, and an undo keeps the line's own choice of trains
 - T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
   - Goal: No one city takes more than a few seconds of a save's opening
