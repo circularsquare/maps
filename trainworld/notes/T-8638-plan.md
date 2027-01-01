@@ -46,3 +46,15 @@ After T-8573 lands (same file), before the joint rebuild. 60 minutes: 25 code, 1
 trainworld/pipeline/realnet.py
 trainworld/pipeline/realcorridors.py
 trainworld/pipeline/realcompare.py
+
+## Anita's yes (01-01) and the check's corrections (they win over the text above)
+Anita, 01-01: "sure", with Saint Petersburg's 11 Vitebsky lines going from a train every 8 minutes to one every 30 in front of her.
+`T-8638-check.md`, all four worked in:
+- **The call:** `share_guessed` runs after `s_of` and before `tph` is cached (realcorridors.py about 878); `tph` is built after it. It reads
+  only the lines that are on a piece (`li in on[pid]`), since `P["lines"]` is filtered later.
+- **The mark:** a line is guessed when none of its route's relations has an interval (conditional ones too), a stated rate (`ov.get("tph")`,
+  not `stated`) or a country rate. The floor is the smaller of 2 an hour and its own guess; the factor never goes over 1.
+- **`trim_lines` afterwards** may still cut lines on an overfull pair. That is today's behavior and stays.
+- **Osaka's airport lines** aren't part of this task: stated frequencies for them belong to T-8670.
+- **Order:** T-8653 and T-8641, then T-8661 (it merges doubled lines in Saint Petersburg, Moscow and Osaka, so the counts change), then this.
+  Count again after T-8661, before building: the proof compares with that new count, not with T-8638-counts.md. Then a short last check.

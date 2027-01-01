@@ -18,17 +18,17 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
-  - Context: The data run, after 0.6's release branch and Anita's yes (a-2027-01-01-10), then attractions.json, the doc counts and the changelog item. Shared with T-8634's.
+  - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Map files and page views are approved; the map reading tool is asked (a-2027-01-01-26). Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:the bus update, with a softer figure than planned} Driving in the hills inside a zone is too fast
-  - Context: Planned 01-01: main roads and highways slow by the slope round both ends of a drive, buses too. Two flat valleys with a range between stay as they are. No commute solves. Figures are with Anita. The sim half is the trainworld orchestrator's; the data goes with the light pass after 0.6. notes/T-7723-plan.md
+  - Context: Planned at half the first strength, as Anita asked on 01-01 (Shimla to Solan 44 to 60 minutes): main roads and highways slow by the slope round both ends of a drive, buses too. Goes with the bus update, its data as the last data pass. No commute solves. The sim half is the trainworld orchestrator's. notes/T-7723-plan.md
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
   - Context: Done 12-29 and 12-30 and checked on disk: 227 of 228 US zones, all 114 in China and North Korea, and the five airports. Left: Onslow County in North Carolina, whose two small colleges stopped the step before T-8259's own rule let it through. One zone, a few minutes, with the first data run after 0.6.
   - Goal: Onslow County's students come from the official counts, as in the other 227 zones.
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
-  - Context: The data run with T-7201's, after 0.6's release branch and Anita's yes (a-2027-01-01-10), then attractions.json, the wiki text and the changelog item.
+  - Context: The data run with T-7201's, after 0.6's release branch, then attractions.json, the wiki text and the changelog item.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
@@ -91,9 +91,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end
   - Context: Shift+click on a station, then on past it: the next leg starts at the near end and lies over the platforms. The station is lost in route_op_as (wasm/route.rs), which keeps only the near junction. In 0.5.2.1 too, by the code. Cause and fix: notes/diag-track-chain-2027-01-01.md. For 0.6 if it is clean by the cut.
   - Goal: A leg that goes on from a station starts as a click on that station does, in both directions.
-- T-8669 [P4] {L:small-fixes} Cable continued through a station starts at its far end
-  - Context: T-8668 mended this for all track but cable. For a cable station near a loose end the page sends the cable's end node in place of the station's (app/src/map/trackSnap.ts 162-172, openEnd), so the next piece starts on the near side. Two separate drags work. Found in T-8668's Opus review, finding 1.
-  - Goal: A cable drawn on from a station with Shift+click leaves it on the side it goes to.
+- T-8669 [P4] {L:small-fixes} Cable joins stations placed first, from either side
+  - Context: Three lone cable stations in a line, tried in the game 01-01: one drag between two of them is refused in half the directions, Shift+click through the middle one both ways. The page swaps a clicked station for its nearer loose end, and a lone station's ends are equally far, so rounding picks the side. Plan in tree chainstation, notes/T-8669-plan.md.
+  - Goal: Two cable stations can be joined in either direction, and a cable goes on through a station.
 - T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
