@@ -106,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3853 [P3] {L:steam} {waits:no rush (her 12-29): released once, with offline cities included, never first an online one} Offline version with chosen cities
   - Context: Your TODO.md, 11-20: "when we build standalone, allow offline version, choose which cities you wanna have downloaded i guess (say how much storage each one will take up)". Also from the suggestions: "make downloadable (doesnt have to be offline, but just not on web, i guess)", which T-3729's standalone build covers. Design for you first.
 - T-8532 [P3] {L:steam} Replace data a paid download may not ship
-  - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound can go any time.
+  - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.

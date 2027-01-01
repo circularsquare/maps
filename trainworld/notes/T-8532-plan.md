@@ -59,6 +59,8 @@ only for NUTS units, never for geoBoundaries' own. Paris's timetable is under th
 **Who runs what**: builders write code and unit tests only. World data's session runs every step that runs pipeline/ or writes data/packs, in every landing: the
 strip in 2, the dry runs in 3, the run in 4, the starts in 5b, 5 and 5c, the match in 6.
 
+**Landing 1 is dropped (orchestrator, 2026-12-31 20:32): today's snap stays.** Anita, 12-31: "i really like the current one though and its quite iconic. are we sure?" Its original is "Finger snap (recording)" by banan_ (then TKhelkar), CC0: https://freesound.org/people/banan_/sounds/387082/ . Our file is cut from the Pixabay copy (correlation 0.9999), whose page names TKhelkar on Freesound; same title and length, the audio not compared with Freesound's own file. Left: NOTICE.md, the credit notes and the about page name this link and CC0 in place of "freesound_community" (with T-8531's push); the open source copy may then include it. The text below is what was planned before.
+
 **1. Snap.** Compute three or four short snaps, mono 16 bit 24 kHz like today's file, at the same peak and length. Put them on a small page beside the old one,
 as the Rising tune was. She picks; the file is replaced under the same name, so no code changes. If none is as good, she picks a CC0 snap (needs a download and
 her yes). `NOTICE.md` loses its "four are Pixabay" count; the about page's "Finger snap recording by freesound_community" goes with T-8531's push. Check: typecheck, one placement heard.
