@@ -409,7 +409,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-31, agent t8484d)
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: Landing 4 is next: the Issues rows for lines full track cut. The clock button and its memory are in.
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
