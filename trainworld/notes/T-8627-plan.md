@@ -32,3 +32,9 @@ at the same size; both screenshots, and the SVG's size in MB and time to make it
 - `trainworld/app/src/diagram/cityNames.ts`
 - `trainworld/app/src/diagram/terminalBullets.ts`
 - `trainworld/app/src/ui/DiagramButton.tsx`
+
+## After the plan check (Neon, 12-31; notes/T-8627-check.md)
+
+- Also needed: `lineDashOffset` and the fill rule of `fill(path, rule)`. Not needed: `measureText`, `closePath`.
+- Paths come from `toPath` (draw.ts) and `diamondPath` (terminalBullets.ts): a `WeakMap` from the Path2D to its source (the Float64Array or the d string) that both fill. The sources are held already.
+- Two decimals are of the picture's pixels, after the transform, not layout units: small pieces (`speck`, `riverEnds`) would vanish otherwise. A dash of 0 (monorail's dots) is written as 0.01. The halo is a stroked text under the filled one.

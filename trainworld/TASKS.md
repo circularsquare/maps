@@ -223,7 +223,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8627 [P2] {L:map-look} Save the network diagram as SVG
   - Context: A player asked, and Anita 12-31: could we export the schematic map as svg and/or pdf. Today Save picture makes a PNG (diagram/view.ts picture).
   - Goal: Save picture offers PNG and SVG. The SVG opens in a browser and in Inkscape, looks like the PNG, and its lines and names stay shapes and text.
-- T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab
+- T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab (taking, 2026-12-31, agent t8628)
   - Context: Anita 12-31: move it right next to the Show network diagram button, since it's kind of similar and most people won't click it often.
   - Goal: The button is beside Show network diagram in the Cities tab, on a phone too, and gone from the map's corner.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
@@ -636,7 +636,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
-- T-8597 [P4] {L:translations} An open line panel changes language whole
+- T-8597 [P4] {L:translations} An open line panel changes language whole (taking, 2026-12-31, agent t8597)
   - Context: From T-8590: switching language with a line's panel open left 'Turning is full' in English, though its translations exist. Not traced; not compared with a panel opened straight in the other language.
   - Goal: Everything on screen is in the new language right after switching
 - T-8612 [P4] {L:schematic} Community cards mark monorail, rubber-tired and cable car lines
