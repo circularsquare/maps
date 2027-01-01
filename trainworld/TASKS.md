@@ -123,7 +123,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
-- T-8741 [P3] {L:steam} {waits:a second look at the 13 weak cities in older years, if Anita says yes} Satellite pictures a download may include
+- T-8741 [P3] {L:steam} Satellite pictures a download may include
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
   - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
   - Goal: Places come with openly licensed satellite pictures that look as good as today's
@@ -552,6 +552,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Samarkand's southwest: 98,750 people in no zone (report 1797256029). Gaps between zones are filled only up to 50 km2 (PIECE_MAX_KM2 in zone_borders.py), and a unit's leftover is kept only from 10% or 200 km2. Isfahan's north edge (141 km2) and Formosa in Argentina look the same, untested. Table: scratch/batchready/ready.md.
   - Goal: People between two zones belong to one of them, before Uzbekistan's turn in batch 6
   - Other: zone_borders.py, osm_units.py
+- T-8747 [P3] {L:borders} List populated districts no zone takes before each run
+  - Context: 01-01: about 4.6M people in 60 places are in no zone though the planner's rules read wrong there (scratch/norow/report.md). Its density test counts empty desert, and its distance test starts from the district's middle, not its people. What it leaves out stands in world_plan.json. The clear ones join batches 6 to 8 by hand.
+  - Goal: A run's start lists each district over 20,000 people in no zone whose people live close together or near enough, and each one a zone holds without naming it
+  - Other: world_plan.py, notes/T-5059.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
@@ -592,7 +596,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: notes/someday.md
 
 ### The next data batch on every pack
-- T-5848 [P2] {L:world-rebuild} {waits:world data's solve of batch 5 started, and one more Romania case with most blocks missing (first figures pass)} Joint solve warm-starts from the previous solve
+- T-5848 [P2] {L:world-rebuild} {waits:world data tries the correction inside the solve after 21:30, then one plan for T-8726 and T-5848} Joint solve warm-starts from the previous solve
   - Context: Planned 01-01 (notes/T-5848-plan.md): each zone starts from the factors its pack already holds, about 10 lines in joint_solve.rs. Saves about 5 of the 22 to 30 hours of batches 5 to 8 if it lands before batch 5. Waits for Anita's yes; the trainworld orchestrator builds it, world data checks Romania with the real program.
   - Goal: Recalculating a country after a small change takes about a third of the time, within the same half percent
 - T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips
@@ -610,9 +614,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: Anita 01-01: "doesn't matter that much. ideally yeah but is it hard to do this?" So yes if it is small.
   - Context: From T-3077: a click opens a city, and London's figure goes from 4.14M (stored) to 3.45M on the typical save, since outings from unopened neighbours aren't counted. With T-3077's stored figures, before their data run.
   - Goal: An opened city shows the same total as before, and its result gives only the train and walking parts
-- T-8726 [P2] {L:world-rebuild} Country solves stop before commutes between zones have settled
-  - Context: Found 01-01 on Romania (scratch/romania/result.md). A solve stops when each zone's jobs are within 0.5%. Commuters between zones are then still 3.8 to 6.5% from the exact answer in all, and single pairs over 1,000 commuters up to 43%. A stricter stop is being measured; T-5848's saved steps could pay for it.
-  - Goal: Commuters between two zones come out the same, within about 1%, however often a country is solved
+- T-8726 [P2] {L:world-rebuild} {waits:world data tries the correction inside the solve after 21:30, then one plan for T-8726 and T-5848} Country solves stop before commutes between zones have settled
+  - Context: Romania, 01-01 (scratch/romania/result2.md): two solves that stop at 0.005 lie 3.8 to 6.5% apart, single pairs up to 44%. Cause: each member's overall factor is 1.2 to 2.3 times too high against its fixed neighbors. One correction per member brings that to 1.1 to 1.9% on paper. Same file as T-5848.
+  - Goal: Solving a country twice gives nearly the same commuters, in no more time
   - Other: notes/T-5848-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
