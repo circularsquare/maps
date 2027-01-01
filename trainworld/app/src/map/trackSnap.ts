@@ -5,7 +5,7 @@ import { railHitPx } from "./strokeWidth";
 import type { NetworkRenderer } from "./renderer";
 import { buildMode } from "../game/buildMode";
 import { besideOn, levelReach, singleTrack, stationTrack, trackSettings, tool, drawingSpacing } from "../game/ui";
-import { CABLE_NEAR_M, cableLevel, openEnd, preferCableNode } from "./cableStart";
+import { CABLE_NEAR_M, cableLevel, openEnd, ownEnds, preferCableNode } from "./cableStart";
 import { joins, specOf } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
@@ -109,8 +109,14 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   }
   // Compare with the nearest end only, so a farther end cannot change which station wins.
   if (cableStation) {
-    const gap = hit?.kind === "node" && w.nodes.get(hit.node)!.ports === 1
-      ? Math.hypot(hit.lx - cableStation.lx, hit.ly - cableStation.ly) / kAtY(cableStation.ly) : Infinity;
+    let gap = Infinity;
+    if (hit?.kind === "node") {
+      const { anchor, anchorM } = w.nodes.get(cableStation.node)!, piece = anchor === undefined ? undefined : edgeOf(w, anchor);
+      const own = piece && anchorM !== undefined ? ownEnds(anchorM, piece.lengthM) : null;
+      // (the station stands for its own piece's ends, a joint there too; another cable's loose end is measured)
+      if (own && ((own.a && hit.node === piece!.a) || (own.b && hit.node === piece!.b))) gap = 0;
+      else if (w.nodes.get(hit.node)!.ports === 1) gap = Math.hypot(hit.lx - cableStation.lx, hit.ly - cableStation.ly) / kAtY(cableStation.ly);
+    }
     if (preferCableNode(stationDistance, best, gap)) hit = cableStation;
   }
   // T-3190: zoomed in with single track picked, a double's loose end is picked by either of its two tracks: the
@@ -166,6 +172,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
           if (s.anchor === node.anchor && s.anchorM !== undefined && s.platform) others.push(s.anchorM);
         }
         const end = openEnd(node.anchorM, edge.lengthM, w.nodes.get(edge.a)!.ports === 1, w.nodes.get(edge.b)!.ports === 1, others);
+        if (end === "both") return hit;
         if (end) {
           const tip = w.nodes.get(edge[end])!, [lx, ly] = toLocal(tip.lng, tip.lat);
           return { kind: "node", node: tip.id, lx, ly };

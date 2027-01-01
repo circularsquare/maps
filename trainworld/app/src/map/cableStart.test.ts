@@ -1,7 +1,7 @@
 // docs/ui-building.md "Drawing track" (T-8219)
 import { LEVEL_M } from "../game/types";
 import { samePosition, toLngLat } from "./geo";
-import { cableLevel, openEnd, preferCableNode } from "./cableStart";
+import { cableLevel, openEnd, ownEnds, preferCableNode } from "./cableStart";
 
 function check(actual: unknown, expected: unknown) {
   if (actual !== expected) throw new Error(`expected ${expected}, got ${actual}`);
@@ -39,4 +39,13 @@ check(openEnd(13, 200, true, false, []), "a");
 check(openEnd(100, 200, true, true, []), null);
 check(openEnd(25, 200, true, false, []), null);
 check(openEnd(18, 200, true, false, [13]), null);
-check(openEnd(17, 30, true, true, []), "b");
+check(openEnd(17, 30, true, true, []), "both");
+// T-8669: a station placed on open ground, its ends 20 m out give or take rounding
+check(openEnd(20, 40.000003, true, true, []), "both");
+check(openEnd(20, 40.000003, false, true, []), "b");
+check(openEnd(20, 39.99996, true, false, []), "a");
+check(openEnd(20, 40, false, false, []), null);
+check(openEnd(17, 60, true, true, [43]), "a");
+check(ownEnds(20, 40.000003).b, true);
+check(ownEnds(21, 200).a, false);
+check(preferCableNode(8, 0, 20.1), false);

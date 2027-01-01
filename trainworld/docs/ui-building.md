@@ -301,9 +301,10 @@ the map (`map/touch.ts`, `Tools.tap`, `ui/TouchBar.tsx`).
 Track is drawn through points, double and quad alike. The geometry is in [track-and-service.md](track-and-service.md) 6.1.
 
 - **Drawing cable**. Carry on from a loose end or the last station on its piece within 20 m of it.
-  If both ends qualify, use the nearer one. Elsewhere start or end a separate cable at the pointer, including on
+  If both ends qualify, as at a station placed on open ground, use the one on the side the cable goes to. Elsewhere start
+  or end a separate cable at the pointer, including on
   a waypoint. Snap to the middle of a station from within half a platform length or 12 px. Prefer the station
-  to a loose end only when the two are within 20 m of each other. Otherwise use the nearer point.
+  to an end of its own piece or another cable's loose end only when the two are within 20 m of each other. Otherwise use the nearer point.
   Keep the picked level if it clears the cable you hit and every cable within 20 m by at least one level. Otherwise try one level up,
   one down, two up and so on within the bar's range. If none clears, the usual crossing check applies at the picked level.
   Only that point changes level. The bar stays put and the preview shows the ramp.
