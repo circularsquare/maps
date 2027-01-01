@@ -389,9 +389,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8572 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Real network lines stay on the track planned for them
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
-- T-8573 [P3] {L:real-networks} Real corridors keep their number of tracks
-  - Context: notes/realtrains-2026-12-31.md: new plans lay 1 to 2 double tracks near Ladozhsky (was 3) and split one route's patterns over pairs. In realcorridors.py: find where pairs are lost, and one operator's lines between the same two stops take one route (route_hops; PATH runs on the B's track at 33 St). After the task on planned track.
-  - Goal: Moscow and Saint Petersburg keep their suburban tracks when rebuilt, and PATH keeps to its own track in New York
+- T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
+  - Context: Plan: notes/T-8573-plan.md. Real networks lay up to 11 double tracks where the map has one: a line on the up track and one on the down count as two railways. PATH runs on subway track at 33 St. One file, realcorridors.py; players get it with the next rebuild.
+  - Goal: Rebuilt real networks have the tracks the map shows, or the fewest more that their trains need, and PATH keeps to its own track in New York
 - T-8574 [P3] {L:real-networks} {waits:0.6 released, T-8572 and T-8573} Trams don't crawl over tiny track pieces
   - Context: Plan notes/T-8574-plan.md: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. After T-8572 and T-8573.
   - Goal: No rebuilt real network has a piece of track shorter than its two junctions need
@@ -405,6 +405,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8550 [P4] {L:real-networks} {waits:a player noticing} Moscow's ring in games already started
   - Context: T-8518: the shipped Moscow save stores line 14 from Likhobory and from Nizhegorodskaya as turning back, not as rings; loading keeps that. Trains wait 3 minutes there and turn. Service isn't short of what riders ask for. New games are right after the 63 are rebuilt.
   - Goal: Only if a player notices: both run round in games already started
+- T-8638 [P3] {L:real-networks} Suburban lines without a mapped frequency share their railway's trains
+  - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
+  - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
