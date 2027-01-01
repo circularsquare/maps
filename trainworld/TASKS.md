@@ -218,18 +218,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
 - T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
-  - Context: Anita 12-31: 'a bit sad how the isochrone map doesnt eventually fill up the whole world. could we make it so that if we wait long enough it just keeps computing for the whole world if pinned?' 21:57: look B (darker where a car or plane is needed), light contour lines, a darker line where car or plane beats transit. Plan being made.
+  - Context: Landing 1 is on master: the world behind a pin by car and plane, and the light contour lines. Left: landing 2, the darker contour line, in tree t8615 (notes/T-8615-plan.md).
   - Goal: With a pin, travel times spread out until the world is covered
-- T-8624 [P3] {L:map-look} Read the driving times table without decoding it
-  - Context: setMarketDrives (app/src/game/marketRule.ts) turns the drives table into about 3 million objects in one piece: 0.3 to 0.5 s once, and about 80 MB held for as long as the page is open (T-8615's measurements, notes/T-8615.md). Phones run out of memory. The file is sorted, so driveOf can look a pair up in its bytes.
-  - Goal: Same figures for every pair, no decoding, and the memory gone. Counted before and after on the typical save.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself (taking, 2026-12-31, agent t8614)
+- T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself
   - Context: Anita 12-31: 'could we make them distinct? this will also help for like when we add POI placement'. Today visits go to the nearest spot with homes or jobs, at most 2 km away; Alcatraz has no bubble. Also serves T-8096.
   - Goal: An attraction has its own spot and bubble, and a stop beside it gets its visitors
 
@@ -362,9 +359,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
   - Context: Exact stops on, only the sign on the platform whose track runs back lit, then the arrow: trains run the line twice, 1,704 s against 1,041. Plan notes/T-8589-plan.md, checked. After T-8580, whose code it uses. For 0.6.
   - Goal: The arrow never makes a line run twice, whichever signs were lit
-- T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track
-  - Context: Automatic crossovers off, one waypoint past a stop, another platform clicked there: no offer, and the running line stops. Also a waypoint moves 787 m when a crossover is taken. Plan notes/T-8591-plan.md, checked. After T-8583. For 0.6.
-  - Goal: Every waypoint on a cut piece stays where it was put.
 - T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
   - Context: From T-8580's tests (its notes): on a ring line with an end at C, Shift+click 600 m past C puts the waypoint at B, the ring's other end, so C keeps its signs. By either click trains go 10.7 km farther and don't turn close behind C, as the ring offers another trip.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
@@ -406,15 +400,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8599 [P2] {L:timetables} Exact's shift moves the train that is marked
-  - Context: Anita 12-31, on 8800: plus and minus shift the next train (7:39), not the thick one under the time line; then nothing moves. It seems to shift trains still to leave, not running ones. Her diagnostics (77), (78) of 20:14 in Downloads.
-  - Goal: Plus and minus move the marked train, or say why it can't move
-- T-8600 [P2] {L:timetables} Exact's panel keeps its height when a time changes
-  - Context: Anita 12-31: each click on a stop time's plus or minus changes the whole panel's height for a frame, 'really jarring'.
-  - Goal: Changing a stop time moves nothing else on screen
-- T-8601 [P2] {L:timetables} The first and last stop show their stop time
-  - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
-  - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
 - T-8623 [P3] {L:timetables} Done builds every crossover of an offer that was taken
   - Context: T-8591's builder 12-31, notes/T-8591.md: with Auto-build crossovers off, an offer of 2 crossovers taken and then Done builds only the one for turning, and the line stays planned. apply_offer_inner marks only spec.turn crossovers as the game's own
   - Goal: After taking the offer, Done builds all of its crossovers and the line runs
