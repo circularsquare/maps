@@ -89,9 +89,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8609 [P2] {L:small-fixes} Buttons at the top of every tab are equally tall (taking, 2026-12-31, agent t8609)
-  - Context: Anita 12-31, pictures: the Cities tab's top buttons are shorter than the Stations tab's, the Cash tab's two are taller. The trophy and the achievements medal a tad bigger; the other three Cities icons stay.
-  - Goal: The top buttons of all tabs have one height
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -223,10 +220,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
-- T-8602 [P2] {L:map-look} The title moves up once the start screen has loaded (taking, 2026-12-31, agent t8602)
+- T-8602 [P2] {L:map-look} The title moves up once the start screen has loaded
   - Context: Anita 12-31, picture: since the new loading screen the top of the start screen is empty and the saves list is short. Shift the title up once loaded.
   - Goal: More saves fit on the start screen than now, and nothing jumps while loading
-- T-8603 [P2] {L:map-look} The isochrone map's colors go on past red (taking, 2026-12-31, agent t8603)
+- T-8603 [P2] {L:map-look} The isochrone map's colors go on past red
   - Context: Anita 12-31, legend picture: after red at 4h continue to medium orange, yellow, green, blue, dark blue and dark purple; 'currently it just looks like a lot of red', the red part not very wide.
   - Goal: Trips of 4 to 24 hours show in clearly different colors, with a narrow red
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
@@ -383,9 +380,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
   - Context: From T-8580's tests (its notes): on a ring line with an end at C, Shift+click 600 m past C puts the waypoint at B, the ring's other end, so C keeps its signs. By either click trains go 10.7 km farther and don't turn close behind C, as the ring offers another trip.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
-- T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type
+- T-8607 [P2] {L:track-rework} {waits:the split is after 0.6, about two days; the hover is its own task} Some tracks of a bundle can become any type
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
+- T-8610 [P2] {L:track-rework} Greyed track type buttons say which types work
+  - Context: T-8607's plan, section 1 (checked): for 0.6 the hover says to select all tracks for this type, and that some tracks can be regular or high speed. The split itself comes after 0.6.
+  - Goal: With some tracks selected, a greyed type button says what works
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -421,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8599 [P2] {L:timetables} Exact's shift moves the train that is marked
+- T-8599 [P2] {L:timetables} Exact's shift moves the train that is marked (taking, 2026-12-31, agent t8599)
   - Context: Anita 12-31, on 8800: plus and minus shift the next train (7:39), not the thick one under the time line; then nothing moves. It seems to shift trains still to leave, not running ones. Her diagnostics (77), (78) of 20:14 in Downloads.
   - Goal: Plus and minus move the marked train, or say why it can't move
 - T-8600 [P2] {L:timetables} Exact's panel keeps its height when a time changes
@@ -436,7 +436,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8608 [P2] {L:fares} Maglev starts at 1.5x fares, and the chart says so
   - Context: Anita 12-31: 'we should maybe revert the default maglev to 1.5. thats probably where people want it... we can maybe just explain that its at 1.5x fare'. Undoes T-8567 (f735a41db).
   - Goal: A new game's maglev charges 1.5x, and the effective time chart names that
-- T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches
+- T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches (taking, 2026-12-31, agent t8606)
   - Context: Anita 12-31: full running cost only for a line that reaches its mode's top speed (metro 100); one that peaks at 70 pays less by itself; a limit lowers it more. Stepping the limit down stops once where the saving ends. Changes T-8489.
   - Goal: A metro line that never passes 70 km/h costs less to run without a limit
 

@@ -1,7 +1,7 @@
 # Plan: 0.6, the next big update
 
 Kept by the trainworld orchestrator, rewritten in place. **Aim: the evening of January 1 or January 2** (Anita, 12-31: "we should probably aim to get 0.6 out like maybe tomorrow evening or the day after. i feel like theres not much remaining for us to do. i mostly just need to playtest tmr i think to make sure terminals aren't wrong in some weird way").
-0.5.2.1 is live since 2026-12-27 17:36 (notes/plan-0.5.2.1.md). State below: 2026-12-31 20:25.
+0.5.2.1 is live since 2026-12-27 17:36 (notes/plan-0.5.2.1.md). State below: 2026-12-31 20:57.
 
 ## The aim
 
@@ -28,27 +28,31 @@ out but at a high level start thinking". What misses it is decided when release 
 - Achievements, the hat shop, mods, name settings, Taiwan as one real network, 61 real cities rebuilt with right names and stop order.
 - Friends: game and server parts written, off (T-3850).
 
-## Where it stands (12-31 20:25)
+## Where it stands (12-31 20:57)
 
 **No feature freeze** (Anita, 12-31 17:50: "dont hold back on putting things into 0.6, we did not feature freeze. if its an improvement (and not like a completely independent new feature) thheres no reason to not put it"; 17:40: "we still have like ~30 hrs til release"). What is finished and tested at the cut goes in.
 On master (19:10): everything planned before today and the evening's ten landings: T-8581 (both parts), T-8558, T-8587, T-8585, T-8582 landing A, T-8579 landing A, T-8584, T-8586. Data: **freeze 20261231-152131**, kept, publishable. 8800 is 59553fa05 on it. Trial release build of d168fd135: artifacts/trainworld/publish/20261231-152131-trial (61 starts, 2,226 of 2,226 lines run; leaks pass).
 **Speed against 0.5.2.1** (typical, 3 pairs, scratch/bench06/compare.txt): every wait and memory the same within the range; processor time while loading 12% more (range 7%).
 The 12 terminal steps of the playtest list were played on 8800: one fault (T-8584).
 
-| Task | For players | State (20:25) |
+Since 20:25 also on master, not on 8800: T-8583, T-8590, T-8594, T-8484 landing 4, T-8609. **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
+
+| Task | For players | State (20:57) |
 |---|---|---|
-| T-8579 B, T-8582 B1, T-8588 | Rebuild price with the trains a slower line buys, Delete on a selected station, four Modes columns on a phone | on master, not on 8800 |
-| T-8583 | Trains sent past a last stop turn close behind it | landing |
-| T-8590 | 0.6's texts in 15 languages, her 18 changes in | landing; a last small round for later texts and the changelog |
-| T-8580 | A waypoint past a Terminal turns its sign off (her yes) | built; Opus review in (review/t8580-opus.md), Neon's still to run, then rebase on T-8583 and the long tests |
-| T-8595 | Buses don't reach 94 km/h on ordinary streets | built, one better test, then the same long tests as T-8580 |
-| T-8484 landing 4 | Issues rows for lines that full track cut (her yes) | building (tree t8484d), app only |
-| T-8591, then T-8589 | Waypoints on track a crossover cuts; the arrow after a sign on the far platform | plans checked; wait for T-8580's files |
-| Snap sound | Finger snap tuned toward today's sound | agent makes three candidates; she picks; a download needs her yes |
-| T-8438 | Planned crossovers go with their line | after 0.6 |
+| T-8580 | A waypoint past a Terminal turns its sign off | both reviews passed; the landing agent runs the long tests; its builder does edit work and a game look. Tonight's 8800 is built from its commit |
+| T-8606 | Running cost by the speed a line really reaches; the limit's steps stop where the saving ends | building (t8606, Opus), sim; plan checked |
+| T-8599, T-8600, T-8601 | Shifting a marked train, the jumping panel, stop time at the ends | building (t8599, Opus), a little sim; plan checked; 8600 and 8601 can land alone |
+| T-8603 | Isochrone colors past red | reviewed, with the landing agent |
+| T-8602 | Title moves up on the start screen | built; last change: no move without saves |
+| T-8604, T-8596 | Stripes, dots and towers on the schematic; table headings in other languages | building (t8604, t8596b), app only |
+| T-8605 with T-8608 | Break-even hover names the country; maglev fare back to 1.5x | after t8596b (same files), app only |
+| T-8610 | Greyed track type buttons say which types work | next free builder, app only, 15 minutes (T-8607's plan, section 1) |
+| T-8591, then T-8589 | Waypoints on track a crossover cuts; the arrow after a sign on the far platform | plans checked; after T-8580; Opus with an Opus review |
+| Last translation round | troubleList.below and every new text of tonight, and the changelog | T-8590 stays open for it |
+| T-8607 | Some tracks of a bundle as any type | after 0.6, about two days; plan checked |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.
-Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (never ask again), arrow's hover "Trains reverse past the station", bus rule yes (the whole of it with coaches, T-8317).
+Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (never ask again), arrow's hover "Trains reverse past the station", today's finger snap stays (only its credit changes, CC0 by banan_), no bus change in 0.6.
 
 ### The order
 
