@@ -1,6 +1,14 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8531 [P2] {L:releases} The credits name every source and its right licence (2027-01-01): The about page's corrected credits went live with 0.6 on 01-01 (website 74a9b0c); the satellite credit in the game is right on master and comes with the next update.
+- T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips (2027-01-01): closed without code: done. Landing 2 in b7d36e98b; riders on typical equal to the bit..
+- T-8292 [P4] {L:edit-speed} Leaving through tracks searches only as far as useful (2027-01-01): closed without code: done. Landed 40d358639; game-day-324 opens with a peak of 476 MB instead of 1,109, 42 held saves the same bytes..
+- T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them (2027-01-01): closed without code: done. Landed f2aa65466; full Rust 1,888 passed. R124's sentence has Anita's ok (01-01 09:52, 'r124 fine')..
+- T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim (2027-01-01): closed without code: planned and measured: not worth it now. notes/T-8516-plan.md: 30 old saves through 0.6's sim come out with the same lines, but it frees only 3,300 of 140,000 lines (2.4%) and leaves an old model beside the new one; same idea closed as T-7803. Reopen when a plan would spend over a day rewriting the old repairs, and freeze the release live then..
+- T-8690 [P2] {L:timetables} Platforms show when all their lines only board (2027-01-01): closed without code: done. Landed 7b36873f0. The edit-work counts the builder's report left were run by the landing agent on the joint tree: typical less work in 3 of 93 steps and more in none, big the same in all 93..
+- T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station (2027-01-01): Waits behind one faster line are counted once per station; landed 4ee36a61b, full Rust and held saves pass.
+- T-8723 [P3] {L:help-tutorial} The wiki matches what 0.6 does (2027-01-01): Done: eight pages mended, four prices named in sim/ with the same values. Close check (Neon): done.
 - T-8717 [P3] {L:community} Small fixes in Friends after its first pictures (2027-01-01): The Friends window's small fixes are in with T-8718; taking back a sent request needs the server and is T-8721. Rest: T-8721.
 - T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review (2027-01-01): Done: the cable exception, the Share dialog closing, and the platform clicks. Close check (Neon): done.
 - T-8718 [P1] {L:community} Friends buttons go behind a dots menu and into Settings (2027-01-01): Done: a dots menu per person, one row per person, turning off moved to Settings; players see it once friends is on. Close check (Neon): done.

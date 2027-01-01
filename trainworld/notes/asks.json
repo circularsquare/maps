@@ -1,13 +1,5 @@
 [
   {
-    "id": "a-2027-01-01-41",
-    "title": "is a service worker that keeps only a",
-    "text": "Ask Anita: is a service worker that keeps only a \"can't be reached\" page fine, given your 11-19 decision against one? (from r-f4f31593 T-8675, report)",
-    "since": "2027-01-01",
-    "by": "Plan: playing from Spain on match days",
-    "role": "main"
-  },
-  {
     "id": "a-2027-01-01-43",
     "title": "On a line set by number of trains,",
     "text": "Ask Anita: On a line set by number of trains, slow trains that let expresses pass can come in too late for their next trip, which is then not run. May every train of the line wait a few extra minutes at the ends, only where the line then runs more trips in total? Example: a line with 3 trains, one every 32 min, misses about 1 in 3 busy trips by my count. With at most 14 more minutes on a 95 minute round trip it would run one about every 36 min and miss few. You agreed to whole gaps between trains on 12-20, but that would stand one of the 3 trains. I'd do minutes. (from r-976a0417 T-8683, report)",
@@ -16,59 +8,11 @@
     "role": "main"
   },
   {
-    "id": "a-2027-01-01-46",
-    "title": "(her text drafts are in the plan's \"Player",
-    "text": "Ask Anita** (her text drafts are in the plan's \"Player text\" table) (from r-650b7e1f T-3377, report)",
+    "id": "a-2027-01-01-53",
+    "title": "The trip explorer and \"Random rider\" draw a",
+    "text": "Ask Anita: The trip explorer and \"Random rider\" draw a change between stations as a straight dashed line. Should that follow the passages too? Pick: yes, as a small task after this one. (from r-f1584746 T-8729, report)",
     "since": "2027-01-01",
-    "by": "Plan mods, first step (T-3377)",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-47",
-    "title": "Download one Wikipedia file for the new attractions list (4.0 GB)",
-    "text": "Wikipedia's download site refused our script (error 403), so could you download this file in your browser? It is September 2026's page views, 4.0 GB, and it decides how many visitors each sight without a published count gets. Leave it in Downloads and say when it is done; I delete it after reading it. No rush: until then the game keeps today's attractions list. https://dumps.wikimedia.org/other/pageview_complete/monthly/2026/2026-09/pageviews-202609-user.bz2",
-    "since": "2027-01-01",
-    "by": "world",
-    "role": "world"
-  },
-  {
-    "id": "a-2027-01-01-48",
-    "title": "Download two official student count files, France and Germany?",
-    "text": "Students in French and German zones would then be on the right campuses, by official counts, as in the US. France: the higher education ministry's list of students per school for 2025-26, a CSV of about 6 MB (43 MB with all years), from data.enseignementsup-recherche.gouv.fr, free to use with credit. Germany: Destatis's report on students at universities, winter 2025/26, an Excel file of about 2 MB from destatis.de, free to use with credit. We don't know yet if the German one has counts per town; opening it tells us.",
-    "since": "2027-01-01",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-49",
-    "title": "When you draw a bus line, should each",
-    "text": "Ask Anita: When you draw a bus line, should each click be a stop, with the game adding more only where you leave 800 m or more between clicks? I'd say yes. Two far clicks still make a whole line. (from r-a73fdaeb T-8320, report)",
-    "since": "2027-01-01",
-    "by": "Design: laying bus stops (T-8320)",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-50",
-    "title": "On a wide road with separate sides, should",
-    "text": "Ask Anita: On a wide road with separate sides, should the bus come back on the other side by itself, with one click putting a stop on both sides? I'd say yes, built last, since it is the biggest. (from r-a73fdaeb T-8320, report)",
-    "since": "2027-01-01",
-    "by": "Design: laying bus stops (T-8320)",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-51",
-    "title": "Dragging a bus stop today bends the route.",
-    "text": "Ask Anita: Dragging a bus stop today bends the route. Should it move the stop along the street, and bend the route only when you drag it to another street? I'd say yes. Dragging the road between stops still bends it. (from r-a73fdaeb T-8320, report)",
-    "since": "2027-01-01",
-    "by": "Design: laying bus stops (T-8320)",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-52",
-    "title": "Laying bus stops: the six changes in the picture",
-    "text": "Picture: C:/Users/anita/projects/maps/artifacts/trainworld/review/bus-laying.png. The rule: a bus stop is where you put it, and you can click, drag and delete it. Three choices. (1) Each click while drawing is a stop, and the game adds more only where clicks are 800 m or more apart. (2) Dragging a stop moves it along the street; dragging it to another street bends the route there. (3) On a wide road with two sides the bus comes back on the other side by itself, and one click puts a stop on both; the biggest one, built last. We'd do all six. Existing lines keep their stops.",
-    "since": "2027-01-01",
-    "by": "orch14",
+    "by": "Plan T-8729: walks inside stations",
     "role": "main"
   }
 ]

@@ -44,9 +44,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8531 [P2] {L:releases} {waits:her word on the website push} The credits name every source and its right licence
-  - Context: NOTICE.md is right on master and the about page is corrected in the website folder, not committed: it goes out on her word (a-2026-12-31-3), with the CBS line copied again from cbs.gov.il first. Left in the game: the satellite credit in app/src/map/basemap.ts still has EOX's old address and wording (now EOxCloudless, https://cloudless.eox.at, CC BY-NC-SA 4.0).
-  - Goal: Every credit row in that file marked missing or wrong is right on the about page and in NOTICE.md
+- T-8732 [P2] {L:releases} {after:T-8720} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
+  - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
+  - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
 
 ## Demand
 
@@ -68,7 +68,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7973 [P2] {L:edit-speed} {waits:T-8438 on master, same files} A platform click uses what its hover worked out
+- T-7973 [P2] {L:edit-speed} A platform click uses what its hover worked out
   - Context: Hovers of busy platforms take 130 to 455 billion instructions, in the background; the click repeats that work (93 to 460). Landing 2 of notes/T-8655-plan.md keeps what a hover worked out, clicks then take 9 to 22. After T-8655 and T-8438.
   - Goal: Clicking a platform that was pointed at takes under 2 s on the Boston save: line 60 at 5515, line 182 at 10293.
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
@@ -89,8 +89,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
-  - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
+- T-4242 [P2] {L:timetables} {waits:a plan, being written} Weekend riders follow weekend trains
+  - Context: Anita 01-01: 'we can maybe unblock weekend demand recalc', maybe as a setting. Recalculate only around lines that run on one kind of day; 2 of 40 saves have such lines. Design notes/T-4242-design.md option b, measured in T-4242-measured.md. First a fresh plan: memory measured, and whether the whole weekend as a setting is worth it.
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
   - Other: also from T-3346: weekend rows with their own hours, weekend-only lines and the board's weekday/weekend tabs (half built, notes/T-3346.md and artifacts/trainworld/tt2-unported-2026-11-19.patch), reusing GabrielMoraez's PR 13, credited
 
@@ -108,6 +108,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
+- T-8735 [P3] {L:steam} {waits:the plan in T-8736, which says what a place's download holds} Places window of the downloadable game in pictures
+  - Context: Anita 01-01: 'we can also continue working on standalone game version maybe'. Landing 1 of notes/T-3853-plan.md: the window to choose places and their sizes, and what the edge of a downloaded place looks like. Needs her yes before it is built.
+  - Goal: Anita has seen both in pictures and said yes or what to change
+- T-8736 [P3] {L:steam} {waits:a plan, being written} The downloadable game's own window opens the game
+  - Context: Landings 2 and 5 of notes/T-3853-plan.md: the street map's address as a page setting, then the Electron app. Windows and Linux first, no Mac (Anita 01-01: 'um. okay'). Her 01-01: pack satellite, hill shading and real railways into each region's download too, ideally in the first release. Plan first: sizes per region and whether each licence allows it.
+  - Goal: A Windows program opens the game, plays with internet, and keeps its saves after closing
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -143,9 +149,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8672 [P4] {L:demand-ideas} {waits:T-3077 on master, same code} An opened city counts trips from unopened neighbors
   - Context: Opening a city lowers its trips to other places, 19 percent at the median city, until its neighbors are open, since outings that start there aren't counted. Anita 01-01: 'doesn't matter that much. ideally yeah but is it hard'. The stored everyday total already holds them (notes/T-3077-plan.md, line 46). Train share of opened cities falls slightly.
   - Goal: A city's trips to other places stay the same when it is opened.
-- T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips
-  - Context: Landing 1 is in: way_back.rs groups the stations riders can travel between both ways, and nothing reads the groups, so no rider moved. Left: landing 2, where riders use them.
-  - Goal: A commute counts as rail only if there is a way home.
 - T-8700 [P3] {L:demand-ideas} {waits:T-8687 and T-8684 on master} Trips home in the evening look at trains going home
   - Context: From T-8687's plan, by reading: evening trips home are chosen on the evening's trains to work, so a line with only outbound evening trains (possible in Exact) carries nobody home, and one with only inbound ones carries them anyway.
   - Goal: An evening trip home uses the trains that run home at that hour.
@@ -238,12 +241,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
+- T-8733 [P1] {L:map-look} {waits:diagnosis and a plan, being written (notes/stray-lines-plan.md)} The game notices stray lines and reports them
+  - Context: Anita 01-01: straight lines all over the map still happen to players, we can't reproduce it and have no diagnosis. T-7408 tried one fix, cause unproven. She suggests the game catches it and sends it.
+  - Goal: A browser that draws stray lines notices, tries to mend itself, and we learn the chip and which test failed
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8723 [P3] {L:help-tutorial} The wiki matches what 0.6 does (taking, 2027-01-01, agent wikipass)
-  - Context: 0.6 is live since 01-01 13:35. Pages on upkeep, full trains, train speed, tracks, ferries and the new modes (rubber tire metro, monorail, maglev, cable cars) were to get one pass before it. Compare each page with docs and code as released (4728fa1f8).
-  - Goal: Every wiki page states 0.6's rules and prices, each new mode has its facts, and wiki/read is filled in again.
 - T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
   - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
@@ -257,6 +260,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
+- T-8737 [P2] {L:schematic} {waits:a design and pictures for Anita, being written} Players can adjust their schematic map by hand
+  - Context: Anita 01-01: many players love their schematic maps, export them and fix them in an image editor. She wants nudging lines, stations and maybe water in the game, easier than an image editor but still powerful. Design first, with pictures.
+  - Goal: Anita has picked a design from pictures, and a plan says how the changes survive edits to the network
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -274,7 +280,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} {waits:Anita: may acorn be downloaded from npm (asked 01-01 14:07)} Mod support beyond forks
+- T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
@@ -337,12 +343,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8319 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
-- T-8320 [P3] {L:buses} {waits:the picture of today against proposed, then Anita's yes} Laying bus stops and routes feels natural
+- T-8320 [P3] {L:buses} {waits:plan check; then after T-8318, same files} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
+  - Plan: notes/T-8320-plan.md
 - T-8595 [P2] {L:buses} {waits:the bus update: Anita 12-31, all bus changes at once} Buses don't reach 94 km/h on ordinary streets
   - Context: Landing 1 of notes/T-8317-plan.md (model and tests there). Anita 12-31: 'a bus in a town can reach 94 km/h on a normal street if the stops are really far apart? that does seem a bit buggy. maybe we should do this change even earlier?' For 0.6.
   - Goal: A bus on a street drives at the street's speed, however far its stops are
+- T-8727 [P3] {L:buses} {after:T-8320} Delete a bus line's stops except the ends
+  - Context: Anita 01-01, with her yes to all of T-8320: a way to quickly delete all stops except the endpoints, since Manual will now keep the stops.
+  - Goal: One action leaves a bus line with its two end stops, and undo brings the rest back
+- T-8730 [P3] {L:buses} {waits:the bus stops task T-8320, which comes first} Bus depots make nearby buses a bit cheaper
+  - Context: Anita 01-01, in her words file: draw a depot like a station box, its size is its capacity. Lines ending nearby keep buses there overnight by themselves and cost slightly less. While placing you see which lines could use it, then how full it is. The line isn't drawn to it. Part of the bus update.
+  - Goal: A player places one depot, sees which lines use it and how full it is, and those buses cost less
+  - Plan: notes/bus-depots-plan.md
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
   - Context: Package F: the sim's whole-list scans, after T-8203 and T-8370.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
@@ -363,13 +377,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7655, closed 12-24 as not worth about 4% of those lines' trains (24% at worst). 49 of 90 such lines need an end wait to let expresses pass and get none. Plan written.
   - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
   - Other: notes/T-7655-plan.md, T-7653.md
-- T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station
-  - Context: From T-2241's counts (notes/T-2241.md): in 6 of 35 saves with two or more faster lines, one faster line's waits count 3 to 5 times at a station, where two is the most. Korea save, Line 1 express: 17.5 min of waits one way in the figures, about 4.4 on the trains. Likely overlapping stretches from capacity::stretches.
-  - Goal: A slow line's figures count each wait behind a faster train once
 - T-8652 [P3] {L:passing-tracks} {waits:one plan with T-8704 and T-8699 by the track lead: as built, many lines run fewer trips} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
-- T-8665 [P3] {L:passing-tracks} {waits:T-8651 on master, same file (plan and check done)} The slowest of three speeds leaves before the middle one
+- T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one (taking, 2027-01-01, agent fastfirst)
   - Context: Opus review of T-8651, finding 4 (artifacts/trainworld/review/t8651-T-8651-final-20270101073826579866-opus.md). passing_waits in timing.rs times every line before installing any waits, so the slowest line sees the middle one on its average waits and can leave ahead of it. Time the lines fastest first, installing each before the next. After T-8652.
   - Goal: Where three speeds share a track, no train leaves a passing station ahead of a faster one it then holds up.
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
@@ -418,13 +429,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8715 [P2] {L:real-networks} {waits:T-8653 (ringway) on master; plan written} Track planner counts a one-way ring's trains on one track
   - Context: From T-8653: the planner still counts the trains of a ring that runs one way per line on both tracks. Berlin's S41 runs 14.7 trains an hour and S42 16.0, the map asks 18.25.
   - Goal: Berlin's ring lines get within one train an hour of the map's figure, before the networks are rebuilt.
-- T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
-  - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
-  - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
-- T-8607 [P2] {L:track-rework} {waits:the split is after 0.6, about two days; the hover is its own task} Some tracks of a bundle can become any type
+- T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type (taking, 2027-01-01, agent sometracks)
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
 - T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform (taking, 2027-01-01, agent ringclose)
@@ -437,24 +445,30 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8633 [P4] {L:track-rework} {waits:a player who meets it} A waypoint's dot stays right while a track move waits
   - Context: Plan: notes/T-8633-plan.md, medium, needs a new save level. While a move of built track waits for Construct, a waiting line's waypoint dot stays on the old track, and a click on the line where it is drawn misses. Dot and click have to land together.
   - Goal: A waiting line's waypoint is shown and clicked where Construct puts it
-- T-8682 [P3] {L:track-rework} {waits:0.6's release branch (layouts and proof in report r-eca6ce07)} A Rust test for cables run through lone stations
+- T-8682 [P3] {L:track-rework} {waits:T-8607 on master, same test file edit_table_tests.rs} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
 - T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal (taking, 2027-01-01, agent turnsigns)
   - Context: Release review 0.6, can wait 4; notes/T-8714-plan.md, Number 4: trains that stop on the way out and turn beyond a Terminal get no signs.
   - Goal: The signs show there, the platform the trains stop at stays recognisable, and a click on a sign turns them there.
+- T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
+  - Context: From T-8165 (its notes, Opening, left out): opening an exact ring with one-way stops repeats one and loses the other; on an automatic line a one-way stop can change to the other way. Stops vanish or the route gets longer.
+  - Goal: Opening a loop gives each way the stops its lap made, as both laps are cut at a place on the path
+- T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
+  - Context: Anita 01-01: in a station complex, people changing stations move as a grey bubble in a straight line. She wants them to go along the passageways and platforms and never leave the white station area.
+  - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
+- T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes
+  - Context: Found 01-01 by random edits on the shipped 0.6 model: ops_for in track/wasm/copy.rs keeps the branch point's old id, then edit.rs:75 is out of bounds. Four copies in a minute stop the track model for good. Repeat: scratch/died06/cliprep.mjs with clip-pre.twt.
+  - Goal: Copying such a piece works, without the planned branch, and a test covers it
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8680 [P2] {L:timetables} {waits:T-8687 on master, same files (plan checked)} Riders who board don't pay a stop's extra time
+- T-8680 [P2] {L:timetables} Riders who board don't pay a stop's extra time (taking, 2027-01-01, agent boardstop)
   - Context: T-8676, played 01-01: a stop's whole length is added to the ride (app/src/workers/demandPack.ts:173), for people boarding there too, on top of half the gap, so they wait twice; a player reported 'Wait counted twice at timed transfers'. Express stop 31 s to 11:10: 63,250 transit trips to 58,057.
   - Goal: A longer stop costs the riders staying aboard, and those who board wait once.
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
-- T-8690 [P2] {L:timetables} Platforms show when all their lines only board (taking, 2027-01-01, agent platarrows)
-  - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
-  - Goal: A stop set through the line shows its arrows on the map's platform.
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
@@ -478,16 +492,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8292 [P4] {L:edit-speed} {waits:the last round of test saves compared, after today's landings} Leaving through tracks searches only as far as useful
-  - Context: Counted 01-01: move_stops in passing.rs searches without a limit, then refuses any trip that isn't the stored one's way. On game-day-324 that is 35.5 of 49.9 million labels, memory 469 to 1,109 MB. A probe limited to twice the stored trip's time peaked at 476, same saves. The plan's two bullets save nothing. Notes in tree loadmem2.
-  - Goal: Converting game-day-324 stays under 608 MB, and every held save converts the same.
-  - Other: notes/T-7925.md
-- T-8655 [P4] {L:edit-speed} {waits:T-8438 on master, same files} Hovering a line with many stops counts less
+- T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
-  - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
-  - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -496,7 +503,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} {waits:world data: the two airports' points, in its airport pass or the next} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-8110 [P2] {L:airports} {waits:world data's next data run and three small files from Anita} Eleven more airports get airport trips
+- T-8110 [P2] {L:airports} {waits:world data's next data run, which takes the two new rows} Eleven more airports get airport trips
   - Context: 14 airports have their trips, in freeze 20261229-054833. Two more rows found 12-29: Ulaanbaatar 2,180,000 (2024) and St Kitts 337,676 (estimate), in scratch/orchestrator/t8110/rows2.csv; they join the next data run. Avalon, Santa Cruz and Freeport wait for three small files (asked 12-29). Nothing usable published for Vientiane, Yangon, Kabul, Alexandria, Paro and St Vincent after two searches.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
@@ -562,7 +569,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: notes/someday.md
 
 ### The next data batch on every pack
-- T-5848 [P2] {L:world-rebuild} {waits:the Romania numbers and whether batch 5's packs keep their joint blocks} Joint solve warm-starts from the previous solve
+- T-5848 [P2] {L:world-rebuild} {waits:world data's solve of batch 5 started, and one more Romania case with most blocks missing (first figures pass)} Joint solve warm-starts from the previous solve
   - Context: Planned 01-01 (notes/T-5848-plan.md): each zone starts from the factors its pack already holds, about 10 lines in joint_solve.rs. Saves about 5 of the 22 to 30 hours of batches 5 to 8 if it lands before batch 5. Waits for Anita's yes; the trainworld orchestrator builds it, world data checks Romania with the real program.
   - Goal: Recalculating a country after a small change takes about a third of the time, within the same half percent
 - T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips
@@ -576,14 +583,18 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Her 12-16: someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets how many trips of 25-300 km people make: Yakutsk's make 2.3 times Russia's average. Long trips by purpose is dropped (Anita 12-27); holidays are a purpose of their own already. notes/T-6742.md, notes/T-6754.md
   - Goal: Isolated places make a believable number of long trips, by a design she agrees with before any fit or build.
   - Other: notes/T-6742.md
-- T-8644 [P3] {L:world-rebuild} {waits:Anita} Opening a city doesn't lower its trips to other places
-  - Need from Anita: Count everyday trips that start in a neighbour not opened yet, from the start? Lowers opened cities' train share slightly. Pick: yes.
+- T-8644 [P3] {L:world-rebuild} {waits:world data's next data run, whose stored figures it builds on} Opening a city doesn't lower its trips to other places
+  - Other: Anita 01-01: "doesn't matter that much. ideally yeah but is it hard to do this?" So yes if it is small.
   - Context: From T-3077: a click opens a city, and London's figure goes from 4.14M (stored) to 3.45M on the typical save, since outings from unopened neighbours aren't counted. With T-3077's stored figures, before their data run.
   - Goal: An opened city shows the same total as before, and its result gives only the train and walking parts
+- T-8726 [P2] {L:world-rebuild} Country solves stop before commutes between zones have settled
+  - Context: Found 01-01 on Romania (scratch/romania/result.md). A solve stops when each zone's jobs are within 0.5%. Commuters between zones are then still 3.8 to 6.5% from the exact answer in all, and single pairs over 1,000 commuters up to 43%. A stricter stop is being measured; T-5848's saved steps could pay for it.
+  - Goal: Commuters between two zones come out the same, within about 1%, however often a country is solved
+  - Other: notes/T-5848-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} {waits:Anita: may the French and German student count files be downloaded (asked 01-01)} Official student counts per institution in France and Germany
+- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany
   - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
   - Goal: Students in French and German zones are on the right campuses, by official counts.
   - Other: notes/T-315.md; sources found 01-01: artifacts/trainworld/scratch/studentsrc/sources.md
@@ -595,3 +606,6 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: Japan's jobs total and public service are off.
   - Goal: Both fixed.
   - Other: notes/someday.md
+- T-8734 [P3] {L:jobs-places} {after:T-315} German students are where their universities are
+  - Context: Landing B of notes/T-315-plan.md: Destatis counts per site (689 sites, 2,864,160 students, downloaded 01-01) have towns only in their names, so a hand-checked table of places is needed. Today Munich has 57,000 students, officially 111,000.
+  - Goal: Every German site's students are in its town, and the national total is exact
