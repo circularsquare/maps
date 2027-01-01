@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 01-01 17:04 UTC)
+# Trees waiting to land (landing agent, 01-01 17:37 UTC)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,7 +16,7 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in (01-01, newest first): T-8709 (bf2e139d2, for the next 8800), T-8683 (cd477c290, sim/ b5d7ecc17, full Rust recorded), T-8673 (7842131d3), T-8706 (399c364ff), T-8705 (42e934e35), T-8698 (aef14126b), T-8702 (419de179f), T-8701 (766861a4d, 8800 is built from it), T-8696 (e203b588e), T-8685 (97d5d7882, the rest is T-8693), T-8691 (06887879e), T-8681 (f17d7d6e2), T-8688 (78e8e6aa7), T-8674 (d8110a511), T-8669 (cac4eb52f), T-8641 (4b35af83f), T-8658 (9dca1fadf, 8800 is built from it), T-8668 (2414ac303) with T-8645 (e0eeae7a3): sim/ 43be9bb3d has the recorded full Rust pass 0.6 needs, T-8565 (c396), T-8573 (f18a7af9e), T-8663 (def061ce6), T-8656 (20bc1655f), T-8593 (29dd389d7), T-8572 (78cf319db), T-8660 (42ee99ef1), T-8642 (1b24dc606, open for the data run), T-8614 landing 2 (9e1e21a3d, open: share visits near zone borders, after 0.6), T-8571 (25e67ef9a), T-8574 (781a24491), T-8648 (5b88b018b), T-8649 (2c3eb1e91), T-8640 with T-8639 (cd27e9fc9), T-8463 (1d60ab8bd), T-8294 (249459fad), T-8308 (57c1ff865), T-8636 (efa408065), T-8292 (a8141a84d, open: part 2 after 0.6), T-8626 (46adfa2be), T-8643 (1d10ac5fe), T-8637 (472db8a87), T-8366 (26d0fca89), T-8620 (7f58b5761), T-8634 step 1 (6e5229d71, open for the data run), T-8246 with T-8228 (1aace2a80), T-8625 (420ba8fa4), T-8631 (2c2acb981), T-7201 step 1 (1af347bd0, open for the data run), T-8576 (fdae92c47), T-8614 landing 1 (54fd39f6e).
+Last in (01-01, newest first): T-8707 (164e31594, the commit to cut 0.6 from, sim/ 08471b46a, full Rust recorded), T-4074 (30931962a), T-8709 (bf2e139d2), T-8683 (cd477c290, sim/ b5d7ecc17, full Rust recorded), T-8673 (7842131d3), T-8706 (399c364ff), T-8705 (42e934e35), T-8698 (aef14126b), T-8702 (419de179f), T-8701 (766861a4d, 8800 is built from it), T-8696 (e203b588e), T-8685 (97d5d7882, the rest is T-8693), T-8691 (06887879e), T-8681 (f17d7d6e2), T-8688 (78e8e6aa7), T-8674 (d8110a511), T-8669 (cac4eb52f), T-8641 (4b35af83f), T-8658 (9dca1fadf, 8800 is built from it), T-8668 (2414ac303) with T-8645 (e0eeae7a3): sim/ 43be9bb3d has the recorded full Rust pass 0.6 needs, T-8565 (c396), T-8573 (f18a7af9e), T-8663 (def061ce6), T-8656 (20bc1655f), T-8593 (29dd389d7), T-8572 (78cf319db), T-8660 (42ee99ef1), T-8642 (1b24dc606, open for the data run), T-8614 landing 2 (9e1e21a3d, open: share visits near zone borders, after 0.6), T-8571 (25e67ef9a), T-8574 (781a24491), T-8648 (5b88b018b), T-8649 (2c3eb1e91), T-8640 with T-8639 (cd27e9fc9), T-8463 (1d60ab8bd), T-8294 (249459fad), T-8308 (57c1ff865), T-8636 (efa408065), T-8292 (a8141a84d, open: part 2 after 0.6), T-8626 (46adfa2be), T-8643 (1d10ac5fe), T-8637 (472db8a87), T-8366 (26d0fca89), T-8620 (7f58b5761), T-8634 step 1 (6e5229d71, open for the data run), T-8246 with T-8228 (1aace2a80), T-8625 (420ba8fa4), T-8631 (2c2acb981), T-7201 step 1 (1af347bd0, open for the data run), T-8576 (fdae92c47), T-8614 landing 1 (54fd39f6e).
 Running: nothing.
 **Riders bases**: T-8614's landing 2 (9e1e21a3d) counts sights up to 3 km from a zone's cells, where it was 2. Riders of `figures` from before it can't be compared with later ones. A change to which zone counts a sight shows only in the built game (`perf_bench run`, field `riders` of perfbench/runs/<label>-<save>-1.json): compare every line there. In the game at 9e1e21a3d: 7,156,304 by transit on the typical save, 50,625,723 on the big one (perfbench/dist/landing-8614).
 **Memory of the trip workers' WASM** (MB a worker, `perf_bench run`, 01-01; the sizes seem to grow in steps of about 32):
@@ -50,7 +50,7 @@ Settled in all: typical 1,803 in 0.5.2, 1,798 on master (two runs), 1,816 with T
 
 ## Next, in this order
 
-- For 0.6: navi (T-8707, Navigation window, app only). Nothing may move sim/ off b5d7ecc17 before the release branch.
+- For 0.6: nothing waits. Nothing may move sim/ off 08471b46a before the release branch.
 - After the release branch is made: ringway (T-8653, sim/src/real_finish.rs, its two doc files are uncommitted on purpose), t8646, t8650, turnrule (T-8659), t3077 (all switched off or waiting for it).
 - A tree that adds a docs/track-rules.md row needs `--rules-ok <ask id>`: the id is in notes/asks-log.jsonl.
 - **T-8595** (tree tbus): held. Anita, 12-31: all the bus changes go out together. Reviewed, no findings; keep the tree.
