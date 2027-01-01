@@ -943,6 +943,9 @@ void main() {
   if (!bus && !cabin && sl > 1e-3) {
     float hc = 0.5 * sl, s = dot(c.xy / c.w * half_vp - 0.5 * (bs + fs), nrm);
     k = clamp(-2.0 * s / (hc * hc + s * s), -2.0 / px.x, 2.0 / px.x);
+    // a body drawn longer than its chord turns no further than the real one: kept over the whole drawn
+    // length, the bend would multiply the turn, and with it the globe's 32-bit rounding
+    k *= min(1.0, sl / px.x);
     float hx = 0.5 * px.x;
     ends = k * hx * hx / (1.0 + sqrt(max(0.0, 1.0 - k * hx * k * hx)));
   }

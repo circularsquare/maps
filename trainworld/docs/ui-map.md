@@ -776,7 +776,8 @@ flags 32 (the room drawn on this box), 64 (its side), 128 (park and ride), 256 a
   about zoom 19), shared by pills and cars so the switch never shrinks a train. A train pill's
   minimum length is 2.2 / 0.75 times that screen width. It bends with its track along the circle
   through its ends and middle; it faces along the chord between its train's real ends, never the longer drawn pill's,
-  so zoomed out it is not turned across a turn back's reversal just ahead of or behind it (T-6088). Each car is turned along the chord between its ends and bends along its own
+  so zoomed out it is not turned across a turn back's reversal just ahead of or behind it (T-6088). A drawn train never turns
+  by more than its real body turns on the track, so a pill drawn longer than its train bends less to match (T-8696). Each car is turned along the chord between its ends and bends along its own
   circle the same way, so the consist snakes round curves (a tram's street corner too) and stays on the route
   at terminals (notes/T-047.md, T-4075). One instanced draw for all trains, positions from keyframes on the
   GPU, less each train's lag (below). A line's run is sampled every 50 m, and where its track strays more than
