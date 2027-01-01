@@ -16,3 +16,6 @@ Then run `watch.py`'s two lines and `tasks.py upnext list` on the real TASKS.md 
 - `trainworld/tools/startlist.py`
 - `trainworld/board/test_watch.py`
 - `trainworld/docs/orchestrator.md`
+
+## T-8630 is wider (Anita, 12-31)
+A priority only orders tasks: a P4 is open, counted and offered like any other, and only a wait mark holds a task back. Every place that parks P4 or the Someday section loses that special case (tasks.py, startlist.py, task_tree.py, build.py, history.py, docs/orchestrator/tasks.md).

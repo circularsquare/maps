@@ -3143,3 +3143,11 @@
 {"t": "2027-01-01T02:44:53Z", "name": "t8617", "tasks": ["T-8617"], "tree": "t8617", "trivial": "a longer list of phrases"}
 {"t": "2027-01-01T03:01:11Z", "name": "t8618", "tasks": ["T-8618"], "tree": "t8618"}
 {"t": "2027-01-01T03:14:35Z", "name": "t8621", "tasks": ["T-8621"], "tree": "t8621", "trivial": "her own wording; merging four rows into two in one window"}
+{"t": "2027-01-01T03:16:09Z", "name": "t8615", "tasks": ["T-8615"], "tree": "t8615"}
+{"t": "2027-01-01T04:11:57Z", "name": "t8623", "tasks": ["T-8623"], "tree": "t8623"}
+{"t": "2027-01-01T04:14:24Z", "name": "t8624", "tasks": ["T-8624"], "tree": "t8624"}
+{"t": "2027-01-01T04:45:11Z", "name": "t8628", "tasks": ["T-8628"], "tree": "t8628", "trivial": "one button moves from the map's corner to the Cities tab's button row"}
+{"t": "2027-01-01T04:47:06Z", "name": "t8597", "tasks": ["T-8597"], "tree": "t8597", "trivial": "one text left in the old language after switching; find the cause and its cousins"}
+{"t": "2027-01-01T04:50:52Z", "name": "t8630", "tasks": ["T-8630"], "tree": "t8630", "trivial": "the plan check's own smaller version, taken as it proposed it"}
+{"t": "2027-01-01T04:52:14Z", "name": "t8627", "tasks": ["T-8627"], "tree": "t8627"}
+{"t": "2027-01-01T04:56:25Z", "name": "t8620", "tasks": ["T-8620"], "tree": "t8620", "trivial": "the rule is in the goal: pick by the schedule shown, as T-8599 did in the schedule window"}
