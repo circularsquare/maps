@@ -444,6 +444,7 @@ fn riders_wait_at_ports() {
     // 200 an hour each way all day: boarding at the first port of each run, alighting at the last
     let mut v = vec![1.0f32; PERIODS];
     v.extend([l as f32, 2.0, 2.0]);
+    v.extend([0.0; 2 * PERIODS]);
     for &(h0, h1) in PERIOD_HOURS.iter() {
         let x = 200.0 * (h1 - h0) as f32;
         v.extend([x, 0.0, x, 0.0, 0.0, x, 0.0, x]);

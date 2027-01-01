@@ -6,8 +6,9 @@ use crate::track::service::hour_window;
 #[wasm_bindgen]
 impl TrackApi {
     /// Demand's riders for the boarding account (T-164), as `Boarding::set_riders` reads them:
-    /// 5 busiest-hour factors, then per line its id, run 0 and run 1 stop counts `n0`, `n1`, and
-    /// per period boardings then alightings at each of its `n0 + n1` route nodes. One kind of day's
+    /// 5 busiest-hour factors, then per line its id, run 0 and run 1 stop counts `n0`, `n1`, per period the
+    /// riders aboard as each run's trains reach its first stop, and per period boardings then alightings at
+    /// each of its `n0 + n1` route nodes. One kind of day's
     /// (T-260, T-262: 0 weekday, 1 Saturday, 2 Sunday; a train reads the day whose timetable it runs, `Boarding::trip_kind`, a platform the hour's, `Boarding::kind_at`).
     pub fn set_riders(&mut self, packed: Vec<f32>, day: u32) {
         self.boarding.set_riders_day(&packed, day as usize);

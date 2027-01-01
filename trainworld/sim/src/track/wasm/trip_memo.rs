@@ -200,6 +200,7 @@ mod tests {
         let mut v = vec![1.0f32; PERIODS];
         for l in [x, y] {
             v.extend([l as f32, 2.0, 2.0]);
+            v.extend([0.0; 2 * PERIODS]);
             for &(h0, h1) in PERIOD_HOURS.iter() {
                 let r = 300.0 * (h1 - h0) as f32;
                 v.extend([r, 0.0, r, 0.0, 0.0, r, 0.0, r]);
@@ -240,6 +241,7 @@ mod tests {
             let mut w = vec![1.0f32; PERIODS];
             for l in [x, y] {
                 w.extend([l as f32, 2.0, 2.0]);
+                w.extend([0.0; 2 * PERIODS]);
                 for &(h0, h1) in PERIOD_HOURS.iter() {
                     let r = 500.0 * (h1 - h0) as f32;
                     w.extend([r, 0.0, r, 0.0, 0.0, r, 0.0, r]);
@@ -256,6 +258,7 @@ mod tests {
         let mut saturdays = vec![1.0f32; PERIODS];
         for l in [x, y] {
             saturdays.extend([l as f32, 2.0, 2.0]);
+            saturdays.extend([0.0; 2 * PERIODS]);
             for &(h0, h1) in PERIOD_HOURS.iter() {
                 let r = 200.0 * (h1 - h0) as f32;
                 saturdays.extend([r, 0.0, r, 0.0, 0.0, r, 0.0, r]);

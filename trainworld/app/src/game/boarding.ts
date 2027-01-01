@@ -9,7 +9,7 @@ import { signal } from "@preact/signals";
 import { BOATS, boatOf, type Boat } from "./boats";
 import { BUSES, busSizeOf, type BusSize } from "./buses";
 import type { DemandView } from "./demand";
-import { ridesOn, run0Stretch, runStops } from "./lineRuns";
+import { figuresFit, ridesOn, run0Stretch, runStops } from "./lineRuns";
 import { TRAIN_TYPES } from "./trackSpecs";
 import type { LineStats } from "./types";
 import { nextTrip, profileLine, profileRun } from "../map/profiles";
@@ -22,11 +22,12 @@ export const accountVersion = signal(0);
 export const QUEUE_STRIDE = 13;
 
 /** Demand's riders as `TrackApi.set_riders` reads them: the busiest-hour factors, then per line
- * its id, run 0 and run 1 stop counts (`n0`, `n1`) and, per period, boardings then alightings
- * at each route node (`n0 + n1`). Null while a result has no per-node riders. */
+ * its id, run 0 and run 1 stop counts (`n0`, `n1`), per period the riders aboard as run 0's and run 1's
+ * trains reach their first stop (0 where the loads don't fit the stops) and, per period, boardings then
+ * alightings at each route node (`n0 + n1`). Null while a result has no per-node riders. */
 export function packRiders(dv: DemandView): Float32Array | null {
   let size = 5;
-  for (const [, l] of dv.lines) if (l.board && l.alight) size += 3 + 2 * (l.board[0]?.length ?? 0) * l.board.length;
+  for (const [, l] of dv.lines) if (l.board && l.alight) size += 3 + 2 * (1 + (l.board[0]?.length ?? 0)) * l.board.length;
   if (size === 5) return null;
   const out = new Float32Array(size);
   for (let p = 0; p < 5; p++) out[p] = dv.peakHourFactor[p] ?? 1;
@@ -39,6 +40,12 @@ export function packRiders(dv: DemandView): Float32Array | null {
     out[i++] = Number(id);
     out[i++] = n0;
     out[i++] = n1;
+    const known = figuresFit(l.loads, n0, l.backCount, l) && l.loads.length === l.board.length;
+    for (let p = 0; p < l.board.length; p++) {
+      for (const [stretch, stop] of [[0, 0], [n0 - 1, n0]]) {
+        out[i++] = known ? Math.max(0, l.loads[p][stretch] - l.board[p][stop] + l.alight[p][stop]) : 0;
+      }
+    }
     for (let p = 0; p < l.board.length; p++) {
       out.set(l.board[p], i);
       i += nodes;

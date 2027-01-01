@@ -158,6 +158,7 @@ mod tests {
     fn asymmetric_riders(l: u32, r0_ab: f32, r1_cb: f32) -> Vec<f32> {
         let mut v = vec![1.0; PERIODS];
         v.extend([l as f32, 3.0, 3.0]);
+        v.extend([0.0; 2 * PERIODS]);
         for p in 0..PERIODS {
             let (h0, h1) = PERIOD_HOURS[p];
             let dur = (h1 - h0) as f32;
@@ -231,6 +232,7 @@ mod tests {
 
         let mut v = vec![1.0; PERIODS];
         v.extend([l as f32, 4.0, 4.0]);
+        v.extend([0.0; 2 * PERIODS]);
         for p in 0..PERIODS {
             let (h0, h1) = PERIOD_HOURS[p];
             let x = 600.0 * (h1 - h0) as f32;

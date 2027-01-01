@@ -119,6 +119,7 @@ fn setup_apart(tph: f32, m: f64) -> (crate::track::world::TrackWorld, u32) {
 fn riders(l: u32, per_hour: [f32; PERIODS]) -> Vec<f32> {
     let mut v = vec![1.0; PERIODS]; // flat: the peak factor 1
     v.extend([l as f32, 3.0, 3.0]);
+    v.extend([0.0; 2 * PERIODS]);
     for p in 0..PERIODS {
         let (h0, h1) = PERIOD_HOURS[p];
         let x = per_hour[p] * (h1 - h0) as f32;
@@ -364,28 +365,39 @@ fn rush_days_read_their_own_account_or_a_weekdays_and_a_sundays() {
     assert_eq!((b.kind_at(tue, l as usize), b.kind_at(wed, l as usize)), (4, BACK));
 }
 
+/// A circle 0-1-2-3-4-5-0, ten trains an hour at high demand, and 100 riders an hour on run 0 for each
+/// `(from, to)`, who stay on past the first stop where `to` comes before `from`.
+fn circle(trips: &[(usize, usize)]) -> (crate::track::world::TrackWorld, u32, Vec<f32>) {
+    let (mut w, ns) = crate::track::tests::ring_fixture();
+    let mut stops = ns.clone();
+    stops.push(ns[0]);
+    let l = headway_line(&mut w, &stops, [10.0, 5.0, 2.5]);
+    let n = stops.len();
+    let mut v = vec![1.0; PERIODS];
+    v.extend([l as f32, n as f32, n as f32]);
+    let past = trips.iter().filter(|(from, to)| to < from).count() as f32;
+    v.extend(PERIOD_HOURS.iter().flat_map(|&(h0, h1)| [100.0 * (h1 - h0) as f32 * past, 0.0]));
+    for (h0, h1) in PERIOD_HOURS {
+        let x = 100.0 * (h1 - h0) as f32;
+        let mut board = vec![0.0; 2 * n];
+        let mut alight = vec![0.0; 2 * n];
+        for &(from, to) in trips {
+            board[from] += x;
+            alight[to] += x;
+        }
+        v.extend(board);
+        v.extend(alight);
+    }
+    (w, l, v)
+}
+
 /// T-798: on a circle 0-1-2-3-4-5-0, riders from 4 to 1 ride on through the first stop: the
 /// train leaves it with them aboard. The account's own total books them as boarding there again;
 /// the past 24 hours (the line panel's riders) count each of them once, where they first boarded.
 #[test]
 fn a_circle_carries_its_riders_round_through_the_first_stop() {
-    let (mut w, ns) = crate::track::tests::ring_fixture();
-    let mut stops = ns.clone();
-    stops.push(ns[0]);
-    let l = line(&mut w, &stops, [10.0, 5.0, 2.5]);
+    let (w, l, v) = circle(&[(4, 1)]);
     let n = 7;
-    let mut v = vec![1.0; PERIODS];
-    v.extend([l as f32, n as f32, n as f32]);
-    for p in 0..PERIODS {
-        let (h0, h1) = PERIOD_HOURS[p];
-        let x = 100.0 * (h1 - h0) as f32;
-        let mut board = vec![0.0; 2 * n];
-        let mut alight = vec![0.0; 2 * n];
-        board[4] = x;
-        alight[1] = x;
-        v.extend(board);
-        v.extend(alight);
-    }
     let mut b = Boarding::default();
     b.set_riders(&v);
     b.ensure(&w.net, &w.svc);
@@ -408,6 +420,27 @@ fn a_circle_carries_its_riders_round_through_the_first_stop() {
     let spans = v[7] as usize;
     let stops = &v[8 + 2 * spans..8 + 2 * spans + n];
     assert!((stops[4] - day).abs() < 0.02 * day && stops[0].abs() < 0.02 * day, "{stops:?}");
+
+    // with riders from 0 to 5 too, a quarter of those aboard would ride a whole lap by the alighting shares: every
+    // stretch still carries demand's load
+    let (w, l, v) = circle(&[(4, 1), (0, 5)]);
+    let mut b = Boarding::default();
+    b.set_riders(&v);
+    b.ensure(&w.net, &w.svc);
+    let ra = &b.accounts[0][l as usize].as_ref().unwrap().runs[0];
+    let i = ra.trains.deps.iter().position(|&d| d > 8.0 * 3600.0).unwrap();
+    // 100 an hour each, ten trains an hour then
+    for (k, want) in [20.0, 10.0, 10.0, 10.0, 20.0, 10.0].into_iter().enumerate() {
+        let load = ra.load[i * n + k] as f64;
+        assert!((load - want).abs() < 0.02 * want, "stop {k}: {load}, demand has {want}");
+        let day: f64 = ra.load.chunks_exact(n).map(|train| train[k] as f64).sum();
+        assert!((day - 240.0 * want).abs() < 0.02 * 240.0 * want, "stop {k}: {day} a day, demand has {}", 240.0 * want);
+        assert!(ra.load.chunks_exact(n).all(|train| train[k] > 0.0), "a train leaves stop {k} empty");
+    }
+    // the day's first train has those who ride on from its last ones: 200 an hour, 2.5 trains an hour at night
+    let first = ra.trains.deps.iter().position(|&d| d >= START_HOUR * 3600.0).unwrap();
+    let load = ra.load[first * n];
+    assert!((load - 80.0).abs() < 8.0, "the first train after 3:00 leaves with {load}, demand has 80");
 }
 
 /// T-6855 (R95): on an open line whose run 0 carries on into run 1 and whose run 1 turns back,
@@ -430,6 +463,7 @@ fn t6855_an_open_line_carries_riders_through_a_carry_on_end_only() {
     // and must let everyone off rather than carrying into run 0.
     let mut v = vec![1.0; PERIODS];
     v.extend([l as f32, n as f32, n as f32]);
+    v.extend(PERIOD_HOURS.iter().flat_map(|&(h0, h1)| [0.0, 100.0 * (h1 - h0) as f32]));
     for p in 0..PERIODS {
         let (h0, h1) = PERIOD_HOURS[p];
         let x = 100.0 * (h1 - h0) as f32;
@@ -753,9 +787,9 @@ fn t7595_a_tram_section_boards_180() {
 
         // A single group arrives together, so the next departure sees exactly 400 waiting.
         let empty = vec![0.0; 4 * PERIODS];
-        let lr = LineRiders { n: [2, 2], board: empty.clone(), alight: empty, come: vec![] };
+        let lr = LineRiders { n: [2, 2], board: empty.clone(), alight: empty, come: vec![], aboard: Default::default() };
         let run = simulate_with(&w.net, &w.svc, l, 0, &lr, &[1.0; PERIODS], false, true, false,
-            None, None, &[], &[(DAY + 8.0 * 3600.0, 400.0)], &mut vec![]);
+            None, None, &[], Some(&[(DAY + 8.0 * 3600.0, 400.0)]), &mut vec![]);
         let i = run.load.iter().position(|&load| load > 0.0).unwrap();
         assert_eq!((run.load[i], run.queues.q_after(i)), (400.0 - left, left));
     };
@@ -1119,6 +1153,7 @@ fn t309_real_save_runs_as_before() {
         for &l in &running {
             let n = b.svc.lines[l].stops.len();
             v.extend([l as f32, n as f32, n as f32]);
+            v.extend([0.0; 2 * PERIODS]);
             for p in 0..PERIODS {
                 let x = scale * (p as f32 + 1.0) * 37.0;
                 v.extend((0..2 * n).map(|k| if k % n + 1 < n { x } else { 0.0 }));
@@ -1166,11 +1201,13 @@ fn riders_changing_lines_arrive_with_their_train() {
     let mut v = vec![1.0; PERIODS];
     let hours = |p: usize| (PERIOD_HOURS[p].1 - PERIOD_HOURS[p].0) as f32;
     v.extend([l1 as f32, 3.0, 3.0]);
+    v.extend([0.0; 2 * PERIODS]);
     for p in 0..PERIODS {
         let (x, y) = (300.0 * hours(p), 200.0 * hours(p));
         v.extend([x, y, 0.0, x, y, 0.0, 0.0, 0.0, x + y, 0.0, 0.0, x + y]);
     }
     v.extend([l2 as f32, 3.0, 3.0]);
+    v.extend([0.0; 2 * PERIODS]);
     for p in 0..PERIODS {
         let z = 200.0 * hours(p);
         v.extend([z, z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0 * z, 0.0, 0.0, 0.0]);
@@ -1430,6 +1467,7 @@ fn a_long_lines_opening_day_runs_as_full_as_the_next() {
     let rate = 0.5 * 4.0 * w.svc.lines[l as usize].crush() as f32;
     let mut v = vec![1.0; PERIODS];
     v.extend([l as f32, n as f32, n as f32]);
+    v.extend([0.0; 2 * PERIODS]);
     for p in 0..PERIODS {
         let x = rate * (PERIOD_HOURS[p].1 - PERIOD_HOURS[p].0) as f32;
         let board: Vec<f32> = (0..2 * n).map(|k| if k % n + 1 < n { x } else { 0.0 }).collect();
@@ -1807,6 +1845,7 @@ fn past_day_moved_along_through_local_midnight_and_an_opening() {
     let l = line(&mut w, &s, [0.0, 0.0, 0.0]);
     let mut v = vec![1.0; PERIODS];
     v.extend([l as f32, n as f32, n as f32]);
+    v.extend([0.0; 2 * PERIODS]);
     // full trains at every stop all day: a trip over midnight takes in its stops after midnight first, and its fullest
     // is the first of the full ones by stop (the tie rule in `Run::advance`)
     for p in 0..PERIODS {
@@ -1895,6 +1934,7 @@ fn t6957_the_way_back_boards_on_its_own_stops() {
         let r1_mid = if fwd_kind { 0.0f32 } else { 100.0f32 };
         let mut packed = vec![1.0f32; PERIODS];
         packed.extend([l as f32, n0 as f32, n1 as f32]);
+        packed.extend([0.0; 2 * PERIODS]);
         for &(h0, h1) in PERIOD_HOURS.iter() {
             let dur = (h1 - h0) as f32;
             let (r0, r1, rm) = (200.0 * dur, 300.0 * dur, r1_mid * dur);
@@ -2001,6 +2041,7 @@ fn t6957_return_trip_loads_cover_skipped_and_split_stretches() {
 
         let mut packed = vec![1.0f32; PERIODS];
         packed.extend([l as f32, n0 as f32, n1 as f32]);
+        packed.extend([0.0; 2 * PERIODS]);
         for &(h0, h1) in PERIOD_HOURS.iter() {
             let dur = (h1 - h0) as f32;
             let (r0, r1) = (200.0 * dur, 300.0 * dur);

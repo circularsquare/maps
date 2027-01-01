@@ -183,6 +183,9 @@ pub struct LineRiders {
     /// T-1255: riders coming to each platform, laid out as `board` (at least its boardings: past them,
     /// riders demand's hold turned away there, T-5901); empty when demand sent none, and then the boardings
     pub come: Vec<f64>,
+    /// `[period][run]`: riders aboard as the run's trains reach its first stop, from the run before; read only
+    /// where one feeds it (`line_carry`)
+    pub aboard: [[f64; 2]; PERIODS],
 }
 
 impl LineRiders {
@@ -560,9 +563,9 @@ impl Hash {
 
 impl Boarding {
     /// Replace the riders. `packed`: 5 busiest-hour factors, then per line: line id, run 0 stop
-    /// count `n0`, run 1 stop count `n1`, then for each period, boardings at each route node
-    /// (run 0's `n0` stops, then run 1's `n1`, each in travel order: `n0 + n1`), then alightings
-    /// likewise. The demand result's own layout.
+    /// count `n0`, run 1 stop count `n1`, for each period the riders aboard as run 0's and run 1's trains
+    /// reach their first stop, then for each period, boardings at each route node (run 0's `n0` stops, then
+    /// run 1's `n1`, each in travel order: `n0 + n1`), then alightings likewise.
     pub fn set_riders(&mut self, packed: &[f32]) {
         self.set_riders_day(packed, 0);
     }
@@ -579,15 +582,17 @@ impl Boarding {
             self.peak[p] = packed[p] as f64;
         }
         let mut i = PERIODS;
-        while i + 3 <= packed.len() {
+        while i + 3 + 2 * PERIODS <= packed.len() {
             let (id, n0, n1) = (packed[i] as usize, packed[i + 1] as usize, packed[i + 2] as usize);
             i += 3;
+            let aboard = std::array::from_fn(|p| [0, 1].map(|r| packed[i + 2 * p + r].max(0.0) as f64));
+            i += 2 * PERIODS;
             let row = n0 + n1;
             let len = PERIODS * row;
             if i + 2 * len > packed.len() {
                 break;
             }
-            let mut lr = LineRiders { n: [n0, n1], board: vec![0.0; len], alight: vec![0.0; len], come: vec![] };
+            let mut lr = LineRiders { n: [n0, n1], board: vec![0.0; len], alight: vec![0.0; len], come: vec![], aboard };
             for p in 0..PERIODS {
                 for k in 0..row {
                     lr.board[p * row + k] = packed[i + p * 2 * row + k].max(0.0) as f64;
@@ -1528,9 +1533,8 @@ impl RunAccount {
 }
 
 /// Alighting share per period and stop: demand's alightings over the riders it has arriving.
-/// Where the run is `fed` (riders arrive aboard from the run before), it starts with enough aboard
-/// that no stop dips below zero; where it `rides_on`, the last stop lets off only its share too,
-/// elsewhere everyone.
+/// Where the run is `fed` (riders arrive aboard from the run before), it starts with the riders demand
+/// has aboard there; where it `rides_on`, the last stop lets off only its share too, elsewhere everyone.
 fn alight_shares(lr: &LineRiders, r: usize, fed: bool, rides_on: bool) -> Vec<f64> {
     let n = lr.n[r];
     let mut out = vec![0.0; PERIODS * n];
@@ -1538,18 +1542,7 @@ fn alight_shares(lr: &LineRiders, r: usize, fed: bool, rides_on: bool) -> Vec<f6
     let mut day_off = vec![0.0; n];
     for p in 0..PERIODS {
         let base = lr.slot(p, r, 0);
-        // a fed run reaches its first stop with riders from the run before: at least
-        // enough that no stop sees fewer than nobody aboard
-        let mut on = 0.0f64;
-        if fed {
-            let (mut x, mut low) = (0.0f64, 0.0f64);
-            for k in 0..n {
-                x -= lr.alight[base + k];
-                low = low.min(x);
-                x += lr.board[base + k];
-            }
-            on = -low;
-        }
+        let mut on = if fed { lr.aboard[p][r] } else { 0.0 };
         for k in 0..n {
             let a = lr.alight[base + k];
             day_in[k] += on;
@@ -1641,7 +1634,7 @@ fn simulate_line_pass(
         if !only[r] {
             continue;
         }
-        out[r] = Some(simulate_with(net, svc, l, r, lr, peak, warm[r], feeder[r].is_some(), rides_on[r], masks[r].as_deref(), row, eras, &[], &mut through[r]));
+        out[r] = Some(simulate_with(net, svc, l, r, lr, peak, warm[r], feeder[r].is_some(), rides_on[r], masks[r].as_deref(), row, eras, None, &mut through[r]));
     }
     for t in &mut through {
         if !t.is_empty() {
@@ -1658,9 +1651,7 @@ fn simulate_line_pass(
             continue;
         }
         if let Some(p) = feeder[r] {
-            if !through[p].is_empty() {
-                out[r] = Some(simulate_with(net, svc, l, r, lr, peak, warm[r], true, rides_on[r], masks[r].as_deref(), row, eras, &through[p], &mut vec![]));
-            }
+            out[r] = Some(simulate_with(net, svc, l, r, lr, peak, warm[r], true, rides_on[r], masks[r].as_deref(), row, eras, Some(&through[p]), &mut vec![]));
         }
     }
     for acc in out.iter_mut().flatten() {
@@ -1728,9 +1719,11 @@ impl Cum<'_> {
 /// Single pass of one run, with each stop's arrival mask (`line_masks`), the trains of kind of day
 /// `row` when given (`Service::run_deps_as`), else the line's calendar's, over `eras`, with
 /// `carry_in` (time, riders so far, in time order) joining the first stop's queue, and where
-/// `rides_on` the riders staying aboard at the last stop pushed to `carry_out`.
+/// `rides_on` the riders staying aboard at the last stop pushed to `carry_out`. With no `carry_in` yet,
+/// a `fed` run takes the riders demand has aboard there (`LineRiders::aboard`) for it, coming as its own do:
+/// from nobody, two passes would still miss those who stay aboard a whole lap.
 #[allow(clippy::too_many_arguments)]
-pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRiders, peak: &[f64; PERIODS], warm: bool, fed: bool, rides_on: bool, masks: Option<&[Arc<Mask>]>, row: Option<usize>, eras: &[Era], carry_in: &[(f64, f64)], carry_out: &mut Vec<(f64, f64)>) -> RunAccount {
+pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRiders, peak: &[f64; PERIODS], warm: bool, fed: bool, rides_on: bool, masks: Option<&[Arc<Mask>]>, row: Option<usize>, eras: &[Era], carry_in: Option<&[(f64, f64)]>, carry_out: &mut Vec<(f64, f64)>) -> RunAccount {
     let n = lr.n[r];
     let masks = masks.filter(|m| m.len() == n);
     let ls = &svc.lines[l];
@@ -1755,11 +1748,14 @@ pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &Line
     let m = trips.len();
     // T-3346 stage 2: each trip's own timetable
     let stop_dep = |t: &Trip| &ls.prof_of(r, t.level as usize, t.var).dep;
+    let stand_in = fed && carry_in.is_none();
+    let carry_in = carry_in.unwrap_or(&[]);
     let arrivals: Vec<Arrivals> = (0..n)
         .map(|k| {
             let per = std::array::from_fn(|p| {
                 let i = lr.slot(p, r, k);
-                lr.board[i].max(lr.come.get(i).copied().unwrap_or(0.0))
+                let own = lr.board[i].max(lr.come.get(i).copied().unwrap_or(0.0));
+                if stand_in && k == 0 { own + lr.aboard[p][r] } else { own }
             });
             match masks {
                 Some(m) => Arrivals::with_shared(per, peak, m[k].clone()),
@@ -1821,7 +1817,10 @@ pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &Line
         };
         acc.stop_open[k] = open;
         let arrs = &arrivals[k];
-        let carried = |t: f64| if k > 0 { 0.0 } else { carry_in[..carry_in.partition_point(|x| x.0 <= t)].last().map_or(0.0, |x| x.1) };
+        let brought = |t: f64| carry_in[..carry_in.partition_point(|x| x.0 <= t)].last().map_or(0.0, |x| x.1);
+        // without the warm-up day, those brought after the day's end come at its start, as `arrs` goes round the day:
+        // only differences over one day are read, where each group counts once
+        let carried = |t: f64| if k > 0 { 0.0 } else if warm { brought(t) } else { brought(t) + brought(t + DAY) };
         let arr = Cum(&|t| arrs.cum(t) + carried(t));
         let most = ls.waiting_cap(net, r, k);
         let mut q = 0.0f64;
