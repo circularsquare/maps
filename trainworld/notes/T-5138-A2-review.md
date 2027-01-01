@@ -38,3 +38,32 @@ saves, as the builder's note says. `T-3413.md` planned to drop it, which would m
 games would call a right latch wrong; players would notice nothing.
 
 VERDICT: FIX 2
+
+# Part two: `80e31b0` and `1171fe8` (turn copies, going back)
+By reading, 2027-01-01; F1 and F2 were not run. `go vet` is clean and the turn, shared, games, save check and clean-up tests pass with the switch off; the turn, games and clean-up ones also with it on. Someone was editing that
+folder by then (the A4 server step, 5 files), so this was the commit plus their changes. Line numbers are those of the commit.
+The three fixes in `80e31b0` are right: `done` takes a request back, `hops` is read by exact name, and `step` asks about the asker.
+**F1. The owner's own last version can go while only friends play.** Alice saves and leaves. Two ways:
+- The map changes hands six times between her, Bob and Cat (`withTurnCopy`, `trainworld_games.go:244`). That takes minutes if they mean it (or one friend with two accounts), a week of evenings if they don't. What
+  is left of hers is an ordinary backup, up to about a day older, or none for a young game: a version kept as a turn copy is never offered to those (`:1205`).
+- Alice is away for a month and Bob saves. `oldBackups` (`trainworld_expire.go:100`) counts 30 days from when a version was saved, so hers goes a day after Bob's save (with `TRAINWORLD_EXPIRE=on`).
+
+Fix, one rule: the newest turn copy with an empty `by` always stays. It comes on top of the last five when it isn't among them, `oldBackups` skips it while the newest version is a friend's, and
+`dropTurnCopy` takes it last (today a full account drops her good version before the wrecked one it just kept). Tests: six passes without the owner; 31 days away.
+
+**F2. After sharing stops, most turn copies can't be reached.** Stopping is what an owner does first after a friend wrecks a map, and then `back` is gone (no map). `GET .../backups/<k>` takes 0 to 3
+only (`trainworld_games.go:845`), so with three ordinary backups just the newest turn copy is left. The rest stay on disk and count for space, and only sharing again gets them back. The same when the switch is turned off.
+Fix: let the route take every place in the list (a game never shared has no more places, so still 404). `fetchBackup` in the game (`cloud.ts:216`) asks for 0 to 3 too: for A7.
+
+**The four calls**
+- Pinned copy: right, it is the only good one when the newest can't be vouched for. Name, picture and facts: fine, the next save puts them right. Forced save after stopping: right.
+- Five by turn: keep it, plus the owner's last (F1). That is at most one more file a game, 6 MB of her 256. One per person costs about the same but loses her good version once she opens a wrecked map and
+  saves. One per day loses the turns within a day, and Anita settled "before any of the last 5 turns".
+
+**Looked for and not found**
+- Space: each file is counted once, also when the pinned copy is gone back to; going back adds nothing. A friend's save with no room for her version is refused, and her own save of that map makes room.
+  Another game of hers can be `full` because of turn copies; the plan chose that, and they are few.
+- Going back while someone saves: both looks are under `gamesMu` and need the turn; a save of hers between them is kept as a turn copy, and a version gone meanwhile is `no-rev`.
+- Not shared, or switch off: `by` is empty on both sides, so the old rules run as before; new fields are left out when empty.
+
+VERDICT: FIX 2
