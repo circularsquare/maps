@@ -60,9 +60,10 @@ Docs, step 2: `track-and-service.md` about 2929 (making a line is never refused 
 ## Production files
 Landing 1, step 1 (after 0.6):
 - trainworld/app/src/map/networkLines.ts: small
-- trainworld/app/src/workers/clockPatchLines.ts, trainworld/app/src/map/aheadShow.ts: small each
+- trainworld/app/src/workers/clockPatchLines.ts: small
+- trainworld/app/src/map/aheadShow.ts: small
 
-Landing 2, step 2 (after 0.6):
+## Files of landing 2 (step 2, after 0.6; becomes the Production files block once landing 1 is in)
 - trainworld/sim/src/track/wasm/lines.rs: medium
 - trainworld/sim/src/track/wasm/crossovers.rs (a comment), trainworld/sim/src/track/wasm/edits.rs: small each
 - trainworld/sim/src/real_join.rs, trainworld/sim/src/real_finish.rs, trainworld/sim/src/bin/edit_fuzz.rs, trainworld/sim/src/bin/frontier.rs: small each (the call)

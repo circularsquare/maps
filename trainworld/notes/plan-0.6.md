@@ -44,8 +44,8 @@ On master since 8800's 53eb28e4a, in 8800 (9b58e0ef2): T-8596, T-8599 to T-8601,
 | T-8637 | New lines on high-speed track get high-speed trains at once | in the running sim round |
 | T-8308 | Trains on loop lines show all their riders | building; Opus review after |
 | T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | building, report by 11:00 |
-| T-8292 part 1 | Less memory on big saves | Opus PASS; old saves compared byte for byte |
-| T-8636 | Trip panel counts no home parking where nobody lives | building |
+| T-8292 part 1 | Less memory on big saves | ready, next sim round |
+| T-8636 | Trip panel counts no home parking where nobody lives | reviewed, two fixes to the walking share |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.
 Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (never ask again), arrow's hover "Trains reverse past the station", today's finger snap stays (only its credit changes, CC0 by banan_), no bus change in 0.6.

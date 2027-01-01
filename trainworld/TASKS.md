@@ -27,7 +27,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
   - Context: Done 12-29 and 12-30 and checked on disk: 227 of 228 US zones, all 114 in China and North Korea, and the five airports. Left: Onslow County in North Carolina, whose two small colleges stopped the step before T-8259's own rule let it through. One zone, a few minutes, with the first data run after 0.6.
   - Goal: Onslow County's students come from the official counts, as in the other 227 zones.
-- T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites (taking, 2027-01-01, agent t8631)
+- T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites
   - Context: About 20 pipeline and tool scripts each have their own User-Agent, and most say trainworld. Requests should name neither Anita nor her projects. One shared, neutral line that every script reads; the game's own server calls may keep theirs. T-7201 changes attractions_json.py's.
   - Goal: No data script tells an outside site which project it is for.
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go (taking, 2027-01-01, agent t8634)
@@ -144,11 +144,11 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders (taking, 2027-01-01, agent t8308)
+- T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders
   - Context: Plan: notes/T-8308-plan.md. Where trains carry riders on past an end, the account guesses the fewest aboard at the first stop: Yamanote's trains show 66% of their riders, Meijo's 74%, New York's Line 1 85%. Demand knows the number and isn't asked. Trips and money are right.
   - Goal: Trains on loop lines show the riders demand has aboard, on the typical save within 3%
   - Other: notes/someday.md
-- T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives (taking, 2027-01-01, agent t8636)
+- T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives
   - Context: From T-8615: trip.rs charges home parking for a start nobody lives at when either end has no station in reach, and nowhere else. Up to 20 min in the densest zones. Only the Trip panel's Parking, car total and shares use it; the isochrone map's darker line already leaves it out.
   - Goal: One rule for home parking everywhere in the Trip panel: none where nobody lives.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -238,7 +238,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8625 [P4] {L:map-look} The isochrone picture is made in a worker (taking, 2027-01-01, agent t8625)
+- T-8625 [P4] {L:map-look} The isochrone picture is made in a worker
   - Context: Plan: notes/T-8625-plan.md. After a pin or a pan the page stops for up to 0.16 s here and 0.5 s at phone speed while the picture is made, longer in a dense view. A thin worker makes it and the page only shows it. After 0.6.
   - Goal: No task of the isochrone picture over 50 ms on the page, and the same picture
 - T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
@@ -453,7 +453,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: Plan: notes/T-8463-plan.md, rewritten January 1 after its check: each place's price over new crossovers is kept for one click, direct trips are searched as today. By counts on the big save a waypoint's hover and the click after do 67 to 73% less work. After T-8366.
   - Goal: Each place is priced over new crossovers once a click
-- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening (taking, 2027-01-01, agent t8292)
+- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
   - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: smaller search entries (144 to 80 and 40 to 24 bytes), same answers, about 470 MB less at the peak. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
