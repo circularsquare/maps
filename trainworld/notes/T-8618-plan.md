@@ -116,3 +116,13 @@ the minutes and trains per hour are literals with their source named in a commen
 ## Time
 My guess: about 30 minutes for a builder (drawings are ready), then an app-only landing. It can be in the January 1 afternoon cut if Anita answers the texts by midday and it
 lands before the last translation round. If she hasn't, land the rename alone (minutes) and leave Track for the next update.
+
+## Anita's second look (12-31 22:45), replaces the panels above where they differ
+Layout: row 1 Directions | Turning back as now. Row 2, two equal halves: Quickest round trip | Passing tracks (new). Row 3, thirds: Platforms | Waypoints | Throughput.
+- **Directions**, hers: "Most track runs in one direction. When extending track, it will inherit the directions of what it is extended from. A track can also be set to run in two directions, in which case trains will not be able to pass each other, and throughput will be reduced." (R68 agrees.)
+- **Quickest round trip**: the two bars go, and the labels "Long way" and "Short way". The drawing with "Trains reverse here" stays, at half the width and lower. Text unchanged.
+- **Passing tracks** (`upgrades.passing` is the game's name for it). Drawing: today's Platforms drawing with Local and Express; the local stands at its platform on the outer track, the express runs through on the inner one. Text: "At a station with passing tracks, slower trains wait on the outer tracks while faster ones go past. On shared track, faster trains can only pass at a station where the slower one stops. Passing tracks you draw yourself work too, if the slower line stops on them." (track-and-service.md "Waiting for faster trains" and the passing point rule at line 1154.)
+- **Platforms**. New drawing: a station on quad track, a gray line running through on one pair of tracks without stopping, the new line's blue stop on the other pair. Text: "A new stop takes the platform that makes the round trip quickest. If several are equally quick, it takes the one the fewest lines pass through. Zoom in while editing stops to pick another."
+- **Waypoints** (heading was "Waypoints and exact stops"), hers, with the button's own name and "point" for "time": "Waypoints can be added to force a line to go along a certain indirect path. You can shift click a track while editing stops to add a waypoint, or use exact stops to place it at a specific point in the route." Drawing unchanged.
+- **Throughput (trains per hour each way)** (heading was "Trains per hour each way"), hers: "All lines on the same track share this number. On single track, trains pass each other at stations or short stretches with two tracks."
+- Keys and CSS of what goes are deleted. Neon's fit points 3 (Short way) and 2 (bars) fall away with their parts; 1 and 4 stay.
