@@ -17,7 +17,7 @@ export const weekdayCost = (rates: readonly number[], factor: number): number =>
 export function wearShare(type: TrainType | undefined, cars: number, saving = 0): number {
   if (!type) return 0;
   const s = TRAIN_TYPES[type];
-  // A lower speed limit reduces running cost but leaves wear per train-km unchanged.
+  // A lower speed reduces running cost but leaves wear per train-km unchanged.
   return s.wearTrainKm / ((s.runTrainKm + cars * s.runCarKm) * (1 - saving));
 }
 

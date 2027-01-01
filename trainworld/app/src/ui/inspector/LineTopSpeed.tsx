@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { speed } from "../../game/format";
 import { pctWhole } from "../../game/tripText";
 import { t } from "../../i18n";
-import { TRAIN_TYPES } from "../../game/trackSpecs";
+import { SLOW_SAVING_AT, TRAIN_TYPES } from "../../game/trackSpecs";
 import { edit } from "../../game/world";
 import type { LineInput, LineStats } from "../../game/types";
 import { Icon, Row, Stepper } from "../widgets";
@@ -31,23 +31,30 @@ export function LineTopSpeed({ l, st }: { l: LineInput; st: LineStats }) {
     });
   };
   const toggle = () => void send(limit > 0 ? 0 : Math.max(MIN, Math.min(kindTop, Math.floor(reached / STEP) * STEP)));
+  // the fastest limit that saves the most, a stop of the stepper beside the tens
+  const slow = Math.floor(kindTop * SLOW_SAVING_AT);
   const step = (d: number) => {
-    const to = Math.max(MIN, Math.min(kindTop, limit + d * STEP));
+    const next = d < 0
+      ? Math.max((Math.ceil(limit / STEP) - 1) * STEP, slow < limit ? slow : 0)
+      : Math.min((Math.floor(limit / STEP) + 1) * STEP, slow > limit ? slow : kindTop);
+    const to = Math.max(MIN, Math.min(kindTop, next));
     return to === limit ? false : send(to);
   };
+  const saved = Math.round(saving * 100) > 0 && (
+    <span class="limit-saving" data-tip={t("lineInspector.limitSavingTip")}>
+      <Icon.money /><Icon.arrowDown />{pctWhole(saving)}
+    </span>
+  );
   return (
     <ul class="rows top-speed">
       <Row label={t("lineInspector.topSpeed")}>
+        {limit === 0 && saved}
         {speed(reached)}
         {canLimit && <button class={"btn text mini" + (limit > 0 ? " on" : "")} aria-pressed={limit > 0} onClick={toggle}>{t("lineInspector.limit")}</button>}
       </Row>
       {limit > 0 && (
         <Row label={t("lineInspector.speedLimit")}>
-          {Math.round(saving * 100) > 0 && (
-            <span class="limit-saving" data-tip={t("lineInspector.limitSavingTip")}>
-              <Icon.money /><Icon.arrowDown />{pctWhole(saving)}
-            </span>
-          )}
+          {saved}
           <Stepper sizes={[speed(kindTop)]} label={t("lineInspector.speedLimit")} value={speed(limit)} onStep={step} />
         </Row>
       )}

@@ -259,6 +259,7 @@ pub const ROAD_CROSSING_COST: f64 = 10.0;
 /// Step along track for finding road crossings, m: chords this long stray under 20 cm from a
 /// 300 m curve.
 pub const ROAD_STEP: f64 = 20.0;
+/// Share of running cost saved where trains reach `SLOW_SAVING_AT` of their type's top speed or less; none at the top speed.
 pub const SLOW_SAVING_MAX: f64 = 0.10;
 pub const SLOW_SAVING_AT: f64 = 0.70;
 /// Price of one 20 m car, US$M (T-028; a New York R211 car is about 2.6). Trains are bought when

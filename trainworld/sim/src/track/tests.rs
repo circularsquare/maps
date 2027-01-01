@@ -2099,7 +2099,7 @@ fn a_line_speed_limit_caps_its_trains_and_saves() {
         d.limit = kmh;
         w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     };
-    for (limit, saving) in [(224, 0.10), (272, 0.05)] {
+    for (limit, saving) in [(224, 0.10), (272, 0.05), (160, 0.10)] {
         set(&mut w, limit);
         assert!((w.svc.lines[l as usize].saving() - saving).abs() < 1e-9);
     }
@@ -2123,11 +2123,9 @@ fn a_line_speed_limit_caps_its_trains_and_saves() {
     station(&mut w, joint, 200);
     let mut d = w.net.line_data(l).unwrap();
     d.stops.insert(1, joint);
-    d.limit = 160;
     edit_line(&mut w, l, d).unwrap();
     let before = &w.svc.lines[l as usize];
     assert!((before.saving() - 0.05).abs() < 1e-4, "{}", before.saving());
-    let time = before.runs[0].free.duration;
     let upgrade = (0..w.net.edge_count() as u32).filter_map(|id| {
         let mut data = w.net.edge_data(id)?;
         if data.kind != TrackKind::Regular { return None; }
@@ -2136,8 +2134,7 @@ fn a_line_speed_limit_caps_its_trains_and_saves() {
     }).collect();
     w.apply(Op::Batch(upgrade)).unwrap();
     let after = &w.svc.lines[l as usize];
-    assert_eq!(after.runs[0].free.duration, time);
-    assert!((after.saving() - 0.10).abs() < 1e-9);
+    assert!(after.saving().abs() < 1e-9);
 }
 
 #[test]

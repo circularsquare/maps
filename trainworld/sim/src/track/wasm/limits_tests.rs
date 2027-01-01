@@ -99,18 +99,22 @@ fn a_piece_limit_is_kept_within_its_kind() {
     assert_eq!(a.set_edges_limit(&all_edges, 100), 0);
     let sp = a.line_stretch_speeds(l);
     assert_eq!((sp[1].round(), sp[2]), (100.0, 4.0));
-    assert_eq!(a.line_run_rates(l), rates);
+    let saves = |a: &TrackApi, want: f64| {
+        let saving = a.lines_info()[26];
+        assert!((saving - want).abs() < 1e-9, "{saving}, not {want}");
+        for (full, now) in rates.iter().zip(a.line_run_rates(l)) {
+            assert!((full * (1.0 - saving) - now).abs() < 1e-6);
+        }
+    };
+    // the fastest it gets is the 100 of the faster piece, of its trains' 140
+    saves(&a, (1.0 - 100.0 / 140.0) / 3.0);
     assert_eq!(a.set_line_limit(l, 120), 0);
-    assert_eq!(a.line_run_rates(l), rates);
+    saves(&a, (1.0 - 100.0 / 140.0) / 3.0);
     // a line limit below the piece's wins, and above it the piece's does
     assert_eq!(a.set_line_limit(l, 80), 0);
     assert!((top_kmh(&a, l, 1000.0, 38000.0) - 80.0).abs() < 1e-6);
     assert!((top_kmh(&a, l, 41000.0, 79000.0) - 40.0).abs() < 1e-6);
-    let saving = a.lines_info()[26];
-    assert!((saving - 0.10 * 2.0 / 3.0).abs() < 1e-9);
-    for (before, after) in rates.iter().zip(a.line_run_rates(l)) {
-        assert!((before * (1.0 - saving) - after).abs() < 1e-6);
-    }
+    saves(&a, 0.10);
 
     let mut cable = TrackApi::new(-73.985, 40.758, true);
     cable.set_route_kind(TrackKind::Cable as u8);

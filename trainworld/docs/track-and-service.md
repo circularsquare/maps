@@ -1817,8 +1817,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   40 km/h up to its kind's top speed in whole km/h (`LineData::limit`, 0 none; `TrackApi.set_line_limit`), that
   takes the place of the trains' top speed in `build_run` (`Network::line_run_top`, the lowest of curve, track cap and
   this), so run times, round trip, fleet for headway lines, capacity and demand all follow; the stop-time hover
-  names it as "the trains". Bus and ferry lines ignore it. Where the limit slows trains, see "Running cost" below for
-  the saving.
+  names it as "the trains". Bus and ferry lines ignore it. Slower trains cost less to run: "Running cost" below.
   **A piece's speed limit**: any piece of track may carry
   a limit, 40 km/h up to under its kind's top speed in whole km/h (`EdgeData::limit`, 0 none, kept in range by
   `set_edge` through `piece_limit`: a limit at or over the top is none, so such a piece joins unlimited track
@@ -2950,11 +2949,12 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   figures so fares can cover it, T-805, T-807, T-8182, real figures in research/running-costs.md;
   each train type's in `TRAIN_TYPES`; high-speed trains US$5 a train-km plus US$3.50 a car-km,
   T-817, T-867; monorails US$2 a train-km plus US$2.50 a car-km, T-8506). Maglev trains pay US$10 per train-km plus US$5 per car-km. Their distance fare above the base starts at 1.5 times the usual fare.
-  **Line speed limits** (T-8489) reduce both rates on weekdays and weekends. Between each pair of stops,
-  compare the limit with the highest speed the train would reach without it, keeping track restrictions
-  and ignoring waits for other trains. The saving grows linearly from zero at that speed to 10% at 70%
-  of it and stays at 10% below that. A stretch with no speed or distance saves nothing. Average by distance
-  over the runs carrying trains. Limits on pieces of track earn no saving of their own.
+  **Slower trains cost less to run** (T-8606): both rates are full where trains reach their type's top speed,
+  10% lower where they reach 70% of it or less, and in a straight line between (`speed_saving`, profile.rs), on
+  weekdays and weekends. The speed is the highest reached between each pair of stops with everything that holds
+  trains there (stop spacing, curves, ramps, the track, a piece's limit, the line's limit), ignoring waits for other
+  trains. A stretch with no speed or distance saves nothing. The line's saving is the average by distance over the
+  runs carrying trains. Buses and ferries save nothing.
   **Running costs follow the country** (T-2669, Anita 2026-11-06,
   notes/T-2668.md option N): these are US prices; a country's are them times (its GDP per head over
   the US's)^0.5 to a hundredth (`runScale`, game/income.ts: Mexico 0.39x, India 0.17x, Japan 0.63x;
@@ -3052,8 +3052,8 @@ rate is the ground, viaduct, cut and cover or bored one times the kind's factor,
 | Cable | none | US$10k on a viaduct, its only structure |
 
 A maglev train pays US$10 a km, other trains US$50 and a tram US$25. Cabins, buses and boats pay nothing. The trains' part is a share of the line's running cost at world prices, by the cars its
-trains run (`wearShare`, game/runningCost.ts), at its countries' upkeep prices. The share factors out any speed limit
-saving so upkeep per train-km stays the same. The clock charges it evenly within the hour
+trains run (`wearShare`, game/runningCost.ts), at its countries' upkeep prices. The share factors out the saving of
+slower trains so upkeep per train-km stays the same. The clock charges it evenly within the hour
 as running cost, into the ledgers' `upkeep`, by region where the line runs; `lineWearADay` is the page's figure for a day.
 It is on top of the flat part: `MoneyState.upkeep`, the track model's figures and a piece of track's own have none of it.
 

@@ -489,7 +489,7 @@ fn a_periods_run_rate_has_the_trains_finishing_after_service_ends() {
         let (n, l, slots, rates) = (&a.w.net, id as usize, a.w.net.period_slot(), a.line_run_rates(id));
         let s = &a.w.svc.lines[l];
         let train = TrainType::Train.spec();
-        let trip = s.lap_m() / 1000.0 * (train.run_train_km + s.cars as f64 * train.run_car_km) * ECONOMY;
+        let trip = s.lap_m() / 1000.0 * (train.run_train_km + s.cars as f64 * train.run_car_km) * ECONOMY * (1.0 - s.saving());
         let half_run_h = (s.runs[0].prof[MEDIUM].duration + s.runs[1].prof[MEDIUM].duration) / 4.0 / 3600.0;
         assert!(half_run_h > 0.0);
         for (row, dry) in dry.into_iter().enumerate() {

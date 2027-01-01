@@ -173,13 +173,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let mut s = 0.0;
     run.node_s.push(0.0);
     let mut raw: Vec<[f64; 2]> = vec![];
-    let (top, train_top) = (net.line_run_top(l), net.line_top(l));
-    let mut unrestricted = (top < train_top).then(Vec::new);
-    let push = |limits: &mut Vec<[f64; 2]>, a: f64, v: f64| {
-        if !limits.last().is_some_and(|l| profile::same_limit(l[1], v)) {
-            limits.push([if limits.is_empty() { 0.0 } else { a }, v]);
-        }
-    };
+    let top = net.line_run_top(l);
     for (i, &p) in run.segs.iter().enumerate() {
         let e = net.d_piece(p.edge());
         let (leg, len) = shunt_spans.iter()
@@ -190,7 +184,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
         // and a ramp's; T-4940: and its track's S at a station that spreads it
         let key = net.track(net.d_track(p.edge())).key;
-        let mut lims = net.track_limits(e, key, net.track_cap(e, key).min(train_top));
+        let mut lims = net.track_limits(e, key, net.track_cap(e, key).min(top));
         // (shunts turn within 440 m and stay at full speed, though they share the first pieces of a long stub turn)
         let in_shunt = shunt_spans.iter().any(|&(k, m, _)| i >= k - m && i < k + m);
         if !in_shunt {
@@ -199,9 +193,8 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
             }
         }
         let mut add = |a: f64, v: f64| {
-            push(&mut raw, a, v.min(top));
-            if let Some(full) = &mut unrestricted {
-                push(full, a, v);
+            if !raw.last().is_some_and(|l| profile::same_limit(l[1], v)) {
+                raw.push([if raw.is_empty() { 0.0 } else { a }, v]);
             }
         };
         let inside = |l: &&geom::Limit| whole || (l.s1 > w0 && l.s0 < w1);
@@ -312,19 +305,14 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let ends = with_ends(&run, &dw, dwell, turn);
     let (stops, jump) = ends.as_ref().map_or((&run.stop_s, &run.jump), |(s, j, ..)| (s, j));
     run.hops = profile::hops(&run.limits, stops, jump, run.motion);
-    if let Some(full) = unrestricted {
-        let limits = profile::widen(&full, run.len, train_len / 2.0);
-        let hops = profile::hops(&limits, stops, jump, run.motion);
-        let mut total = 0.0;
-        let mut saved = 0.0;
-        for ((pair, &skip), peak) in stops.windows(2).zip(jump).zip(hops.peaks()) {
-            // At a reversal the train's middle skips across the turn in unfolded path coordinates.
-            let metres = (pair[1] - (pair[0] + skip)).max(0.0);
-            total += metres;
-            saved += metres * profile::limit_saving(top, peak);
-        }
-        if total > 0.0 { run.saving = saved / total; }
+    let (mut total, mut saved) = (0.0, 0.0);
+    for ((pair, &skip), peak) in stops.windows(2).zip(jump).zip(run.hops.peaks()) {
+        // At a reversal the train's middle skips across the turn in unfolded path coordinates.
+        let metres = (pair[1] - (pair[0] + skip)).max(0.0);
+        total += metres;
+        saved += metres * profile::speed_saving(peak, net.line_top(l));
     }
+    if total > 0.0 { run.saving = saved / total; }
     run.free = run_profile(&run, &dw, dwell, turn, &[]);
     Some(run)
 }

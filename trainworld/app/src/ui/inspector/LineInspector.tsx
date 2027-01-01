@@ -413,7 +413,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   // T-1893: the number between the buttons carries the hover; the buttons have none
   const m = moneyState.value;
   // T-2669: a line priced off the world list says by how much
-  const rf = lineRunFactor(l.num), rfText = Math.abs(rf - 1) >= 0.005 ? "\n" + runCostLineFactor(rf) : "";
+  const rf = lineRunFactor(l.num) * (1 - (st.saving ?? 0)), rfText = Math.abs(rf - 1) >= 0.005 ? "\n" + runCostLineFactor(rf) : "";
   const { rated, crush } = vehicleRoom({ ...st, cars });
   const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m && st.type ? "\n" + trainCostLine(trainKind(m, st.type)) + rfText : "");
   // T-751: a + at the cap offers to lengthen the platforms that stop it

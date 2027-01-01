@@ -618,9 +618,9 @@ impl Hops {
     }
 }
 
-pub fn limit_saving(limit: f64, free: f64) -> f64 {
-    if free <= 0.0 { return 0.0; }
-    SLOW_SAVING_MAX * ((1.0 - limit / free) / (1.0 - SLOW_SAVING_AT)).clamp(0.0, 1.0)
+pub fn speed_saving(reached: f64, top: f64) -> f64 {
+    if reached <= 0.0 || top <= 0.0 { return 0.0; }
+    SLOW_SAVING_MAX * ((1.0 - reached / top) / (1.0 - SLOW_SAVING_AT)).clamp(0.0, 1.0)
 }
 
 pub fn hops(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], motion: Motion) -> Hops {

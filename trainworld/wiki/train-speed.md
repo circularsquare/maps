@@ -28,7 +28,7 @@ Monorail, rubber-tired metro, maglev and cable cars run on their own track. To b
 
 **Speed limit.** You can also cap a line at a speed of your own, anywhere below its train's top speed. Its trains then go no faster than that anywhere on the route, and the round trip grows to match. A piece of track can have a limit of its own too, as low as {{sim/src/track/params.rs:EDGE_LIMIT_MIN}} km/h, set for free in the bar at the top of the map when you click it, or on a whole stretch at once. Every train slows down for it there. Where a line limit and a track limit meet, the lower one wins.
 
-You save on running costs wherever the line's speed limit slows trains between stops. At {{sim/src/track/params.rs:SLOW_SAVING_AT*100|0}}% of the speed they would reach there, you save {{sim/src/track/params.rs:SLOW_SAVING_MAX*100|0}}%, the most you can save.
+You save on running costs wherever trains don't reach their top speed between stops, because of a speed limit, a bend or stops close together. At {{sim/src/track/params.rs:SLOW_SAVING_AT*100|0}}% of it or slower you save {{sim/src/track/params.rs:SLOW_SAVING_MAX*100|0}}%, the most you can save.
 
 So stations close together mean slow lines, because the train spends its time speeding up and braking. A fast train gains most on long gaps between stops.
 

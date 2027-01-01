@@ -636,10 +636,11 @@ balloon. Run both ways, its trains steppers move by 2 and the count's hover says
 the name counts the first stop once.
 
 **Top speed**: under the round trip block, the fastest a rail line's trains reach on the route (the most of
-`line_stretch_speeds`' reached figures) and a "Limit" toggle beside it. On, a "Speed limit" row appears with a stepper (steps
-of 10 km/h, from 40 up to the train type's top speed), starting at the current top speed rounded down; off, the line has no
-limit. The toggle is available only above a train type top speed of 40 km/h. To the left of the stepper,
-a green money icon and down arrow show the running cost saving rounded to a whole percent, hidden at zero.
+`line_stretch_speeds`' reached figures) and a "Limit" toggle beside it. On, a "Speed limit" row appears with a stepper (to
+the next ten km/h, from 40 up to the train type's top speed, stopping too at the fastest limit that saves the most, 70% of that top
+speed in whole km/h: 98 for the Train type), starting at the current top speed rounded down; off, the line has no
+limit. The toggle is available only above a train type top speed of 40 km/h. A green money icon and down arrow show the
+running cost saving rounded to a whole percent, hidden at zero: left of the stepper with a limit, left of the top speed without.
 The limit is saved with the line and copies with a train-to-train schedule paste (with the train length and kind). Bus
 and ferry lines have none.
 

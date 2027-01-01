@@ -384,7 +384,7 @@ export interface LineStats {
   loopMeet?: true;
   /** T-2987: the player's speed limit for the line's trains, km/h; 0 for none */
   limit: number;
-  /** Fraction of running cost saved by the line's speed limit. */
+  /** Fraction of running cost saved where its trains don't reach their top speed. */
   saving?: number;
   /** T-3758: its rides pay the distance fare where the game has fare zones; absent: zone fares */
   fareDist?: true;
