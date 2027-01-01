@@ -369,7 +369,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8652 [P3] {L:passing-tracks} {waits:tree t8651, built together with T-8651} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
-- T-8665 [P3] {L:passing-tracks} {waits:T-8651 on master, same code} The slowest of three speeds leaves before the middle one
+- T-8665 [P3] {L:passing-tracks} {waits:T-8651 on master, same file (plan and check done)} The slowest of three speeds leaves before the middle one
   - Context: Opus review of T-8651, finding 4 (artifacts/trainworld/review/t8651-T-8651-final-20270101073826579866-opus.md). passing_waits in timing.rs times every line before installing any waits, so the slowest line sees the middle one on its average waits and can leave ahead of it. Time the lines fastest first, installing each before the next. After T-8652.
   - Goal: Where three speeds share a track, no train leaves a passing station ahead of a faster one it then holds up.
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
@@ -428,6 +428,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
+- T-8676 [P2] {L:timetables} Test that an express can wait for a local
+  - Context: Anita, 01-01: 'did you guys actually test whether setting stop time actually let you make a situation where express trains waited for local trains? like does it actually help anywhere?' Stop time boxes and Exact schedules are new in 0.6. Play it like a player: two lines, one interchange, riders changing across; count their waits and trips before and after.
+  - Goal: Anita knows whether a player can set up a timed change, how, and what it gains.
+- T-8677 [P2] {L:timetables} Boarding only and disembarking only do what players expect
+  - Context: Anita, 01-01: 'one kinda small but persistent category of complaints is about disembarking and boarding only not working as expected. do we think we've addressed these concerns? ... what things should we support and do we support them?' T-8160 mended one case. Gather every player report, list what should work, test each in the game.
+  - Goal: Each use players asked for works, or is filed with its picture and cost.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
