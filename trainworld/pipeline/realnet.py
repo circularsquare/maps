@@ -1484,15 +1484,23 @@ HEAD_M = 60.0
 
 
 def line_graph(city, o, geo):
+    import realgraph
     from realroute import Graph
     xy = np.array([p for g in geo for p in g["nodes"]])
     box = (*(xy.min(0) - 5000), *(xy.max(0) + 5000))
     cc = REGION[city]
     path = os.path.join(REALGRAPH, f"{cc}.rgr")
+    cut_again = f"Run python pipeline/realgraph.py --lines-only {cc}"
     try:
+        cut = os.path.getmtime(path)
+        # a computer without noritetsu's extract has nothing to compare with
+        for name in ("ways.pkl", "rels.pkl", "coords.npz"):
+            source = realgraph.NORI / "data" / "proc" / cc / name
+            if source.exists() and source.stat().st_mtime > cut:
+                raise SystemExit(f"{source} is newer than {path}. {cut_again}")
         return Graph(path, o, box, R_EARTH)
     except FileNotFoundError:
-        raise SystemExit(f"Missing {path}. Run python pipeline/realgraph.py --lines-only {cc}") from None
+        raise SystemExit(f"Missing {path}. {cut_again}") from None
 
 
 def cmd_route():

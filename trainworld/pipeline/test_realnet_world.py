@@ -10,7 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import realgraph  # noqa: E402
 import realnet  # noqa: E402
+import realroute  # noqa: E402
 
 
 def _read_header(path):
@@ -42,6 +44,29 @@ class RouteKindTests(unittest.TestCase):
     def test_missing_route_stops_build(self):
         with self.assertRaisesRegex(SystemExit, "Shanghai Maglev Line"):
             self.route("sha", ref="X")
+
+
+class LineGraphAgeTests(unittest.TestCase):
+    def test_graph_older_than_the_extract_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "us.rgr"
+            source = Path(tmp) / "data" / "proc" / "us" / "ways.pkl"
+            source.parent.mkdir(parents=True)
+            graph.touch()
+            os.utime(graph, (2000, 2000))
+
+            def load():
+                return realnet.line_graph("nyc", (0, 0), [{"nodes": [(0, 0)]}])
+
+            with mock.patch.object(realnet, "REALGRAPH", tmp), mock.patch.object(realgraph, "NORI", Path(tmp)), \
+                    mock.patch.object(realroute, "Graph", return_value="graph"):
+                self.assertEqual(load(), "graph")  # no extract here
+                source.touch()
+                os.utime(source, (1000, 1000))
+                self.assertEqual(load(), "graph")
+                os.utime(source, (3000, 3000))
+                with self.assertRaisesRegex(SystemExit, "ways.pkl is newer than .*us.rgr.*--lines-only us"):
+                    load()
 
 
 class WorldStampTests(unittest.TestCase):
