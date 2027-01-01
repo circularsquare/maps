@@ -4305,7 +4305,6 @@
   "stationInspector.scheduledMode": "{station} için bugünkü sefer planı: {mode, select, train {{n, plural, one {# tren} other {# tren}}} metro {{n, plural, one {# metro treni} other {# metro treni}}} intercity {{n, plural, one {# şehirlerarası tren} other {# şehirlerarası tren}}} hsr {{n, plural, one {# yüksek hızlı tren} other {# yüksek hızlı tren}}} tram {{n, plural, one {# tramvay} other {# tramvay}}} monorail {{n, plural, one {# monoray} other {# monoray}}} rubberTyred {{n, plural, one {# lastik tekerlekli metro treni} other {# lastik tekerlekli metro treni}}} maglev {{n, plural, one {# maglev treni} other {# maglev treni}}} cable {{n, plural, one {# kabin} other {# kabin}}} bus {{n, plural, one {# otobüs} other {# otobüs}}} other {{n, plural, one {# vapur} other {# vapur}}}}",
   "stationInspector.platformPicture": "Peronlar",
   "stationInspector.needsPlatform": "Bir istasyonun en az bir peronu olmalıdır.",
-  "stationInspector.useBoth": "Biniş ve iniş",
   "stationInspector.useBoard": "Yalnızca biniş",
   "stationInspector.useAlight": "Yalnızca iniş",
   "stationInspector.dragEdge": "Taşımak için başka bir tarafa veya raya sürükleyin",

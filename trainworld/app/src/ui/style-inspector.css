@@ -461,7 +461,7 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
    facing each other across a gap drawn as one island */
 .platform-picture .pp-platform:is(.planned, .held):not(.add) { background: var(--bp-fill); }
 .platform-picture .pp-platform.add.held { border-color: var(--bp-fill); }
-.platform-picture .pp-platform { touch-action: none; }
+.platform-picture .pp-platform.drags { touch-action: none; }
 .platform-picture .pp-platform.moving { opacity: 0.4; }
 .platform-picture .pp-slot.drop { background: var(--tint); border-radius: 2px; }
 .platform-picture .pp-slot.drop.over { background: color-mix(in srgb, var(--text) 25%, var(--bg)); }

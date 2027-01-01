@@ -945,8 +945,8 @@ instead.
   - **Platforms with edges**: a station whose platforms name their tracks (as the station tool places them) is shown with no clicks,
     except on a platform that has edges (including older platforms, which start on their drawn side): its place is above or below
     its track by the side each edge is on, a chevron in the block towards the track where riders board, away from it where they
-    disembark, both where they do both; a click steps the edge through those three and, where the platform's other edge is there, to
-    no edge, and a dashed box on the free side adds an edge, with its price on a built station when the edge adds spread cost (a
+    disembark, both where they do both; a click removes the edge (on an edge marked one way only, as an older save may have it,
+    the first click allows both), and a dashed box on the free side adds an edge, with its price on a built station when the edge adds spread cost (a
     second edge on one track is the Spanish solution; track-and-service.md "What an edge is for"). Two edges facing each other
     across a gap are drawn as one island block.
   - **Dragging a platform** (`move_platform`): any platform block of the station is dragged across its own track where it is an edge

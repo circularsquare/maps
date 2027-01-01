@@ -2951,7 +2951,6 @@
   "stationInspector.upgradesUpkeep": "تضيف الترقيات {amount} يومياً.",
   "stationInspector.useAlight": "نزول فقط",
   "stationInspector.useBoard": "صعود فقط",
-  "stationInspector.useBoth": "صعود ونزول",
   "stationInspector.waiting": "المنتظرون",
   "stationInspector.waitingNow": "ينتظرون الآن",
   "stationInspector.wholeComplex": "عرض المجمع بالكامل",

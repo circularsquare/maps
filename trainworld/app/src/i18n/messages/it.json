@@ -2829,7 +2829,6 @@
   "stationInspector.upgradesUpkeep": "I potenziamenti aggiungono {amount} al giorno.",
   "stationInspector.useAlight": "Solo discesa",
   "stationInspector.useBoard": "Solo salita",
-  "stationInspector.useBoth": "Salita e discesa",
   "stationInspector.waiting": "In attesa",
   "stationInspector.waitingNow": "In attesa ora",
   "stationInspector.wholeComplex": "Mostra l'intero complesso",

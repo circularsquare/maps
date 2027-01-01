@@ -2831,7 +2831,6 @@
   "stationInspector.upgradesUpkeep": "Upgrades add {amount} per day.",
   "stationInspector.useAlight": "Disembarking only",
   "stationInspector.useBoard": "Boarding only",
-  "stationInspector.useBoth": "Boarding and disembarking",
   "stationInspector.waiting": "Waiting",
   "stationInspector.waitingNow": "Waiting now",
   "stationInspector.wholeComplex": "Show the whole complex",

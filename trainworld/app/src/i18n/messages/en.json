@@ -2744,7 +2744,6 @@
   "stationInspector.platforms": "Station length",
   "stationInspector.platformPicture": "Platforms",
   "stationInspector.needsPlatform": "A station needs one platform.",
-  "stationInspector.useBoth": "Boarding and disembarking",
   "stationInspector.useBoard": "Boarding only",
   "stationInspector.useAlight": "Disembarking only",
   "stationInspector.dragEdge": "Drag to another side or track to move it",

@@ -4305,7 +4305,6 @@
   "stationInspector.scheduledMode": "{station} hat heute {mode, select, train {{n, plural, one {# Zug im Fahrplan} other {# Züge im Fahrplan}}} metro {{n, plural, one {# U-Bahn-Zug im Fahrplan} other {# U-Bahn-Züge im Fahrplan}}} intercity {{n, plural, one {# Fernzug im Fahrplan} other {# Fernzüge im Fahrplan}}} hsr {{n, plural, one {# Hochgeschwindigkeitszug im Fahrplan} other {# Hochgeschwindigkeitszüge im Fahrplan}}} tram {{n, plural, one {# Tram im Fahrplan} other {# Trams im Fahrplan}}} monorail {{n, plural, one {# Einschienenbahn im Fahrplan} other {# Einschienenbahnen im Fahrplan}}} rubberTyred {{n, plural, one {# Gummireifen-Metrozug im Fahrplan} other {# Gummireifen-Metrozüge im Fahrplan}}} maglev {{n, plural, one {# Magnetschwebezug im Fahrplan} other {# Magnetschwebezüge im Fahrplan}}} cable {{n, plural, one {# Gondel im Fahrplan} other {# Gondeln im Fahrplan}}} bus {{n, plural, one {# Bus im Fahrplan} other {# Busse im Fahrplan}}} other {{n, plural, one {# Fähre im Fahrplan} other {# Fähren im Fahrplan}}}}",
   "stationInspector.platformPicture": "Bahnsteige",
   "stationInspector.needsPlatform": "Eine Station braucht mindestens einen Bahnsteig.",
-  "stationInspector.useBoth": "Ein- und Ausstieg",
   "stationInspector.useBoard": "Nur Einstieg",
   "stationInspector.useAlight": "Nur Ausstieg",
   "stationInspector.dragEdge": "Zum Verschieben auf eine andere Seite oder ein anderes Gleis ziehen",

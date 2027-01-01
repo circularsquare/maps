@@ -4305,7 +4305,6 @@
   "stationInspector.scheduledMode": "{station} tiene {mode, select, train {{n, plural, one {# tren en horario} other {# trenes en horario}}} metro {{n, plural, one {# tren de metro en horario} other {# trenes de metro en horario}}} intercity {{n, plural, one {# tren interurbano en horario} other {# trenes interurbanos en horario}}} hsr {{n, plural, one {# tren de alta velocidad en horario} other {# trenes de alta velocidad en horario}}} tram {{n, plural, one {# tranvía en horario} other {# tranvías en horario}}} monorail {{n, plural, one {# monorraíl en horario} other {# monorraíles en horario}}} rubberTyred {{n, plural, one {# metro sobre neumáticos en horario} other {# metros sobre neumáticos en horario}}} maglev {{n, plural, one {# maglev en horario} other {# trenes maglev en horario}}} cable {{n, plural, one {# cabina en horario} other {# cabinas en horario}}} bus {{n, plural, one {# autobús en horario} other {# autobuses en horario}}} other {{n, plural, one {# ferri en horario} other {# ferris en horario}}}} hoy",
   "stationInspector.platformPicture": "Andenes",
   "stationInspector.needsPlatform": "Una estación necesita al menos un andén.",
-  "stationInspector.useBoth": "Subida y bajada",
   "stationInspector.useBoard": "Solo subida",
   "stationInspector.useAlight": "Solo bajada",
   "stationInspector.dragEdge": "Arrastra a otro lado o vía para moverlo",

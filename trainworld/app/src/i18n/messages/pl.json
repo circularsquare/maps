@@ -2831,7 +2831,6 @@
   "stationInspector.upgradesUpkeep": "Ulepszenia dodają {amount} dziennie.",
   "stationInspector.useAlight": "Tylko wysiadanie",
   "stationInspector.useBoard": "Tylko wsiadanie",
-  "stationInspector.useBoth": "Wsiadanie i wysiadanie",
   "stationInspector.waiting": "Czekający",
   "stationInspector.waitingNow": "Czekają teraz",
   "stationInspector.wholeComplex": "Pokaż cały kompleks",
