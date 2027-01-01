@@ -175,6 +175,11 @@ impl TrackApi {
             })
             .collect()
     }
+    /// The departure in its line's pattern (`line_trips`' fifth number) of line `line`'s train of run `run` that ran leaving at
+    /// `dep`, as the map and the station timetable name it; empty where none did.
+    pub fn pattern_dep(&self, line: u32, run: u32, dep: f64) -> Vec<f64> {
+        self.w.svc.ran_trip(&self.w.net, line as usize, run as usize, dep).map(|t| t.dep).into_iter().collect()
+    }
     /// T-4597: the numbers a trip of `line_trips` takes; the app's copy is ui/inspector/lineTrips.ts `TRIP_STRIDE`.
     pub fn line_trip_stride(&self) -> u32 {
         LINE_TRIP_STRIDE
@@ -292,18 +297,18 @@ impl TrackApi {
     }
     /// T-3780: station or complex departures board across all running lines (rail, tram, bus, ferry)
     /// stopping at any node in `nodes` in `[t0, t1)`, game seconds.
-    /// Flat: `[axis, (at, parent_line, run, stop_k, dir, node, trip_dep)...]`, sorted by `(at, parent_line, run)`.
+    /// Flat: `[axis, (at, parent_line, run, stop_k, dir, node, trip_dep, pattern_dep)...]`, sorted by `(at, parent_line, run)`.
     pub fn station_timetable(&self, nodes: &[u32], t0: f64, t1: f64) -> Vec<f64> {
-        let mut rows: Vec<(f64, u32, u8, usize, f64, u32, f64)> = vec![];
-        self.for_station_departures(nodes, t0, t1, true, |at, parent, run, k, theta, node, dep, _| {
-            rows.push((at, parent, run, k, theta, node, dep));
+        let mut rows: Vec<(f64, u32, u8, usize, f64, u32, [f64; 2])> = vec![];
+        self.for_station_departures(nodes, t0, t1, true, |at, parent, run, k, theta, node, deps, _| {
+            rows.push((at, parent, run, k, theta, node, deps));
         });
         let axis = departures_axis(&self.w.net, nodes, &rows);
         rows.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
-        let mut out = Vec::with_capacity(1 + rows.len() * 7);
+        let mut out = Vec::with_capacity(1 + rows.len() * 8);
         out.push(axis);
-        for (at, parent, run, k, theta, node, dep) in rows {
-            out.extend([at, parent as f64, run as f64, k as f64, dir_against(theta, axis) as f64, node as f64, dep]);
+        for (at, parent, run, k, theta, node, [dep, pattern]) in rows {
+            out.extend([at, parent as f64, run as f64, k as f64, dir_against(theta, axis) as f64, node as f64, dep, pattern]);
         }
         out
     }
@@ -1061,7 +1066,7 @@ impl TrackApi {
         t0: f64,
         t1: f64,
         need_bearing: bool,
-        mut f: impl FnMut(f64, u32, u8, usize, f64, u32, f64, usize),
+        mut f: impl FnMut(f64, u32, u8, usize, f64, u32, [f64; 2], usize),
     ) {
         if nodes.is_empty() {
             return;
@@ -1143,7 +1148,7 @@ impl TrackApi {
                     }
                     let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
                     if at >= t0 && at < t1 {
-                        f(at, l, t.run, k, theta, nd, t.draw, slot);
+                        f(at, l, t.run, k, theta, nd, [t.draw, t.dep], slot);
                     }
                 }
             }
@@ -1155,7 +1160,7 @@ impl TrackApi {
 /// bearings (handles ferry ports whose `node_heading` is 0 and curved/stub terminal approaches),
 /// falling back to `nodes[0]`'s departure bearing on an exact perpendicular tie and to `station_axis`
 /// when there are no departures.
-fn departures_axis(net: &Network, nodes: &[u32], rows: &[(f64, u32, u8, usize, f64, u32, f64)]) -> f64 {
+fn departures_axis(net: &Network, nodes: &[u32], rows: &[(f64, u32, u8, usize, f64, u32, [f64; 2])]) -> f64 {
     let mut c = 0.0;
     let mut s = 0.0;
     for &(_, _, _, _, theta, _, _) in rows {
@@ -1285,30 +1290,30 @@ mod station_timetable_tests {
         // Single middle station EW1: both directions present, totals == board rows
         let tt_mid = a.station_timetable(&[ew[1]], t0, t1);
         let cnt_mid = a.station_departure_counts(&[ew[1]], t0, t1);
-        let n_mid = (tt_mid.len() - 1) / 7;
+        let n_mid = (tt_mid.len() - 1) / 8;
         assert!(n_mid > 0);
         assert_eq!(cnt_mid[TrainType::Train as usize] as usize, n_mid);
         assert_eq!(cnt_mid.iter().sum::<f64>() as usize, n_mid);
-        let dirs: std::collections::HashSet<u8> = (0..n_mid).map(|i| tt_mid[1 + i * 7 + 4] as u8).collect();
+        let dirs: std::collections::HashSet<u8> = (0..n_mid).map(|i| tt_mid[1 + i * 8 + 4] as u8).collect();
         assert_eq!(dirs.len(), 2, "middle station should have both directions");
 
         // Terminus EW0: only 1 direction
         let tt_end = a.station_timetable(&[ew[0]], t0, t1);
-        let n_end = (tt_end.len() - 1) / 7;
+        let n_end = (tt_end.len() - 1) / 8;
         assert!(n_end > 0);
-        let end_dirs: std::collections::HashSet<u8> = (0..n_end).map(|i| tt_end[1 + i * 7 + 4] as u8).collect();
+        let end_dirs: std::collections::HashSet<u8> = (0..n_end).map(|i| tt_end[1 + i * 8 + 4] as u8).collect();
         assert_eq!(end_dirs.len(), 1, "terminus should have only 1 direction");
 
         // Complex [EW1, NS1]: exact perpendicular equal-platform tie falls back to nodes[0] (east-west, axis ~ 0)
         let tt_cx = a.station_timetable(&[ew[1], ns[1]], t0, t1);
         let cnt_cx = a.station_departure_counts(&[ew[1], ns[1]], t0, t1);
-        let n_cx = (tt_cx.len() - 1) / 7;
+        let n_cx = (tt_cx.len() - 1) / 8;
         assert_eq!(cnt_cx[TrainType::Train as usize] as usize, n_cx);
         assert!(tt_cx[0].abs() < 0.1 || (tt_cx[0] - std::f64::consts::TAU).abs() < 0.1, "tie-break uses nodes[0] EW axis, got {}", tt_cx[0]);
         // Perpendicular NS line's opposite runs must still land in opposite columns (0 and 1)
         let ns_dirs: std::collections::HashSet<u8> = (0..n_cx)
-            .filter(|&i| tt_cx[1 + i * 7 + 1] as u32 == l_ns)
-            .map(|i| tt_cx[1 + i * 7 + 4] as u8)
+            .filter(|&i| tt_cx[1 + i * 8 + 1] as u32 == l_ns)
+            .map(|i| tt_cx[1 + i * 8 + 4] as u8)
             .collect();
         assert_eq!(ns_dirs.len(), 2, "perpendicular line's opposite runs must land in opposite columns");
     }
@@ -1331,7 +1336,7 @@ mod station_timetable_tests {
         let t1 = t0 + 86400.0;
         let tt = a.station_timetable(&[s0], t0, t1);
         let cnt = a.station_departure_counts(&[s0], t0, t1);
-        let n = (tt.len() - 1) / 7;
+        let n = (tt.len() - 1) / 8;
         assert!(n > 0, "bus line at station A should have departures");
         assert_eq!(cnt[TrainType::ALL.len()] as usize, n, "bus count should match timetable rows");
         assert_eq!(cnt.iter().sum::<f64>() as usize, n);
@@ -1377,7 +1382,7 @@ mod station_timetable_tests {
         let t1 = t0 + 86400.0;
         let tt_port = a.station_timetable(&[p0], t0, t1);
         let deps_port = a.station_departures(ferry, p0, t0, t1);
-        assert_eq!(deps_port.len() / 3, (tt_port.len() - 1) / 7, "ferry station_departures should match station_timetable");
+        assert_eq!(deps_port.len() / 3, (tt_port.len() - 1) / 8, "ferry station_departures should match station_timetable");
         assert!(!a.line_trips(ferry, t0, t1).is_empty(), "ferry line_trips should return trips");
         let ax_port = tt_port[0];
         assert!(
@@ -1404,14 +1409,14 @@ mod station_timetable_tests {
             ax_cx >= std::f64::consts::FRAC_PI_4 && ax_cx < 3.0 * std::f64::consts::FRAC_PI_4,
             "complex of north ferry + SSW tram should infer north-south axis, got {ax_cx}"
         );
-        let n_cx = (tt_cx.len() - 1) / 7;
+        let n_cx = (tt_cx.len() - 1) / 8;
         let ferry_dirs: std::collections::HashSet<u8> = (0..n_cx)
-            .filter(|&i| tt_cx[1 + i * 7 + 1] as u32 == ferry)
-            .map(|i| tt_cx[1 + i * 7 + 4] as u8)
+            .filter(|&i| tt_cx[1 + i * 8 + 1] as u32 == ferry)
+            .map(|i| tt_cx[1 + i * 8 + 4] as u8)
             .collect();
         let tram_dirs: std::collections::HashSet<u8> = (0..n_cx)
-            .filter(|&i| tt_cx[1 + i * 7 + 1] as u32 == tram)
-            .map(|i| tt_cx[1 + i * 7 + 4] as u8)
+            .filter(|&i| tt_cx[1 + i * 8 + 1] as u32 == tram)
+            .map(|i| tt_cx[1 + i * 8 + 4] as u8)
             .collect();
         assert_eq!(ferry_dirs, [0].into_iter().collect(), "northbound ferry should be in dir 0 (Northbound)");
         assert_eq!(tram_dirs, [1].into_iter().collect(), "SSW-bound tram should be in dir 1 (Southbound)");

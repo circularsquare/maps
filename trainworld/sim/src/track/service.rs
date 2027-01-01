@@ -1626,12 +1626,16 @@ impl Service {
         out
     }
 
-    /// `Trip::day` of line `l`'s trip of run `r` drawn leaving at `dep` (within 0.5 s); the local day of `dep` where none does.
-    pub fn trip_day(&self, net: &Network, l: usize, r: usize, dep: f64) -> i64 {
+    /// Line `l`'s trip of run `r` drawn leaving at `dep` (within 0.5 s).
+    pub fn ran_trip(&self, net: &Network, l: usize, r: usize, dep: f64) -> Option<Trip> {
         let off = |t: &Trip| (t.draw - dep).abs();
         let trips = self.line_trips(net, l, dep - 0.5, dep + 0.5);
-        let near = trips.iter().filter(|t| t.run as usize == r && off(t) <= 0.5).min_by(|a, b| off(a).total_cmp(&off(b)));
-        near.map_or_else(|| ((dep + self.lines[l].shift) / DAY_S).floor() as i64, |t| t.day)
+        trips.into_iter().filter(|t| t.run as usize == r && off(t) <= 0.5).min_by(|a, b| off(a).total_cmp(&off(b)))
+    }
+
+    /// `Trip::day` of `ran_trip`; the local day of `dep` where there is none.
+    pub fn trip_day(&self, net: &Network, l: usize, r: usize, dep: f64) -> i64 {
+        self.ran_trip(net, l, r, dep).map_or_else(|| ((dep + self.lines[l].shift) / DAY_S).floor() as i64, |t| t.day)
     }
 
     /// The 90 s gap pass pairs trains before applying its own moves. The stored end wait (`LineSvc::gaps_s`) is left out: it

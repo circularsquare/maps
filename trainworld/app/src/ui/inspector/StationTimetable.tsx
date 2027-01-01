@@ -124,6 +124,7 @@ interface StDep {
   dir: 0 | 1;
   node: number;
   dep: number;
+  pattern: number;
 }
 /** `place`: the name of the complex station it leaves from, "" when the board has no boards by station */
 type Dep = StDep & { l: LineInput; st: LineStats; place: string };
@@ -145,7 +146,7 @@ interface Board {
 function decodeTimetable(d: Float64Array): { axis: number; deps: StDep[] } {
   const axis = d.length > 0 ? d[0] : 0;
   const deps: StDep[] = [];
-  for (let i = 1; i + 6 < d.length; i += 7) {
+  for (let i = 1; i + 7 < d.length; i += 8) {
     deps.push({
       at: d[i],
       line: d[i + 1],
@@ -154,6 +155,7 @@ function decodeTimetable(d: Float64Array): { axis: number; deps: StDep[] } {
       dir: d[i + 4] === 1 ? 1 : 0,
       node: d[i + 5],
       dep: d[i + 6],
+      pattern: d[i + 7],
     });
   }
   return { axis, deps };
@@ -366,7 +368,7 @@ export function StationTimetableBody({
   }, [nodeKey, !!data, viewingOther, split]);
 
   const clickDep = (d: Dep) => {
-    pickedTrain.value = { line: d.l.num, run: d.run, dep: d.dep };
+    pickedTrain.value = { line: d.l.num, run: d.run, dep: d.dep, at: d.pattern };
     onOpenLine(d.l.id);
   };
   const minutes = (cells: Cell[]) => cells.map((d, idx) => {

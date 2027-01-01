@@ -30,6 +30,9 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
   void clock.minute.value; // re-render each game minute: the train moves
   const l = w ? linesById(w).get(line) : undefined;
   const net = live.overlay?.renderer.net;
+  // the window names a train by its pattern departure, which the map's trips don't carry
+  const pattern = useClockQuery(l ? { what: "patternDep", line: l.num, run: profileRun(profile), dep } : null,
+    [l?.num, profileRun(profile), dep], (d) => d[0], true);
   if (!w || !l || !net) return null;
   const st = w.lineStats[l.id];
   // a train standing at a terminal for its next departure is drawn past its trip (T-206)
@@ -48,7 +51,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
         <Chip line={l} size="lg" />
         <span class="name">{t("trainInspector.title", { name: nameBeforeNoun(l.name, vehicleOf(st)), vehicle: vehicleOf(st) })}</span>
         <button class="btn icon" data-tip={t("schedulePanel.open")} aria-label={t("schedulePanel.open")}
-          onClick={() => { pickedTrain.value = { line: l.num, run, dep }; scheduleShown.value = { kind: "line", line: l.id }; }}><Icon.timetable /></button>
+          onClick={() => { pickedTrain.value = { line: l.num, run, dep, at: pattern ?? undefined }; scheduleShown.value = { kind: "line", line: l.id }; }}><Icon.timetable /></button>
         <button class={"btn icon" + (following.value ? " on" : "")} aria-pressed={following.value} onClick={toggleFollow}
           data-tip={t(following.value ? "trainInspector.unfollow" : "trainInspector.follow", { vehicle: vehicleOf(st) })}
           aria-label={t(following.value ? "trainInspector.unfollow" : "trainInspector.follow", { vehicle: vehicleOf(st) })}>

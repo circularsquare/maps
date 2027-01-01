@@ -58,6 +58,8 @@ fn a_moved_train_reads_its_move_and_a_step_past_its_end_says_why() {
     assert_eq!(now.len(), base.len());
     let me = now.iter().find(|r| r[4] == t[4] && run_of(&a, r) == 0).unwrap();
     assert!(me[1] == t[1] + 60.0 && me[5] == 60.0 && me[6] == 1.0, "{me:?}");
+    let board = a.station_timetable(&[a.w.net.line_stops(c)[0]], t0, t1);
+    assert!(board[1..].chunks_exact(8).any(|d| d[1] == c as f64 && d[2] == 0.0 && d[6] == me[1] && d[7] == t[4]), "its station timetable row names both departures");
     // only it and the trip of the train that runs it (its next departure) change; rows found by run and pattern departure, since
     // the moved one may change places in the order drawn
     let same = |b: &Row| now.iter().any(|n| n.map(f64::to_bits) == b.map(f64::to_bits));
@@ -143,6 +145,7 @@ fn a_train_that_left_reads_the_timetable_as_set_now() {
     assert!(all.iter().all(|r| r[5] == 0.0 && r[6] == 0.0), "no train is moved now");
 
     moving_a_train_that_left_moves_its_row_alone();
+    a_panel_pick_of_a_train_that_left_names_its_moved_row();
     a_train_that_left_before_a_count_change_can_be_moved();
     exact_past_edits_show_the_stored_day();
 }
@@ -164,6 +167,27 @@ fn moving_a_train_that_left_moves_its_row_alone() {
     assert_eq!(others(&moved), others(&base), "no other train of its run moves");
     let ran = a.w.svc.trips(&a.w.net, t[1] + 30.0, t[1] + 31.0);
     assert!(ran.iter().any(|x| x.line == c && x.run == 0 && x.dep == t[4] && x.draw == t[1]), "the train on the map left when it did");
+}
+
+fn a_panel_pick_of_a_train_that_left_names_its_moved_row() {
+    // alone on its track, with enough trains that a train's turnaround slack is more than half the gap
+    let (mut w, ns) = crate::track::tests::corridor(3);
+    crate::track::tests::terminals_at_dead_ends(&mut w);
+    let c = crate::track::tests::new_line(&mut w, &ns, [4; 3]);
+    let mut a = api_on(w);
+    let t = pick(&a, c);
+    let run0: Vec<Row> = rows(&a, c, t[1] - 3600.0, t[1] + 3600.0).into_iter().filter(|r| run_of(&a, r) == 0).collect();
+    let at = run0.iter().position(|r| r[4] == t[4]).unwrap();
+    let (prev, next) = (run0[at - 1], run0[at + 1]);
+    a.set_now(t[1] + 3600.0);
+    // the last first, so that each has room behind the one after it
+    for dep in [next[4], t[4], prev[4]] {
+        assert_eq!(a.move_train(c, 0, dep, 120.0), 0, "{}", a.issues());
+    }
+    let now = rows(&a, c, t[1] - 3600.0, t[1] + 3600.0);
+    let nearest = now.iter().filter(|r| run_of(&a, r) == 0).min_by(|x, y| (x[1] - t[1]).abs().total_cmp(&(y[1] - t[1]).abs())).unwrap();
+    assert_eq!(nearest[4], prev[4], "by time alone the pick lands on the train ahead");
+    assert_eq!(a.pattern_dep(c, 0, t[1]), [t[4]]);
 }
 
 fn a_train_that_left_before_a_count_change_can_be_moved() {

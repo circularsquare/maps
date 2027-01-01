@@ -79,6 +79,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineAccount: (a, q) => a.line_account(q.line, q.day),
   linePeriods: (a, q) => a.line_periods(q.line, q.day),
   lineAlight: (a, q) => a.line_alight(q.line, q.run, q.dep),
+  patternDep: (a, q) => a.pattern_dep(q.line, q.run, q.dep),
   lineCrowdingDetail: (a, q) => a.line_crowding_detail(q.line, q.day),
   linesPeriods: (a, q) => linesPeriods(a, q.lines, q.day),
   today: () => today(),
