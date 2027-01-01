@@ -168,7 +168,7 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
   guesses run long, Gemini's don't. No deadlines, and never a time for a release unless she asks in that message.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish, always.
 - **Text goes through Neon before she sees it**: any player string, changelog item or other text she is to review
-  (style guide: `docs/text-style.md`).
+  (style guide: `docs/text-style.md`), a mockup or a planner's draft included: run the pass before sending the picture.
 - **No blame**: name causes in the system (a path, a missing check, a confusing rule), never an agent or session. Her stress or
   annoyance isn't passed on to agents either.
 - **Process questions**, hers about how we work, go to the questions tab (`notes/questions-tab.txt` holds its name; a new one:

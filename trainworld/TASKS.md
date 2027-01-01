@@ -89,9 +89,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8616 [P2] {L:small-fixes} Random rider's From and To rows have no hover
-  - Context: Anita 12-31: 'i think we can drop these tooltips' (Starts from the homes and places around X; Disembarks at X, and the trip ends at the places around it).
-  - Goal: Hovering From or To in Random rider shows nothing extra
 - T-8617 [P2] {L:small-fixes} Riders at stations say many more things (taking, 2026-12-31, agent t8617)
   - Context: Anita 12-31: more random phrases 'so theres a bit more variety / it feels less preetitive'. About 7 per language today (map/facePhrases.ts).
   - Goal: About 30 phrases in English and 20 or more in each other language, no quick repeats
@@ -224,7 +221,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
 - T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
-  - Context: Anita 12-31: 'a bit sad how the isochrone map doesnt eventually fill up the whole world. could we make it so that if we wait long enough it just keeps computing for the whole world if pinned?' Plan being made.
+  - Context: Anita 12-31: 'a bit sad how the isochrone map doesnt eventually fill up the whole world. could we make it so that if we wait long enough it just keeps computing for the whole world if pinned?' 21:57: look B (darker where a car or plane is needed), light contour lines, a darker line where car or plane beats transit. Plan being made.
   - Goal: With a pin, travel times spread out until the world is covered
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
