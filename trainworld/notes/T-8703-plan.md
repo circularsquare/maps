@@ -1,6 +1,6 @@
 # T-8703 plan: station dots hide where stations crowd together, and big interchanges stay
 
-Plan, 2027-01-01, by reading the code and a script over five saves; revised the same day after `T-8703-check.md` and the orchestrator's answers. No build, no game run. After T-8701 (landed, 766861a4d).
+Plan, 2027-01-01, by reading the code and a script over five saves; revised the same day after its two checks (`T-8703-check1.md`, `T-8703-check.md`). No build, no game run. After T-8701 (landed, 766861a4d).
 Anita, 01-01: "we should maybe make it density sensitive." "by crowding: yeah looks good. tho i'd prefer if we still keep drawing some of the major hubs in crowded centers."
 On the drawing with hubs: "yup stations look good! we can do 20 px maybe have it be less aggressiev but doesnt matter tha tmuch".
 
@@ -39,8 +39,8 @@ One rule: **a dot changes only by zooming, or by a fade of 250 ms when a new res
   (Starting it with its neighborhood's zoom would hide the station the moment it is built.)
 - On loading, every dot starts hidden, as if its hide zoom were 12.8, and fades in with the first result. One path for small and big saves: the first result takes 57 to 133 ms of work, which straddles the 100 ms line. It is worked out
   as soon as the world is there, in message tasks (`yieldNow`), not idle time, and needs no trips. From zoom 13 in the dots show at once, as always.
-- How, without a second buffer: while a fade runs, `syncSelection` works out each dot's old and new fade at the frame's zoom, mixes them, and writes the hide zoom that gives that mix: `zoom + log2(size) - 0.15 * (mix - 0.5)`. That is about
-  15 frames of one pass over the stations, only if a dot differs at this zoom and dots are drawn. Otherwise the new zooms are set at once.
+- How: **the shader does it from one time value.** Each dot carries its old and its new hide zoom, and the shader mixes the two fades. So a result costs one `syncSelection`, as selecting a station does, and the frames of the fade cost no upload.
+  A result that comes in during a fade waits for its end.
 - Clicks go by the new zoom, so they don't depend on the fade.
 
 ## Dots shown at 100% (train, tram)
@@ -63,18 +63,21 @@ The script calls a stop a tram stop when a tram line calls there (the game goes 
 a test that a hub has more lines than a next stop (changed at most one at 9.5).
 
 ## Steps
-1. `app/src/map/dotCrowding.ts` (new, pure): a generator that takes typed arrays (x, y, kind, interchange, line counts) and returns the hide zooms in **one pass**, crowding then hubs, giving way every few hundred stations. The reference is
-   `hideZooms` in `artifacts/trainworld/scratch/t8679/crowd2.mjs`. Positions are `StationInput.x, y`; a screen px at zoom z is 2 * pi * 6,371,000 / 512 / 2^z of them (the game's Earth radius, not 6,378,137).
+1. `app/src/map/dotCrowding.ts` (new, pure): a generator that takes typed arrays (station id, x, y, kind, interchange, line counts) and returns the hide zooms in **one pass**, crowding then hubs, giving way every few hundred stations.
+   The reference is `hideZooms` in `artifacts/trainworld/scratch/t8679/crowd2.mjs`. Positions are `StationInput.x, y`; a screen px at zoom z is 2 * pi * 6,371,000 / 512 / 2^z of them (the game's Earth radius, not 6,378,137).
+   It gives each as a **level**, a whole number: 0 never hidden by crowding, else the hide zoom is 9 + level / 16, rounded up (so hubs stay 20 px apart), at most 61 (12.8).
 2. `app/src/map/dotZooms.ts` (new): runs it in the app. On a new `world` it stops at once if `worldDiff` has no changed stations or lines; else it gathers the inputs, compares them with the last run's, and stops if they are equal
    (a line's figures change often, its stops seldom). One run at a time: a run finishes, then runs again if the inputs changed meanwhile, so steady building can't starve it. Slices of 4 ms through `whenIdle` (`cellIndex.ts`), the first run of a
-   save through `yieldNow`. The result is a `Float32Array` indexed by `StationInput.num`, 0 for never hidden by crowding. Another save starts over. If it fails, all 0: every dot shows.
+   save through `yieldNow`. The result is a `Uint8Array` of levels indexed by `StationInput.num`. Another save starts over. If it fails, all 0: every dot shows.
    Not in the clock worker: there even a sliced run would sit between previews and edit answers, and it needs a message of its own.
-3. `main.ts`: one effect starts it, hands results to the renderer and asks for frames (`overlay.invalidate`) while a fade runs.
-4. `syncSelection`: for a plain station with a hide zoom, `a_sel` is -(hide zoom - 7.9) / 12 (0 to about -0.42); 0 stays never hidden by crowding, hidden stays -1, kept 0.25, selected 1. The shaders test `a_sel` only with `< -0.5`, `> 0.0` and
-   `> 0.5`, so platforms and the culling copies don't change. `a_bflag.y` is the blueprint bit plus twice a code for the less visible end: 0 never hidden by crowding, else 50 * (hide zoom - 7.9) rounded, 255 both ends always shown.
-5. Shaders: `u_fades[5]` becomes one `vec3 u_dot` (size fade, zoom plus log2 of the size, the fade from 12.8 to 13; below zoom 9 the first and last are 0, so nothing shows). STATION_VS and BRIDGE_VS share one GLSL function with a TypeScript
-   twin in `stationGeometry.ts`, `dotFade`. `dotRank` goes, in both copies.
-6. Clicks: `dotShown` looks the hide zoom up by station id and asks `dotPickable(style, hideZoom)`. The delete tool already asks `dotShown`.
+3. `main.ts`: one effect starts it, hands results to the renderer and asks for frames (`overlay.invalidate`) for the 250 ms. The renderer keeps the new levels and the ones before (all 61 before a save's first result), sets `selDrawnKey = ""`
+   and notes the time.
+4. `syncSelection`: for a plain station, code = new level + 64 * old level (0 to 3,965), and `a_sel` is -code / 10,000, so never under -0.4. Hidden stays -1, kept 0.25, selected 1. The shaders test `a_sel` only with `< -0.5`, `> 0.0` and `> 0.5`,
+   so platforms and the culling copies don't change. `a_bflag.y` is the blueprint bit plus twice a code: the higher of the two ends' levels, new and old each, or 4,096 where both ends always show. Station size is in neither number, so no setting of it
+   can reach the special values.
+5. Shaders: `u_fades[5]` becomes one `vec4 u_dot` (size fade, zoom plus log2 of the size, the fade from 12.8 to 13, how far the 250 ms are; below zoom 9 the first and third are 0, so nothing shows). STATION_VS and BRIDGE_VS share one GLSL function
+   with a TypeScript twin in `stationGeometry.ts`, `dotFade`. `dotRank` goes, in both copies.
+6. Clicks: `dotShown` looks the new level up by station id and asks `dotPickable(style, level)`. The delete tool already asks `dotShown`.
 7. Stations drawn apart from the network (`uploadRawStations`: planned ones, and stand-ins until an edit's network lands) keep `a_sel` 0: never hidden by crowding. **Dots of a move in progress** get 0.25, always shown, and aren't drawn below zoom 9
    (`stationStyle.hidden`); `movePlanStationAt` takes every one of them from zoom 9. So what is drawn can be clicked.
 8. Docs: `ui-map.md` Dots, `ui-panels.md` Station size.
@@ -83,14 +86,14 @@ a test that a hub has more lines than a next stop (changed at most one at 9.5).
 Selected and hovered stations, and the stops of a selected or edited line, always show. A connector fades with its less visible end. Names and platforms are as now. Hidden lines still count, so hiding a line moves no other dot.
 
 ## Cost
-- Each frame: three numbers sent, a subtraction and a clamp per dot. No new buffer.
+- Each frame: four numbers sent, two subtractions and clamps per dot. No new buffer, and no upload while a fade runs.
 - Calculation: 57 ms for Vienna, 80 ms for Tokyo, 133 ms for 5,771 stations, by the plain script in Node on a busy computer; so about 15 to 35 idle slices. Previews and edit answers never wait for it.
 - Production: about +200 lines, -30 [estimate].
 
 ## How it is proven
 - `dotCrowding.test.ts` (new): a lone line is never hidden; a tight grid goes, its middle first; hubs kept by the hub rule are at least `HUB_GAP_PX` apart at every zoom; the same input in another order gives the same zooms; a tie goes to the
   lower id; no lines at all works; a port or bus rapid transit station changes nobody's zoom.
-- `stationWidth.test.ts`: the cutoff table becomes the size fade alone (expected results change: for the orchestrator to approve), the GLSL and TypeScript twins agree, and the hide zoom written during a fade gives back its mix.
+- `stationWidth.test.ts`: the cutoff table becomes the size fade alone (expected results change: for the orchestrator to approve), the GLSL and TypeScript twins agree, and codes at the ends of the range (levels 0 and 61, old and new) come back whole.
   `station-geometry.mjs` and `worldCopies.test.ts`: their styles; a hidden dot isn't picked, a kept one and one being moved are.
 - `npm run check --prefix trainworld/app`, `node trainworld/checks/shader-varyings.mjs`. `edit-work.mjs` typical: the clock worker's work must be unchanged.
 - Game pictures: Vienna (`artifacts/trainworld/perfbench/saves/ref-vienna.save`, center [16.371, 48.208]) at 9.5, 10 and 11; 10 with a tram line selected; 10 at 50% size. Poland at 9.07.

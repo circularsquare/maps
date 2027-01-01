@@ -91,7 +91,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
-- T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen (taking, 2027-01-01, agent phonetools)
+- T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
 - T-8705 [P1] {L:small-fixes} New game suggests cities in the player's own country
@@ -154,7 +154,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8672 [P4] {L:demand-ideas} {waits:T-3077 on master, same code} An opened city counts trips from unopened neighbors
   - Context: Opening a city lowers its trips to other places, 19 percent at the median city, until its neighbors are open, since outings that start there aren't counted. Anita 01-01: 'doesn't matter that much. ideally yeah but is it hard'. The stored everyday total already holds them (notes/T-3077-plan.md, line 46). Train share of opened cities falls slightly.
   - Goal: A city's trips to other places stay the same when it is opened.
-- T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips
+- T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips (taking, 2027-01-01, agent wayback)
   - Context: T-8677, played 01-01: with a stop disembarking only both ways, 30,178 of the city's 159,628 rail trips were commutes whose way home doesn't exist. A commute counts as rail if the way to work does. Moves trip figures: say by how much on the typical save.
   - Goal: A commute counts as rail only if there is a way home.
 - T-8700 [P3] {L:demand-ideas} {waits:T-8687 and T-8684 on master} Trips home in the evening look at trains going home
@@ -243,7 +243,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8693 [P2] {L:map-look} Travel times use the far city's detours and islands
+- T-8693 [P2] {L:map-look} {waits:world data's next data run after 0.6 (the plan is in report r-10d0d514)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
 - T-8703 [P2] {L:map-look} Station dots hide by how crowded the stations are
@@ -455,7 +455,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8680 [P2] {L:timetables} {waits:0.6 is out (release branch made)} Riders who board don't pay a stop's extra time
+- T-8680 [P2] {L:timetables} {waits:T-8687 on master, same files (plan checked)} Riders who board don't pay a stop's extra time
   - Context: T-8676, played 01-01: a stop's whole length is added to the ride (app/src/workers/demandPack.ts:173), for people boarding there too, on top of half the gap, so they wait twice; a player reported 'Wait counted twice at timed transfers'. Express stop 31 s to 11:10: 63,250 transit trips to 58,057.
   - Goal: A longer stop costs the riders staying aboard, and those who board wait once.
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
@@ -470,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board
   - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
   - Goal: A stop set through the line shows its arrows on the map's platform.
-- T-8695 [P2] {L:timetables} Move every train of one direction at once in Exact
+- T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
 
