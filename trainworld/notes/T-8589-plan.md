@@ -109,3 +109,10 @@ VERDICT: simplest
 ## To settle on the way (from T-8580, 2026-12-31)
 
 With exact stops on, two waypoints on the same spot and the second taken off, a development page logs "T-4214 check: the patched rows differ from the state's: line 0's paths" (twice out of twice on T-8580's tree; not known whether master before it does). Likely `movedPaths` (clockPatchLines.ts) takes the way back from `line_back_path` and the full state from `line_run_rows`, as in T-7339's notes, so the line's way back could be drawn wrong until the full state arrives. Play scratch/t8371b/setup.js and scratch/t8580/game6.js once before your change, with the two values printed and a picture right after the step. If a player can see it, mend it by having both read one source; if not, leave it and say so.
+
+## After the Opus review (orchestrator, 12-31 22:30)
+Review: artifacts/trainworld/review/t8589-T-8589-final-20261231222056994748-opus.md, finding 1, accepted. What matters is the gap a stop goes in, never the row that was clicked:
+- In the row's branch, ask `sent_past` about both stops beside the gap (`[gap, next]`, as the `lights` check does). If either is an end it accepts, the click is the click on that platform. `by_stop` and the choice by `before` go away.
+- A waypoint's row follows the same rule, so "Add a stop after this waypoint" with the waypoint between Mid and East is covered. This replaces the plan's line that leaves waypoint rows out.
+- New test steps, both with one sign and with two lit: "Add a stop after Mid" then East's arrow; the same from a waypoint's row between Mid and East. East stays one stop, Mid is served once each way, one undo takes it back.
+- `only_clicked_changed` also asks that the stop's old own platform is in `against_places`.
