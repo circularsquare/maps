@@ -62,6 +62,7 @@ orchestrator doesn't. The orchestrator forwards it one line per report and resum
 `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2 --outcome "..." --change <kind>` (its header lists every
 option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
 
+- Rebase or build in a builder's tree only after its final report; when the newest review is newer than the report, ask the orchestrator first.
 - Each tree rebases, makes its commit and runs the checks that apply by itself; `finish` prints when it runs them again and why. Use
   `--skip-checks` only for a known failure on master.
 - **Before landing any other sim/ change** than those in the next point, run `agent_cargo.py test` with no test names in the rebased tree before
