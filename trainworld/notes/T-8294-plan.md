@@ -63,7 +63,7 @@ Landing 1, step 1 (after 0.6):
 - trainworld/app/src/workers/clockPatchLines.ts: small
 - trainworld/app/src/map/aheadShow.ts: small
 
-## Files of landing 2 (step 2, after 0.6; becomes the Production files block once landing 1 is in)
+## What landing 2 touches (step 2, after 0.6; the list above becomes this one when landing 1 is in)
 - trainworld/sim/src/track/wasm/lines.rs: medium
 - trainworld/sim/src/track/wasm/crossovers.rs (a comment), trainworld/sim/src/track/wasm/edits.rs: small each
 - trainworld/sim/src/real_join.rs, trainworld/sim/src/real_finish.rs, trainworld/sim/src/bin/edit_fuzz.rs, trainworld/sim/src/bin/frontier.rs: small each (the call)
