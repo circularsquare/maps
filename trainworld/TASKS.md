@@ -251,7 +251,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.
   - Other: notes/T-263.md
-- T-8642 [P4] {L:attractions} Jinji Lake's point stands in the lake (taking, 2027-01-01, agent t8642-plan)
+- T-8642 [P4] {L:attractions} Jinji Lake's point stands in the lake (taking, 2027-01-01, agent t8642)
   - Context: Goat Island and Belle Isle have their bridges in their own zones' packs, so nothing is left there. Jinji Lake's point and three others are out in the water: world data corrects them in the attractions list after 0.6, and leaves out wrecks far at sea. Six small sights with a probable road stay on transit.
   - Goal: Those sights stand on their shore and get drivers
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
@@ -436,7 +436,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
-- T-8643 [P2] {L:accounts-server} Signing out clears the list of account games (taking, 2027-01-01, agent t8643)
+- T-8643 [P2] {L:accounts-server} Signing out clears the list of account games
   - Context: Found by reading, in T-5138-A4's check: signing out or changing account doesn't empty accountList, and a list request under way for the old account is used for the new one (account.ts:286, :748; accountGames.ts:105-109). The next person on that browser can see the last one's game names. Fix as friends.ts:28 does.
   - Goal: After signing out or changing account, no game of the last account is listed or asked for
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
@@ -453,15 +453,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach (taking, 2027-01-01, agent t8463)
+- T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: Plan: notes/T-8463-plan.md, rewritten January 1 after its check: each place's price over new crossovers is kept for one click, direct trips are searched as today. By counts on the big save a waypoint's hover and the click after do 67 to 73% less work. After T-8366.
   - Goal: Each place is priced over new crossovers once a click
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
   - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: smaller search entries (144 to 80 and 40 to 24 bytes), same answers, about 470 MB less at the peak. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
-- T-8294 [P4] {L:edit-speed} A new line's second stop shows up at once (taking, 2027-01-01, agent t8294)
-  - Context: Plan: notes/T-8294-plan.md. An empty line's second stop on the big save shows on the map only after 5.5 s, though it is answered at 0.6 s. New line isn't offered on a track that has lines, so landing 2 (the sim answers first) waits for a count of New line where the button shows.
+- T-8294 [P4] {L:edit-speed} A new line's second stop shows up at once
+  - Context: Built in tree t8294, in review: on the big save a new line is on the map 0.4 s after its second stop (was 4.1). New line on an unused track takes 0.26 to 0.83 s, so the second landing isn't needed.
   - Goal: The line is on the map within a second of the click, without fading or flickering
   - Other: notes/T-6567-plan.md landing 12b
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
