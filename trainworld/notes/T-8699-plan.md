@@ -1,9 +1,12 @@
 # T-8699 plan, part 1: a slower train waits only when it is worth it
 
+**Now landing 2 of `T-8704-plan.md`**, after T-8652 and T-8704 together. Judged by trips that really run a weekday against master, as there; my test below no longer decides.
+**Corrected 01-01 afternoon:** the first version had the two kinds of line swapped. 640 of the lines are set by number of trains, 176 keep a headway.
+
 Track lead, 2027-01-01. Part 1 of `notes/T-8699-design.md`; no new control. Lands after T-8651 and T-8652 (tree `t8651`, whose code this describes). Nothing built: counted with a script copy of that tree's rules.
 
 **My own test for going on was: total minutes lost fall, and no express loses over 1 min more one way. The first holds (21% less). The second fails on 4 of 1,445 express runs (62 to 93 s).**
-I would build it all the same, for the reasons under "The four". The orchestrator decides; part 2's plan waits for that.
+I would build it all the same, for the reasons under "The four".
 
 ## Rule
 **A slower train lets a faster one past only if its wait is at most 5 times what the faster one would otherwise lose.** Otherwise it goes ahead and the faster one follows it.
@@ -27,18 +30,18 @@ It also covers today's condition: where the faster train loses nothing, the righ
 | **Total** | **14,956** | **11,769 (-21%)** | 10,623 (-29%) |
 | Slower trains' waits, by their own timetables | 14,087 | 10,523 | 8,735 |
 | Express runs losing over 30 s more, over 60 s more | | 22, 4 | 64, 20 |
-| Headway lines (640): trains needed | 5,437 | 5,412 | 5,401 |
-| Headway lines: trips too late for the next departure, of 42,004 | 3,297 | 2,235 | 1,671 |
-| Headway lines: whole headways stood at the ends for it | 784 | 626 | 521 |
-| Count lines (176): trains an hour, all together | 974.7 | 988.9 | 995.8 |
-| Count lines: trips too late for the next departure, of 22,750 | 5,211 | 3,923 | 3,363 |
-| Count lines standing a gap within T-8683's 1 in 10 | 54 | 42 | 40 |
-| Count lines needing more than 1 in 10, so none | 95 | 74 | 67 |
+| Lines set by number of trains (640): trains an hour, all together | 2,400.8 | 2,418.1 | 2,425.6 |
+| The same: trips too late for the next departure, of 42,004 | 3,297 | 2,235 | 1,671 |
+| The same: lines standing a gap within T-8683's 1 in 10 | 62 | 60 | 54 |
+| The same: lines needing more than 1 in 10, so none | 412 | 341 | 284 |
+| Headway lines (176): trains needed, before whole gaps | 2,374 | 2,348 | 2,340 |
+| Headway lines: trips too late for the next departure, of 22,750 | 5,211 | 3,923 | 3,363 |
+| Headway lines: whole headways stood at the ends for it | 244 | 196 | 173 |
 
 - "Too late" is a trip waiting over 2 min more than the figure, the mean of 8 shifts of the departures, before any gap at the ends is added. It compares the columns; it is not the number of trips a game misses.
-- **The gain is smaller than the design said.** T-8652 already took most of the long waits. 290 of 816 lines move by over 30 s, 289 of them down; only 12 round trips move by over 5%. Line 9 in Korea: 34.2 to 24.9 min. Trains needed: big save 552 to 545, Korea 468 to 466, typical 39 to 39.
+- **The gain is smaller than the design said.** T-8652 already took most of the long waits. 290 of 816 lines move by over 30 s, 289 of them down; only 12 round trips move by over 5%. Line 9 in Korea: 34.2 to 24.9 min. Trains an hour on lines set by number of trains: big save 181.2 to 183.6, Korea 147.6 to 148.6, typical 26.5 to 26.8, 8ng66bk6 143.3 to 143.9.
 - **T-8683:** fewer lines need a gap at the ends, and fewer are past its cap.
-- **Worse on 11 lines:** over 10% more of their trips are too late (54 lines have over 10% fewer). Their figures fall further than their trains' own waits. Worst: kg7ixe2w's Tohoku Shinkansen, 14 to 67 of 83, and msfexau5's Namboku Line, 25 to 115 of 209. Both are count lines. T-8692 and T-8704 work on this.
+- **Worse on 11 lines:** over 10% more of their trips are too late (54 lines have over 10% fewer). Their figures fall further than their trains' own waits. Worst: kg7ixe2w's Tohoku Shinkansen, 14 to 67 of 83, and msfexau5's Namboku Line, 25 to 115 of 209. Both keep a headway, as 8 of the 11 do: such a line stands a whole headway more and needs a train more.
 - Let go for the rule's sake: 1 express in 64,754 slower trips would be drawn held behind the local. The others lose less than the spacing, which only the figures show.
 
 ### The four
