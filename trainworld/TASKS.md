@@ -18,7 +18,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: The files moved 12-11 and nothing is left in data/work. The temporary guard and the move script go with T-6436. Left: Russia's 183 plan rows have no solve region, so its zones are solved as one block of about 2 hours. An edit of the plan file under its lock, before the data run that takes Russia.
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
+- T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again (taking, 2027-01-01, agent t6436)
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -34,6 +34,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line
   - Context: rebuildq.py why_not starts a job only when no core claim waits, so on a busy day it never starts: on 12-29 the US run gave way for 45 minutes and more to every newer check. Its courtesy is right for big runs at night, wrong for a one-hour job.
   - Goal: A ready job files a waiting claim like everyone else and starts in its turn; jobs marked for the night still give way; a unit test covers both.
+- T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites
+  - Context: About 20 pipeline and tool scripts each have their own User-Agent, and most say trainworld. Requests should name neither Anita nor her projects. One shared, neutral line that every script reads; the game's own server calls may keep theirs. T-7201 changes attractions_json.py's.
+  - Goal: No data script tells an outside site which project it is for.
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -86,8 +89,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} {waits:native players' word} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8630 [P2] {L:small-fixes} The board keeps offering work when P1-P3 run out (taking, 2026-12-31, agent t8630)
-  - Context: Anita 12-31: Up next was empty for hours with about 40 P4 tasks open. start_candidates (tools/tasks.py) counts only P1 to P3, so the watch said 0 startable. Her words: we should basically always have tasks in up next unless there is a good reason, and a near release is not one.
+- T-8630 [P2] {L:small-fixes} The board keeps offering work when P1-P3 run out
+  - Context: disk.py still deletes the scratch folders a P4 task's notes name. The fix and its test are written in tree t8630; its test waits for Anita's yes.
   - Goal: Up next and the watch offer P4 tasks when nothing higher is ready, and Anita sees a short queue with its reason.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
@@ -201,7 +204,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8561 [P2] {L:community} {waits:the server deploy for 0.6 (deploy.ps1 sends the whole folder, so no half-built work in shonei-server before it)} Shared maps, server part one, who may open a map
+- T-8561 [P2] {L:community} Shared maps, server part one, who may open a map
   - Context: First of T-5138's eight tasks. Plan: notes/T-5138-A1-plan.md (replaces T-8561-plan.md), next notes/T-5138-A2-plan.md. Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
   - Goal: The server knows a shared map and its people, and nobody else can open it
 - T-8575 [P3] {L:community} {waits:0.6's server deploy} Remove the daily update's delete of a mistaken share
@@ -223,9 +226,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8627 [P2] {L:map-look} Save the network diagram as SVG (taking, 2026-12-31, agent t8627)
   - Context: A player asked, and Anita 12-31: could we export the schematic map as svg and/or pdf. Today Save picture makes a PNG (diagram/view.ts picture).
   - Goal: Save picture offers PNG and SVG. The SVG opens in a browser and in Inkscape, looks like the PNG, and its lines and names stay shapes and text.
-- T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab
-  - Context: Anita 12-31: move it right next to the Show network diagram button, since it's kind of similar and most people won't click it often.
-  - Goal: The button is beside Show network diagram in the Cities tab, on a phone too, and gone from the map's corner.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -636,15 +636,12 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
-- T-8597 [P4] {L:translations} An open line panel changes language whole (taking, 2026-12-31, agent t8597)
-  - Context: From T-8590: switching language with a line's panel open left 'Turning is full' in English, though its translations exist. Not traced; not compared with a panel opened straight in the other language.
-  - Goal: Everything on screen is in the new language right after switching
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
-- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown (taking, 2026-12-31, agent t8620)
+- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
-- T-8622 [P4] {L:timetables} Page check message after the last waypoint is removed
+- T-8622 [P4] {L:timetables} Page check message after the last waypoint is removed (taking, 2027-01-01, agent t8622)
   - Context: T-8589's builder 12-31, notes/T-8589.md: the page check speaks up when the last waypoint comes off; the quick patch has the way back, the full state has none. The map draws the same before and after
   - Goal: Taking off the last waypoint gives no page check message, or the note says why it is harmless
