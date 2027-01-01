@@ -11,13 +11,11 @@ name her or her projects.
 - **Look for more than the header:** a `from=`, a contact address or the project's name in a URL or query sent out.
 - **Test:** one in the pipeline tests that fails when a file under pipeline/ or tools/ outside the kept list holds "User-Agent" with the project's name. It reads files only.
 - **No request is sent.** Wikimedia asks for a descriptive agent with contact details; a generic one is what we give, and a refusal goes to Anita.
-- No figure, pack or game file changes. After T-7201 is on master (attractions_json.py); T-8634 starts from there too, so land this early.
+- No figure, pack or game file changes. attractions_json.py and attractions_osm.py are being changed in T-8634, which takes the shared line there itself; the test lets those two through until then.
 
 ## Production files
 - trainworld/pipeline/netget.py
 - trainworld/pipeline/arcgis.py
-- trainworld/pipeline/attractions_json.py
-- trainworld/pipeline/attractions_osm.py
 - trainworld/pipeline/build_city.py
 - trainworld/pipeline/calib_lon.py
 - trainworld/pipeline/calib_tor.py

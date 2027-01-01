@@ -464,7 +464,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Plan: notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows. First the map draws a line whose trains are still being worked out (app only), then the sim answers first, with type, headways and weekend share in the same edit.
   - Goal: Construct and New line show up at the click on big saves
   - Other: notes/T-6567-plan.md landing 12b
-- T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains (taking, 2027-01-01, agent t8637)
+- T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
   - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
   - Goal: The line's type follows the route the click just made, from the first two stops.
 - T-8639 [P4] {L:edit-speed} Undoing a stop keeps the line's own choice of trains
