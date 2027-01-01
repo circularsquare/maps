@@ -89,9 +89,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8611 [P2] {L:small-fixes} Pin and globe icons a tad bigger
-  - Context: Anita 12-31: the just this city and whole world icons in the Stations, Lines and Cash tabs' buttons could be a tad bigger. Buttons stay 28 px.
-  - Goal: The pin and globe icons match their neighbours in size
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -223,9 +220,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
-  - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
-  - Goal: She picked a look, and Help opens the modes window and the explainer
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -365,13 +359,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off
-  - Context: With Exact stops at a Terminal, a waypoint past the last stop can't be reached because the turn back sign holds the trains; the refusal wrongly blames one-way track. Without a Terminal it works. Found by T-8371 landing 2.
-  - Goal: Trains stop on the way out and turn at the waypoint; one undo brings the sign back.
-- T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
+- T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice (taking, 2026-12-31, agent t8589)
   - Context: Exact stops on, only the sign on the platform whose track runs back lit, then the arrow: trains run the line twice, 1,704 s against 1,041. Plan notes/T-8589-plan.md, checked. After T-8580, whose code it uses. For 0.6.
   - Goal: The arrow never makes a line run twice, whichever signs were lit
-- T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track
+- T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track (taking, 2026-12-31, agent t8591b)
   - Context: Automatic crossovers off, one waypoint past a stop, another platform clicked there: no offer, and the running line stops. Also a waypoint moves 787 m when a crossover is taken. Plan notes/T-8591-plan.md, checked. After T-8583. For 0.6.
   - Goal: Every waypoint on a cut piece stays where it was put.
 - T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
@@ -380,9 +371,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8607 [P2] {L:track-rework} {waits:the split is after 0.6, about two days; the hover is its own task} Some tracks of a bundle can become any type
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
-- T-8610 [P2] {L:track-rework} Greyed track type buttons say which types work (taking, 2026-12-31, agent t8610)
-  - Context: T-8607's plan, section 1 (checked): for 0.6 the hover says to select all tracks for this type, and that some tracks can be regular or high speed. The split itself comes after 0.6.
-  - Goal: With some tracks selected, a greyed type button says what works
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -427,7 +415,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8601 [P2] {L:timetables} The first and last stop show their stop time
   - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
   - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
-- T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares (taking, 2026-12-31, agent t8605)
+- T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares
   - Context: Anita 12-31: why over 100 km differs from 10 km (the base fare), and whether the hover should say default fares or follow the fares set now. Chosen: follow them and say so. Also hers: the hover names the country it's for and says it changes by country.
   - Goal: The break-even loads change with the fares you set, and the hover says they use them
 - T-8608 [P2] {L:fares} Maglev starts at 1.5x fares, and the chart says so

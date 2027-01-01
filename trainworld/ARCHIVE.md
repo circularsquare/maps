@@ -1,6 +1,18 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them (2026-12-31): closed without code: Anita uses the Demand and Effective time windows and the trips between countries map (12-31 09:35 to 20:35) changelog c317 and c329; one country's regions is T-8563.
+- T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off (2026-12-31): 53eb28e4a: turn_at_waypoints in wasm/passed_end.rs, called by every stop edit and waypoint click; least_hop_m can end at a spot on a track. Rest: T-8589.
+- T-8611 [P2] {L:small-fixes} Pin and globe icons a tad bigger (2026-12-31): typeOptions in ui/Blueprint.tsx; the 14 px rule is gone from ui/style.css. Close check (Neon): done.
+- T-8610 [P2] {L:track-rework} Greyed track type buttons say which types work (2026-12-31): typeOptions in ui/Blueprint.tsx; the 14 px rule is gone from ui/style.css. Close check (Neon): done.
+- T-8529 [P3] {L:map-look} Schematic marks rubber-tired and monorail lines like the map (2026-12-31): looks in diagram/graph.ts, drawn in diagram/draw.ts with the map's widths from map/strokeWidth.ts. Rest: T-8612. Close check (Neon): done.
+- T-8604 [P2] {L:schematic} The schematic marks rubber tires, monorails and cable cars (2026-12-31): looks in diagram/graph.ts, drawn in diagram/draw.ts with the map's widths from map/strokeWidth.ts. Rest: T-8612. Close check (Neon): done.
+- T-8602 [P2] {L:map-look} The title moves up once the start screen has loaded (2026-12-31): start-rise in ui/style-main.css, set by ui/StartMenu.tsx; the loading page keeps the logo's old place. Close check (Neon): done.
+- T-8603 [P2] {L:map-look} The isochrone map's colors go on past red (2026-12-31): One list of minutes and colours in map/travelState.ts drives the map and its key. Close check (Neon): done.
+- T-8609 [P2] {L:small-fixes} Buttons at the top of every tab are equally tall (2026-12-31): ui/achievements.css sets no height of its own; the trophy is a normal icon button. Close check (Neon): done.
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number (2026-12-31): itemsOf in ui/TroubleList.tsx, text troubleList.below; the row stands while a weekday or weekend row keeps its old number. Close check (Neon): done.
+- T-8594 [P3] {L:checks} play-calls' reload test passes again (2026-12-31): TREE is exported by checks/dev-nowatch.mjs; the fake page has closeBrowser. Close check (Neon): done.
+- T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it (2026-12-31): lay_far_end and lay_past_ends in wasm/far_ends.rs, far_end_turns in net/validate.rs, lay_for_via in wasm/vias.rs; at a Terminal the waypoint is T-8580. Close check (Neon): done.
 - T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6 (2026-12-31): closed without code: Landings A and B1 are on master. B2, the tab filling the phone's bottom panel, is declined: Anita 12-31 wants it consistent and predictable, and not to be asked again. notes/T-8582.md.
 - T-8588 [P3] {L:checks} play.mjs start refuses an unknown city id (2026-12-31): unknownCity in checks/lib.mjs, asked by checks/play.mjs and checks/lib/play.mjs. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review (2026-12-31): rebuild_quote in wasm/rebuild.rs, removal_rows in wasm/links.rs, touches in world/remap.rs, other_lap_first in circuit.rs, inComplexView in game/complexView.ts; items 7, 9 and 15 closed with reasons in the plan. Close check (Neon): done.
