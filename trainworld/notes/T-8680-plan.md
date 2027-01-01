@@ -1,6 +1,6 @@
 # T-8680 plan: riders who board don't pay a stop's extra time
 
-Plan, 2027-01-01, against master 376676587. [M] = counted today with a script, [R] = read in the code, [E] = estimate. Builds before T-8684.
+Plan, 2027-01-01, against master 376676587. [M] = counted today with a script, [R] = read in the code, [E] = estimate. Builds before T-8684. Revised after T-8680-check.md.
 **Worth building:** it ends a real double count (notes/T-8676.md), reuses a mechanism the search already has, and moves ordinary saves by almost nothing.
 ## Rule
 **The time a train stands at a stop beyond its type's normal stop is paid only by the riders who stay aboard.**
@@ -9,12 +9,12 @@ New row M211 in `docs/demand-rules.md`, after M118. The normal stop stays in eve
 | Rider | Today | After |
 |---|---|---|
 | Stays aboard | the whole stop | the same |
-| Boards there, a first boarding or a change | wait + the whole stop | wait + the normal stop (20 to 60 s by type) |
+| Boards there, a first boarding or a change | wait + the whole stop | wait + the normal stop (25 to 90 s by rail type) |
 | Gets off there | nothing (the ride ends on arrival) | the same |
 | Changes to the same line's other direction | wait + the whole stop | as any boarding: wait + the normal stop |
 | First and last stop of a run; a circle's stand (`onS`) | nothing (`clockDemand.ts` sends 0); riding through only | the same |
 - Extra = stop time minus the type's `dwellS` (app/src/game/trackSpecs.ts), never below 0; per stop, direction and demand period. It covers stop times set in Exact and waits for a faster train at a station.
-- **The normal stop stays in the figures** because demand was fitted with it in. Taking it out too would cut 20 to 60 s from every boarding in the world.
+- **The normal stop stays in the figures** because demand was fitted with it in. Taking it out too would cut 25 to 90 s from every rail boarding in the world.
 - **Crowding**: the extra counts at the crowded rate for riders aboard, as today; boarders don't pay that either. Riders aboard per stretch, left behind and train size are unchanged.
 - **Account**: fares go by distance and running costs by trains, so money moves only with riders. Rider-minutes (`pax_min`) drop the boarders' extra.
 - **Trip panel**: the ride minutes of a leg start from the normal stop where it boards. Same words.
@@ -30,12 +30,14 @@ New row M211 in `docs/demand-rules.md`, after M118. The normal stop stays in eve
 Neither has a line on Exact, so all of it is waiting for other trains. Trips move about +0.02% (typical) and +0.1% (big) [E]: two boardings save 2 to 6 s, and 10 counted minutes cost 8% of trips in T-8676.
 Well under 1%. The landing's figure diff is the real measure. Single stations with a 3 minute wait (177 on the big save) gain a few percent of their boarders.
 ## What changes
-1. `clockDemand.ts` works out the extra for rail and tram lines; `packService` sends one optional array per period and route node (a line's stop in one direction), laid out as `gaps` (T-4514), absent when all 0. `times` stay the trains' real ones: capacity and delays read them.
+1. `clockDemand.ts` sends one number per rail or tram line, its type's normal stop. `packService` already has every stop's time (`dwellS`, both directions and one-way pairs), so it works out the extra where it adds up `times`,
+   into one optional array per period and route node (a line's stop in one direction), laid out as `gaps` (T-4514), absent when all 0. `times` stay the trains' real ones: capacity and delays read them.
 2. It follows `gaps` everywhere: protocol, clusters, worker net, cache key, `period_net`, the same-period test, `SkimKey`, `mem.rs`. Miss one and a kept table is reused wrongly.
 3. Search: `set_crowding` and `service_graph` leave the extra out of the ride edge and keep it per route node in counted minutes; `Search::new` adds it to `RnStep.stay`, which stop charges use (staying aboard costs more than boarding).
    `board_order` runs when any stay is above 0, not only for `per_stop > 0`. Check the index: the stop charge in `stay` belongs to the previous route node (`call_charge(x.prev)`), the extra to the one being ridden from.
 4. Not through a negative `rn_left`: past half the gap it would settle stations out of order.
-5. Real minutes: `walk_column_in` and `trip.rs` (first stretch of each ride), `pax_min` in the two `assign.rs`.
+5. Real minutes: `walk_column_in`, `pax_min` in the two `assign.rs`, and `trip.rs`, which adds up a ride twice: its real minutes drop the extra on the first stretch only,
+   and its counted minutes, read from the ride edge that no longer holds the extra, add it back on every stretch after the first. One helper gives both, so the panel's two figures can't part.
 6. `even_classes` (M122) keeps comparing physical rides, so which lines pool doesn't change.
 
 **Cost** [E]: one more queue entry for each route node with an extra: 12% of them on the big save, so up to about 2% more search work there, and nothing on a save without waits. 4 bytes a route node and period: 0.25 MB on the big save.
@@ -52,7 +54,8 @@ If the count is over 2%, send 0 for an extra under 15 s (4,354 of the big save's
 ## Tests
 - New, `kernel/tests.rs`: one line A-B-C-D, 10 minutes extra at B. A to D is 10 minutes longer, B to D and A to B unchanged; the same against a brute force over all routes, with a second line to change from at B and with stop charges.
 - Extend `api/tests.rs` beside the `gaps` one: wrong length refused, all 0 the same to the bit as absent, only the changed period solved again.
-- App: `packService` with a 60 s type and a 70 s stop sends 10.
+- Trip explorer: A to D through B shows 10 minutes more in real and counted minutes, B to D in neither.
+- App: `packService` with a 60 s type and a 70 s stop sends 10, in both directions and for a one-way pair.
 - No expected result changes foreseen; any that moves is listed. `agent_cargo.py test --full`, one game run of T-8676's network, `edit-work.mjs` typical then big.
 ## Old saves
 No save change and no level. Trips are worked out again on load as after any update.

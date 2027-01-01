@@ -1,75 +1,81 @@
 # T-8684 plan: a well-timed change shortens the wait
 
-Plan, 2027-01-01, against master 376676587. [M] = counted today, [R] = read in the code, [E] = estimate, not measured. Builds after T-8680 (same files).
-**Worth building, in two landings.** It looks able to meet both limits; the builder measures that first (step 1) and stops if it doesn't.
+Plan, 2027-01-01, revised after T-8684-check.md. [M] = counted today, [R] = read in the code, [E] = estimate, not measured. Builds after T-8680, same update as T-8695.
+**Worth building, as this small first version.** Step 1 measures the cost before anything else is built.
 ## Rule
-**A change between two rail or tram lines counts its real average wait when a player set the timing and that is shorter than half the gap; otherwise half the gap, as today.**
+**When a player has set the times of both lines, a change between them at one platform or island counts its real average wait, if that is shorter than half the gap. Otherwise it counts half the gap, as today.**
 New row M212 in `docs/demand-rules.md`, after M118.
 ## When it counts
-- Both lines stop at the same station. Changes over a street walk, buses, boats and cable cars stay as they are.
-- At least one of the two has times a player set: on Exact, an Offset, or a moved train. The game places other lines again at edits, so their meetings would come and go by luck.
-- Worked out per direction of each line and per demand period (6-10, 10-16, 16-20, 20-24, 0-6), over every weekday arrival in it, moved trains included.
-- **Catching it**: the train must leave at least the walk between the platforms (M108) plus 30 s after the arrival. Missed by a second means the next train. The counted wait is at least 1 minute, so a 10 second meeting is never perfect.
-- It counts only if it saves 2 minutes or more on average. No rule on shared steps is needed: 20 onto 20 minutes can save up to 9, 10 onto 20 up to about 4, 12 onto 15 drifts to half the gap and drops out by itself.
-- **Just missed never costs more than half the gap.** Charging it would hit timing nobody set. Changes [M], stations in the same place, by direction and period, with 1 minute to change:
+- **Place**: rail and tram lines at one stop node, or at two edges of one island (`demand_islands`). Other platforms, street walks, buses, boats and cable cars stay as today.
+- **Set** means the line is on Exact, or its row has an Offset in every weekday hour it runs in that demand period. Where the game times a fast line behind a slower one, the Offset is stored on the slower one only, so ask that one (`nudge.rs` `anchor`).
+- **Both lines** [R]: the game never moves a set line, but places any other line again when the player edits that line (`spacing::place`), so a meeting with one would go at the next edit.
+- **Wait**: every weekday arrival in the demand period, from the full timetable, to the first train leaving at least 30 s later, past the period's end or midnight if need be. Each wait counts at least 1 minute, so a 10 second meeting is never perfect. The mean is rounded to half a minute.
+  Not `stop_pats`: it keeps one pattern from the middle of the period, which is wrong where the headway changes inside it. Demand's day is a weekday everywhere, so weekends don't count here either.
+- It counts if it saves at least half a minute. **Just missed never costs more than half the gap**: on existing saves 17% (typical), 27% (big) and 29% (28 community saves) of changes wait 2+ minutes longer than half the gap by luck [M].
+- The 2 minutes a change costs (0 on an island), waiting rooms, waits for a train with room, and the bars on riding back (M105 to M107, M114 to M116) still apply.
+## Which headways can gain
+Trains drift against each other by the step the two gaps share. Best case, waiting after the arrival (arithmetic):
 
-| | Changes | 2+ min better than half the gap | 2+ min worse | Lines with times set |
+| Arriving, leaving every | Shared step | Half the gap | Best wait | Saves |
 |---|---|---|---|---|
-| Typical save | 696 | 71 (mean 10 min better) | 116 | 0 of 49 |
-| Big save | 3,586 | 819 (mean 10 min better) | 968 | 0 of 326 |
-| 28 community saves | 32,363 | 8,468 | 9,452 | 0 of 2,508 |
+| 20, 20 | 20 | 10 | 1 | 9 |
+| 12, 12 | 12 | 6 | 1 | 5 |
+| 8, 8 | 8 | 4 | 1 | 3 |
+| 10, 20 | 10 | 10 | 6 | 4 |
+| 12, 8 | 4 | 4 | 3 | 1 |
+| 8, 12 | 4 | 6 | 5 | 1 |
+| 12, 15 | 3 | 7.5 | 7 | 0.5 |
 
-  Real waits both ways would make 17 to 29% of changes worse by luck. With this rule all these saves keep every figure. Exact isn't published yet, which explains part of the zeros;
-  I couldn't confirm the script sees an Offset (my try at setting one was refused), so the builder checks that first.
-- The 2 minutes a change costs, islands, the walk, waiting rooms and the bars on riding back (M105 to M108, M114 to M116) still apply.
-## How: one more option in the search, never a changed cost
-1. **Track side** (`span/meets.rs`, new, beside `gaps.rs`): for stations where a line with set times stops, compare the real arrivals of one line with the real departures of the other (`stop_pats` already lists moved ones).
-   Send rows: arriving stop, leaving stop, wait per period. The normal stop is already in the ride, so the wait runs to the departure minus that.
-2. **Search** (`kernel/search.rs`, one destination at a time, backwards): once the ride from leaving stop r is known, each row into r offers its arriving stop `ride + wait + change cost + walk`. If that beats what it has, it goes through a change node that accepts only r.
-   Change nodes exist today, so loads, transfers and the walk order need nothing new. An offer always costs at least the ride it comes from, so the order stays right.
-3. `Shares::wait` takes one departure as half its gap [R]: these nodes carry their own wait, for the Trip panel and the travel time map.
-4. Rows name route nodes of the whole network; each cluster keeps those with both ends inside. Cache key, same-period test, `SkimKey` and `mem.rs` carry them, as `gaps`.
-- **An added option can only lower a rider's cost.** So no rider is lost to a new line or a broken meeting beyond going back to today's figure. That avoids what sank T-7838's four versions (plan4): they shared people out by how rare trains are.
-## Limits
-- **Trip calculation** [E]: one comparison per row per destination. If every lucky meeting on the big save counted, that is about 165 rows a period beside 12,396 rail route nodes: 1 to 2% more, against a limit of 5%. With only set lines it is 0 there today.
-  Dense networks have more: 6 to 8% of route nodes on the two densest community saves (8ng66bk6, 4fmscrmc), if every line were set. So keep at most 3% of route nodes as rows a period, the biggest savings first.
-- **Memory** [E]: 28 bytes a row and about 16 per destination where a meeting wins, a few MB at most on the big save. **Edits** [E]: 2 to 6 ms, as T-4514's scan, only where a line has times set.
-## Edits and waits that move
-A slower train's wait for a faster one can shift a meeting by seconds. Waits are sent to the half minute, and trips are calculated again only when one moves by 30 s or more, or starts or stops counting (`gaps_moved`, which uses 5 s). To stop flicker at the 2 minute line, a counted one stays until it saves under 1.5.
-A meeting near the 30 s limit can still be lost to one edit: the line then returns to half the gap. That is a real missed connection, and the schedule window says so.
-## What riders gain
-T-8676's network, 20 minute gaps, Local to Express: counted wait 10.4 to 1.0, so Av R to Hoyt Street takes 9.4 minutes less.
-- Trips [E]: halving both gaps to 10 min (5 min less at each wait) took the day from 63,250 to 82,091. A meeting both ways saves changers about the same and nobody else, so well below +18,800; one way, perhaps a third to a half of that. Step 1 gives the real number.
-- A long stop makes the meeting work both ways, but riders staying on the Express pay it: 10 minutes there can eat the whole gain. Moving times is better than stopping long.
+So 8 or 12 on both lines gains well, 8 with 12 hardly. Headways set by a train count (say 8:07) drift all day and gain nothing. The wiki says: give both lines the same headway.
+## How
+1. **One table** (`span/meets.rs`, new): for every pair of lines at such a place with at least one set: arriving stop, leaving stop, and per period the wait riders count and whether both are set. Kept on the track side and made again after an edit, for the stations of the lines it moved.
+   Demand gets the rows that count. The schedule window reads the same table. A changed row makes trips calculate again, as `gaps_moved` does.
+2. **Search** (`kernel/search.rs`): where a boarding at leaving stop r is offered (`offer_line`, both calls), each row into r also makes a change node that accepts only r, at `ride + rn_left + wait`, with the arriving stop as its one feeder. `rn_left` is the wait for a train with room.
+   From there `settle_change` adds the change cost and the bars as today. It is an added option: within one search a rider's cost can only fall, and rows that don't win cost nothing else. Crowding from new riders can still slow others, as with any gain.
+3. These nodes carry their own wait, as `Shares::wait` takes a lone departure for half its gap [R]. Trip panel and travel time map then agree.
+4. Rows name route nodes (a line's stop in one direction) of the whole network; a cluster keeps those with both ends inside. Cache key, same-period test, `SkimKey` and `mem.rs` carry them, as `gaps`.
+## After a set timing: what breaks it, and does the player hear
+| The player then | What happens [R] |
+|---|---|
+| Changes the headway of a line with an Offset | The Offset stays and the first train keeps its time, but later ones shift: the meeting holds only as far as the new gaps share a step |
+| Edits the other line, set too | Its departures stay. New stops or faster track move its times at the meeting |
+| Edits the other line, not set | It is placed again. Nothing is lost, as the meeting didn't count yet |
+| Puts an Offset back to 0, or Exact back to Simple | That line is no longer set |
+| Changes another line | A slower train's waits for faster ones can shift by seconds to minutes |
+
+The figure falls back to half the gap, never worse. **No alert**, but the schedule window's row stays and shows the new wait, so 1 min reads 10 min at once. An alert is on the later list.
 ## What a player does
-- **Simple**: Offset on one line until it meets the other. It moves both directions by the same time, so usually one direction meets well and the other only by luck. Lines timed with it move too: where that is the other line (T-8676), Offset can't help.
-- **Exact**: trains move one at a time; 20 minute service is about 100 moves. So most players will use Offset, or a longer stop. **Worth its own task:** "Move all trains" in Exact, one direction at a time. Without it this helps few.
+- **Exact on both lines** is the good way: each direction has its own trains, so both can meet. With T-8695 that is one move per direction. Without it, about 50 a direction at 20 minutes.
+- **Offset on both lines** (Simple): Offset moves both directions, so usually one meets well. The line that should stay put needs one too, 15 s (Shift-click) is enough, since 0 gives the row back to the game. Lines timed with each other move together, so there Offset can't change their meeting (T-8676's case).
+- Or one of each. A longer stop also works, but riders staying aboard pay it (T-8680).
 ## What a player sees
-Strings, all new, after the existing "Average wait with {lines}: {wait}" under the station picker in the schedule window:
-- `schedulePanel.waitChange`: "Average wait changing from {lines}: {wait}"
+Under the station picker in the schedule window, after "Average wait with {lines}: {wait}", for the period the line is in now:
+- `schedulePanel.waitChange`: "Average wait changing from {lines}: {wait}". Every line there when both are set, met or not.
 - `schedulePanel.waitChangeDir`: "Average wait {direction} changing from {lines}: {wait}"
-- `tripText.rideTipTimed` (hover on a ride in the Trip panel): as `rideTip`, with "(timed with {line})" in place of "(half the time between the useful trains)"
-The row appears only when the meeting counts, which is how a player knows it worked. No mark in the chart in the first version.
-Changelog: "Timing two lines to meet now shortens the wait for riders changing between them." Wiki, `waiting-and-changing.md`, a paragraph "**Timed changes.**" with the rule, the 30 seconds and the 1 minute.
-## What could go wrong
-- **Free gains**: switching a line to Exact makes its lucky meetings count (about 1 in 5 changes on the big save). The wait is real, so I accept it.
-- The lie: riders on a timed change don't spread over other lines there, first boardings keep half the gap, and platform crowding still assumes riders arrive evenly.
+- `schedulePanel.waitChangeSet`: "Set times on {lines} too to cut the wait when changing from it to {wait}". Only this line is set, and it would count.
+- `tripText.rideTipTimed`, Trip panel hover: as `rideTip`, with "(the trains are timed to meet)" for "(half the time between the useful trains)". `Leg` gets a flag for it, no line name.
+Changelog: "Timing two lines to meet now shortens the wait for riders changing between them." Wiki, `waiting-and-changing.md`: "**Timed changes.**" with the rule, same headways, 30 seconds and 1 minute.
+## Gain and limits
+- T-8676's network, 20 minute gaps: counted wait 10.4 to 1.0, so the trip is 9.4 min shorter. Trips gained [E]: well below the +18,800 a day (on 63,250) that halving every gap gave.
+- **Trip calculation** at most 5% longer, **memory** a few MB. Rows by luck saving 2+ minutes, if every line were set [M]: 1 to 2% of rail route nodes on the big save, 6 to 8% on the densest community saves. Each winning row also makes a change node, so the time is measured, not guessed.
+- **Edits** [E]: 2 to 6 ms, as T-4514's scan, only with set lines.
+## Shared with T-8695 (move all trains of one direction in Exact)
+Its edit must update this table and trigger trips as `move_train` does, and both change `SchedulePanel.tsx`: the wait row should follow while trains are moved. Order: steps 1 and 2 here, T-8695, step 3.
 ## Tests
-- `kernel/tests.rs`: two lines meeting at B; a row lowers A to C by exactly the saved wait; a row worse than half the gap changes nothing to the bit; brute force over all routes on a small network with rows; M114's ride back stays barred; loads add up.
-- `span/meets`: 20 onto 20, 10 onto 20, 12 onto 15 (no row), a departure 29 s and 31 s after the walk, one moved train, an Offset, no line set (no rows). App: a cluster holding one end of a row drops it.
-- One game run on T-8676's network, `agent_cargo.py test --full`, `edit-work.mjs` typical then big. No changed expected result foreseen.
+- `kernel/tests.rs`: a row lowers A to C by the saved wait; wait for room is added; the ride back stays barred; loads add up; brute force over all routes on a small network.
+- `meets`: the table above, 29 s and 31 s, a headway change inside a period, past midnight, Offset on the slower line of a pair, one line set (row, not counted), none set (no rows). One game run on T-8676's network, tests and `edit-work.mjs` as usual.
 ## Old saves and done when
-No save change, no level. Saves with no times set keep their figures to the bit; in the others no wait gets longer.
-In T-8676's network the 11:10 stop counts 1.0 to 1.5 min and the just missed one 10.4; a meeting made by moving trains carries more trips than the untouched lines. Typical and big are unchanged, and with every lucky meeting let in, search work is at most 5% up on the big save and on 8ng66bk6.
-## Steps (about 300 minutes)
-1. Search with made-up rows, and the work count with all 819 lucky meetings on the big save: 120 minutes. **Over 5%: stop.** The smaller version is then rows for changes across one island platform only.
-2. Track side, plumbing, docs, wiki: 120 minutes. First landing with step 1.
-3. Schedule window row and Trip panel hover: 60 minutes. Second landing, same update.
+No save change. Saves without two set lines keep their figures to the bit. Done when T-8676's case, both lines on Exact and trains moved to meet, counts 1.0 to 1.5 min and carries more trips, and window, Trip panel and search give the same wait.
+## Steps (about 270 minutes)
+1. Search with made-up rows, every line taken as set, rows from 0.5 min: search work on the big save and on community save 8ng66bk6. 110 minutes. **Over 5% on either:** count only from 2 minutes saved, in the table, and measure again. Still over: stop and report.
+2. Table, plumbing, docs, wiki: 100 minutes. 3. Window rows and hover: 60 minutes.
+**Later, not now:** other platforms and street walks; an alert when a set meeting breaks; a mark in the timetable chart; a button that sets the other line for you.
 
 ## Production files
 trainworld/sim/src/track/span/meets.rs
-trainworld/sim/src/track/span/gaps.rs
 trainworld/sim/src/track/span.rs
+trainworld/sim/src/track/nudge.rs
+trainworld/sim/src/track/wasm/demand.rs
 trainworld/sim/src/track/wasm/service.rs
 trainworld/sim/src/track/wasm/snapshot.rs
 trainworld/sim/src/demand/api/service.rs
