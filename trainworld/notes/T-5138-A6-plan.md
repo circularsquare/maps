@@ -88,3 +88,8 @@ VERDICT: simplest
 - `trainworld/docs/ui-windows.md`, `trainworld/docs/code-map.md`
 ## Later landings' files
 - 2: `app/src/game/turnNote.ts` and its test, `ui/TurnNote.tsx`, `workers/slots.ts`, `workers/clock.worker.ts`, `en.json`, `context.json`, `docs/ui-windows.md`
+
+## Settled 01-01 (wins over the text above)
+Anita: everyone on a shared map sees each other's names, friends or not. The server sends them since 9a34788 (tw-shared-maps), empty only for
+blocked people, deleted accounts and someone who can't open the map anymore: keep the wording without a name for those. The sharing window gets
+one sentence that says so, a new string for her text list after a Neon pass (`WithFriends.tsx`, under `withFriends.about`).

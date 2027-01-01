@@ -49,7 +49,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} {waits:Anita's try on an iPhone} The first visit no longer freezes before the menu
+- T-8581 [P1] {L:loading} {waits:0.6's release branch; then how it starts on an iPhone (Anita has an Android)} The first visit no longer freezes before the menu
   - Context: a look on a real phone, and the first start of a built game timed
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -97,6 +97,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
+- T-8674 [P1] {L:small-fixes} On a phone, a placed station's ghost goes away (taking, 2027-01-01, agent phoneghost)
+  - Context: Phone, 01-01: after the tick that places a station, the ghost stays on it in red with 'These tracks have a platform here already.', cut off at the screen's edge, 3.5 s later still. It looks refused though it was added. Picture: artifacts/trainworld/review/phone-0101-track-4-station-placed.png.
+  - Goal: After placing by touch no ghost is left until the next tap, for stations and every tool that works the same.
+- T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
+  - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
+  - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -366,9 +372,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8665 [P3] {L:passing-tracks} {waits:T-8651 on master, same code} The slowest of three speeds leaves before the middle one
   - Context: Opus review of T-8651, finding 4 (artifacts/trainworld/review/t8651-T-8651-final-20270101073826579866-opus.md). passing_waits in timing.rs times every line before installing any waits, so the slowest line sees the middle one on its average waits and can leave ahead of it. Time the lines fastest first, installing each before the next. After T-8652.
   - Goal: Where three speeds share a track, no train leaves a passing station ahead of a faster one it then holds up.
-- T-8666 [P3] {L:passing-tracks} {waits:T-8651 on master, same code} Trains an hour in the line panel match the map
-  - Context: Same review, finding 7. A train that waits long for faster ones misses its next departure, but the panel's trains an hour and headway count it as run; map and timetables don't. Big save on master: 2.6 percent of such trips, worst line 11 of 87. Count again after T-8652. Show only, never fed back into the rate.
-  - Goal: Trains an hour and headway in the line panel count only trips that run.
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
@@ -434,9 +437,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
-  - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
-  - Goal: Every save card holds one game, and no new game can replace an old one
 - T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
   - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
   - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on

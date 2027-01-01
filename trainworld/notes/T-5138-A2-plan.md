@@ -4,7 +4,7 @@ Rewritten 2027-01-01 against `tw-shared-maps` after part one. It folds in `T-513
 Hers, settled: taking turns; the score counts for the owner only; whoever has the turn may do everything in the map; the owner can go back to before any of the last 5 turns.
 
 **Only Anita can decide**
-- Two of your friends who aren't friends with each other are both on your map: do they see each other's names? My pick: no, they see "another player", and you see everyone's.
+- Two of your friends who aren't friends with each other are both on your map: do they see each other's names? **Settled 2027-01-01: yes** ("seeing names is not that big of a deal").
 
 **Invariant: a shared map is saved only by whoever holds the turn, on top of the newest version. Everything else is refused and changes nothing.**
 So the server never overwrites work, and what is refused is still in that person's browser. The version number alone would let two people overwrite each other in turns; the turn alone would let a page save over a version it never loaded.
@@ -27,7 +27,7 @@ On disk, in the map's record: `turn: {id, account, device, at}`, or none. `id` i
 A change of turn is made on the record as it is then. Saves and turn changes hold `gamesMu`, so a save is wholly before a change of turn or refused. Only an account's deletion edits the file without it: the save then counts as just before. A new turn is on disk before it is answered. **Time**: limits compare Go times from `s.now()`, never `.Unix()` values, so a corrected clock moves nothing.
 
 ## 2. Requests
-**`POST /trainworld/shared/<map>/check`** `{device, turn, want, done}`. Answer: `{rev, savedAt, by, upload, state, id, who, since, wanted: {who, now}}`. `state` is `free`, `yours`, `coming`, `asked` or `taken`. `id` and `wanted` go only to the holder. `who` and `by` are `{id, name}`, empty by her answer above.
+**`POST /trainworld/shared/<map>/check`** `{device, turn, want, done}`. Answer: `{rev, savedAt, by, upload, state, id, who, since, wanted: {who, now}}`. `state` is `free`, `yours`, `coming`, `asked` or `taken`. `id` and `wanted` go only to the holder. `who` and `by` are `{id, name}`, empty for someone blocked, gone or off the map (`T-5138-A2.md`, "Names").
 
 **`PUT /trainworld/shared/<map>/save`**: today's body, with `turn`, `upload` and maybe `done` in `meta`. Order: `sharedAccess`, the body, the save check, the record and the turn as under Locks, `storeGameLocked` on the owner's account, then `done`. The answer has `state`: if giving back fails, the save still stands.
 - **`baseRev` is always compared** (F7). `force` from the page is ignored and never set by the server: a new `twStoreOpts` field skips the `writer` check alone.
