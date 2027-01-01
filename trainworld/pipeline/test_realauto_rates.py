@@ -1,5 +1,6 @@
 """A route's trains an hour (docs/architecture.md "Real networks"): run once per pattern, a line fills its track."""
 import json
+import math
 import sys
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
+import calib_tyo
 import numpy as np
 import realconfig
 import realcountry
@@ -46,6 +48,72 @@ def geometry(shapes, stations, lines):
         with mock.patch.dict(realnet.CITIES, xx=cfg):
             realnet.cmd_geom()
         return json.loads(Path(folder, "xx_real_geom.json").read_text())["lines"]
+
+
+def metres(points):
+    return [[math.degrees(x / realnet.R_EARTH), math.degrees(y / realnet.R_EARTH)] for x, y in points]
+
+
+def ring_trips(stops, relations, drawing, rows=()):
+    """(source, stations, trips) of one route: `stops` in metres by id, its `relations`' stop ids and its one drawing."""
+    els = [{"type": "node", "id": i, "lon": lon, "lat": lat, "tags": {"name": f"S{i}"}}
+           for i, (lon, lat) in zip(stops, metres(stops.values()))]
+    els += [{"type": "relation", "id": rid, "tags": {"type": "route", "route": "subway", "ref": "X"},
+             "members": [{"type": "node", "ref": s, "role": "stop"} for s in seq]} for rid, seq in enumerate(relations, 11)]
+    els.append({"type": "relation", "id": 20, "tags": {"type": "route_master", "ref": "X"},
+                "members": [{"type": "relation", "ref": 11 + i, "role": ""} for i in range(len(relations))]})
+    src = {"name": "osm", "pack": "x", "file": "x.json", "split_tph": True}
+    data = {"elements": els, "lines": list(rows), "shapes": {"m20": [metres(drawing)]}}
+    with mock.patch("builtins.open", mock.mock_open(read_data=json.dumps(data))), \
+            mock.patch.object(realnet, "origin", return_value=(0.0, 0.0)), mock.patch("builtins.print"):
+        st, trips, _ = realnet.load_osm(src, lambda lon, lat: True)
+    return src, st, trips
+
+
+def ring_lines(*route):
+    src, st, trips = ring_trips(*route)
+    return realnet.build_lines(src, trips, {k: realnet.to_xy(lon, lat, (0, 0)) for k, (_, lon, lat) in st.items()})
+
+
+SQUARE = [(0, 0), (1000, 0), (2000, 0), (2000, 1000), (2000, 2000), (1000, 2000), (0, 2000), (0, 1000), (0, 0)]
+ROUND = dict(enumerate(SQUARE[:-1]))
+
+
+class Rings(unittest.TestCase):
+    def test_a_ring_listed_from_two_stops_is_one_line_with_all_its_trains(self):
+        both = ([0, 1, 2, 3, 4, 5, 6, 7], [3, 2, 1, 0, 7, 6, 5, 4])
+        for rows, tph in (((), realnet.OSM_TPH["metro"][0]), ([[".", {"tph": [6, 3, 1]}]], 6)):
+            line, = ring_lines(ROUND, both, SQUARE, rows)
+            self.assertEqual([k.split(":n")[1] for k in line["stops"]], list("012345670"))
+            self.assertEqual(line["tph"][0], tph)
+
+    def test_what_is_not_a_ring_stays_open(self):
+        whole = list(range(8))
+        stick = {**ROUND, 8: (0, -600), 9: (0, -1200)}
+        # stops a pattern has once its route is read: one more than listed when it closes
+        cases = {"a pattern of part of the ring": (ROUND, [whole, [0, 2, 4, 6]], SQUARE, {9, 4}),
+                 "a gap longer than any hop": (ROUND, [whole[:5]], SQUARE, {5}),
+                 "a lollipop": (stick, [[9, 8] + whole], [(0, -1200)] + SQUARE + [(0, -1200)], {10}),
+                 "out and back": (ROUND, [[0, 1, 2]], SQUARE[:3] + SQUARE[2::-1], {3}),
+                 "ends 50 m apart": (ROUND, [whole], SQUARE[:-1] + [(0, 50)], {8}),
+                 "a stop off the drawing": (stick, [whole[:-1] + [9]], SQUARE, {8}),
+                 "two stops": (ROUND, [[0, 1]], SQUARE, {2})}
+        for name, (stops, relations, drawing, lengths) in cases.items():
+            with self.subTest(name):
+                trips = ring_trips(stops, relations, drawing)[2]
+                self.assertEqual({len(ks) for _, _, ks, _ in trips}, lengths)
+
+    def test_a_lollipop_with_ends_a_hop_apart_stays_open_for_the_stops_it_passes(self):
+        # up the stick, whose middle stop only the way out calls at, and once round
+        stops = {**ROUND, 8: (0, -500), 9: (0, -1000)}
+        xy = {k: realnet.np.array(p, float) for k, p in stops.items()}
+        ks, out = [9, 8] + list(range(8)), [9, 8, 0]
+        lap = realnet.filled(np.array([(0, -1000)] + SQUARE + [(0, -1000)], float))
+        self.assertEqual(realnet.closes([lap], ks, [ks, out, [0, 4]], xy), "the way back passes other stops of the route")
+
+    def test_a_census_loop_ends_where_it_starts(self):
+        ring, = calib_tyo.paths([("a", "b"), ("b", "c"), ("c", "d"), ("d", "a")])
+        self.assertEqual((len(set(ring)), ring[0] == ring[-1]), (4, True))
 
 
 class Rates(unittest.TestCase):

@@ -1253,6 +1253,9 @@ each running line must still have the train type in the table. Existing games ke
   30 m of the nearest, that keeps the line's whole way shortest running along the route in one direction (`realnet.stops_along`).
   Of a line's several drawings, the one with the shortest way between the stops is taken among those that take no stop
   more than 40 m farther than the nearest drawing does (if none does, the one with the fewest metres over), and a closed one is turned to start at a ring line's first stop (`realnet.nearest_drawing`).
+  A line whose own track runs on from its last stop to its first, past no other stop of its route, is stored with its
+  first stop again at its end, and all rings of one route start at one stop (`realnet.closes`: a line of three stops
+  or more, none outside the area, a closed drawing, and a gap no longer than the route's longest hop).
   A train or metro runs to the station where its track ends (an express only to one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
   or goes (`name_unnamed`), so no station is blank [T-8193].
   A line read from OSM takes its route master's ref, else its name, else its member relations', else its

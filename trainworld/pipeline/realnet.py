@@ -587,12 +587,16 @@ def load_osm(src, inside):
             k = key_of[mk]
             if k in keep and (not ks or ks[-1] != k):
                 ks.append(k)
-        routed.append((route, r, kind, ks))
+        routed.append((route, r, kind, ks, all(key_of[mk] in keep for mk, *_ in pts)))
         called = [stations[k][0] for k in ks if stations[k][0]]
         both = bool(ks) and all(stations[k][0] for k in (ks[0], ks[-1]))
         longest_ends[route] = max(longest_ends.get(route, (False, 0, [])), (both, len(ks), sorted(called[:1] + called[-1:])))
     n_rel = Counter(route for route, *_ in routed)
-    for route, r, kind, ks in routed:
+    every = defaultdict(list)  # route -> the stops of each of its relations
+    for route, _, _, ks, _ in routed:
+        every[route].append(ks)
+    ring_first = {}  # route -> the stops of its first ring
+    for route, r, kind, ks, whole in routed:
         t = r["tags"]
         m = masters.get(r["id"])
         said = [(m or r).get("tags", {})] + [el["relation", x["ref"]].get("tags", {}) for x in (m["members"] if m else ())
@@ -600,6 +604,26 @@ def load_osm(src, inside):
         names[route] = osm_line_name(said, longest_ends[route][-1])
         if len(ks) < 2:
             continue
+        # OSM lists a ring's stops once each, so a ring's own drawing is what says the line runs on to its first stop
+        if len(ks) >= 3 and ks[0] != ks[-1]:
+            laps = [lap for q in d.get("shapes", {}).get(route, [])
+                    if (lap := turned_to(filled(plane(q, o)), xy[ks[0]])) is not None]
+            if laps:
+                why = closes(laps, ks, every[route], xy) if whole else "a stop outside the area"
+                said_ends = f"{names[route]}: {stations[ks[0]][0]} .. {stations[ks[-1]][0]}"
+                if why:
+                    print(f"  left open though its drawing is closed, {why}: {said_ends}")
+                else:
+                    print(f"  closed into a ring: {said_ends}")
+                    ks = ks + ks[:1]
+        # one start for a route's rings, so that `build_lines` joins them as it does a line's two directions
+        way = None  # stop -> its place round the route's first ring
+        if ks[0] == ks[-1] and 3 <= len(set(ks)) == len(ks) - 1:
+            first = ring_first.setdefault(route, ks)
+            if first[0] in ks:
+                i = ks.index(first[0])
+                ks = ks[i:-1] + ks[:i + 1]
+            way = {k: n for n, k in enumerate(first[:-1])}
         ov = override(r)
         if ov.get("operator"):
             src.setdefault("route_operator", {})[route] = ov["operator"]
@@ -618,7 +642,9 @@ def load_osm(src, inside):
             share = 1.0 / max(1.0, n_rel[route] / 2)
             tph = [n * share for n in tph]
         for ks, at in runs:
-            dr = "0" if ks[0] <= ks[-1] else "1"
+            # a ring's ends, being one stop, can't tell its two directions apart
+            order = [way[k] for k in ks[1:-1] if k in way] if way else ks
+            dr = "0" if order[:1] <= order[-1:] else "1"
             run = (route, dr, ks, at, tph)
             if not stated:
                 made.append(run)
@@ -1208,6 +1234,51 @@ OFF_M = 400.0 # a stop this far from the route is off it
 FILL_M = 20.0
 
 
+def passing(dist):
+    """The points of a route that pass a stop, from their distances to it."""
+    return np.flatnonzero((dist < OFF_M) & (dist <= dist.min() + PASS_M))
+
+
+def plane(line, o):
+    """[lon, lat] points as plane metres from `o`."""
+    q = np.array(line, float)
+    return np.stack(to_xy(q[:, 0], q[:, 1], o), 1)
+
+
+def turned_to(shape, p):
+    """A closed drawing turned to start at its point nearest `p`; None for one that isn't closed."""
+    if np.hypot(*(shape[0] - shape[-1])) >= 1.0:
+        return None
+    i = int(np.argmin(np.hypot(*(shape - p).T)))
+    return np.vstack([shape[i:-1], shape[:i + 1]])
+
+
+def closes(laps, ks, every, xy):
+    """None when a line stopping at `ks` runs on from its last stop to its first, else why not. `laps` are its route's
+    closed drawings, turned to start at ks[0]; one must pass the line's stops once round in order, and between the last
+    and the first no other stop of `every` pattern of the route. Nor may that gap be longer than the route's longest hop."""
+    if math.dist(xy[ks[0]], xy[ks[-1]]) > max(math.dist(xy[a], xy[b]) for q in every for a, b in zip(q, q[1:])):
+        return "the ends are farther apart than any hop"
+    others = {k for q in every for k in q} - {ks[0], ks[-1]}
+    for lap in laps:
+        at = stops_along(lap, [np.array(xy[k]) for k in ks + ks[:1]])[1]
+        if None in at:
+            why = "a stop is off it"
+            continue
+        step = np.diff(at)
+        cum = np.r_[0.0, np.hypot(*np.diff(lap, axis=0).T).cumsum()]
+        if not ((step > 0).all() or (step < 0).all()) or abs(cum[at[-1]] - cum[at[0]]) < cum[-1] - PASS_M:
+            why = "the stops are not once round it in order"
+            continue
+        lo, hi = sorted(at[-2:])
+        gap = (passing(np.hypot(*(lap - xy[k]).T)) for k in others)
+        if any(((near > lo) & (near < hi)).any() for near in gap):
+            why = "the way back passes other stops of the route"
+            continue
+        return None
+    return why
+
+
 def stops_along(shape, pts):
     """Per stop of a line, in order, its index into the drawn route, or None for a stop off it (OFF_M away, or given as
     None). A route may pass a stop more than once: of each pass's nearest point, those within PASS_M of the nearest
@@ -1217,7 +1288,7 @@ def stops_along(shape, pts):
     passes = []
     for p in pts:
         dist = np.full(len(shape), np.inf) if p is None else np.hypot(*(shape - p).T)
-        near = np.flatnonzero((dist < OFF_M) & (dist <= dist.min() + PASS_M))
+        near = passing(dist)
         runs = np.split(near, np.flatnonzero(np.diff(near) > 1) + 1) if len(near) else []
         at = np.array([r[np.argmin(dist[r])] for r in runs], int)
         passes.append((at, OFF_WEIGHT * dist[at]))
@@ -1260,9 +1331,7 @@ def nearest_drawing(shapes, pts):
     hop is cut across a drawing's ends."""
     shapes = [filled(s) for s in shapes]
     if pts[0] is not None and pts[-1] is not None and np.array_equal(pts[0], pts[-1]):
-        for s in [s for s in shapes if np.hypot(*(s[0] - s[-1])) < 1.0]:
-            i = int(np.argmin(np.hypot(*(s - pts[0]).T)))
-            shapes.append(np.vstack([s[i:-1], s[:i + 1]]))
+        shapes += [lap for s in shapes if (lap := turned_to(s, pts[0])) is not None]
     if not shapes:
         return None, [None] * len(pts)
     off = np.array([[0.0 if p is None else np.hypot(*(s - p).T).min() for p in pts] for s in shapes])
@@ -1288,11 +1357,7 @@ def cmd_geom():
             # T-3225: realauto.py's extract keeps each relation's ways chained, one polyline a relation
             shp = json.load(open(src["file"], encoding="utf-8")).get("shapes", {})
             for r, polys in shp.items():
-                arr = []
-                for q in polys:
-                    q = np.array(q, float)
-                    arr.append(np.stack(to_xy(q[:, 0], q[:, 1], o), 1))
-                shapes_by_route[(src["name"], r)] = sorted(arr, key=len, reverse=True)
+                shapes_by_route[(src["name"], r)] = sorted((plane(q, o) for q in polys), key=len, reverse=True)
                 osm_shaped.add((src["name"], r))
             print(f"{src['name']}: {sum(len(v) for v in shp.values())} relation shapes")
             continue
