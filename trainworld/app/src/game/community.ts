@@ -394,7 +394,6 @@ async function lookDaily(): Promise<void> {
         const form = await makeShare(game, { name: "", copy: !!row.copy, title: row.title ?? "" }, check(still), row);
         return () => postShare(form);
       },
-      remove: async (id) => { await api("DELETE", `trainworld/community/${encodeURIComponent(id)}`); }, // i18n-ignore: URL or file path
       refresh: refreshMyShares,
       hold: (upload) => {
         const p = upload();

@@ -1,5 +1,6 @@
 // T-8524: a shared game updates itself once a day (docs/ui-windows.md "Community"). An automatic update only ever
-// replaces the share it was turned on for, as the server lists it just before sending; it never makes a share.
+// replaces the share it was turned on for, as the server lists it just before sending; it never makes a share. The
+// upload names that share and its rev, and the server changes that one or refuses.
 import type { ShareRow } from "./community";
 
 /** `share`: the share's id, so one taken down and shared again elsewhere turns the tick off; `edit`: the game's latest
@@ -49,9 +50,8 @@ export interface DailyDeps {
   /** the server's list; null when the read failed */
   read: () => Promise<Mine | null>;
   /** the share of the game as it is, under the row's title and copy tick, asking `wanted` after each step; the answer
-   * sends it and gives the share's id, and null gives up */
-  make: (row: ShareRow, wanted: () => boolean) => Promise<(() => Promise<string>) | null>;
-  remove: (share: string) => Promise<void>;
+   * sends it, throwing when the server refuses, and null gives up */
+  make: (row: ShareRow, wanted: () => boolean) => Promise<(() => Promise<unknown>) | null>;
   /** reads the player's list again, part of the upload: an answer after a stop would list the stopped share again */
   refresh: () => Promise<unknown>;
   /** runs the upload, which the player's own share or stop waits for */
@@ -78,12 +78,8 @@ export async function runDaily(game: string, d: DailyDeps): Promise<number> {
     const now = target(await d.read(), entry.share);
     if (!now || now.rev !== row.rev || now.title !== row.title || !!now.copy !== !!row.copy || !wanted()) return later;
     await d.hold(async () => {
-      const id = await send();
-      // another id: the owner took the share down during the upload, and the server made a new one
-      if (id !== entry.share) {
-        setDaily(game, null);
-        await d.remove(id);
-      } else if (dailyOn(game, id)) setDaily(game, { share: id, edit });
+      await send();
+      if (dailyOn(game, entry.share)) setDaily(game, { share: entry.share, edit });
       await d.refresh();
     });
     return 0;

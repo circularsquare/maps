@@ -18,9 +18,9 @@ const row = (over: Partial<ShareRow> = {}): ShareRow => ({
   title: "T", copy: true, game: "g", ...over,
 });
 
-interface Play { reads?: (Mine | null)[]; edit?: number | null; answer?: string; leaveAt?: number; throwAt?: "make" | "send" }
+interface Play { reads?: (Mine | null)[]; edit?: number | null; leaveAt?: number; throwAt?: "make" | "send" }
 /** one look with made-up lists and steps; `leaveAt`: the player comes back after that many of the drawing's steps */
-async function look({ reads = [{ rows: [row()], left: 3 }], edit = 200, answer = "aaaaaaaa", leaveAt, throwAt }: Play = {}) {
+async function look({ reads = [{ rows: [row()], left: 3 }], edit = 200, leaveAt, throwAt }: Play = {}) {
   stored.clear();
   setDaily("g", { share: "aaaaaaaa", edit: 100 });
   const log: string[] = [];
@@ -36,9 +36,8 @@ async function look({ reads = [{ rows: [row()], left: 3 }], edit = 200, answer =
         if (step === leaveAt) away = false;
         if (!wanted()) throw new Error("back");
       }
-      return async () => { if (throwAt === "send") throw new Error("net"); log.push("send"); return answer; };
+      return async () => { if (throwAt === "send") throw new Error("net or refused"); log.push("send"); };
     },
-    remove: async (id) => void log.push(`remove ${id}`),
     // (answers a turn later, as the server's list does)
     refresh: async () => { await new Promise((r) => setTimeout(r)); log.push("refresh"); },
     hold: async (upload) => { await upload(); log.push("released"); },
@@ -83,11 +82,6 @@ for (const [why, second] of Object.entries<Mine | null>({
   "one share left": { rows: [row()], left: 1 }, "failed read": null,
 })) ok(!sent(await look({ reads: [{ rows: [row()], left: 3 }, second] })), why);
 
-{
-  const r = await look({ answer: "bbbbbbbb" });
-  same(r.log.slice(-4), ["send", "remove bbbbbbbb", "refresh", "released"]);
-  same(r.entry, undefined, "the entry goes");
-}
 {
   const r = await look({ leaveAt: 2 });
   same(r.log, ["step", "step"], "the player back stops it between steps");
