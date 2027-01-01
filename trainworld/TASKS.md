@@ -88,7 +88,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8675 [P3] {L:small-fixes} {waits:0.6's release branch (built and reviewed, tree phonetools)} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
-- T-8712 [P1] {L:small-fixes} 0.6's last small fixes on the release branch (taking, 2027-01-01, agent relfix)
+- T-8712 [P1] {L:small-fixes} {waits:in on tw/rel06, closes when 0.6's branch is merged back} 0.6's last small fixes on the release branch
   - Context: From notes/release-review-0.6.md, second half: mend 1, can wait 2, 3 and 6; the satellite credit as EOX asks; one sentence on the privacy page (Anita's yes 01-01).
   - Goal: The Navigation window's Intercity chart is readable on a phone, and the other four are in 0.6.
 - T-8713 [P2] {L:small-fixes} Picked Terminal platforms stay held after Exact stops off
@@ -382,7 +382,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
-- T-8692 [P2] {L:passing-tracks} An express is placed where it meets fewest slow trains
+- T-8692 [P2] {L:passing-tracks} {waits:plan written; after T-8651 and the joint plan for T-8652} An express is placed where it meets fewest slow trains
   - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
   - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
 - T-8694 [P3] {L:passing-tracks} {waits:T-8689 on master, same files (plan checked)} Trips count a changed train length from the sim
