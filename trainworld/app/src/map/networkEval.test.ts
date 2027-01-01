@@ -493,9 +493,9 @@ const { cutM, pastM, fromEnd, intervalAt } = placeFns(exact);
 
   const rowBody = glslBody(rowGlsl, "vec3 trainRowAt(")
     .replace(/texelFetch\(u_tail,\s*tc\(([^,]+),\s*\d+\),\s*0\)\.xy/g, "tailTex($1)")
-    .replace(/vec3\(lineAt\(([^)]+)\)\.xy \+ off, 0\.0\)/g, "((_p) => [_p[0] + off.x, _p[1] + off.y, 0])(lineAt($1))")
+    .replace(/vec3\(p\.xy \+ (.+), 0\.0\) : p;/, "((_o) => [p[0] + _o.x, p[1] + _o.y, 0])($1) : p;")
     .replace(/\bvec2\(0\.0\)/g, "{ x: 0, y: 0 }")
-    .replace(/\b(float|int|vec2|bool)\s+/g, "let ")
+    .replace(/\b(float|int|vec2|vec3|bool)\s+/g, "let ")
     .replace(/\bmod\(([^,]+),\s*([^)]+)\)/g, "(($1) % ($2))")
     .replace(/\bint\(/g, "Math.trunc(")
     .replace(/return\s+([^;]+);/g, "return { pos: $1, row: rr, d: rd };");

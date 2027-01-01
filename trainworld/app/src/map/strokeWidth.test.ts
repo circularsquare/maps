@@ -68,7 +68,7 @@ let ${sliceSets.join(", ")};
 function strokeEnd(${endParams}) {
 ${endBody}
 }
-let v_alpha = 1, v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_z = 0, v_stripe_w = 0, v_along = 0;
+let off = false, v_alpha = 1, v_dash = 0,v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_z = 0, v_stripe_w = 0, v_along = 0;
 ${body}
 let u = typeof u_override === "number" ? u_override : along;
 let e = along < 0.5 ? e0 : e1;

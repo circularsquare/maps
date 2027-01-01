@@ -289,6 +289,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
   `strokeWidth.test.ts` runs built stroke widths from `STROKE_VS` itself.
   In a shader, call a function with a search or many texture reads from one place, in a loop when several points need it:
   Windows' shader compiler copies it in at each call, which a player waits through at first start.
+  A shader's `main` has few early returns, for the same reason.
   A slow new program also goes in `init`'s `startPrograms` list, with the same sources as its `compile` call, so it is prepared beside the others (`checks/shader-varyings.mjs` compares the two).
 - `linePlace.ts` reads the lines' stored places. Each rail stroke end references its point's Line row and then Traffic's if it has one.
   CPU and shader must interpolate the same map-axis move and width share between zoom keys, independent of travel direction.

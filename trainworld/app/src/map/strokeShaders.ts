@@ -241,6 +241,9 @@ vec2 strokeCorner(vec2 delta, float along, float side, float q0, float q1, bool 
   return joined ? axis * across : vec2(dir.x * ext - dir.y * across, dir.y * ext + dir.x * across);
 }
 void main() {
+  // A stroke not drawn sets off and goes on to the next of main's two exits: Windows' shader compiler works through
+  // every path to a return, which a player waits through at first start. What it reads until then must be safe to read.
+  bool off = false;
   v_inner = vec4(0.0);
   v_aa = 0.0;
   v_profit = -1;
@@ -249,7 +252,7 @@ void main() {
   int flags = int(a_flags);
   // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE); T-7650: nor one whose write the card lost,
   // which would paint a dot at the network's origin and pass for drawn (strokeCheck.ts)
-  if ((flags & ${F_HOLE}) != 0 || a_seg == vec4(0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((flags & ${F_HOLE}) != 0 || a_seg == vec4(0.0)) off = true;
   int strokeLook = flags & ${F_LOOK};
   hsr = strokeLook == ${F_HSR};
   bool busway = strokeLook == ${BUSWAY_LOOK};
@@ -264,14 +267,14 @@ void main() {
   v_wire_dash = 0.0;
   v_dash = u_full_pass == 1 ? u_full_dash : 0.0;
   // T-3420: a line the player hid, and track and lines on a hidden level, a ramp fading toward it
-  if (u_kind == 1 && texelFetch(u_line_colours, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).a < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  if (u_ahead == 0 && u_kind != 2 && int(a_edge) < u_ahead_n.y && texelFetch(u_ahead_edges, ivec2(int(a_edge) % ${TEX_W}, int(a_edge) / ${TEX_W}), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  if (u_kind == 1 && u_ahead == 0 && int(a_colour) < u_ahead_n.x && texelFetch(u_ahead_lines, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (u_kind == 1 && texelFetch(u_line_colours, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).a < 0.5) off = true;
+  if (u_ahead == 0 && u_kind != 2 && int(a_edge) < u_ahead_n.y && texelFetch(u_ahead_edges, ivec2(int(a_edge) % ${TEX_W}, int(a_edge) / ${TEX_W}), 0).r > 0.5) off = true;
+  if (u_kind == 1 && u_ahead == 0 && int(a_colour) < u_ahead_n.x && texelFetch(u_ahead_lines, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).r > 0.5) off = true;
   float shown0 = 1.0, shown1 = 1.0;
   if (u_level_hide != 0 && u_kind != 2) {
     shown0 = levelShown(${LEVEL_OF_GLSL("a_level", 0)});
     shown1 = levelShown(${LEVEL_OF_GLSL("a_level", 1)}); // i18n-ignore: GLSL
-    if (shown0 <= 0.0 && shown1 <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (shown0 <= 0.0 && shown1 <= 0.0) off = true;
   }
   // T-5735: a selected track is selected with the lines on it, as a selected line is with its strokes
   // (T-5748: a piece picked in part is drawn muted, then selected over that only where picked, \`v_unpicked\`)
@@ -283,10 +286,10 @@ void main() {
   bool placement = (flags & 32) != 0;
   // T-4400: track of a kind the player hid (a busway is the buses'); what is being placed shows whatever its kind
   if (u_kind == 0 && u_mode_hide != 0 && !placement
-    && (u_mode_hide & ${strokeModeGlsl("strokeLook")}) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    && (u_mode_hide & ${strokeModeGlsl("strokeLook")}) != 0) off = true;
   // the ghost is drawn as blueprint track in three layers, outline then rails then middle (T-1054)
   ghost = u_ghost == 1 && placement;
-  if (ghost ? u_ghost_layer < 0 : u_ghost_layer >= 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (ghost ? u_ghost_layer < 0 : u_ghost_layer >= 0) off = true;
   // blueprint track is two dark blue rails either side of a light blue middle (T-322, Anita): the
   // rails are its casing pass, drawn for every segment before any middle, so the joints are clean;
   // the middle is a line wide, so a line planned along it fills it and the rails show either side
@@ -295,9 +298,10 @@ void main() {
   // T-3378: a built busway, drawn as one road, never two tracks parting; it has no casing: the bus lines are drawn under
   // the track, and show through its road
   road = busway && !blueprint && !placement;
-  if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (road && u_kind == 0 && u_casing > 0.0) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint) || (u_roads != 0 && road != (u_roads == 1))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((u_only_sel == 1 && !sel) || (u_casing > 0.0 && blueprint && !placement && !bpTrack) || (road && u_kind == 0 && u_casing > 0.0) || (u_bp_part == 1 && blueprint) || (u_bp_part == 2 && !blueprint) || (u_roads != 0 && road != (u_roads == 1))) off = true;
   // a line planned along blueprint fills the track's middle (T-331: narrower than a line now), but at its stored place it
   // is drawn as a built line is, in its lighter colour and without a casing, which would cut into the built lines under it
+  if (off) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   bpLine = blueprint && !placement && u_kind == 1 && !u_places;
   // double track (T-658, track-rules R38): each of its two tracks lies 2 m off its middle (G / 2) at every zoom, drawn as
   // a single track is; while they touch, one stroke a single's width plus G covers both. \`t\` and \`u_lanes.z\` only ease widths
@@ -354,7 +358,7 @@ void main() {
   // (T-2347: drawn with the line's colour, in the line's own order, so no line's edges lie over a line above it)
   bool late = waitIn && u_kind == 1 && u_casing <= 0.0 && u_only_sel == 0 && u_full_pass == 0;
   if (late) v_dash = u_full_dash;
-  if (full && (!(u_kind == 1 && a_full.x != 0.0) || waitIn)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (full && (!(u_kind == 1 && a_full.x != 0.0) || waitIn)) off = true;
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
   cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * trafficWidth(1.0, wmul, u_place_closed) + (fullOut ? u_full_out : 0.0) : u_casing;
   // what each look draws of its rails' width (\`core\`): built track adds its casing; blueprint's casing pass is its rails,
@@ -366,11 +370,11 @@ void main() {
   loneW = lineWidthEased(u_width.x * lineK, lt, muteW, extra, t, 0.0);
   // with places a double parts as bundles open, at the rate a single's move onto the double's middle fades
   growth = u_kind == 1 ? 1.0 - u_place_closed : lineGrowth(G, loneW);
-  if ((flags & ${F_WAY_BACK}) != 0 && growth < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((flags & ${F_WAY_BACK}) != 0 && growth < 0.5) off = true;
   const float STRIPE_SHARE = 0.18;
   // A road stays one stroke even when its rails pass draws both lanes.
   bool closed = road && u_kind == 0 && t <= 0.0 && u_lane_mode != 0;
-  if (closed && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (closed && u_lane_mode != 2) off = true;
   lm = closed ? 0 : u_lane_mode;
   bool fillGap = maglev && u_kind != 1 && lm == 1 && lfm > 0.0;
   bool striped = hsr || fillGap;
@@ -384,10 +388,11 @@ void main() {
     // built high-speed doubles draw their pale middle here so crossovers (track and line) draw over it.
     bool keep = bareOpen ? !casing && striped && (!ghost || u_ghost_layer == 2)
       : (!builtLine && casing) || trafficBand || hsrFill; // view: paleBand
-    if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (!keep) off = true;
   } else if (lm > 1) {
-    if ((casing && !bareOpen) || (lm == 3 && lfm <= 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if ((casing && !bareOpen) || (lm == 3 && lfm <= 0.0)) off = true;
   }
+  if (off) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   StrokeEnd e0 = strokeEnd(lane0, narrowed0);
   StrokeEnd e1 = strokeEnd(lane1, narrowed1);
   float q0 = e0.w, q1 = e1.w;
@@ -430,22 +435,33 @@ void main() {
   if (partSel) {
     int shapes = int(selE) - 2;
     float toLocal = trackLen > 1e-6 ? localLen / trackLen : 0.0;
-    if (lm < 2 && lfm > 0.0) {
+    bool halves = lm < 2 && lfm > 0.0;
+    vec2 at0, at1;
+    if (halves) {
       // one stroke for two tracks keeps the half of each picked one: asked where the tracks are furthest apart, not
       // carried between the ends, which would put the cut off the middle where the rest of the piece is uneven
       bool atB = lane1 > lane0;
       vec2 mid = atB ? a_seg.zw : a_seg.xy;
       vec2 half_apart = (atB ? axis1 * lane1 : axis0 * lane0) * vec2(1.0, -1.0) * 0.5 * G * toLocal;
-      bool leftOn = unpickedAt(shapes, mid + half_apart) <= ${PICK_TIE_M.toFixed(2)};
-      bool rightOn = unpickedAt(shapes, mid - half_apart) <= ${PICK_TIE_M.toFixed(2)};
-      if (!leftOn && !rightOn) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-      // px from the middle. The casing ends a px inside the picked half, or both passes, half there at the middle, leave a seam
-      if (leftOn != rightOn) v_unpicked = (leftOn ? -v_cap.z : v_cap.z) + (casing ? 1.0 : 0.0);
+      at0 = mid + half_apart; at1 = mid - half_apart;
     } else {
       // measured at both ends of the segment as drawn and carried along it, so the pick ends exactly where it does
       float shift = lm > 1 ? -(lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : 0.0;
       vec2 shift0 = axis0 * vec2(shift, -shift), shift1 = axis1 * vec2(shift, -shift);
-      float u0 = unpickedAt(shapes, a_seg.xy + shift0 * lane0), u1 = unpickedAt(shapes, a_seg.zw + shift1 * lane1);
+      at0 = a_seg.xy + shift0 * lane0; at1 = a_seg.zw + shift1 * lane1;
+    }
+    // unpickedAt asked from this one place: Windows' shader compiler copies it in at every call
+    float u0 = 0.0, u1 = 0.0;
+    for (int k = 0; k < 2; k++) {
+      float un = unpickedAt(shapes, k == 0 ? at0 : at1);
+      if (k == 0) u0 = un; else u1 = un;
+    }
+    if (halves) {
+      bool leftOn = u0 <= ${PICK_TIE_M.toFixed(2)}, rightOn = u1 <= ${PICK_TIE_M.toFixed(2)};
+      if (!leftOn && !rightOn) off = true;
+      // px from the middle. The casing ends a px inside the picked half, or both passes, half there at the middle, leave a seam
+      if (leftOn != rightOn) v_unpicked = (leftOn ? -v_cap.z : v_cap.z) + (casing ? 1.0 : 0.0);
+    } else {
       // (the fade below starts past the tie, so a tie is drawn whole)
       v_unpicked = mix(u0, u1, fraction) - ${(PICK_TIE_M + 0.5).toFixed(2)};
     }
@@ -463,7 +479,7 @@ void main() {
     float g0 = strokeEnd(pairLane0, narrowed0).innerGap - casHalf, g1 = strokeEnd(pairLane1, narrowed1).innerGap - casHalf;
     float xo0 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g0);
     float xo1 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g1);
-    if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (max(xo0, xo1) <= 0.0) off = true;
     if (cable) xo0 = xo1 = 1.0; // its way round, not a crossover: half faded, its short curve would look darker than its straights
     v_alpha *= clamp(mix(xo0, xo1, u), 0.0, 1.0);
     solid = min(solid, min(xo0, xo1));
@@ -643,6 +659,7 @@ void main() {
   if (trafficBand) v_stripe.z = fade; // view: paleBand
   // T-1125: a line at capacity a little darker under its red edge, as strong as the edge (T-1152)
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
+  if (off) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 // highp: v_cap is device px along the segment, past fp16's 65504 on a long straight zoomed in on a

@@ -415,11 +415,14 @@ void otherRow(int line, int gr, vec4 bay, out vec4 O, out int rowL, out int rowO
 ${waysGlsl(texW)}
 vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, int run, int gr, float runLen, vec4 bay, vec2 d, out vec4 R, out int rr, out vec2 rd) {
   float past0 = pastM(d, 0.0, L.w), past1 = pastM(d, L.z, L.w);
-  if (past1 > 0.0 && ce) { R = O; rr = rowO; rd = vec2(0.0, past1); return lineAt(R, rd); }
-  if (past0 < 0.0 && cs) { R = O; rr = rowO; rd = fromEnd(vec2(0.0, -past0), O.z, O.w); return lineAt(R, rd); }
   R = L; rr = rowL; rd = d;
-  if (line < u_tail_rows) {
-    vec2 s = gr == 0 ? d : fromEnd(d, runLen, L.w);
+  // on a way of its own: which end of the run it leaves from, the metres it covers, its points
+  bool way = false, atEnd = false;
+  vec2 s = d, win = vec2(0.0), cnt = vec2(0.0);
+  if (past1 > 0.0 && ce) { R = O; rr = rowO; rd = vec2(0.0, past1); }
+  else if (past0 < 0.0 && cs) { R = O; rr = rowO; rd = fromEnd(vec2(0.0, -past0), O.z, O.w); }
+  else if (line < u_tail_rows) {
+    s = gr == 0 ? d : fromEnd(d, runLen, L.w);
     float sPast0 = pastM(s, 0.0, L.w), sPast1 = pastM(s, runLen, L.w);
     int sc = bay.x < 0.0 ? -1 : int(mod(bay.x, ${BAY_SLOTS.toFixed(1)}) + 0.5);
     int ec = bay.z < 0.0 ? -1 : int(mod(bay.z, ${BAY_SLOTS.toFixed(1)}) + 0.5);
@@ -435,18 +438,15 @@ vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, 
         vec2 meta = texelFetch(u_tail, tc(e, ${texW}), 0).xy;
         if (meta.y < 0.5) continue;
         if (code < 0 || int(meta.x + 0.5) == code) {
-          vec2 win = texelFetch(u_tail, tc(e + 1, ${texW}), 0).xy;
-          vec2 cnt = texelFetch(u_tail, tc(e + 2, ${texW}), 0).xy;
-          if (cnt.y >= 1.5) {
-            vec2 refD = cutM(((end == 1) == (gr == 0)) ? L.z : 0.0, L.w);
-            vec2 off = wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.y - win.x, pastM(s, win.x, L.w));
-            return vec3(lineAt(L, refD).xy + off, 0.0);
-          }
+          win = texelFetch(u_tail, tc(e + 1, ${texW}), 0).xy;
+          cnt = texelFetch(u_tail, tc(e + 2, ${texW}), 0).xy;
+          way = cnt.y >= 1.5;
+          atEnd = end == 1;
           break;
         }
       }
     }
-    if (sc >= 0 || ec >= 0) {
+    if (!way && (sc >= 0 || ec >= 0)) {
       vec2 w0 = vec2(0.0);
       vec2 c0 = vec2(0.0);
       vec2 w1 = vec2(0.0);
@@ -483,15 +483,16 @@ vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, 
           }
         }
       }
-      if (h0 || h1) {
-        bool pick1 = h1 && (!h0 || sPast0 >= -sPast1);
-        vec2 win = pick1 ? w1 : w0;
-        vec2 cnt = pick1 ? c1 : c0;
-        vec2 refD = cutM((pick1 == (gr == 0)) ? L.z : 0.0, L.w);
-        vec2 off = wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.y - win.x, pastM(s, win.x, L.w));
-        return vec3(lineAt(L, refD).xy + off, 0.0);
+      way = h0 || h1;
+      if (way) {
+        atEnd = h1 && (!h0 || sPast0 >= -sPast1);
+        win = atEnd ? w1 : w0;
+        cnt = atEnd ? c1 : c0;
       }
     }
   }
-  return lineAt(R, rd);
+  // lineAt and wayAt called once each: Windows' shader compiler copies them in at every call
+  vec2 at = way ? cutM((atEnd == (gr == 0)) ? L.z : 0.0, L.w) : rd;
+  vec3 p = lineAt(R, at);
+  return way ? vec3(p.xy + wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.y - win.x, pastM(s, win.x, L.w)), 0.0) : p;
 }`;
