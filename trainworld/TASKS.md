@@ -392,8 +392,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way (taking, 2027-01-01, agent ringway)
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
-- T-8657 [P4] {L:real-networks} Real lines get the train that still fits
-  - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. Rome's FL7 4.8 to 3.7 an hour on master, 7.3 with T-8572. Likely the same, not traced: Berlin's 93 Bisamkiez 2.1 to 1.1, S46 7.9 to 6.0 (scratch/t8572/proof/ber_compare.txt). First count what is left with T-8572 and T-8593 on master.
+- T-8657 [P4] {L:real-networks} {waits:T-8653 and T-8661 on master, same code and the same lines} Real lines get the train that still fits
+  - Context: Counted 01-01 (notes/T-8657.md): 227 lines in 28 cities could have more, 169 trains an hour, 0.9 percent of all; 186 lines lose theirs to rounding where lines share a place, 28 alone on their track aren't explained (Tokyo). Plan: notes/T-8657-plan.md, lines rounded one at a time, smallest loss first. About 90 minutes, in the next rebuild.
   - Goal: No line in the starting networks loses a train its track has room for
 - T-8661 [P2] {L:real-networks} No two real lines run the same stops
   - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
