@@ -88,7 +88,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8667 [P3] {L:small-fixes} {waits:0.6's release branch (built, reviewed)} The map's drawing programs take a third less to prepare
   - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
   - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
-- T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
+- T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker (taking, 2027-01-01, agent workerpack)
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
 - T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
@@ -247,6 +247,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
+- T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding
+  - Context: Anita, 01-01: 'maybe we also include a little module about how trains take 2 min to board, transfers are 2 min, cross platform transfers are instant, etc. and like maybe show crowding as a curve for different modes and how that works.' Design first, with a picture to her.
+  - Goal: The Navigation window says what boarding and each kind of transfer costs, and draws how a crowded ride feels longer by mode.
 - T-8590 [P1] {L:translations} {waits:the cut: changelog.py publish, then the changelog in 15 languages} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
