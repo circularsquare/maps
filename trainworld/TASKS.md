@@ -88,19 +88,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8667 [P3] {L:small-fixes} {waits:0.6's release branch (built, reviewed)} The map's drawing programs take a third less to prepare
   - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
   - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
-- T-8669 [P4] {L:small-fixes} Cable joins stations placed first, from either side
-  - Context: Three lone cable stations in a line, tried in the game 01-01: one drag between two of them is refused in half the directions, Shift+click through the middle one both ways. The page swaps a clicked station for its nearer loose end, and a lone station's ends are equally far, so rounding picks the side. Plan in tree chainstation, notes/T-8669-plan.md.
-  - Goal: Two cable stations can be joined in either direction, and a cable goes on through a station.
 - T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
-- T-8674 [P1] {L:small-fixes} On a phone, a placed station's ghost goes away
-  - Context: Phone, 01-01: after the tick that places a station, the ghost stays on it in red with 'These tracks have a platform here already.', cut off at the screen's edge, 3.5 s later still. It looks refused though it was added. Picture: artifacts/trainworld/review/phone-0101-track-4-station-placed.png.
-  - Goal: After placing by touch no ghost is left until the next tap, for stations and every tool that works the same.
 - T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
-- T-8681 [P1] {L:small-fixes} Longer trains start a new trip calculation at once (taking, 2027-01-01, agent traincars)
+- T-8681 [P1] {L:small-fixes} Longer trains start a new trip calculation at once
   - Context: T-8676, played on 8800's def061ce6, 01-01: on a Simple schedule every 20 min, changing a line's train length started no new trip calculation for over 40 s; the next headway edit brought it in. On Exact every 10 min it came at once. A player who lengthens full trains may see no gain.
   - Goal: A change of train length is counted in trips as soon as any other edit, or the cause is known and is right.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -249,6 +243,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P2] {L:map-look} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
+- T-8696 [P1] {L:map-look} Trains keep their shape when zoomed far out
+  - Context: Anita, 01-01, pictures south of Katowice on her Poland save: trains are 'always aggressively curved even on pretty straight track', and 'oscillate back and forth curve direction each frame'. Fine zoomed in; it starts zoomed out, just before the zoom where trains no longer show.
+  - Goal: At every zoom where trains show, a train lies along its track and doesn't change shape from frame to frame.
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -391,7 +388,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
   - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
 - T-8694 [P3] {L:passing-tracks} Trips count a changed train length from the sim
-  - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. A platform edit that changes how many cars fit misses it too. Needs the Rust tests.
+  - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. Needs the Rust tests.
   - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
@@ -446,6 +443,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8682 [P3] {L:track-rework} {waits:0.6's release branch} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
+- T-8697 [P3] {L:track-rework} A cable from two stacked stations starts right
+  - Context: T-8669's review, finding 1 (artifacts/trainworld/review/chainstation-T-8669-code-written-opus.md): in trackSnap.ts another station's loose end is measured against 20 m, and stacked on another level it is 20 m give or take rounding. Just over, its side is fixed too early and the next part can be refused or curl back. By reading, not seen in a game.
+  - Goal: Two cable stations at one spot on two levels: a cable joined zoomed out leaves toward the next point, with a test row.
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
