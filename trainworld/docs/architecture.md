@@ -1246,7 +1246,10 @@ each running line must still have the train type in the table. Existing games ke
   Anything but a tram entirely within 3.3 km of one scheduled large or medium airport with an
   IATA code is an internal shuttle. An airport link with every stop inside and either end that close
   keeps running even above the usual 15 km mean stop spacing.
-  A route calls at every station OSM lists for it, whatever role the node has (a bus platform beside
+
+##### Stops, rings and track in a build
+
+- A route calls at every station OSM lists for it, whatever role the node has (a bus platform beside
   the track is none), in the order they lie along its own track, twice where it passes twice
   [T-8194, `realstops.read_roles`, `realstops.route_line`]; a ring keeps to the ring, and a stop off a fully
   mapped track goes. Where the drawn route passes a stop more than once, each call takes the pass, among those within
@@ -1292,7 +1295,9 @@ each running line must still have the train type in the table. Existing games ke
   without shipping [`pipeline/realcompare.py`]. Between stations it follows the
   real track: each hop routed over the real-network graph (the track tool's router and fit,
   run when the saves are built, never in the game); lines on the same real track share double-track
-  pairs, as many as their trains need. Where track leaves a node, the builder takes the first turn of 45° or less
+  pairs, as many as their trains need. One operator's main lines share whatever tracks the map shows there (networks made
+  from OSM name no operator, so all their main lines do), and get a pair more only where one would be over full by the
+  planner's estimate (`APART_LOAD_RAIL` in `pipeline/realcorridors.py`) [T-8573]. Where track leaves a node, the builder takes the first turn of 45° or less
   that keeps the straight cut within 80 m of every mapped point it skips, or the gentlest turn within that distance.
   A line that runs through a junction leaves it by another side than it came in,
   and reverses only where the real line does. A line whose first and last stop are one station runs through it like

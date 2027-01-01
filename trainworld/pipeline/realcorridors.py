@@ -19,11 +19,13 @@ nothing are joined again, so a piece runs between stations or junctions.
 
 A piece's lines are packed into double tracks (pairs) by load (docs 6.2), at most PACK_LOAD each
 (PACK_LOAD_RAIL on main-line rail) and then spread evenly over them, as many as its trains need and OSM's parallel chains within WIDE allow (half of them, rounded up),
-and never fewer than the sets of lines that never run on one chain there. Where some lines pass a
+and never fewer than the sets of lines that never run on one chain there (one operator's main
+lines count as one set: they share whatever tracks are there). Where some lines pass a
 station at its end that others stop at, and OSM shows three or more tracks within NEAR, the
 passing lines (express) and the stopping ones (local) go on pairs of their own; a pair past
 WANT_LOAD is split in two the same way. Trams, monorails and maglevs each need their own track. Lines
-of different routes loading one pair past APART_LOAD (more than real service ever puts on one)
+of different routes loading one pair past APART_LOAD (more than real service ever puts on one;
+APART_LOAD_RAIL on main-line rail)
 get pairs of their own whatever OSM's count says: the router laid them on one chain. Most loaded
 pieces first, a piece's split carries on to its neighbours where their trains fit it, so lines keep
 their pair along a run; a one-pair piece between split pieces takes their split where OSM shows
@@ -76,8 +78,9 @@ MAX_LOAD = 0.9
 PACK_LOAD, PACK_LOAD_RAIL = 0.9, 0.6
 
 # no real pair is this loaded in the game's physics with more than one route on it (New York's
-# busiest shared pair is 1.0): past it, the lines were laid on one chain by the router
-APART_LOAD = 1.15
+# busiest shared pair is 1.0): past it, the lines were laid on one chain by the router. Main-line
+# trains fall well short of those asked once a pair is past 1.0 (notes/T-8573.md)
+APART_LOAD, APART_LOAD_RAIL = 1.15, 1.0
 # a chain's cost, second routing, for a line of another class than the one with most trains on it
 OTHER_CLASS = 3.0
 # a chain's cost, second build, on a piece the first found over MAX_LOAD with several routes
@@ -701,7 +704,7 @@ def build(city, out_dir, avoid=None):
         if a1 - a0 < 1.0:
             continue
         segs[(m, i)] = {"ends": (U.find(("c", m, i)), U.find(("c", m, i + 1))), "lines": frozenset(ls),
-                        "poly": graph.line_of([(m, a0, a1)]), "kind": graph.fam[m], "tunnel": bool(graph.flags[m] & 4)}
+                        "poly": graph.line_of([(m, a0, a1)]), "kind": graph.fam[m]}
     free = []
     for li, its in enumerate(items):
         for it in its:
@@ -765,7 +768,7 @@ def build(city, out_dir, avoid=None):
         first, last = chain[0], chain[-1]
         ends = (segs[first[0]]["ends"][0 if first[1] == 1 else 1], segs[last[0]]["ends"][1 if last[1] == 1 else 0])
         pieces.append({"ends": ends, "lines": segs[sid]["lines"], "poly": np.concatenate(polys), "kind": segs[sid]["kind"],
-                       "tunnel": segs[sid]["tunnel"], "off": False, "chains": chains_of})
+                       "off": False, "chains": chains_of})
     free_of = {(f["line"], f["hop"]): fi for fi, f in enumerate(free)}
     for fi, f in enumerate(free):
         piece_of[("f", fi)] = (len(pieces), 1)
@@ -824,8 +827,11 @@ def build(city, out_dir, avoid=None):
             d0, d1 = max(d - 5, 0), min(d + 5, L)
             hd = math.atan2(np.interp(d1, cum, line[:, 1]) - np.interp(d0, cum, line[:, 1]), np.interp(d1, cum, line[:, 0]) - np.interp(d0, cum, line[:, 0]))
             cs, cw = set(), set()
-            for j in alltree.query_ball_point(q, WIDE):
-                if graph.fam[allc[j]] == P["kind"] and bool(graph.flags[allc[j]] & 4) == P["tunnel"] and parallel(allh[j], hd):
+            js = [j for j in alltree.query_ball_point(q, WIDE) if graph.fam[allc[j]] == P["kind"] and parallel(allh[j], hd)]
+            # in tunnel or not is the nearest track's: a piece can run through a portal
+            own = min(js, key=lambda j: math.hypot(*(allp[j] - q)), default=None)
+            for j in js:
+                if graph.flags[allc[j]] & 4 == graph.flags[allc[own]] & 4:
                     cw.add(int(allc[j]))
                     if math.hypot(*(allp[j] - q)) <= NEAR:
                         cs.add(int(allc[j]))
@@ -876,9 +882,13 @@ def build(city, out_dir, avoid=None):
     def load(pid, ls):
         return sum(tph[li] * s_of[(pid, li)] for li in ls) / 3600
 
-    def pack_load(pid):
+    def main_line(pid):
+        """Only main-line trains run here (high-speed lines are of kind commuter too)."""
         ls = pieces[pid]["lines"]
-        return PACK_LOAD_RAIL if ls and all(lines[li].get("kind") == "commuter" for li in ls) else PACK_LOAD
+        return bool(ls) and all(lines[li].get("kind") == "commuter" for li in ls)
+
+    def pack_load(pid):
+        return PACK_LOAD_RAIL if main_line(pid) else PACK_LOAD
 
     def units(pid, ls):
         """A route's patterns that stop alike here (the A's two branches) keep to one pair."""
@@ -894,10 +904,15 @@ def build(city, out_dir, avoid=None):
         k = lines[li].get("kind")
         return k if k in raised_kinds or k in ("tram", "light_rail") else "rail"
 
-    def apart(P, ls):
+    def apart(pid):
         """Sets of the piece's lines that never run on one graph chain: OSM shows them on tracks of
         their own, however close (Victoria and Piccadilly at Finsbury Park). Different buckets count
-        separately even where the router laid them on one chain (the DLR beside c2c)."""
+        separately even where the router laid them on one chain (the DLR beside c2c). One operator's
+        main lines are one set: OSM draws a double track as two chains, and which of them the router
+        took says nothing. Networks made from OSM name no operator, so there all main lines are one."""
+        P, ls = pieces[pid], pieces[pid]["lines"]
+        if main_line(pid) and len({lines[li].get("operator") for li in ls}) == 1:
+            return 1
         u = Union()
         by_chain = {}
         for li in ls:
@@ -989,11 +1004,12 @@ def build(city, out_dir, avoid=None):
             by_family["rail" if bucket == "light_rail" else bucket].append(li)
         families = [by_family[k] for k in sorted(by_family, key=lambda k: k == "rail")]
         fam_min = len(families)
-        P["cap"] = max(fam_min, 1 if P["off"] or len(ls) < 2 else max(1, (max(P["tracks"], P["tracks_wide"]) + 1) // 2, apart(P, ls)))
+        P["cap"] = max(fam_min, 1 if P["off"] or len(ls) < 2 else max(1, (max(P["tracks"], P["tracks_wide"]) + 1) // 2, apart(pid)))
         P["ex"] = {li for li in ls if any(passes(pid, li, n) for n in P["ends"])}
         P["split"] = skip and P["tracks"] >= 3 and P["cap"] >= 2 and 0 < len(P["ex"]) < len(ls) and not P["off"]
         P["fresh"] = fresh_split(pid, P, families)
-        if not P["off"] and any(load(pid, b) > APART_LOAD and len(units(pid, b)) > 1 for _, b in P["fresh"]):
+        full = APART_LOAD_RAIL if main_line(pid) else APART_LOAD
+        if not P["off"] and any(load(pid, b) > full and len(units(pid, b)) > 1 for _, b in P["fresh"]):
             # lines of different routes, or between different stations, loading a pair past anything
             # real service does run on tracks of their own, though the router laid them on one chain
             # or OSM's count missed theirs (Victoria and Piccadilly at Finsbury Park, the Northern's

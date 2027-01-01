@@ -88,28 +88,32 @@ class TurnbackRoomTests(unittest.TestCase):
         self.assertEqual(stats["line ends with turnback room"], 1)
 
 
+def corridors(graph, lines, *nodes):
+    """The plan of lines between two stations, each with its two stops at `nodes` of its own."""
+    import realcorridors
+    import realnet
+
+    stations = [dict(x=x, y=y, name=str(x), key=str(x)) for x, y in nodes[0]]
+    lines = [dict(feed="osm", stops=[0, 1], cars=2, **l) for l in lines]
+    with tempfile.TemporaryDirectory() as folder, mock.patch.object(realnet, "OUT", folder), \
+            mock.patch.object(realnet, "origin", return_value=(0, 0)), \
+            mock.patch.object(realnet, "line_graph", return_value=graph), \
+            mock.patch.object(realcorridors, "picture"), contextlib.redirect_stdout(io.StringIO()):
+        cfg = realnet.auto_city("xx", "xx")
+        Path(cfg["out"]).write_text(json.dumps(dict(stations=stations, lines=lines)))
+        Path(folder, "xx_real_geom.json").write_text(json.dumps({"lines": [dict(nodes=n, hops=[None]) for n in nodes]}))
+        with mock.patch.dict(realnet.CITIES, xx=cfg):
+            realcorridors.build("xx", folder)
+        return json.loads(Path(folder, "xx_real_corridors.json").read_text())
+
+
 class TrackFamilyTests(unittest.TestCase):
     """docs/architecture.md "Real networks"."""
 
     def check_chain(self, kinds, levels):
-        import realcorridors
-        import realnet
-
         points = [[0, 0], [1000, 0]]
-        graph = _fake_graph([(points, 0, 1, 0, 4)])
-        stations = [dict(x=x, y=y, name=str(x), key=str(x)) for x, y in points]
-        lines = [dict(feed="osm", name=k, kind=k, stops=[0, 1], cars=2, tph=[2, 2, 1]) for k in kinds]
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(realnet, "OUT", folder), \
-                mock.patch.object(realnet, "origin", return_value=(0, 0)), \
-                mock.patch.object(realnet, "line_graph", return_value=graph), \
-                mock.patch.object(realcorridors, "picture"), contextlib.redirect_stdout(io.StringIO()):
-            cfg = realnet.auto_city("xx", "xx")
-            Path(cfg["out"]).write_text(json.dumps(dict(stations=stations, lines=lines)))
-            geo = dict(nodes=points, hops=[None])
-            Path(folder, "xx_real_geom.json").write_text(json.dumps({"lines": [geo] * len(lines)}))
-            with mock.patch.dict(realnet.CITIES, xx=cfg):
-                realcorridors.build("xx", folder)
-            doc = json.loads(Path(folder, "xx_real_corridors.json").read_text())
+        lines = [dict(name=k, kind=k, tph=[2, 2, 1]) for k in kinds]
+        doc = corridors(_fake_graph([(points, 0, 1, 0, 4)]), lines, *[points] * len(lines))
         self.assertEqual([p["pairs"] for p in doc["pieces"]], [len(kinds)])
         model = doc["model"]
         used = set()
@@ -132,6 +136,47 @@ class TrackFamilyTests(unittest.TestCase):
 
     def test_three_families(self):
         self.check_chain(["monorail", "maglev", "commuter"], [1, 1, -1])
+
+
+class DoubleTrackTests(unittest.TestCase):
+    """docs/architecture.md "Real networks": how many double tracks a piece gets. The map has one here, its two tracks 8 m apart."""
+
+    def pairs(self, full, tracks, kind="commuter", operators=None):
+        """Double tracks for lines drawn on `tracks` (0 or 1 each), their trains together filling one double track `full` times."""
+        from realcorridors import SECTION_BASE_S, SIGNAL_BRAKE, v_reach
+
+        graph = _fake_graph([([[0, 0], [20, y], [1980, y], [2000, 0]], 0, 1, 0, 0) for y in (0, 8)])
+        tph = full * 3600 / (SECTION_BASE_S + v_reach(1800) / SIGNAL_BRAKE) / len(tracks)
+        lines = [dict(name=str(i), kind=kind, tph=[tph] * 3) for i in range(len(tracks))]
+        for line, operator in zip(lines, operators or ()):
+            line["operator"] = operator
+        piece, = corridors(graph, lines, *[[[100, 8 * t], [1900, 8 * t]] for t in tracks])["pieces"]
+        self.assertEqual(piece["tracks"], 2)
+        return piece["pairs"]
+
+    def test_either_mapped_track_gives_the_same(self):
+        for full, pairs in ((0.8, 1), (1.6, 3)):
+            for tracks in ([0] * 6, [0, 1] * 3):
+                with self.subTest(full=full, tracks=tracks):
+                    self.assertEqual(self.pairs(full, tracks), pairs)
+
+    def test_two_operators_keep_one_each(self):
+        self.assertEqual(self.pairs(0.8, [0, 1], operators=["Keisei", "JR"]), 2)
+        self.assertEqual(self.pairs(0.8, [0, 1], operators=["JR", "JR"]), 1)
+
+    def test_metro_lines_on_a_track_each_keep_one_each(self):
+        self.assertEqual(self.pairs(1.0, [0, 1], "metro"), 2)
+
+    def test_a_main_line_gets_a_second_once_over_full(self):
+        for kind, full, pairs in (("commuter", 0.95, 1), ("commuter", 1.05, 2), ("metro", 1.05, 1)):
+            with self.subTest(kind=kind, full=full):
+                self.assertEqual(self.pairs(full, [0, 0], kind), pairs)
+
+    def test_a_piece_partly_in_tunnel_counts_its_tracks(self):
+        graph = _fake_graph([c for y, n in ((0, 0), (8, 3)) for c in (
+            ([[0, y], [300, y]], n, n + 1, 0, 0), ([[300, y], [2000, y]], n + 1, n + 2, 0, 4))])
+        piece, = corridors(graph, [dict(name="a", kind="commuter", tph=[2, 2, 1])], [[100, 0], [1900, 0]])["pieces"]
+        self.assertEqual(piece["tracks"], 2)
 
 
 class HighSpeedTests(unittest.TestCase):
