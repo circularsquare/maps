@@ -46,7 +46,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 
 ## Demand
 
-- T-4074 [P4] {L:loading} Spain blocks the game during football matches (taking, 2027-01-01, agent lostconn)
+- T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
 - T-8581 [P1] {L:loading} {waits:0.6's release branch; then how it starts on an iPhone (Anita has an Android)} The first visit no longer freezes before the menu
@@ -250,7 +250,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2027-01-01, agent words06)
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6} Visitors to an attraction near a zone border count once
+- T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
   - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
