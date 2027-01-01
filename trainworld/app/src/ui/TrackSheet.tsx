@@ -204,7 +204,7 @@ function Waypoint() {
     <circle cx={139} cy={32} r={7.5} fill="#2b2b2b" />
     <circle cx={139} cy={32} r={6.3} fill="#fff" />
     <circle cx={139} cy={32} r={4.6} fill={BLUE} />
-    <text x={139} y={56} text-anchor="middle">{t("lineInspector.waypoint")}</text>
+    <text x={139} y={17} text-anchor="middle">{t("lineInspector.waypoint")}</text>
     <text class="tk-muted" x={139} y={110} text-anchor="middle">{t("trackSheet.quicker")}</text>
   </Art>;
 }
