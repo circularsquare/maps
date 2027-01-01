@@ -67,25 +67,34 @@ export class RoadFeed {
   }
 
   /** Fetch and put in the tiles of `keys` not in yet; resolves once each is in or has failed (a
-   * failed one is tried again by the next call). Nothing to fetch from before the template comes. */
+   * failed one is tried again by the next call). A call that joined a download already on its way
+   * asks once more if that ends without the tile: it may be the player's Retry on a stuck one.
+   * Nothing to fetch from before the template comes. */
   ensure(keys: number[]): Promise<void> {
     const tpl = this.template;
     if (!tpl) return Promise.resolve();
     const waits: Promise<void>[] = [];
     for (const key of keys) {
       if (this.inModel.has(key)) continue;
-      let p = this.fetches.get(key);
-      if (!p) {
-        p = this.slot().then(() => this.load(tpl, key)).finally(() => {
-          this.fetches.delete(key);
-          this.active--;
-          this.queue.shift()?.();
-        });
-        this.fetches.set(key, p);
-      }
-      waits.push(p);
+      const joined = this.fetches.has(key);
+      const p = this.download(tpl, key);
+      waits.push(joined ? p.then(() => (this.inModel.has(key) ? undefined : this.download(tpl, key))) : p);
     }
     return Promise.all(waits).then(() => {});
+  }
+
+  /** The tile's download: the one on its way, or a new one. */
+  private download(tpl: string, key: number): Promise<void> {
+    let p = this.fetches.get(key);
+    if (!p) {
+      p = this.slot().then(() => this.load(tpl, key)).finally(() => {
+        this.fetches.delete(key);
+        this.active--;
+        this.queue.shift()?.();
+      });
+      this.fetches.set(key, p);
+    }
+    return p;
   }
 
   /** How many of `keys` are not in the model (none before the template comes: there is nothing to price on). */
