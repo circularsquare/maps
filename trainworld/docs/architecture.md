@@ -1432,7 +1432,9 @@ checks that every id each save stores moves.
   fork's or restore's time (" at 6:17 PM") or " copy" takes the origin of the save named as the name
   without its endings, the one with an origin already or else the lowest id, and with none of that
   name the saves sharing the base name go together under the lowest id among them
-  (`assignOrigins`); a fork's or restore's time comes off the name as the origin is stamped (forks
+  (`assignOrigins`). **A save with no origin only joins a save from before origins** (no origin, or
+  one that is its account id or a slot key), so a new game takes in no old game's versions. A fork's
+  or restore's time comes off the name as the origin is stamped (forks
   and restores now keep the game's name), " copy" stays. Account games listed but not in this browser get the same rule at listing, so
   every device groups them alike; a game downloaded from the account is stamped with the list in
   hand. A rename leaves the origin.

@@ -35,14 +35,17 @@ export function baseName(name: string): string {
   return base || name;
 }
 
+/** The first game's slot; every later one is "slot-...". */
+export const ORIGINAL_SLOT = "autosave";
+export const isSlotKey = (k: string): boolean => k === ORIGINAL_SLOT || k.startsWith("slot-");
+
 /** One save to give an origin: `id` its account game id, or its slot key when it has none. */
 export interface OriginEntry { id: string; name: string; origin?: string }
 
-/** Origins for saves from before T-2037 (T-2037 decision): a save that has one keeps it; a name with no
- * fork, restore or copy ending is a game of its own (its id); a name with one belongs to the save named
- * as its base name ("Tokyo at 6:17 PM" and "Tokyo copy" to "Tokyo"), the one with an origin already or
- * else the lowest id; with no save of that name, the saves sharing the base name go together under the
- * lowest id among them. The same list gives the same answer on every device. */
+/** A save from before origins: it has none, or the one it was stamped with then, its account id or a slot
+ * key. A game started since has a random one. */
+const fromBeforeOrigins = (e: OriginEntry): boolean => !e.origin || e.origin === e.id || isSlotKey(e.origin);
+
 /** T-1447: each slot's game origin as its card has it (`groupVersions` without account games), by slot key: the
  * origin clips are kept under. */
 export function slotOrigins(slots: SaveSlot[]): Map<string, string> {
@@ -50,7 +53,14 @@ export function slotOrigins(slots: SaveSlot[]): Map<string, string> {
   return new Map(slots.map((s) => [s.key, o.get(s.cloud?.id || s.key)!]));
 }
 
+/** Origins for saves from before T-2037 (T-2037 decision): a save that has one keeps it; a name with no
+ * fork, restore or copy ending is a game of its own (its id); a name with one belongs to the save named
+ * as its base name ("Tokyo at 6:17 PM" and "Tokyo copy" to "Tokyo"), the one with an origin already or
+ * else the lowest id; with no save of that name, the saves sharing the base name go together under the
+ * lowest id among them. Only saves from before origins are joined, so a new game never takes in an old
+ * one's versions. The same list gives the same answer on every device. */
 export function assignOrigins(entries: OriginEntry[]): Map<string, string> {
+  const old = entries.filter(fromBeforeOrigins);
   const out = new Map<string, string>();
   const byId = (a: OriginEntry, b: OriginEntry) => (a.origin ? 0 : 1) - (b.origin ? 0 : 1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const rootOf = (e: OriginEntry) => e.origin ?? e.id;
@@ -58,9 +68,9 @@ export function assignOrigins(entries: OriginEntry[]): Map<string, string> {
     if (e.origin) { out.set(e.id, e.origin); continue; }
     const base = baseName(e.name);
     if (base === e.name.trim()) { out.set(e.id, e.id); continue; }
-    const named = entries.filter((x) => x.name.trim() === base).sort(byId);
+    const named = old.filter((x) => x.name.trim() === base).sort(byId);
     if (named.length) { out.set(e.id, rootOf(named[0])); continue; }
-    const kin = entries.filter((x) => baseName(x.name) === base).sort(byId);
+    const kin = old.filter((x) => baseName(x.name) === base).sort(byId);
     out.set(e.id, rootOf(kin[0]));
   }
   return out;

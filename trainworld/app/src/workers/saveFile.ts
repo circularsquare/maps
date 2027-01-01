@@ -25,11 +25,11 @@ import { zoneName } from "../game/zoneNames";
 import { compressGzip, decompressGzip, decompressSaveFront } from "./gzip";
 import { SAVE_MAGIC, saveHeaderLength } from "./saveCodec";
 import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
-import { editOf, slotOrigins } from "./versions";
+import { editOf, isSlotKey, ORIGINAL_SLOT, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
 import { isBetaChannel, MAIN_SAVE_DB, MERGED_BETA_DB, otherSaveDbs, saveDb } from "../game/trackBuild";
 
-export { SAVE_MAGIC };
+export { ORIGINAL_SLOT, SAVE_MAGIC };
 export const SAVE_FORMAT = 1;
 /** Older builds require this city in the header even when the world is named. */
 export const LEGACY_SAVE_CITY = "nyc";
@@ -821,7 +821,6 @@ export interface SyncRecord {
    * `settleSlot`), so it stays on its game's card; a record that reads has its own */
   origin?: string;
 }
-export const ORIGINAL_SLOT = "autosave";
 export const ORIGINAL_NAME = "Original game"; // i18n-ignore: a slot's saved name
 export function slotName(key: string, save?: StoredSave | null): string { return save?.name || (key === ORIGINAL_SLOT ? ORIGINAL_NAME : "Saved game"); } // i18n-ignore: a slot's saved name
 
@@ -963,7 +962,6 @@ async function together<T>(s: IDBObjectStore, f: (s: IDBObjectStore) => Promise<
 }
 
 const stringKeys = async (s: IDBObjectStore) => (await req(s.getAllKeys())).filter((k): k is string => typeof k === "string");
-const isSlotKey = (k: string) => k === ORIGINAL_SLOT || k.startsWith("slot-");
 const isTripResult = (k: string) => k.startsWith(DEMAND_PREFIX) || k.startsWith(AHEAD_PREFIX);
 /** The records among `keys` kept beside slot `slot`: they come and go with it. */
 const besideSlot = (slot: string, keys: string[]) => keys.filter((k) => [SYNC_PREFIX, AHEAD_PREFIX, OLD_FRAME_PREFIX].some((p) => k === p + slot)
