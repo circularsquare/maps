@@ -82,6 +82,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} {waits:native players' word} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
+- T-8663 [P2] {L:small-fixes} The real network picker opens on the city picked (taking, 2027-01-01, agent pickerview)
+  - Context: Phone screen, New game, Sandbox, start city London, Berlin or Vienna, Real world network: the picker's map opens on Asia with no European city in view. Seen twice on 8800 (9e1e21a3d), 390 x 844; picture artifacts/trainworld/review/pt0101b-g3-picker-london.png. Not checked on a computer.
+  - Goal: The picker's map opens with the chosen city, or its region, in view, on a phone as on a computer.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -358,9 +361,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
   - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
   - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
-- T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
-  - Context: From T-8574's plan (section on limits under 5 km/h): trams 41, 52 and 60 pass a 1.2 and 1.7 km/h limit in the network players get. Also Stockholm 40/41, New York W, Rome Termini. Cause and likely fix are in the plan; time lost not measured. Needs a network rebuild.
-  - Goal: No line in a real network passes a limit under 5 km/h
 - T-750 [P4] {L:real-networks} {waits:Anita: an idea, not asked for} Add a real network to a running sandbox
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
@@ -459,9 +459,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
-- T-8647 [P3] {L:checks} Beta saves check waits out a full computer
-  - Context: t7482-beta-merge.mjs timed out at two different places while the computer was full; no change touches what it tests. Run it once on a quiet computer: if it passes, close this. notes/T-8647-diagnosis.md, point 3.
-  - Goal: It passes on a quiet computer, or its real cause is known
 - T-8658 [P2] {L:memory} {waits:Anita: two additions to the privacy page, ask a-2027-01-01-20} The phone crash count says when a game died
   - Context: Reports of a page that ran out of memory carry no step and not whether it was loading or playing, and a game that reopens lighter is not counted at all. So 0.6 cannot be compared with 0.5.2 on phones. notes/phone-memory-2027-01-01.md section 5.
   - Goal: Each such report names the step and loading or playing, and every lighter reopening sends one.

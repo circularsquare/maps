@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa (2027-01-01): Done: junctions stand on the track they join and hops run from the last pass of a stop to the first reach of the next. Networks get it at their next rebuild. Close check (Neon): done.
+- T-8647 [P3] {L:checks} Beta saves check waits out a full computer (2027-01-01): closed without code: t7482-beta-merge.mjs passes every line on a quieter computer (01-01, run on today's master); the two time-outs were the full computer.
 - T-3985 [P4] {L:real-networks} One station per real station in starts (2027-01-01): closed without code: the game already makes one station of platforms side by side (one click within 50 m, one station for riders within 100 m), so 3,077 of 3,345 doubled names in the 63 starting networks are one station. What is left, cross-platform changes, is its own task. Count: artifacts/trainworld/scratch/t3985/result.json.
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them (2027-01-01): Done: a line keeps its planned track where tracks lie side by side, and takes its quickest way only if it can't be laid so. Networks get it at their next rebuild. Close check (Neon): done.
 - T-8660 [P1] {L:timetables} The picked train stays bold while another is hovered (2027-01-01): Done: the picked and the hovered train are both bold over the faded rest, as on the chart. Close check (Neon): done.
