@@ -1,7 +1,10 @@
-"""Which attractions are left out as gone, shut or an office, and what spares one (docs/data-register.md "Which places
-are attractions")."""
+"""Which attractions are left out as gone, shut or an office, and what spares one; and where famous nature's visitors go
+(docs/data-register.md "Which places are attractions")."""
 import time
 import unittest
+from unittest.mock import patch
+
+import numpy as np
 
 import attractions_json as aj
 
@@ -49,6 +52,87 @@ class GoneIds(unittest.TestCase):
 
     def test_a_listing_spares_nothing_only_proposed(self):
         self.assertIn("x", self.gone({"x": place(ZOO)}, state={"x": PROPOSED}, standing=["x"]))
+
+
+LAKE = "Q23397"
+
+
+def at(east, north):
+    """A point that many km from (10, 45)."""
+    return 10 + east / 78.7, 45 + north / 111.2
+
+
+def sight(s, east, north, kind, views, fig=None):
+    lon, lat = at(east, north)
+    return {"id": s, "name": s, "lon": lon, "lat": lat, "kinds": {kind}, "classes": set(), "sl": 50, "cc": "X", "pv": views, "pop": 0.0, "fig": fig}
+
+
+class FamousNature(unittest.TestCase):
+    def groups(self, nature, towns, est=0.0, listed=()):
+        """famous_nature's answer, with 1,000 people and the hotel rooms of `towns` [(east, north, rooms)] at each."""
+        hotels = np.array([(*at(e, n), rooms) for e, n, rooms in towns], float)
+        for it in nature:
+            it["hotels"] = np.arange(len(hotels))
+        cells = {"lon": hotels[:, 0], "lat": hotels[:, 1], "pop": np.full(len(hotels), 600.0), "jobs": np.full(len(hotels), 400.0)}
+
+        def budget(places):
+            for it in places:
+                it["est"], it["pool"] = est, it["cc"]
+
+        with patch.object(aj, "budget", budget):
+            return aj.famous_nature(nature, set(listed), [], hotels, {"X": 0.0}, cells)
+
+    def visits(self, *args, **kw):
+        """{sight: [visits, km east, km north]}"""
+        rows, _ = self.groups(*args, **kw)
+        return {r["id"]: [round(r["v"]), round((r["lon"] - 10) * 78.7), round((r["lat"] - 45) * 111.2)] for r in rows}
+
+    def test_one_hotel_town_takes_them_all(self):
+        self.assertEqual(self.visits([sight("canyon", 0, 0, "Q150784", 9, 1e6)], [(10, 0, 500), (-20, 0, 50)]), {"canyon": [1_000_000, 10, 0]})
+
+    def test_two_lakes_split_and_the_empty_summit_gets_nothing(self):
+        nature = [sight("summit", 0, 0, aj.MOUNTAIN, 9, 1e6), sight("east", 11, 0, LAKE, 2), sight("west", -11, 0, LAKE, 1)]
+        self.assertEqual(self.visits(nature, [(10, 0, 300), (-10, 0, 100)]), {"east": [750_000, 11, 0], "west": [250_000, -11, 0]})
+
+    def test_a_mountain_in_a_park_counts_once_and_not_at_the_parks_point(self):
+        nature = [sight("park", 1, 0, aj.NATIONAL_PARK, 9, 1e6), sight("mountain", 2, 0, aj.MOUNTAIN, 1, 3e6)]
+        self.assertEqual(self.visits(nature, [(1, 0, 300)]), {"mountain": [3_000_000, 2, 0]})
+
+    def test_an_estimate_stops_at_its_hotel_rooms(self):
+        self.assertEqual(self.visits([sight("peak", 0, 0, aj.MOUNTAIN, 9)], [(10, 0, 100)], est=5e6)["peak"][0], 200_000)
+
+    def test_a_ruin_is_nature_only_when_the_list_does_not_count_it(self):
+        def ruin():
+            return {**sight("ruin", 0, 0, LAKE, 9, 1e6), "kinds": {LAKE, RUIN}}
+
+        self.assertEqual(self.visits([ruin()], [(1, 0, 300)]), {"ruin": [1_000_000, 0, 0]})
+        self.assertEqual(self.visits([ruin()], [(1, 0, 300)], listed=["ruin"]), {})
+
+    def merged(self, listed, count):
+        """{sight: visits} of a list with a group in it: a park and a canyon, whose visitors go to the lake by the hotels."""
+        nature = [sight("park", 0, 0, aj.NATIONAL_PARK, 9, count), sight("canyon", 5, 0, "Q150784", 2), sight("lake", 11, 0, LAKE, 1)]
+        places = [{"id": s, "v": v, "src": 1} for s, v in listed.items()]
+        return {it["id"]: round(it["v"]) for it in aj.with_nature(places, *self.groups(nature, [(10, 0, 300)]))}
+
+    def test_a_listed_sight_whose_visitors_go_to_a_spot_nearby_leaves(self):
+        listed = {"park": 400_000, "canyon": 200_000, "falls": 150_000, "museum": 120_000}
+        self.assertEqual(self.merged(listed, 1e6), {"lake": 1_000_000, "falls": 150_000, "museum": 120_000})
+
+    def test_a_listed_sight_given_a_share_keeps_its_larger_figure(self):
+        self.assertEqual(self.merged({"canyon": 200_000, "lake": 2_000_000}, 1e6), {"lake": 2_000_000})
+        self.assertEqual(self.merged({"canyon": 200_000, "lake": 300_000}, 1e6), {"lake": 1_000_000})
+
+    def test_a_group_too_small_for_the_list_takes_nothing_out(self):
+        for count in (9e4, 0.0):
+            self.assertEqual(self.merged({"canyon": 200_000, "lake": 150_000}, count), {"canyon": 200_000, "lake": 150_000})
+
+    def test_which_places_are_famous_nature(self):
+        famous = lambda *kinds, heritage=(): aj.is_famous({"id": "x", "kinds": set(kinds)}, set(heritage))
+        for kinds in ([aj.MOUNTAIN], [LAKE], [aj.MOUNTAIN, "Q46831"], [aj.NATIONAL_PARK, aj.ISLAND], [aj.NATIONAL_PARK, "Q811979"]):
+            self.assertTrue(famous(*kinds), kinds)
+        for kinds in ([aj.BAY], [aj.MOUNTAIN, aj.ISLAND], [LAKE, "Q8514"], [LAKE, "Q486972"]):
+            self.assertFalse(famous(*kinds), kinds)
+        self.assertTrue(famous(aj.BAY, heritage=["x"]))
 
 
 if __name__ == "__main__":

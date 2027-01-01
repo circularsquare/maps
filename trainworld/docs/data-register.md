@@ -522,7 +522,17 @@ observation towers, monuments, archaeological sites, waterfalls, caves, hot spri
 formations, sandbars, opera houses, Ferris wheels, casinos and what Wikidata
 calls a tourist attraction outright, with a visitor figure or 5 Wikipedia editions. A sandbar (Wikidata's shoal, spit or tombolo) that is nothing else counts only
 within 2 km of a pack's homes or jobs, since most are banks out at sea. A tower, skyscraper, presidential palace or headquarters
-counts only with a figure. A park or lake counts only when it is also one of these. A visitor figure is the latest one, 2020 and
+counts only with a figure. A park or lake counts only when it is also one of these or famous nature.
+Famous nature (M31a) is a mountain, national park, lake, canyon, valley, glacier, beach or rock with 20 or more Wikipedia editions, or a bay or
+fjord that is a World Heritage Site. An island, town, port or building is none, nor is a mountain range, desert or forest unless Wikidata also calls it a mountain;
+a national park always is one. An archaeological site
+the list counts already as a ruin is none, a park or not (Qumran); one it doesn't count is judged like the rest (Lake Bled). The most read comes first, and every other within 25 km belongs to it: together they have one yearly total, the
+largest count among them or else the first one's estimate. The hotels are `pipeline/hotel_rooms.py`'s, those within 2 km of a pack's homes or
+jobs. A sight takes visitors with 100 or more people and jobs within 2 km; waterfalls, caves and hot springs with 20 editions
+can take them too, national parks and protected areas can't, since their point is out in the wild. Visitors with no such sight stand at the 2 km with the
+most hotel rooms, nearer ones weighing more, under the sight's own name. It doesn't move the other attractions' figures. A listed
+sight that is given a share keeps the larger figure; one in the group that gets none leaves the list, since its visitors are counted where the
+group's go, unless the group has under 100,000 visits or none of those places is in the list. A waterfall, cave or hot spring is outside the group and always keeps its own. A visitor figure is the latest one, 2020 and
 2021 only where there is no other; one above 25M is a whole institution's or a slip, and the place is estimated. Mecca's and Medina's
 mosques are set by hand from their authority's monthly worshipper counts, halved since each prayer is counted. A place is left out when
 Wikidata or OSM says nobody can visit it: demolished, or only proposed; ended or officially closed by date, or of the class "destroyed
@@ -530,7 +540,7 @@ building", or, for a business (museum, zoo, aquarium, amusement, theme or water 
 observation tower), closed, abandoned or out of service,
 unless it is a ruin, heritage listed or has a visitor figure from after it closed; or OSM's `office=government`, unless it is a museum. The
 smaller of two within 100 m is left out too, or within 500 m where one is part of the other. The file in the game was made on 2026-12-18,
-before dunes to sandbars, Thai temples filed only as a wat, and the signs past "demolished" and the end date (T-7201). The estimate's factors for China and South
+before dunes to sandbars, Thai temples filed only as a wat, the signs past "demolished" and the end date (T-7201), and famous nature (T-8634). The estimate's factors for China and South
 Korea leave out observation towers, Ferris wheels and opera houses. Hong Kong and Macau have tourists of their own; San Marino shares
 Italy's and Monaco France's. An OSM place Wikidata lacks (none within 300 m) stands for 4,000 page views a year for each language it is named
 in, up to 4, and shares the residents' visits only. The Japan packs and a few hand-built ones have no extract in the world plan and add no OSM places.

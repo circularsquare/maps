@@ -9,7 +9,6 @@ the nearby count of the place they are in. A row belongs to the place its point 
 (checks/market_check.py). A country without a rate (its hotels not read, hotel_rooms.py) has no extra from rooms.
 """
 import csv
-import gzip
 import hashlib
 import json
 from collections import namedtuple
@@ -19,7 +18,6 @@ import numpy as np
 
 import borders
 import hotel_rooms
-import shared_lock
 import world_field as W
 
 LIST = Path(__file__).resolve().parent / "holiday_places.csv"
@@ -43,9 +41,7 @@ class Holidays:
 
     def __init__(self, places, rooms=None, listed=None, locate=None):
         if rooms is None:
-            if not hotel_rooms.OUT.exists():
-                raise SystemExit(f"no {hotel_rooms.OUT}: run pipeline/hotel_rooms.py")
-            rooms = json.loads(gzip.decompress(shared_lock.read_bytes(hotel_rooms.OUT)))
+            rooms = hotel_rooms.read()
         listed = read_list() if listed is None else listed
         self.places, self.rates = places, rooms["countries"]
         self.lon, self.lat, self.rooms = np.array(rooms["cells"], float).reshape(-1, 3).T

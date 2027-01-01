@@ -10,9 +10,7 @@ The same read keeps hotels and guest houses in data/work/osm_hotels for hotel_ro
     venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py list           extracts, done and to go
     venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py run [--jobs 2] [--only a,b] [--first a,b]
 
-The pack cells (position and people of every registered pack's cells) are read once into
-data/work/t2667/cells.npz. pyosmium is not in the venv's requirements yet: OSMIUM_PATH names a folder
-of it (pip install --target) until it is.
+pyosmium is not in the venv's requirements yet: OSMIUM_PATH names a folder of it (pip install --target) until it is.
 """
 import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
@@ -25,12 +23,15 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 
 import numpy as np
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shared_lock  # noqa: E402
+from netget import UA  # noqa: E402
+import world_field  # noqa: E402
 
 import built_dirs  # noqa: E402
 
@@ -39,11 +40,9 @@ WORK = ROOT / "data" / "work" / "t2667"
 PLACES = ROOT / built_dirs.ATTRACTIONS / "osm"
 HOTELS = ROOT / "data" / "work" / "osm_hotels"
 DL = WORK / "dl"
-CELLS = WORK / "cells.npz"
 REGISTRY = ROOT / "app" / "src" / "game" / "registry.json"
 PLAN = ROOT / "pipeline" / "world_plan.json"
 PACKS = ROOT / "data" / "packs"
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 
 # tourism=* kinds that are places people go to see (a gallery or viewpoint is mostly a shopfront or a bench),
 # and the historic=* kinds that are sights. A monument is mostly a war memorial or a wayside cross.
@@ -59,12 +58,11 @@ KEEP = ("tourism", "historic", "name", "name:en", "wikidata", "wikipedia", "plac
 EARTH_R = 6371008.8
 
 
+@lru_cache(maxsize=None)
 def pack_cells():
-    """Every registered pack's cells: lon, lat, people, the pack's index, and the packs' ids and countries.
-    Packs without an everyday layer are left out (they take no attractions)."""
-    if CELLS.exists():
-        z = np.load(CELLS, allow_pickle=False)
-        return {k: z[k] for k in z.files}
+    """Every registered pack's cells: lon, lat, people, jobs, the pack's index, and the packs' ids and countries.
+    Packs without an everyday layer are left out (they take no attractions). Read once a run (10 s) and never saved: the
+    packs are shared by every worktree and the registry is not, so a saved copy could be another tree's."""
     reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["cities"]
 
     def one(i):
@@ -76,25 +74,20 @@ def pack_cells():
         n = h["cells"]
         buf = shared_lock.read_bytes(PACKS / f"{c['id']}.bin")
         out = [np.frombuffer(buf, dtype="<f4", count=n, offset=arr[name]["offset"]).astype(np.float64)
-               for name in ("x_m", "y_m", "pop")]
+               for name in ("x_m", "y_m", "pop", "jobs")]
         lon0, lat0 = c["origin"]["lon"], c["origin"]["lat"]
         k = EARTH_R * math.pi / 180
-        return i, (lon0 + out[0] / (k * math.cos(math.radians(lat0))), lat0 + out[1] / k, out[2])
+        return i, (lon0 + out[0] / (k * math.cos(math.radians(lat0))), lat0 + out[1] / k, out[2], out[3])
 
     with ThreadPoolExecutor(8) as ex:
         got = [r for r in ex.map(one, range(len(reg))) if r[1] is not None]
     ids = [reg[i]["id"] for i, _ in got]
-    out = {
+    return {
         "lon": np.concatenate([g[1][0] for g in got]), "lat": np.concatenate([g[1][1] for g in got]),
-        "pop": np.concatenate([g[1][2] for g in got]),
+        "pop": np.concatenate([g[1][2] for g in got]), "jobs": np.concatenate([g[1][3] for g in got]),
         "pack": np.concatenate([np.full(len(g[1][0]), j, np.int32) for j, g in enumerate(got)]),
         "ids": np.array(ids), "country": np.array([reg[i].get("country") or "" for i, _ in got]),
     }
-    WORK.mkdir(parents=True, exist_ok=True)
-    np.savez(str(CELLS) + ".part.npz", **out)
-    os.replace(str(CELLS) + ".part.npz", CELLS)
-    return out
-
 
 
 def shipped():
@@ -399,6 +392,28 @@ def nearest(cells, lon, lat):
                     best, bestd = int(ix["pack"][lo + j]), float(d[j])
     return best, bestd
 
+
+def metres_xyz(lon, lat):
+    """Points in metres from the earth's centre: a distance is the straight line, and holds across 180 degrees."""
+    return world_field._unit(np.asarray(lon, float), np.asarray(lat, float)) * EARTH_R
+
+
+def tree_of(xyz):
+    from scipy.spatial import cKDTree
+
+    # unbalanced: there are 26 million cells to file
+    return cKDTree(xyz, balanced_tree=False, compact_nodes=False)
+
+
+def people_near(cells, lon, lat):
+    """People and jobs within REACH_M of each point."""
+    tree = tree_of(metres_xyz(cells["lon"], cells["lat"]))
+    weight = cells["pop"] + cells["jobs"]
+    xyz = metres_xyz(lon, lat)
+    out = np.zeros(len(xyz))
+    for at in range(0, len(xyz), 10_000):  # a city's points hold long neighbour lists
+        out[at:at + 10_000] = [weight[near].sum() for near in tree.query_ball_point(xyz[at:at + 10_000], REACH_M)]
+    return out
 
 
 def coverage(points):

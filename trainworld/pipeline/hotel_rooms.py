@@ -27,6 +27,13 @@ import world_field
 OUT = HERE.parent / "data/built/hotels/rooms.json.gz"
 
 
+def read():
+    """The table `build` makes: {"countries": {code: {"usual", "home"}}, "cells": [[lon, lat, rooms]]}."""
+    if not OUT.exists():
+        raise SystemExit(f"no {OUT}: run pipeline/hotel_rooms.py")
+    return json.loads(gzip.decompress(shared_lock.read_bytes(OUT)))
+
+
 def hotels(files):
     seen, points, sources = set(), [], []
     for source, records in osm.read_hotels(files):

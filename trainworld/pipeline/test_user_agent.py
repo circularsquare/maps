@@ -8,10 +8,7 @@ NAMES = re.compile(r"train_?s?world|anita", re.I)
 # a line that sets an agent: the header, a UA constant, curl's -A or wget's -U
 AGENT = re.compile(r"(?i:user-?agent|\bua\s*=(?!=))|\b(?:curl|wget)\b.*(?<![\w-])-[AU]\b")
 OWN_SERVER = "asks only the game's own server"
-T8634 = "T-8634 is changing it, and takes netget.UA there"
 MAY_NAME = {
-    "pipeline/attractions_json.py": T8634,
-    "pipeline/attractions_osm.py": T8634,
     "tools/ops/feedback.py": OWN_SERVER,
     "tools/ops/latched.py": OWN_SERVER,
     "tools/ops/restore_game.py": OWN_SERVER,
