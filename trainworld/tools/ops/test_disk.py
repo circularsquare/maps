@@ -229,9 +229,9 @@ class PruneTest(unittest.TestCase):
         self.file(self.maps / ".tw-trees/active/file")
         kept = [self.file(scratch / name / "sub/file") for name in
                 ("active", "from-doc", "from-note", "from-task", "from-tool", "from-check", "from-decision", "from-handoff",
-                 "from-world")]
+                 "from-world", "someday")]
         kept.append(self.file(scratch / "young/file", 7))
-        gone = [self.file(scratch / name / "file") for name in ("closed", "someday", "unused")]
+        gone = [self.file(scratch / name / "file") for name in ("closed", "unused")]
         with redirect_stdout(io.StringIO()) as output:
             preview = self.prune(dry_run=True)
         self.assertIn("matching tree", output.getvalue())

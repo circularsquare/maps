@@ -248,7 +248,7 @@ def _scratch_references(tw):
         scan(tw / folder)
     for path in (tw / "notes").iterdir():
         match = re.fullmatch(r"(T-\d+).*\.md", path.name)
-        if match and match[1] in heads and not heads[match[1]].startswith("P4 "):
+        if match and match[1] in heads:
             read(path, in_use)
     return in_use, named, heads
 
