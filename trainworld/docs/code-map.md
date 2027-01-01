@@ -51,7 +51,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `net/paths.rs` covers path searches and splits. `net/detour.rs` defines detours between stops.
 - `net/spread.rs`, `net/spread/`: station platform spread and S-curve caps
 - `net/corridor.rs`: which tracks carry on unchanged across a plain joint
-- `net/cycle.rs`, `net/propose.rs`: the full round-trip route search, and the crossovers it proposes
+- `net/cycle.rs`, `net/labels.rs`, `net/propose.rs`: the full round-trip route search, what it keeps of each state it reaches, and the crossovers it proposes
 - `net/turn_end.rs`, `net/xo_room.rs`: a turning end's platforms and crossovers, and the room a crossover needs
 - `throat.rs` decides which legs count against a terminus instead of a track section.
 - `net/rail_end.rs` locates the drawn end beside its node. `ends.rs` matches rails across it and `lateral.rs` stores sideways profiles.

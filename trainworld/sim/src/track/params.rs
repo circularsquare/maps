@@ -1182,8 +1182,8 @@ pub const TURN_MIN_S: f64 = 60.0;
 pub const XO_TIE_S: f64 = 20.0;
 /// `XO_TIE_S` for a crossover in the middle of a run, where trains don't turn.
 pub const MID_XO_S: f64 = XO_TIE_S;
-/// The most labels one route search holds, so that it can't use up the browser's 4 GB: about 1 GB of them, four times the
-/// largest search seen on a save. A search that gets here answers "no way".
+/// The most labels one route search holds, so that it can't use up the browser's 4 GB: about 640 MB of
+/// them. Converting an old save can come to it. A search that gets here answers "no way".
 pub const CYCLE_SETTLE_MAX: usize = 3_600_000;
 /// The most states the search for the joint that stops a line looks at: with the Issues list open, every broken line asks
 /// again after each edit. A search that gets here names no joint.

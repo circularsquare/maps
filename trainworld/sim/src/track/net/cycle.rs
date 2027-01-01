@@ -50,7 +50,10 @@ mod aims;
 mod opposed;
 #[path = "cut_off.rs"]
 mod cut_off;
+#[path = "labels.rs"]
+mod labels;
 use cut_off::At;
+use labels::{Label, Labels, Leg, Slot, State};
 pub use aims::{HopBounds, NewStop};
 pub(in crate::track) use aims::HopEnd;
 use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
@@ -691,61 +694,6 @@ enum Layer {
     Via(HopVia),
 }
 
-/// Different starts at the same entry still need different closing moves. `bare` is the way back out of the last turn on
-/// the same track after a waypoint of its hop, which may be stored as a shunt that turns short of the waypoint: only the
-/// finished route tells (`passes_vias`), so until then it never pushes out a dearer way that does pass it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct State {
-    start: usize,
-    p: PathEntry,
-    k: u16,
-    lend: TurnState,
-    bare: Option<PathEntry>,
-    way: Way,
-    /// The step here reversed in a shunt (`shunt.rs`): `p` is the way back out of it.
-    from_shunt: bool,
-}
-
-/// What a train has run since it last stood, m and s at line speed; `turned` where it stood there to reverse away from
-/// a stop.
-#[derive(Clone, Copy, Default)]
-struct Leg {
-    m: f64,
-    s: f64,
-    turned: bool,
-}
-
-impl Leg {
-    fn run(&mut self, (m, s): (f64, f64)) {
-        self.m += m;
-        self.s += s;
-    }
-
-    /// The train stands here between two of its stops, to reverse (`turns`) or at its first stop's platform again: what
-    /// starting and braking cost it since it last stood, and its dwell, which a reversal's own price holds. Its middle
-    /// stands half a shunt short of where it reverses, at most half the leg (`build_run`).
-    fn stand(&mut self, turns: bool, shunt_m: f64, c: &CycleRuns) -> f64 {
-        let short = f64::from(u8::from(self.turned) + u8::from(turns)) * shunt_m.min(self.m) / 2.0;
-        let lost = crate::track::profile::stand_loss(self.m, self.s, short, c.motion);
-        *self = Leg { turned: turns, ..Leg::default() };
-        lost + if turns { 0.0 } else { c.turn_s.dwell_s }
-    }
-}
-
-/// A state reached at `cost` from label `prev`, over candidate `cand` (and its `laying_s`) where the step crossed one. `home` is its run's first stop
-/// (`home_side`) while its train would stand there again. `charged` is what of `cost` new crossovers are charged.
-struct Label {
-    cost: f64,
-    charged: f64,
-    past: bool,
-    st: State,
-    prev: Option<usize>,
-    cand: Option<(Candidate, f64)>,
-    lays: bool,
-    leg: Leg,
-    home: Option<(u32, u8)>,
-}
-
 /// How a step leaves the node its state arrives at.
 #[derive(Clone, Copy, PartialEq)]
 enum Leaves {
@@ -949,9 +897,9 @@ impl<'a> Pass<'a> {
     }
 
     /// The states of the route ending at label `i`, a shunt's legs put in.
-    fn route_to(&self, labels: &[Label], i: usize) -> Option<Vec<State>> {
+    fn route_to(&self, labels: &Labels, i: usize) -> Option<Vec<State>> {
         let mut path = vec![];
-        for Label { st, .. } in std::iter::successors(Some(i), |&j| labels[j].prev).map(|j| &labels[j]) {
+        for Label { st, .. } in labels.back_from(i).map(|j| &labels[j]) {
             if st.from_shunt {
                 let legs = self.shunt_path(st.p, self.run(st.k as usize))?;
                 path.extend(legs.into_iter().rev().map(|p| State { p, ..*st }));
@@ -966,7 +914,7 @@ impl<'a> Pass<'a> {
     /// Whether the route ending at label `i` passes its waypoints as its trains run it, now and once its drawn crossovers
     /// are built (`turns_cut`). Running on to a track end and turning short of it in a shunt are stored alike, so a search
     /// can reach a waypoint its trains turn short of.
-    fn passes_vias(&self, labels: &[Label], i: usize) -> bool {
+    fn passes_vias(&self, labels: &Labels, i: usize) -> bool {
         self.c.vias.iter().all(|v| v.is_empty()) || self.route_to(labels, i).is_some_and(|route| {
             (0..if self.c.one_way { 1 } else { 2 }).all(|r| {
                 let path: Vec<_> = route.iter().filter(|st| self.run(st.k as usize) == r).map(|st| st.p).collect();
@@ -1006,7 +954,7 @@ impl<'a> Pass<'a> {
     }
 
     /// Only the chosen lap decides. Two ways to the same state may have left the last stop at different times.
-    fn late_on_lap(&self, labels: &[Label], mut end: usize, past: bool) -> Option<usize> {
+    fn late_on_lap(&self, labels: &Labels, mut end: usize, past: bool) -> Option<usize> {
         if self.c.is_loop() {
             return None;
         }
@@ -1015,7 +963,7 @@ impl<'a> Pass<'a> {
             let last = &labels[end];
             let k = last.st.k as usize;
             let mut first = last;
-            while let Some(i) = first.prev.filter(|&i| labels[i].st.k == last.st.k) {
+            while let Some(i) = first.prev().filter(|&i| labels[i].st.k == last.st.k) {
                 first = &labels[i];
             }
             if self.hop_start[k] == k && matches!(self.layers[k], Layer::Stop { .. }) {
@@ -1025,7 +973,7 @@ impl<'a> Pass<'a> {
                     earliest = Some(k);
                 }
             }
-            let Some(prev) = first.prev else { return earliest };
+            let Some(prev) = first.prev() else { return earliest };
             end = prev;
         }
     }
@@ -1183,13 +1131,13 @@ impl<'a> Pass<'a> {
         self.settled = 0;
         self.reached = SearchEnd::default();
         let net = self.net;
-        let mut labels: Vec<Label> = vec![];
+        let mut labels = Labels::default();
         let mut best_at: HashMap<State, usize> = HashMap::new();
         let mut heap = BinaryHeap::new();
         let cut = std::cell::Cell::new(false);
         let mut met_blueprint = false;
         let too_long = |f: f64, charged: f64| f - if prepaid.is_empty() { charged } else { 0.0 } >= ub;
-        let push = |labels: &mut Vec<Label>, heap: &mut BinaryHeap<Heap>, best_at: &mut HashMap<State, usize>, l: Label, f: f64| {
+        let push = |labels: &mut Labels, heap: &mut BinaryHeap<Heap>, best_at: &mut HashMap<State, usize>, l: Label, cand: Option<(Candidate, f64)>, f: f64| {
             if too_long(f, l.charged) {
                 cut.set(true);
                 return;
@@ -1199,27 +1147,27 @@ impl<'a> Pass<'a> {
             }
             best_at.insert(l.st, labels.len());
             heap.push(Heap(l.past, f, l.st.p.app_order(), l.st.k, labels.len()));
-            labels.push(l);
+            labels.push(l, cand);
         };
         // Where a run turns past its first stop, its trains stand there again on the way back (`own_platform_again`).
         let stands_again = !self.circle && !self.c.is_exact;
-        for (start, &p) in starts.iter().enumerate().filter(|x| !self.barred(*x.1)) {
+        let count = u16::try_from(starts.len()).expect("more ways out of a station than `State::start` holds");
+        for (start, &p) in (0..count).zip(starts).filter(|x| !self.barred(*x.1)) {
             let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
-            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend, bare: None, way: net.way_turned(p), from_shunt: false };
+            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend, bare: 0, way: net.way_turned(p), from_shunt: false };
             let cost = net.entry_time(p);
             let past = net.waits_on(self.c.line_view(), p);
             met_blueprint |= past;
-            let leg = Leg { m: net.entry_len(p), s: cost, turned: false };
             let home = if stands_again { net.home_side(p) } else { None };
-            push(&mut labels, &mut heap, &mut best_at, Label { cost, charged: 0.0, past, st, prev: None, cand: None, lays: false, leg, home }, cost + self.rest(&st));
+            push(&mut labels, &mut heap, &mut best_at, Label { cost, charged: 0.0, past, st, prev: None, cand: None, lays: false, m: net.entry_len(p), s: cost, turned: false, home }, None, cost + self.rest(&st));
         }
-        let mut best: Option<((bool, f64, bool, usize), usize, Option<(Candidate, f64)>)> = None;
+        let mut best: Option<((bool, f64, bool, u16), usize, Option<(Candidate, f64)>)> = None;
         // The labels a way on from was dropped for how it got there, which `State` doesn't hold.
         let mut dropped: Vec<usize> = vec![];
         while let Some(Heap(hpast, f, _, _, i)) = heap.pop() {
             if self.settled & crate::track::hover::LOOK_MASK == 0 && net.hover.called_off() {
                 // (no answer, and not one for want of memory)
-                (best, labels, dropped) = (None, vec![], vec![]);
+                (best, labels, dropped) = (None, Labels::default(), vec![]);
                 break;
             }
             let (cost, st) = (labels[i].cost, labels[i].st);
@@ -1318,7 +1266,7 @@ impl<'a> Pass<'a> {
                     let seg = (path_edge(q), part_field(q), path_dir(q));
                     let same_piece_cand = cand.is_some() && seg == (path_edge(st.p), part_field(st.p), path_dir(st.p));
                     if !same_piece_cand {
-                        let mut hop = std::iter::successors(Some(i), |&j| labels[j].prev).map(|j| labels[j].st).take_while(|s| s.k as usize >= hop0);
+                        let mut hop = labels.back_from(i).map(|j| labels[j].st).take_while(|s| s.k as usize >= hop0);
                         if hop.any(|s| (path_edge(s.p), part_field(s.p), path_dir(s.p)) == seg) {
                             dropped.push(i);
                             continue;
@@ -1329,7 +1277,7 @@ impl<'a> Pass<'a> {
                 let cand = cand.filter(|c| !self.fixed.contains(c)).map(|c| (c, propose::laying_s(mid)));
                 let lays = labels[i].lays || cand.is_some();
                 let past = labels[i].past || step_past || (k2 > ku && stop_past);
-                let (mut leg, mut home) = (labels[i].leg, labels[i].home);
+                let (mut leg, mut home) = (labels[i].leg(), labels[i].home);
                 let charge = cand.filter(|c| !prepaid.contains(&c.0)).map_or(0.0, |c| c.1);
                 let charged = labels[i].charged + charge;
                 let mut c2 = cost + run_s + extra_s + charge;
@@ -1358,7 +1306,7 @@ impl<'a> Pass<'a> {
                 if close && k2 > ku {
                     // (closing onto the entry it left on, already run; a circle carries straight on)
                     let c2 = c2 - net.entry_time(q) + self.c.turn_s.of(st.lend.close(rev));
-                    if q != starts[st.start] || way != net.way_turned(q) || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
+                    if q != starts[usize::from(st.start)] || way != net.way_turned(q) || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
                         continue;
                     }
                     #[cfg(test)]
@@ -1400,13 +1348,13 @@ impl<'a> Pass<'a> {
                     self.past_vias(&[q], 0, k2)
                 };
                 let turned_bare = leaves == Leaves::Back && k2 == ku && !at_stop && cand.is_none() && hop0 < k;
-                let st2 = State { start: st.start, p: q, k: k as u16, lend, bare: if turned_bare { Some(q) } else { st.bare }, way, from_shunt: shunt };
+                let st2 = State { start: st.start, p: q, k: k as u16, lend, bare: if turned_bare { q.raw() } else { st.bare }, way, from_shunt: shunt };
                 let rest = self.rest(&st2);
                 #[cfg(test)]
                 if let Some(here) = rest_here {
                     assert!(here <= c2 - cost + rest + 1e-5, "estimate {here} over a step of {} and {rest} on line {:?}, layer {ku} to {k2}", c2 - cost, self.c.line);
                 }
-                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, charged, past, st: st2, prev: Some(i), cand, lays, leg, home }, c2 + rest);
+                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, charged, past, st: st2, prev: Some(Slot::of(i)), cand: None, lays, m: leg.m, s: leg.s, turned: leg.turned, home }, cand, c2 + rest);
             }
         }
         self.labelled = labels.len();
@@ -1417,7 +1365,7 @@ impl<'a> Pass<'a> {
             let (settled, stopped, proposals, most) = counts.get();
             counts.set((settled + self.settled, stopped + usize::from(self.stopped()), proposals, most.max(self.labelled)));
         });
-        self.turns = propose::turns_on(&labels, &dropped, best.as_ref().map(|&(_, i, last)| (i, last.map(|c| (c.0, starts[labels[i].st.start])))));
+        self.turns = propose::turns_on(&labels, &dropped, best.as_ref().map(|&(_, i, last)| (i, last.map(|c| (c.0, starts[usize::from(labels[i].st.start)])))));
         let ((past, cost, ..), i, last) = best?;
         if let Some(k) = self.late_on_lap(&labels, i, past) {
             self.reached = SearchEnd { layer: k, late: true };
@@ -1429,8 +1377,7 @@ impl<'a> Pass<'a> {
             assert_eq!(self.late_hop(with), None, "late hop proved for the trip found on line {:?}", self.c.line);
         }
         let path = self.route_to(&labels, i)?;
-        let steps = std::iter::successors(Some(i), |&j| labels[j].prev);
-        let mut uses: Vec<(Candidate, f64)> = last.into_iter().chain(steps.filter_map(|j| labels[j].cand)).collect();
+        let mut uses: Vec<(Candidate, f64)> = last.into_iter().chain(labels.back_from(i).filter_map(|j| labels.cand(j))).collect();
         uses.reverse();
         let (laid, more) = propose::recount(&uses, prepaid);
         Some(Found { cost: cost + more, past, path, laid })

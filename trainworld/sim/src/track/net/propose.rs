@@ -167,13 +167,13 @@ pub(super) type CandTurn = (PathEntry, Candidate, bool);
 /// The turns on the ways to the labels `dropped` and on the trip `found`: its last label, and the candidate it closes over
 /// with the entry that leads to. A turn without a spot can push out a slower way that a rule on the way so far would have
 /// let through, so those on dropped ways count too.
-pub(super) fn turns_on(labels: &[Label], dropped: &[usize], found: Option<(usize, Option<(Candidate, PathEntry)>)>) -> Vec<CandTurn> {
+pub(super) fn turns_on(labels: &Labels, dropped: &[usize], found: Option<(usize, Option<(Candidate, PathEntry)>)>) -> Vec<CandTurn> {
     let turn = |from: usize, c: Candidate, q| Some((labels[from].st.p, c, c.turn_leg(labels[from].st.p, q)?));
     let mut out: Vec<CandTurn> = found.and_then(|(i, last)| last.and_then(|(c, q)| turn(i, c, q))).into_iter().collect();
     let mut seen = HashSet::new();
     for i in dropped.iter().copied().chain(found.map(|f| f.0)).filter(|&i| labels[i].lays) {
-        let way = std::iter::successors(Some(i), |&j| labels[j].prev).take_while(|&j| seen.insert(j));
-        out.extend(way.filter_map(|j| turn(labels[j].prev?, labels[j].cand?.0, labels[j].st.p)));
+        let way = labels.back_from(i).take_while(|&j| seen.insert(j));
+        out.extend(way.filter_map(|j| turn(labels[j].prev()?, labels.cand(j)?.0, labels[j].st.p)));
     }
     out
 }
