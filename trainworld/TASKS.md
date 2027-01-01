@@ -235,6 +235,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8596 [P3] {L:translations} Table headings fit in every language
   - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
+- T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself
+  - Context: Anita 12-31: 'could we make them distinct? this will also help for like when we add POI placement'. Today visits go to the nearest spot with homes or jobs, at most 2 km away; Alcatraz has no bubble. Also serves T-8096.
+  - Goal: An attraction has its own spot and bubble, and a stop beside it gets its visitors
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
