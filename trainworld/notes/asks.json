@@ -62,5 +62,29 @@
     "since": "2027-01-01",
     "by": "world",
     "role": "world"
+  },
+  {
+    "id": "a-2027-01-01-12",
+    "title": "When you open a city, its trips to",
+    "text": "Ask Anita: When you open a city, its trips to other places can drop (by up to 19% at the median city) until its neighbours are open too, because outings that start in an unopened neighbour aren't counted. Should they count from the start? It would lower opened cities' train share slightly. I'd do it, as its own task; the plan leaves it out. (from r-7c3a76ca T-3077, report)",
+    "since": "2027-01-01",
+    "by": "Plan: trips between cities in the world ",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-13",
+    "title": "nothing now. Six draft texts are in section",
+    "text": "Ask Anita:** nothing now. Six draft texts are in section 8 for her review before the switch; landing 1 adds only \"Someone else is building. You're watching.\" (from r-a2a2aa03 T-5138, report)",
+    "since": "2027-01-01",
+    "by": "Plan: taking turns in the game",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-14",
+    "title": "Faster commute recalculation",
+    "text": "May a country's commutes be recalculated starting from the last answer, and not from zero each time? It should save about 5 of the 22 to 30 hours of data runs left after 0.6, if it's in before India's run. Accuracy stays within the same half percent. The one catch: recalculating the same country twice can give figures that differ by a fraction of a percent. I'd do it.",
+    "since": "2027-01-01",
+    "by": "world",
+    "role": "world"
   }
 ]

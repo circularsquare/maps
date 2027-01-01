@@ -373,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
+- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring (taking, 2027-01-01, agent t8571)
   - Context: Yamanote, Madrid ML4, Wuhan 12, Singapore's loop, Hiroshima L, Istanbul T3, Lisbon 12E and Melbourne's City Circle are open though their track is a closed ring. Plan notes/T-8571-plan.md, needs its check. Rebuild the eight with T-8572's.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
@@ -564,9 +564,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: notes/someday.md
 
 ### The next data batch on every pack
-- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve (taking, 2027-01-01, agent t5848-plan)
-  - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
-  - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
+- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
+  - Context: Planned 01-01 (notes/T-5848-plan.md): each zone starts from the factors its pack already holds, about 10 lines in joint_solve.rs. Saves about 5 of the 22 to 30 hours of batches 5 to 8 if it lands before batch 5. Waits for Anita's yes; the trainworld orchestrator builds it, world data checks Romania with the real program.
+  - Goal: Recalculating a country after a small change takes about a third of the time, within the same half percent
 - T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips
   - Context: US trips past 500 km are about half of real on counted pairs, 300-500 km 1.2-1.4x, because nearby trips fall too slowly with distance (notes/T-7600-bands.md, T-6712-trial.md). Best trial: nearby steeper past 150 km, faraway x1.15; New York - Miami only 18 to 20 thousand. Needs all rows again. Anita 12-27: "yeah maybe later. its a known issue i guess."
   - Goal: Trips by distance band near real in the US and Japan with country totals kept, shown to Anita before any change; after 0.6.
