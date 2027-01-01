@@ -33,6 +33,7 @@ Well under 1%. The landing's figure diff is the real measure. Single stations wi
 1. `clockDemand.ts` sends one number per rail or tram line, its type's normal stop. `packService` already has every stop's time (`dwellS`, both directions and one-way pairs), so it works out the extra where it adds up `times`,
    into one optional array per period and route node (a line's stop in one direction), laid out as `gaps` (T-4514), absent when all 0. `times` stay the trains' real ones: capacity and delays read them.
 2. It follows `gaps` everywhere: protocol, clusters, worker net, cache key, `period_net`, the same-period test, `SkimKey`, `mem.rs`. Miss one and a kept table is reused wrongly.
+   **Empty means 0 here, but 1 for `gaps` and `span`**: `rows_same` (service.rs), `perPeriodNode` (demandClusters.ts) and `viewDiff` (demandView.ts) all fill in 1, so each takes the fill value. `demandCache.ts` hashes the line's normal stop (`allNamed` insists).
 3. Search: `set_crowding` and `service_graph` leave the extra out of the ride edge and keep it per route node in counted minutes; `Search::new` adds it to `RnStep.stay`, which stop charges use (staying aboard costs more than boarding).
    `board_order` runs when any stay is above 0, not only for `per_stop > 0`. Check the index: the stop charge in `stay` belongs to the previous route node (`call_charge(x.prev)`), the extra to the one being ridden from.
 4. Not through a negative `rn_left`: past half the gap it would settle stations out of order.
@@ -72,6 +73,7 @@ trainworld/app/src/workers/demandClusters.ts
 trainworld/app/src/workers/demandWorkerNet.ts
 trainworld/app/src/workers/demandWorkerTools.ts
 trainworld/app/src/workers/demandCache.ts
+trainworld/app/src/workers/demandView.ts
 trainworld/app/src/workers/demandClientCores.ts
 trainworld/app/src/workers/protocolDemand.ts
 trainworld/sim/src/demand/api/service.rs

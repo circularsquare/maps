@@ -28,12 +28,14 @@ Trains drift against each other by the step the two gaps share. Best case, waiti
 
 So 8 or 12 on both lines gains well, 8 with 12 hardly. Headways set by a train count (say 8:07) drift all day and gain nothing. The wiki says: give both lines the same headway.
 ## How
-1. **One table** (`span/meets.rs`, new): for every pair of lines at such a place with at least one set: arriving stop, leaving stop, and per period the wait riders count and whether both are set. Kept on the track side and made again after an edit, for the stations of the lines it moved.
-   Demand gets the rows that count. The schedule window reads the same table. A changed row makes trips calculate again, as `gaps_moved` does.
-2. **Search** (`kernel/search.rs`): where a boarding at leaving stop r is offered (`offer_line`, both calls), each row into r also makes a change node that accepts only r, at `ride + rn_left + wait`, with the arriving stop as its one feeder. `rn_left` is the wait for a train with room.
-   From there `settle_change` adds the change cost and the bars as today. It is an added option: within one search a rider's cost can only fall, and rows that don't win cost nothing else. Crowding from new riders can still slow others, as with any gain.
+1. **One function** (`span/meets.rs`, new) works out the rows from the trains as they run now: for two lines at such a place with at least one set, the arriving stop, leaving stop, and per period the wait riders count and whether both are set.
+   The schedule window asks it live for its station and period; `shared_meets` asks it for everything and sends demand the rows that count. Nothing is updated in place. Only the rows last sent are kept, as `Sent` in gaps.rs, to see whether trips must calculate again.
+   **Not as `Sent::moved` does it**: that looks only at stretches already sent, so a meeting that starts to count would go unnoticed. Here the edited lines' rows now are compared with those sent, missing ones included, inside `dirty_demand_lines` and `gaps_moved`, so their callers don't change.
+2. **Search** (`kernel/search.rs`): `offer_line` gets r at `d` (ride plus `rn_left`, the wait for a train with room). For each row into r from arriving stop a, unless a is settled or `self.bars(r, ban(a))` holds, it makes a change node that accepts only r, with a as its one feeder:
+   cost `d + st_wait * wait + change_at(change_f)`, which is `one_cost` with the row's wait for half the gap, pushed at that minus `island_margin`. `settle_change` then adds only the platform walk and takes the island's 2 minutes off; it knows no bars and no waiting room.
+   These nodes stay out of `cn_of`, or later lines would join them. Make one only where it beats a's cost so far. Within one search a rider's cost can only fall. Crowding from new riders can still slow others, as with any gain.
 3. These nodes carry their own wait, as `Shares::wait` takes a lone departure for half its gap [R]. Trip panel and travel time map then agree.
-4. Rows name route nodes (a line's stop in one direction) of the whole network; a cluster keeps those with both ends inside. Cache key, same-period test, `SkimKey` and `mem.rs` carry them, as `gaps`.
+4. Rows name route nodes (a line's stop in one direction) of the whole network; a cluster keeps those with both ends inside, and an Exact line packed as two one-way lines (`backRun`) has its way back's stops renumbered. Cache key, `viewDiff` (demandView.ts), same-period test, `SkimKey` and `mem.rs` carry them, as `gaps`.
 ## After a set timing: what breaks it, and does the player hear
 | The player then | What happens [R] |
 |---|---|
@@ -60,15 +62,15 @@ Changelog: "Timing two lines to meet now shortens the wait for riders changing b
 - **Trip calculation** at most 5% longer, **memory** a few MB. Rows by luck saving 2+ minutes, if every line were set [M]: 1 to 2% of rail route nodes on the big save, 6 to 8% on the densest community saves. Each winning row also makes a change node, so the time is measured, not guessed.
 - **Edits** [E]: 2 to 6 ms, as T-4514's scan, only with set lines.
 ## Shared with T-8695 (move all trains of one direction in Exact)
-Its edit must update this table and trigger trips as `move_train` does, and both change `SchedulePanel.tsx`: the wait row should follow while trains are moved. Order: steps 1 and 2 here, T-8695, step 3.
+Its edit must list its line as changed, as `move_train` does, so the rows are compared and trips calculate, and both change `SchedulePanel.tsx`: the wait row should follow while trains are moved. Order: steps 1 and 2 here, T-8695, step 3.
 ## Tests
-- `kernel/tests.rs`: a row lowers A to C by the saved wait; wait for room is added; the ride back stays barred; loads add up; brute force over all routes on a small network.
-- `meets`: the table above, 29 s and 31 s, a headway change inside a period, past midnight, Offset on the slower line of a pair, one line set (row, not counted), none set (no rows). One game run on T-8676's network, tests and `edit-work.mjs` as usual.
+- `kernel/tests.rs`: a row lowers A to C by the saved wait; wait for room, a waiting room and the 2 minutes are added, the 2 minutes not on an island; the ride back stays barred; loads add up; brute force over all routes on a small network.
+- `meets`: the table above, 29 s and 31 s, a headway change inside a period, past midnight, Offset on the slower line of a pair, one line set (row, not counted), none set (no rows), an Offset that starts a meeting makes trips calculate. One game run on T-8676's network, tests and `edit-work.mjs` as usual.
 ## Old saves and done when
 No save change. Saves without two set lines keep their figures to the bit. Done when T-8676's case, both lines on Exact and trains moved to meet, counts 1.0 to 1.5 min and carries more trips, and window, Trip panel and search give the same wait.
 ## Steps (about 270 minutes)
-1. Search with made-up rows, every line taken as set, rows from 0.5 min: search work on the big save and on community save 8ng66bk6. 110 minutes. **Over 5% on either:** count only from 2 minutes saved, in the table, and measure again. Still over: stop and report.
-2. Table, plumbing, docs, wiki: 100 minutes. 3. Window rows and hover: 60 minutes.
+1. Search with made-up rows, every line taken as set, rows from 0.5 min: search work on the big save and on community save 8ng66bk6. 110 minutes. **Over 5% on either:** count only from 2 minutes saved, in `meets.rs`, and measure again. Still over: stop and report.
+2. `meets.rs`, plumbing, docs, wiki: 100 minutes. 3. Window rows and hover: 60 minutes.
 **Later, not now:** other platforms and street walks; an alert when a set meeting breaks; a mark in the timetable chart; a button that sets the other line for you.
 
 ## Production files
@@ -93,6 +95,7 @@ trainworld/app/src/workers/demandClusters.ts
 trainworld/app/src/workers/demandWorkerNet.ts
 trainworld/app/src/workers/demandWorkerTools.ts
 trainworld/app/src/workers/demandCache.ts
+trainworld/app/src/workers/demandView.ts
 trainworld/app/src/workers/demandClientCores.ts
 trainworld/app/src/workers/protocolDemand.ts
 trainworld/app/src/game/trip.ts

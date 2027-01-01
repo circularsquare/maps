@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8674 [P1] {L:small-fixes} On a phone, a placed station's ghost goes away (2027-01-01): Done: a placement by touch drops the hover, for stations and track. Close check (Neon): done.
+- T-8669 [P4] {L:small-fixes} Cable joins stations placed first, from either side (2027-01-01): Done: a station with both ends loose stands for both, and the next point picks the side; a line runs over three stations joined so. Close check skipped: The builder ran as a follow-up in T-8668's tree, so no report of its own; reviewed (PASS) in artifacts/trainworld/review/chainstation-T-8669-code-written-opus.md.
 - T-8679 [P2] {L:small-fixes} Before and after 0.6, measured on real players' saves (2027-01-01): Measured on 61 saves and pictured (notes/T-8679.md): most lines need no more trains, high speed up to a third more; 42 lines wait at their ends, filed as T-8683. Profit maps of Anita's Warsaw save in artifacts/trainworld/review/before-after-profit-*.png.
 - T-8677 [P2] {L:timetables} Boarding only and disembarking only do what players expect (2027-01-01): Tested 01-01 (notes/T-8677.md): the line's setting works for every use but ferries; the complaints are settled once 0.6 is out. Anita: only the line's setting stays. Follow-ups filed.
 - T-8676 [P2] {L:timetables} Test that an express can wait for a local (2027-01-01): Played 01-01 (notes/T-8676.md): an express can be made to wait for a local, riders gain nothing, since a change always waits half the gap; the longer stop loses riders. Follow-ups: T-8680 (boarders pay the stop twice) and the timed change itself.

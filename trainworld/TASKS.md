@@ -97,6 +97,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8681 [P1] {L:small-fixes} Longer trains start a new trip calculation at once
   - Context: T-8676, played on 8800's def061ce6, 01-01: on a Simple schedule every 20 min, changing a line's train length started no new trip calculation for over 40 s; the next headway edit brought it in. On Exact every 10 min it came at once. A player who lengthens full trains may see no gain.
   - Goal: A change of train length is counted in trips as soon as any other edit, or the cause is known and is right.
+- T-8698 [P3] {L:small-fixes} A train's alighting figures follow the train picked
+  - Context: From T-8691, by reading, not seen in a game: TrainInspector.tsx lineAlight asks by line, run and departure, but asks again only when the account changes, so the figures can stay another train's.
+  - Goal: Picking another train shows its own figures for who gets off.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -243,7 +246,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P2] {L:map-look} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8696 [P1] {L:map-look} Trains keep their shape when zoomed far out
+- T-8696 [P1] {L:map-look} Trains keep their shape when zoomed far out (taking, 2027-01-01, agent trainbend)
   - Context: Anita, 01-01, pictures south of Katowice on her Poland save: trains are 'always aggressively curved even on pretty straight track', and 'oscillate back and forth curve direction each frame'. Fine zoomed in; it starts zoomed out, just before the zoom where trains no longer show.
   - Goal: At every zoom where trains show, a train lies along its track and doesn't change shape from frame to frame.
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
@@ -467,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board
   - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
   - Goal: A stop set through the line shows its arrows on the map's platform.
-- T-8691 [P1] {L:timetables} A new line doesn't open in Exact (taking, 2027-01-01, agent staleexact)
+- T-8691 [P1] {L:timetables} A new line doesn't open in Exact
   - Context: Anita, 01-01 (picture, La Paz, new cable car Line 12): 'i made a new line and im confused why it assumes i want exact mode in schedule.' The window shows Exact, 122 trains each way, No departures; the panel has 0 cabins and no headway in every period. Perhaps a deleted line's timetable, or a copied line.
   - Goal: A new line is on Simple with its mode's default, and a deleted line's timetable never reaches another line.
 - T-8695 [P2] {L:timetables} Move every train of one direction at once in Exact
