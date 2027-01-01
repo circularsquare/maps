@@ -22,7 +22,7 @@ Anita left the design to world data and wants to be told what it is ("do researc
    - Three behaviors of world6.py are part of the rule: waterfalls, caves and hot springs with 20 or more editions can take visitors for a sight nearby (Yosemite Falls, Shiraito Falls); national parks and protected areas can't, since their point is in the wild; towns, ports and buildings are never famous nature (Q486972, Q44782, Q811979).
    - `nature.json` is keyed on its query, like the script's other caches.
    - "Done when" by step. Step 1 (code): the unit tests, py_compile and ruff. Step 2 (data): the `--report` run, the look-ups in 3, no row changed outside the famous groups, the look at Fuji and Ha Long.
-The limit on sights per area (M35) is Anita's from 12-18. Famous nature being spared it is told to her before the data step, which waits for her yes to the 6 GB file anyway; if she objects, the data step waits.
+The limit on sights per area (M35) is Anita's from 12-18. Famous nature being spared it is told to her before the data step, which waits for her yes to the 4.0 GB file anyway; if she objects, the data step waits.
 
 ## The rule
 **A famous natural sight's yearly visitors are shared among the hotels within 25 km, nearer hotels taking more. Each hotel's share goes to the natural sight nearest to it that has people living or working by it, or stays at the area's main hotel town when there is none.**
@@ -105,7 +105,7 @@ Ha Long Bay, the Grand Canyon, Yosemite, Banff, Table Mountain and about 750 oth
 
 ## Steps and time
 1. **Code, one landing, about 75 minutes for one worker** (Opus: joins where a wrong answer looks fine). T-7070 was 243 lines and T-7064 52; this is about 150. Starts after T-7201's step 1 has landed.
-2. **Data: shares T-7201's step 2.** It adds one small query and about 5,000 more articles to the same single pass of the 6 GB page view file (Anita's yes to that download is already needed there). About 5 to 10 minutes more, no other download, 1 core. Waiting would mean streaming the 6 GB twice.
+2. **Data: shares T-7201's step 2.** It adds one small query and about 5,000 more articles to the same single pass of the 4.0 GB page view file (Anita's yes to that download is already needed there). About 5 to 10 minutes more, no other download, 1 core. Waiting would mean streaming it twice.
 3. **Land the file with docs and the changelog item**, about 20 minutes.
 
 ## Done when

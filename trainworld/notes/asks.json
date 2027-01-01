@@ -30,5 +30,29 @@
     "since": "2027-01-01",
     "by": "world",
     "role": "world"
+  },
+  {
+    "id": "a-2027-01-01-8",
+    "title": "two of your friends who aren't friends with",
+    "text": "Ask Anita: two of your friends who aren't friends with each other are both on your map. Do they see each other's names? My pick: no, they see \"another player\", and you see everyone's. (from r-df7dc1ea T-8561, report)",
+    "since": "2027-01-01",
+    "by": "Shared maps, server part one (T-8561)",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-9",
+    "title": "in the Syria game, what was the country",
+    "text": "Ask Anita: in the Syria game, what was the country multiple before and after you lowered it, and had you raised the fare curve first? If it was at or below the default, please export that save, because that would be a bug. (from r-5929525a Are default country fares set badly?, report)",
+    "since": "2027-01-01",
+    "by": "Are default country fares set badly?",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-10",
+    "title": "Three files for the new attractions list",
+    "text": "May world data download three files for the new attractions list after 0.6? They are Wikipedia's page views for September 2026 (4.0 GB, from dumps.wikimedia.org, read once as it arrives and not kept), and the maps of Washington DC (21 MB) and Rhode Island (53 MB) from Geofabrik. Page views decide how many people visit a sight that publishes no count. World data's pick: yes. The list adds famous nature (the Grand Canyon, Ha Long Bay, Yosemite, the lakes round Fuji), dunes, canyons and Thai temples, and drops closed places. Without the files the list stays as it is.",
+    "since": "2027-01-01",
+    "by": "world",
+    "role": "world"
   }
 ]

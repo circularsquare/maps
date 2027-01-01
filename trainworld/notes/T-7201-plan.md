@@ -24,7 +24,7 @@ closing half below is a real dry run. **The "in" half needs new Wikidata answers
   - `PV_UA` becomes neutral too: one `UA` for the whole script.
   - The new test cites `docs/data-register.md` "Which places are attractions".
 - **The build now is step 1 only.** Step 2's files (attractions.json, the changelog item) are not touched.
-- Step 2's two small map files and the 6 GB page view stream need Anita's yes first; world data asks when the time comes.
+- Step 2's two small map files and the 4.0 GB page view stream need Anita's yes first; world data asks when the time comes.
 
 ## The rule
 - **In**: a place counts when its class is one of `KINDS`. `KINDS` gains the wat and the landforms people travel to stand in front of: dune, sandbar (with spit and tombolo), canyon (with gorge), geyser, natural arch, rock formation.
@@ -111,7 +111,7 @@ Spared: a ruin or archaeological site, a heritage listing (P1435), a visitor fig
    the build stops without them. Two small downloads.
 2. `attractions_json.py --report --out <scratch>`: the changed `PATTERN` clears wikidata.json and gone.json and asks about 91,000 rows
    of items plus the new ones (about 75 MB, 6 minutes on 12-18), then article titles for new items, then streams the September page
-   view dump once (about 6 GB, 25 minutes, not kept). About 40 minutes, 1 core.
+   view dump once (4.0 GB, measured 01-01; not kept). About 40 minutes, 1 core.
 3. Same answers, built twice: with and without the new kinds and signs, so two weeks of Wikidata edits don't count as the rule's work.
    Write the dry list of section 4 into notes/T-7201.md.
 4. Land `attractions.json`, the docs and the changelog item together.
