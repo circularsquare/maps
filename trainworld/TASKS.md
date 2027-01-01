@@ -365,7 +365,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
   - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
   - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
-- T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa (taking, 2027-01-01, agent t8593)
+- T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
   - Context: From T-8574's plan (section on limits under 5 km/h): trams 41, 52 and 60 pass a 1.2 and 1.7 km/h limit in the network players get. Also Stockholm 40/41, New York W, Rome Termini. Cause and likely fix are in the plan; time lost not measured. Needs a network rebuild.
   - Goal: No line in a real network passes a limit under 5 km/h
 - T-750 [P4] {L:real-networks} {waits:Anita: an idea, not asked for} Add a real network to a running sandbox
@@ -381,14 +381,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8641 [P4] {L:real-networks} {waits:T-8573 on master, same file} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
-- T-8653 [P4] {L:real-networks} {waits:T-8571 and T-8572 on master, same files} Rings mapped one way run one way
+- T-8653 [P4] {L:real-networks} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
 - T-8656 [P3] {L:real-networks} A track graph older than its map is refused
   - Context: Graphs for China, India and Türkiye, cut again, are better: hops off track 335 to 142, one hop in Bengaluru worse (notes/T-8656.md has the commands). Put them in place once T-8641's trials end. No step cuts a graph again after a new extract: realnet.line_graph should refuse an older one, as it does a missing one. After T-8571.
   - Goal: Routing never uses a track graph older than its region's map
 - T-8657 [P4] {L:real-networks} Real lines get the train that still fits
-  - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. Rome: FL7 4.8 to 3.7 an hour on track 84 percent full. T-8572's proof, likely the same but not traced: Berlin's 93 Bisamkiez 2.1 to 1.1 at 81 percent, S46 7.9 to 6.0 (scratch/t8572/proof/ber_compare.txt). Count again after T-8572 lands.
+  - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. Rome's FL7 4.8 to 3.7 an hour on master, 7.3 with T-8572. Likely the same, not traced: Berlin's 93 Bisamkiez 2.1 to 1.1, S46 7.9 to 6.0 (scratch/t8572/proof/ber_compare.txt). First count what is left with T-8572 and T-8593 on master.
   - Goal: No line in the starting networks loses a train its track has room for
 - T-8661 [P2] {L:real-networks} No two real lines run the same stops
   - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
@@ -415,9 +415,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8660 [P1] {L:timetables} The schedule window marks the train picked on the map (taking, 2027-01-01, agent trainmark)
-  - Context: Found 01-01 on 8800 (cd27e9fc9), typical save, Yamanote line, clock 03:55: the train that just left Shimbashi towards Yurakucho, picked on the map, marks the 4:08 departure's column; picked from a station's timetable it is right. Picture artifacts/trainworld/review/pt0101-3l-marked2.png. Anita reported wrong trains shifting in Exact on 12-31.
-  - Goal: A train picked anywhere marks its own departure, and the arrows over the column move that one.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -436,7 +433,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel
   - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
   - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
-- T-8659 [P3] {L:accounts-server} Who builds on a shared map, decided by one rule
+- T-8659 [P3] {L:accounts-server} {waits:0.6's release branch; tree turnrule is done and reviewed} Who builds on a shared map, decided by one rule
   - Context: Second of four landings of T-5138's taking turns, notes/T-5138-A5-plan.md (landing 2), checked. The rule of its section 1 as one pure function, the shared record with its write id and own copy, and the four server calls. Switched off: nothing calls it yet.
   - Goal: Played against random orders of two players and lost answers, every edit ends in the newest version or in an own copy.
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
