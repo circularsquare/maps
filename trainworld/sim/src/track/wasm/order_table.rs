@@ -487,7 +487,7 @@ pub(super) fn quickest_runs(
             changed.extend(stops.iter().position(|n| pair.contains(n)));
         }
     }
-    let auto = api.turnbacks_enabled();
+    let auto = api.w.net.turnbacks_enabled();
     let mut base = d.clone();
     if net.line_ok(id) { base.circuit = net.circuit(id).clone(); }
     // Beside the new stop, the click may have put a waypoint next to a stop that another order has elsewhere.

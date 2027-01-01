@@ -155,7 +155,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 fare_dist: false,
                 exact: false,
                 circuit: Default::default(),
-                xo_drops: vec![],
+                xo_drops: vec![], xo_taken: vec![],
                 back,
             }),
         )
@@ -707,7 +707,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32, corne
             net.loaded_crossovers.push(id);
         }
         if level >= 4 && (fl >> 9 & 1) != 0 {
-            net.auto_turnbacks.push(id);
+            net.placed_turnbacks.insert((id, 0));
         }
     }
     if level >= CONNS_BODY_LEVEL as u64 {

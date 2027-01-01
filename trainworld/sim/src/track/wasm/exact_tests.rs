@@ -1758,7 +1758,7 @@ fn passes_to_waypoint(a: &TrackApi, l: u32, n: u32, what: &str) -> crate::track:
     let [stop] = at[..] else { panic!("{what}: one stop, {at:?}") };
     assert!(stop.lit == 0 && a.line_turn_signs(l).chunks_exact(5).all(|s| s[0] as u32 != n), "{what}: {stop:?}");
     for (r, run) in runs.iter().enumerate().filter(|(_, run)| run.last().unwrap().node == n) {
-        let paths = a.stored_paths(l);
+        let paths = a.w.net.stored_paths(l);
         assert!(!a.w.net.turns_back(*paths[r].last().unwrap(), paths[1 - r][0]), "{what}: trains turn at {:?}", run.last());
     }
     stop
@@ -1806,7 +1806,7 @@ fn a_waypoint_past_the_end_takes_its_sign_off() {
             let (mut a, b, m) = scene(first, false);
             assert_eq!(via_click(&mut a, l, x, slot, clicks(b, m)[0]), 0, "{}", a.issues());
             passes_to_waypoint(&a, l, b, "no Terminal");
-            let (plain, plain_paths) = (trip(&a), a.stored_paths(l).map(<[_]>::to_vec));
+            let (plain, plain_paths) = (trip(&a), a.w.net.stored_paths(l).map(<[_]>::to_vec));
             for signs in [None, Some(true), Some(false)] {
                 let (mut a, b, m) = scene(first, true);
                 let click = clicks(b, m)[k];
@@ -1820,7 +1820,7 @@ fn a_waypoint_past_the_end_takes_its_sign_off() {
                 let now = trip(&a);
                 if signs == Some(false) {
                     assert_eq!((stop.place, stop.side), (end.place, 1 - end.side), "{what}");
-                    assert!((now.1 - plain.1).abs() < 1e-3, "{what}: {now:?}, {plain:?} without a Terminal: {:?} and {:?}", a.stored_paths(l), plain_paths);
+                    assert!((now.1 - plain.1).abs() < 1e-3, "{what}: {now:?}, {plain:?} without a Terminal: {:?} and {:?}", a.w.net.stored_paths(l), plain_paths);
                     // (the same platform picked at a station without a Terminal)
                     let (mut c, ..) = scene(first, true);
                     one_sign(&mut c, b, false);
@@ -1877,7 +1877,10 @@ fn a_waypoint_past_the_end_takes_its_sign_off() {
 
     // Automatic crossovers off: the click offers the one it needs. With that one gone again the line stops, and shows no signs.
     let (mut a, b, _) = scene(false, true);
-    let singles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_crossover_single(e)).collect::<Vec<_>>();
+    // (a stopped line keeps no planned crossover, so the others are built)
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    let singles =|a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_crossover_single(e)).collect::<Vec<_>>();
     let (was, before) = (data(&a), singles(&a));
     auto_off(&mut a);
     assert_ne!(via_click(&mut a, l, (3200.0, 0.0), 0, ViaClick::Shift), 0);

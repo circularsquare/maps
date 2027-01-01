@@ -141,7 +141,7 @@ mod tests {
                 net.entry_for(e, 0)
             }).collect();
             let id = net.alloc_line();
-            net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: format!("L{li}"), colour: 0, stops: stops.clone(), path, tph: [6.0; 3], cars: 2, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: Default::default(), limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None })).unwrap();
+            net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: format!("L{li}"), colour: 0, stops: stops.clone(), path, tph: [6.0; 3], cars: 2, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: Default::default(), limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Circuit::new([vec![], vec![]]), xo_drops: vec![], xo_taken: vec![], back: None })).unwrap();
             line_kinds.push((id, kind_name));
             nodes.push(stops);
         }

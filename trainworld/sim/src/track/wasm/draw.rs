@@ -801,10 +801,10 @@ impl TrackApi {
                 ends_on(&self.w.net, &op, &mut pieces, &mut nodes);
                 let waiting = self.waiting_lines(&nodes);
                 // T-8078: single track can take away the turn of a line whose track it ends on, as a station does
-                let mut touched = if tracks == 1 && self.turnbacks_enabled() { pieces } else { vec![] };
+                let mut touched = if tracks == 1 && self.w.net.turnbacks_enabled() { pieces } else { vec![] };
                 touched.sort_unstable();
                 touched.dedup();
-                self.commit_station_relay(vec![op], &touched, &[], &waiting, commit)
+                self.commit_station_relay(vec![op], &touched, &waiting, commit)
             }
             Ok(op) => commit(self, op),
             Err(i) => {
@@ -843,7 +843,7 @@ impl TrackApi {
     /// where the drawing joins the parts they are in, so no other drawing lays any for a line that broke for want of one.
     fn waiting_lines(&self, ends: &[u32]) -> Vec<(u32, bool)> {
         let net = &self.w.net;
-        let broken: Vec<u32> = if ends.is_empty() { vec![] } else { self.rail_lines().filter(|&l| net.line_broken[l as usize]).collect() };
+        let broken: Vec<u32> = if ends.is_empty() { vec![] } else { self.w.net.rail_lines().filter(|&l| net.line_broken[l as usize]).collect() };
         if broken.is_empty() {
             return vec![];
         }
@@ -857,7 +857,7 @@ impl TrackApi {
             });
             !self.line_within(l, &parts[i])
         };
-        broken.into_iter().filter(|&l| self.line_within(l, &drawn_on)).map(|l| (l, self.turnbacks_enabled() && joined(l))).collect()
+        broken.into_iter().filter(|&l| self.line_within(l, &drawn_on)).map(|l| (l, self.w.net.turnbacks_enabled() && joined(l))).collect()
     }
 
     /// Whether every stop and waypoint of line `l` is in the part of the track with nodes `part` (`Network::track_part`).

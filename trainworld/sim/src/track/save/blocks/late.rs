@@ -410,6 +410,30 @@ pub(crate) fn read_lxd1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
+// --- LXT1 ---
+
+/// Per rail line with planned crossovers of taken offers, its index and their end ids.
+pub(crate) fn write_lxt1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let taken = |l: u32| Some(c.net.taken_planned(c.net.line_xo_taken(l))).filter(|v| live_rail(c.net, l) && !v.is_empty());
+    w.list(tag, picked(c.lines, taken), |w, (i, taken)| {
+        w.u(i);
+        w.count(taken, |w, (_, end0)| w.u(end0 as u64));
+    });
+}
+
+pub(crate) fn read_lxt1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
+    for _ in 0..r.u()? {
+        let i = r.ux()?;
+        let ends = (0..r.u()?).map(|_| r.u32()).collect::<Result<_, _>>()?;
+        if c.whole_rail(i) {
+            c.net.line_xo_taken[i] = ends;
+        } else {
+            c.unknown += 1;
+        }
+    }
+    Ok(())
+}
+
 // --- LLT1 (read-only) ---
 
 /// `LRS1`'s runs, once each loop's kind is known: a save holds a loop's stop at both ends of a lap.

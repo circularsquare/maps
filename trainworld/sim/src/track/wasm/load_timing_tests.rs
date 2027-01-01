@@ -29,10 +29,10 @@ fn load_timed(path: &str) -> Loaded {
     let log = crate::progress::take_log();
     let steps = log.iter().enumerate().map(|(i, (s, at))| (s.clone(), (log.get(i + 1).map_or(end, |x| x.1) - at) / 1000.0)).collect();
     let took = old.iter().filter(|&&(n, k)| a.w.net.node_ok(n) && platforms(&a.w.net, n) > k).map(|x| x.0).collect();
-    let broken: Vec<_> = a.rail_lines().filter(|&l| a.w.net.line_broken[l as usize]).collect();
+    let broken: Vec<_> = a.w.net.rail_lines().filter(|&l| a.w.net.line_broken[l as usize]).collect();
     let breaks = super::mend::mend_tests::load_breaks(&a);
     eprintln!("  rail lines mended: {:?}", a.load_mended());
-    for l in a.rail_lines() {
+    for l in a.w.net.rail_lines() {
         use std::hash::{Hash, Hasher};
         let d = a.w.net.line_data(l).unwrap();
         let mut h = std::collections::hash_map::DefaultHasher::new();

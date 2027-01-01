@@ -206,7 +206,7 @@ pub(crate) fn api_no_auto() -> TrackApi {
 /// Auto crossovers off as the player turns them off: the game then lays no turnbacks either (`turnbacks_enabled`).
 pub(crate) fn auto_off(a: &mut TrackApi) {
     a.set_auto_crossovers(false);
-    a.auto_turnbacks = false;
+    a.w.net.auto_turnbacks = false;
 }
 
 /// A route end at a free point (sim frame).
@@ -295,7 +295,9 @@ pub(crate) fn set_terminal(w: &mut crate::track::world::TrackWorld, n: u32, on: 
     let inv = a.w.sketch(ops[0].clone(), false).unwrap();
     ops.extend(crate::track::tests::light_op(&a.w.net));
     a.w.unsketch(inv);
-    ops.extend(a.plan_terminal_turns_ops(&ops, &[n], on).0);
+    if on {
+        ops.extend(a.plan_terminal_turns_ops(&ops, &[n]).0);
+    }
     *w = a.into_world();
     w.apply(Op::Batch(ops)).unwrap();
 }
@@ -982,21 +984,20 @@ pub(crate) fn copied_city(copies: usize) -> Option<TrackApi> {
         return Some(api);
     }
     let mut seed = enriched_nyc()?;
-    let seed_auto = seed.auto_xos();
-    let mut auto_xos = seed_auto.clone();
+    let seed_auto = seed.w.net.laid_by_game();
     if copies > 1 {
         let base = Copy0::from_net(&seed.w.net);
         let step = copy_width(&seed.w.net);
         for k in 1..copies {
             append_copy(&mut seed.w.net, &base, k, step);
             let e_off = k as u32 * base.edges;
-            auto_xos.extend(seed_auto.iter().map(|&e| e + e_off));
+            seed.w.net.placed_turnbacks.extend(seed_auto.iter().map(|&e| (e + e_off, 0)));
         }
         seed.w.net.touch_all();
         let touch = seed.w.net.take_touch();
         seed.w.net.derive(&touch);
     }
-    let raw = crate::track::save::encode_with_auto(&seed.w.net, &auto_xos);
+    let raw = crate::track::save::encode(&seed.w.net);
     let mut api = TrackApi::new(seed.w.net.origin_lon, seed.w.net.origin_lat, seed.w.net.right_hand);
     assert!(api.load(&raw), "copied NYC x{copies} loads");
     if let Some(parent) = path.parent() {

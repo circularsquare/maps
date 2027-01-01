@@ -319,7 +319,7 @@ impl Network {
             node_heading: _, node_free: _,
             edge_alive: _, edge_a: _, edge_b: _, edge_tracks: _, edge_built: _, edge_day: _, edge_off: _, edge_pis: _, edge_laid_ramps: _,
             edge_kind: _, edge_sep: _, edge_recs: _, edge_limit: _, edge_ramp: _, edge_shift: _, edge_bundle: _, bundle_members: _,
-            next_bundle: _, bundles_known: _, loaded_crossovers: _, auto_turnbacks: _, cycle_lenient: _, edge_infer: _,
+            next_bundle: _, bundles_known: _, loaded_crossovers: _, placed_turnbacks: _, auto_crossovers: _, #[cfg(test)] auto_turnbacks: _, cycle_lenient: _, edge_infer: _,
             edge_len: _, edge_pieces: _, edge_vert: _, edge_water: _, edge_terrain: _, edge_roads: _, edge_cost: _,
             edge_time: _, ordinary_time: _, edge_free: _, pis: _, laid_ramps: _, pieces: _, verts: _, water: _, terrain_spans: _, road_spans: _,
 
@@ -328,7 +328,7 @@ impl Network {
             // the old trains have these in `line_phase`, `line_mix`, `Service::moves` and their `LineSvc`
             line_offset: _, hours_default: _, line_moves: _, line_stops: _, line_path: _, line_cars: _, line_pick: _,
             line_bus: _, stop_names: _, line_ferry: _, line_circuit: _, line_back: _, line_one_way: _, line_kind: _, line_limit: _,
-            line_day: _, line_exact: _, line_xo_drops: _, line_ones: _, line_beside: _, line_plats: _,
+            line_day: _, line_exact: _, line_xo_drops: _, line_xo_taken: _, line_ones: _, line_beside: _, line_plats: _,
             load_table: _, line_only: _, line_fare_dist: _, line_autospace: _, line_name: _, line_symbol: _,
             next_line_number: _, today: _, line_colour: _, line_group: _, line_group_name: _, line_group_look: _,
             line_group_outer: _, line_rank: _, node_rank: _, line_broken: _,

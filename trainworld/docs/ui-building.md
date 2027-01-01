@@ -1492,7 +1492,8 @@ A station with track but no platform buttons keeps the plain marker. The right c
   another line is chosen or Select has no line. Another stop click clears the refused addition.
   Clicking a badge in Select or Edit stops dismisses that place across lines for this game until
   its ends move or the player locates it again. Stations take priority. Track drawing ignores badges.
-- **One-way and turn-back marks** (`map/routeMarks.ts`, `TrackApi::route_faults`). A red badge with opposing arrows
+- **One-way and turn-back marks** (`map/routeMarks.ts`, `TrackApi::route_faults`), only where no pair of stops has a
+  gap, which is named first whichever pair comes first. A red badge with opposing arrows
   (reason 2, wrong direction) sits on the joint where tracks of opposite
   directions meet, when that joint is all that keeps the line's trains from their next stop
   (`CycleInput::opposed_joint`). It may be at a station, where one-way track meets two-way, or

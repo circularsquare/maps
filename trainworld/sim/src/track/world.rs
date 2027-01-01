@@ -25,6 +25,8 @@ pub(crate) mod join;
 mod load;
 mod old_marks;
 mod ops;
+mod moved_cost;
+mod planned_xo;
 #[cfg(feature = "track-api")]
 mod put_back;
 mod remap;
@@ -32,7 +34,8 @@ mod reroute;
 mod settle;
 
 use again::Again;
-pub(crate) use history::{flat_crossings_built, CostReader, KeptTrial};
+pub(crate) use history::{CostReader, KeptTrial};
+pub(crate) use moved_cost::flat_crossings_built;
 #[cfg(feature = "track-api")]
 pub(crate) use history::Sketch;
 pub use history::HistoryMode;
@@ -45,6 +48,7 @@ pub(crate) use put_back::LineClick;
 pub use remap::JoinPart;
 pub(crate) use remap::{carry_lines, TrackRemap};
 use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
+use planned_xo::Applied;
 use reroute::{merge_derived, Fault};
 pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};
 pub(crate) use settle::{fleet_estimate, shown_headway, AUTO_SLACK};

@@ -50,7 +50,7 @@ impl LineData {
             name: _, symbol: _, colour: _, stops: _, path: _, tph: _, trains: _, auto: _,
             cars: _, pick: _, bus: _, ferry: _, group: _, group_name: _, group_look: _, outer: _, day: _, only: _,
             one_way: _, loop_kind: _, limit: _, weekend: _, rows: _, x: _, fare_dist: _, exact: _, circuit: _,
-            xo_drops: _, back: _,
+            xo_drops: _, xo_taken: _, back: _,
         } = self;
         self.day = 0;
         (running || net.line_constructed(id)).then_some(self)
@@ -664,6 +664,7 @@ impl Network {
                 self.line_circuit[i] = if is_rail { d.circuit } else { Default::default() };
                 self.line_kind[i] = kind; // (`write_line_views` reads it)
                 self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
+                self.line_xo_taken[i] = if !is_rail { vec![] } else { d.xo_taken };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]
                 } else if d.bus.is_some() {
@@ -710,6 +711,7 @@ impl Network {
                 self.line_exact[i] = false;
                 self.line_circuit[i] = Default::default();
                 self.line_xo_drops[i].clear();
+                self.line_xo_taken[i].clear();
                 self.line_ones[i].clear();
                 self.line_plats[i].clear();
                 self.line_beside[i] = false;

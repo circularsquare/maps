@@ -166,7 +166,7 @@ fn t8476_turn_beside_another_pair() {
             assert!(a.w.net.line_constructed(l) && !a.line_broken(l) && a.w.net.check_line(l).is_ok(), "panel {panel}, auto {auto}: {:?}", a.w.net.check_line(l));
         };
         a.set_auto_crossovers(auto);
-        a.auto_turnbacks = auto;
+        a.w.net.auto_turnbacks = auto;
         if panel {
             for slot in [2, 3] {
                 let e = a.w.net.home_of(west).unwrap().0;
@@ -201,7 +201,7 @@ fn t8476_turn_beside_another_pair() {
         let l = line(&mut a, &stops);
         let west = scenes::station_named(&a, "West");
         a.set_auto_crossovers(true);
-        a.auto_turnbacks = true;
+        a.w.net.auto_turnbacks = true;
         assert_eq!(place(&mut a, 750.0, -14.0, 300, "West"), west);
         assert_eq!(planned_xos(&a.w.net).len(), 1);
         let key = |a: &TrackApi, slot: usize| {
@@ -419,7 +419,7 @@ fn a_shunt_ends_at_its_own_switch() {
     for key in [3, 2, 1, 0] {
         let end = *a.w.net.line_runs(l)[0].last().unwrap();
         if end.keys() >> key & 1 == 0 && a.platform_stop(l, stations[1], end.side as u32, key) != 0 {
-            assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+            assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
         }
     }
     a.finalize_line_crossovers(l);
@@ -427,7 +427,7 @@ fn a_shunt_ends_at_its_own_switch() {
     a.w.settle_owed();
     draw(&mut a, 4832.0, -2.0, 2.0);
     // (a search compares its price with the found trip's as the line check measures it)
-    (0..4).for_each(|key| _ = a.on_platform_alone(l, 0, 1 << key, &a.w.net.edit_from(l)));
+    (0..4).for_each(|key| _ = a.w.net.on_platform_alone(l, 0, 1 << key, &a.w.net.edit_from(l)));
     assert!(a.line_running(l) && a.line_issue(l).is_empty(), "{}", a.line_issue(l));
 }
 
@@ -1100,7 +1100,7 @@ fn a_line_with_a_drawn_stop_runs_once_it_is_built() {
         let (_, side, place) = *a.w.net.line_plats(l).iter().find(|x| x.0 == s && x.1 == u8::from(!out)).unwrap();
         assert_eq!(a.platform_stop(l, s, side as u32, 1 - place as u32), 1);
         assert!(a.issue_text().contains("NeedCrossovers"), "{}", a.issues());
-        assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+        assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
         let runs_there = |a: &TrackApi| assert!(a.w.net.line_plats(l).contains(&(s, side, 1 - place)) && !a.line_broken(l), "{}", a.line_issue(l));
         runs_there(&a);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());

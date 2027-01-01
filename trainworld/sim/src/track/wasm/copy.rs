@@ -130,10 +130,10 @@ impl TrackApi {
         // Drop the temporary `TrackApi` (and its service build) before `place_ids` edits `self`.
         let src = {
             let mut tmp = TrackApi::new(0.0, 0.0, true);
-            tmp.auto_crossovers = self.auto_crossovers;
+            tmp.w.net.auto_crossovers = self.w.net.auto_crossovers;
             #[cfg(test)]
             {
-                tmp.auto_turnbacks = self.auto_turnbacks;
+                tmp.w.net.auto_turnbacks = self.w.net.auto_turnbacks;
             }
             tmp.set_load_level(level);
             if !tmp.open_save(bytes) {
@@ -332,8 +332,9 @@ impl TrackApi {
             (d.group, d.group_look, d.day) = (0, Default::default(), 0);
             d.group_name.clear();
             d.outer.clear();
-            // T-5834: dropped crossover spots are the source game's
+            // T-5834: dropped crossover spots are the source game's, and the offers taken there
             d.xo_drops.clear();
+            d.xo_taken.clear();
             // its kept return run (a balloon loop's, an exact line's own way back), where the copy holds all of it
             let held = src.line_runs(l)[1].iter().all(|s| want.stations.contains(&s.node));
             d.back = src.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|_| held).and_then(|b| {

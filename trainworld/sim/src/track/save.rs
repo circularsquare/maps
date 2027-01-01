@@ -17,7 +17,7 @@ mod migrate_runs;
 pub(crate) mod tests;
 
 pub use decode::{decode, decode_at, decode_read};
-pub use encode::{encode, encode_with_auto};
+pub use encode::encode;
 #[cfg(test)]
 pub(crate) use encode::{encode_at_level, encode_old};
 pub use frame::convert_frame;
@@ -57,7 +57,9 @@ use decode::decode_read_at;
 /// same format, indexed into the return run's stop list.
 /// A trailing `LXD1` block (T-5834), after `LKU1`, gives each rail line's dropped auto-crossover spots (`LineData::xo_drops`):
 /// count, then per line its index, count, and a point per removed crossover on the 1 mm grid; without it none has any.
-/// `LLT1` after `LXD1` stores the retired revision, line count and each line index with its count of legacy end station ids.
+/// `LXT1` after `LXD1` gives each rail line's planned crossovers of offers the player took (`LineData::xo_taken`): count, then
+/// per line its index, count and an end id per crossover; without it none has any.
+/// `LLT1` after `LXT1` stores the retired revision, line count and each line index with its count of legacy end station ids.
 /// `LLG1` after `LLT1` stores the count of stations still offered a legacy redraw and each one's first dense stop node id.
 /// At or above `LEGACY_LEVEL`, absence means none. Older saves infer the offer once after station conversion.
 /// A trailing `LFC1` block (T-3976), after `LRW1`, gives the platforms' faces (`PlatformAt::On`): count, then per stop node its index,
@@ -355,7 +357,7 @@ const fn after(before: fn(&mut blocks::DecodeCtx), block: Block) -> Block {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [Block; 81] = [
+pub const BLOCKS: [Block; 82] = [
     rw(b"LUI1", blocks::early::write_lui1, blocks::early::read_lui1),
     rw(b"LNK1", blocks::early::write_lnk1, blocks::early::read_lnk1),
     rw(b"LAU1", blocks::early::write_lau1, blocks::early::read_lau1),
@@ -428,6 +430,7 @@ pub const BLOCKS: [Block; 81] = [
     after(blocks::late::default_circles, rw(b"LBL1", blocks::late::write_lbl1, blocks::late::read_lbl1)),
     rw(b"LKU1", blocks::late::write_lku1, blocks::late::read_lku1),
     rw(b"LXD1", blocks::late::write_lxd1, blocks::late::read_lxd1),
+    rw(b"LXT1", blocks::late::write_lxt1, blocks::late::read_lxt1),
     after(blocks::late::place_runs, ro(b"LLT1", blocks::late::read_llt1)),
     rw(b"LLG1", blocks::late::write_llg1, blocks::late::read_llg1),
     rw(b"LPN1", blocks::late::write_lpn1, blocks::late::read_lpn1),

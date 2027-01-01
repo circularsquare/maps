@@ -644,6 +644,11 @@ pub struct LineData {
     /// T-5834: a point on each auto-laid crossover the player removed from this line; the placer never lays a
     /// crossover for this line through one of these spots again. A rail line's alone; saved in `LXD1`.
     pub xo_drops: Vec<[f64; 2]>,
+    /// The crossovers of the offer the player took last for this line, each by the end id of its first end: a yes to all of
+    /// them, so one stays while planned though no line uses it, and Done builds it. Another offer taken or another stop
+    /// (`Network::end_offer`) ends it, and they are judged by use. One built or gone counts for nothing here. A rail line's
+    /// alone; saved in `LXT1`.
+    pub xo_taken: Vec<u32>,
     /// Kept return run (`Network::line_back`), stored once in the line record so every change and undo goes through `Op::Line`.
     pub back: Option<RoutedBack>,
 }
@@ -674,7 +679,7 @@ impl LineData {
     pub(in crate::track) fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
-            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, circuit: Default::default(), xo_drops: vec![], back: None, ..d.clone() };
+            let mut b = LineData { stops: vec![], path: vec![], only: vec![], day: 0, exact: false, circuit: Default::default(), xo_drops: vec![], xo_taken: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
                 r.marks = [0; 3];
@@ -1334,9 +1339,15 @@ pub struct Network {
     /// T-3974: the pieces a save from before drawn crossovers marked as a crossover's diagonal (T-338), kept only
     /// until `TrackWorld::reload_with` has found bundles without them. They loaded as plain pieces limited to 50 km/h.
     pub loaded_crossovers: Vec<u32>,
-    /// T-5049: auto-placed turnback crossovers read from TWT7 bundle flag bit 9, consumed by `TrackApi::load`
-    /// to restore `placed_turnbacks` across save/reload.
-    pub auto_turnbacks: Vec<u32>,
+    /// The crossovers the game laid (`net/planned_xo.rs`), each by its piece and the end id its track starts with, which no
+    /// other gets: only these go when unused, never one the player drew. Saved as TWT7 bundle flag bit 9 (`name_loaded_turnbacks`).
+    pub(crate) placed_turnbacks: std::collections::HashSet<(u32, u32)>,
+    /// T-5049: whether an edit to a line's stops lays the crossovers it needs, planned (the player's setting). On by default
+    /// in tests too, so they route as the game does; tests of bare routing call `set_auto_crossovers(false)`.
+    pub(crate) auto_crossovers: bool,
+    /// T-4798: with `auto_crossovers` off, still lay the crossovers lines turn back over (tests of that layer alone).
+    #[cfg(test)]
+    pub(crate) auto_turnbacks: bool,
     /// Set only while `TrackApi::load` derives a save from before full cycles were checked (`save::OLD_CYCLES`),
     /// so its lines are judged as that save's build judged them until the load mends them. Never saved.
     pub(crate) cycle_lenient: bool,
@@ -1375,6 +1386,8 @@ pub struct Network {
     pub line_circuit: Vec<Circuit>,
     /// T-5834: per line, a point on each removed auto-laid crossover (`LineData::xo_drops`).
     pub line_xo_drops: Vec<Vec<[f64; 2]>>,
+    /// Per line, `LineData::xo_taken`.
+    pub line_xo_taken: Vec<Vec<u32>>,
     /// Read cache of the runs' one-way stops (`write_line_views`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     pub(super) line_beside: Vec<bool>,
@@ -1904,6 +1917,9 @@ pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 mod keeps;
 pub mod move_plan;
 mod turn_end;
+mod planned_xo;
+#[cfg(test)]
+pub(in crate::track) use planned_xo::LINES_ASKED;
 #[cfg(test)]
 pub(in crate::track) use turn_end::WAYS_ASKED;
 pub use turn_end::{AltWay, EndAlt, EndTurn, EndWhy};

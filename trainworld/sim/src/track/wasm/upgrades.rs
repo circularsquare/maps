@@ -84,7 +84,7 @@ impl TrackApi {
         // (trains turn back on several platforms only at a Terminal, E30)
         if bit == upgrades::TERMINAL && !on {
             let gone: Vec<u32> = ops.iter().filter_map(|op| if let Op::Station { node, .. } = op { Some(*node) } else { None }).collect();
-            for l in self.rail_lines() {
+            for l in self.w.net.rail_lines() {
                 let listed = |s: &crate::track::runs::RunStop| s.lit != 0 && gone.contains(&s.node);
                 if self.w.net.line_runs(l).iter().flatten().any(listed) {
                     let mut d = self.w.net.line_data(l).unwrap();
@@ -101,10 +101,10 @@ impl TrackApi {
         }
         // T-5049, T-5350: turning Terminal on lays the crossovers any line already terminating here lacks for its
         // platforms (built on built station+track at the quoted upgrade price, blueprint on blueprint, and those that fit
-        // where not all do); turning it off cleans up blueprint ones no line uses.
-        if bit == upgrades::TERMINAL && self.turnbacks_enabled() {
+        // where not all do).
+        if bit == upgrades::TERMINAL && on && self.w.net.turnbacks_enabled() {
             let stops = self.stop_nodes(nodes);
-            let (extra_ops, alloc_nodes, alloc_edges, placed) = self.plan_terminal_turns_ops(&ops, &stops, on);
+            let (extra_ops, alloc_nodes, alloc_edges, placed) = self.plan_terminal_turns_ops(&ops, &stops);
             if !extra_ops.is_empty() {
                 let mut all = ops.clone();
                 all.extend(extra_ops);
@@ -114,7 +114,7 @@ impl TrackApi {
                     self.commit(Op::Batch(all), EditMode::free(false))
                 };
                 if r == 0 {
-                    self.placed_turnbacks.extend(placed);
+                    self.w.net.placed_turnbacks.extend(placed);
                     return 0;
                 }
                 self.release(&alloc_nodes, &alloc_edges);

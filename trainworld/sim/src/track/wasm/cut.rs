@@ -146,9 +146,9 @@ impl TrackApi {
     pub fn cut_regions(&mut self, dropped: &[u32]) -> Result<Cut, String> {
         crate::progress::step("cutting the network");
         let money = (self.cash, self.fleet);
-        let auto = std::mem::replace(&mut self.auto_crossovers, true);
+        let auto = std::mem::replace(&mut self.w.net.auto_crossovers, true);
         let out = self.cut_to(&self.stop_nodes(dropped).into_iter().collect());
-        self.auto_crossovers = auto;
+        self.w.net.auto_crossovers = auto;
         (self.cash, self.fleet) = money;
         self.mend = Default::default();
         self.w.forget_history();
@@ -168,7 +168,7 @@ impl TrackApi {
 
         let mut kept = vec![];
         let mut was = BTreeMap::new();
-        for l in self.rail_lines().collect::<Vec<_>>() {
+        for l in self.w.net.rail_lines().collect::<Vec<_>>() {
             match Route::of(&self.w.net, l).cut(l, gone) {
                 Ok(whole) => kept.push(whole),
                 Err(left) => {
@@ -354,7 +354,7 @@ impl TrackApi {
     }
 
     fn stations_stopped_at(&self) -> HashSet<u32> {
-        let stops: Vec<u32> = self.rail_lines().flat_map(|l| {
+        let stops: Vec<u32> = self.w.net.rail_lines().flat_map(|l| {
             self.w.net.line_stops(l).iter().copied().chain(self.w.net.line_runs(l).iter().flatten().map(|s| s.node))
         }).collect();
         self.stop_nodes(&stops).into_iter().collect()
@@ -391,10 +391,10 @@ impl TrackApi {
         let mut used: HashSet<(u32, u32)> = HashSet::new();
         // (another way to turn that a kept line had past a dropped station goes with it)
         let stays = |way: &[PathEntry]| !way.iter().any(|&p| gone.contains(&net.path_nodes(p).0) || gone.contains(&net.path_nodes(p).1));
-        for l in self.rail_lines() {
+        for l in self.w.net.rail_lines() {
             let ways = self.w.svc.lines[l as usize].ends.iter().flat_map(|end| &end.alts)
                 .map(|alt| [&alt.way_in.entries[..], &alt.way_out.entries[..]]).filter(|ways| ways.iter().all(|way| stays(way))).flatten();
-            used.extend(self.stored_paths(l).into_iter().chain(ways).flatten().map(|&p| (path_edge(p), path_part(p))));
+            used.extend(self.w.net.stored_paths(l).into_iter().chain(ways).flatten().map(|&p| (path_edge(p), path_part(p))));
         }
         let (mut edges, mut parts) = (vec![], vec![]);
         for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && around.contains(&part[net.edge_a[e as usize] as usize])) {

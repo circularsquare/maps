@@ -1342,7 +1342,7 @@ pub(crate) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[
         p
     };
     let loop_kind = w.net.lap_kind(stops, &path);
-    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Default::default(), xo_drops: vec![], back: None }
+    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: loop_kind == super::net::LoopKind::Balloon, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: Default::default(), xo_drops: vec![], xo_taken: vec![], back: None }
 }
 
 #[test]

@@ -534,7 +534,7 @@ impl TrackApi {
             }
             for end in net.line_runs(other).iter().filter_map(|run| run.last()).filter(|s| s.side < 2 && asked(s.node)) {
                 // Trains leave each of them by the side they came in, but where the line's own way runs on past the station.
-                let [come, go] = self.end_runs(other, end.node);
+                let [come, go] = self.w.net.end_runs(other, end.node);
                 let turns = come.last().zip(go.first()).is_none_or(|(&a, &b)| net.turns_back(a, b));
                 for p in (0..16u8).filter(|&p| end.lit >> p & 1 != 0) {
                     push(end.node, end.side, p, other);
@@ -876,7 +876,7 @@ impl TrackApi {
     /// `new_end` for line `l` as it is.
     fn new_end(&self, l: u32, r: usize, from: &EditFrom) -> bool {
         let net = &self.w.net;
-        new_end(net, from, net.line_loop(l), net.line_runs(l), self.stored_paths(l), r)
+        new_end(net, from, net.line_loop(l), net.line_runs(l), net.stored_paths(l), r)
     }
 
     /// A way over another line's crossovers can run a whole lap too far. In that case only the
@@ -933,13 +933,13 @@ impl TrackApi {
     /// none for: the one beside its own that fewest other lines use. No line leaves the platform it has.
     pub(super) fn second_platforms(&mut self, stations: &[u32]) -> Vec<Op> {
         let mut laid = Laid::default();
-        for l in self.rail_lines().collect::<Vec<_>>() {
+        for l in self.w.net.rail_lines().collect::<Vec<_>>() {
             for r in 0..2 {
                 let auto = |s: &RunStop| !s.is_pinned() && s.lit.count_ones() < 2 && stations.contains(&s.node);
                 if !self.w.net.line_runs(l)[r].last().is_some_and(auto) {
                     continue;
                 }
-                if let Some(keys) = self.second_platform(l, r, self.turnbacks_enabled()) {
+                if let Some(keys) = self.second_platform(l, r, self.w.net.turnbacks_enabled()) {
                     self.light_end(l, r, keys, &mut laid);
                 }
             }
@@ -974,7 +974,7 @@ impl TrackApi {
     fn free_platforms(&self, l: u32, r: usize, lays: bool) -> Option<Vec<(u16, bool, bool)>> {
         let net = &self.w.net;
         let station = self.turn_stop(l, r)?.node;
-        let line = self.end_runs(l, station);
+        let line = self.w.net.end_runs(l, station);
         let arrive = *line[0].last().filter(|&&p| net.path_nodes(p).1 == station)?;
         line[1].first().filter(|&&p| net.turns_back(arrive, p))?;
         let at = net.end_stand(arrive)?;
@@ -1168,7 +1168,8 @@ fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
 
 /// Prepare a candidate `LineData` before pricing or committing: unset a closed loop's kind when its first stop moved
 /// (unless `keep_kind` preserves `turn_end`'s explicit kind), move a one-way loop's waypoints off its second lap, and turn no
-/// trains at a stop that is no end any more (`turn_passed_ends`) or that a waypoint lies past (`turn_at_waypoints`).
+/// trains at a stop that is no end any more (`turn_passed_ends`) or that a waypoint lies past (`turn_at_waypoints`). Another
+/// stop ends the yes to an earlier offer (`end_offer`).
 pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) {
     if !keep_kind {
         unset_moved_kind(net, id, d);
@@ -1178,6 +1179,7 @@ pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: b
     }
     super::passed_end::turn_passed_ends(net, id, d);
     super::passed_end::turn_at_waypoints(net, d);
+    net.end_offer(id, d);
 }
 
 /// Candidate `line` after `settle_edit`.
@@ -1233,7 +1235,7 @@ impl TrackApi {
         // (each place without a route is a long search on a stopped line)
         let near = if self.line_broken(id) { self.nearest_runs(id, &cands, false, &RunStop::auto(station)) } else { None };
         let tried = near.as_ref().map_or(&cands[..], std::slice::from_ref);
-        match choose_runs_where(net, id, d, tried, self.turnbacks_enabled(), None, Some(station)) {
+        match choose_runs_where(net, id, d, tried, self.w.net.turnbacks_enabled(), None, Some(station)) {
             Some((.., route)) => Ok(route.data),
             None => {
                 cands.extend(ends);
@@ -1466,8 +1468,8 @@ impl TrackApi {
             return Ok(self.commit_unrouted(id, &d, pre_ops, kind));
         }
 
-        let turnbacks = self.turnbacks_enabled();
-        let auto_crossovers = self.auto_crossovers;
+        let turnbacks = self.w.net.turnbacks_enabled();
+        let auto_crossovers = self.w.net.auto_crossovers;
         let cached = fresh.then(|| {
             self.w.stop_memo.outcome.as_ref().and_then(|(k, v)| {
                 (k.id == id
@@ -1599,14 +1601,14 @@ impl TrackApi {
         // (or on OneTrackStop / NoWayBack) ask the crossover planner.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let (routed, seed) = route_on_track(&self.w.net, id, &d, from.see(&self.w.net, &d), self.auto_crossovers, known_route);
+        let (routed, seed) = route_on_track(&self.w.net, id, &d, from.see(&self.w.net, &d), self.w.net.auto_crossovers, known_route);
         let routed_existing = match routed {
             Ok((mut ld, _)) if on_track_ok(&self.w.net, id, &ld, allow_dup) => {
                 ld.end_at_turns(&self.w.net);
                 Some(ld)
             }
             Ok(_) => None,
-            Err(ld) if self.turnbacks_enabled() => Some(ld),
+            Err(ld) if self.w.net.turnbacks_enabled() => Some(ld),
             Err(_) => None,
         };
         if let Some(inv) = pre_inv {
@@ -1813,7 +1815,7 @@ impl TrackApi {
                 return quickest(self, &everywhere(self, station_cut_off)?);
             }
             let net = &self.w.net;
-            for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
+            for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.w.net.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
                 let runs = p.runs(net, id, &d, station, &cx).ok_or(PlatReach::NoRoute)?;
                 if let Some(best) = self.pick_best_runs(id, &d, &pinned(net, &with_runs(net, &d, runs)), false, left_out, &new_stop) {
                     return Ok((best, EditKind::Add, Found::Quickest));

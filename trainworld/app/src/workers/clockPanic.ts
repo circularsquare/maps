@@ -195,6 +195,15 @@ export function panicNow() {
   cs.api!.debug_panic();
 }
 
+/** Gives `a` the player's settings that building reads; opening a save reads them too. */
+export function useBuildSettings(a: TrackApi) {
+  if (!cs.build) return;
+  a.set_bind_new(cs.build.bindNew);
+  a.set_level_reach(cs.build.levelReach);
+  a.set_auto_crossovers(cs.build.autoCrossovers);
+  a.set_quad_by_direction(cs.build.quadByDirection);
+}
+
 /** A new track model over the same WASM instance, set up as the first one is (a panic leaves the
  * old one's borrow held for ever; its memory is left where it is, since freeing a model that
  * stopped half way through a change is not safe). */
@@ -218,6 +227,7 @@ export function newModel(): TrackApi {
   a.set_time_zones(timeZoneTable());
   a.clear_water();
   a.set_cash(START_CASH);
+  useBuildSettings(a);
   return a;
 }
 

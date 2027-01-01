@@ -13,8 +13,6 @@ use crate::track::shunt::XoStretch;
 pub(super) use manual_crossover::{invert_map, xo_room, ChainSeg, ManualCrossoverReq, NodeEnd, XoCut, XoEnd};
 use manual_crossover::{XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
-#[cfg(test)]
-pub(super) use turns::LINES_ASKED;
 pub(super) use turns::{CycleSeed, EndWays, Laid, LayErr, MidRun, Relay};
 
 #[derive(Default)]
@@ -223,26 +221,6 @@ impl TrackApi {
         }
     }
 
-    /// Whether edge `xo` is still an auto-placed blueprint crossover candidate for cleanup or finalization.
-    pub(super) fn is_blueprint_turnback(&self, xo: u32) -> bool {
-        self.is_auto_turnback(xo) && !self.w.net.edge_built[xo as usize]
-    }
-
-    pub(super) fn is_auto_turnback(&self, xo: u32) -> bool {
-        let net = &self.w.net;
-        if !net.edge_ok(xo) || net.edge_tracks[xo as usize] != 1 {
-            return false;
-        }
-        let end0 = net.edge_recs[xo as usize].recs()[0].end[0];
-        end0 != 0 && self.placed_turnbacks.contains(&(xo, end0))
-    }
-
-    /// The live rail and tram lines.
-    pub(super) fn rail_lines(&self) -> impl Iterator<Item = u32> + '_ {
-        let net = &self.w.net;
-        (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l))
-    }
-
     pub(super) fn with_detour_offer(&mut self, id: u32, f: impl FnOnce(&mut Self) -> u32) -> u32 {
         let before_hops = if self.dry.is_none() { self.snapshot_line_hops(id) } else { HashSet::new() };
         let r = f(self);
@@ -305,7 +283,7 @@ impl TrackApi {
     pub(super) fn note_placed_turnbacks(&mut self, placed: Vec<(u32, u32)>) {
         if placed.is_empty() { return; }
         self.note_dry_placed(&placed);
-        self.placed_turnbacks.extend(placed);
+        self.w.net.placed_turnbacks.extend(placed);
     }
 
     pub(super) fn commit_turnback_op(&mut self, id: u32, op: Op, kind: EditKind) -> Result<u32, Issue> {
@@ -337,17 +315,16 @@ impl TrackApi {
         if dup {
             return Err(Issue::PlatformTwice { line: id });
         }
-        let (enabled, removal) = (self.turnbacks_enabled() && is_rail, kind == EditKind::Removal);
+        let (enabled, removal) = (self.w.net.turnbacks_enabled() && is_rail, kind == EditKind::Removal);
         let mut base_ops = pre_ops;
         base_ops.push(Op::Line { id, data: Some(d) });
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         // Removals never refuse for NoRoomForCrossovers (notes/T-5416.md §2.3).
         let refuse_room = !removal && enabled && (!self.w.net.line_ok(id) || self.line_cycle_closes(id));
-        let old_xos = if is_rail && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let from = self.w.net.edit_from(id);
         let before = self.end_ways(id);
         let earlier = match &base_ops.last() {
-            Some(Op::Line { data: Some(d), .. }) if enabled => self.earlier_xos(id, d, &old_xos),
+            Some(Op::Line { data: Some(d), .. }) if enabled => self.earlier_xos(id, d),
             _ => Default::default(),
         };
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
@@ -359,18 +336,13 @@ impl TrackApi {
                     return Err(why);
                 }
             }
-            let op = self.with_cleanup(&base_op, &old_xos);
-            return match op.map(|op| self.commit_turnback_op(id, op, kind)) {
-                Some(Ok(0)) => Ok(0),
-                _ => self.commit_turnback_op(id, base_op, kind),
-            };
+            return self.commit_turnback_op(id, base_op, kind);
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id, crate::track::net::View::Planned).is_some();
         let mut laid = Laid { sketched: vec![base_inv], from, ..Laid::default() };
         let no_room = self.lay_edit(id, refuse_room, &mut laid, seed, &earlier).err();
         let still_empty = self.w.net.line_path(id).is_empty();
         let no_way = if removal { None } else { self.lit_without_way(id, &before) };
-        self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
         if let Some(station) = no_way {
             self.release(&laid.nodes, &laid.edges);
@@ -465,54 +437,10 @@ impl TrackApi {
             let new = now.keys & !was.keys;
             (new.count_ones() == 1).then_some((r, new))
         })?;
-        let (d, runs) = self.on_platform_alone(l, r, new, from)?;
+        let (d, runs) = self.w.net.on_platform_alone(l, r, new, from)?;
         runs.is_none().then_some(d)
     }
 
-    /// Line `l` with only the platform `key` (a bit) at the end of its run `r`, and its route so.
-    pub(super) fn on_platform_alone(&self, l: u32, r: usize, key: u16, from: &EditFrom) -> Option<(LineData, Option<[Vec<PathEntry>; 2]>)> {
-        let net = &self.w.net;
-        let mut d = net.line_data(l)?;
-        let last = d.circuit.runs()[r].len().checked_sub(1)?;
-        d.circuit.change_stop(r, last, |s| s.pick(key));
-        let runs = CycleInput::route(net, l, &d, from.see(net, &d));
-        Some((d, runs))
-    }
-
-    /// Sketch `base_op`, clean up any blueprint auto crossovers in `old_xos` left unneeded, and commit both as one
-    /// batch (falling back to `base_op` alone if the combined batch fails).
-    pub(super) fn run_and_clean(&mut self, base_op: Op, old_xos: &[u32]) -> u32 {
-        match self.with_cleanup(&base_op, old_xos).map(|op| self.run_answered(op)) {
-            Some(0) => 0,
-            _ => self.run_answered(base_op),
-        }
-    }
-
-    /// `base_op` and the removal of the blueprint auto crossovers in `old_xos` it leaves unneeded; None where it leaves none.
-    fn with_cleanup(&mut self, base_op: &Op, old_xos: &[u32]) -> Option<Op> {
-        if !old_xos.iter().any(|&xo| self.is_blueprint_turnback(xo)) {
-            return None;
-        }
-        let mut sketched = vec![self.w.sketch(base_op.clone(), false).ok()?];
-        let mut all = vec![base_op.clone()];
-        self.sketch_cleanup_turnbacks(old_xos, &mut sketched, &mut all);
-        for inv in sketched.into_iter().rev() {
-            self.w.unsketch(inv);
-        }
-        (all.len() > 1).then_some(Op::Batch(all))
-    }
-
-    /// T-4798: run `remove_line` for a rail/tram line, removing any blueprint turnback crossovers left unused by it.
-    pub(super) fn run_remove_line_turnbacks(&mut self, id: u32, base_op: Op) -> u32 {
-        let old_xos = if self.turnbacks_enabled() && self.w.net.line_ok(id) {
-            let mut xos = self.line_crossovers(id);
-            xos.extend(self.waits_for(id));
-            xos
-        } else {
-            vec![]
-        };
-        self.run_and_clean(base_op, &old_xos)
-    }
 }
 
 /// One more platform a line's end uses (`EndTurn::alts`), and the rows of its ways that no run of the line covers.
@@ -620,41 +548,30 @@ impl TrackApi {
 
     /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay the crossovers every open rail/tram line
     /// terminating there lacks for the platforms it turns back on (built on built station and track, blueprint on blueprint,
-    /// and those that fit where not all do); when turned off, clean up the blueprint ones no line uses.
-    pub(super) fn plan_terminal_turns_ops(&mut self, base_ops: &[Op], stations: &[u32], on: bool) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<(u32, u32)>) {
-        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.line_ends(l).iter().any(|(_, n)| stations.contains(&n.station))).collect();
-        if !self.turnbacks_enabled() || base_ops.is_empty() || lines.is_empty() {
+    /// and those that fit where not all do).
+    pub(super) fn plan_terminal_turns_ops(&mut self, base_ops: &[Op], stations: &[u32]) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<(u32, u32)>) {
+        let lines: Vec<u32> = self.w.net.rail_lines().filter(|&l| self.w.net.line_ends(l).iter().any(|(_, n)| stations.contains(&n.station))).collect();
+        if !self.w.net.turnbacks_enabled() || base_ops.is_empty() || lines.is_empty() {
             return (vec![], vec![], vec![], vec![]);
         }
-        let mut old_xos: Vec<u32> = lines
-            .iter()
-            .flat_map(|&l| self.line_crossovers(l).into_iter().chain(self.waits_for(l)))
-            .filter(|&x| self.is_blueprint_turnback(x))
-            .collect();
-        old_xos.sort_unstable();
-        old_xos.dedup();
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.to_vec()) };
         let Ok(base_inv) = self.w.sketch(base_op, false) else { return (vec![], vec![], vec![], vec![]) };
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
-        if on {
-            for l in lines {
-                let built = self.line_ends(l).iter().filter(|(_, n)| stations.contains(&n.station)).all(|(_, n)| self.w.net.station_built(n.station));
-                if self.runs_join(l) {
-                    let view = View::of_built(self.w.was_built(l));
-                    self.lay_used(l, built, &mut laid, |api, laid, again| {
-                        if again {
-                            api.write_cycle_runs(l, true, view, laid, &mut None);
-                        } else {
-                            api.lay_end_turns(l, built, view, laid, &mut None);
-                        }
-                        true
-                    });
-                } else {
-                    self.relay_broken([(l, turns::Relay { built, running: self.w.net.edit_from(l).running })], &mut laid);
-                }
+        for l in lines {
+            let built = self.w.net.line_ends(l).iter().filter(|(_, n)| stations.contains(&n.station)).all(|(_, n)| self.w.net.station_built(n.station));
+            if self.runs_join(l) {
+                let view = View::of_built(self.w.was_built(l));
+                self.lay_used(l, built, &mut laid, |api, laid, again| {
+                    if again {
+                        api.write_cycle_runs(l, true, view, laid, &mut None);
+                    } else {
+                        api.lay_end_turns(l, built, view, laid, &mut None);
+                    }
+                    true
+                });
+            } else {
+                self.relay_broken([(l, turns::Relay { built, running: self.w.net.edit_from(l).running })], &mut laid);
             }
-        } else {
-            self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         }
         self.unsketch_laid(&mut laid);
         (laid.ops, laid.nodes, laid.edges, laid.placed)
@@ -942,8 +859,8 @@ impl TrackApi {
         match outcome {
             PlacerOutcome::Offer => {
                 let tb_only = self.resolved_offer().is_some_and(|o| o.turns_only());
-                if self.auto_crossovers || (tb_only && self.turnbacks_enabled()) {
-                    Some(self.apply_crossover_offer())
+                if self.w.net.auto_crossovers || (tb_only && self.w.net.turnbacks_enabled()) {
+                    Some(self.apply_crossover_offer(false))
                 } else {
                     Some(self.refuse(Issue::NeedCrossovers { line }))
                 }
@@ -954,11 +871,12 @@ impl TrackApi {
     }
 
     /// T-3975 / T-5049: apply the pending crossover offer together with its line edit (and any turnback crossovers) in one
-    /// undoable edit, without charging construction for blueprint crossovers on constructed track.
-    pub(super) fn apply_crossover_offer(&mut self) -> u32 {
+    /// undoable edit, without charging construction for blueprint crossovers on constructed track. `taken`: the player said
+    /// yes to it (`LineData::xo_taken`).
+    pub(super) fn apply_crossover_offer(&mut self, taken: bool) -> u32 {
         self.resolved_offer();
         let Some(OfferState::Ready(offer)) = self.crossover_offer.take() else { return 1 };
-        match self.apply_offer_inner(*offer) {
+        match self.apply_offer_inner(*offer, taken) {
             Ok(r) => r,
             Err(issue) => self.refuse(issue),
         }
@@ -1020,7 +938,7 @@ impl TrackApi {
         self.unsketch_laid(laid);
         // automatic crossovers lay the offer without asking, and a hover only asks whether there is one
         // (nor inside an edit still sketched, which the kept prices know nothing of: that offer's price is never read)
-        let shown = offered && !self.auto_crossovers && self.dry.is_none() && !self.w.has_sketch();
+        let shown = offered && !self.w.net.auto_crossovers && self.dry.is_none() && !self.w.has_sketch();
         let price = if shown {
             let mut reader = super::kept::PriceReader::new(&mut self.kept, &mut self.touched);
             self.w.trial_cost(Op::Batch(laid.ops.clone()), &mut reader).unwrap_or(0.0)
@@ -1031,7 +949,7 @@ impl TrackApi {
         price
     }
 
-    fn apply_offer_inner(&mut self, offer: CrossoverOffer) -> Result<u32, Issue> {
+    fn apply_offer_inner(&mut self, offer: CrossoverOffer, taken: bool) -> Result<u32, Issue> {
         let line = offer.line;
         let abort = |this: &mut Self, mut laid: Laid| -> Result<u32, Issue> {
             this.unsketch_laid(&mut laid);
@@ -1049,17 +967,18 @@ impl TrackApi {
         }
         let Some((id, mut d)) = build_pending_line(&self.w.net, &offer.edit, &laid) else { return abort(self, laid) };
         d.clear_circle_lists();
+        if taken {
+            d.xo_taken = laid.placed.iter().map(|x| x.1).collect();
+        }
         let line_op = Op::Line { id, data: Some(d) };
-        let old_xos = if self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
         laid.sketched.push(inv);
         laid.ops.push(line_op);
-        if self.turnbacks_enabled() {
+        if self.w.net.turnbacks_enabled() {
             let _ = self.lay_edit(id, false, &mut laid, None, &Default::default());
         } else {
             self.pick_free_platforms(id, None, &mut laid);
         }
-        self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
         let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_broken[line as usize];
         let r = self.commit(Op::Batch(std::mem::take(&mut laid.ops)), EditMode::free(false));
@@ -1082,20 +1001,21 @@ impl TrackApi {
     /// T-5049 / T-5120: set whether stop/platform/via edits auto-build crossovers as temporary blueprints
     /// (charged on built host track when `finalize_line_crossovers` is called on exiting Edit stops).
     pub fn set_auto_crossovers(&mut self, on: bool) {
-        if std::mem::replace(&mut self.auto_crossovers, on) != on {
+        if std::mem::replace(&mut self.w.net.auto_crossovers, on) != on {
             self.w.line_edits_changed();
         }
     }
 
     /// T-5049 / T-5120: whether auto-build crossovers is enabled.
     pub fn auto_crossovers(&self) -> bool {
-        self.auto_crossovers
+        self.w.net.auto_crossovers
     }
 
-    /// T-5049 / T-5120: finalize auto-placed blueprint crossovers for `line` (and its shares/twins) on exiting Edit stops.
-    /// Cleans up stale unused temporary auto-blueprints; promotes crossovers on built host track to `built = true` and
-    /// charges immediately (leaving them in blueprint if cash is short); keeps crossovers on blueprint host track in blueprint.
-    /// Returns `[built_count, built_cost, unpaid_count, unpaid_cost, blueprint_count, cleaned_count]`, or empty if `line` is invalid.
+    /// T-5049 / T-5120: finalize auto-placed blueprint crossovers for `line` (and its shares/twins) on exiting Edit stops:
+    /// those it uses, and all of the offers taken for it.
+    /// Promotes crossovers on built host track to `built = true` and charges immediately (leaving them in blueprint if cash
+    /// is short); keeps crossovers on blueprint host track in blueprint.
+    /// Returns `[built_count, built_cost, unpaid_count, unpaid_cost, blueprint_count]`, or empty if `line` is invalid.
     /// `built_cost` is the construction alone; `unpaid_cost` is all the edit needs, trains included.
     pub fn finalize_line_crossovers(&mut self, line: u32) -> Vec<f64> {
         self.issues.clear();
@@ -1103,33 +1023,16 @@ impl TrackApi {
         if !self.w.net.line_ok(line) || self.w.net.is_bus(line) || self.w.net.is_ferry(line) {
             return vec![];
         }
-        // 1. Clean up any stale unused temporary auto-blueprints across the network.
-        let mut cleaned = 0usize;
-        let candidates: Vec<u32> = self.placed_turnbacks.iter().map(|&(xo, _)| xo).collect();
-        let stale = self.unneeded_turnbacks(&candidates);
-        if !stale.is_empty() {
-            let mut sketched = vec![];
-            let mut clean_ops = vec![];
-            for &xo in &stale {
-                self.drop_turnback_ops(xo, &mut sketched, &mut clean_ops);
-            }
-            for inv in sketched.into_iter().rev() {
-                self.w.unsketch(inv);
-            }
-            if !clean_ops.is_empty() && self.commit(Op::Batch(clean_ops), EditMode { history: EditHistory::Off { with_edit: true }, ..EditMode::free(false) }) == 0 {
-                cleaned = stale.len();
-            }
-        }
-        // 2. Collect auto-placed blueprint crossovers used by `line` and partition by host piece `built`.
-        let mut xos = self.line_crossovers(line);
-        let others: Vec<u32> = candidates.into_iter().filter(|&xo| self.is_blueprint_turnback(xo) && !xos.contains(&xo)).collect();
+        let mut xos = self.w.net.line_crossovers(line);
+        let others: Vec<u32> = self.w.net.planned_by_game().filter(|xo| !xos.contains(xo)).collect();
         if !others.is_empty() {
-            let alone = self.alone_crossovers(line);
-            xos.extend(others.into_iter().filter(|xo| alone.contains(xo)));
+            let alone = self.w.net.alone_crossovers(line);
+            let taken = self.w.net.taken_planned(self.w.net.line_xo_taken(line));
+            xos.extend(others.into_iter().filter(|xo| alone.contains(xo) || taken.iter().any(|x| x.0 == *xo)));
         }
         let mut to_build: Vec<u32> = vec![];
         let mut stay_bp: usize = 0;
-        for xo in xos.into_iter().filter(|&xo| self.is_blueprint_turnback(xo)) {
+        for xo in xos.into_iter().filter(|&xo| self.w.net.is_blueprint_turnback(xo)) {
             let host_built = (0..2).all(|w| {
                 let links = self.w.net.linked_ends(xo << 1 | w, 0);
                 !links.is_empty() && links.iter().all(|&(c, _)| self.w.net.edge_built[(c >> 1) as usize])
@@ -1141,7 +1044,7 @@ impl TrackApi {
             }
         }
         if to_build.is_empty() {
-            return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64, cleaned as f64];
+            return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64];
         }
         let ops: Vec<Op> = to_build
             .iter()
@@ -1150,20 +1053,20 @@ impl TrackApi {
             })
             .collect();
         if ops.is_empty() {
-            return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64, cleaned as f64];
+            return vec![0.0, 0.0, 0.0, 0.0, stay_bp as f64];
         }
         let op = if ops.len() == 1 { ops[0].clone() } else { Op::Batch(ops) };
         if self.commit(op, EditMode { history: EditHistory::Built, ..EditMode::charged() }) != 0 {
             // a refused commit changes nothing, so the crossovers stay blueprint: unpaid only where money was the reason
             return match self.money_short {
-                Some((need, _)) => vec![0.0, 0.0, to_build.len() as f64, need, stay_bp as f64, cleaned as f64],
-                None => vec![0.0, 0.0, 0.0, 0.0, (stay_bp + to_build.len()) as f64, cleaned as f64],
+                Some((need, _)) => vec![0.0, 0.0, to_build.len() as f64, need, stay_bp as f64],
+                None => vec![0.0, 0.0, 0.0, 0.0, (stay_bp + to_build.len()) as f64],
             };
         }
         let charged = self.last.as_ref().map_or(0.0, |r| r.charge);
         // Keep `placed_turnbacks` entry intact (`is_blueprint_turnback` checks `!edge_built`), so built
         // automatic crossovers stay recognized (e.g. when a lengthened platform moves them out of the way).
-        vec![to_build.len() as f64, charged, 0.0, 0.0, stay_bp as f64, cleaned as f64]
+        vec![to_build.len() as f64, charged, 0.0, 0.0, stay_bp as f64]
     }
     /// T-3975: info for the pending crossover offer: `[line, count, price_usdm]`, or empty when none is pending.
     pub fn crossover_offer_info(&mut self) -> Vec<f64> {
@@ -1192,7 +1095,7 @@ impl TrackApi {
 
     /// T-3975: build the pending crossover offer and apply its line edit in one undoable edit (0 on success).
     pub fn accept_crossover_offer(&mut self) -> u32 {
-        self.apply_crossover_offer()
+        self.apply_crossover_offer(true)
     }
 
     /// T-3975: discard any pending crossover offer.

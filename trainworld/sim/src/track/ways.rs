@@ -148,7 +148,7 @@ impl Network {
     /// For saves and clips whose singles still carry legacy left/right joins (above `OLD_STATION_WAYS`),
     /// compute each single-track run's direction using the 0.4/beta rule (`in_run`, `single_junction`,
     /// `run_group`, `group_ways`, `run_way`) from `old_side_joins` while looking past game-laid crossovers
-    /// (`auto_turnbacks`), and store one-way results onto unset `TrackRec::way` for runs with an old side
+    /// (`placed_turnbacks`), and store one-way results onto unset `TrackRec::way` for runs with an old side
     /// join at one of their own ends (leaving bypasses, crossovers, two-way runs and set ways untouched).
     pub(crate) fn store_old_side_ways(&mut self) -> bool {
         if self.station_ways_old || self.old_side_joins.is_empty() {
@@ -156,7 +156,7 @@ impl Network {
         }
         let old_joins: std::collections::HashMap<u32, bool> = self.old_side_joins.iter().copied().collect();
         let loaded_xo: std::collections::HashSet<u32> = self.loaded_crossovers.iter().copied().collect();
-        let auto_xo: std::collections::HashSet<u32> = self.auto_turnbacks.iter().copied().collect();
+        let auto_xo = self.laid_by_game();
         let is_xo = |e: u32| loaded_xo.contains(&e) || auto_xo.contains(&e) || self.is_crossover_single(e);
         let in_run_04 = |e: u32| self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && !is_xo(e);
         let join_applies_04 = |c: u32| -> bool {

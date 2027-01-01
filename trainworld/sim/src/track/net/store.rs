@@ -121,7 +121,10 @@ impl Network {
             next_bundle: 1,
             bundles_known: true,
             loaded_crossovers: vec![],
-            auto_turnbacks: vec![],
+            placed_turnbacks: Default::default(),
+            auto_crossovers: true,
+            #[cfg(test)]
+            auto_turnbacks: true,
             cycle_lenient: false,
             unmarked_crossovers: false,
             unmarked_branches: false,
@@ -148,6 +151,7 @@ impl Network {
             line_exact: vec![],
             line_circuit: vec![],
             line_xo_drops: vec![],
+            line_xo_taken: vec![],
             line_ones: vec![],
             line_beside: vec![],
             line_plats: vec![],
@@ -551,6 +555,7 @@ impl Network {
         self.line_exact.push(false);
         self.line_circuit.push(Default::default());
         self.line_xo_drops.push(vec![]);
+        self.line_xo_taken.push(vec![]);
         self.line_ones.push(vec![]);
         self.line_beside.push(false);
         self.line_plats.push(vec![]);
@@ -663,6 +668,7 @@ impl Network {
                 exact: self.line_exact[i],
                 circuit: self.line_circuit[i].clone(),
                 xo_drops: self.line_xo_drops[i].clone(),
+                xo_taken: self.line_xo_taken[i].clone(),
                 back: self.line_back[i].clone(),
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
@@ -678,6 +684,9 @@ impl Network {
     /// T-5834: a point on each auto-laid crossover the player removed from line `l`.
     pub fn line_xo_drops(&self, l: u32) -> &[[f64; 2]] {
         self.line_xo_drops.get(l as usize).map_or(&[], |v| &v[..])
+    }
+    pub fn line_xo_taken(&self, l: u32) -> &[u32] {
+        self.line_xo_taken.get(l as usize).map_or(&[], |v| &v[..])
     }
     /// The car's local street speed at a point of the plane, km/h (T-1577): open country's where no
     /// street grid covers it.

@@ -256,14 +256,16 @@ impl Network {
     fn extend(&mut self, other: Network) {
         let Network {
             // the game stands where the first network does
-            origin_lon: _, origin_lat: _, frame_kind: _, frame: _, right_hand: _, today: _,
+            origin_lon: _, origin_lat: _, frame_kind: _, frame: _, right_hand: _, today: _, auto_crossovers: _,
+            #[cfg(test)]
+            auto_turnbacks: _,
             mut node_alive, mut node_x, mut node_y, mut node_level, mut node_flying, mut stations, mut station_free, mut node_station,
             mut platforms, mut platform_free, mut node_platforms, mut node_ports, dedges, mut node_heading, mut node_free,
             mut edge_alive, mut edge_a, mut edge_b, mut edge_tracks, mut edge_built, mut edge_day, mut edge_off, mut edge_pis, mut edge_laid_ramps,
             mut edge_kind, mut edge_sep, mut edge_recs, mut edge_limit, mut edge_ramp, mut edge_shift, mut edge_bundle, bundle_members,
-            next_bundle, bundles_known, mut loaded_crossovers, mut auto_turnbacks, mut edge_free, pis, laid_ramps,
+            next_bundle, bundles_known, mut loaded_crossovers, placed_turnbacks, mut edge_free, pis, laid_ramps,
 
-            mut line_alive, mut line_day, mut line_exact, mut line_circuit, mut line_xo_drops, mut line_ones, mut line_beside, mut line_plats,
+            mut line_alive, mut line_day, mut line_exact, mut line_circuit, mut line_xo_drops, mut line_xo_taken, mut line_ones, mut line_beside, mut line_plats,
             load_table, mut line_only, mut line_back, mut line_one_way, mut line_kind, mut line_limit, mut line_fare_dist, mut line_weekend, line_lost,
             mut line_tph_rest, mut settle_kept_rest, mut line_name, mut line_symbol, next_line_number, mut line_colour, mut line_stops,
             mut line_path, mut line_tph, mut line_trains, mut line_auto, rates_settled, rates_from_save, mut settle_kept, mut line_cars,
@@ -382,12 +384,16 @@ impl Network {
             by.edge(&mut e);
             (n, e)
         }));
-        for list in [&mut edge_free, &mut loaded_crossovers, &mut auto_turnbacks] {
+        for list in [&mut edge_free, &mut loaded_crossovers] {
             list.iter_mut().for_each(|e| by.edge(e));
         }
         self.edge_free.append(&mut edge_free);
         self.loaded_crossovers.append(&mut loaded_crossovers);
-        self.auto_turnbacks.append(&mut auto_turnbacks);
+        self.placed_turnbacks.extend(placed_turnbacks.into_iter().map(|(mut xo, mut end)| {
+            by.edge(&mut xo);
+            by.end(&mut end);
+            (xo, end)
+        }));
         old_side_joins.iter_mut().for_each(|x| by.port(&mut x.0));
         self.old_side_joins.append(&mut old_side_joins);
         self.edges_not_worked_out();
@@ -398,6 +404,8 @@ impl Network {
         line_circuit.iter_mut().for_each(|c| c.shift_ids(&by));
         self.line_circuit.append(&mut line_circuit);
         self.line_xo_drops.append(&mut line_xo_drops);
+        line_xo_taken.iter_mut().flatten().for_each(|end| by.end(end));
+        self.line_xo_taken.append(&mut line_xo_taken);
         line_ones.iter_mut().chain(&mut line_only).flatten().for_each(|x| by.node(&mut x.0));
         self.line_ones.append(&mut line_ones);
         self.line_only.append(&mut line_only);

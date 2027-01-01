@@ -88,59 +88,6 @@ impl TrackApi {
         self.delete_parts(&[id], &[], &[])
     }
 
-    /// T-3974: removing `gone` (a drawn crossover, `crossover_ops`) leaves a node where one of them was linked
-    /// (`Join::Link`) a plain joint of two pieces of one track count whose tracks are each linked onto its own across:
-    /// those links go, since the i-th onto i-th rule (`compile_node`) gives the same moves, so the two pieces can be
-    /// joined into one again (`unjoin_near`). The ops setting those ends back to `Join::Auto`.
-    pub(super) fn unlink_ops(&self, gone: &[u32]) -> Vec<Op> {
-        let net = &self.w.net;
-        let mut out: Vec<(u32, EdgeData)> = vec![];
-        for &g in gone {
-            for which in 0..2u32 {
-                if !net.edge_recs[g as usize].recs().iter().any(|r| r.join[which as usize].is_link()) {
-                    continue;
-                }
-                let p = &net.ports_at(net.end_node(g, which));
-                let left: Vec<usize> = (0..p.n as usize).filter(|&j| !gone.contains(&(p.end[j] >> 1))).collect();
-                let &[i, j] = &left[..] else { continue };
-                let (ci, cj) = (p.end[i], p.end[j]);
-                let (ri, rj) = (net.edge_recs[(ci >> 1) as usize].recs(), net.edge_recs[(cj >> 1) as usize].recs());
-                if p.side[i] == p.side[j] || ci >> 1 == cj >> 1 || ri.len() != rj.len() {
-                    continue;
-                }
-                // slot s carries on as slot s where both pieces run on the same way across, else as the mirror slot
-                let along = |q: usize| (p.end[q] & 1 == 0) == (p.side[q] == 1);
-                let flip = along(i) != along(j);
-                let (wi, wj) = ((ci & 1) as usize, (cj & 1) as usize);
-                let n = ri.len();
-                let node = net.end_node(ci >> 1, wi as u32);
-                let paired = |x: u32, y: u32| x != 0 && y != 0 && net.conns_at(node).contains(&(x.min(y), x.max(y)));
-                if !(0..n).all(|s| {
-                    let o = &rj[if flip { n - 1 - s } else { s }];
-                    ri[s].join[wi].is_link() && o.join[wj].is_link() && paired(ri[s].end[wi], o.end[wj])
-                }) {
-                    continue;
-                }
-                for (e, w) in [(ci >> 1, wi), (cj >> 1, wj)] {
-                    let k = match out.iter().position(|x| x.0 == e) {
-                        Some(k) => k,
-                        None => match net.edge_data(e) {
-                            Some(d) => {
-                                out.push((e, d));
-                                out.len() - 1
-                            }
-                            None => continue,
-                        },
-                    };
-                    for r in out[k].1.tracks.recs_mut() {
-                        r.join[w] = Join::Auto;
-                    }
-                }
-            }
-        }
-        out.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect()
-    }
-
     /// Flat or flying junction. On a constructed junction the flyover is paid at once (final).
     pub fn set_flying(&mut self, node: u32, flying: bool) -> u32 {
         let Some(mut d) = self.w.net.node_data(node) else { return self.refuse(Issue::NoSuchNode { node }) };
@@ -169,7 +116,7 @@ impl TrackApi {
         let r = self.construct_with(ops, |a, op, laid, moved| {
             let r = a.commit(op, EditMode::charged_with(moved.value));
             if r == 0 {
-                a.placed_turnbacks.extend(laid.placed);
+                a.w.net.placed_turnbacks.extend(laid.placed);
             } else {
                 a.release(&laid.nodes, &laid.edges);
             }
@@ -189,7 +136,7 @@ impl TrackApi {
         };
         // (a crossover the batch lays anew is no edge yet)
         let drawn_xos = all.iter().filter_map(|o| match o {
-            Op::Edge { id, data: Some(d) } if d.built && net.edge_ok(*id) && !net.edge_built[*id as usize] && d.tracks.is_crossover() && !self.is_auto_turnback(*id) => Some(*id),
+            Op::Edge { id, data: Some(d) } if d.built && net.edge_ok(*id) && !net.edge_built[*id as usize] && d.tracks.is_crossover() && !self.w.net.is_auto_turnback(*id) => Some(*id),
             _ => None,
         }).collect();
         self.w.drawn_xos = drawn_xos;
@@ -239,7 +186,7 @@ impl TrackApi {
         let mut lines = net.lines_over(&touched);
         lines.sort_unstable();
         lines.dedup();
-        lines.into_iter().filter_map(|l| Some((l, self.waited_ends(l, Some(&built))?))).collect()
+        lines.into_iter().filter_map(|l| Some((l, self.w.net.waited_ends(l, Some(&built))?))).collect()
     }
 
     /// Sketch the act `ops` onto `laid`, and with it the blueprint crossovers it brings, added to `ops`: those that the
@@ -275,12 +222,12 @@ impl TrackApi {
         plans.push(self.w.apply_plan(Op::Batch(ops.to_vec()), true)?);
         let mut brought = vec![];
         for (l, ends) in turned {
-            let at_terminal = || self.line_ends(l).iter().any(|(_, n)| n.terminal && ends.contains(&n.station));
+            let at_terminal = || self.w.net.line_ends(l).iter().any(|(_, n)| n.terminal && ends.contains(&n.station));
             if !self.w.net.line_constructed(l) || (self.runs_join(l) && !at_terminal()) {
                 continue;
             }
             // What this act builds is built on the plan, and the rest is in nobody's way yet.
-            let needed = self.needed_crossovers(l, &ends, View { planned_stations: false, crossovers_in_way: false, ..View::Waiting });
+            let needed = self.w.net.needed_crossovers(l, &ends, View { planned_stations: false, crossovers_in_way: false, ..View::Waiting });
             // The line needs them all, so where one would bring a move that is switched off they all wait, and the line too.
             if needed.is_empty() || self.w.net.moves_brought(needed.iter().copied(), &[]).iter().any(|g| g.off) {
                 continue;
@@ -311,7 +258,7 @@ impl TrackApi {
         }
         let users = std::cell::OnceCell::new();
         if !clear_st.is_empty() {
-            users.get_or_init(|| self.crossover_users());
+            users.get_or_init(|| self.w.net.crossover_users());
         }
         let pre_built = self.w.net.edge_built.clone();
         let mut laid = super::crossovers::Laid::default();
@@ -369,7 +316,7 @@ impl TrackApi {
         }
         let mut edges: Vec<u32> = net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).collect();
         edges.extend(net.back_only_edges(line));
-        edges.extend(self.line_crossovers(line));
+        edges.extend(self.w.net.line_crossovers(line));
         let mut stops = net.line_stops(line).to_vec();
         stops.extend(net.line_runs(line).iter().flatten().map(|s| s.node));
         for &n in &stops {
@@ -1046,21 +993,8 @@ impl TrackApi {
                 Err(i) => return self.refuse(i),
             };
             let st = plan.stations;
-            let mut waited = vec![];
-            let net = &self.w.net;
-            if self.turnbacks_enabled() {
-                let lines = if st.iter().any(|&s| net.node_ok(s) && (!net.station_built(s) || net.has_blueprint_platforms(s))) {
-                    self.rail_lines().collect()
-                } else {
-                    let planned_single = |&e: &u32| net.edge_ok(e) && !net.edge_built[e as usize] && net.edge_tracks[e as usize] == 1;
-                    let mut hosts: Vec<u32> = targets.iter().map(|t| t.edge).filter(planned_single).flat_map(|e| self.single_hosts(e)).collect();
-                    hosts.sort_unstable();
-                    net.lines_over(&hosts)
-                };
-                waited = self.waited_crossovers(lines);
-            }
             let ops = if pre.is_empty() { plan.ops } else { [pre.clone(), plan.ops].concat() };
-            let r = self.run_and_clean(Op::Batch(ops), &waited);
+            let r = self.run_answered(Op::Batch(ops));
             if r == 0 {
                 self.removal_done = plan.took;
                 return 0;
@@ -1425,7 +1359,7 @@ impl TrackApi {
         gone.dedup();
 
         let mut ops: Vec<Op> = gone.iter().map(|&id| Op::DeleteEdge { id }).collect();
-        ops.extend(self.unlink_ops(&gone));
+        ops.extend(self.w.unlink_ops(&gone));
 
         // Partial-track reductions (`0 < drop < n`) and split-node explicit `Conns`
         let net = &self.w.net;

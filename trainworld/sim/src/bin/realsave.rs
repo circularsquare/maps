@@ -260,7 +260,7 @@ fn main() {
         let id = net.alloc_line();
         let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
         let name = names::tidy_line(&name, "").unwrap_or(name);
-        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick: train, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
+        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick: train, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], xo_taken: vec![], back: None }));
         if r.is_ok() {
             n_lines_ok += 1;
             side_votes.push((id, l["kind"].as_str().unwrap(), l["route"].as_str().unwrap_or(""), tph[0].max(tph[1]) as f64));

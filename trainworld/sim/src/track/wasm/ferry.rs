@@ -65,7 +65,7 @@ impl TrackApi {
         }
         let mut data = LineData {
             name, symbol: String::new(), colour, stops: ports.to_vec(), path: vec![], tph: [0.0; 3], trains: Some([0; 3]), auto: Some([high, medium, low]),
-            cars: 1, pick: Default::default(), bus: None, ferry: Some(r), group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], rows: 0, x: Default::default(), fare_dist: false, exact: false, circuit: Default::default(), xo_drops: vec![], back: None,
+            cars: 1, pick: Default::default(), bus: None, ferry: Some(r), group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], rows: 0, x: Default::default(), fare_dist: false, exact: false, circuit: Default::default(), xo_drops: vec![], xo_taken: vec![], back: None,
         };
         // T-3767: as a bus line's (`set_bus_line`)
         data.x = crate::track::net::Extra::of_high(&data);

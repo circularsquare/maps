@@ -88,7 +88,7 @@ fn t6537_open_oval_runs_one_lap() {
 fn t6537_turn_again_and_undo() {
     let (mut a, l, [first, second, _]) = oval_line(false);
     a.set_auto_crossovers(true);
-    a.auto_turnbacks = true;
+    a.w.net.auto_turnbacks = true;
     assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 2, 0, 0, "Oval".into()), 0, "{}", a.issues());
     a.settle_owed();
     let stands = |a: &TrackApi| a.w.svc.lines[l as usize].close_stands();
@@ -229,7 +229,7 @@ fn t5695_run_end_turnaround_counted_once() {
     let cy = a.w.net.route_cycle(&cr).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, crate::track::runs::PathHint::Stops(&lap));
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], back: None };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], xo_taken: vec![], back: None };
     a.w.net.set_line(id, Some(d)).unwrap();
     a.w.reload();
     assert_eq!(a.w.net.end_turns(a.w.net.shunt_m(&a.w.net.line_run_stops(id)), &stops, &lap, LoopKind::Balloon, lap.last().copied()).len(), 1);
@@ -301,7 +301,7 @@ fn t5695_run_end_turnaround_counted_once() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
         stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0],        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], back: Some(RoutedBack { path: cy.runs[1].clone() }),
+        only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], xo_taken: vec![], back: Some(RoutedBack { path: cy.runs[1].clone() }),
     };
     a.w.net.set_line(l, Some(d)).unwrap();
     a.w.reload();
@@ -476,7 +476,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0,
             stops: stops.to_vec(), path: lap.clone(), tph: [6.0, 3.0, 1.0],            cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
             outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
-            only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], back: None,
+            only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], xo_taken: vec![], back: None,
         };
         a.w.net.set_line(id, Some(d)).unwrap();
         a.w.reload();

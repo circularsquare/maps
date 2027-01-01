@@ -186,7 +186,7 @@ fn t6021_exact_loops_keep_no_partway() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EB".into(), colour: 0,
         stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0],        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: true, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], back: None,
+        only: vec![], fare_dist: false, exact: true, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], xo_taken: vec![], back: None,
     };
     let exact_routed = CycleInput::route(net, id, &d_exact, View::Planned).expect("exact balloon routes");
     assert_eq!(
@@ -240,7 +240,7 @@ fn t6021_exact_loops_keep_no_partway() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EC".into(), colour: 0,
         stops: cstops.clone(), path: ring_lap.clone(), tph: [6.0, 3.0, 1.0],        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: true, circuit: crate::track::net::Circuit::new(cruns), xo_drops: vec![], back: None,
+        only: vec![], fare_dist: false, exact: true, circuit: crate::track::net::Circuit::new(cruns), xo_drops: vec![], xo_taken: vec![], back: None,
     };
     let exact_circle = CycleInput::route(net, cid, &dc, View::Planned).expect("exact circle routes");
     assert_eq!(

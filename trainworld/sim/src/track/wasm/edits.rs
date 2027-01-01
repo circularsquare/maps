@@ -913,7 +913,7 @@ impl TrackApi {
     }
 
     pub(super) fn run_move_nodes(&mut self, nodes: &[u32], op: Op) -> u32 {
-        if !self.turnbacks_enabled() {
+        if !self.w.net.turnbacks_enabled() {
             return self.run(op);
         }
         let mut touched = vec![];
@@ -953,8 +953,7 @@ impl TrackApi {
         }
         touched.sort_unstable();
         touched.dedup();
-        let waited = self.waited_crossovers(self.w.net.lines_over(&touched));
-        self.commit_station_relay(vec![op], &touched, &waited, &[], |a, o| a.run(o))
+        self.commit_station_relay(vec![op], &touched, &[], |a, o| a.run(o))
     }
 
     /// What `move_node` would do, without doing it: `[ok (1/0), cost change US$M, edges, then
@@ -1594,7 +1593,7 @@ impl TrackApi {
             self.money_short.take(),
             self.crossover_offer.take(),
             std::mem::take(&mut self.removal_done),
-            self.placed_turnbacks.clone(),
+            self.w.net.placed_turnbacks.clone(),
             self.w.net.line_broken.clone(),
             self.last_click_tier,
         );
@@ -1602,7 +1601,7 @@ impl TrackApi {
         let value = f(self);
         let (out_issues, rows, offer) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.impact), self.crossover_offer.is_some());
         self.w.roll_back(self.dry.take().unwrap().undo.into_iter().rev(), &saved.6);
-        (self.issues, self.impact, self.money_short, self.crossover_offer, self.removal_done, self.placed_turnbacks, self.last_click_tier) =
+        (self.issues, self.impact, self.money_short, self.crossover_offer, self.removal_done, self.w.net.placed_turnbacks, self.last_click_tier) =
             (saved.0, saved.1, saved.2, saved.3, saved.4, saved.5, saved.7);
         DryOut { value, issues: out_issues, rows, offer }
     }
@@ -1610,7 +1609,7 @@ impl TrackApi {
     /// `ask`, a read of what a click on `at` would do, in stretches (`Hover`): where it pauses (`pointer_paused`) the answer
     /// is none, and the same question asked again goes on from there.
     pub(super) fn pointed<T>(&mut self, at: Pointed, ask: impl Fn(&mut Self) -> T) -> T {
-        let question = (at, self.turnbacks_enabled());
+        let question = (at, self.w.net.turnbacks_enabled());
         let stretch = |a: &mut Self| {
             a.w.net.hover.point(question);
             let out = ask(a);
@@ -1634,7 +1633,7 @@ impl TrackApi {
         if self.dry.is_some() {
             return edit(self);
         }
-        self.w.net.hover.click((at, self.turnbacks_enabled()));
+        self.w.net.hover.click((at, self.w.net.turnbacks_enabled()));
         let r = edit(self);
         self.w.net.hover.close();
         r

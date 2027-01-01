@@ -655,7 +655,7 @@ impl TrackApi {
                     continue;
                 };
                 let np = net.track(ot).piece;
-                if np == u32::MAX || net.edge_barred(np, tram) || net.is_crossover_single(np) || self.is_auto_turnback(np) {
+                if np == u32::MAX || net.edge_barred(np, tram) || net.is_crossover_single(np) || self.w.net.is_auto_turnback(np) {
                     continue;
                 }
                 let turn = ang_deg(head_in(net, np, ow), h_out);
@@ -856,8 +856,8 @@ impl TrackApi {
             for q in 1..path.len() {
                 let (p0, p1) = (path[q - 1], path[q]);
                 let (e0, e1) = (path_edge(p0), path_edge(p1));
-                let auto0 = self.is_auto_turnback(e0);
-                let auto1 = self.is_auto_turnback(e1);
+                let auto0 = self.w.net.is_auto_turnback(e0);
+                let auto1 = self.w.net.is_auto_turnback(e1);
                 let enter_xo = auto1 && !auto0;
                 let leave_xo = auto0 && !auto1;
                 let rev = !enter_xo && !leave_xo && net.turns_back(p0, p1) && {
@@ -994,7 +994,9 @@ impl TrackApi {
             let rail_parts = rail_parts.get_or_insert_with(|| Parts::new(net, false));
             let tram_parts = tram_parts.get_or_insert_with(|| Parts::new(net, true));
             let open = !exact_closed(&runs[0]);
+            // (a gap on any hop comes first: track there lays again the crossovers that turn trains at a one-way piece)
             let mut found = false;
+            let mut against = None;
             'line: for r in 0..runs.len() {
                 for i in 0..runs[r].len().saturating_sub(1) {
                     match self.pair_gap(joins, rail_parts, tram_parts, &circuit, r, i, tram) {
@@ -1003,24 +1005,23 @@ impl TrackApi {
                             found = true;
                             break 'line;
                         }
-                        PairGap::Joined => {
-                            let end_xo = open && i == 0 && self.turnbacks_enabled();
+                        PairGap::Joined if against.is_none() => {
+                            let end_xo = open && i == 0 && self.w.net.turnbacks_enabled();
                             if let HopWay::Against(tk) = self.hop_way(runs[r][i].node, runs[r][i + 1].node, tram, end_xo) {
-                                let (from, to, pt) = self.opposed_place(line, station, runs)
-                                    .unwrap_or_else(|| (runs[r][i].serves, runs[r][i + 1].serves, track_middle(net, tk)));
-                                push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
-                                found = true;
-                                break 'line;
+                                against = Some((runs[r][i].serves, runs[r][i + 1].serves, tk));
+                                // (a stop clicked now is refused here, whatever stopped the line before)
+                                if station != u32::MAX { break 'line; }
                             }
                         }
-                        PairGap::Unnamed => {}
+                        PairGap::Joined | PairGap::Unnamed => {}
                     }
                 }
             }
             if found {
                 continue;
             }
-            if let Some((from, to, pt)) = self.opposed_place(line, station, runs) {
+            let one_way = self.opposed_place(line, station, runs).or_else(|| against.map(|(from, to, tk)| (from, to, track_middle(net, tk))));
+            if let Some((from, to, pt)) = one_way {
                 push(line, REASON_ONE_WAY, from, to, 0.0, pt, pt);
             } else if station == u32::MAX {
                 // A missing stored return can also mean the search refused a hop after the turn.

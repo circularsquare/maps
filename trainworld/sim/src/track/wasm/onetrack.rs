@@ -173,10 +173,9 @@ impl TrackApi {
 
     pub(super) fn commit_platform_edit(&mut self, node: u32, ops: Vec<Op>, charged: bool) -> u32 {
         let commit = |a: &mut Self, op| if charged { a.commit(op, EditMode::charged()) } else { a.run(op) };
-        if self.turnbacks_enabled() {
+        if self.w.net.turnbacks_enabled() {
             let home = self.w.net.home_of(node).map(|(piece, _)| piece);
-            let waited = self.waited_crossovers(self.w.net.lines_over(home.as_slice()));
-            self.commit_station_relay(ops, home.as_slice(), &waited, &[], commit)
+            self.commit_station_relay(ops, home.as_slice(), &[], commit)
         } else {
             commit(self, Op::Batch(ops))
         }

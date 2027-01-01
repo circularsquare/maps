@@ -75,7 +75,7 @@ export function cornersArr(p: CornerInput[]): Float64Array {
 }
 
 /** `why`: the edit's reasons where they are not the track model's own (`issues`) */
-export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string; /** T-7163 */ clickTier?: [number, number] };
+export type Applied = { r: number; noop?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string; /** T-7163 */ clickTier?: [number, number] };
 
 function withClickTier(a: TrackApi, out: Applied): Applied {
   if (out.r !== 0) return out;
@@ -472,9 +472,9 @@ function applyInner(op: EditOp): Applied {
       return { r: a.take_place(op.line, op.out) };
     case "finalizeLineCrossovers": {
       const res = a.finalize_line_crossovers(op.line);
-      const crossovers = res.length >= 6 ? { built: res[0], cost: res[1], unpaid: res[2], unpaidCost: res[3] } : undefined;
-      if (res.length >= 6 && res[2] > 0) return { r: 1, crossovers, ...(res[5] > 0 ? { dirty: true } : {}) };
-      if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) return { r: 0, crossovers };
+      const crossovers = res.length ? { built: res[0], cost: res[1], unpaid: res[2], unpaidCost: res[3] } : undefined;
+      if (res[2] > 0) return { r: 1, crossovers };
+      if (res[0] > 0) return { r: 0, crossovers };
       return { r: 0, noop: true };
     }
     case "acceptCrossoverOffer":

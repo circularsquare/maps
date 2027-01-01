@@ -207,10 +207,13 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
     let scene = |past_x2: bool, beyond: f64| {
         let (mut a, l, [sa, x1, x2, sb], far) = detour_line();
         if past_x2 {
-            let at = a.droppable_crossovers(l).chunks(3).find(|x| x[1] > 6000.0).map(|x| [x[1], x[2]]).expect("B's crossover");
-            assert_eq!(a.drop_auto_crossover(l, at[0], at[1]), 0, "{}", a.issues());
+            let laid = a.droppable_crossovers(l);
+            let [at_b, at_a] = [true, false].map(|b| laid.chunks(3).find(|x| (x[1] > 6000.0) == b).expect("a crossover at each end"));
+            // (built, as a planned one goes when the line loses its way)
+            assert_eq!(a.construct(&[at_a[0] as u32], &[]), 0, "{}", a.issues());
+            assert_eq!(a.drop_auto_crossover(l, at_b[1], at_b[2]), 0, "{}", a.issues());
         }
-        (a.auto_crossovers, a.auto_turnbacks) = (false, false);
+        (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (false, false);
         let end = 12000.0 + beyond;
         let c = node(&mut a.w, end, 0.0, 0);
         edge(&mut a.w, sb, c, &[], 0).unwrap();
@@ -368,7 +371,7 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;
-    (t.auto_crossovers, t.auto_turnbacks) = (false, false);
+    (t.w.net.auto_crossovers, t.w.net.auto_turnbacks) = (false, false);
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issues());
     assert_eq!(t.put_via(l, past_b, 0, 0.5, None, Some(place_of(&t, l, 0, 0)), false), 0, "{}", t.issues());
@@ -1847,7 +1850,7 @@ fn t8528_picks_move_with_the_side() {
     // before it, it is the same platform.
     let one_sign = |a: &TrackApi, l: u32| {
         let end = ends_of(a, l)[0];
-        let [out, back] = a.stored_paths(l);
+        let [out, back] = a.w.net.stored_paths(l);
         assert!(end.turns_here() && end.picked() && a.w.net.turns_back(*out.last().unwrap(), back[0]), "{end:?}");
         end.place.unwrap()
     };

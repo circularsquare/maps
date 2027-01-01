@@ -1269,7 +1269,7 @@ fn t7530_a_line_turning_on_a_split_leg_runs_after_loading() {
     let stops = [w, a.last_stations()[0]];
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
-    let against = |a: &TrackApi| a.stored_paths(l).into_iter().flatten().any(|&p| a.w.net.track_of(p).is_none());
+    let against = |a: &TrackApi| a.w.net.stored_paths(l).into_iter().flatten().any(|&p| a.w.net.track_of(p).is_none());
     assert!(!a.line_broken(l) && against(&a), "it runs back against the leg's way: {}", a.line_issue(l));
 
     let bytes = save_split_as_04(&mut a, joints, south, north, false);
@@ -1707,7 +1707,7 @@ fn t7381_beta_split_singles_and_auto_crossovers() {
                 a.w.net.edge_recs[e as usize].set_join(1, Join::Loose);
             }
         }
-        a.w.net.auto_turnbacks = auto_xos.to_vec();
+        a.w.net.placed_turnbacks = auto_xos.iter().map(|&xo| (xo, 0)).collect();
         let encode = |api: &TrackApi| crate::track::save::encode(&api.w.net);
         let base = encode(a);
         let mut bytes = base.clone();
@@ -1916,6 +1916,8 @@ fn t7381_beta_split_singles_and_auto_crossovers() {
         let (sx, sy, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(south), slen * 0.35);
         let (nx, ny, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(north), nlen * 0.65);
         assert_eq!(a.add_route(&ends(on_edge(south, sx, sy), on_edge(north, nx, ny)), &[], 1, false), 0, "{}", a.issues());
+        // (built, as a load takes a planned one off that no line needs)
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let m_s = node_near(&a, sx, sy);
         let m_n = node_near(&a, nx, ny);
         let xo = piece(&a, m_s, m_n);

@@ -15,7 +15,7 @@ import { shiftAt } from "../game/localTime";
 import { between, lagged, table, type KindOf } from "../game/moneyTiming";
 import { type PackedOutlines } from "../map/coarseOutlines";
 import { NEW_LINE_CARS, START_CLOCK, type GameMode, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
-import type { ClockDelivery, FromClock, ToClock } from "./protocol";
+import type { BuildSettings, ClockDelivery, FromClock, ToClock } from "./protocol";
 import { ledgerDays } from "./ledgerStore";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
@@ -356,6 +356,8 @@ export const cs = {
   diagramInside: { stations: new Set<number>(), stops: new Set<number>() },
   newLineCars: NEW_LINE_CARS,
   newLineHeadway: {} as NewHeadways,
+  /** the player's settings that building reads, for each new track model (`useBuildSettings`) */
+  build: null as BuildSettings | null,
   newLineWeekendShare: null as number | null,
   guide: undefined as GuideSave | undefined,
   guideWanted: false,

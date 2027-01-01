@@ -1,5 +1,6 @@
 use super::platpic::PICTURE_ROW;
 use super::*;
+use crate::track::runs::exact_closed;
 use crate::track::wasm::test_util::{api_bare as api, free};
 
 pub(super) fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
@@ -778,7 +779,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     });
     assert!(has_4track_alt, "alt rows must include 4-track slot {expected_4_slot} (alt_stub_slot={alt_stub_slot}): {:?}", alt.rows);
 
-    let found = a.line_crossovers(l);
+    let found = a.w.net.line_crossovers(l);
     assert!(found.contains(&xo1) && found.contains(&xo2), "the line must take both legs ({xo1}, {xo2}): {found:?}");
     assert_eq!(picture_line_platforms(&a, es, l), 2);
 
@@ -1387,7 +1388,7 @@ fn done_builds_every_crossover_of_a_taken_offer() {
 
     offered(&mut a);
     a.clear_crossover_offer();
-    assert_eq!(a.finalize_line_crossovers(0), [0.0; 6], "not taken");
+    assert_eq!(a.finalize_line_crossovers(0), [0.0; 5], "not taken");
     assert!(a.save() == start && a.cash() == cash);
 
     let price = offered(&mut a);
@@ -1416,6 +1417,259 @@ fn done_builds_every_crossover_of_a_taken_offer() {
     a.set_auto_crossovers(true);
     assert_eq!(a.remove_line(0), 0, "{}", a.issues());
     assert_eq!(built(&a), 2);
+}
+
+/// R124: a stop added and clicked off again after another edit. Crossovers laid for it automatically go with that click. Those
+/// of an offer the player took stay, through a save too, until Done builds and charges them all, an undo or the player's
+/// delete takes them off, or their line goes, however far off they are. Clicked off at once, the stop takes the offer back.
+#[test]
+fn a_taken_offers_crossovers_stay_until_done() {
+    use crate::track::wasm::test_util::{at_node, auto_off, node_near};
+    // `far`: the added stop is on a piece of its own, well over 2 km past the one before it.
+    let scene = |auto: bool, far: bool| {
+        let mut a = double_road(false, &[]);
+        auto_off(&mut a);
+        if far {
+            let end = at_node(&a, node_near(&a, 4000.0, 0.0));
+            assert_eq!(a.add_route(&[end, free(8000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+            assert_ne!(piece_on(&a, [3900.0, 0.0]), piece_on(&a, [4100.0, 0.0]), "premise: two pieces");
+        }
+        let stops = [2500.0, if far { 7000.0 } else { 3500.0 }].map(|x| stop_on(&mut a, [x, 0.0]));
+        let mut f = Fork::new(a, [2000.0, 0.0], -400.0);
+        let l = f.a.new_line_id();
+        assert_eq!(run_line(&mut f.a, l, &[f.b, stops[0]]), 0, "{}", f.a.issues());
+        assert_eq!(f.a.construct_all(), 0, "{}", f.a.issues());
+        f.a.settle_owed();
+        let (before, cash) = (singles(&f.a), f.a.cash());
+        if auto {
+            f.a.set_auto_crossovers(true);
+            assert_eq!(f.a.toggle_stop(l, stops[1]), 0, "{}", f.a.issues());
+        } else {
+            assert_ne!(f.a.toggle_stop(l, stops[1]), 0);
+            assert_eq!(f.a.accept_crossover_offer(), 0, "{}", f.a.issues());
+        }
+        let new: Vec<u32> = singles(&f.a).into_iter().filter(|x| !before.contains(x)).collect();
+        assert!(!new.is_empty() && f.a.w.net.line_stops(l).contains(&stops[1]), "premise: {}", f.a.issues());
+        let past = |x: &u32| f.a.w.net.node_x[f.a.w.net.edge_a[*x as usize] as usize] > 6100.0;
+        assert!(new.iter().any(past) == far, "premise: one over 2 km past the piece the line is left on");
+        f.a.settle_owed();
+        (f.a, l, stops[1], new, before, cash)
+    };
+    let planned = |a: &TrackApi| {
+        let mut xos: Vec<u32> = a.w.net.planned_by_game().collect();
+        xos.sort_unstable();
+        xos
+    };
+    let marked = |a: &TrackApi, l: u32| a.w.net.taken_planned(a.w.net.line_xo_taken(l)).len();
+    let off = |a: &mut TrackApi, l: u32, stop: u32| {
+        assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(!a.w.net.line_stops(l).contains(&stop) && !a.line_broken(l));
+    };
+    let other_edit = |a: &mut TrackApi| assert_eq!(a.add_route(&[free(0.0, 5000.0), free(1000.0, 5000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+
+    let (mut a, l, stop, new, before, _) = scene(true, false);
+    assert_eq!(planned(&a), new);
+    other_edit(&mut a);
+    off(&mut a, l, stop);
+    assert_eq!(singles(&a), before, "automatic ones go");
+
+    let (mut a, l, stop, new, before, start) = scene(false, false);
+    off(&mut a, l, stop);
+    assert!(singles(&a) == before && a.w.net.line_xo_taken(l).is_empty(), "clicked off at once");
+    assert_eq!(a.finalize_line_crossovers(l), [0.0; 5]);
+    assert!((a.cash() - start).abs() < 1e-6, "nothing is charged: {} of {start}", a.cash());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!((planned(&a), marked(&a, l)), (new.clone(), new.len()), "one undo brings them back, still taken");
+
+    for far in [false, true] {
+        let (mut a, l, stop, new, before, _) = scene(false, far);
+        other_edit(&mut a);
+        off(&mut a, l, stop);
+        assert_eq!(planned(&a), new, "taken ones stay");
+        assert_eq!(a.w.net.unused_planned(&new, None), new, "premise: no line needs them");
+        assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+        assert_eq!(singles(&a), before, "far {far}: they go with their line");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!((planned(&a), marked(&a, l)), (new.clone(), new.len()), "far {far}");
+
+        let copy = a.new_line_id();
+        assert_eq!(a.copy_line(l, copy, "Copy".into(), None, None, None), 0, "{}", a.issues());
+        assert!(a.w.net.line_xo_taken(copy).is_empty() && planned(&a) == new);
+        assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+        assert_eq!(singles(&a), before, "far {far}: a copy of the line has taken no offer");
+    }
+
+    let (mut a, l, stop, new, before, start) = scene(false, false);
+    other_edit(&mut a);
+    off(&mut a, l, stop);
+    let saved = a.save();
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    assert!(b.load(&saved));
+    assert_eq!((planned(&b).len(), marked(&b, l)), (new.len(), new.len()), "a load leaves them");
+    assert!(b.save() == saved);
+    assert_eq!(a.delete_edge(new[0]), 0, "{}", a.issues());
+    assert_eq!(planned(&a), new[1..], "the player takes one off");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(planned(&a), new);
+
+    let cash = a.cash();
+    let fin = a.finalize_line_crossovers(l);
+    let built = |a: &TrackApi| new.iter().filter(|&&x| a.w.net.edge_ok(x) && a.w.net.edge_built[x as usize]).count();
+    assert!(fin[0] == new.len() as f64 && fin[1] > 0.0 && (cash - a.cash() - fin[1]).abs() < 1e-6, "{fin:?}: {}", a.issues());
+    assert_eq!(built(&a), new.len());
+    // (T-8352: an undo builds them again where they still stand planned, so they go with the edit that took the offer)
+    for what in ["the stop is back", "the other edit is undone"] {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert!(a.w.net.line_stops(l).contains(&stop) && built(&a) == new.len() && (cash - a.cash() - fin[1]).abs() < 1e-6, "{what}");
+    }
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(singles(&a) == before && a.w.net.line_xo_taken(l).is_empty(), "the offer is not taken");
+    assert!((a.cash() - start).abs() < 1e-6, "and paid back: {} of {start}", a.cash());
+}
+
+/// Crossovers taken with an offer that a later stop makes useless go when that stop is added, and Done neither builds nor
+/// charges them, whether the later stop needs an offer of its own or runs over a crossover that is there already, or is at
+/// a station the line has (`closing_a_loop_ends_an_offer`).
+#[test]
+fn a_later_stop_leaves_out_an_earlier_offers_useless_crossover() {
+    use crate::track::wasm::test_util::{auto_off, draw_xo};
+    for there in [false, true] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(8000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        auto_off(&mut a);
+        let stops = [2500.0, 3500.0, 7000.0].map(|x| stop_on(&mut a, [x, 0.0]));
+        if there {
+            draw_xo(&mut a, 6700.0, -2.0, 6780.0, 2.0);
+            draw_xo(&mut a, 6820.0, 2.0, 6900.0, -2.0);
+        }
+        let mut f = Fork::new(a, [2000.0, 0.0], -400.0);
+        let l = f.a.new_line_id();
+        assert_eq!(run_line(&mut f.a, l, &[f.b, stops[0]]), 0, "{}", f.a.issues());
+        assert_eq!(f.a.construct_all(), 0, "{}", f.a.issues());
+        f.a.settle_owed();
+        let mut a = f.a;
+        let before = singles(&a);
+        let new = |a: &TrackApi| singles(a).into_iter().filter(|x| !before.contains(x)).collect::<Vec<u32>>();
+
+        assert_ne!(a.toggle_stop(l, stops[1]), 0);
+        assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+        let first = new(&a);
+        assert_eq!(first.len(), 2, "premise: one to change track on, one to turn on");
+
+        let code = a.toggle_stop(l, stops[2]);
+        assert_eq!(code == 0, there, "premise: {}", a.issues());
+        if !there {
+            assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+        }
+        a.settle_owed();
+        assert!(a.w.net.line_stops(l).contains(&stops[2]) && !a.line_broken(l), "{}", a.issues());
+        let now = new(&a);
+        let (left, used) = (first.iter().filter(|x| now.contains(x)).count(), a.w.net.line_crossovers(l));
+        assert_eq!(left, 1, "there {there}: the one the line no longer turns on goes, {first:?}, {now:?}");
+        assert!(now.iter().all(|x| used.contains(x)), "there {there}: {now:?}, {used:?}");
+
+        // The later stop clicked off at once is its undo: the earlier offer's come back, still taken.
+        let taken = |a: &TrackApi| a.w.net.taken_planned(a.w.net.line_xo_taken(l)).len();
+        assert_eq!(a.toggle_stop(l, stops[2]), 0, "{}", a.issues());
+        assert_eq!((new(&a), taken(&a)), (first.clone(), 2));
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(new(&a), now);
+        // After another edit the line may stop running, as a stop always comes off (R35). The stop it now ends at, clicked off
+        // and on again, is offered its crossover once more.
+        let mut edits = 2;
+        assert_eq!(a.add_route(&[free(0.0, 5000.0), free(1000.0, 5000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.toggle_stop(l, stops[2]), 0, "{}", a.issues());
+        a.settle_owed();
+        if a.line_broken(l) {
+            assert_eq!(a.toggle_stop(l, stops[1]), 0, "{}", a.issues());
+            assert_ne!(a.toggle_stop(l, stops[1]), 0, "there {there}: no offer");
+            assert_eq!(a.accept_crossover_offer(), 0, "there {there}: {}", a.issues());
+            a.settle_owed();
+            assert!(a.w.net.line_xo_taken(l).len() > 0);
+            edits += 2;
+        }
+        assert!(!a.line_broken(l) && a.w.net.line_stops(l).contains(&stops[1]), "there {there}: {}", a.issues());
+        for _ in 0..edits {
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+        }
+        assert_eq!(new(&a), now);
+
+        let (cash, cost) = (a.cash(), now.iter().map(|&x| a.w.net.edge_cost[x as usize]).sum::<f64>());
+        let fin = a.finalize_line_crossovers(l);
+        assert_eq!(fin[0], now.len() as f64, "{fin:?}: {}", a.issues());
+        assert!((cash - a.cash() - fin[1]).abs() < 1e-6 && fin[1] >= cost - 1e-6, "{fin:?}, {cost}");
+        assert!(new(&a) == now && now.iter().all(|&x| a.w.net.edge_built[x as usize]));
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(new(&a), first, "undoing the later stop brings the earlier offer's back");
+        // (T-8352: what Done built and still stands stays built, so the one that came back is the only one planned)
+        let back: Vec<u32> = first.iter().copied().filter(|x| !now.contains(x)).collect();
+        let planned: Vec<u32> = a.w.net.taken_planned(a.w.net.line_xo_taken(l)).iter().map(|x| x.0).collect();
+        assert_eq!((a.w.net.line_xo_taken(l).len(), planned), (2, back));
+    }
+    closing_a_loop_ends_an_offer();
+}
+
+/// The line A - B - C, its crossovers taken with an offer, closed at A once the track goes all the way round.
+fn closing_a_loop_ends_an_offer() {
+    use crate::track::wasm::test_util::{at_node, auto_off, node_near};
+    let mut a = api();
+    a.set_cash(1e10);
+    auto_off(&mut a);
+    let corners = [[-2000.0, 0.0], [0.0, 1500.0], [2000.0, 0.0], [0.0, -1500.0]];
+    let bends = [[-2000.0, 1500.0], [2000.0, 1500.0], [2000.0, -1500.0], [-2000.0, -1500.0]].map(|[x, y]| [x, y, 400.0, 0.0]);
+    let quarter = |a: &mut TrackApi, i: usize| {
+        let [from, to] = [corners[i], corners[(i + 1) % 4]];
+        let end = |a: &TrackApi, [x, y]: [f64; 2], joined: bool| if joined { at_node(a, node_near(a, x, y)) } else { free(x, y) };
+        let ends = [end(a, from, i > 0), end(a, to, i == 3)].concat();
+        assert_eq!(a.add_route(&ends, &bends[i], 2, false), 0, "{}", a.issues());
+    };
+    (0..3).for_each(|i| quarter(&mut a, i));
+    let [sa, sb, sc] = [[-800.0, 1500.0], [800.0, 1500.0], [800.0, -1500.0]].map(|at| stop_on(&mut a, at));
+    let l = a.new_line_id();
+    if run_line(&mut a, l, &[sa, sb]) != 0 {
+        assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    let before = singles(&a);
+    let new = |a: &TrackApi| singles(a).into_iter().filter(|x| !before.contains(x)).collect::<Vec<u32>>();
+    let taken = |a: &TrackApi| a.w.net.taken_planned(a.w.net.line_xo_taken(l)).len();
+
+    assert_ne!(a.toggle_stop(l, sc), 0);
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    let first = new(&a);
+    quarter(&mut a, 3);
+    assert!(!first.is_empty() && new(&a) == first && taken(&a) == first.len(), "premise: {first:?}, {:?}", new(&a));
+
+    assert_eq!(a.set_stops(l, &[sa, sb, sc, sa]), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(!a.line_broken(l) && exact_closed(&a.w.net.line_runs(l)[0]), "{}", a.issues());
+    assert!(new(&a).is_empty(), "no train turns on a loop: {:?}", new(&a));
+    let cash = a.cash();
+    assert_eq!(a.finalize_line_crossovers(l)[0], 0.0);
+    assert_eq!(a.cash(), cash);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!((new(&a), taken(&a)), (first.clone(), first.len()));
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+
+    // Which edits of the loop add a stop: not one that starts it elsewhere, or runs it one way.
+    let ends = |a: &mut TrackApi, edit: &dyn Fn(&mut TrackApi) -> u32| {
+        assert_eq!(edit(a), 0, "{}", a.issues());
+        let mut d = a.w.net.line_data(l).unwrap();
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        d.xo_taken = vec![1];
+        a.w.net.end_offer(l, &mut d);
+        d.xo_taken.is_empty()
+    };
+    assert!(!ends(&mut a, &|a| a.take_stop(l, sa)), "its first stop off");
+    assert!(!ends(&mut a, &|a| a.set_line_one_way(l, true)), "one way round");
+    assert!(!ends(&mut a, &|a| a.one_way_stop(l, sb)), "a stop made one way");
+    assert_eq!(a.one_way_stop(l, sb), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[free(0.0, 5000.0), free(1000.0, 5000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert!(ends(&mut a, &|a| a.one_way_stop(l, sb)), "and both ways again");
 }
 
 /// T-7401 (D1): the same crossover is offered where automatic ones are off, and none is laid where there is no room, no
@@ -1495,7 +1749,7 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     assert!(!old.line_broken(broken) && !old.line_broken(l), "{}", old.issues());
     assert_eq!(old.load_changes(&[]), [4, broken, 0]);
     // (a crossover splits pieces the running line uses, so its route is compared by length)
-    let length = |a: &TrackApi| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
+    let length = |a: &TrackApi| -> f64 { a.w.net.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
     assert_eq!([&alone, &old].map(|a| singles(a).len()), [before.len(), drawn], "only what drawing the broken line lays");
     assert!((length(&old) - length(&alone)).abs() < 1.0, "{} with the broken line, {} alone", length(&old), length(&alone));
 
@@ -1720,7 +1974,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
         assert!(!trunk_slots.is_empty(), "alt rows must include 4-track trunk rows: {:?}", alt.rows);
         assert!(trunk_slots.iter().all(|&s| s == 0 || s == 3), "alt trunk rows must be on slot 0 or 3 only: {trunk_slots:?}");
 
-        let found = a.line_crossovers(l);
+        let found = a.w.net.line_crossovers(l);
         assert!(legs.iter().all(|x| found.contains(x)), "the line must take both legs {legs:?}: {found:?}");
         assert_eq!(picture_line_platforms(a, es, l), 2);
         unused_leg
@@ -1768,7 +2022,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
         .expect("inner single on slots 1 and 2");
     assert_eq!(leg_slots(&a, inner_xo), [1, 2], "inner single must join trunk slots 1 and 2");
 
-    let found = a.line_crossovers(l);
+    let found = a.w.net.line_crossovers(l);
     assert!(!found.contains(&inner_xo), "the line must ignore the inner single {inner_xo}: {found:?}");
     a.w.settle_owed();
     let _ = check_outer(&a, l, [kept_leg, mate_leg]);
@@ -1867,8 +2121,8 @@ fn a_shared_crossover_goes_with_the_line_that_needed_it() {
         assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
         l
     });
-    let planned: Vec<u32> = singles(&a).into_iter().filter(|&x| a.is_blueprint_turnback(x)).collect();
-    assert!(planned.iter().any(|x| lines.iter().all(|&l| a.line_crossovers(l).contains(x))), "one is shared: {planned:?}");
+    let planned: Vec<u32> = singles(&a).into_iter().filter(|&x| a.w.net.is_blueprint_turnback(x)).collect();
+    assert!(planned.iter().any(|x| lines.iter().all(|&l| a.w.net.line_crossovers(l).contains(x))), "one is shared: {planned:?}");
     let fin = a.finalize_line_crossovers(lines[1]);
     assert!(fin[0] > 0.0 && fin[1] > 0.0, "{fin:?}");
     let all = (a.save(), a.cash());
@@ -1931,10 +2185,10 @@ fn seven_platforms_off_a_double_share_an_x() {
     let over = |a: &TrackApi, way: &AltWay| -> Vec<u32> {
         way.entries.iter().map(|&p| path_edge(p)).filter(|&x| a.w.net.crossover(x).is_some()).collect()
     };
-    let ways = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::Planned);
+    let ways = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.w.net.stored_paths(l), View::Planned);
     let before = ways(&a);
     let crossed: Vec<[Vec<u32>; 2]> = before.iter().map(|w| w.each_ref().map(|w| over(&a, w.as_ref().expect("a way")))).collect();
-    let route: Vec<u32> = a.stored_paths(l).concat().iter().map(|&p| path_edge(p)).collect();
+    let route: Vec<u32> = a.w.net.stored_paths(l).concat().iter().map(|&p| path_edge(p)).collect();
     let spare = x_legs.iter().copied().find(|x| !route.contains(x)).expect("the line runs over one leg");
     // Tracks that meet the line's own track of the double join its run before the X; the others cross by the spare leg.
     let across = crossed.iter().filter(|c| c.concat() == [spare]).count();
@@ -1950,7 +2204,7 @@ fn seven_platforms_off_a_double_share_an_x() {
 
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
-    let running = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::AsBuilt);
+    let running = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.w.net.stored_paths(l), View::AsBuilt);
     let built = running(&a);
     assert!(built.iter().flatten().all(Option::is_some), "{built:?}");
 

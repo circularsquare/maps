@@ -54,7 +54,7 @@ impl TrackApi {
         // The save's decimetre grid keeps the waypoint in place across a load.
         let len = net.edge_len[edge as usize];
         let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
-        let ask = ViaAsk { id, out, by, spot: TrackSpot { piece: edge, key, s }, auto_xo: self.auto_crossovers };
+        let ask = ViaAsk { id, out, by, spot: TrackSpot { piece: edge, key, s }, auto_xo: self.w.net.auto_crossovers };
         let from = net.edit_from(id);
         let prices = CrossoverPrices::default();
         let untried = self.untried();
@@ -126,7 +126,7 @@ impl TrackApi {
             return Ok(r);
         }
         // A pick over new crossovers says only that no trip on existing track is near, where they may be laid.
-        let far = (pick.runs.is_none() && self.auto_crossovers).then(|| {
+        let far = (pick.runs.is_none() && self.w.net.auto_crossovers).then(|| {
             route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
                 .filter(|cy| via_trip_ok(&self.w.net, id, &d, pick.place.run, &cy.runs))
         }).flatten();

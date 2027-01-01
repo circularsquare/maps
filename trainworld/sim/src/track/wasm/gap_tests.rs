@@ -339,6 +339,30 @@ fn t6139_one_way_single_refusal_marks_track() {
     assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, sb, sc));
     assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
 
+    // A loop in two halves, stopped by missing track from B to C: a stop added right after A, refused for one-way track, is
+    // marked there, not at the gap. (A click on the station itself puts it next to the gap, where nothing refuses it.)
+    let test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = test_util::scenes::double_ring();
+    let x = station(&mut a, -300.0, 1500.0, "X");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let id = line(&mut a, &[st_a, st_b, st_c, st_d, st_a]);
+    let near_at = test_util::scenes::piece_near;
+    for side in [-2000.0, 2000.0] {
+        for y in [-800.0, -700.0] {
+            assert_eq!(a.add_point(near_at(&a, side, y), side, y), 0, "{}", a.issues());
+        }
+        assert_eq!(a.delete_edge(near_at(&a, side, -750.0)), 0, "{}", a.issues());
+    }
+    let north = near_at(&a, -550.0, 1500.0);
+    assert_eq!(a.set_tracks_way(&[north; 2], &[0, 1], &[W; 2]), 0, "{}", a.issues());
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (1, st_b, st_c), "{fs:?}");
+    assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+    assert_ne!(a.put_stop_by(id, place_of(&a, id, 0, 0), false, x, 2, 255), 0, "one-way track refuses the stop");
+    assert!(a.issue_kinds().contains("OneWayReach"), "{}", a.issue_kinds());
+    let fs = faults(&a, &[id], &[x]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, st_a, x), "{:?}", fs[0]);
+
     // All three tracks run into N, where trains turn and run back to the singles: T's circle on the track trains don't come in
     // on applies, and the reason given is that one. M keeps trains from running against the arrows to T to turn there.
     let mut a = tracks(&[(600.0, &[W, E, E])]);
@@ -526,7 +550,7 @@ fn seoul_joint_marks_crossover_gap() {
     assert_eq!(a.platform_stop(id, st_w, 1, k1_w as u32), 0, "{}", a.issues());
     assert_eq!(a.platform_stop(id, st_e, 0, k1_e as u32), 0, "{}", a.issues());
     assert!(!a.line_broken(id), "line should run around the unjoined slot via automatic crossovers");
-    let has_auto = a.w.net.line_path(id).iter().any(|&p| a.is_auto_turnback(crate::track::net::path_edge(p)));
+    let has_auto = a.w.net.line_path(id).iter().any(|&p| a.w.net.is_auto_turnback(crate::track::net::path_edge(p)));
     assert!(has_auto, "expected automatic crossover around M");
 
     let fs = faults(&a, &[id], &[u32::MAX]);
@@ -574,7 +598,7 @@ fn joined_gap_clears_mark_and_keeps_crossover() {
     assert_eq!(fs.len(), 1, "{fs:?}");
     assert_eq!(fs[0].reason, 4, "{:?}", fs[0]);
     assert!((fs[0].metres - 30.0 / a.w.net.k_at(0.0)).abs() < 3.0, "{:?}", fs[0]);
-    let auto_xos: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.is_auto_turnback(e)).collect();
+    let auto_xos: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.is_auto_turnback(e)).collect();
     assert!(!auto_xos.is_empty(), "expected automatic crossovers");
 
     // Now join track 1 (south, y = -2) across the 30 m gap.
@@ -583,7 +607,7 @@ fn joined_gap_clears_mark_and_keeps_crossover() {
 
     let fs_after = faults(&a, &[id], &[u32::MAX]);
     assert!(fs_after.is_empty(), "joining the gap must clear the mark: {fs_after:?}");
-    assert!(auto_xos.iter().any(|&xo| a.is_auto_turnback(xo)), "goal-keeping: automatic crossovers stay after join");
+    assert!(auto_xos.iter().any(|&xo| a.w.net.is_auto_turnback(xo)), "goal-keeping: automatic crossovers stay after join");
 }
 
 #[test]
@@ -591,7 +615,7 @@ fn end_turnback_gets_no_mark() {
     let (a, _, _) = crate::track::wasm::crossovers::turns::turns_tests::double_line(true, 0);
     assert!(!a.line_broken(0));
     let back = a.w.net.back_path(0).unwrap_or_default();
-    let has_auto = a.w.net.line_path(0).iter().chain(back.iter()).any(|&p| a.is_auto_turnback(crate::track::net::path_edge(p)));
+    let has_auto = a.w.net.line_path(0).iter().chain(back.iter()).any(|&p| a.w.net.is_auto_turnback(crate::track::net::path_edge(p)));
     assert!(has_auto, "fixture must actually cross an automatic turnback crossover");
     let fs = faults(&a, &[0], &[u32::MAX]);
     assert!(fs.is_empty(), "ordinary end turnback must get no mark: {fs:?}");
@@ -1070,7 +1094,7 @@ fn draw_missing(a: &mut TrackApi, gap: usize) {
 
 /// Its automatic crossovers, and how many of them are blueprint.
 fn auto_xos(a: &TrackApi) -> [usize; 2] {
-    let xos: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.is_auto_turnback(e)).collect();
+    let xos: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_auto_turnback(e)).collect();
     [xos.len(), xos.iter().filter(|&&e| !a.w.net.edge_built[e as usize]).count()]
 }
 
@@ -1140,10 +1164,11 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
     let bytes = |a: &TrackApi| crate::track::save::encode(&a.w.net);
     let (mut a, stops) = gapped(2);
     let id = gapped_line(&mut a, &stops);
-    let (before, [all, blueprint]) = (bytes(&a), auto_xos(&a));
+    let before = bytes(&a);
+    assert_eq!(auto_xos(&a), [0, 0], "the broken line keeps none");
     draw_missing(&mut a, 0);
     assert!(!a.line_broken(id), "{:?}", faults(&a, &[id], &[u32::MAX]));
-    assert_eq!(auto_xos(&a), [all + 1, blueprint + 1]);
+    assert_eq!(auto_xos(&a), [2, 2]);
     a.settle_owed();
     let after = bytes(&a);
     assert_eq!(a.undo(), 0);
@@ -1152,11 +1177,11 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
     assert!(bytes(&a) == after && !a.line_broken(id), "redo brings both back");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(!a.line_broken(id));
-    assert_eq!(auto_xos(&a), [all + 1, 0]);
+    assert_eq!(auto_xos(&a), [2, 0]);
 
     // The end crossover deleted as track stays gone when track is drawn on from there, nearby or beside.
     let xo_c = (0..a.w.net.edge_count() as u32)
-        .find(|&e| a.w.net.edge_ok(e) && a.is_auto_turnback(e) && a.crossover_spot(e)[0] > 1070.0)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.is_auto_turnback(e) && a.crossover_spot(e)[0] > 1070.0)
         .expect("C's crossover");
     assert_eq!(a.delete_edge(xo_c), 0, "{}", a.issues());
     assert!(a.line_broken(id));
