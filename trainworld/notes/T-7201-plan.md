@@ -12,7 +12,7 @@ closing half below is a real dry run. **The "in" half needs new Wikidata answers
   spit (Q217101) 32, tombolo (Q498274) 4. None is larger than both, so all go in. Gorge has no class of its own here. How many already have a counted kind wasn't asked: step 2's report shows it.
 - **Shoals are mostly banks out at sea** (Dogger Bank). `ATTRACTION_REACH_M` gives one over 2 km from homes and jobs no visits, but it would still take a share of its country's tourists and stand on the map. So a shoal, spit or tombolo counts
   only within that reach of a pack's homes or jobs, if the script can tell; if it can't, the worker reads every shoal kept and says how many stand at sea, before step 2 lands.
-- **The Grand Canyon (Q118841) comes in** as a canyon. Uluru (inselberg) and Ha Long Bay (bay) stay out; that question is with Anita and doesn't hold the build. Jiuzhaigou is in already.
+- **The Grand Canyon (Q118841) is a canyon by class but does not come in yet**: the limit on visits per area (`AREA_MAX`) cuts it to about 51,000, under the 100,000 floor. T-8634 brings it in. Change no limit here, and expect no row for it. Uluru (inselberg) and Ha Long Bay (bay) stay out; that question is with Anita and doesn't hold the build. Jiuzhaigou is in already.
 - Jurong Bird Park has an official closing date (P3999 = 2023-01-03), so the rule drops it. Syonan Jinja has no sign: it gets its `LEFT_OUT` line. The Istana goes by OSM's office tag.
 - The script's `UA` names this project to an outside service: make it `python-requests (data script)`.
 - **From the plan check** (T-7201-check.md), all taken:
