@@ -3791,7 +3791,6 @@
   "updates.v06Change101": "fixed track and trains past 180° longitude not showing on the flat map, and ferries going the long way round the world",
   "updates.v06Change102": "fixed buses hidden under rail lines on the same street in the schematic",
   "updates.v06Change103": "fixed circle lines having no line bullet in the schematic",
-  "updates.v06Change104": "you can add friends in Community and see the networks they share",
   "updates.v06Change105": "a shared network can update itself once a day while the game is open. needs to be enabled for previously shared networks",
   "updates.v06Change106": "games up to 6 MB can be kept on your account (was 4 MB)",
   "updates.v06Change107": "in big games, a new line shows up on the map much faster as you add its stops",

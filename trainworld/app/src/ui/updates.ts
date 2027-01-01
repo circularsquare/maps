@@ -129,7 +129,6 @@ export const UPDATES: Update[] = [
       ["updates.v06Change101", "schematic", "fix"],
       ["updates.v06Change102", "schematic", "fix"],
       ["updates.v06Change103", "schematic", "fix"],
-      ["updates.v06Change104", "community"],
       ["updates.v06Change105", "community"],
       ["updates.v06Change106", "community"],
       ["updates.v06Change107", "performance"],

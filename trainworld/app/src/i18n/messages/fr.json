@@ -3791,7 +3791,6 @@
   "updates.v06Change101": "corrigé : les voies et les trains au-delà de 180° de longitude n’apparaissaient pas sur la carte plate, et des ferries faisaient le tour du monde par le chemin le plus long",
   "updates.v06Change102": "corrigé : des bus étaient cachés sous les lignes ferrées de la même rue dans le schéma",
   "updates.v06Change103": "corrigé : les lignes circulaires n’avaient pas de pastille de ligne dans le schéma",
-  "updates.v06Change104": "vous pouvez ajouter des amis dans Communauté et voir les réseaux qu’ils partagent",
   "updates.v06Change105": "un réseau partagé peut se mettre à jour tout seul une fois par jour tant que le jeu est ouvert. à activer pour les réseaux déjà partagés",
   "updates.v06Change106": "vous pouvez garder des parties de 6 Mo au maximum sur votre compte (4 Mo auparavant)",
   "updates.v06Change107": "dans les grosses parties, une nouvelle ligne apparaît bien plus vite sur la carte pendant que vous ajoutez ses arrêts",

@@ -3791,7 +3791,6 @@
   "updates.v06Change101": "corrigido: vias e trens além da longitude de 180° não apareciam no mapa plano, e balsas davam a volta mais longa ao redor do mundo",
   "updates.v06Change102": "corrigido: ônibus ficavam escondidos sob linhas de trem na mesma rua no esquema",
   "updates.v06Change103": "corrigido: linhas circulares não tinham símbolo no esquema",
-  "updates.v06Change104": "você pode adicionar amigos em Comunidade e ver as redes que eles compartilham",
   "updates.v06Change105": "uma rede compartilhada pode se atualizar sozinha uma vez por dia enquanto o jogo estiver aberto. nas redes já compartilhadas, é preciso ativar isso",
   "updates.v06Change106": "jogos de até 6 MB podem ficar na sua conta (antes 4 MB)",
   "updates.v06Change107": "em jogos grandes, uma linha nova aparece no mapa muito mais rápido enquanto você adiciona as paradas",
