@@ -1,164 +1,80 @@
-# T-5138 A2 plan: whose turn it is, and saving with it
+# T-5138 A2 plan: taking turns, and saving with the turn
 
-Written 12-31 against shonei-server `a4b2ee0` and maps master `cb898d80c`. Nothing was built or run. Builds on `T-5138-A1-plan.md`, on the same branch and in the same folder (its section 5), under the same switch. Server only.
+Rewritten 2027-01-01 against `tw-shared-maps` after part one. It folds in `T-5138-A-check.md` and replaces the plan of 12-31 (in git, `8c26bd20c`). Nothing built or run.
+Hers, settled: taking turns; the score counts for the owner only; whoever has the turn may do everything in the map; the owner can go back to before any of the last 5 turns.
 
-**Invariant: a shared map is saved only by the page that holds the current turn number, on top of the newest version. Anything else is refused and changes nothing.**
-So the server never overwrites someone's work. What is refused is still in that person's browser and becomes their own copy. Nothing simpler works: the version number alone would let two people take turns overwriting each other, and the turn alone would let a page that never loaded the newest version save over it.
+**Only Anita can decide**
+- Two of your friends who aren't friends with each other are both on your map: do they see each other's names? My pick: no, they see "another player", and you see everyone's.
 
-## 1. The rule, as one function
+**Invariant: a shared map is saved only by whoever holds the turn, on top of the newest version. Everything else is refused and changes nothing.**
+So the server never overwrites work, and what is refused is still in that person's browser. The version number alone would let two people overwrite each other in turns; the turn alone would let a page save over a version it never loaded.
 
-The design has three calls (`check`, `take`, `release`). One is enough: **`POST /trainworld/shared/<map>/check`** `{device, n, edited, want, done}`.
-`turnStep(turn, live, who, request, now)` is a pure function that gives the next state and the answer, so every row below is a table test.
+## 1. The turn
+On disk, in the map's record: `turn: {id, account, device, at}`, or none. `id` is random and new for each turn. In memory, under `shared.mu`: when the holder was last seen, when they last changed something, and one waiting request. After a restart the holder counts as seen at the start.
+**A holder who may not open the map holds nothing** (`sharedWith`, asked before the locks). So unfriending, a block, a ban, leaving and being taken off end a turn with no code of their own.
 
-**On disk**, in the map's record: `turn: {n, account, device}`. No account means nobody is building. `n` only goes up.
-**In memory**: when the holder was last seen and last changed something, one waiting request, and the newest version's number, time and saver.
+`turnStep(turn, live, caller, request, now)` is a pure function, so each row is a table test. A `want` is repeated every 5 s and forgotten after 60 s of silence. One waits at a time; "coming" pushes out "asked".
 
-| The page sends | Case | Result |
+| Page sends | Case | Result |
 |---|---|---|
-| any check | it holds the turn: same account, device and `n` | seen now; with `edited`, changed now |
-| `done` | it holds the turn | nobody holds it |
-| `want` | nobody holds it; or the holder wasn't seen for 3 minutes; or it is the same account and device (a reload) | **yours**: `n` goes up by one, and the answer carries the newest version's number |
-| `want` | I am the owner; or the holder is me on another device; or the holder changed nothing for 10 minutes | **coming**: the holder's next check says so. 40 s after this began it is **yours** |
+| any check | it holds the turn | seen now; with `edited`, changed now |
+| `done` | it holds the turn | given back: nobody holds it. Handing over is upload, wait for the answer, `done` |
+| `want` | nobody holds it, the holder is unseen for 3 minutes, or is this same account and device | **yours**, with a new id |
+| `want` | I own the map, the holder is me on another device, or the holder changed nothing for 10 minutes | **coming**: the holder's next check says so and it uploads; 40 s after this began, yours |
 | `want` | anyone else | **asked**: the holder sees it and decides |
 
-- A page that wants the turn repeats `want` every 5 s. A request not repeated for 60 s is dropped, so there is no "cancel" and a restart needs no repair.
-- One request waits at a time. "Coming" pushes out "asked"; otherwise the first stays. The 40 s start when it became "coming", so a holder always gets that notice.
-- **Hand over** is upload, wait for the answer, then `done`. The asker's next `want` gets the turn.
-- Every turn change is made under `gamesMu`, and so is every save. A save is therefore wholly before a take, whose answer then names it, or refused.
-- All times are the server's, kept as Go times, so a corrected server clock doesn't end a turn. A change of `n` is on disk before it is answered. If the write fails nothing changed: 503, and the page asks again.
+Turn changes and saves both hold `gamesMu`, so a save is wholly before a change of turn or refused. A new turn is on disk before it is answered. Times are the server's own, never a player's clock.
 
-**The answer**: `{rev, savedAt, by, turn: {mine, n, who, since}, wanted: {who, now}, want}`. `n` and `wanted` go only to the holder. The version comes from memory, read once from the owner's index.
+## 2. Requests
+**`POST /trainworld/shared/<map>/check`** `{device, turn, edited, want, done}`, `turn` being the last turn id the page had, also a lost one. Answer: `{rev, savedAt, by, mine, state, id, who, since, wanted: {who, now}}`.
+- `state`: `free`, `yours`, `coming`, `asked` or `taken`. `id` and `wanted` go only to the holder. `who` and `by` are `{id, name}`, empty by her answer above.
+- **`mine`: the newest version was saved in the turn the page named.** Nobody saved after it, so the page's own copy is ahead of it and may be sent on top. This covers a lost answer, a reload and a crash.
 
-## 2. Saving
+**`PUT /trainworld/shared/<map>/save`**: today's body, with `turn` in `meta`. Order: `sharedAccess`, the body, the save check, `sharedAccess` again (an upload can take minutes), `gamesMu`, the turn, `storeGameLocked` on the owner's account.
+- Refusals: 404 `gone`; 409 `elsewhere` (not your turn, `force` or not); 409 `moved` `{rev, mine}`; `newer`, `damaged`, `too-big` as today; 507 `full` (the owner's account); 429 `daily` (the sender's). A late holder whose turn nobody took may still save.
+- Space counts for the owner, the day's uploads for the sender. A friend can't rename the map, and never gets `used`. A friend's device id is stored nowhere: `writer` is then the word `friend`, and the quarantine record leaves it out.
+- The index gains `by` (a Friends id, only on a friend's save) and `turn`, both `omitempty`.
 
-**`PUT /trainworld/shared/<map>/save`**: today's multipart body, with `n` in `meta`. In order: `sharedAccess`; read the body; the save check; `sharedAccess` again (an upload can take minutes); `gamesMu`; the record still exists; the turn; `storeGameLocked` on the owner's account.
-- Not the current turn: 409 `elsewhere`. `force` is ignored.
-- `baseRev` isn't the newest: 409 `moved` with `rev` and `mine`. `mine` is true when the newest version was saved under this same `n`: the page's own upload whose answer was lost. Then it may send again. When false it must never retry.
-- `newer`, `damaged` and `too-big` as today. A holder not seen for 3 minutes whose turn nobody took may still save. A save counts as being seen.
+**Today's routes**: while a map is shared, `PUT /trainworld/games/<id>` answers 409 `elsewhere`, `force` or not. `claim` stays. With the switch off or `shared.json` unreadable it works as today. Stopping sets `writer` to the word `shared`, which no device matches.
+**The file** becomes version 2 (version 1 is still read), so a rolled-back server refuses it and can't drop turns.
+Check 120/min, 60 at once; save 30/min, 20 at once. A check reads the owner's index from disk: no copy of the version in memory to keep in step.
 
-**`storeGameLocked`** gets one optional part in `twStoreOpts` for a shared save, holding `n`, the sender's account and their Friends id. With it:
-- the version rule above replaces the writer and `force` rule, and a game that isn't there is `gone`, never created;
-- space counts for the owner, the day's uploads for the sender; a friend's save keeps the game's name, since a friend may not rename;
-- the stored `writer` is the device only when the owner saves, else the word `friend`, which no device can match, so the owner's list never carries a friend's device id;
-- `twGameMeta` gains `by` (a Friends id) and `turn` (the number); `used` is left out of a friend's answer, and `full` says the owner's account is full.
-
-**Old routes**: while a map is shared, `PUT /trainworld/games/<id>` is always 409 `elsewhere`, `force` or not. An old tab then stops autosaving and says so (`giveWay`). `claim` is unchanged: it only marks a device, and a refusal there is swallowed by old builds. Reads and delete stay. If `shared.json` can't be read, or the switch is off, the old route works as today.
-
-**The list and the turn**: a holder who is taken off or leaves loses the turn; stopping sharing deletes the record. Account deletion takes the record out before the games folder, so a save under way can't bring the folder back. After an ended friendship the turn runs out by itself in 3 minutes, and their saves are `gone` at once.
-
-## 3. Every way a turn can break
-
-Bob is a friend, Alice the owner. "Own copy" is a separate game in Bob's account. Nothing is ever merged, so work in an own copy has to be built again by hand.
-
-| What happens | Server | Bob sees and keeps | Alice sees and keeps |
-|---|---|---|---|
-| Bob's laptop sleeps with unsent changes; nobody takes the turn | still his, same `n` | wakes, uploads, keeps all | "nobody is building" after 3 minutes, then his version |
-| The same, Alice took it and saved | his save: `elsewhere` | a notice; his unsent changes (up to 2 minutes of building, or all since he lost the network) become his own copy; the map shows Alice's version | her version, untouched |
-| The same, Alice took it, saved nothing and let go | version unchanged | his page asks, gets the turn and uploads. Keeps all. While she still holds it his changes wait in his browser, and become his own copy if she saves | his version |
-| Two tabs in one browser | the later `want` gets a new `n` | the first tab turns to watching. The browser's lock on a saved game already stops both opening one slot; A4 must keep one slot a map | nothing |
-| Same person, two computers | "coming": the first uploads and lets go | the second loads the newest and builds. All kept | nothing |
-| Alice takes over while Bob's upload runs, and it arrives within 40 s | stored, then she gets the turn | all kept | loads the version with his last work |
-| It arrives after 40 s (6 MB on a slow line) | refused whole | his last changes become his own copy | the version before that upload |
-| Bob's network is cut during a hand-over | 40 s, then the turn passes | as asleep: own copy if anything was unsent | the last version that arrived |
-| The server restarts | the turn is on disk; the holder counts as just seen; requests are repeated within 5 s | keeps building; a cut upload goes again under the same `n` | waits up to 40 s more |
-| An upload is stored but its answer is lost | `moved`, `mine: true` | sends again, keeps all | an extra version, no loss |
-| Bob's computer clock is wrong | not used: turns go by the server's clock, conflicts by version number | nothing | nothing |
-| Alice removes Bob, or they stop being friends, mid-turn | 404 `gone` | unsent changes become his own copy, the map leaves his list | the last version that arrived |
-| Alice deletes the map or her account | 404 `gone` | the same | the map is gone |
-| Alice has the map open in an old tab | old `PUT` refused | nothing | that tab says the game is open on another device; its changes stay in that browser, or become a separate version once the map moves on |
-| Bob closes the tab with changes unsent | the turn runs out in 3 minutes | sent at his next visit if the map hasn't moved on, else his own copy | "nobody is building" after 3 minutes |
-
-**What A5 must do, or work is lost in spite of this**
-1. On a shared map never use `editedThere`, and never retry `moved` unless `mine`. Today's `upload` retries every `moved` on the newer number, which would overwrite Alice.
-2. Load the newest version before the first edit when the turn's answer names another number.
-3. Send `done` only after the upload's answer; closing with unsent changes sends none. Store `n` with the slot, one slot per map.
-4. Check in at once after waking, and from a thread that keeps running while trips calculate. **Measure this on the big save**: over 3 minutes of silence gives the turn away.
-
-## 4. Left out, and what it costs
-
-| Left out | Cost |
+## 3. When it goes wrong (Bob is the friend, Alice the owner; "own copy" is a separate game on Bob's account)
+| What | Result |
 |---|---|
-| The list of who has the map open (`here`) | The owner can't see who is watching. Building at the same time would add it later |
-| A reserved turn for the person who asked | A third friend opening the map in those 5 s gets it first. Rare with 5 people |
-| "Keep building" telling the asker no | They go on seeing "asked" |
-| Waiting longer than 40 s for a running upload | The slow line row above: an own copy, no loss |
-| Separate `take` and `release` calls; renaming without the turn | None; the owner takes the turn first |
+| Stale tab or sleeping laptop, nobody took the turn | the same turn still saves; nothing lost |
+| The same, Alice took it and saved | `elsewhere`; Bob's unsent changes become his own copy, and he sees Alice's version |
+| The same, Alice took it and saved nothing | Bob asks again, gets a new turn, and his changes go up |
+| Alice's tab from an older version of the game | its `PUT` is refused and nothing is overwritten; some of its paths say nothing to her until she reloads |
+| Crash before the upload is written | the index still names the old version; Bob's page sends it again in the same turn |
+| Crash after it is written, answer lost | `mine`: his page takes the new number and carries on |
+| Server restart | the turn is on disk; the waiting person's page asks again within 5 s |
+| Unfriended, taken off or blocked mid-turn | Bob's next request is `gone`, unsent changes become his own copy; Alice gets the turn at once |
+| Alice takes it back | 40 s for Bob's upload, then hers; what arrives later is refused and becomes his own copy |
+| Alice deletes the map, or stops sharing | as unfriended. Sharing again has new turn ids, so no old page fits |
+| Bob deletes his account | his place and his turn go in one change (`without`) |
 
-Not cut: the turn on disk. In memory only, a restart would start `n` again, and an old page's number could match. A3 must be in before the switch goes on: until then a friend's bad hour alone can push out the older copy.
+## 4. Earlier versions
+- When a save comes from another person than the version before it, that version is kept as a **turn copy**: the last 5, with who and when. A friend's bad hour can't push out the copy from before it.
+- They sit in the game's `backups` with the tier `turn`, after today's three. The scan, the 30-day clean-up, the restore tool and the byte counts then cover them unchanged. A version is kept once: as a turn copy, or as a backup. Short of room, the oldest turn copies go first; the one just made never goes, and the save is refused `full`.
+- **Going back** needs no new route: the owner's page takes the turn, loads a copy (`/games/<id>/backups/<n>`, up to 7 while the switch is on; the game's `fetchBackup` looks at 0 to 3 today) and saves. Owner only. At most 5 x 6 MB a map.
+- This replaces task A3. Its check for modded and sandbox stays in the page: the server could only repeat what the page claims.
 
-## 5. Privacy
+## 5. What the game's half needs (A5, before the switch goes on)
+1. Keep the map id, the turn id and `rev` with the slot, and send the old turn id after a reload. One slot per map.
+2. On a shared map use only `rev` and `mine`, never `editedThere` or a blind retry of `moved`. Load the newest version before the first edit if the number differs and it isn't `mine`.
+3. Check in every 20 s, every 5 s while wanting, and at once after waking, from a thread that runs while trips calculate. **Measure it on the big save**: 3 minutes of silence gives the turn away.
+4. Without the turn, refuse every edit at the clock worker's one entry. `done` only after the upload's answer.
+5. A friend's page sends no scores or achievements, and can't rename, turn on sandbox or build modded. The owner's page sends the score when it has the newest version. A friend's own copy never ranks.
 
-- Someone on the map can learn: whether **someone is building right now**, since when, when it was last saved, and by whom. That is the only sign of being online. Who is watching is never told, and the holder learns of a waiting person only when they press the button.
-- **Names**: `who` and `by` carry a name only when that person is my friend or me (`relation`), else they are empty and the page says "another player". So two friends of Alice who are strangers, or have blocked each other, don't learn each other's names. The owner sees the name of everyone still on the list.
-- No account id, device id, or space used in any answer. No access: the same 404 bytes as an unknown map, on both calls, decided before the body is read.
-
-## 6. Load and disk (estimates from the code and the sizes in the notes, not measured)
-
-Assumed: everyone has a shared map open all day, half build, a save every 2 minutes, watchers load one every 10. Typical save 111 KB, big 1 MB.
-
-| | 100 people | 1,000 people |
-|---|---|---|
-| Check-ins (800 bytes) | 5 a second | 50 a second; about 1% of a core, as each one counts up to 5,000 Community shares for the friend facts |
-| Saves in | 0.4 a second | 4 a second. The same people playing alone would send more, since watchers send none |
-| Traffic out a month: check-ins + downloads | 10 + 24 GB | 104 + 240 GB; with big saves only, 104 GB + 2.2 TB |
-| Turn changes written | under 1 a second | about 1 a second, a 0.2 MB file |
-| Memory, new disk | 10 KB, 40 KB | 100 KB, 0.4 MB. No copies of saves until A3 |
-
-The plan has 1 TB out a month and was heading for 410 GB on 12-27. **Traffic is what runs out first**: 1,000 people day and night add about 340 GB, past our 500 GB warning line, and big maps far more. If it grows, watchers can check once a minute (A5's number).
-For A3: 5 turn copies on 500 maps are 0.3 GB typical, 2.5 GB big, 15 GB at the 6 MB limit, of 40 GB for everyone.
-
-## What the player will see
-
-Nothing: the switch is off and no game calls this. No strings, no changelog item. Edit time, goals and track rules: untouched, 0 rows. **Derived state**: the newest version's number, time and saver in memory. Only the shared save writes it while a map is shared; a restart reads it again.
-
-## Tests, `trainworld_turn_test.go` (new)
-
-1. `TestTurnRule`: every row of section 1 on `turnStep`, each limit one second before and after; "coming" pushes out "asked"; an ask that turns into "coming" starts its own 40 s.
-2. `TestTurnAsleep`: the three sleeping rows. `TestTurnTwoTabs`: the first tab's save is refused. `TestTurnFailedWrite`: a take that can't be written changes nothing.
-3. `TestTurnTakenDuringUpload`: a body held open by the test. Finished before 40 s, the take's answer names it; after, 409 and no file left (`gameFiles`).
-4. `TestTurnRestart`: a new server on the same folder. Same `n` saves, the holder isn't timed out, a waiting request comes back by repeating.
-5. `TestTurnSave`: old `n`, no turn, `force`, an old `baseRev` with `mine` true and false. Nothing is written on a refusal.
-6. `TestTurnOldRoutes`: old `PUT` with and without `force` is refused, `claim` works, both as before after sharing stops, with the switch off, and with `shared.json` unreadable.
-7. `TestTurnSaveCounts`: space to the owner, uploads to the sender, the name kept, no `used` for a friend, `writer` never a friend's device.
-8. `TestTurnEnds`: taken off, left, unfriended, map deleted, account deleted during an upload. The deleted owner's folder doesn't come back.
-9. `TestTurnNames`: owner, friend, a friend's friend, someone blocked. No account or device id in any answer; no access gives the unknown map's bytes.
-
-Expected results that change: A1's `TestSharedFriendCannotWrite` (the map's save `PUT` is no longer 405), and `TestTwEveryRouteIsRateLimited` (one path, two calls, `+12` to `+13`). `TestTwGamesConflicts` and `TestTwOlderBuildNeverWritesOverNewer` pass unchanged.
-
-## Done when
-
-`go vet ./...`, `go test ./...` and `go test -race -run "TestTurn|TestShared" .` pass in the branch's folder (skip `-race`, and say so, if it needs a C compiler this PC lacks), `gofmt -l .` prints nothing, and a second model has tried to find an order of calls that overwrites a version its sender never loaded.
-
-## Server files
-
-All under `C:/Users/anita/projects/shonei-server-shared/`:
-- `trainworld_turn.go` (new): `twTurn`, `twTurnLive`, `turnStep`, `sharedNameFor`, `handleSharedCheck`, `handleSharedStore`
-- `trainworld_turn_test.go` (new)
-- `trainworld_shared.go`: `twSharedMap`, `handleSharedPut`, `handleSharedLeave`, `deleteAccount`, `registerTwSharedRoutes` (check 120/min, 60 at once; save 30/min, 20 at once)
-- `trainworld_games.go`: `twGameMeta`, `twPutMeta`, `twStoreOpts`, `storeGameLocked`, `handleGamePut`, the comment at the top
-- `trainworld.go`: `twRoutes`; `trainworld_test.go`: `TestTwEveryRouteIsRateLimited`; `trainworld_shared_test.go`; `docs/trainworld-api.md`, `CLAUDE.md`
+## 6. Tests and landings
+**Landing 1, turns and saving** (`trainworld_turn_test.go`): every row of section 1, one second before and after each limit; every row of section 3; an upload held open across the 40 s; a failed write changes nothing; old `PUT` with and without `force` while shared, after stopping and with the switch off; share, save, stop, share, stale save; space, uploads, name, `used` and device ids; names for owner, friend, stranger and blocked; no access gives the unknown map's bytes.
+**Landing 2, earlier versions**: five turns and a sixth; two saves by one person keep none; a full account; the clean-up and the scan; byte counts against the files on disk; an unshared game's index stays byte for byte as today.
+Two landings, one server deploy. The second changes how everyone's backups are made, so it gets its own review. Each: `go vet`, `go test` with the switch off and on. Expected results that change: `TestSharedFriendCannotWrite` (`PUT` on a save is no longer 405), `TestSharedFiles` (version 2 is read, 3 isn't) and `TestTwEveryRouteIsRateLimited`.
+About 30 minutes and 15 for an Opus agent, each with a review of 15 by another model that hunts for an order of calls that overwrites a version its sender never loaded.
+**What the player will see**: nothing, the switch is off. No strings, goals or track rules touched. Deletes: none.
 
 ## Production files
-
-None in the maps repo; started by hand, as A1. Deletes: none.
-
-## Time and builder
-
-About 30 minutes for an Opus agent, the one that built A1 if it is still there, then 15 for the review by another model. Basis: Friends' server part is logged at 17 minutes; this is smaller, but its tests are harder.
-
-VERDICT: simplest
-
-## After the check (orchestrator, 12-31; overrides the text above)
-
-From `T-5138-A-check.md`:
-- **A turn has a random id, not a number.** With a number, stopping and sharing again starts at 1, and a page that still says turn 1 could overwrite the friend's version (a restored
-  `shared.json` does the same). Test: share, save, stop, share, stale save is refused.
-- **Row added, shared to not shared:** stopping sets `writer` to a word no device matches, so the owner's old pages can't send again blindly. Test it. A5 settles a formerly shared
-  slot by version, never by two computers' clocks.
-- **Rows added, no loss:** a friend deleting their account mid-turn loses place and turn in one change; a save refused as `full`, `daily`, `too-big` or `newer` ends as an own copy;
-  after a reload before the answer, compare `rec.sent` as today, so no needless copy.
-- The old-tab row is partly wrong: a forced write that gets `elsewhere` in `openOnAccount` or `settleSlot` tells the player nothing. The game half (A5) mends it before the switch goes on.
-- `handleSharedCheck` follows A1's lock rule; the plan's in-memory turn state is guarded by `shared.mu` (say so in the code).
-- `by` and `turn` are `omitempty`: with the switch off every player's list and index stay byte for byte as today.
-- A friend's damaged upload stores no device id in the owner's quarantine record.
-- **Done when, added:** the whole suite also passes once with the switch on.
+None in the maps repo. In `C:/Users/anita/projects/shonei-server-shared/`:
+- Landing 1: `trainworld_turn.go` (new), `trainworld_shared.go`, `trainworld_games.go`, `trainworld_quarantine.go`, `trainworld.go`, `docs/trainworld-api.md`, `CLAUDE.md`, and the tests named above
+- Landing 2: `trainworld_games.go` (`backupsAfter`, `storeGameLocked`, `serveGame`), `trainworld_games_test.go`, `docs/trainworld-api.md`
