@@ -464,7 +464,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait (taking, 2027-01-01, agent t8640)
   - Context: New plan January 1: the train type of a line being drawn is worked out as its route is stored, in the click's own edit, where trams already are. withAutoFast goes, and T-8639 is folded in. After T-8637 and T-8294. Estimated on the big save: third quick stop 0.5 to 1 s (4 to 5 now).
   - Goal: A stop clicked right after another answers at once, no trains of the wrong type are bought, and an undo keeps the line's own choice of trains
-- T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
+- T-8645 [P4] {L:edit-speed} {waits:T-8614 on master, the same lines} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
   - Goal: No one city takes more than a few seconds of a save's opening
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less

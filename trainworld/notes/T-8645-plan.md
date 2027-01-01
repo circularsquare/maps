@@ -68,3 +68,8 @@ After an edit near Cairo or the Nile it is up to 6 or 7 s off the wait for new f
 
 ## Estimate
 20 minutes for Sonnet (T-8626, the same function and bigger, took 16), then the landing's checks. It can ride with any other sim landing.
+
+## From the check (wins over the text above)
+- A station on an island of its own (T-8614: `island_at` gives a finite start) searches from ring 0 as it does today, and leaves the last station's ring unchanged. Only a station without one starts at the bound and updates it.
+- The comparison against the plain search also holds a station with an island start and one whose nearest cell is an attraction's.
+- Built only once T-8614 is on master.
