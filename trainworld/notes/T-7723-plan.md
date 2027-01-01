@@ -6,6 +6,13 @@ It also slows buses in the hills, which Anita hasn't been asked about ("Not aske
 Scripts and tables: `artifacts/trainworld/scratch/t7723b/` (`fit.txt`, `short.txt`, `gap.txt`, `ctry.txt`, `rich.txt`, `names.txt`; `extract.py`
 then `sample.py` make the two big sample files again in 4 minutes).
 
+## Settled by world data, 01-01 (this section wins)
+- **Not before Anita's yes** (a-2027-01-01-11).
+- **The two sim landings are apart, not in one release.** Anita asked on 12-31 for all bus changes at once, in one bus update, so people's buses are touched only once. The bus half goes into it, with T-8595, T-8317 and T-8318 to T-8320.
+- **The demand half stands alone**: it changes the car's minutes (and rides to stations), reads the packs' new array, and touches no file under track/ or clockGround.ts. Its test that the bus and car figures agree (streets/tests.rs) is for flat ground until the bus half lands.
+- **Meanwhile, a known effect**: on steep main roads a bus is quicker than a car (Shimla to Solan about 30%, stops aside), so bus lines there draw too many riders until the bus update. Few lines, all in steep country. If the bus update is close behind, landing both together is better.
+- T-8246 doesn't share the light pass.
+
 ## For Anita
 Driving in steep country is too fast in the game, so trains there get too few riders. Shimla to Solan takes 44 minutes by car in the game and about
 105 in real life. The rule: the steeper the ground around the two ends of a drive, the slower its main roads and highways. Ground with a big highway
@@ -105,7 +112,7 @@ degrees, averaged over both ends; ground with a big highway counts as flat." (24
    (the note's 2,630 left out small effects).
 2. The market packs get the same figure per market zone (people-weighted over its sites), by the same stage. It enters no trip total, so no rows pass is needed.
 3. It can ship before the sim reads it: `pack.rs` ignores arrays it doesn't know.
-### Sim (the main orchestrator's), two landings in one release
+### Sim (the main orchestrator's), two landings (see the top: the buses' goes with the bus update)
 - **Demand.** `Zones` holds the factor. One function gives a zone's minutes a km (local, main, highway) and replaces the separate density-to-speed copies below.
 - **Buses.** The street grid carries the factor beside its speed; main-road and open-highway running is divided by it. Drawn trunk roads and busways stay flat, as highway cells do.
   Without this a bus from Shimla to Solan would be about 30% quicker than the car, stops aside.
