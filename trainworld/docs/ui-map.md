@@ -981,9 +981,11 @@ those who got on, less the load carried on.
   hair [T-1907]. Three sprites on a 2D canvas over the network; a frame loop
   runs only while a face is alive. Not in the demand views' way: the bubbles draw over them. One face
   in 100 that has no rare expression says something in a small speech bubble, in a language of the
-  station's country, and lives 3.5 s [T-5887]: an arriving remark, a phone hello, a greeting for the
-  local time or the way to another running line at the complex. Where `map/facePhrases.ts` has no
-  phrase there is no bubble, never one in another language.
+  station's country, and lives 3.5 s [T-5887]: small talk, a remark for their mood or the local
+  time, a phone hello, a greeting or the way to another running line at the complex. Every phrase
+  that fits has an equal chance, and the last 8 said anywhere on the map are not said again yet
+  [T-8617]. A country `map/facePhrases.ts` has no language for has no bubbles, never ones in
+  another language.
 - **Sound** [T-8330]: a dry marimba for buses including BRT, muted string for cable cars, harbor bell for
   ferries, a soft sine note for trains and trams. The marimba and the bell's strike use the same recording
   and stay silent until it loads. Each bell pitch is prepared once in idle time after decoding.
