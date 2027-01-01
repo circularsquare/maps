@@ -101,10 +101,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-3985 [P4] {L:real-networks} One station per real station in starts
-  - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
-  - Goal: Every start loads settled; rides within 2%.
-  - Other: 2-3 h. stage 12c. Before it, in order: 12a (was T-3983, 4-6 h, could start now, pipeline only): OSM platforms, stop areas, `railway:track_ref` and preferred direction from a trainworld-owned extract (or noritetsu's if it keeps them), one region first, its counts matching taginfo's. 12b (was T-3984, 4-6 h, also after stage 4f): island or side platforms and track order (AA/BB against side by side) for the sandbox starts and the 34 extract cities; the starts build, rides within 2%.
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -359,9 +355,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
-  - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
-  - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
   - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
   - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
@@ -381,7 +374,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8641 [P4] {L:real-networks} {waits:T-8573 on master, same file} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
-- T-8653 [P4] {L:real-networks} Rings mapped one way run one way
+- T-8653 [P4] {L:real-networks} Rings mapped one way run one way (taking, 2027-01-01, agent ringway)
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
 - T-8656 [P3] {L:real-networks} A track graph older than its map is refused
@@ -393,6 +386,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8661 [P2] {L:real-networks} No two real lines run the same stops
   - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
   - Goal: No two lines in a real network have the same stops, and Rome loses no trains to doubles.
+- T-8662 [P4] {L:real-networks} Cross-platform changes in the starting networks cost only the walk
+  - Context: From T-3985's count (artifacts/trainworld/scratch/t3985/result.json). Starting networks lay each pair of tracks side by side, 8 m apart, so no island platform forms, and a change that is cross-platform in reality costs the 2 minute penalty: Union Square 4,5/6, Times Square N,Q/R,W, Tokyo and Ueno Yamanote/Keihin-Tohoku. Needs the map's platforms and track order.
+  - Goal: Where the real platform is shared, the starting network has an island platform, and the change costs its walk.
 - T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included

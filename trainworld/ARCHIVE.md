@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3985 [P4] {L:real-networks} One station per real station in starts (2027-01-01): closed without code: the game already makes one station of platforms side by side (one click within 50 m, one station for riders within 100 m), so 3,077 of 3,345 doubled names in the 63 starting networks are one station. What is left, cross-platform changes, is its own task. Count: artifacts/trainworld/scratch/t3985/result.json.
+- T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them (2027-01-01): Done: a line keeps its planned track where tracks lie side by side, and takes its quickest way only if it can't be laid so. Networks get it at their next rebuild. Close check (Neon): done.
+- T-8660 [P1] {L:timetables} The picked train stays bold while another is hovered (2027-01-01): Done: the picked and the hovered train are both bold over the faded rest, as on the chart. Close check (Neon): done.
 - T-8654 [P3] {L:checks} The riders tool gives each sight to one zone (2027-01-01): closed without code: the rule it asked demand_mem to copy (one zone owns a sight) was taken out of T-8614 before it landed. In 9e1e21a3d the game gives a sight to every open zone within reach, as the tool does.
 - T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring (2027-01-01): Rings closed in the pipeline; players see them at the next rebuild of the networks. Close check (Neon): done.
 - T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces (2027-01-01): Joined junctions; trams 23, 27, 39 and A are measured at the next rebuild of the networks. Close check (Neon): done.
