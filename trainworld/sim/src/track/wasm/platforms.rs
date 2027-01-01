@@ -157,13 +157,17 @@ impl TurnEnd {
         }
         let back = d.back.as_ref().map_or(&[][..], |b| &b.path);
         let paths = [d.path.as_slice(), back];
-        // (a line without a route turns where it ends, and one with several platforms there has them where its trains turn past it too)
-        let turns = |r: usize| paths[r].last().zip(paths[run_after(d.balloon(), r)].first()).is_none_or(|(&a, &b)| net.turns_back(a, b));
         let made = crate::track::net::made(d);
+        let to_waypoint = |r: usize, line_side| super::passed_end::waypoint_past(net, d, (r, made[r].len() - 1), line_side);
+        // (a line without a route turns where it ends, and one with several platforms there has them where its trains turn past it too)
+        let turns = |r: usize| match paths[r].last().zip(paths[run_after(d.balloon(), r)].first()) {
+            Some((&a, &b)) => net.turns_back(a, b),
+            None => !to_waypoint(r, None),
+        };
         let terminal = net.station_upgrades(s) & crate::track::upgrades::TERMINAL != 0;
-        let passed = |r: usize| paths[r].iter().any(|&p| net.path_nodes(p).1 == s && net.arrive_side(p) == Some(side));
+        let passed = |r: usize| paths[r].iter().any(|&p| net.path_nodes(p).1 == s && net.arrive_side(p) == Some(side)) && !to_waypoint(r, Some(side));
         let ends = |r: usize, x: &RunStop| {
-            let turned = turns(r) || x.lit != 0;
+            let turned = x.lit != 0 || turns(r);
             if x.side == side { turned } else { terminal && !d.exact && !turned && passed(r) }
         };
         let visits: Vec<(usize, usize)> = (0..2)
@@ -849,6 +853,13 @@ fn platform_limit(trip: f64) -> f64 {
     trip + FREE_PLATFORMS_S
 }
 
+/// Whether the edit `from` made a line of kind `kind`, with the stops `runs` over `paths`, turn back at the end of its run `r`, on a
+/// platform the game may choose.
+pub(super) fn new_end(net: &Network, from: &EditFrom, kind: LoopKind, runs: &Runs, paths: [&[PathEntry]; 2], r: usize) -> bool {
+    kind != LoopKind::Circle
+        && runs[r].last().is_some_and(|s| from.gave_end(s) && !crate::track::runs::passes_end(net, paths, kind != LoopKind::None, r, s.node))
+}
+
 impl TrackApi {
     /// The last stop of line `l`'s run `r`, where its trains turn back. None on a circle, whose trains go on around.
     fn turn_stop(&self, l: u32, r: usize) -> Option<&RunStop> {
@@ -856,9 +867,10 @@ impl TrackApi {
         net.line_runs(l)[r].last().filter(|_| net.line_loop(l) != crate::track::net::LoopKind::Circle)
     }
 
-    /// Whether the edit `from` made line `l` turn back at the end of its run `r`, on a platform the game may choose.
-    fn new_end(&self, l: u32, r: usize, from: &crate::track::net::EditFrom) -> bool {
-        self.turn_stop(l, r).is_some_and(|s| from.gave_end(s))
+    /// `new_end` for line `l` as it is.
+    fn new_end(&self, l: u32, r: usize, from: &EditFrom) -> bool {
+        let net = &self.w.net;
+        new_end(net, from, net.line_loop(l), net.line_runs(l), self.stored_paths(l), r)
     }
 
     /// A way over another line's crossovers can run a whole lap too far. In that case only the
@@ -1150,7 +1162,7 @@ fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
 
 /// Prepare a candidate `LineData` before pricing or committing: unset a closed loop's kind when its first stop moved
 /// (unless `keep_kind` preserves `turn_end`'s explicit kind), move a one-way loop's waypoints off its second lap, and turn no
-/// trains at a stop that is no end any more (`turn_passed_ends`).
+/// trains at a stop that is no end any more (`turn_passed_ends`) or that a waypoint lies past (`turn_at_waypoints`).
 pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) {
     if !keep_kind {
         unset_moved_kind(net, id, d);
@@ -1159,6 +1171,7 @@ pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: b
         d.circuit.update_runs(net, |runs| runs[1].clear());
     }
     super::passed_end::turn_passed_ends(net, id, d);
+    super::passed_end::turn_at_waypoints(net, d);
 }
 
 /// Candidate `line` after `settle_edit`.

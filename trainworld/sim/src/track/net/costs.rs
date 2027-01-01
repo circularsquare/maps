@@ -566,9 +566,14 @@ impl Network {
 
     /// Ground metres between two nodes in a straight line: a passage's length (T-1281).
     pub fn passage_m(&self, a: u32, b: u32) -> f64 {
-        let (a, b) = (a as usize, b as usize);
-        let d = crate::track::frame::wrap_dx(self.node_x[a] - self.node_x[b]).hypot(self.node_y[a] - self.node_y[b]);
-        if self.frame().scaled() { d / super::frame::merc_k(0.5 * (self.node_y[a] + self.node_y[b])) } else { d }
+        let at = |n: u32| (self.node_x[n as usize], self.node_y[n as usize]);
+        self.apart_m(at(a), at(b))
+    }
+
+    /// Straight-line distance between two points of the plane, m.
+    pub(super) fn apart_m(&self, a: (f64, f64), b: (f64, f64)) -> f64 {
+        let d = crate::track::frame::wrap_dx(a.0 - b.0).hypot(a.1 - b.1);
+        if self.frame().scaled() { d / super::frame::merc_k(0.5 * (a.1 + b.1)) } else { d }
     }
 
     /// The passages (the player's links) and their prices, US$M (T-1281): a passage is constructed

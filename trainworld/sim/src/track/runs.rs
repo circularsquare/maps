@@ -1062,7 +1062,7 @@ pub fn run_after(is_loop: bool, r: usize) -> usize {
 
 /// Whether trains are known to go on past the stop at `node`, the last of run `r`, where a player's list would turn them
 /// (`RunStop::turns_here`). An old save's lists don't say so yet (`Network::ends_old`).
-pub(crate) fn passes_end(net: &Network, paths: &[Vec<PathEntry>; 2], is_loop: bool, r: usize, node: u32) -> bool {
+pub(crate) fn passes_end(net: &Network, paths: [&[PathEntry]; 2], is_loop: bool, r: usize, node: u32) -> bool {
     let Some((&a, &b)) = paths[r].last().zip(paths[run_after(is_loop, r)].first()) else { return false };
     let sides = net.arrive_side(a).zip(net.leave_side(b));
     !net.ends_old && [net.path_nodes(a).1, net.path_nodes(b).0] == [node; 2] && sides.is_some_and(|(came, left)| came != left)
@@ -1138,7 +1138,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
                 }
             }
             // (an automatic list doesn't turn trains, until Exact stops make it the player's)
-            if k != last || !turning || s.turns_here() && passes_end(net, cy_runs, is_loop, r, s.node) {
+            if k != last || !turning || s.turns_here() && passes_end(net, cy_runs.each_ref().map(Vec::as_slice), is_loop, r, s.node) {
                 s.lit = 0;
             }
         }

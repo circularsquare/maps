@@ -6,9 +6,10 @@ use super::slot_price::{choose_runs, choose_slots, Choice, Slots};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::detour::HOP_EXTRA_M;
-use crate::track::net::{Circuit, HopBounds, LineView, NewStop, View};
+use crate::track::net::{Circuit, HopBounds, HopEnd, LineView, NewStop, View};
 use crate::track::ring::RingEdit;
 use crate::track::runs::{exact_closed, stops_closed, PathHint, RunStop, Runs};
+use crate::track::vias::TrackSpot;
 
 #[cfg(test)]
 thread_local! {
@@ -541,23 +542,44 @@ impl<'a> HopWalks<'a> {
     /// For line `id` with the stop `new`.
     pub(super) fn new(net: &'a Network, id: u32, new: &RunStop) -> Self {
         let stands = net.line_data(id).map_or(vec![], |d| net.stop_stations(&d));
-        let pick = net.line_pick[id as usize];
-        let tram = net.stands_tram(&[stands.as_slice(), &[new.node]].concat(), pick);
+        HopWalks::among(net, stands, &[new.node], net.line_pick[id as usize])
+    }
+
+    /// For line `d` as it is.
+    pub(super) fn for_line(net: &'a Network, d: &LineData) -> Self {
+        HopWalks::among(net, net.stop_stations(d), &[], d.pick)
+    }
+
+    fn among(net: &'a Network, stands: Vec<u32>, new: &[u32], pick: TrainType) -> Self {
+        let tram = net.stands_tram(&[stands.as_slice(), new].concat(), pick);
         HopWalks { net, stands, tram, view: View::Planned.with_pick(pick), walked: Default::default() }
     }
 
     /// The shortest track from `from` to `to`. None where none is near their straight line, so no walk goes far over the network.
     fn walk(&mut self, from: u32, to: u32) -> Option<HopWalk> {
+        if let Some(&walk) = self.walked.get(&(from, to)) {
+            return walk;
+        }
+        let walk = self.track_to(from, to.into());
+        self.walked.insert((from, to), walk);
+        walk
+    }
+
+    fn track_to(&self, from: u32, to: HopEnd) -> Option<HopWalk> {
         let net = self.net;
-        *self.walked.entry((from, to)).or_insert_with(|| {
-            let (metres, way) = net.least_hop_m(from, to, self.tram, self.view, 2.0 * net.passage_m(from, to) + HOP_EXTRA_M)?;
-            Some((metres, [net.leave_side(*way.first()?), net.arrive_side(*way.last()?)]))
-        })
+        let (metres, way) = net.least_hop_m(from, to, self.tram, self.view, 2.0 * net.straight_m(from, to) + HOP_EXTRA_M)?;
+        Some((metres, [net.leave_side(*way.first()?), net.arrive_side(*way.last()?)]))
     }
 
     /// The side trains leave `from` by on the shortest track to `to`.
     pub(super) fn leaves_by(&mut self, from: u32, to: u32) -> Option<u8> {
         self.walk(from, to)?.1[0]
+    }
+
+    /// `leaves_by` to a waypoint.
+    pub(super) fn leaves_for(&self, from: u32, via: TrackSpot) -> Option<u8> {
+        let key = (from, via.piece, via.s.to_bits(), self.tram, self.view.pick as u8);
+        HopBounds::spot_side(self.net, key, || self.track_to(from, HopEnd::Spot(via))?.1[0])
     }
 
     /// A hop with no track near its straight line is one the wrong way, as long as that line.

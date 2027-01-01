@@ -1956,7 +1956,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   off platforms others run through only decides between equal plans (`RUN_THROUGH_LAYING_S`), so it never moves a
   crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s, and exact stops require their pinned platform track except at an end with a list of several platforms (`RunStop::lit`, `LRS1` flag 32), which takes any of them from either side (R24); an automatic end keeps to its list too, unless that leaves no route. A loop's closing hop arrives on the platform it
   leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). **Free platforms for a new end**
-  (`pick_free_platforms`): an edit that makes a line turn back at a station where it didn't (both ends, when it gives a line without a way one: edited, or by track drawn for it, with automatic crossovers off too) gives that end, unless the
+  (`pick_free_platforms`): an edit that makes a line turn back at a station where it didn't, its last stop that trains went on past among them (both ends, when it gives a line without a way one: edited, or by track drawn for it, with automatic crossovers off too) gives that end, unless the
   player picked its platform, two platforms side by side at a terminal, else one. Best first: fewest other lines stopping, turning or passing there (`place_users`),
   fewest ways in or out missing, two of one island, nearest the quickest route's. The first that existing track reaches with at most 60 s more
   round trip is taken, three routes searched at most, else the best that has the quickest route's platform.
@@ -2012,6 +2012,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   both laps start at always stays in both, and on a loop run one way it turns automatic. It stays as it is where the shortest track to the stops
   before and after it leaves the station by the same side (a station on a spur), and at a station that was no end. Undo gives the
   turning end back.
+  A waypoint past the last stop does the same (`turn_at_waypoints`, in `settle_edit` and in every line a waypoint click prices, `with_via`). A last stop with a
+  list of platforms, or picked on one-way track that runs against the trains coming in, becomes an ordinary stop: the list goes, and a picked stop
+  keeps one platform, its own first, else another of the list whose track runs with the trains coming in. Trains then stop there on the way out, and
+  the waypoints past it come first in the hop after it. Where every platform of the list is against them the stop keeps its own and trains
+  stop there on the way back, with those waypoints last in the hop before it. So it is one line whichever hop the click asked for. A waypoint is past the stop
+  where the shortest track to it leaves the station by the other side than trains come in by, found within twice the straight line plus 2 km;
+  with none found the stop stays as it is. An end that trains go past to a waypoint shows no turn back signs (`TurnEnd::at`). Taken off after another edit, the waypoint
+  leaves a picked stop its one platform: trains turn there again where they stopped on the way out, and where they stopped on the way back they still go
+  past and stop on the way back. An automatic stop is a new end then ("Free platforms for a new end").
   **The ends are where trains turn around** (R110): each time a route is stored,
   `LineData::cut_at_turns` puts them at the stops nearest the middle of its turns, whatever order the stops were clicked
   in. No stop, order or way changes. A line saved with a route that holds keeps its ends on opening, until its next edit.
@@ -2060,7 +2069,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   crossover cuts stays at its spot on the ground. Every stop and waypoint of a line has one number, its place in
   running order, stops and waypoints counted alike and each once (`Circuit::nth`), and one message takes a place off, moves it or puts a stop
   or waypoint in next to it (`linePlace`; `take_place`, `put_via`, `put_stop_by`). Next to a stop, a new waypoint goes in the
-  hop after it. Next to a waypoint, both searches use only the place next to it among that hop's waypoints. Whatever was asked, the waypoints
+  hop after it, unless it lies past a last stop that turned trains (`turn_at_waypoints`, above). Next to a waypoint, both searches use only the place next to it among that hop's waypoints. Whatever was asked, the waypoints
   of a hop are kept in the order the line's route passes them, worked out when the route is
   written to the line (`Network::set_line`, `passing_order`): two on one stretch of track go the way trains run there, since a search takes them in
   either order. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the

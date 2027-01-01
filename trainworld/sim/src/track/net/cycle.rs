@@ -52,6 +52,7 @@ mod opposed;
 mod cut_off;
 use cut_off::At;
 pub use aims::{HopBounds, NewStop};
+pub(in crate::track) use aims::HopEnd;
 use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
 pub use opposed::OpposedJoint;
 pub use propose::{Candidate, Candidates, Place, Proposal, StopTurn};

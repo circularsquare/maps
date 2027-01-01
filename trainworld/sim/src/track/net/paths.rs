@@ -312,6 +312,13 @@ impl Network {
         path.iter().all(|&p| self.entry_built(p) || own.contains(&path_edge(p)))
     }
 
+    /// Whether line `l`'s trains go on past the last stop of its run `r` (`passes_end`).
+    pub(in crate::track) fn line_passes_end(&self, l: u32, r: usize) -> bool {
+        let back = self.line_back[l as usize].as_ref().filter(|_| !self.line_runs_once(l)).map_or(&[][..], |b| &b.path[..]);
+        let is_loop = self.line_loop(l) != LoopKind::None;
+        self.line_runs(l)[r].last().is_some_and(|s| crate::track::runs::passes_end(self, [self.line_path(l), back], is_loop, r, s.node))
+    }
+
     /// Line `l` as an edit to its stops finds it. A line that waits only for its own crossovers was running: the game
     /// lays those in blueprint while the player edits stops and builds them after.
     pub fn edit_from(&self, l: u32) -> EditFrom {
@@ -320,7 +327,7 @@ impl Network {
             return EditFrom::new_line();
         }
         let turns = self.line_loop(l) != LoopKind::Circle;
-        let turned = Some(self.line_runs(l).iter().filter(|run| turns && run.len() > 1).filter_map(|run| Some(run.last()?.serves)).collect());
+        let turned = Some(self.line_runs(l).iter().enumerate().filter(|&(r, run)| turns && run.len() > 1 && !self.line_passes_end(l, r)).filter_map(|(_, run)| Some(run.last()?.serves)).collect());
         let back = self.line_back[l as usize].iter().flat_map(|b| &b.path);
         let mut own: Vec<u32> = self.line_path(l).iter().chain(back).filter(|&&p| !self.entry_built(p)).map(|&p| path_edge(p)).collect();
         own.sort_unstable();

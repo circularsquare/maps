@@ -78,7 +78,7 @@ impl TrackApi {
             Some(ViaSlot::WrongWay) => return self.refuse(Issue::OneWayReach { line: id }),
             Some(ViaSlot::Unrouted { place, past_end }) => {
                 for at in past_end {
-                    let res = self.lay_for_via(id, &with_via(&d, at), at.spot, &from);
+                    let res = self.lay_for_via(id, &with_via(&self.w.net, &d, at), at.spot, &from);
                     if self.w.net.hover.called_off() {
                         return HOVER_PAUSED;
                     }
@@ -86,13 +86,13 @@ impl TrackApi {
                         return code;
                     }
                 }
-                return self.commit_unrouted(id, &with_via(&d, place), vec![], Add);
+                return self.commit_unrouted(id, &with_via(&self.w.net, &d, place), vec![], Add);
             }
             Some(ViaSlot::Trip(pick)) => pick,
         };
         let more = !net.line_path(id).is_empty();
         let (pick, res) = self.try_places(first, more, |p| p.place,
-            |a, p| a.try_via(id, with_via(&d, p.place), p, &from),
+            |a, p| a.try_via(id, with_via(&a.w.net, &d, p.place), p, &from),
             |a, left_out| match via_slot(&a.w.net, &d, &ask, prefer, &from, left_out) {
                 Some(ViaSlot::Trip(p)) => Some(p),
                 _ => None,
@@ -103,7 +103,7 @@ impl TrackApi {
         }
         match res {
             Ok(0) => 0,
-            _ => self.finish_line_edit(id, with_via(&d, pick.place), false, false, Add, res),
+            _ => self.finish_line_edit(id, with_via(&self.w.net, &d, pick.place), false, false, Add, res),
         }
     }
 
@@ -324,7 +324,7 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
         };
         for &place in tied.iter().skip(start) {
             let trip = net.hover.step(|| (place, auto_xo), || {
-                let cand = with_via(d, place);
+                let cand = with_via(net, d, place);
                 let input = CycleInput::of(net, id, &cand, from.see(net, &cand))?;
                 let prop = via_search(input.runs(), |runs| net.waypoint_cycle(runs, spot.piece, auto_xo))?;
                 let runs = prop.cycle.runs;
@@ -357,9 +357,11 @@ fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usi
     places
 }
 
-fn with_via(d: &LineData, at: ViaPlace) -> LineData {
+/// Line `d` with the waypoint put in at `at`, or beside the last stop it lies past (`turn_at_waypoints`).
+fn with_via(net: &Network, d: &LineData, at: ViaPlace) -> LineData {
     let mut cand = d.clone();
     cand.circuit.insert_via(at.run, at.hop, at.slot, at.spot);
+    super::passed_end::turn_at_waypoints(net, &mut cand);
     cand
 }
 
@@ -407,7 +409,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
         runs: [Vec<PathEntry>; 2],
     }
     let input = |p: ViaPlace| {
-        let cand = with_via(d, p);
+        let cand = with_via(net, d, p);
         CycleInput::filled(net, id, &cand, from.see(net, &cand))
     };
     let floors: Vec<f64> = places.iter().map(|p| net.hover.step(|| ViaFloorAsk(*p), || {
@@ -448,7 +450,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
                 // (up to the tie, and a hair over, since the search returns only trips under its bound)
                 let ub = reach.min(limit + 2.0 * TIE_S);
                 let trip = net.hover.step(|| ViaTripAsk { place: places[i], under: ub }, || {
-                    let cand = with_via(d, places[i]);
+                    let cand = with_via(net, d, places[i]);
                     let cy = route_via_cand(net, id, &cand, false, ub, from.see(net, &cand)).filter(|cy| cy.cost_s < last)?;
                     #[cfg(test)]
                     assert!(floors[i] <= cy.cost_s + TIE_S, "floor {} over trip {} on line {id}", floors[i], cy.cost_s);
@@ -511,12 +513,12 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
     let on_track = |last: f64| run_pass1(true, last);
     #[cfg(test)]
     if check && from.running {
-        let cand0 = with_via(d, places[0]);
+        let cand0 = with_via(net, d, places[0]);
         let view0 = from.see(net, &cand0);
         if view0.view != crate::track::net::View::AsBuilt {
             let as_built = crate::track::net::LineView { view: crate::track::net::View::AsBuilt, ..view0 };
             for &p in places {
-                let cand = with_via(d, p);
+                let cand = with_via(net, d, p);
                 if let Some(cy) = route_via_cand(net, id, &cand, false, f64::INFINITY, as_built) {
                     assert!(cy.past, "picks_built refused a built via trip on line {id}");
                 }
@@ -535,7 +537,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
     let mut best3: Option<(bool, RouteCost, ViaPlace)> = None;
     for place in places {
         let priced = net.hover.step(|| ViaCrossoverAsk(*place), || {
-            let cand = with_via(d, *place);
+            let cand = with_via(net, d, *place);
             let inp = CycleInput::of(net, id, &cand, from.see(net, &cand))?.without_plats();
             let prop = net.propose_cycle(&inp.runs(), &mut Candidates::default())?;
             if !via_runs_ok(net, id, d, place.run, &prop.cycle.runs) {
@@ -604,7 +606,7 @@ fn t8217_unbuilt_spur_keeps_searching_after_a_shunt() {
     let spot = TrackSpot { piece, key: net.edge_recs[piece as usize].recs()[0].key, s: net.edge_len[piece as usize] as f32 * 0.5 };
     let hops = (0..2).flat_map(|r| run_hop_cands(r, &own[r], None));
     let places = via_places(&d, spot, hops, None, &[]);
-    let input = CycleInput::of(net, l, &with_via(&d, places[0]), View::Planned).unwrap();
+    let input = CycleInput::of(net, l, &with_via(net, &d, places[0]), View::Planned).unwrap();
     let first = net.route_cycle(&input.runs()).expect("East to West via the spur");
     assert!(first.past && !net.shunts(net.shunt_m(&input.runs), &input.runs[0], &first.runs[0]).is_empty());
 
@@ -612,7 +614,7 @@ fn t8217_unbuilt_spur_keeps_searching_after_a_shunt() {
     let [bounded, full] = [Bound::On, Bound::Off].map(|mode| with_bound(mode, || {
         let pick = HopBounds::scoped(net, || price_vias(net, l, &d, &from, &places, false)).unwrap();
         let p = pick.place;
-        let input = CycleInput::of(net, l, &with_via(&d, p), View::Planned).unwrap();
+        let input = CycleInput::of(net, l, &with_via(net, &d, p), View::Planned).unwrap();
         let runs = pick.runs.unwrap();
         assert!(!net.cycle_past(&input.runs(), &runs));
         assert!(net.shunts(net.shunt_m(&own), &own[p.run], &runs[p.run]).is_empty());

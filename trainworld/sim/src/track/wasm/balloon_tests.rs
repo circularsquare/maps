@@ -974,6 +974,31 @@ fn clicks_on_an_exact_end_loop() {
     assert_eq!((runs(a, l), vias(a)), ([vec![t.first, c, x, t.first], vec![t.first, c, x, t.first]], vec![(1, (c, x))]));
     let side = |r: usize, n: u32| a.w.net.line_runs(l)[r].iter().find(|s| s.node == n).unwrap().side;
     assert_eq!([side(1, c), side(0, x), side(1, x)], [side(0, c), side(0, c), 1 - side(0, c)]);
+    // a waypoint past the end of the stem, a Terminal: the lap that has it turns past there
+    let mut t = teardrop(TeardropShape::default());
+    let a = &mut t.a;
+    assert_eq!(a.set_station_upgrade(&[t.first], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[t.first, t.k, t.first], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
+    super::test_util::light_all_ends(a);
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    a.settle_owed();
+    let was = a.w.net.line_runs(l).clone();
+    assert!(a.w.net.line_balloon(l), "premise: an end loop");
+    assert!(was.iter().all(|r| r.last().is_some_and(|s| s.node == t.first && s.turns_here() && s.lit.count_ones() == 2)), "premise: both laps' signs lit, {was:?}");
+    let net = &a.w.net;
+    let off = |e: u32| net.project(e, 550.0, 0.0).1;
+    let e = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.is_crossover_single(e)).min_by(|&p, &q| off(p).total_cmp(&off(q))).unwrap();
+    let at = net.project(e, 550.0, 0.0).0 / net.edge_len[e as usize];
+    assert_eq!(a.add_line_via(l, e, 0, at), 0, "{}", a.issues());
+    a.settle_owed();
+    let (r, hop, _) = a.w.net.circuit(l).all_vias().next().unwrap();
+    let now = runs(a, l);
+    assert!([now[r][hop], now[r][hop + 1]].contains(&t.first), "beside the end: {now:?}");
+    assert_eq!(a.w.net.line_runs(l)[r].last().unwrap().lit, 0);
+    assert_eq!(a.undo(), 0);
+    a.settle_owed();
+    assert_eq!(*a.w.net.line_runs(l), was);
 }
 
 fn load_loop(bytes: &[u8], level: u32) -> TrackApi {

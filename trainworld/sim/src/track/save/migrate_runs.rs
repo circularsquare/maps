@@ -82,10 +82,8 @@ impl Network {
         let mut dropped = false;
         for l in 0..self.line_count() as u32 {
             if !self.line_ok(l) || !self.line_runs(l).iter().any(|run| run.last().is_some_and(RunStop::turns_here)) { continue; }
-            let paths = [self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()];
             for r in 0..2 {
-                let Some(end) = self.line_runs(l)[r].last().copied().filter(RunStop::turns_here) else { continue };
-                if crate::track::runs::passes_end(self, &paths, self.line_loop(l) != LoopKind::None, r, end.node) {
+                if self.line_runs(l)[r].last().is_some_and(RunStop::turns_here) && self.line_passes_end(l, r) {
                     let last = self.line_runs(l)[r].len() - 1;
                     self.line_circuit[l as usize].change_stop(r, last, |s| s.lit = 0);
                     dropped = true;

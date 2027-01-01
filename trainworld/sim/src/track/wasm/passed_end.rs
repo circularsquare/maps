@@ -1,10 +1,11 @@
-//! Only a line's ends turn its trains: a stop they turned at as an end becomes an ordinary one once an edit puts another past
-//! it (`settle_edit`).
+//! Only a line's ends turn its trains: a stop they turned at as an end becomes an ordinary one once an edit puts another stop or
+//! a waypoint past it (`settle_edit`).
 
 use super::stop_places::HopWalks;
 use super::*;
 use crate::track::ring::ring;
 use crate::track::runs::{exact_closed, RunStop, Runs};
+use crate::track::vias::TrackSpot;
 
 /// The stations a line's trains turn at as its ends: none on a circle, on an end loop the one its stem ends at.
 fn end_stations(runs: &Runs, balloon: bool) -> impl Iterator<Item = u32> + '_ {
@@ -16,6 +17,88 @@ fn end_stations(runs: &Runs, balloon: bool) -> impl Iterator<Item = u32> + '_ {
 /// Stop `s`, picked on a platform whose track runs against the trains coming in, for those its track runs with.
 fn faced_on(net: &Network, s: &RunStop) -> Option<RunStop> {
     net.turned_round(s).filter(|_| s.place.is_some_and(|p| net.against_places(s.node, s.side).contains(&p)))
+}
+
+/// A waypoint past a line's last stop.
+struct Past {
+    /// Its number (`Circuit::all_vias`).
+    k: usize,
+    spot: TrackSpot,
+    /// The side trains come in to the stop by.
+    came: u8,
+}
+
+/// The waypoints in the hops before and after last stop `(r, i)` of `d`, in that order, that lie past it: on track that leaves its
+/// station by the other side than `line_side`, which the rest of the line comes in by. Without one it is the side towards the
+/// stop next to it in the waypoint's hop.
+fn waypoints_past(net: &Network, d: &LineData, (r, i): (usize, usize), line_side: Option<u8>) -> Vec<Past> {
+    let Some(after) = (0..2).find(|&to| d.circuit.arrival(to, 0) == (r, i)) else { return vec![] };
+    let runs = d.circuit.runs();
+    let at = runs[r][i].node;
+    let mut walks = None;
+    [((r, i - 1), runs[r][i - 1].node), ((after, 0), runs[after][1].node)].into_iter().flat_map(|(hop, next)| {
+        let vias: Vec<_> = d.circuit.all_vias().enumerate().filter(|(_, v)| (v.0, v.1) == hop && net.via_live(&v.2)).collect();
+        if vias.is_empty() {
+            return vec![];
+        }
+        let walks = walks.get_or_insert_with(|| HopWalks::for_line(net, d));
+        let Some(came) = line_side.or_else(|| walks.leaves_by(at, next)) else { return vec![] };
+        let past = |spot| walks.leaves_for(at, spot).is_some_and(|left| left != came);
+        vias.into_iter().filter(|(_, v)| past(v.2)).map(|(k, v)| Past { k, spot: v.2, came }).collect()
+    }).collect()
+}
+
+/// Whether `waypoints_past` finds any.
+pub(super) fn waypoint_past(net: &Network, d: &LineData, end: (usize, usize), line_side: Option<u8>) -> bool {
+    !waypoints_past(net, d, end, line_side).is_empty()
+}
+
+/// Every last stop of `d` that trains turn at only as the last one (it has a list of platforms, or is picked on one whose track runs against the
+/// trains coming in) and that a waypoint lies past becomes an ordinary stop. A picked one stands at one platform, whose track says
+/// whether trains stop on the way out, with those waypoints next, or on the way back, with them right before it.
+pub(super) fn turn_at_waypoints(net: &Network, d: &mut LineData) {
+    for r in 0..2 {
+        let run = &d.circuit.runs()[r];
+        if run.len() < 2 || exact_closed(run) && !d.balloon() {
+            continue;
+        }
+        let i = run.len() - 1;
+        let s = run[i];
+        if s.lit == 0 && faced_on(net, &s).is_none() {
+            continue;
+        }
+        // (without a way that ends here the side can be that of a stop that is gone)
+        let ways = [&d.path[..], d.back.as_ref().map_or(&[], |b| &b.path[..])];
+        let ends_here = ways.iter().any(|way| way.last().is_some_and(|&p| net.path_nodes(p).1 == s.node));
+        let past = waypoints_past(net, d, (r, i), (ends_here && s.side < 2).then_some(s.side));
+        let Some(&Past { came, .. }) = past.first() else { continue };
+        if !s.is_pinned() {
+            d.circuit.change_stop(r, i, |x| x.light(0));
+            continue;
+        }
+
+        let against = net.against_places(s.node, came);
+        let listed = (0..u16::BITS as u8).filter(|&p| s.lights(p));
+        let places: Vec<u8> = s.place.into_iter().chain(listed).collect();
+        let out = places.iter().copied().find(|p| !against.contains(p));
+        d.circuit.change_stop(r, i, |x| match out {
+            Some(p) => x.pin_to(s.node, came, Some(p)),
+            None => x.pin_to(s.node, 1 - came, Some(places[0])),
+        });
+        let mut gone: Vec<usize> = past.iter().map(|v| v.k).collect();
+        gone.sort_unstable();
+        for &k in gone.iter().rev() {
+            d.circuit.remove_via(k);
+        }
+        let (run, hop, slot) = if out.is_some() {
+            ((0..2).find(|&to| d.circuit.arrival(to, 0) == (r, i)).unwrap(), 0, 0)
+        } else {
+            (r, i - 1, d.circuit.vias(r).filter(|v| v.0 == i - 1).count())
+        };
+        for (j, v) in past.iter().enumerate() {
+            d.circuit.insert_via(run, hop, slot + j, v.spot);
+        }
+    }
 }
 
 /// Every stop of `d` at a station where line `id` ended before the edit and ends no more, picked on a platform whose track runs

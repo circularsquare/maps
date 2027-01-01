@@ -288,7 +288,11 @@ impl TrackApi {
     /// `cycle_on_track`, with the line's new ends on free platforms (`pick_free_platforms`) there is a way to.
     fn free_ends_on_track(&mut self, id: u32, base_op: Op, from: &EditFrom) -> Op {
         let base_op = self.cycle_on_track(id, base_op);
-        if matches!(&base_op, Op::Line { data: Some(d), .. } if !d.circuit.runs().iter().filter_map(|run| run.last()).any(|s| from.gave_end(s))) {
+        let new_end = |d: &LineData| {
+            let paths = [&d.path[..], d.back.as_ref().map_or(&[], |b| &b.path[..])];
+            (0..2).any(|r| super::platforms::new_end(&self.w.net, from, d.loop_kind, d.circuit.runs(), paths, r))
+        };
+        if matches!(&base_op, Op::Line { data: Some(d), .. } if !new_end(d)) {
             return base_op;
         }
         let Ok(inv) = self.w.sketch(base_op.clone(), false) else { return base_op };

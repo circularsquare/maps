@@ -914,6 +914,11 @@ fn the_last_sign_holds_trains(left: usize) -> bool {
     add_via_on(&mut a, l, 1, 2000.0);
     assert_eq!(a.w.net.line_vias(l).iter().map(|v| v.hop).collect::<Vec<_>>(), [(east, mid)], "premise: right after East");
     turns(&mut a, l, "a waypoint");
+    let v = a.line_vias(l);
+    assert_eq!(a.undo(), 0);
+    let row = place_of(&a, l, 0, a.w.net.line_runs(l)[0].len() as u32 - 1);
+    assert_eq!(a.put_via(l, v[0] as u32, v[1] as u32, v[2], None, Some(row), false), 0, "{}", a.issues());
+    turns(&mut a, l, "a waypoint by the row after East");
     assert_eq!(a.undo(), 0);
 
     auto_off(&mut a);
