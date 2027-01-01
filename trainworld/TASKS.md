@@ -91,7 +91,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8712 [P1] {L:small-fixes} {waits:in on tw/rel06, closes when 0.6's branch is merged back} 0.6's last small fixes on the release branch
   - Context: From notes/release-review-0.6.md, second half: mend 1, can wait 2, 3 and 6; the satellite credit as EOX asks; one sentence on the privacy page (Anita's yes 01-01).
   - Goal: The Navigation window's Intercity chart is readable on a phone, and the other four are in 0.6.
-- T-8713 [P2] {L:small-fixes} Picked Terminal platforms stay held after Exact stops off
+- T-8713 [P2] {L:small-fixes} {waits:Anita: keep picks when Exact stops goes off (asked); T-8689 on master} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
 - T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review
@@ -419,7 +419,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8661 [P2] {L:real-networks} {waits:T-8573 and T-8653 on master, same file; plan and check are done} No two real lines run the same stops
   - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
   - Goal: No two lines in a real network have the same stops, and Rome loses no trains to doubles.
-- T-8670 [P2] {L:real-networks} {waits:T-8638, T-8657, T-8661, T-8678, then the rebuild} Osaka and Moscow judged again before the networks are rebuilt
+- T-8670 [P2] {L:real-networks} {waits:T-8638, T-8657, T-8661, T-8715, then the rebuild} Osaka and Moscow judged again before the networks are rebuilt
   - Context: From T-8573's six builds (notes/T-8573-proof.md, scratch/t8573/build): Osaka - Takatsuki falls from 7.9 to 5.4 trains an hour, Kansai Airport - Tennoji takes 128 minutes (was 91), 18 of 92 Osaka lines lie off their planned track, and Moscow's Paveletsky lines get 53 trains an hour of 59. Too many trains asked may be the cause (T-8638).
   - Goal: Both networks ship with no line more than 20 percent below what players have, or with the reason written down.
 - T-8715 [P2] {L:real-networks} {waits:T-8653 (ringway) on master; plan written} Track planner counts a one-way ring's trains on one track
@@ -447,6 +447,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8682 [P3] {L:track-rework} {waits:0.6's release branch (layouts and proof in report r-eca6ce07)} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
+- T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal
+  - Context: Release review 0.6, can wait 4; notes/T-8714-plan.md, Number 4: trains that stop on the way out and turn beyond a Terminal get no signs.
+  - Goal: The signs show there, the platform the trains stop at stays recognisable, and a click on a sign turns them there.
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first

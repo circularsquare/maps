@@ -30,5 +30,13 @@
     "since": "2027-01-01",
     "by": "endcap: T-8683",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-44",
+    "title": "Picked platforms after Exact stops is turned off",
+    "text": "When Exact stops is turned off, should platforms you clicked while it was on stay picked? Today they go back to automatic. I'd keep them, as your goal for track says picks stay; the cost is that freeing a stop means taking it off and clicking its station again. After 0.6 (T-8713).",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
   }
 ]
