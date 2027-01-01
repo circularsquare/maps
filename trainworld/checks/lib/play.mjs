@@ -34,7 +34,7 @@
 // the Chrome and its profile go at close() or when the process exits. Several games in one Chrome: launchGames().
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome } from '../lib.mjs';
+import { GAME_NAVIGATION, ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome, unknownCity } from '../lib.mjs';
 import { actions } from './actions.mjs';
 import { SEE, STATE, formatInvariant } from './reads.mjs';
 
@@ -132,6 +132,8 @@ const READY_MS = Number(process.env.TW_READY_MS) || 300000;
 /** a game in a new tab of `chrome` (launchChrome's); see openGame for the options */
 async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel', mode = null, paused = true, ui = null, query = '', touch = false, lang = 'en', errorsIgnore, failOnInvariant = true, describeInvariant } = {}) {
   if (!url) throw new Error('openGame wants a url (your own Vite, e.g. http://localhost:6139/)');
+  const unknown = city && unknownCity(city);
+  if (unknown) throw new Error(unknown);
   const page = await chrome.ctx.newPage();
   const errors = [];
   collectErrors(page, errors, errorsIgnore);

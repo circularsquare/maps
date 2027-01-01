@@ -405,6 +405,28 @@ export function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }, lines
 let REGISTRY = null;
 /** app/src/game/registry.json */
 export const registry = () => REGISTRY ??= JSON.parse(readFileSync(new URL('../app/src/game/registry.json', import.meta.url)));
+/** null for a zone id of the registry, else why not and the closest ids: the app quietly opens its home city for one it lacks */
+export function unknownCity(id) {
+  const zones = registry().cities;
+  if (zones.some((z) => z.id === id)) return null;
+  const fold = (s) => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const q = fold(id), far = Math.max(1, Math.floor(q.length / 3));
+  // names too: ids are short codes (New Delhi is `ned`)
+  const near = zones.map((z) => {
+    const name = fold(z.name);
+    return { z, d: Math.min(editDistance(q, z.id), editDistance(q, name), q.length > 2 && name.includes(q) ? 1 : Infinity) };
+  }).filter((x) => x.d <= far).sort((a, b) => a.d - b.d || (b.z.localTrips ?? 0) - (a.z.localTrips ?? 0)).slice(0, 3);
+  return `unknown city id "${id}"${near.length ? `; close: ${near.map(({ z }) => `${z.id} (${z.name})`).join(', ')}` : ''}`;
+}
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
 /** a city pack as the page sends it to the worker */
 export const workerPack = (id) => ({ id, header: readFileSync(new URL(`../data/packs/${id}.json`, import.meta.url), 'utf8'), bin: Uint8Array.from(readFileSync(new URL(`../data/packs/${id}.bin`, import.meta.url))).buffer });
 /** the zones' market packs, as the page sends them */

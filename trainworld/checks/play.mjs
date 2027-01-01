@@ -80,6 +80,7 @@ import { blueprints, lineDrawn, placeStationEdit } from './lib/actions.mjs';
 import { SEE, STATE, newBanners, uncoveredBanners } from './lib/reads.mjs';
 import { setReadyWait } from './lib/ready.mjs';
 import { openTask } from './twpaths.mjs';
+import { unknownCity } from './lib.mjs';
 
 const ME = fileURLToPath(import.meta.url);
 const TREE = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, '');
@@ -165,6 +166,15 @@ function checkBannerTask(opt) {
 
 // ---- the commands
 
+/** what `start` and `reload` open: a save's path, or null for a city id; anything else ends the command before anything is started */
+function savePathOf(what) {
+  const save = /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null;
+  if (save && !existsSync(save)) fail(`no such save: ${save}`);
+  const unknown = !save && unknownCity(what);
+  if (unknown) fail(unknown);
+  return save;
+}
+
 export async function refreshDevServer(port, { token = null, restart = null, fetchFn = fetch } = {}) {
   if (port === 8800) return { ok: true, skipped: true };
   let r;
@@ -195,8 +205,7 @@ async function start({ pos, opt }) {
   if (!port) fail('start wants --port <your Vite port>');
   const what = pos[0];
   if (!what) fail('start wants a city id (nyc) or a .save file');
-  const save = /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null;
-  if (save && !existsSync(save)) fail(`no such save: ${save}`);
+  const save = savePathOf(what);
   const bannerTask = checkBannerTask(opt);
   const old = game(port);
   if (old) {
@@ -306,7 +315,7 @@ async function client(cmd, { pos, opt }) {
   } else if (cmd === 'reload') {
     const what = pos[0];
     const bannerTask = checkBannerTask(opt);
-    body = what ? { what, save: /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null, bannerTask }
+    body = what ? { what, save: savePathOf(what), bannerTask }
       : ('banner-task' in opt ? { bannerTask } : {});
     if ('cores' in opt) {
       if (!/^[123]$/.test(opt.cores)) fail('reload wants --cores 1, 2 or 3');

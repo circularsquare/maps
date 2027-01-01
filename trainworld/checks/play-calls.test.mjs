@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -22,6 +24,13 @@ function probe(overrides = {}) {
   const calls = { editedAfter: null };
   return { g, calls, run: (code) => runDo(g, code, Date.now() + 10000, calls) };
 }
+
+test('start refuses an unknown city id before looking for a Vite, naming close ones', () => {
+  // no Vite on :1: getting as far as that check would answer "no Vite"
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./play.mjs', import.meta.url)), 'start', 'delhi', '--port', '1'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 1);
+  assert.match(JSON.parse(r.stdout).error, /^unknown city id "delhi"; close: .*ned \(New Delhi\)/);
+});
 
 test('do exposes all reads and preserves the method argument adapters', async () => {
   const { run } = probe();
