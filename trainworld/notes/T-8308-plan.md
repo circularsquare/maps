@@ -58,3 +58,10 @@ first stop come from, and what the two passes start from. Also the comment on `s
 - trainworld/sim/src/track/wasm/crowding.rs, trainworld/sim/src/track/wasm/trip_memo.rs, trainworld/sim/src/track/wasm/ferry_tests.rs, trainworld/sim/src/track/wasm/bus_tests.rs: test packers only
 - trainworld/docs/track-and-service.md: one clause
 - trainworld/changelog/next.json: one item
+
+## After the review (January 1, settled by the orchestrator)
+Step 3's "as now" is wrong on a cold day: riders a fed run takes from the run before must wrap round the day as a platform's
+own arrivals do. Brought after `t0 + DAY`, they join the same clock time at the start of the day. Without it every train leaving
+the first stop within one lap after 3:00 drops all who ride on (until 7:00 on a 4-hour loop). The warm rerun stays as it is.
+Test, in the circle case: the first train after 3:00 leaves stop 0 with about demand's load. If this takes more than about
+15 lines of production code, leave it out, land what is built, and file it.
