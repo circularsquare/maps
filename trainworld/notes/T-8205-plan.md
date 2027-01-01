@@ -1,5 +1,7 @@
 # T-8205: riders' side reads stored modes for stops and lines
 
+**After the check (01-01, in T-8203-check.md: pass with fixes):** step 5 also drops `!bus_n.is_empty()` in `demand/api/service.rs` in favour of `BUS_STOP` in `ups`; each of the two new tests cites the docs heading of the rule it holds.
+
 2027-01-01, by reading master at 58aec6d9e. No build, test or game run. Replaces the plan of 12-28, whose check (`T-8205-check.md`) is worked in where it still applies. Rust paths are under `trainworld/sim/src/`, app paths under `trainworld/app/src/`.
 
 ## What changed since 12-28

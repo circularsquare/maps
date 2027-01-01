@@ -1,5 +1,7 @@
 # T-8203, last landing: one word for a bus line, one place that says "runs on track"
 
+**After the check (01-01, T-8203-check.md: pass with fixes):** one more reader, `bus_stop_marks` in `trainworld/sim/src/track/wasm/bus.rs`, reads `l.bus.as_ref()`; it changes with the others.
+
 2027-01-01, by reading master at 58aec6d9e. No build, test or game run. Rust paths without a folder are under `trainworld/sim/src/track/`. This replaces `T-8203-2-plan.md`. What was built before: `T-8203-plan-landed.md`.
 
 ## Where T-8203 stands
@@ -90,7 +92,7 @@ Land it on a day with few track trees, and search again for the old names after 
 - `trainworld/sim/src/track/boarding.rs#pulses`
 - `trainworld/sim/src/track/boarding/hour.rs#share_key#line_platforms`
 - `trainworld/sim/src/track/inactive.rs#line_inactive`
-- `trainworld/sim/src/track/wasm/bus.rs#bus_reach#bus_stops#bus_catches#bus_street`
+- `trainworld/sim/src/track/wasm/bus.rs#bus_stop_marks#bus_reach#bus_stops#bus_catches#bus_street`
 - `trainworld/sim/src/track/wasm/keeps.rs#bus_stop_keep#bus_stop_keeps`
 - `trainworld/sim/src/track/wasm/crossovers.rs#alt_ends_in`
 - `trainworld/sim/src/track/wasm/crowding.rs#line_follow_segments`

@@ -30,8 +30,8 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
   - Context: The data run with T-7201's, after 0.6's release branch, then attractions.json, the wiki text and the changelog item.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
-- T-8722 [P2] {L:world-tooling} Attractions list gets what its first run showed wrong (taking, 2027-01-01, agent t8722)
-  - Context: Found 01-01 by the trial run (scratch/attrrun/report.md). English counties are listed as nature, a closing date often only means the state shut a church, and seven Thai temples are lost. 19 published counts to add. The list is made once, after this.
+- T-8722 [P2] {L:world-tooling} Attractions list gets what its first run showed wrong
+  - Context: Built 01-01 in tree t8722, 771 pipeline tests pass; in review, lands in the gap of India's run. Then the list is made once, with T-7201's, T-8634's and T-8642's data step, when Anita has downloaded the page view file.
   - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
   - Other: notes/T-7201.md, notes/T-8634.md
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -68,7 +68,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7973 [P2] {L:edit-speed} {waits:T-8655 on master, same files} A platform click uses what its hover worked out
+- T-7973 [P2] {L:edit-speed} {waits:T-8438 on master, same files} A platform click uses what its hover worked out
   - Context: Hovers of busy platforms take 130 to 455 billion instructions, in the background; the click repeats that work (93 to 460). Landing 2 of notes/T-8655-plan.md keeps what a hover worked out, clicks then take 9 to 22. After T-8655 and T-8438.
   - Goal: Clicking a platform that was pointed at takes under 2 s on the Boston save: line 60 at 5515, line 182 at 10293.
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
@@ -89,9 +89,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review
-  - Context: notes/release-review-0.6.md, second half, can wait 4, 5, 7, 8, 9, 10, 11, each with its place and smallest fix.
-  - Goal: Each is mended or closed with a reason.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -337,7 +334,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
   - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
   - Goal: A player can see why a bus line is as fast as it is and what would make it faster
-- T-8318 [P3] {L:buses} Double decker buses
+- T-8318 [P3] {L:buses} {waits:T-8720 and T-8723 on master, same files (plan checked, brief line in scratch/orchestrator/b8318.txt)} Double decker buses
   - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
 - T-8319 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Coaches for long bus lines
@@ -484,7 +481,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8292 [P4] {L:edit-speed} Leaving through tracks searches only as far as useful
+- T-8292 [P4] {L:edit-speed} {waits:the last round of test saves compared, after today's landings} Leaving through tracks searches only as far as useful
   - Context: Counted 01-01: move_stops in passing.rs searches without a limit, then refuses any trip that isn't the stored one's way. On game-day-324 that is 35.5 of 49.9 million labels, memory 469 to 1,109 MB. A probe limited to twice the stored trip's time peaked at 476, same saves. The plan's two bullets save nothing. Notes in tree loadmem2.
   - Goal: Converting game-day-324 stays under 608 MB, and every held save converts the same.
   - Other: notes/T-7925.md
