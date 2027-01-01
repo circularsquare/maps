@@ -1,5 +1,5 @@
 // T-8511: the Demand window's line drawings, one per type of trip, each 72 by 48 standing on a ground line at 44, and
-// the landscape they make along the distance axis. The Effective time window's trips use them too.
+// the landscape they make along the distance axis. The Navigation window's trips use them too.
 
 import type { JSX } from "preact";
 import type { SheetRow } from "../game/demandSheet";

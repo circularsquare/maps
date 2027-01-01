@@ -1,6 +1,6 @@
-// T-8559: the Effective time window, opened from the help panel and the trip panel's "?": what four example trips cost in
+// T-8559, T-8619: the Navigation window (effective time), opened from the help panel and the trip panel's "?": what four example trips cost in
 // effective minutes by each way of making them, every mode by distance, what a minute and a dollar count as, and the
-// share of trips by transit with the selected trip on it. The figures are game/effectiveTime.ts's.
+// share of trips by transit with the selected trip on it.The figures are game/effectiveTime.ts's.
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
@@ -25,7 +25,7 @@ import { Icon } from "./widgets";
 const effectiveTimeOpen = signal(false);
 export const openEffectiveTime = () => { effectiveTimeOpen.value = true; };
 
-const KIND: Record<Kind, { name: MessageKey; colour: string; ink: string }> = {
+export const KIND: Record<Kind, { name: MessageKey; colour: string; ink: string }> = {
   walk: { name: "tripText.modeWalking", colour: "#46975a", ink: "#fff" },
   wait: { name: "effectiveTime.kindWait", colour: "#8d8177", ink: "#fff" },
   move: { name: "effectiveTime.kindMove", colour: "#4a78bd", ink: "#fff" },
@@ -62,11 +62,11 @@ const PART: Record<PartId, { name: MessageKey; words?: MessageKey[] }> = {
   fromAirport: { name: "effectiveTime.fromAirport", words: ["tripText.termDrive"] },
 };
 
-const TRIP: Record<ExampleTrip["id"], { name: MessageKey; line: MessageKey; scene: "errands" | "work" | "social" | "far" }> = {
-  errand: { name: "effectiveTime.errand", line: "effectiveTime.errandLine", scene: "errands" },
-  commute: { name: "effectiveTime.commute", line: "effectiveTime.commuteLine", scene: "work" },
-  friends: { name: "effectiveTime.friends", line: "effectiveTime.friendsLine", scene: "social" },
-  weekend: { name: "effectiveTime.weekend", line: "effectiveTime.weekendLine", scene: "far" },
+const TRIP: Record<ExampleTrip["id"], { name: MessageKey; scene: "errands" | "work" | "social" | "far" }> = {
+  errand: { name: "effectiveTime.errand", scene: "errands" },
+  commute: { name: "effectiveTime.commute", scene: "work" },
+  friends: { name: "effectiveTime.friends", scene: "social" },
+  weekend: { name: "effectiveTime.weekend", scene: "far" },
 };
 
 const CarIcon = () => <svg class="mode" viewBox="0 0 20 20"><path d="M2.25 13.75v-3.25l2-.9 1.7-3.85h8.1l1.7 3.85 2 .9v3.25zM4.25 9.6h11.5" /><circle cx="6" cy="14" r="1.75" class="bg" /><circle cx="14" cy="14" r="1.75" class="bg" /></svg>;
@@ -141,11 +141,11 @@ function Trips({ width, narrow }: { width: number; narrow: boolean }) {
       <b>{t(narrow ? "effectiveTime.share" : "effectiveTime.shareOfTrips")}</b>
     </div>
     {trips.map((x) => {
-      const max = Math.max(...x.rows.map((r) => r.total)), most = Math.max(...x.rows.map((r) => r.share)), { name, line, scene } = TRIP[x.id];
+      const max = Math.max(...x.rows.map((r) => r.total)), most = Math.max(...x.rows.map((r) => r.share)), { name, scene } = TRIP[x.id];
       return <div class="et-trip" key={x.id}>
         <div class="et-what">
           <SceneDrawing scene={scene} cls="et-scene" />
-          <div><b>{t(name)}</b><div class="muted">{x.km < 10 ? bigDistance(x.km * 1000) : wholeDistance(x.km * 1000)}</div><div class="muted">{t(line)}</div></div>
+          <div><b>{t(name)}</b><div class="muted">{x.km < 10 ? bigDistance(x.km * 1000) : wholeDistance(x.km * 1000)}</div></div>
         </div>
         <div>{x.rows.map((r) => <Row key={r.way} row={r} max={max} width={bar} best={r.share === most} narrow={narrow} />)}</div>
       </div>;
@@ -224,7 +224,7 @@ function PlotHalf({ spec, title, width, narrow, note }: { spec: typeof NEAR; tit
 function Plot({ width, narrow }: { width: number; narrow: boolean }) {
   const w = narrow ? width : Math.floor(width / 2) - 4;
   return <section>
-    <div class="et-head et-between">{t("effectiveTime.plotHead")}<span class="et-legend"><Dash width={3.6} colour="var(--text)" />{t("effectiveTime.lowest")}</span></div>
+    <div class="et-head et-between">{t("effectiveTime.plotHead")}</div>
     <div class="et-halves">
       <PlotHalf spec={NEAR} title={t("effectiveTime.toCenter")} width={w} narrow={narrow} />
       <PlotHalf spec={FAR} title={t("effectiveTime.betweenCities")} width={w} narrow={narrow} note={t("effectiveTime.farNote", { percent: pctWhole(LONG_TRIP_MONEY) })} />
@@ -260,13 +260,6 @@ function ShareCurve({ width }: { width: number }) {
   const town = iconInk(LINE_TYPE_BY_ID.train.colour), far = iconInk(LINE_TYPE_BY_ID.hsr.colour), near = path(ratioShare);
   // a ratio past the axis keeps its own height at the right edge
   const ratio = selectedRatio(), q = ratio === null ? null : Math.min(ratio, Q_MAX), share = ratio === null ? 0 : ratioShare(ratio);
-  const of = (id: ExampleTrip["id"]) => exampleTrips().find((x) => x.id === id)!.ratio;
-  // each name on the side the two curves leave free
-  const dots: [q: number, share: number, name: string, dx: number, dy: number][] = [
-    [of("commute"), ratioShare(of("commute")), t("effectiveTime.dotCommute"), -9, 12],
-    [of("friends"), ratioShare(of("friends")), t("effectiveTime.dotFriends"), 8, -3],
-    [of("weekend"), longShare(of("weekend")), t("effectiveTime.dotWeekend"), 8, -5],
-  ];
   return <div>
     <div class="et-head et-between">{t("effectiveTime.curveHead")}<span class="et-legend"><Dash colour={town} />{t("effectiveTime.inTown")}<Dash colour={far} dash={DASHED} />{t("effectiveTime.betweenCities")}</span></div>
     <svg class="et-curve" width={width} height={CURVE_H} viewBox={`0 0 ${width} ${CURVE_H}`} role="img" aria-label={t("effectiveTime.curveHead")}>
@@ -276,12 +269,9 @@ function ShareCurve({ width }: { width: number }) {
       <path class="tg-edge" style={{ stroke: far, strokeWidth: 2, strokeDasharray: DASHED }} d={path(longShare)} />
       <line class="tg-grid" x1={sx(1)} x2={sx(1)} y1={y0} y2={y1} />
       {[0.5, 1, 1.5, 2].map((v) => <text key={v} class="tg-label" x={sx(v)} y={y1 + 14} text-anchor="middle">{v === 1 ? t("tripInspector.same") : tNumber(v) + "x"}</text>)}
-      {dots.map(([at, share, name, dx, dy]) => <g key={name}>
-        <circle class="et-dot" cx={sx(at)} cy={sy(share)} r="4" /><text x={sx(at) + dx} y={sy(share) + dy} text-anchor={dx < 0 ? "end" : "start"}>{name}</text>
-      </g>)}
       {q !== null && <g>
         <line class="et-guide" x1={sx(q)} x2={sx(q)} y1={sy(share)} y2={y1} />
-        <circle class="et-dot et-this" cx={sx(q)} cy={sy(share)} r="4" />
+        <circle class="et-dot" cx={sx(q)} cy={sy(share)} r="4" />
         <text x={sx(q) + (q > 1.8 ? -6 : 6)} y={y1 - 12} text-anchor={q > 1.8 ? "end" : "start"}>{t("effectiveTime.thisTrip")}</text>
       </g>}
       <text class="tg-label" x={(x0 + x1) / 2} y={CURVE_H - 10} text-anchor="middle">{t("effectiveTime.curveAxis")}</text>
@@ -289,14 +279,15 @@ function ShareCurve({ width }: { width: number }) {
   </div>;
 }
 
-const DOLLAR_COUNTRIES = ["US", "CA", "JP", "CN", "IN"];
+const DOLLAR_COUNTRIES = ["US", "JP", "CN", "IN"];
 
 function Lists({ width, narrow }: { width: number; narrow: boolean }) {
   const minute = (name: MessageKey, v: number, kind: Kind = "move") => ({ name: t(name), v, kind, text: tNumber(v, { maximumFractionDigits: 2 }) });
   return <section class="et-lists">
     <List title={t("effectiveTime.minuteHead")} rows={[
-      minute("effectiveTime.riding", 1), minute("effectiveTime.ridingBus", COUNTS.bus), minute("effectiveTime.driving", COUNTS.drive), minute("effectiveTime.drivingFar", 1),
-      minute("tripText.modeWalking", COUNTS.walk, "walk"), minute("effectiveTime.fullTrain", COUNTS.fullTrain),
+      minute("effectiveTime.kindWait", 1, "wait"), minute("tripText.modeWalking", COUNTS.walk, "walk"), minute("effectiveTime.riding", 1),
+      minute("effectiveTime.ridingBus", COUNTS.bus), minute("effectiveTime.fullTrain", COUNTS.fullTrain), minute("effectiveTime.driving", COUNTS.drive),
+      minute("effectiveTime.drivingFar", 1),
     ]} />
     <List title={t("effectiveTime.dollarHead")} rows={DOLLAR_COUNTRIES.map((c) => { const v = fareWeight(c); return { name: tCountry(c), v, kind: "money", text: v < 10 ? fix1(v) : tNumber(Math.round(v)) }; })} />
     <ShareCurve width={narrow ? width : width - 2 * (260 + 52)} />

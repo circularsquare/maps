@@ -1,4 +1,4 @@
-// The Effective time window's lines and lowest modes stay true when a rule changes. docs/ui-panels.md "Help"
+// The Navigation window's lines and lowest modes stay true when a rule changes. docs/ui-panels.md "Help"
 Object.assign(globalThis, { location: { hash: "", search: "" }, document: { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} } });
 export {};
 const { CHOICE, COUNTS, ROAD_DETOUR } = await import("./effectiveTable");

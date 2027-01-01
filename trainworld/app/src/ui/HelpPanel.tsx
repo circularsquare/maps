@@ -14,6 +14,7 @@ import { ACTION_KEYS, DEMAND_KEY, HELP_KEY, HIDE_UI_KEY, LEVEL_BUMP_KEYS, RENAME
 import { openDemand } from "./DemandSheet";
 import { openEffectiveTime } from "./EffectiveTimeSheet";
 import { openModes } from "./ModesSheet";
+import { openTrack } from "./TrackSheet";
 import { Icon } from "./widgets";
 
 export const helpOpen = signal(false);
@@ -172,9 +173,9 @@ function sections(): [string, [string, string][]][] {
   return all.filter(([, rows]) => rows.length > 0);
 }
 
-/** The trip panel's "?" beside the effective time. */
+/** The trip panel's "?" beside the effective time, named for that row; it opens the Navigation window. */
 export function HelpTopicButton() {
-  const name = t("helpTopic.timeTitle");
+  const name = t("tripText.effectiveTime");
   return <button class="btn icon" data-tip={name} aria-label={name} onClick={openEffectiveTime}><Icon.question /></button>;
 }
 
@@ -183,6 +184,7 @@ const EXPLAINERS: [MessageKey, () => JSX.Element, () => void][] = [
   ["buildTab.modesHead", Icon.train, openModes],
   ["demandSheet.title", Icon.people, openDemand],
   ["helpTopic.timeTitle", Icon.travel, openEffectiveTime],
+  ["trackSheet.title", Icon.track, openTrack],
 ];
 
 export function HelpPanel() {

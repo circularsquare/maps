@@ -1,7 +1,8 @@
-// The Effective time window's figures (docs/ui-panels.md "Help"): four example trips and what every mode costs by
+// The Navigation window's figures (docs/ui-panels.md "Help"): four example trips and what every mode costs by
 // distance, from the game's own rules. The rules and ride times come from effectiveTable.ts, money and the trips
 // between cities from income.ts, fareDefault.ts, fareCurve.ts and marketRule.ts. Only the situations are set here:
 // a home near Yonge and Eglinton in Toronto, a new game's fares, and walks and waits that depend on what is built.
+// Both charts by distance are trips from center to center; the four example trips start from that home.
 
 import { BUS_FARE, fareAt, RAIL_FARES } from "./fareCurve";
 import { startNodes } from "./fareDefault";
@@ -26,8 +27,6 @@ export interface ExampleTrip {
   id: "errand" | "commute" | "friends" | "weekend";
   km: number;
   rows: TripRow[];
-  /** transit's effective time over the other ways', its place on the share curve */
-  ratio: number;
 }
 
 const sum = (v: readonly number[]) => v.reduce((a, b) => a + b, 0);
@@ -123,7 +122,7 @@ function townTrip(id: "errand" | "commute" | "friends", lines: [Way, Part[]][], 
   for (const r of rides) r.share = (s.transit * part[r.way]) / shown;
   const real = km * WALK_MIN_PER_KM;
   const foot = walks ? [{ ...row("walk", [{ id: "walk", kind: "walk", min: real * COUNTS.walkWhole, real }]), share: s.walk }] : [];
-  return { id, km, rows: byTime([...foot, ...rides, car]), ratio: cost / car.total };
+  return { id, km, rows: byTime([...foot, ...rides, car]) };
 }
 
 const metroRide = () => [wait(METRO_WAIT), boarding(), move("ride", RIDES.metro.min)];
@@ -156,7 +155,7 @@ const toStation = (): Part => {
   const parts = [walk("walkToStation", 5), ...metroRide(), ...change(3)];
   return { id: "toStation", kind: "move", min: sum(parts.map((p) => p.min)), real: sum(parts.map((p) => p.real)) };
 };
-const farCar = (km: number, road: typeof RULE_DRIVE, w: number) => carCost(km, COUNTS.space + WEEKEND_PAID_MIN, [], road, w, carUsdPerKm(COUNTRY));
+const farCar = (km: number, road: typeof RULE_DRIVE, w: number, paidMin: number) => carCost(km, COUNTS.space + paidMin, [], road, w, carUsdPerKm(COUNTRY));
 const flightMin = (km: number) => (km / AIR_KMH) * 60 + AIR_FIXED_MIN, flightUsd = (km: number) => AIR_FARE_USD + AIR_USD_PER_KM * km;
 
 function weekend(): ExampleTrip {
@@ -164,7 +163,7 @@ function weekend(): ExampleTrip {
   // the metro's km at the plain rate, the rest at high speed's
   const railUsd = base + ((fareUsd(metro + rail) - base) * (metro + rail * RAIL_FARES.hsr)) / (metro + rail);
   const rowsAt = (w: number) => {
-    const c = farCar(km, WEEKEND_ROAD, w);
+    const c = farCar(km, WEEKEND_ROAD, w, WEEKEND_PAID_MIN);
     return [
       row("hsr", [toStation(), wait(FAR_WAIT), move("ride", RIDES.hsr.min), money("fare", railUsd, w), { id: "fromStation", kind: "move", ...FROM_STATION }]),
       row("car", [move("drive", c.driveMin), hassle("space", COUNTS.space / CAR_SHARED_BY), { id: "parking", kind: "money", min: WEEKEND_PAID_MIN / CAR_SHARED_BY, real: 0 }, money("fuel", c.runUsd, w)]),
@@ -177,8 +176,7 @@ function weekend(): ExampleTrip {
     const totals = rowsAt(g.w).map((r) => r.total), all = longTogether(totals);
     rows.forEach((r, i) => (r.share += g.share * (all / totals[i]) ** LONG_POWER));
   }
-  const [rail_, ...others] = rows;
-  return { id: "weekend", km, ratio: rail_.total / longTogether(others.map((r) => r.total)), rows: byTime([...rows]) };
+  return { id: "weekend", km, rows: byTime(rows) };
 }
 
 let trips: ExampleTrip[] | null = null;
@@ -198,6 +196,8 @@ function tableAt(list: readonly number[], [from, to]: readonly [number, number],
 /** To the city center: walks to and from the stop, waits and stops as far apart as each mode's usual, and lines 9% longer
  * than the straight way. The tram is on the street, so it has no boarding time. */
 const LINE_DETOUR = 1.09, TRAIN_FROM_KM = RIDES.train.km / RIDES.train.stretches;
+/** A train's walks at both ends, getting on and getting off, on both charts. */
+const TRAIN_ENDS_MIN = 12 * COUNTS.walk + COUNTS.boarding + COUNTS.disembarking;
 export function nearCosts(km: number): Partial<Record<Way, number>> & { car: number } {
   const line = km * LINE_DETOUR, w = fareWeight(COUNTRY), ends = COUNTS.boarding + COUNTS.disembarking;
   const ride = (k: "tram" | "metro" | "train") => (line * RIDES[k].min) / RIDES[k].km + fareUsd(line) * w;
@@ -206,18 +206,22 @@ export function nearCosts(km: number): Partial<Record<Way, number>> & { car: num
     bus: 6 * COUNTS.walk + BUS_WAIT + busMin(line, line / BUS_STOP_KM - 1) * COUNTS.bus + fareUsd(line, WAY_FARE.bus) * w,
     tram: 8 * COUNTS.walk + 3 + ride("tram"),
     metro: 10 * COUNTS.walk + METRO_WAIT + ends + ride("metro"),
-    ...(km >= TRAIN_FROM_KM ? { train: 12 * COUNTS.walk + 7.5 + ends + ride("train") } : {}),
+    ...(km >= TRAIN_FROM_KM ? { train: TRAIN_ENDS_MIN + 7.5 + ride("train") } : {}),
     car: sum(cityCar(km).map((p) => p.min)),
   };
 }
 const cityCar = (km: number) => townCar(km, { ...DRIVES.commute, min: tableAt(NEAR_DRIVE_MIN, NEAR_KM, km) });
 
-/** Between cities: the weekend trip's ways to and from the station, wait, airports and parking, on the rule's road. */
+/** The intercity chart's train every 30 min, and what parking downtown counts as. */
+const FAR_CHART_WAIT = 10, DOWNTOWN_PAID_MIN = 18;
+
+/** T-8619: between cities, center to center like the other chart: the train's ends are that chart's, the car parks downtown, on
+ * the rule's road. The airports and the drives to them are the weekend trip's. */
 export function farCosts(km: number): Partial<Record<Way, number>> & { car: number; intercity: number; hsr: number; maglev: number } {
-  const w = travelWeight(COUNTRY), line = km * FAR_DETOUR, ends = toStation().min + FAR_WAIT + FROM_STATION.min;
-  const rail = (k: keyof typeof FAR_RIDE_MIN, mul: number) => ends + tableAt(FAR_RIDE_MIN[k], FAR_KM, km) + fareUsd(line, mul) * w;
+  const w = travelWeight(COUNTRY), line = km * FAR_DETOUR;
+  const rail = (k: keyof typeof FAR_RIDE_MIN, mul: number) => TRAIN_ENDS_MIN + FAR_CHART_WAIT + tableAt(FAR_RIDE_MIN[k], FAR_KM, km) + fareUsd(line, mul) * w;
   return {
-    car: farCar(km, RULE_DRIVE, w).total,
+    car: farCar(km, RULE_DRIVE, w, DOWNTOWN_PAID_MIN).total,
     intercity: rail("intercity", 1), hsr: rail("hsr", RAIL_FARES.hsr), maglev: rail("maglev", RAIL_FARES.maglev),
     ...(km >= AIR_FROM_KM ? { plane: TO_AIRPORT + FROM_AIRPORT + AIR_TERMINAL_MIN + AIR_WAIT_MIN + flightMin(km) + flightUsd(km) * w } : {}),
   };
