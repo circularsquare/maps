@@ -4,7 +4,7 @@ import { BOATS, type Boat } from "./boats";
 import { BUSES, type BusSize } from "./buses";
 import { breakEvenLoad, lineFareMul, railFareOf, type FareNode } from "./fareCurve";
 import { busFleet, fleetStock, trainFleet } from "./fleets";
-import { boatsText, busesText, distUnit, exact, forecast, millions, millionsRange, money, perDistance, price, shortLength, smallMoney, speedParts, trackRate, unitMetres, unitShort, wearRate } from "./format";
+import { boatsText, busesText, distUnit, exact, forecast, millions, millionsRange, perDistance, price, shortLength, smallMoney, speedParts, trackRate, unitMetres, unitShort, wearRate } from "./format";
 import { lineRunFactorOf } from "./income";
 import { LINE_TYPES, MODE_BY_ID, type LineTypeSpec } from "./modes";
 import type { MoneyState } from "./money";
@@ -106,9 +106,9 @@ function trackUpkeep(r: Row, m: MoneyState): Cell {
   return { ...number(lo, r.wear ? range + " + " + r.wear : range, flat), icon: r.wear ? "train" : undefined };
 }
 
-function stationUpkeep(r: Row, m: MoneyState): Cell {
-  const flat = r.stationRate ? money(r.stationRate) : t("modesSheet.free");
-  return { ...number(r.stationRate, r.rider ? flat + " + " + smallMoney(r.rider * m.economy) : flat, flat), icon: r.rider ? "person" : undefined };
+function stationUpkeep(r: Row): Cell {
+  const flat = r.stationRate ? smallMoney(r.stationRate) : t("modesSheet.free");
+  return { ...number(r.stationRate, r.rider ? flat + " + " + smallMoney(r.rider) : flat, flat), icon: r.rider ? "person" : undefined };
 }
 
 function shades(cells: Cell[], better: Column["better"]) {
@@ -121,7 +121,9 @@ function shades(cells: Cell[], better: Column["better"]) {
 }
 
 /** `at`: the country whose prices are shown and the fare curve as charged there. */
-export function modeFigures(m: MoneyState, at: { country: string | undefined; nodes: FareNode[] }) {
+export function modeFigures(game: MoneyState, at: { country: string | undefined; nodes: FareNode[] }) {
+  // upkeep is shown as fares and running costs are, before the economy's multiple
+  const m = { ...game, economy: 1 };
   const types = Object.keys(TRAIN_TYPES) as TrainType[];
   const rows = LINE_TYPES.flatMap<Row>(line => line.id === "bus" ? BUSES_SHOWN.map(b => busRow(m, line, b))
     : types.filter(type => LINE_TYPE_OF[type] === line.id).map(type => trainRow(m, line, type)));
@@ -178,7 +180,7 @@ export function modeFigures(m: MoneyState, at: { country: string | undefined; no
         return { ...number(rate, price(rate)), tip: r.runFixed > 0 ? t("modesSheet.halfScales") : undefined };
       } },
       { title: t("modesSheet.trackUpkeep"), sub: t("modesSheet.perDistanceDay", { unit }), country: true, better: "low", read: r => trackUpkeep(r, m) },
-      { title: t("modesSheet.stationUpkeep"), sub: t("days.perDay"), country: true, better: "low", read: r => stationUpkeep(r, m) },
+      { title: t("modesSheet.stationUpkeep"), sub: t("days.perDay"), country: true, better: "low", read: stationUpkeep },
       { title: t("moneyTab.fare"), country: true, read: r => text(tNumber(r.fare) + "x") },
       ...breakEven,
     ]),

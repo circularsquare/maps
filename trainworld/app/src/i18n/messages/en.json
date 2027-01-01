@@ -71,6 +71,8 @@
   "modesSheet.streets": "Streets",
   "modesSheet.trains": "Trains",
   "modesSheet.water": "Water",
+  "modesSheet.gameDay": "One game day counts as 100 real days for the purposes of fares and running costs. Fares and running costs are multiplied by 100. A $3 fare actually gives you $300.",
+  "modesSheet.beforeScaling": "In this chart, fares, running costs, and upkeep are shown before the 100x scaling.",
   "account.unreachable": "The server seems to be down. Try again later.",
   "account.answered": "The server answered {status}.",
   "account.noServer": "This copy of the game has no server to send to.",

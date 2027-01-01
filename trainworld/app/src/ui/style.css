@@ -876,6 +876,10 @@ input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: def
 .modes-panel section + section { margin-top: 14px; }
 .modes-key { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .modes-scroll { overflow-x: auto; }
+.modes-beside { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 28px; }
+.modes-beside > .modes-scroll { min-width: 0; max-width: 100%; }
+.modes-note { flex: 1 1 260px; max-width: 420px; font-size: 14px; }
+.modes-note p { margin: 0 0 8px; }
 .modes-panel table { border-spacing: 0 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .modes-panel :is(td, th) { text-align: end; font-weight: 400; padding: 2px; padding-inline-start: 1px; height: 23px; border-inline-end: 2px solid var(--bg); }
 /* keep-all: Chinese, Japanese and Korean headings also break only where twoLines left a space */

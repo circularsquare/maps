@@ -71,6 +71,8 @@
   "modesSheet.streets": "Group line with a checkbox in the Modes window, over Bus: modes that run on roads. Short.",
   "modesSheet.trains": "Group heading in the Modes window over Train and High speed. Short.",
   "modesSheet.water": "Group line with a checkbox in the Modes window, over Ferry. Short.",
+  "modesSheet.gameDay": "Modes window, paragraph beside the last table. The game multiplies money per day by 100. The $3 and $300 are a fixed example.",
+  "modesSheet.beforeScaling": "Modes window, second paragraph beside the last table. The prices in the tables above are shown without the multiple of 100.",
   "blueprint.lengthLevelBusway": "Build tab blueprint row: the length of off-road busway (T-3378, a road for buses only, drawn with the track tool) at a level, e.g. \"3.2 km busway, ground level (0)\".",
   "issues.buswayJoin": "Refusal when track drawn would join a busway (a road for buses only, T-3378) to train or tram track: a busway joins only other busways.",
   "issues.buswayStation": "Refusal when a train or tram station would be placed on a busway (a road for buses only); bus stations are a separate kind of station placed beside a road or busway.",

@@ -57,11 +57,12 @@ function HeadCell({ c }: { c: Column }) {
   </>;
 }
 
-function Figures({ table: { title, columns, rows }, boxes }: { table: Table; boxes: boolean }) {
+/** `aside`: beside the table, under it where there is no room. */
+function Figures({ table: { title, columns, rows }, boxes, aside }: { table: Table; boxes: boolean; aside?: ComponentChildren }) {
   const grouped = columns.some(c => c.group);
   // grouped columns with no unit of their own are named on the unit line
   const inlineGroups = grouped && columns.every(c => !c.group || !c.sub);
-  return <section>
+  return <section class={aside ? "modes-beside" : undefined}>
     <div class="modes-scroll" tabIndex={0} role="region" aria-label={title}>
       <table aria-label={title}>
         <thead>
@@ -113,12 +114,17 @@ function Figures({ table: { title, columns, rows }, boxes }: { table: Table; box
         </tbody>)}
       </table>
     </div>
+    {aside}
   </section>;
 }
 
 function Tables() {
   const m = moneyState.value;
-  return <>{m && modeFigures(m, chargedAt(m.fares, farePlace(m.fares))).map((table, i) => <Figures table={table} boxes={i === 0} />)}</>;
+  const note = <div class="modes-note">
+    <p>{t("modesSheet.gameDay")}</p>
+    <p>{t("modesSheet.beforeScaling")}</p>
+  </div>;
+  return <>{m && modeFigures(m, chargedAt(m.fares, farePlace(m.fares))).map((table, i, all) => <Figures table={table} boxes={i === 0} aside={i === all.length - 1 && note} />)}</>;
 }
 
 export function ModesSheet() {

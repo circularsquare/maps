@@ -299,7 +299,9 @@ export const trackRate = (rate: number, m: { economy: number }): string => {
 /** What a train (or tram) pays towards the track's upkeep per km it runs, in the shown unit: "$50"; "" where it pays none. */
 export const wearRate = (type: TrainType, m: { economy: number }): string => {
   const wear: number = TRAIN_TYPES[type].wearTrainKm;
-  return wear > 0 ? moneyWhole(perDistance(wear * m.economy)) : "";
+  const v = perDistance(wear * m.economy);
+  // cents for the Modes window's amounts before the economy's multiple ("$0.50")
+  return wear > 0 ? (v * cu().rate < 10 ? smallMoney(v) : moneyWhole(v)) : "";
 };
 /** T-1838, T-1931, T-2619, T-2676: the Upkeep row's hover, eight lines: "$30k per km of viaduct per day", "Ground 0.5x", "Cut and cover 2.7x", "Bored tunnel 3.7x", "$10k per station per day, $10 per rider boarding or disembarking", "$40k underground", high-speed track's own price ("$55k per km of viaduct per day") and a last line of what trains pay. */
 export function upkeepLines(m: UpkeepRates & { upkeepRider: number }): string {
