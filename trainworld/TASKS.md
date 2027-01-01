@@ -220,6 +220,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
   - Context: Landing 1 is on master: the world behind a pin by car and plane, and the light contour lines. Left: landing 2, the darker contour line, in tree t8615 (notes/T-8615-plan.md).
   - Goal: With a pin, travel times spread out until the world is covered
+- T-8627 [P2] {L:map-look} Save the network diagram as SVG
+  - Context: A player asked, and Anita 12-31: could we export the schematic map as svg and/or pdf. Today Save picture makes a PNG (diagram/view.ts picture).
+  - Goal: Save picture offers PNG and SVG. The SVG opens in a browser and in Inkscape, looks like the PNG, and its lines and names stay shapes and text.
+- T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab
+  - Context: Anita 12-31: move it right next to the Show network diagram button, since it's kind of similar and most people won't click it often.
+  - Goal: The button is beside Show network diagram in the Cities tab, on a phone too, and gone from the map's corner.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -356,9 +362,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
-  - Context: Exact stops on, only the sign on the platform whose track runs back lit, then the arrow: trains run the line twice, 1,704 s against 1,041. Plan notes/T-8589-plan.md, checked. After T-8580, whose code it uses. For 0.6.
-  - Goal: The arrow never makes a line run twice, whichever signs were lit
 - T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
   - Context: From T-8580's tests (its notes): on a ring line with an end at C, Shift+click 600 m past C puts the waypoint at B, the ring's other end, so C keeps its signs. By either click trains go 10.7 km farther and don't turn close behind C, as the ring offers another trip.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
