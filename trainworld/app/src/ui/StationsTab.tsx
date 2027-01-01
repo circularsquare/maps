@@ -279,10 +279,12 @@ export function StationsTab() {
       </div>
       {findOpen && <ListFind text={stationsFind} open={stationsFindOpen} />}
       {st.length === 0 && <p class="muted">{w.save.stations.length === 0 ? t("stationsTab.none") : scoped.length ? t("stationsTab.noMatch") : t("stationsTab.noneHere")}</p>}
+      {/* the header's column widths are written on this box */}
+      <div>
       {st.length > 0 && <SortHead sort={stationSort} hand={hand.length ? () => setHandOrder("stations", []) : undefined} cols={[
         { key: "name", label: t("stationsTab.name"), tip: t("stationsTab.sortName"), first: 1 },
         { key: "riders", label: t("stationsTab.riders"), tip: t("stationsTab.sortRiders", { what: ridersWhat }), first: -1, cls: "w-num" },
-        { key: "near", label: t("stationsTab.near"), tip: t("stationsTab.sortNear"), first: 1, cls: key === "near" ? "w-near" : "near-off" },
+        { key: "near", label: t("stationsTab.near"), tip: t("stationsTab.sortNear"), first: 1, ...(key === "near" ? { cls: "w-near" } : { cls: "near-off", beside: true }) },
       ]} />}
       <ul class={"rows pick stations" + (drag?.on ? " dragging" : "")}>
         {st.slice(0, limit).map((r) => (
@@ -293,6 +295,7 @@ export function StationsTab() {
         ))}
         {st.length > limit && <MoreRows key={limit} more={more} />}
       </ul>
+      </div>
       {ghost && drag && (
         // the dock is zoomed by the UI scale, the pointer is not
         <div class="row-ghost" style={{ left: (drag.x + 12) / uiScale.value + "px", top: (drag.y + 8) / uiScale.value + "px" }}><span>{ghost.name}</span></div>

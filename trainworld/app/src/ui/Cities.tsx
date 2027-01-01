@@ -209,7 +209,7 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
   const sel = selection.value;
   const cols = [
     { key: "name" as const, label: t("cities.colName"), tip: t("cities.sortName"), first: 1 as const },
-    { key: "train" as const, label: t("cities.colTrain"), tip: t("cities.sortTrain"), first: -1 as const, cls: "w-citybar c-cities" },
+    { key: "train" as const, label: t("cities.colTrain"), tip: t("cities.sortTrain"), first: -1 as const, cls: "w-citybar c-cities", wrap: true },
     { key: "rides" as const, label: t("cities.colTrips"), tip: t("cities.sortTrips"), first: -1 as const, cls: "w-riders c-cities" },
     { key: "money" as const, label: t("cities.colProfit"), tip: t("cities.sortProfit"), first: -1 as const, cls: "w-money c-cities c-money" },
     { key: "points" as const, label: t("cities.colPoints"), tip: t("cities.sortPoints"), first: -1 as const, cls: "w-points c-cities" },

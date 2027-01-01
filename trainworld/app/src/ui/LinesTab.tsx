@@ -469,7 +469,6 @@ export function LinesTab() {
   // name's share plus bullet and padding). T-8465: On a phone, drop columns from the bottom of
   // LINE_COLS until the name keeps room for about 12 characters.
   const boxRef = useRef<HTMLDivElement>(null);
-  const headKey = useRef("");
   const fitCols = () => {
     const box = boxRef.current;
     if (!box) return;
@@ -498,23 +497,6 @@ export function LinesTab() {
     }
     if (hidden.length) box.dataset.hideCols = hidden.join(" ");
   };
-  useEffect(() => {
-    const box = boxRef.current;
-    if (!box || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(fitCols);
-    ro.observe(box);
-    PHONE.addEventListener("change", fitCols);
-    return () => { ro.disconnect(); PHONE.removeEventListener("change", fitCols); };
-  }, [!!w]);
-  useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const head = box.querySelector(".sort-head");
-    const k = box.className + "|" + (head ? [...head.children].map((c) => c.className.replace(/\bon\b/g, "")).join(",") : "");
-    if (k === headKey.current) return;
-    headKey.current = k;
-    fitCols();
-  });
   const sel = selection.value;
   // T-1813: while the player's hand order holds, no sort
   const hand = handOrder.value.lines;
@@ -852,7 +834,7 @@ export function LinesTab() {
       {findOpen && <ListFind text={linesFind} open={linesFindOpen} />}
       {items.length === 0 && <p class="muted">{w.save.lines.length === 0 ? t("linesTab.none") : q && sc.lines.some(passes) ? t("linesTab.noMatch") : t("linesTab.noneHere")}</p>}
       <div ref={boxRef} class={"lines-box" + (showCity ? " with-city" : "") + (key === "near" ? " near-on" : "") + (eyes ? " vis-on" : "")}>
-      {w.save.lines.length > 0 && <SortHead sort={lineSort} hand={hand.length ? () => setHandOrder("lines", []) : undefined} cols={[
+      {w.save.lines.length > 0 && <SortHead sort={lineSort} drop={fitCols} hand={hand.length ? () => setHandOrder("lines", []) : undefined} cols={[
         { key: "name", label: t("linesTab.colName"), tip: t("linesTab.sortName"), first: 1 },
         ...(showCity ? [{ key: "city" as const, label: t("linesTab.colCity"), tip: t("linesTab.sortCity"), first: 1 as const, cls: "w-city", left: true }] : []),
         ...([

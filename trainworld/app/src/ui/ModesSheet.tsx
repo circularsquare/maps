@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { Modal } from "./Modal";
 import { chargedAt, farePlace } from "./MoneyTab";
 import { playBuild } from "../map/buildSound";
+import { twoLines } from "./twoLines";
 import { Icon } from "./widgets";
 
 const modesOpen = signal(false);
@@ -44,10 +45,15 @@ function Box({ modes, label }: { modes: readonly ModeSpec[]; label: ComponentChi
 type Table = ReturnType<typeof modeFigures>[number];
 type Column = Table["columns"][number];
 
+const wrapping = (text?: string) => twoLines(text).join("");
+
 function HeadCell({ c }: { c: Column }) {
+  const [first, gap, second] = twoLines(c.title);
+  const title = first + gap + second;
   return <>
-    {c.label ? <><span aria-hidden="true">{c.title}</span><span class="sr-only">{c.label}</span></> : c.title}
-    {c.country && <> <span role="img" aria-label={t("modesSheet.country")}><Icon.globe /></span></>}
+    {c.label ? <><span aria-hidden="true">{title}</span><span class="sr-only">{c.label}</span></> : title}
+    {/* the globe is the second line of a heading with no break, else it stays on the second */}
+    {c.country && <>{gap ? "\u00a0" : " "}<span role="img" aria-label={t("modesSheet.country")}><Icon.globe /></span></>}
   </>;
 }
 
@@ -68,7 +74,7 @@ function Figures({ table: { title, columns, rows }, boxes }: { table: Table; box
                   : <th />;
               }
               if (columns[i - 1]?.group === c.group) return null;
-              return <th scope="colgroup" colSpan={columns.filter(x => x.group === c.group).length} data-tip={c.groupTip}>{c.group}</th>;
+              return <th scope="colgroup" colSpan={columns.filter(x => x.group === c.group).length} data-tip={c.groupTip}>{wrapping(c.group)}</th>;
             })}
           </tr>}
           <tr>
@@ -76,11 +82,11 @@ function Figures({ table: { title, columns, rows }, boxes }: { table: Table; box
             {columns.map(c => {
               if (inlineGroups) {
                 if (c.level !== undefined) return <th scope="col" data-tip={c.tip}><LevelChip level={c.level} /></th>;
-                return <th scope="col" class={c.left ? "start muted" : "muted"}>{c.group ? c.title : c.sub}</th>;
+                return <th scope="col" class={c.left ? "start muted" : "muted"}>{wrapping(c.group ? c.title : c.sub)}</th>;
               }
               return <th scope="col" class={c.left ? "start" : ""} data-tip={c.tip}>
                 {c.level !== undefined ? <LevelChip level={c.level} /> : <HeadCell c={c} />}
-                {c.sub && <div class="muted">{c.sub}</div>}
+                {c.sub && <div class="muted">{wrapping(c.sub)}</div>}
               </th>;
             })}
           </tr>

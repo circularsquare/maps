@@ -1,7 +1,9 @@
 // Small shared pieces: line chip, stepper, segmented buttons, checkbox; the icons are map/icons.tsx's.
 
 import type { ComponentChildren, JSX, TargetedEvent } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { twoLines } from "./twoLines";
+import { clearHeads, fitHeads } from "./headWidths";
 import { levelLabel } from "../game/format";
 import { iconInk, inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
 import { MODES, modeShown, TRACK_BUTTONS } from "../game/modes";
@@ -259,23 +261,52 @@ export function Check(p: { checked: boolean; onChange: (v: boolean) => void; chi
  * over the figures. */
 /** `hand` (T-1813): the list is in the player's own order, so no column is on; a click sorts again
  * and calls it to drop the order. */
-/** `beside` (T-3798): a header with no column under it, set right after the first one's label. */
-export function SortHead<K extends string>({ sort, cols, hand }: { sort: Signal<ListSort<K>>; cols: { key: K; label: string; tip: string; first: 1 | -1; cls?: string; left?: boolean; beside?: boolean }[]; hand?: () => void }) {
+/** `beside` (T-3798): a header with no column under it, set right after the first one's label.
+ * `wrap`: a label of several words goes on two lines, in a column sized by its widest cell.
+ * The columns' widths for their headings are `fitHeads`'; `drop` is the list's hiding of columns, run before it. */
+export function SortHead<K extends string>({ sort, cols, hand, drop }: { sort: Signal<ListSort<K>>; cols: { key: K; label: string; tip: string; first: 1 | -1; cls?: string; left?: boolean; beside?: boolean; wrap?: boolean }[]; hand?: () => void; drop?: () => void }) {
   const s = sort.value;
+  const ref = useRef<HTMLDivElement>(null);
+  /** what the widths were last worked out for, and at what width */
+  const fitted = useRef({ key: "", width: 0 });
+  const fit = () => {
+    const head = ref.current;
+    if (!head) return;
+    fitted.current.width = head.clientWidth;
+    fitHeads(head, drop);
+  };
+  useLayoutEffect(() => {
+    const head = ref.current!, list = head.parentElement!;
+    const key = [list.className, ...[...head.querySelectorAll(".sort-btn")].map((b) => b.className + b.textContent)].join("|");
+    if (key === fitted.current.key) return;
+    fitted.current.key = key;
+    fit();
+    // a language's own font may still be loading
+    if (document.fonts.status !== "loaded") void document.fonts.ready.then(fit);
+  });
+  useEffect(() => {
+    const list = ref.current!.parentElement!;
+    // only a new width: fitting changes the head's height when a heading takes two lines
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (ref.current && ref.current.clientWidth !== fitted.current.width) fit(); });
+    ro?.observe(ref.current!);
+    // a window's new height alone can make it a phone's, whose lists drop other columns
+    addEventListener("resize", fit);
+    return () => { ro?.disconnect(); removeEventListener("resize", fit); clearHeads(list); };
+  }, []);
   const btn = (c: (typeof cols)[number]) => {
     const on = !hand && s.key === c.key;
     const arrow = <i class={"sort-arrow" + (on ? (s.dir > 0 ? " up" : " down") : "")} />;
     return (
       <button key={c.key} class={"sort-btn" + (c.beside ? (c.cls ? " " + c.cls : "") : c.cls ? " val " + c.cls : " grow") + (on ? " on" : "")} data-tip={c.tip}
         onClick={() => { hand?.(); sort.value = on ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.first }; }}>
-        {c.cls && !c.left && !c.beside && arrow}{c.label}{(!c.cls || c.left || c.beside) && arrow}
+        {c.cls && !c.left && !c.beside && arrow}<span class={"sort-label" + (c.wrap ? " wrap" : "")}>{c.wrap ? twoLines(c.label).join("") : c.label}</span>{(!c.cls || c.left || c.beside) && arrow}
       </button>
     );
   };
   const beside = cols.filter((c) => c.beside);
-  if (!beside.length) return <div class="sort-head">{cols.map(btn)}</div>;
+  if (!beside.length) return <div class="sort-head" ref={ref}>{cols.map(btn)}</div>;
   return (
-    <div class="sort-head">
+    <div class="sort-head" ref={ref}>
       <span class="sort-lead">{btn(cols[0])}{beside.map(btn)}</span>
       {cols.slice(1).filter((c) => !c.beside).map(btn)}
     </div>
