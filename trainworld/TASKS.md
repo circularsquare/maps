@@ -100,6 +100,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8698 [P3] {L:small-fixes} A train's alighting figures follow the train picked
   - Context: From T-8691, by reading, not seen in a game: TrainInspector.tsx lineAlight asks by line, run and departure, but asks again only when the account changes, so the figures can stay another train's.
   - Goal: Picking another train shows its own figures for who gets off.
+- T-8702 [P1] {L:small-fixes} The real network window is smaller, has Done, no Select all (taking, 2027-01-01, agent noselectall)
+  - Context: Anita, 01-01: the real world network window shouldn't have a Select all button. Picking every region at once would likely crash a player's computer. Clear and the whole country button stay.
+  - Goal: The window offers single regions, the rest of a country, and Clear.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -252,7 +255,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8696 [P1] {L:map-look} Trains keep their shape when zoomed far out
   - Context: Anita, 01-01, pictures south of Katowice on her Poland save: trains are 'always aggressively curved even on pretty straight track', and 'oscillate back and forth curve direction each frame'. Fine zoomed in; it starts zoomed out, just before the zoom where trains no longer show.
   - Goal: At every zoom where trains show, a train lies along its track and doesn't change shape from frame to frame.
-- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
+- T-8701 [P1] {L:map-look} Station dots of one kind disappear at the same zoom (taking, 2027-01-01, agent dotfade)
+  - Context: Found on the Poland pictures, 01-01: since T-8392 (0.6 only) a station with one line loses its dot sooner than one with two when zooming out, so whole lines lose their dots while the track beside them keeps them (trains from zoom 9.0 to 9.2, trams 9.3 to 10).
+  - Goal: Zooming out, all train dots go together and all tram dots go together, at any station size.
+- T-8703 [P2] {L:map-look} Station dots hide by how crowded the stations are
+  - Context: Anita, 01-01: dots were hidden sooner (T-8392) to thin out areas full of stations, but lone lines lose theirs too; maybe make it density sensitive. T-8701 first puts back train dots for 0.6.
+  - Goal: Zooming out, dots go first where stations crowd together and stay on lines with room around them, without a patchy look along one line.
+- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income (taking, 2027-01-01, agent regionsmap)
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8590 [P1] {L:translations} {waits:0.6's cut, when the texts are final} 0.6's new texts in 15 languages
@@ -396,7 +405,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8694 [P3] {L:passing-tracks} Trips count a changed train length from the sim
   - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. Needs the Rust tests.
   - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
-- T-8699 [P2] {L:passing-tracks} Passing is set per line, not per stop
+- T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
   - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
   - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
