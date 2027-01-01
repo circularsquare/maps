@@ -359,19 +359,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
-  - Context: Yamanote, Madrid ML4, Wuhan 12, Singapore's loop, Hiroshima L, Istanbul T3, Lisbon 12E and Melbourne's City Circle are open though their track is a closed ring. Plan notes/T-8571-plan.md, needs its check. Rebuild the eight with T-8572's.
-  - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
   - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
   - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
-- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
-  - Context: Plan notes/T-8574-plan.md, checked January 1: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. Can be built now; the last proof and the rebuild come after T-8572 and T-8573.
-  - Goal: No rebuilt real network has a piece of track under 3 m
-- T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
+- T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa (taking, 2027-01-01, agent t8593)
   - Context: From T-8574's plan (section on limits under 5 km/h): trams 41, 52 and 60 pass a 1.2 and 1.7 km/h limit in the network players get. Also Stockholm 40/41, New York W, Rome Termini. Cause and likely fix are in the plan; time lost not measured. Needs a network rebuild.
   - Goal: No line in a real network passes a limit under 5 km/h
 - T-750 [P4] {L:real-networks} {waits:Anita: an idea, not asked for} Add a real network to a running sandbox
@@ -396,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8657 [P4] {L:real-networks} Real lines get the train that still fits
   - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. In Rome nine lines share a track that ends 84 percent full under a 90 percent target, and FL7 drops from 4.8 to 3.7 an hour. From T-8593's plan. T-8572 may hide it: count again after it lands.
   - Goal: No line in the starting networks loses a train its track has room for
-- T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them (taking, 2027-01-01, agent t8438)
+- T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
@@ -418,6 +412,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
+- T-8660 [P1] {L:timetables} The schedule window marks the train picked on the map (taking, 2027-01-01, agent trainmark)
+  - Context: Found 01-01 on 8800 (cd27e9fc9), typical save, Yamanote line, clock 03:55: the train that just left Shimbashi towards Yurakucho, picked on the map, marks the 4:08 departure's column; picked from a station's timetable it is right. Picture artifacts/trainworld/review/pt0101-3l-marked2.png. Anita reported wrong trains shifting in Exact on 12-31.
+  - Goal: A train picked anywhere marks its own departure, and the arrows over the column move that one.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -436,7 +433,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel
   - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
   - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
-- T-8659 [P3] {L:accounts-server} Who builds on a shared map, decided by one rule (taking, 2027-01-01, agent turnrule)
+- T-8659 [P3] {L:accounts-server} Who builds on a shared map, decided by one rule
   - Context: Second of four landings of T-5138's taking turns, notes/T-5138-A5-plan.md (landing 2), checked. The rule of its section 1 as one pure function, the shared record with its write id and own copy, and the four server calls. Switched off: nothing calls it yet.
   - Goal: Played against random orders of two players and lost answers, every edit ends in the newest version or in an own copy.
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
@@ -469,12 +466,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8647 [P3] {L:checks} Beta saves check waits out a full computer
   - Context: t7482-beta-merge.mjs timed out at two different places while the computer was full; no change touches what it tests. Run it once on a quiet computer: if it passes, close this. notes/T-8647-diagnosis.md, point 3.
   - Goal: It passes on a quiet computer, or its real cause is known
-- T-8648 [P3] {L:checks} Retry on roads that didn't load asks for them again
-  - Context: From a nightly check. Retry, pressed while a street tile is stuck, joins the stuck download, so the price keeps its estimate mark until another Retry or Construct. ensure() in roadFeed.ts tries once more when a shared download ends without the tile. Older than 0.6, rare. notes/T-8647-diagnosis.md, point 1.
-  - Goal: One Retry loads the streets and clears the estimate; t3196-download-stall.mjs passes
-- T-8649 [P3] {L:checks} The everyday cross check allows rounding in its totals
-  - Context: t1177-cross-everyday.mjs compares a walking total bit for bit, and it differs by 2e-11 of 45,626 trips since the attractions change. Compare those figures within 1e-12 relative. notes/T-8647-diagnosis.md, point 2.
-  - Goal: The check passes, and still fails on a real difference
 - T-8654 [P3] {L:checks} {waits:T-8614's shares, which close it} The riders tool gives each sight to one zone
   - Context: demand_mem gives an attraction to every open zone within reach, the game only to the zone whose boundary it is in. With the reach now 3 km, 20 sights count twice on the typical save, and riders differ from the game's by 376 of 10.2 million. Found by the landing agent in T-8614's checks.
   - Goal: demand_mem's riders equal the game's on both players' saves
