@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8596 [P3] {L:translations} Table headings fit in every language (2026-12-31): closed without code: a1391a530: no heading crosses another in any language, and names keep their room. The Modes money table still scrolls sideways in nine languages (Russian most, 155 px): left, it scrolls and nothing is cut. orchestrator's call 12-31; T-8596-text none.
+- T-8616 [P2] {L:small-fixes} Random rider's From and To rows have no hover (2026-12-31): ui/inspector/OneRider.tsx, and the two texts are gone from every language. Close check (Neon): done.
+- T-8613 [P2] {L:other-modes} Modes window in red and green again (2026-12-31): breakEven in game/modeFigures.ts; MAGLEV_FARE in game/fareCurve.ts and WAY_FARE in game/effectiveTime.ts; data-colorblind in game/palette.ts. Close check (Neon): done.
+- T-8608 [P2] {L:fares} Maglev starts at 1.5x fares, and the chart says so (2026-12-31): breakEven in game/modeFigures.ts; MAGLEV_FARE in game/fareCurve.ts and WAY_FARE in game/effectiveTime.ts; data-colorblind in game/palette.ts. Close check (Neon): done.
+- T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares (2026-12-31): breakEven in game/modeFigures.ts; MAGLEV_FARE in game/fareCurve.ts and WAY_FARE in game/effectiveTime.ts; data-colorblind in game/palette.ts. Close check (Neon): done.
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them (2026-12-31): closed without code: Anita uses the Demand and Effective time windows and the trips between countries map (12-31 09:35 to 20:35) changelog c317 and c329; one country's regions is T-8563.
 - T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off (2026-12-31): 53eb28e4a: turn_at_waypoints in wasm/passed_end.rs, called by every stop edit and waypoint click; least_hop_m can end at a spot on a track. Rest: T-8589.
 - T-8611 [P2] {L:small-fixes} Pin and globe icons a tad bigger (2026-12-31): typeOptions in ui/Blueprint.tsx; the 14 px rule is gone from ui/style.css. Close check (Neon): done.

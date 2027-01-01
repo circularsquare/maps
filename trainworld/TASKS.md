@@ -89,7 +89,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8617 [P2] {L:small-fixes} Riders at stations say many more things (taking, 2026-12-31, agent t8617)
+- T-8617 [P2] {L:small-fixes} Riders at stations say many more things
   - Context: Anita 12-31: more random phrases 'so theres a bit more variety / it feels less preetitive'. About 7 per language today (map/facePhrases.ts).
   - Goal: About 30 phrases in English and 20 or more in each other language, no quick repeats
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -226,15 +226,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8618 [P2] {L:help-tutorial} Help has a Track window, and Effective time becomes Navigation
+- T-8618 [P2] {L:help-tutorial} Help has a Track window, and Effective time becomes Navigation (taking, 2026-12-31, agent t8618)
   - Context: Anita 12-31: 'maybe we should make an explainer for train pathfinding. and rename effective time explainer to like passenger pathfinding'.
   - Goal: Help has a window on how trains pick their tracks, and the effective time one is renamed
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8596 [P3] {L:translations} Table headings fit in every language
-  - Context: The Modes window's money table still scrolls sideways at 1400 px in nine languages (Russian 155 px, German 133, Polish 111, Portuguese, Spanish and Italian about 80, Catalan, Arabic and Chinese under 30). List headings no longer cross. Decide whether that is worth more work.
-  - Goal: No heading overlaps or pushes a table wider than its window, in any language
 - T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself (taking, 2026-12-31, agent t8614)
   - Context: Anita 12-31: 'could we make them distinct? this will also help for like when we add POI placement'. Today visits go to the nearest spot with homes or jobs, at most 2 km away; Alcatraz has no bubble. Also serves T-8096.
   - Goal: An attraction has its own spot and bubble, and a stop beside it gets its visitors
