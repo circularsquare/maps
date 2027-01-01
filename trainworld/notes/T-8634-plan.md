@@ -16,7 +16,7 @@ Anita left the design to world data and wants to be told what it is ("do researc
 3. **The biggest estimates are looked up before the file lands.** Every uncounted place over 1M with under 2,000 rooms, and the 20 biggest uncounted, are checked on the web; a published count goes into `FIGURES` with its year and source, in its existing form but without the spared-the-limit flag unless the code needs it. Without a published count the estimate stays. Remote Himalayan peaks that stay too high are a known limit, told to Anita.
 4. **Fuji-Hakone-Izu National Park** (0.41M at hotels, its point over 25 km from Fuji): the worker says in the report whether it counts Fuji twice. If so it is left out by hand.
 5. **From the plan check** (T-8634-check.md), all taken:
-   - `pack_cells()` reads the packs' `jobs` too, and builds its cache again when that has none.
+   - `pack_cells()` reads the packs' `jobs` too, and builds its cache again when that has none, or when a pack or the registry is newer than it (today it keeps its first answer forever: T-7201's builder found it still on 12-18's packs, about 110 OSM places short).
    - `FIGURES` rows keep three parts: count, year, `False`.
    - `ICONS["nature"]` gains the new classes (valley, glacier, fjord, bay, inselberg, monolith, and any other class this rule brings), so no sight here gets the "other" icon.
    - Three behaviors of world6.py are part of the rule: waterfalls, caves and hot springs with 20 or more editions can take visitors for a sight nearby (Yosemite Falls, Shiraito Falls); national parks and protected areas can't, since their point is in the wild; towns, ports and buildings are never famous nature (Q486972, Q44782, Q811979).
