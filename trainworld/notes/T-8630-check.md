@@ -10,5 +10,3 @@
 VERDICT: simpler: mark deferred/unasked P4s with existing {waits:...} (and head-line {after:}), include P4 in start_candidates, fix after_running's non-task wait leak, and drop upnext why/timer/board banner and the duplicate rule
 
 After this check (orchestrator, 12-31): the smaller version is taken, and notes/T-8630-plan.md is rewritten to it. The P4s named above carry {waits:...}.
-
-VERDICT: simplest
