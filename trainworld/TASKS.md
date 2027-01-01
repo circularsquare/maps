@@ -212,9 +212,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} {waits:T-8720, then its landings A5 part 4, A6 and A7 (all planned and checked)} Shared maps with friends, taking turns
   - Context: Anita 12-30: 'maybe work on collaborative maps with friends … one of the msot requested forms of multiplayer'; 'taking turns fine for first version'. Design notes/T-5138-design.md: 8 tasks, on top of Friends (switched off, goes out with 0.6). Her 12-30: the score is the owner's only, and whoever has the turn may do everything. Next: A5 landings 3 and 4, then A6, A7.
   - Goal: An owner shares a map with friends; one builds at a time, the others watch, and nobody loses work
-- T-8717 [P3] {L:community} {waits:T-8718, whose tree has both} Small fixes in Friends after its first pictures
-  - Context: Seen 01-01 (review/friends-*.png): signing in from the Friends tab leaves the Account window open; a sent request shows twice after a search and can't be taken back; Turn off friends sits tight under the list.
-  - Goal: Signing in lands back on Friends, a sent request shows once and can be taken back, and the button has room.
 - T-8719 [P1] {L:community} {waits:T-5138: taking turns works end to end} Friends comes back together with shared maps
   - Context: Anita 01-01: hold friends back, turn it on once there is a useful feature with it (shared maps, T-5138, next update). Server has SHONEI_FRIENDS=0 since 13:19. Changelog item c120 is hidden; it goes in that update's list.
   - Goal: The update that has shared maps turns friends on, with its changelog line and the dots menu (T-8718).
@@ -288,7 +285,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8725 [P3] {L:open-source} {waits:T-8724 on master} Three example mods and a page for an AI
   - Context: Landing 3 of mods, plan notes/T-8725-plan.md. After landing 2.
   - Goal: The list starts with three examples, switched off, and a button copies the instructions an AI needs.
-- T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
+- T-5456 [P4] {L:track-simplify} {waits:Anita: a someday idea (her 12-25)} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
@@ -340,7 +337,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8319 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
-- T-8320 [P3] {L:buses} Laying bus stops and routes feels natural
+- T-8320 [P3] {L:buses} {waits:the picture of today against proposed, then Anita's yes} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
 - T-8595 [P2] {L:buses} {waits:the bus update: Anita 12-31, all bus changes at once} Buses don't reach 94 km/h on ordinary streets
@@ -443,7 +440,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8682 [P3] {L:track-rework} {waits:0.6's release branch (layouts and proof in report r-eca6ce07)} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
-- T-8716 [P3] {L:track-rework} {waits:T-8714 on master, same lines} Turn back signs where trains turn past a Terminal
+- T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal (taking, 2027-01-01, agent turnsigns)
   - Context: Release review 0.6, can wait 4; notes/T-8714-plan.md, Number 4: trains that stop on the way out and turn beyond a Terminal get no signs.
   - Goal: The signs show there, the platform the trains stop at stays recognisable, and a click on a sign turns them there.
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
@@ -505,7 +502,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
-- T-771 [P4] {L:census-totals} Spain module from phone trip tables and INE grid
+- T-771 [P4] {L:census-totals} {waits:world data, after its rebuild runs} Spain module from phone trip tables and INE grid
   - Context: Spain would use the ministry's phone trip tables and INE's grid.
   - Goal: Spain's trips fitted to the transport ministry's phone counts; Madrid, Barcelona, Valencia, Seville, Malaga and the 40 zones rebuilt.
   - Other: notes/someday.md
@@ -513,7 +510,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Paris, London, Toronto, Seoul and Mumbai each have a local source we haven't used. Brazil's hospitals could come from its health ministry's DATASUS at its next rebuild; its school half isn't needed.
   - Goal: Take one when it's cheap or its pack is rebuilt.
   - Other: notes/T-1344.md
-- T-853 [P4] {L:jobs-places} Tertiary share for Kosovo
+- T-853 [P4] {L:jobs-places} {waits:world data, after its rebuild runs} Tertiary share for Kosovo
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
@@ -542,11 +539,11 @@ T-1345's LODES lumps (T-043).
   - Context: The big data run builds the places with it (notes/big-data-run.md); no changelog item before that.
   - Goal: Every rebuild puts small cut-off pieces, coast and reclaimed land into the right zone; checks/split_zones.py --waiting then lists only rows with a known cause, anywhere in the world.
   - Other: Plan: notes/T-6033-plan.md
-- T-1027 [P4] {L:region-redraws} Coarse zone outlines overlap
+- T-1027 [P4] {L:region-redraws} {waits:world data, after its rebuild runs} Coarse zone outlines overlap
   - Context: Outlines overlap after simplification.
   - Goal: Simplified outlines do not overlap.
   - Other: notes/someday.md
-- T-462 [P4] {L:region-redraws} Japan zone tooling fixes
+- T-462 [P4] {L:region-redraws} {waits:world data, after its rebuild runs} Japan zone tooling fixes
   - Context: Fixes to Japan zone tooling came out of T-420.
   - Goal: The fixes are made.
   - Other: notes/someday.md
@@ -590,11 +587,11 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
   - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
   - Goal: Students in French and German zones are on the right campuses, by official counts.
   - Other: notes/T-315.md; sources found 01-01: artifacts/trainworld/scratch/studentsrc/sources.md
-- T-508 [P4] {L:jobs-places} Overture Places where OSM is thin
+- T-508 [P4] {L:jobs-places} {waits:world data, after its rebuild runs} Overture Places where OSM is thin
   - Context: OSM's completeness is under 0.3 in some places.
   - Goal: Overture Places fill those gaps.
   - Other: notes/T-508.md
-- T-461 [P4] {L:jobs-places} Japan's jobs total and public service
+- T-461 [P4] {L:jobs-places} {waits:world data, after its rebuild runs} Japan's jobs total and public service
   - Context: Japan's jobs total and public service are off.
   - Goal: Both fixed.
   - Other: notes/someday.md

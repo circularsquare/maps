@@ -38,5 +38,37 @@
     "since": "2027-01-01",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-49",
+    "title": "When you draw a bus line, should each",
+    "text": "Ask Anita: When you draw a bus line, should each click be a stop, with the game adding more only where you leave 800 m or more between clicks? I'd say yes. Two far clicks still make a whole line. (from r-a73fdaeb T-8320, report)",
+    "since": "2027-01-01",
+    "by": "Design: laying bus stops (T-8320)",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-50",
+    "title": "On a wide road with separate sides, should",
+    "text": "Ask Anita: On a wide road with separate sides, should the bus come back on the other side by itself, with one click putting a stop on both sides? I'd say yes, built last, since it is the biggest. (from r-a73fdaeb T-8320, report)",
+    "since": "2027-01-01",
+    "by": "Design: laying bus stops (T-8320)",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-51",
+    "title": "Dragging a bus stop today bends the route.",
+    "text": "Ask Anita: Dragging a bus stop today bends the route. Should it move the stop along the street, and bend the route only when you drag it to another street? I'd say yes. Dragging the road between stops still bends it. (from r-a73fdaeb T-8320, report)",
+    "since": "2027-01-01",
+    "by": "Design: laying bus stops (T-8320)",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-52",
+    "title": "Laying bus stops: the six changes in the picture",
+    "text": "Picture: C:/Users/anita/projects/maps/artifacts/trainworld/review/bus-laying.png. The rule: a bus stop is where you put it, and you can click, drag and delete it. Three choices. (1) Each click while drawing is a stop, and the game adds more only where clicks are 800 m or more apart. (2) Dragging a stop moves it along the street; dragging it to another street bends the route there. (3) On a wide road with two sides the bus comes back on the other side by itself, and one click puts a stop on both; the biggest one, built last. We'd do all six. Existing lines keep their stops.",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
   }
 ]

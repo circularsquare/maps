@@ -1,6 +1,13 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8717 [P3] {L:community} Small fixes in Friends after its first pictures (2027-01-01): The Friends window's small fixes are in with T-8718; taking back a sent request needs the server and is T-8721. Rest: T-8721.
+- T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review (2027-01-01): Done: the cable exception, the Share dialog closing, and the platform clicks. Close check (Neon): done.
+- T-8718 [P1] {L:community} Friends buttons go behind a dots menu and into Settings (2027-01-01): Done: a dots menu per person, one row per person, turning off moved to Settings; players see it once friends is on. Close check (Neon): done.
+- T-8686 [P3] {L:timetables} A stop nobody can use says so (2027-01-01): Done: an alert per useless stop, for trains and buses. Close check (Neon): done.
+- T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share (2027-01-01): Done: the game's delete is gone. Close check (Neon): done.
+- T-8703 [P2] {L:map-look} Station dots hide by how crowded the stations are (2027-01-01): Done: a dot hides by how near its neighbors are; the rule is in ui-map.md. Close check (Neon): done.
+- T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen (2027-01-01): Done: one row under the map for every tool's buttons, bigger plus and minus. Close check (Neon): done.
 - T-3453 [P3] {L:schematic-layout} Finer schematic grid near dense cities (2027-01-01): closed without code: No longer true: cities in a big joined network now get at least the room they get alone (New York 17.8 against 14.3 line spacings per km, Cairo 15.6 against 8.5), and a finer grid made one smaller and the drawing three times slower. notes/T-3453-plan.md.
 - T-8712 [P1] {L:small-fixes} 0.6's last small fixes on the release branch (2027-01-01): The release branch's last small fixes went out with 0.6 and are on master; the retry of the attractions list comes with T-8614. Rest: T-8614.
 - T-8708 [P4] {L:timetables} Boarding only can be changed at a return-only stop (2027-01-01): Done: one place for the setting, old marks converted on loading; an Exact line's return-only stop can be edited. Close check (Neon): done.
