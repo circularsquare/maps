@@ -1,7 +1,7 @@
 // Constants, option types and helpers of the network renderer (renderer.ts), moved out of it (T-2374).
 
 import type { SlotLayout } from "./strokeSlots";
-import { BAD_RED, rgbf } from "../game/palette";
+import { BAD_RED, rgbf, TRACK_GREY } from "../game/palette";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
 import { type ChunkBoxes } from "./strokeLod";
@@ -15,7 +15,7 @@ export const EPOCH_S = 3600;
 /** The longest a staged state waits for its trips, wall ms (T-1071). */
 export const STAGE_WAIT_MS = 2000;
 export type TripArgs = [epoch: number, version: number, data: Float32Array, board?: Float32Array, ends?: Float32Array, nexts?: Float32Array, bays?: Float32Array];
-export const TRACK_RGB = rgbf("#77746f");
+export const TRACK_RGB = rgbf(TRACK_GREY);
 export const BAD_RGB = rgbf(BAD_RED);
 /** Blueprint track (T-322): a light blue middle between dark blue rails (their widths: strokeWidth.ts `bpRailsPx`). */
 export const BP_MID_RGB = rgbf("#a9cdf3");

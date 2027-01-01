@@ -317,6 +317,8 @@ export function mixHex(a: string, b: string, t: number): string {
 
 /** The over-full red: a platform at capacity, a mark on bad track (map/renderer.ts, gradeMarks.ts). */
 export const BAD_RED = "#d23c3c";
+/** bare track's grey on the map, and a cable car's tower marks on the schematic */
+export const TRACK_GREY = "#77746f";
 /** T-2761: the flat crossing mark where a line runs on one of the two tracks only (map/gradeMarks.ts). */
 export const LOOSE_AMBER = "#e08a00";
 

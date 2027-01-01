@@ -26,7 +26,7 @@ const g = diagramGraph(
   edges, pts, complexOf, beside, at,
 );
 assert(g.lines.length === 4, `expected 4 lines, got ${g.lines.length}`);
-assert(g.lines[0].middle === "hsr" && g.lines[1].middle === "maglev", "middle kinds on diagram lines");
+assert(g.lines[0].look === "hsr" && g.lines[1].look === "maglev", "looks on diagram lines");
 assert(g.ea.length === 1 && g.on.length === 4, "all four lines on the single edge");
 const strokeOf = new Map<number, number>();
 for (let i = g.first[0]; i < g.first[1]; i++) strokeOf.set(g.on[i], g.stroke[i]);
@@ -39,8 +39,8 @@ const drawing: Drawing = {
   pills: [], pillOf: [], passages: [], passageOf: [], hooks: [],
   small: new Uint8Array(0), box: [0, 0, 10, 10],
   lines: [
-    { colour: "#cc3344", middle: "hsr", cmds: new Float64Array([0, 0, 0, 1, 10, 0]) },
-    { colour: "#cc3344", middle: "maglev", cmds: new Float64Array([0, 0, 2, 1, 10, 2]) },
+    { colour: "#cc3344", look: "hsr", cmds: new Float64Array([0, 0, 0, 1, 10, 0]) },
+    { colour: "#cc3344", look: "maglev", cmds: new Float64Array([0, 0, 2, 1, 10, 2]) },
     { colour: "#cc3344", cmds: new Float64Array([0, 0, 4, 1, 10, 4]) },
   ],
 };
@@ -53,6 +53,6 @@ assert(!("f" in shared.lines[1]), "maglev line omits f in shared v1 drawing");
 assert(!("f" in shared.lines[2]), "regular line omits f in shared v1 drawing");
 
 const decoded = decodeShared(shared).d;
-assert(decoded.lines[0].middle === "hsr", "decoded high-speed line keeps middle: hsr");
-assert(decoded.lines[1].middle === undefined && decoded.lines[2].middle === undefined, "decoded lines without f have no middle");
+assert(decoded.lines[0].look === "hsr", "decoded high-speed line keeps look: hsr");
+assert(decoded.lines[1].look === undefined && decoded.lines[2].look === undefined, "decoded lines without f have no look");
 console.log("ok");

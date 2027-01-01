@@ -3,13 +3,14 @@
 // station a white pill with an ink outline along an axis its lines cross, its stops where they cross it.
 // Paths are in layout units (y north), drawn through one canvas transform.
 
-import type { DiagramGraph, DiagramMiddle } from "./graph";
+import type { DiagramGraph, DiagramLook } from "./graph";
 import type { DiagramLayout, Piece } from "./layout";
 import { atan2, DIRS8, hyp } from "./fmath";
 import type { DiagramBorders } from "./borders";
 import type { DiagramWater } from "./water";
 import type { ThinDrawn } from "./thin";
-import { HSR_WHITE_SHARE, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "../map/strokeWidth";
+import { CABLE_WIDTH, DOT_APART, DOT_SHARE, HSR_WHITE_SHARE, RUBBER_LINE, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "../map/strokeWidth";
+import { TRACK_GREY } from "../game/palette";
 
 /** a stroke is this share of a pitch wide; the rest is the gap between neighbours */
 export const STROKE_SHARE = 5 / 6.4;
@@ -24,6 +25,10 @@ export const SMALL_R = 0.5, SMALL_OUTLINE = 0.24;
 /** rail and high-speed lines' width, in layout strokes; above 1 neighbours in a bundle touch, since the layout keeps their
  * spacing (Anita 2026-11-10 kept it at 1) */
 const RAIL_W = 1.0;
+/** a cable car line's tower marks, after the map's (gradeMarks.ts): one every TOWER_GAP strokes along its ribbon, a bar
+ * TOWER_BAR line widths across and TOWER_BEAM thick under a white dot of radius TOWER_DOT in a grey rim TOWER_RIM wide,
+ * drawn from TOWER_MIN_PX a line wide. The bar stays inside the line's own place in a bundle. */
+const TOWER_GAP = 6, TOWER_BAR = 2.4, TOWER_BEAM = 0.47, TOWER_DOT = 0.35, TOWER_RIM = 0.24, TOWER_MIN_PX = 2.25;
 /** a tram's two wires (shares from strokeWidth.ts); none drawn where the tram is under TRAM_WIRE_MIN_PX wide */
 const TRAM_WIRE_MIN_PX = 5;
 const tramWire = (theme: DiagramTheme): string => theme.wire ?? theme.ink;
@@ -58,7 +63,7 @@ export interface Drawing {
   casing?: number;
   /** per line its path as commands (`toPath`), built in the layout worker and posted, the Path2D made
    * on the page when first painted */
-  lines: { colour: string; middle?: DiagramMiddle; tram?: boolean; oneWay?: boolean; bus?: boolean; ferry?: boolean; cmds: Float64Array; path?: Path2D }[];
+  lines: { colour: string; look?: DiagramLook; oneWay?: boolean; bus?: boolean; ferry?: boolean; cmds: Float64Array; path?: Path2D }[];
   /** per line, its index in the graph's lines */
   lineOf: number[];
   /** per line, its drawn ribbon sampled: x, y pairs (the names keep off them) */
@@ -504,7 +509,7 @@ export function drawing(g: DiagramGraph, lay: DiagramLayout): Drawing {
   const ribbons: Float64Array[] = [], lineOf: number[] = [], chainAt: Int32Array[] = [];
   ribs.forEach(({ r, cmds }, li) => {
     if (!cmds) return;
-    lines.push({ colour: Vs[li][0].colour, ...(Vs[li][0].middle ? { middle: Vs[li][0].middle } : {}), ...(Vs[li][0].tram ? { tram: true } : {}), ...(Vs[li][0].oneWay ? { oneWay: true } : {}), ...(Vs[li][0].bus ? { bus: true } : {}), ...(Vs[li][0].ferry ? { ferry: true } : {}), cmds });
+    lines.push({ colour: Vs[li][0].colour, ...(Vs[li][0].look ? { look: Vs[li][0].look } : {}), ...(Vs[li][0].oneWay ? { oneWay: true } : {}), ...(Vs[li][0].bus ? { bus: true } : {}), ...(Vs[li][0].ferry ? { ferry: true } : {}), cmds });
     ribbons.push(Float64Array.from(r.pts));
     lineOf.push(li);
     const V = Vs[li][1], at = new Int32Array(r.vi.length);
@@ -774,7 +779,9 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
   // casings first, so neighbours sit a gap apart and bundles read as one ribbon
   const full = (i: number) => !focus?.lines || focus.lines.has(i);
   // T-3360: a bus or ferry line of a network with no rail near it is drawn as the thin lines are, its casing as much thinner
-  const lineW = (l: Drawing["lines"][number]) => (l.tram ? RAIL_W * TRAM_WIDTH : l.bus || l.ferry ? THIN.w : RAIL_W);
+  const lineW = (l: Drawing["lines"][number]) => (l.look === "tram" ? RAIL_W * TRAM_WIDTH : l.look === "cable" ? RAIL_W * CABLE_WIDTH : l.bus || l.ferry ? THIN.w : RAIL_W);
+  /** the kinds with a stripe down the middle: its colour and its share of the line's width */
+  const stripes: Partial<Record<DiagramLook, [string, number]>> = { hsr: [theme.bg, HSR_WHITE_SHARE], maglev: [maglevMid(theme), HSR_WHITE_SHARE], rubber: ["#000000", RUBBER_LINE] };
   const casingW = (l: Drawing["lines"][number]) => (d.casing ?? d.pitch) - (l.bus || l.ferry ? d.stroke * (1 - THIN.w) : 0);
   const ribbon = (i: number, casing: boolean) => {
     const l = d.lines[i];
@@ -790,7 +797,7 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
     if (l.ferry) (ctx.lineCap = "round"), ctx.setLineDash([]);
     ctx.globalAlpha = 1;
     // a tram: its two wires, a band of the wire colour either side of the middle, its line's colour between and over them
-    if (l.tram && sw * scale >= TRAM_WIRE_MIN_PX) {
+    if (l.look === "tram" && sw * scale >= TRAM_WIRE_MIN_PX) {
       const hw = Math.max(WIRE_SHARE * sw, 0.7 / scale) / 2, off = WIRE_OFF * sw;
       if (off > hw) {
         ctx.strokeStyle = tramWire(theme);
@@ -802,35 +809,70 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
       }
     }
     if (l.oneWay && !thin && sw * scale >= CHEVRON_MIN_PX) chevrons(i, sw);
-    // a high-speed or maglev line: two strokes of its colour either side of a centre stripe
-    if (l.middle && !thin) {
-      ctx.strokeStyle = l.middle === "maglev" ? maglevMid(theme) : theme.bg;
-      ctx.lineWidth = sw * HSR_WHITE_SHARE;
+    const stripe = l.look && stripes[l.look];
+    if (stripe && !thin) {
+      ctx.strokeStyle = stripe[0];
+      ctx.lineWidth = sw * stripe[1];
       ctx.stroke(l.path);
     }
+    // a monorail line's white dots: round caps on dashes of no length
+    if (l.look === "monorail" && !thin) {
+      ctx.strokeStyle = tramWire(theme);
+      ctx.lineWidth = sw * DOT_SHARE;
+      ctx.setLineDash([0, sw * DOT_APART]);
+      ctx.lineDashOffset = sw * DOT_APART / 2;
+      ctx.stroke(l.path);
+      ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
+    }
+    if (l.look === "cable" && sw * scale >= TOWER_MIN_PX) towers(i, sw);
   };
-  /** a one-way loop's chevrons along its ribbon, pointing the way it runs (its chain's order) */
-  const chevrons = (i: number, sw: number) => {
+  /** calls `at` every `gap` along drawn line i's ribbon, from half a gap in, with the way it runs there */
+  const along = (i: number, gap: number, at: (x: number, y: number, ux: number, uy: number) => void) => {
     const r = d.ribbons[i];
     if (!r) return;
-    const gap = CHEVRON_GAP * d.stroke, arm = CHEVRON_ARM * sw;
-    ctx.strokeStyle = CHEVRON_COLOUR;
-    ctx.lineWidth = CHEVRON_LINE * sw;
-    ctx.beginPath();
     let next = gap / 2;
     for (let j = 0, run = 0; j + 3 < r.length; j += 2) {
       const dx = r[j + 2] - r[j], dy = r[j + 3] - r[j + 1], len = hyp(dx, dy);
       if (!(len > 0)) continue;
       const ux = dx / len, uy = dy / len;
-      for (; run + len >= next; next += gap) {
-        const t = next - run, x = r[j] + ux * t, y = r[j + 1] + uy * t;
-        // the arms trail behind the tip, a quarter turn either side of back
-        ctx.moveTo(x - ux * arm - uy * arm, y - uy * arm + ux * arm);
-        ctx.lineTo(x + ux * arm * 0.5, y + uy * arm * 0.5);
-        ctx.lineTo(x - ux * arm + uy * arm, y - uy * arm - ux * arm);
-      }
+      for (; run + len >= next; next += gap) at(r[j] + ux * (next - run), r[j + 1] + uy * (next - run), ux, uy);
       run += len;
     }
+  };
+  const towers = (i: number, sw: number) => {
+    const half = (TOWER_BAR * sw) / 2, at: [number, number, number, number][] = [];
+    along(i, TOWER_GAP * d.stroke, (...mark) => at.push(mark));
+    const marks = (colour: string, width: number, cap: CanvasLineCap, dx: (ux: number, uy: number) => [number, number]) => {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.lineCap = cap;
+      ctx.beginPath();
+      for (const [x, y, ux, uy] of at) {
+        const [ex, ey] = dx(ux, uy);
+        ctx.moveTo(x - ex, y - ey);
+        ctx.lineTo(x + ex, y + ey);
+      }
+      ctx.stroke();
+    };
+    /** a dot: a dash too short to see, its round caps the circle */
+    const speck = (ux: number, uy: number): [number, number] => [ux * sw * 1e-3, uy * sw * 1e-3];
+    marks(TRACK_GREY, TOWER_BEAM * sw, "butt", (ux, uy) => [-uy * half, ux * half]);
+    marks(TRACK_GREY, 2 * (TOWER_DOT + TOWER_RIM) * sw, "round", speck);
+    marks("#ffffff", 2 * TOWER_DOT * sw, "round", speck);
+  };
+  /** a one-way loop's chevrons along its ribbon, pointing the way it runs (its chain's order) */
+  const chevrons = (i: number, sw: number) => {
+    const arm = CHEVRON_ARM * sw;
+    ctx.strokeStyle = CHEVRON_COLOUR;
+    ctx.lineWidth = CHEVRON_LINE * sw;
+    ctx.beginPath();
+    along(i, CHEVRON_GAP * d.stroke, (x, y, ux, uy) => {
+      // the arms trail behind the tip, a quarter turn either side of back
+      ctx.moveTo(x - ux * arm - uy * arm, y - uy * arm + ux * arm);
+      ctx.lineTo(x + ux * arm * 0.5, y + uy * arm * 0.5);
+      ctx.lineTo(x - ux * arm + uy * arm, y - uy * arm - ux * arm);
+    });
     ctx.lineCap = "butt";
     ctx.stroke();
     ctx.lineCap = "round";

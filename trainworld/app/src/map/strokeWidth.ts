@@ -73,13 +73,15 @@ export function lineWidthPx(zoom: number, dpr: number, k: number, lanes: { gap: 
 /** The black middle of a line on rubber-tired track, and the white dots of one on monorail track, as shares of the
  * line's width (Anita 12-30, the middle 12-31). */
 export const RUBBER_LINE = 1 / 12, DOT_SHARE = 1 / 3;
+/** the least a monorail line's dots are apart, in line widths */
+export const DOT_APART = 5;
 /** Metres of ground between a monorail line's dots, and how strong every other dot is (0-1), at a line width of `linePx`
- * and `pxPerM` px a metre: the pillars' 30 m, doubled until the dots are at least 5 line widths apart. Every other dot is
+ * and `pxPerM` px a metre: the pillars' 30 m, doubled until the dots are at least DOT_APART line widths apart. Every other dot is
  * gone just as the spacing doubles, so none jumps, and full from 5.8 widths, so few zooms show it pale. One value for the whole map, or a stretch drawn at another width
  * would change its spacing partway along a line. */
 export function dotSpacing(linePx: number, pxPerM: number) {
-  const widths = 30 * pxPerM / linePx, doubled = 2 ** Math.max(0, Math.ceil(Math.log2(5 / widths)));
-  const f = Math.max(0, Math.min(1, (widths * doubled - 5) / 0.8));
+  const widths = 30 * pxPerM / linePx, doubled = 2 ** Math.max(0, Math.ceil(Math.log2(DOT_APART / widths)));
+  const f = Math.max(0, Math.min(1, (widths * doubled - DOT_APART) / 0.8));
   return { m: 30 * doubled, odd: f * f * (3 - 2 * f) };
 }
 

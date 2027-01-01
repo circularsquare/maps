@@ -64,7 +64,7 @@ export function encodeShared(d: Drawing, plan: NamePlan, tier: number): SharedDr
       for (let q = 1; q < n; q++) p.push(u(c[j + q]));
       j += n;
     }
-    return { c: cs[i], ...(l.middle === "hsr" ? { f: 1 as const } : {}), ...(l.tram ? { t: 1 as const } : {}), ...(l.oneWay ? { o: 1 as const } : {}), d: p };
+    return { c: cs[i], ...(l.look === "hsr" ? { f: 1 as const } : {}), ...(l.look === "tram" ? { t: 1 as const } : {}), ...(l.oneWay ? { o: 1 as const } : {}), d: p };
   });
   const pills: number[] = [], passages: number[] = [];
   d.pills.forEach((p, i) => pills.push(u(p[0]), u(p[1]), u(p[2]), u(p[3]), u(p[4]), d.pillOf[i]));
@@ -122,7 +122,7 @@ export function decodeShared(j: SharedDrawing): DecodedShare {
   for (let i = 0; i + 4 < j.passages.length; i += 5) passages.push([j.passages[i], j.passages[i + 1], j.passages[i + 2], j.passages[i + 3]]), passageOf.push(j.passages[i + 4]);
   const d: Drawing = {
     pitch: j.pitch, stroke: j.stroke, lineOf: [], ribbons: j.lines.map((l) => (l.o === 1 ? flatten(l.d) : new Float64Array(0))), chainAt: [], hooks: [],
-    lines: j.lines.map((l) => ({ colour: l.c, ...(l.f === 1 ? { middle: "hsr" as const } : {}), ...(l.t === 1 ? { tram: true } : {}), ...(l.o === 1 ? { oneWay: true } : {}), cmds: Float64Array.from(l.d) })),
+    lines: j.lines.map((l) => ({ colour: l.c, ...(l.f === 1 ? { look: "hsr" as const } : l.t === 1 ? { look: "tram" as const } : {}), ...(l.o === 1 ? { oneWay: true } : {}), cmds: Float64Array.from(l.d) })),
     pills, pillOf, passages, passageOf,
     small: Uint8Array.from(j.small),
     box: j.box ?? [0, 0, 0, 0],

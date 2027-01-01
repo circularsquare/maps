@@ -72,16 +72,14 @@ const SHARE_EPS = 1e-4;
 /** a hop's track is kept to within this of the ground's, metres */
 const HOP_TOL_M = 15;
 
-/** a line's centre stripe on the schematic: high speed (background) or maglev (light gray) */
-export type DiagramMiddle = "hsr" | "maglev";
+/** what marks a line's kind on the schematic (draw.ts); an ordinary train line has none */
+export type DiagramLook = "hsr" | "maglev" | "rubber" | "monorail" | "cable" | "tram";
+const TYPE_LOOKS: Readonly<Partial<Record<TrainType, DiagramLook>>> = { highSpeed: "hsr", maglev: "maglev", rubberTyred: "rubber", monorail: "monorail", cabin: "cable" };
 
 export interface DiagramLine {
   id: number;
   colour: string;
-  /** high-speed (T-817) or maglev centre stripe (T-2272, T-8180) */
-  middle?: DiagramMiddle;
-  /** a tram line (T-3008): drawn thinner, with two wires */
-  tram?: boolean;
+  look?: DiagramLook;
   /** a loop run one way (T-2981), drawn with chevrons */
   oneWay?: boolean;
   /** T-3360: a bus or ferry line of a network with no rail near it, laid out as a rail line is and drawn thin */
@@ -285,7 +283,7 @@ export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphE
   const rail = lines.filter((l) => !l.bus && drawsRail(l.ok, l.path, l.stops));
   /** per line: its chain, and per chain entry the range of its path the hops either side run on: the hop
    * from entry i to i + 1 runs on path[lo[i]] to path[hi[i + 1]] */
-  type Out = { id: number; colour: string; middle?: DiagramMiddle; tram: boolean; oneWay: boolean; path: number[]; chain: number[]; stop: number[]; lo: number[]; hi: number[]; at: number[]; cut: Pick<DiagramLine, "from" | "stubA" | "stubB"> };
+  type Out = { id: number; colour: string; look?: DiagramLook; oneWay: boolean; path: number[]; chain: number[]; stop: number[]; lo: number[]; hi: number[]; at: number[]; cut: Pick<DiagramLine, "from" | "stubA" | "stubB"> };
   const out: Out[] = [];
   /** met: arc, node, lo, hi */
   const met: number[] = [];
@@ -373,8 +371,8 @@ export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphE
     let i0 = stop.indexOf(1), i1 = stop.lastIndexOf(1);
     if (i0 < 0) continue;
     const cut = <T>(v: T[]) => v.slice(i0, i1 + 1);
-    const middle: DiagramMiddle | undefined = l.type === "highSpeed" ? "hsr" : l.type === "maglev" ? "maglev" : undefined;
-    out.push({ id: l.id, colour: l.colour.toLowerCase(), middle, tram: !!l.tram, oneWay: !!l.oneWay && l.loopKind === 1, path: l.path, chain: cut(chain), stop: cut(stop), lo: cut(lo), hi: cut(hi), at: cut(at), cut: cutOf(l) });
+    const look: DiagramLook | undefined = l.tram ? "tram" : l.type && TYPE_LOOKS[l.type];
+    out.push({ id: l.id, colour: l.colour.toLowerCase(), look, oneWay: !!l.oneWay && l.loopKind === 1, path: l.path, chain: cut(chain), stop: cut(stop), lo: cut(lo), hi: cut(hi), at: cut(at), cut: cutOf(l) });
   }
 
   // nodes on some kept chain only, numbered again in order of their keys
@@ -401,7 +399,7 @@ export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphE
     // local y points south
     y[i] = -(py[i] - my) / k;
   });
-  const dl: DiagramLine[] = out.map((l) => ({ id: l.id, colour: l.colour, ...(l.middle ? { middle: l.middle } : {}), ...(l.tram ? { tram: true } : {}), ...(l.oneWay ? { oneWay: true } : {}), chain: Int32Array.from(l.chain, (g) => renum.get(g)!), stop: Uint8Array.from(l.stop), ...l.cut }));
+  const dl: DiagramLine[] = out.map((l) => ({ id: l.id, colour: l.colour, ...(l.look ? { look: l.look } : {}), ...(l.oneWay ? { oneWay: true } : {}), chain: Int32Array.from(l.chain, (g) => renum.get(g)!), stop: Uint8Array.from(l.stop), ...l.cut }));
   const em = new Map<number, number[]>();
   /** per edge, per line on it, the track edges its hops there run on */
   const runs = new Map<number, Map<number, Set<number>>>();
@@ -445,7 +443,7 @@ export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphE
     const find = (q: number): number => (up[q] === q ? q : (up[q] = find(up[q])));
     for (let a = 0; a < here.length; a++) for (let b = a + 1; b < here.length; b++) {
       const la = dl[here[a]], lb = dl[here[b]];
-      if (la.colour !== lb.colour || la.middle !== lb.middle || !!la.tram !== !!lb.tram || !!la.oneWay !== !!lb.oneWay || !sameTrack(r.get(here[a])!, r.get(here[b])!)) continue;
+      if (la.colour !== lb.colour || la.look !== lb.look || !!la.oneWay !== !!lb.oneWay || !sameTrack(r.get(here[a])!, r.get(here[b])!)) continue;
       const ra = find(a), rb = find(b);
       if (ra !== rb) up[Math.max(ra, rb)] = Math.min(ra, rb);
     }

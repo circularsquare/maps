@@ -82,9 +82,13 @@ other over more than a pitch, nearer than their bundles' half widths together, h
 strokes moved aside until the bundles sit side by side, the way it already lies, else the way its stations
 lie (`apart`; up to 4 passes). So no line is drawn under another. A line with high-speed trains (T-817) has a
 stripe of the background colour along its middle, 0.34 of its stroke, so it reads as two thin strokes of its
-colour (T-2272; notes/T-2272.md for the maps this follows); a maglev line has a light gray middle the same width. A stroke that would be under a device px wide
-is drawn a px wide at its width's share of its opacity, at least a quarter of it, so no line vanishes far
-out; a high-speed or maglev line drawn so has no stripe (T-2408).
+colour (T-2272; notes/T-2272.md for the maps this follows); a maglev line has a light gray middle the same width. As
+on the map, a rubber-tired line has a black middle a twelfth of its width and a monorail line white dots a third of
+it, here at least 5 line widths apart along the line. A cable car line is half a train line's width, as on the map, with
+tower marks every 6 strokes along it (not at its real towers), each inside its own place in a bundle. A stroke that
+would be under a device px wide is drawn a px wide at its width's share of its opacity, at least a quarter of it, so
+no line vanishes far out; one drawn so has no stripe or dots (T-2408). A shared drawing holds only the high-speed
+stripe and the tram, so the community's cards show the other kinds as plain lines.
 
 **Pills.** Each station's pill lies along an axis: of the four octilinear axes through its place, the
 one every line stopping there crosses, and of those the one giving the shortest pill. Where none

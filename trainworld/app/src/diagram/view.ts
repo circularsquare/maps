@@ -14,7 +14,7 @@ import { computed, effect, signal } from "@preact/signals";
 import { inactiveText } from "../game/lineRunning";
 import type { ClockClient } from "../workers/clockClient";
 import { saveSlotsState } from "../workers/clockClient";
-import { drawsBus, drawsRail, type DiagramGraph } from "./graph";
+import { drawsBus, drawsRail, type DiagramGraph, type DiagramLine } from "./graph";
 import type { DiagramNames, FromDiagram, ToDiagram, ZoneFrame, ZoneOutlines } from "../workers/diagram.worker";
 import type { MultiPolygon } from "geojson";
 import { coarseOutlinesNow, ensureRealmOutlines, onOutlinesUpdate } from "../map/coarseOutlines";
@@ -343,7 +343,7 @@ function selectedOn(s: Shown, sel: Selection): { lines: number[]; node: number; 
  * whose every line is left out, its thin lines); null when nothing is */
 function offOf(s: Shown, modes: Record<DiagramMode, boolean>, hid: ReadonlySet<number>): Pick<Drawing, "off" | "offNode" | "offThin"> | null {
   const g = s.graph, d = s.d;
-  const kindOff = (l: { bus?: boolean; ferry?: boolean; tram?: boolean }) => !modes[l.ferry ? "ferry" : l.bus ? "bus" : l.tram ? "tram" : "train"];
+  const kindOff = (l: DiagramLine) => !modes[l.ferry ? "ferry" : l.bus ? "bus" : l.look === "tram" ? "tram" : "train"];
   let any = false;
   const off = new Uint8Array(d.lineOf.length);
   d.lineOf.forEach((li, i) => { const l = g.lines[li]; if (kindOff(l) || hid.has(l.id)) (off[i] = 1), (any = true); });
