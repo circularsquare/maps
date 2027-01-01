@@ -29,7 +29,7 @@ VERDICT: simplest
 - `trainworld/app/src/workers/saveFile.test.ts#*`
 - `trainworld/app/src/workers/clock.worker.ts#dispatch`
 - `trainworld/app/src/workers/clockFollowUpOrder.ts#CLOCK_MSG_CLASS`
-- `trainworld/app/src/game/clockClient.ts#*`
+- `trainworld/app/src/workers/clockClient.ts#*`
 - `trainworld/app/src/workers/protocolEdits.ts#*`
 - `trainworld/app/src/workers/protocolState.ts#*`
 - `trainworld/app/src/game/accountGames.ts#*`
