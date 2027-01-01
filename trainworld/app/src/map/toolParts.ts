@@ -6,8 +6,6 @@ import { distance } from "../game/format";
 import { type PreviewBox, type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { toLngLat } from "./geo";
 
-/** the touch control bar's gap from the point it serves, so the finger does not cover it (px) */
-export const TOUCH_GAP_PX = 44;
 export type LngLatish = { lng: number; lat: number };
 
 // T-1820: the station tool's reach for track, 1.5 times the earlier 10 (it snaps to track only, T-1870)

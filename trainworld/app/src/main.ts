@@ -82,7 +82,6 @@ import { clearXoHover } from "./map/xoDrop";
 import { busDraft } from "./map/busDraw";
 import { ferryDraft } from "./map/ferryDraw";
 import { consumeHandledTap, touchInput, watchInput } from "./map/touch";
-import { TouchBar } from "./ui/TouchBar";
 import { StopMarkers } from "./map/stopMarkers";
 import { BusStopMarkers } from "./map/busStops";
 import { busPlaceOf } from "./game/busLinks";
@@ -539,7 +538,6 @@ client.onAnchor = () => {
 const tools = new Tools(map, overlay, client);
 // T-1260: on a touch screen a build tool's tap previews, and a control bar by it confirms
 const lastMouse = watchInput();
-render(h(TouchBar, null), tools.touchHost);
 const dragBox = new DragBox(map);
 const cityPicks = startCityPicks(map, dragBox);
 const blueprintBox = new BlueprintBox(tools, dragBox);

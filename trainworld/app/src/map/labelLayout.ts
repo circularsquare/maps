@@ -23,7 +23,7 @@ const TAG_PAD = 4;
  * shifted clear of any `avoid` boxes (such as `.blueprint-bar`, `.tool-bar`, or `.demand-stopped-note`). */
 export function placeMapTagRect(
   px: number, py: number, tw: number, th: number, cw: number, ch: number,
-  above = false, avoid: readonly TagRect[] = [],
+  above = false, avoid: readonly TagRect[] = [], keep: readonly TagRect[] = [],
 ): [number, number] {
   const clampX = (x: number) => Math.max(TAG_PAD, Math.min(cw - TAG_PAD - tw, x));
   const clampY = (y: number) => Math.max(TAG_PAD, Math.min(ch - TAG_PAD - th, y));
@@ -52,7 +52,19 @@ export function placeMapTagRect(
     const x = clampX(cx), y = clampY(cy);
     if (clear(x, y)) return [Math.round(x), Math.round(y)];
   }
-  return [Math.round(prefX), Math.round(prefY)];
+  // boxes can close off every spot beside any one of them: against one across and another down, the nearest first
+  const xs = [prefX, ...avoid.flatMap((b) => [b.l - TAG_PAD - tw, b.r + TAG_PAD])].map(clampX);
+  const ys = [prefY, ...avoid.flatMap((b) => [b.t - TAG_PAD - th, b.b + TAG_PAD])].map(clampY);
+  let best: [number, number] = [prefX, prefY], from = Infinity;
+  for (const x of xs) {
+    for (const y of ys) {
+      const d = Math.hypot(x - prefX, y - prefY);
+      if (d < from && clear(x, y)) [best, from] = [[x, y], d];
+    }
+  }
+  // no spot clears everything: the boxes in `keep` alone
+  if (from === Infinity && keep.length) return placeMapTagRect(px, py, tw, th, cw, ch, above, keep);
+  return [Math.round(best[0]), Math.round(best[1])];
 }
 
 /** Place a visible map hover tag near `(px, py)` inside `box`, keeping it clear of `.blueprint-bar`, `.tool-bar`, and `.demand-stopped-note`. */

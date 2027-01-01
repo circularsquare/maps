@@ -3,7 +3,7 @@
 
 import { batch, signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { ask, type AskRow, dismissAsk, display, stopRowAdd, legacyPromptPending, lineDraft, loadBought, loadChanges, loadFrom04, loopTap, selection, tool, trackGhostRefusal, typesPromptPending, viaTap, VIDEO } from "../game/ui";
+import { ask, type AskRow, dismissAsk, display, stopRowAdd, isBuildTool, legacyPromptPending, lineDraft, loadBought, loadChanges, loadFrom04, loopTap, selection, tool, trackGhostRefusal, typesPromptPending, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, refusalText, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, loadingCardShown, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
@@ -22,7 +22,8 @@ import { busDraft } from "../map/busDraw";
 import { ferryDraft } from "../map/ferryDraw";
 import { buildingDraft } from "../game/buildingView";
 import { ringsArmed } from "../game/fareZonePaint";
-import { touchInput } from "../map/touch";
+import { touchCtl, touchInput } from "../map/touch";
+import { TouchBar } from "./TouchBar";
 import { useModalDialog, useOutsideClose } from "./Modal";
 import { Chip, Icon } from "./widgets";
 import { useNoticeText } from "./WindowNotice";
@@ -203,10 +204,12 @@ function Notice() {
       </p>
     );
   }
+  // a finger's tick and cross say these already, where they are up
+  const bar = touch ? touchCtl.value : null;
   function finish(label: string, disabled: boolean, run: () => void) {
     return <>
-      <button class="btn text" data-tip={KEY_ESC} onClick={() => live.tools?.exit()}>{t("toolNotes.cancel")}</button>
-      <button class="btn text" data-tip={KEY_ENTER} disabled={disabled} onClick={run}>{label}</button>
+      {!bar && <button class="btn text" data-tip={KEY_ESC} onClick={() => live.tools?.exit()}>{t("toolNotes.cancel")}</button>}
+      {(!bar || bar.adds) && <button class="btn text" data-tip={KEY_ENTER} disabled={disabled} onClick={run}>{label}</button>}
     </>;
   }
   function route(title: string, points: number, existing: boolean, run: () => void) {
@@ -234,6 +237,20 @@ function Notice() {
       {hint && <p class="muted">{hint}</p>}
       {travel ? <TimeBar /> : (pinned.value || answer.value) && <DistanceBar />}
       {message}
+    </div>
+  );
+}
+
+/** The note row under the map. For a finger a build tool's tick, undo and cross have their one place at its far
+ * end, kept at full height before any point is there so no tap lands where they will appear (T-8675). The
+ * blueprint tool places no point. */
+function ToolFoot() {
+  const tl = tool.value;
+  const held = touchInput.value && isBuildTool(tl) && tl !== "blueprint";
+  return (
+    <div class={held ? "tool-foot held" : "tool-foot"}>
+      <Notice />
+      {held && <div class="touch-bar-host"><TouchBar /></div>}
     </div>
   );
 }
@@ -424,7 +441,7 @@ export function ToolNotes() {
       {installBannerApplies() && <InstallBanner />}
       <RetryNote />
       {INVARIANTS_ON && <InvariantPill />}
-      {ask.value ? <Ask /> : <Notice />}
+      {ask.value ? <Ask /> : <ToolFoot />}
     </div>
   );
 }

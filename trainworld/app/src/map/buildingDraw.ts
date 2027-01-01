@@ -81,7 +81,7 @@ export class BuildingDraw implements DrawTool {
   private asking = false;
   private svg: SVGSVGElement;
 
-  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private overlay: Overlay, private host: { exit(): void }) {
+  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private overlay: Overlay, private host: { exit(): void; placed(): void }) {
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     this.svg.setAttribute("class", "building-draw");
     this.svg.style.cssText = "position:absolute;left:0;top:0;overflow:visible;display:none;pointer-events:none";
@@ -468,21 +468,6 @@ export class BuildingDraw implements DrawTool {
     return { confirm: this.closed ? !this.busy : this.pts.length >= 3 ? true : null, confirmTip: this.closed ? (this.id === null ? t("buildingDraw.construct") : t("buildingDraw.saveOutline")) : t("buildingDraw.closeOutline"), back: !this.closed, stopTip: t("buildingDraw.cancel") };
   }
 
-  /** Where the touch bar goes: by the last corner while drawing; above a closed outline, whose handles it
-   * would cover beside any one corner (T-4341). */
-  touchPoint() {
-    const p = this.pts[this.pts.length - 1];
-    if (!p) return null;
-    if (this.closed) {
-      const xy = this.pts.map((q) => this.toPx(q));
-      const xs = xy.map((q) => q[0]), top = Math.min(...xy.map((q) => q[1]));
-      const ll = this.map.unproject([(Math.min(...xs) + Math.max(...xs)) / 2, top - TOUCH_HANDLE_PX]);
-      return { lng: ll.lng, lat: ll.lat };
-    }
-    const [lng, lat] = packToLngLat(p.x, p.y);
-    return { lng, lat };
-  }
-
   // ---------------------------------------------------------------- the quote and finishing
 
   /** The outline the quote is for: closed, or through the pointer while drawing. */
@@ -593,6 +578,7 @@ export class BuildingDraw implements DrawTool {
     this.svg.setAttribute("height", String(this.overlay.cssH));
     keepHtml(this.svg, parts.join(""));
     this.placeTag();
+    this.host.placed();
   }
 
   private placeTag() {

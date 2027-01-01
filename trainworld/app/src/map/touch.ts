@@ -55,12 +55,14 @@ export interface TouchCtl {
   confirmTip: string;
   back: boolean;
   stopTip: string;
+  /** confirm places a waiting point, so a drawing tool's own finish button still says something else */
+  adds?: boolean;
 }
 
 export const touchCtl = signal<TouchCtl | null>(null);
 
-/** the bar's buttons, and `drawn` after each draw of the bar (its size may have changed), set by map/tools.ts */
-export const touchActions = { confirm: () => {}, back: () => {}, stop: () => {}, drawn: () => {} };
+/** the bar's buttons, set by map/tools.ts */
+export const touchActions = { confirm: () => {}, back: () => {}, stop: () => {} };
 
 /** A tap within this of the point being previewed confirms it (px). */
 export const SAME_TAP_PX = 24;

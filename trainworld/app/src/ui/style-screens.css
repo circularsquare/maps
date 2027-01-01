@@ -383,6 +383,7 @@
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   /* the tool notes (the mode's descriptor first) right above a bar */
   #main:has(.tool-bar) #tools { bottom: calc(36px / var(--ui, 1) + 26px); }
+  #main:has(.tool-bar, .blueprint-bar, .cities-bar) #tools:has(> .tool-foot.held) { right: 10px; }
   /* T-7505: picking cities takes the whole screen: the dock folds away */
   .cities-bar { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 10px; }
   #game:has(.cities-bar) #dock { display: none; }
@@ -424,7 +425,7 @@
 .stn-label, .pi-label, .tool-tag, .intercity-label { font-size: calc(12px * var(--ui, 1)); }
 
 /* T-1491: F2 hides the interface for screenshots (ui/hideUi.ts); the map, network, bubbles, labels and hover tags stay */
-html.ui-hidden :is(#dock, #topbar, #tools, #tool-notes, #debug, .save-notice, .map-top-left, .map-search, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .mode-aura, .trouble, .map-zoom, .guide, .keep-dot, .help-panel, .touch-bar-host, .loading-card-wrap, .map-sky, #map .maplibregl-control-container) { display: none !important; }
+html.ui-hidden :is(#dock, #topbar, #tools, #tool-notes, #debug, .save-notice, .map-top-left, .map-search, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .mode-aura, .trouble, .map-zoom, .guide, .keep-dot, .help-panel, .loading-card-wrap, .map-sky, #map .maplibregl-control-container) { display: none !important; }
 /* T-1548: the reminder at the top centre while the mouse moves (ui/hideUi.ts); no transition */
 .ui-hint { display: none; position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 1000; pointer-events: none;
   font-size: 12px; color: var(--map-ink); background: color-mix(in srgb, var(--map-land) 88%, transparent);

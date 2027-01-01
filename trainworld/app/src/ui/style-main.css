@@ -492,18 +492,28 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar .tp-controls { display: flex; justify-content: center; width: 40px; }
 .blueprint-bar .tp-controls .btn.icon { width: 14px; height: 14px; min-width: 0; min-height: 0; padding: 0; border-color: transparent; background: transparent; display: flex; align-items: center; justify-content: center; }
 .blueprint-bar .tp-controls .btn.icon:hover:not(:disabled) { border-color: var(--rule); }
+/* T-8675: for a finger, minus left of the strokes and plus right of them, the pair for each side a row of its own,
+   each 40 px wide and reaching 40 px high through the bar's padding */
 @media (pointer: coarse) {
-  /* Anchor to the row so paired targets meet at its centre and a lone plus gets both halves. */
-  .tp-controls { position: relative; }
-  .tp-controls .btn::before { content: ""; position: absolute; inset: 0 50%; }
-  .tp-controls:first-child .btn::before { top: calc(-1 * var(--bar-gap-y)); }
-  .tp-controls:last-child .btn::before { bottom: calc(-1 * var(--bar-gap-y)); }
-  .tp-controls .btn:first-child::before { inset-inline-start: calc(-1 * var(--bar-gap-x)); }
-  .tp-controls .btn:last-child::before { inset-inline-end: calc(-1 * var(--bar-gap-x)); }
+  .blueprint-bar .track-picture.with-add { display: grid; grid-template-columns: 36px; grid-template-rows: repeat(2, calc(36px / var(--ui, 1)));
+    align-items: center; justify-items: center; padding-inline-end: calc(40px / var(--ui, 1)); }
+  .blueprint-bar .track-picture.with-add:has(.tp-remove) { padding-inline-start: calc(40px / var(--ui, 1)); }
+  .blueprint-bar .track-picture.with-add > :is(.directions-toggle, svg) { grid-area: 1 / 1 / 3 / 2; position: relative; z-index: 1; }
+  .blueprint-bar .track-picture.with-add > :is(.tp-controls, .bp-whole) { grid-area: 1 / 1; justify-self: stretch; display: flex; flex-wrap: nowrap;
+    justify-content: flex-end; gap: 0; width: auto; margin-inline-end: calc(-40px / var(--ui, 1)); }
+  .blueprint-bar .track-picture.with-add > :is(.tp-bottom, .bp-whole:has(.tp-bottom)) { grid-area: 2 / 1; }
+  .blueprint-bar .track-picture.with-add:has(.tp-remove) > :is(.tp-controls, .bp-whole) { margin-inline-start: calc(-40px / var(--ui, 1)); }
+  .blueprint-bar .bp-whole > .tp-controls { flex: 1; justify-content: flex-end; width: auto; }
+  .blueprint-bar .tp-controls .btn.icon { position: relative; width: calc(40px / var(--ui, 1)); height: calc(36px / var(--ui, 1)); }
+  .blueprint-bar .tp-controls .tp-remove { margin-inline-end: auto; }
+  .blueprint-bar .tp-controls .btn::before { content: ""; position: absolute; inset: 0; }
+  .blueprint-bar .tp-top .btn::before { top: calc(-1 * var(--bar-gap-y)); }
+  .blueprint-bar .tp-bottom .btn::before { bottom: calc(-1 * var(--bar-gap-y)); }
 }
 .blueprint-bar .track-picture .tp-controls svg { width: 10px; stroke: currentColor; stroke-width: 1.5; fill: none; }
-.track-picture:has(.tp-controls:first-child .tp-remove:hover) .tp-track:first-child,
-.track-picture:has(.tp-controls:last-child .tp-remove:hover) .tp-track:last-child { opacity: 0.25; }
+@media (pointer: coarse) { .blueprint-bar .track-picture .tp-controls svg { width: 16px; height: 16px; } }
+.track-picture:has(.tp-top .tp-remove:hover) .tp-track:first-child,
+.track-picture:has(.tp-bottom .tp-remove:hover) .tp-track:last-child { opacity: 0.25; }
 .blueprint-bar .btn.lv { min-width: 27px; }
 .blueprint-bar .bp-limit { display: inline-flex; align-items: center; gap: 6px; }
 .blueprint-bar .bp-whole { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--bar-gap-y) var(--bar-gap-x); margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.35; }
@@ -703,11 +713,32 @@ button.save-add:hover { color: var(--text); }
 /* T-1260: every finger gesture on the map is the game's (a pan where the map pans), so the Select
    tool's held press and the touch handle keep their pointer events */
 #map .maplibregl-canvas-container { touch-action: none; }
-/* T-1260: the touch control bar by the point being placed, 44 px buttons; the handle that drags that point */
-.touch-bar-host { position: fixed; left: 0; top: 0; z-index: 30; width: max-content; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.touch-bar { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.touch-row { display: flex; gap: 6px; padding: 4px; background: var(--bg); border: 1px solid var(--rule); box-shadow: 0 1px 6px rgb(0 0 0 / 22%); }
-.btn.icon.tb { width: 44px; height: 44px; min-width: 44px; }
+/* T-1260, T-8675: the touch control bar, 44 px buttons in the note row's far end (ui/ToolNotes.tsx), and the handle
+   that drags the point being placed. Without it the row is not a box of its own: the notes sit in #tools as ever. */
+.tool-foot { display: contents; }
+.tool-foot.held { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--rule); }
+/* a note with buttons of its own, or a colour scale, needs the whole width: it goes above */
+.tool-foot.held:has(.bus-acts > *, .map-scale) { flex-direction: column; align-items: stretch; }
+.tool-foot.held > #tool-notes { flex: 0 1 auto; min-width: 0; width: auto; max-width: 640px; border: 0; }
+/* the note's cross, which leaves the tool, is never beside the tick */
+.tool-foot:has(.touch-bar) .mode-stop { display: none; }
+.touch-bar-host { display: flex; justify-content: flex-end; flex: none; min-height: calc(52px / var(--ui, 1)); margin-inline-start: auto;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch-bar { display: flex; align-items: flex-end; gap: 6px; padding: 4px; }
+/* room at the right for the map's credit button, which the issues button makes way for; a phone's tool bar lies over both */
+#tools:has(> .tool-foot.held) { right: 44px; }
+/* a short screen's map is small: no box across the gap between the note and the buttons, which takes taps as map */
+@media (max-height: 450px) {
+  #tools > .tool-foot.held { background: none; border: 0; pointer-events: none; }
+  .tool-foot.held > * { pointer-events: auto; }
+  .tool-foot.held > #tool-notes { border: 1px solid var(--rule); }
+}
+#main:has(.tool-foot.held) .trouble { display: none; }
+@media (pointer: coarse) {
+  #map > .build-tag { max-width: min(340px, 100% - 16px); }
+  #map > .build-tag:has(.tip-grid) { max-width: calc(100% - 16px); }
+}
+.btn.icon.tb { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); min-width: calc(44px / var(--ui, 1)); }
 .btn.icon.tb svg { width: 22px; height: 22px; }
 .btn.icon.tb.ok:not(:disabled) { color: var(--good); border-color: var(--good); }
 .btn.icon.tb.back { color: var(--yellow); border-color: var(--yellow); }
@@ -965,7 +996,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .maplibregl-ctrl-attrib.maplibregl-compact:hover { padding: 2px 28px 2px 8px; }
 .maplibregl-ctrl-attrib.maplibregl-compact:hover .maplibregl-ctrl-attrib-inner { display: block; }
 /* T-2571: with the trouble button in the corner the attribution sits just left of it, on its baseline */
-#map:has(.trouble) .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin-right: calc(18px + var(--trouble-px, 56px)) !important; }
+#main:not(:has(.tool-foot.held)) #map:has(.trouble) .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin-right: calc(18px + var(--trouble-px, 56px)) !important; }
 
 /* The dock is resizable, so adapt to the map column rather than the browser width. */
 @container map-column (max-width: 1000px) {

@@ -196,7 +196,7 @@ export class BusDraw implements DrawTool {
   private busy = false;
   private svg: SVGSVGElement;
 
-  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private client: ClockClient, private overlay: Overlay, private host: { exit(): void; rings(p: [number, number] | null): void }) {
+  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private client: ClockClient, private overlay: Overlay, private host: { exit(): void; rings(p: [number, number] | null): void; placed(): void }) {
     this.roads = new BusRoads(map, () => this.loaded(), undefined, () => display.peek().busOneWay);
     this.roads.buswaySource = () => buswaysOf(overlay);
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -1159,12 +1159,12 @@ export class BusDraw implements DrawTool {
   touchState(): TouchCtl | null {
     if (!touchInput.peek() || !this.pts.length) return null;
     const waiting = !!this.touchAt;
-    return { confirm: waiting || this.pts.length >= 2 ? !this.busy : null, confirmTip: waiting ? t("busDraw.addPoint") : this.line === null ? t("busDraw.makeLine") : t("busDraw.saveRoute"), back: true, stopTip: t("busDraw.cancel") };
+    return { confirm: waiting || this.pts.length >= 2 ? !this.busy : null, confirmTip: waiting ? t("busDraw.addPoint") : this.line === null ? t("busDraw.makeLine") : t("busDraw.saveRoute"), back: true, stopTip: t("busDraw.cancel"), adds: waiting };
   }
 
-  /** the point the touch bar stands beside */
+  /** the point a finger is placing, which the figures show by */
   touchPoint(): Pt | null {
-    return this.touchAt ?? this.endPt() ?? null;
+    return this.touchAt;
   }
 
   // ---------------------------------------------------------------- finishing
@@ -1311,6 +1311,8 @@ export class BusDraw implements DrawTool {
     keepHtml(this.svg, parts.join(""));
     this.placeTag(q, n, b);
     this.speedTags(hover && !this.drag && q?.ok && !b.hoverRefused ? q : null);
+    // an answer can redraw with no map frame after it: a finger's buttons and figures follow what is drawn now
+    this.host.placed();
   }
 
   /** T-3901: while a point is being placed, each stretch of the previewed route at one speed gets a speed tag on

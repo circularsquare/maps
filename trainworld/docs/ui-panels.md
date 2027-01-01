@@ -356,7 +356,8 @@ past 24 hours' riders and the panels' Today counts always follow the clock.
 alert mark (20 px) and the count in orange (`--warn`, T-3151: most items are not large problems), 15 px bold; open, the list stands above it (300 px wide, scrolling past 260 px or half
 the window), and the button shows as on. Open or shut is remembered per browser
 (`anitabuilder-trouble-open`); it never opens by itself and makes no sound. With nothing on the list
-the button is gone.
+the button is gone. While a finger holds a build tool's button row (ui-building.md "Building by touch"), the
+button and list are hidden, and come back as they were.
 
 - **Rows, worst first** (12 px type, one row each, the whole row's hover giving the figures):
   lines with a confirmed break in their route (chip and red alert mark, with the reason in the hover and line panel once known) [T-7921],

@@ -282,9 +282,14 @@ snap ring or tag is left until the next tap.
 - **Delete**: a tap shows what would go (drawn red, its name in the tag); confirm or a second tap
   removes it (built things still ask), cancel drops it.
 - **Line stops** are toggled by a tap at once, as clicks are; the hints say "tap" and leave out Enter.
-- **The control bar** sits beside the point being placed, 44 px from it, kept 8 px inside the map: past a waiting
-  end on the side away from the start, and at a run's new start behind it, since the next tap is usually ahead. The
-  tag sits beyond the bar. Its buttons, 44 px square with hovers:
+- **The control bar** has one place: the far end of the note row under the map (`.tool-foot`, right above the
+  bars), for the track, station, Delete, bus, ferry and station building tools. The row is there at full height
+  before any point is, so no tap lands where the buttons will appear; long notes wrap and grow upward, and a
+  note with buttons of its own goes above them. While the buttons show, the note's cross and its Cancel and finishing buttons are hidden, since the cross and tick say them; a bus line keeps Make line or Save route while a point waits, where the tick places the point. The tool's
+  tag, its figures, stays by the point, 22 px or more from it and clear of the bars (of the buttons alone where nothing is clear of everything): past a waiting end on the
+  side away from the start, and at a run's new start behind it, since the next tap is usually ahead. On a
+  screen too short to hold everything a bar may cover the row's top edge. Under 450 px high the row has no box
+  across the gap between note and buttons, and a tap there is the map's. Its buttons, 44 px square with hovers:
   confirm (a green tick, greyed while the ghost is refused), take back (yellow; with a segment being
   drawn it drops the start and the waiting end both, and
   the tool stays on; with none in progress it takes back the last segment as Backspace
@@ -1028,6 +1033,8 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   On a stretch the bar shows the widest selected piece. The minus beside each plus fades the outer arrow on
   hover and takes one track off that side of the widest selected pieces on click. The pieces stay selected.
   The minus is hidden on single track. It uses Remove's confirmation and Shift-click shortcut.
+  For a finger the minus sits left of the strokes and the plus right of them, each side's pair in its own row,
+  40 px wide and reaching 40 px high.
 - **Track picture** (`ui/TrackPicture.tsx`, `game/oneTrack.ts`). The bar shows the place's tracks as short strokes
   from its north side (west for north-south track), in the order they are drawn across the place, red where trains
   head east (north), blue the other way, grey both

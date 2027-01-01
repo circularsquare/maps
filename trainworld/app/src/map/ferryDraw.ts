@@ -168,7 +168,7 @@ export class FerryDraw implements DrawTool {
   /** T-3142: the ports the line serves one way as the sim says (port node to the boats' plane heading and the port's plane spot), until the player edits it */
   private oneWay = new Map<number, { heading: number; x: number; y: number }>();
 
-  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private overlay: Overlay, private host: { exit(): void }) {
+  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private overlay: Overlay, private host: { exit(): void; placed(): void }) {
     this.water = new FerryWater(map);
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     this.svg.setAttribute("class", "ferry-draw");
@@ -1024,13 +1024,6 @@ export class FerryDraw implements DrawTool {
     return { confirm: this.ports.length >= 2 ? !this.busy : null, confirmTip: this.line === null ? t("ferryDraw.makeLine") : t("ferryDraw.saveRoute"), back: true, stopTip: t("ferryDraw.cancel") };
   }
 
-  touchPoint(): Pt | null {
-    const tail = this.tail[this.tail.length - 1];
-    if (tail) return tail;
-    const p = this.ports[endIndex(this.ports.length, this.head)];
-    return p ? p.landing : null;
-  }
-
   // ---------------------------------------------------------------- finishing
 
   /** The ports not yet constructed that the line would pay for, and their price, US$M. */
@@ -1269,6 +1262,7 @@ export class FerryDraw implements DrawTool {
     this.svg.setAttribute("height", String(this.overlay.cssH));
     keepHtml(this.svg, parts.join(""));
     this.placeTag(r, portCheck);
+    this.host.placed();
   }
 
   private placeTag(r: LineRoute | null, portCheck: { ok: boolean | null; why: string } | null) {

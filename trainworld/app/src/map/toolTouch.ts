@@ -5,7 +5,8 @@ import { type MapMouseEvent } from "maplibre-gl";
 import { inClickOrder, tool } from "../game/ui";
 import { hiddenOnGlobe } from "./live";
 import { SAME_TAP_PX, suppressTap, touchCtl, touchInput, type TouchCtl } from "./touch";
-import { TOUCH_GAP_PX, type LngLatish } from "./toolParts";
+import type { LngLatish } from "./toolParts";
+import { placeMapTagRect, type TagRect } from "./labelLayout";
 import { stationClick } from "./stationTool";
 import { freeCancel, freeFirst, freeStarted } from "./stationFree";
 import { deleteClick } from "./toolDelete";
@@ -143,53 +144,43 @@ export function touchState(tk: Tools): TouchCtl | null {
   return null;
 }
 
-/** The touch bar beside the point it serves, clear of the finger and the map's edges, and the
- * tool's tag beyond it; the drag handle on the point being previewed. */
+/** Half the square round the point that the figures leave clear, px: a finger's target, the drag ring's. */
+const POINT_CLEAR_PX = 22;
+/** What the figures keep off: every bar, button row and note over the map, each its own box so the narrow
+ * icons at a side don't take the whole width from them. */
+const FIGURES_CLEAR = ".map-top-left > *, .map-search, .map-sky, .map-top-notices > *, #tools > *, .tool-bar, .tool-bar-pop, .tool-chip, .blueprint-bar, .blueprint-levels, .map-zoom, .demand-stopped-note"; // i18n-ignore: code id
+
+/** What the touch bar offers, and by the point being placed the tool's tag, its figures, clear of the finger
+ * and the bars, and the drag handle. The bar's buttons stay in the note row (ui/ToolNotes.tsx). */
 export function placeTouch(tk: Tools) {
-  if (!tk.touchHost) return; // during construction
+  if (!tk.handle) return; // during construction
   const ctl = touchState(tk);
   const key = JSON.stringify(ctl);
   if (key !== tk.touchKey) {
     tk.touchKey = key;
     touchCtl.value = ctl;
   }
-  const host = tk.touchHost, t = tool.peek(), d = tk.drawTool(t);
-  const at = d ? d.touchPoint() : tk.touchAt ?? (t === "track" && tk.start ? tk.start : t === "station" ? freeFirst() : null);
-  if (!ctl || !at) {
-    host.style.display = "none";
-    tk.handle.style.display = "none";
-    return;
-  }
-  if (hiddenOnGlobe(at.lng, at.lat)) {
-    host.style.display = "none";
-    tk.handle.style.display = "none";
-    tk.tag.style.display = "none";
-    return;
-  }
-  const W = tk.overlay.cssW, H = tk.overlay.cssH;
-  const p = tk.map.project([at.lng, at.lat]);
-  host.style.display = "";
-  const bw = host.offsetWidth, bh = host.offsetHeight;
-  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  const t = tool.peek(), d = tk.drawTool(t);
+  const at = tk.touchAt ?? (t === "track" && tk.start ? tk.start : t === "station" ? freeFirst() : null) ?? d?.touchPoint?.() ?? null;
+  const hidden = !!at && hiddenOnGlobe(at.lng, at.lat);
+  const p = ctl && at && !hidden ? tk.map.project([at.lng, at.lat]) : null;
+  const drag = p && tk.touchAt && t === "track";
+  tk.handle.style.display = drag ? "" : "none";
+  if (drag) tk.handle.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+  if (ctl && hidden) tk.tag.style.display = "none";
+  if (!p || tk.tag.style.display === "none") return;
   // off the side the track comes from: past a waiting end, away from the start (the ghost lies
   // between); at a run's new start, behind it, where the last segment came from (the next
   // segment usually goes on ahead, where the next tap will be)
   const from = tk.touchAt ? (t === "track" ? tk.start : null) : t === "track" ? tk.chain[tk.chain.length - 1] ?? null : null;
   const q = from && tk.map.project([from.lng, from.lat]);
-  const wantAbove = !q ? true : tk.touchAt ? q.y > p.y : q.y < p.y;
-  const fitsAbove = p.y - TOUCH_GAP_PX - bh >= 8, fitsBelow = p.y + TOUCH_GAP_PX + bh <= H - 8;
-  const above = wantAbove ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
-  const y = clamp(above ? p.y - TOUCH_GAP_PX - bh : p.y + TOUCH_GAP_PX, 8, H - bh - 8);
-  const x = clamp(p.x - bw / 2, 8, W - bw - 8);
+  const above = !q ? true : tk.touchAt ? q.y > p.y : q.y < p.y;
   const box = tk.map.getContainer().getBoundingClientRect();
-  host.style.transform = `translate(${Math.round(box.left + x)}px, ${Math.round(box.top + y)}px)`;
-  if (tk.tag.style.display !== "none") {
-    const tw = tk.tag.offsetWidth, th = tk.tag.offsetHeight;
-    let ty = above ? y - 6 - th : y + bh + 6;
-    if (ty < 8 || ty + th > H - 8) ty = above ? p.y + 24 : p.y - 24 - th;
-    tk.tag.style.transform = `translate(${Math.round(clamp(p.x - tw / 2, 8, W - tw - 8))}px, ${Math.round(ty)}px)`;
-  }
-  const drag = tk.touchAt && t === "track";
-  tk.handle.style.display = drag ? "" : "none";
-  if (drag) tk.handle.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+  const point: TagRect = { l: p.x - POINT_CLEAR_PX, t: p.y - POINT_CLEAR_PX, r: p.x + POINT_CLEAR_PX, b: p.y + POINT_CLEAR_PX };
+  const boxes = (all: string) => [...document.querySelectorAll(all)].map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0).map((r) => ({ l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top }));
+  // where nothing is clear of every bar, the finger's own buttons still stay in sight
+  const [x, y] = placeMapTagRect(p.x, p.y, tk.tag.offsetWidth, tk.tag.offsetHeight, tk.overlay.cssW, tk.overlay.cssH, above,
+    [point, ...boxes(FIGURES_CLEAR)], [point, ...boxes(".touch-bar")]);
+  tk.tag.style.transform = `translate(${x}px, ${y}px)`; // i18n-ignore (CSS)
 }

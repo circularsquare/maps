@@ -17,7 +17,7 @@
 // anything constructed (game/remove.ts).
 //
 // On a touch screen (T-1260) a tap previews and a second tap on it, or the control bar's confirm,
-// is the click; the bar and its handle are placed here, drawn by ui/TouchBar.tsx.
+// is the click; the bar is ui/TouchBar.tsx, its handle placed by map/toolTouch.ts.
 //
 // Everything drawn is blueprint until constructed (SPEC 6.4).
 
@@ -164,8 +164,7 @@ export class Tools {
   /** T-1260, on touch: the tap whose preview waits to be confirmed (the track's end, a station's
    * spot, what the delete tool would remove) */
   touchAt: LngLatish | null = null;
-  /** the touch control bar's host (ui/TouchBar.tsx draws into it), and the drag handle on `touchAt` */
-  readonly touchHost: HTMLDivElement;
+  /** the drag handle on `touchAt` */
   handle: HTMLDivElement;
   touchKey = "";
 
@@ -179,12 +178,11 @@ export class Tools {
     this.box.append(this.ring);
     // outside the marks' layer, so no demand tag covers it (T-526)
     map.getContainer().appendChild(this.tag);
-    // T-1464: drawing a bus line (map/busDraw.ts); it uses this tag, and the touch bar below
-    this.bus = new BusDraw(map, this.box, this.tag, client, overlay, {
-      exit: () => this.exit(), rings: this.busStopRings,
-    });
-    this.ferry = new FerryDraw(map, this.box, this.tag, overlay, { exit: () => this.exit() });
-    this.building = new BuildingDraw(map, this.box, this.tag, overlay, { exit: () => this.exit() });
+    // T-1464: drawing a bus line (map/busDraw.ts); it uses this tag and the touch bar
+    const drawHost = { exit: () => this.exit(), placed: () => placeTouch(this) };
+    this.bus = new BusDraw(map, this.box, this.tag, client, overlay, { ...drawHost, rings: this.busStopRings });
+    this.ferry = new FerryDraw(map, this.box, this.tag, overlay, drawHost);
+    this.building = new BuildingDraw(map, this.box, this.tag, overlay, drawHost);
     for (const k of ["bus", "ferry", "building"] as const) effect(() => { if (tool.value !== k) this.drawTool(k)!.clear(); });
     effect(() => { if (tool.value === "track") warmGhostLocal(); });
     startBuildingFloors(overlay);
@@ -305,21 +303,14 @@ export class Tools {
     }, () => this.place(), () => this.freeLevel(), () => ({ design: designSpeed.peek(), hsr: highSpeed.peek(), tracks: buildMode(true).count, spacing: drawingSpacing.peek() }));
     effect(() => { tool.value; trackSettings.value; snapStreets.value; snapRoads.value; snapRealTram.value; this.streetSwitch(); });
     effect(() => { besideOn.value; this.place(); });
-    // T-1260: the touch control bar and the handle that drags the point being previewed
-    this.touchHost = document.createElement("div");
-    this.touchHost.className = "touch-bar-host";
-    this.touchHost.style.display = "none";
+    // T-1260: the handle that drags the point being previewed
     this.handle = document.createElement("div");
     this.handle.className = "touch-handle";
     this.handle.style.display = "none";
-    for (const el of [this.touchHost, this.handle]) {
-      for (const k of ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "contextmenu"]) el.addEventListener(k, (e) => e.stopPropagation());
-    }
-    // the bar over everything on the map column (the demand buttons, the search glass)
-    document.body.appendChild(this.touchHost);
+    for (const k of ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "contextmenu"]) this.handle.addEventListener(k, (e) => e.stopPropagation());
     map.getContainer().appendChild(this.handle);
     this.handle.addEventListener("pointerdown", (e) => dragHandle(this, e));
-    Object.assign(touchActions, { confirm: () => { if (!waitClick(this, "confirm", null)) this.carrying(touchConfirm(this)); }, back: () => touchBack(this), stop: () => touchStop(this), drawn: () => placeTouch(this) });
+    Object.assign(touchActions, { confirm: () => { if (!waitClick(this, "confirm", null)) this.carrying(touchConfirm(this)); }, back: () => touchBack(this), stop: () => touchStop(this) });
     startClickWait(this);
     setRunBreak(() => dropRun(this));
     effect(() => { tool.value; touchInput.value; this.hoverMouse = null; });

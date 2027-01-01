@@ -12,7 +12,8 @@ export interface DrawTool {
   confirm(): void | Promise<void>;
   touchBack(): void;
   touchState(): TouchCtl | null;
-  touchPoint(): LngLatish | null;
+  /** The point the tool's figures show by for a finger; none where it shows none. */
+  touchPoint?(): LngLatish | null;
   place(): void;
 }
 

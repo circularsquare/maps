@@ -118,12 +118,13 @@ export function TrackPicture() {
     pressed: isPicked(tr, picked, p.edges),
     pick: () => pickTrack(tr),
   }));
-  const controls = (a: ReturnType<typeof useAddTrack>, pieces: number[], side: -1 | 1) => {
+  // (named by side: WholeOnly wraps a greyed pair, so its place among the children does not say)
+  const controls = (a: ReturnType<typeof useAddTrack>, pieces: number[], side: -1 | 1, at: "top" | "bottom") => {
     const width = row(pieces[0]).tracks;
     const minus = width > 1 && t("trackPicture.remove", { segments: pieces.filter((id) => row(id).tracks === width).length });
     return (
       <WholeOnly off={pickedState.value.partly}>
-        <span class="tp-controls">
+        <span class={"tp-controls tp-" + at}>
           {minus && <button class="btn icon tp-remove" aria-label={minus} data-tip={minus}
             onClick={(e) => void removeOuterTrack(pieces, side, e.shiftKey)}>
             <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7" /></svg>
@@ -138,9 +139,9 @@ export function TrackPicture() {
   };
   return (
     <span class={"track-picture" + (whole ? " with-add" : "")} role="group" aria-label={t("trackPicture.label")}>
-      {top && controls(up, upPieces, upSide)}
+      {top && controls(up, upPieces, upSide, "top")}
       <TrackArrows rows={rows} />
-      {bottom && controls(down, downPieces, downSide)}
+      {bottom && controls(down, downPieces, downSide, "bottom")}
     </span>
   );
 }
