@@ -241,9 +241,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
-  - Context: Plan: notes/T-8625-plan.md. draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed, and the darker line 91 to 120 ms. One helper slices all of it. After 0.6.
-  - Goal: No task of the isochrone picture over 50 ms on this PC, and the same picture
+- T-8625 [P4] {L:map-look} The isochrone picture is made in a worker
+  - Context: Plan: notes/T-8625-plan.md. After a pin or a pan the page stops for up to 0.16 s here and 0.5 s at phone speed while the picture is made, longer in a dense view. A thin worker makes it and the page only shows it. After 0.6.
+  - Goal: No task of the isochrone picture over 50 ms on the page, and the same picture
 - T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
   - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.

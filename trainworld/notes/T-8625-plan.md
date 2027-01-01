@@ -1,56 +1,60 @@
-# T-8625: the isochrone picture is drawn a few ms at a time
+# T-8625: the isochrone picture is drawn in a worker
 
-On top of T-8615's landing 2 (read in `.tw-trees/t8615`, January 1 01:10). One way of slicing for both pictures and the darker line.
+Read on master with T-8615's landing 2 (9b58e0ef2). For after 0.6. Nothing here has been run in the game but the timings named.
 
-**What a player sees.** After a pin or a pan the page stops for a moment: 0.16 s here, up to 0.5 s at phone speed (T-8615's measurements). A dense view is worse, see below. The picture stays the same.
+**What a player sees.** After a pin or a pan the page stops for a moment: 0.16 s here, up to 0.5 s at phone speed (T-8615). A dense view is worse, see below. Hovering without a pin stops it a little at every picture. The pictures stay the same.
 
-**The cause, in parts** (`slices.ts` in `artifacts/trainworld/scratch/t8625p`, on landing 2's code in node, 1836 x 1071 pixels, 82,600 cells, near the most a view may hold; the computer was full, so read the proportions):
+**The cause, in parts** (`slices.ts` in `artifacts/trainworld/scratch/t8625p`: node, 1836 x 1071 pixels, 82,600 cells, near the most a view may hold; the computer was full, so read the proportions):
 | Part | ms, in one piece | When |
 |---|---|---|
 | Which cell owns each pixel (`ownership`), outlines included | 810 to 860 | a new view, or a city's cells arriving |
 | Colors (`paint`) | 26 to 38 | every picture, hovering too |
 | Light lines (`drawContours`) | 59 to 96 | every picture; the world's once |
-| The darker line (`drawEdge`) | 44 to 115, without its water test | once the world is whole, and after an edit |
+| The darker line (`drawEdge`) | 44 to 115, without its water test; 91 to 120 in the game with it | once the world is whole, and after an edit |
 
-In the game landing 2 measured 91 to 120 ms for the darker line and 15 to 44 for the world's light lines. So slicing `ownership` alone isn't enough: the lines are over 50 ms too.
+**Goal.** No task of the isochrone picture over 50 ms on the page. Panel text (129 ms after a jump) and MapLibre (51 ms) were the next longest in T-8615's run and are not part of this.
 
-**What slicing can't fix.** In T-8615's run the second longest task, 129 ms after a jump, was panel text, not the picture, and 51 ms was MapLibre. So the goal should read
-"no task of the isochrone picture over 50 ms". The panel text is a question of its own, if anyone meets it.
+**A worker, and not slices on the page.** Slices can be interrupted between any two of them, in three places that each need their own clean-up, while a worker's picture comes back whole and the page asks one question: is it still wanted?
+It also leaves the drawing code as plain loops, takes hovering's colors and lines off the page, and puts the water samples and the search for short stretches in `drawEdge` off it with no work of their own.
+None of the running workers fits: a demand worker can be in a solve for minutes, and the others belong to one city, one save or one short job. So a thin one of its own, like `shadeMesh.worker.ts`.
 
-**Rule.** Everything that draws the isochrone map works at most 10 ms at a time, and what the player sees changes in one step at the end, colors and hover together.
+**Rule.** The page decides what to draw and shows it; the worker draws and remembers nothing. What the player sees changes in one step, colors, hover and note together, and only if the picture is still wanted.
 
 **Change.**
-1. `workers/yieldNow.ts`: `inSlices(steps, live)`, about ten lines. It runs a generator for 10 ms, waits with `yieldNow`, asks `live()`, goes on. It returns the result, or undefined once `live()` is
-   false. The first slice runs at once. It **always settles**: `run` in `travelTime.ts` waits for it, and a promise that never ends would leave the isochrone map dead until a reload (`laterTask` drops its work silently).
-2. Generators in place of loops: `ownership` and `travelGeometry` (a yield per cell and per merged parent), `paint` (per row), `drawContours` and `drawEdge` (per pass of the blur, per row). Never inside `scan`: its `hits` list is shared.
-3. `travelWorld.ts`: `slice` and its `laterTask` go. One generator does `fill`, the look every 250 ms, then the lines; `live` is `running === box && styleUp(map)`. The darker line goes through `inSlices` too, the
-   drives' list included; `live` is its three checks of today. 4 ms becomes 10: at phone speed the world took 12.9 s for 2.0 s of work in 481 slices, the rest was waiting between them.
-4. `travelTime.ts` `draw` becomes async:
-   - `visible`, `geometry`, the raster and `travelPicture` are all set after the last slice, and only if `active()`.
-   - A reply that comes while drawing is not dropped, as `drawing` would do now: the picture is drawn once more when this one is done.
-   - "Calculating" ends with the picture. `travelParts` no longer clears `travelStatus`; `draw` does at the end, when no reply was missing at its start. Otherwise the 250 ms timer could leave "Updating" up for good.
+1. `workers/travelDraw.worker.ts`, new: one picture or one darker line per message. Each message holds all it needs, and the pixels and areas come back without a copy.
+   - Picture: box, resolution, rows, answers, and the areas if the page has them for this view (a copy, 8 MB at most; the page needs its own for hovering). Back: pixels, times, and areas if they were made.
+   - Darker line: the two pictures' areas and times, `parked`, the drives by area (the page looks them up, as now), box, and the water mask.
+2. `map/travelDraw.ts`, new: starts the worker when the isochrone map opens, and returns a promise per message. It **always settles**: closing the map ends the worker and gives every waiting call undefined.
+   If the worker can't start or dies, the same function runs on the page, as the shade does.
+3. `travelPicture.ts` takes `picture`'s drawing half from `travelTime.ts`; `travelGeometry` stays on the page and says whether the areas are kept. The colors move from `travelState.ts` to a file without signals, `map/travelColours.ts`, since the worker can't load the page's state.
+4. `travelTime.ts`, `draw` waits for the worker:
+   - **Whole or not** is `!replies.includes(null)`, read once at its start. It sets `completeAt`, and it clears the note at the end. Today `completeAt` is read from the note being empty, so moving the clearing alone would leave it
+     null, and then the world behind the pin and the darker line never draw. `travelParts` no longer clears the note.
+   - `visible`, `geometry`, the raster and `travelPicture` are set after the answer, and only if `active()`.
+   - Draws of one view run one after another (a chain of promises). `drawing` keeps its meaning, "one is waiting to start", so a city that answers during a draw gets one more draw.
+5. `travelTime.ts`, `schedule`: **a new pin drops the picture being made for anything else** (`epoch++` when a pin is set and `current.point` isn't it). Hovering doesn't, or a moving mouse would never get a picture.
+6. `travelWorld.ts`: only `outline` changes. It waits for the worker, then checks again what it checks after the drives (same frame, same world, style up). The world's filling stays in its 4 ms slices on the page, with its light lines
+   in one piece at the end: 15 to 44 ms, once a view. So `running` is cleared as today: `slice` calls `stop()` when the style is gone. Nothing there can stay set.
 
-**Cases.** Hover while a picture is drawn: it is finished, then the newest point (as now, or a moving mouse would never get one). Edit, pan, closing the map, a new style in the middle: dropped, the old picture stays.
-A late city; a view that must go coarser; a hidden tab (`yieldNow` runs there). The world's fill and the first picture after a pan run at once: each gets half the time, so that picture takes up to twice as long. Accepted: about 0.3 s here.
+**A new pin during a picture, today.** The old pin's picture is finished and shown, its marker too, until the new one's is there: 0.05 to 0.08 s here, 0.25 s at phone speed (T-8615's click to picture). It takes a second click before the
+first pin's picture has come, which is as short, unless a city is slow to answer. So few players meet it, and it is the smaller half. The old pin's world never starts (`begin` asks for the current pin). Without change 5 the wait for the worker would make it
+commoner: up to about 0.9 s in a dense view. The new pin still waits for the questions already asked.
 
-**What else could move.** The time to a finished picture grows a little, since frames are drawn in between. Nothing outside the isochrone map. Old saves: nothing is saved.
-`terrainTint.ts` has a third slicer of its own, on `setTimeout`; it works and stays. No words or rules change.
+**Cases.** Pan, edit, closing the map or a new style during a draw: dropped, the old picture stays. A picture in the worker can't be stopped, so the next one waits for it, 0.9 s at worst; today the page is stopped for that long.
+A late city; a view that must go coarser (still decided on the page, before the worker); closing and opening again during a draw; a hidden tab (a late city's draw waits for a frame, as now).
 
-**Tests.** `travelPicture.test.ts` and `travelContours.test.ts` run the generators to the end with a small `whole(steps)`; no expected result changes. New, in `yieldNow.test.ts`: a run that is let go of settles with undefined.
-One game run on the typical save (3 cores, pin at Nagoya, a jump to Tokyo, the world, one edit): log the longest slice of each part, compare one finished picture's pixels with master's, move the mouse for 5 s, and close the map in the middle of a picture and open it again.
+**What else could move.** About 20 MB is copied or handed over per full-size picture, a few ms by estimate, not measured; the builder logs it. The worker takes some memory while the map is open. Old saves: nothing is saved. No words or rules change.
 
-**Worth it:** yes, but small: a short stop, in one view that a player opens now and then. Sonnet can build it; an Opus review, for what may happen between two slices.
+**Tests.** `travelPicture.test.ts` and `travelContours.test.ts` call the same functions; `travelState.test.ts` changes its import. No expected result changes. New, in `travelDraw.test.ts` with a stand-in worker: closing settles a waiting call, and a dead worker still gives the picture.
+One game run on the typical save (3 cores): pin at Nagoya, jump to Tokyo, the world and the darker line there, one edit, a second pin 30 ms after a first (only the second may show), the mouse moving for 5 s, closing in the middle of a picture and opening again.
+Log the longest task of each, and compare one finished picture's pixels with master's.
 
-**January 1 by about 15:00:** wait until after 0.6. Landing 2 is hours old, and the risk here is a picture that stays stuck, which is worse than 0.16 s. Nothing needs Anita.
+**Worth it:** yes, but small: a short stop, in a view that a player opens now and then. Opus builds or reviews, for the waiting in `draw`. Nothing needs Anita. Docs: who draws the picture in `ui-demand-views.md`, and the worker in `code-map.md`.
 
 ## Production files
-- trainworld/app/src/workers/yieldNow.ts: small
-- trainworld/app/src/workers/yieldNow.test.ts (new)
-- trainworld/app/src/map/travelPicture.ts
-- trainworld/app/src/map/travelContours.ts
-- trainworld/app/src/map/travelTime.ts
-- trainworld/app/src/map/travelWorld.ts
-- trainworld/app/src/map/travelState.ts: one line
-- trainworld/app/src/map/travelPicture.test.ts
-- trainworld/app/src/map/travelContours.test.ts
-- trainworld/docs/ui-demand-views.md: "slices of 4 ms"
+- trainworld/app/src/workers/travelDraw.worker.ts (new), trainworld/app/src/map/travelDraw.ts (new), trainworld/app/src/map/travelColours.ts (new, moved code)
+- trainworld/app/src/map/travelTime.ts, trainworld/app/src/map/travelPicture.ts, trainworld/app/src/map/travelContours.ts
+- trainworld/app/src/map/travelWorld.ts, trainworld/app/src/map/travelState.ts
+- trainworld/app/src/map/basemap.ts, trainworld/app/src/ui/ToolNotes.tsx: imports only
+- trainworld/app/src/map/travelDraw.test.ts (new), trainworld/app/src/map/travelState.test.ts
+- trainworld/docs/ui-demand-views.md, trainworld/docs/code-map.md: a line each
