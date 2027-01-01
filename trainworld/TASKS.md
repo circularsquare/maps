@@ -82,9 +82,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8664 [P2] {L:small-fixes} {waits:world data's place lists with island names from OpenStreetMap, in a data run after 0.6} Ports on islands take the island's name
   - Context: No code yet: the base map has no island label for Alcatraz or Liberty Island. The note lists three ways on.
   - Goal: A new port within 400 m of a named island takes its name, if that name is free.
-- T-8667 [P3] {L:small-fixes} {waits:0.6's release branch (built, reviewed)} The map's drawing programs take a third less to prepare
-  - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
-  - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
 - T-8675 [P3] {L:small-fixes} {waits:0.6's release branch (built and reviewed, tree phonetools)} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
@@ -158,7 +155,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: From T-8687's plan, by reading: evening trips home are chosen on the evening's trains to work, so a line with only outbound evening trains (possible in Exact) carries nobody home, and one with only inbound ones carries them anyway.
   - Goal: An evening trip home uses the trains that run home at that hour.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
-  - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
+  - Context: The code is in and changes nothing until world data runs zones.py --inter and freezes. Left: that run, a look with the stored figures, and opened cities using the stored everyday total. Its changelog item waits in its note.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
   - Other: Needs a registry rebuild and upload; fold into the next data batch with T-3033. notes/T-3074.md
 Anita's notes 2026-11-05 evening (verbatim in notes/todo-2026-11-05c.md; briefs quote it word for word):
@@ -226,6 +223,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8575 [P3] {L:community} {waits:0.6's server deploy} Remove the daily update's delete of a mistaken share
   - Context: From T-8557: dailyShare.ts deletes a share the server made under another id (DailyDeps.remove, its line in lookDaily, its test). Since shonei-server 6c9e89f the server refuses such an update instead. After 0.6's server deploy. Players see no difference.
   - Goal: One rule for which share a daily update replaces, held by the server
+- T-8717 [P3] {L:community} Small fixes in Friends after its first pictures
+  - Context: Seen 01-01 (review/friends-*.png): signing in from the Friends tab leaves the Account window open; a sent request shows twice after a search and can't be taken back; Turn off friends sits tight under the list.
+  - Goal: Signing in lands back on Friends, a sent request shows once and can be taken back, and the button has room.
+- T-8718 [P1] {L:community} Friends buttons go behind a dots menu and into Settings (taking, 2027-01-01, agent friendsmenu)
+  - Context: Anita 01-01: block, report and remove so prominent is not good; hide them in a little three gray vertical dots button next to the friend. Turn off friends goes in Settings so nobody clicks it by accident, with a confirm (it has one).
+  - Goal: A friend's row has the name, the shared networks and gray dots; Turn off friends is only in Settings and asks first.
+- T-8719 [P1] {L:community} {waits:T-5138: taking turns works end to end} Friends comes back together with shared maps
+  - Context: Anita 01-01: hold friends back, turn it on once there is a useful feature with it (shared maps, T-5138, next update). Server has SHONEI_FRIENDS=0 since 13:19. Changelog item c120 is hidden; it goes in that update's list.
+  - Goal: The update that has shared maps turns friends on, with its changelog line and the dots menu (T-8718).
+- T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over
+  - Context: Landing 3 of part A5 of T-5138 (notes/T-5138-A5-plan.md, sections 1 to 6 and the calls below its file list). Landings 1 and 2 are on master. Anita 01-01: next update, and friends comes back with it.
+  - Goal: With two browsers and a local server, one friend builds while the other watches, hands over, and no edit is lost; players see nothing until the switch.
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -250,9 +259,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6's release branch, and her yes to putting country-arcs.json back (tree regionsmap, reviewed)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2027-01-01, agent words06)
-  - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
-  - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once (taking, 2027-01-01, agent shares)
   - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
@@ -483,15 +489,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
-  - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
-  - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on
-- T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel
-  - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
-  - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
-- T-8659 [P3] {L:accounts-server} {waits:0.6's release branch; tree turnrule is done and reviewed} Who builds on a shared map, decided by one rule
-  - Context: Second of four landings of T-5138's taking turns, notes/T-5138-A5-plan.md (landing 2), checked. The rule of its section 1 as one pure function, the shared record with its write id and own copy, and the four server calls. Switched off: nothing calls it yet.
-  - Goal: Played against random orders of two players and lost answers, every edit ends in the newest version or in an own copy.
 - T-7697 [P3] {L:cleanup} {waits:T-8438 and T-8651 on master, same docs} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
@@ -590,7 +587,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: notes/someday.md
 
 ### The next data batch on every pack
-- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
+- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve (taking, 2027-01-01, agent warmsolve)
   - Context: Planned 01-01 (notes/T-5848-plan.md): each zone starts from the factors its pack already holds, about 10 lines in joint_solve.rs. Saves about 5 of the 22 to 30 hours of batches 5 to 8 if it lands before batch 5. Waits for Anita's yes; the trainworld orchestrator builds it, world data checks Romania with the real program.
   - Goal: Recalculating a country after a small change takes about a third of the time, within the same half percent
 - T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips

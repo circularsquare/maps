@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (2027-01-01): 0.6's new texts are in all 15 languages, on the release branch.
+- T-8659 [P3] {L:accounts-server} Who builds on a shared map, decided by one rule (2027-01-01): Done: turn.ts decides, cloud.ts and saveFile.ts have its calls, switched off. Close check (Neon): done.
+- T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel (2027-01-01): Done: share, stop, leave and the shared list, off for players until friends can take turns. Close check (Neon): done.
+- T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds (2027-01-01): Done: the gate is in the clock worker, switched off. Close check (Neon): done.
+- T-8667 [P3] {L:small-fixes} The map's drawing programs take a third less to prepare (2027-01-01): Done: 4.84 s before, 3.35 s after for all 20 programs; the pictures are the same. Close check (Neon): done.
 - T-8678 [P2] {L:real-networks} The track planner counts a ring's one-way trains once (2027-01-01): Same task as T-8715, which has the plan; closed as a duplicate.
 - T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding (2027-01-01): Done: bars for boarding and transfers, a crowding curve each for trains, buses and cable cars; 14 texts wait for translation. Close check skipped: The orchestrator read the whole diff; only test code moves in sim/.
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches (2027-01-01): Done: the new version notice shows only when the server has one; a failed download says so and the game goes on. Close check skipped: The orchestrator read the whole diff; the last sentence of the text was shortened at Anita's wish.
