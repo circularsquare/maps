@@ -48,14 +48,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-31-40",
-    "title": "Ship the arrow at terminals as it is?",
-    "text": "The arrow beside the turn back signs is refused when another station stands farther along the track, with a misleading 'No room for a turnback crossover'; the line keeps running. The fix is in the search every line edit uses, so I'd do it right after 0.6 (T-8583). Release 0.6 with the arrow like this, or hold the arrow back until then? I'd release it.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-31-42",
     "title": "Phone: the tab fills the bottom panel when nothing is selected?",
     "text": "On a phone the bottom panel is split: 156 px for the tab's list, 234 px for what you selected, and that right part is empty until you select something. May the list fill the whole width while nothing is selected? Picking something brings the split back, so the list narrows as you tap a line. I'd do it, for 0.6.",
@@ -69,6 +61,14 @@
     "text": "After you click the arrow the hover says 'Trains reverse at the end of the track'. They now turn at a crossover close behind the station, so it says 'Trains reverse past the station' (trams: 'Trams reverse past the station'). OK?",
     "since": "2026-12-31",
     "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-31-53",
+    "title": "(none blocks the build): make Shanghai 4, Xi'an",
+    "text": "Ask Anita (none blocks the build): make Shanghai 4, Xi'an 8, Zhengzhou 5 and Moscow 14 one line each too? Should Istanbul T3 and Lisbon 12E run one way only, as in reality? Keep Melbourne's City Circle at 7.75 trains an hour, or leave it out? (from r-c0409b0a T-8571, report)",
+    "since": "2026-12-31",
+    "by": "Plan real ring lines (T-8571)",
     "role": "main"
   }
 ]

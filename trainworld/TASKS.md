@@ -92,6 +92,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
   - Context: landing B, after Anita's answers: the tab fills the bottom panel on a phone while nothing is selected; Modes shows four whole columns
   - Goal: Each is fixed or closed with a reason, seen at 390 px.
+- T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
+  - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
+  - Goal: Spanish and Portuguese players read a word that means a link between two tracks
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -338,8 +341,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
-  - Context: From the scan of the 63 real networks, 12-31: the Yamanote is open between Hamamatsucho and Tamachi (1.4 km), as before the rebuild. Madrid ML4's two directions are open too (900 and 441 m). T-8551 closes only rings whose first and last stop are one station. Not sure: Wuhan 12.
+- T-8571 [P3] {L:real-networks} {waits:0.6 released, then T-8572's rebuild} Tokyo's Yamanote line runs as a full ring
+  - Context: Yamanote, Madrid ML4, Wuhan 12, Singapore's loop, Hiroshima L, Istanbul T3, Lisbon 12E and Melbourne's City Circle are open though their track is a closed ring. Plan notes/T-8571-plan.md, needs its check. Rebuild the eight with T-8572's.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
 - T-8572 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Real network lines stay on the track planned for them
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
@@ -347,9 +350,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8573 [P3] {L:real-networks} Real corridors keep their number of tracks
   - Context: notes/realtrains-2026-12-31.md: new plans lay 1 to 2 double tracks near Ladozhsky (was 3) and split one route's patterns over pairs. In realcorridors.py: find where pairs are lost, and one operator's lines between the same two stops take one route (route_hops; PATH runs on the B's track at 33 St). After the task on planned track.
   - Goal: Moscow and Saint Petersburg keep their suburban tracks when rebuilt, and PATH keeps to its own track in New York
-- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
-  - Context: notes/realtrains-2026-12-31.md: a 0.25 m piece near Dalnevostochnyy prospekt, Saint Petersburg, has a 0.1 km/h limit and costs trams 39, A, 23 and 27 about 40 minutes each way in a new build. Merge nodes under about 3 m apart in realshared.track_model, a few lines. Tram 61's detour is not traced.
-  - Goal: No real network has a piece of track shorter than 3 m or a limit under 5 km/h
+- T-8574 [P3] {L:real-networks} {waits:0.6 released, T-8572 and T-8573} Trams don't crawl over tiny track pieces
+  - Context: Plan notes/T-8574-plan.md: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. After T-8572 and T-8573.
+  - Goal: No rebuilt real network has a piece of track shorter than its two junctions need
+- T-8593 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
+  - Context: From T-8574's plan (section on limits under 5 km/h): trams 41, 52 and 60 pass a 1.2 and 1.7 km/h limit in the network players get. Also Stockholm 40/41, New York W, Rome Termini. Cause and likely fix are in the plan; time lost not measured. Needs a network rebuild.
+  - Goal: No line in a real network passes a limit under 5 km/h
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -360,10 +366,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The arrow is refused when a station stands farther along the track, 1.3 km of free track or not: a new crossover is only offered where trains arrive at a stop or a track end, never just past a stop they pass. Older than the arrow. notes/T-8371.md.
   - Goal: The arrow lays a crossover within 450 m past the station and trains turn there; no detour warning for a way the player chose.
 - T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
-  - Context: From T-8584: Terminal end, exact stops on, one sign chosen, then the arrow: the sign stays a stop of its own, 1,381 s a round against 813 with both signs lit first. Exact stops off then lights a sign trains don't use.
-  - Goal: The arrow adds one stop past the end, whether one sign or two were lit.
-- T-8591 [P3] {L:track-rework} Waypoints keep their place when a crossover cuts the track
-  - Context: From T-8583, on master too: two waypoints past West on one piece, 150 and 500 m out; a new crossover cuts the piece and the first jumps to the track's end, or the line stops. build_pending_line (crossovers.rs) moves only the clicked one.
+  - Context: Exact stops on, only the sign on the platform whose track runs back lit, then the arrow: trains run the line twice, 1,704 s against 1,041. Plan notes/T-8589-plan.md, checked. After T-8580, whose code it uses. For 0.6.
+  - Goal: The arrow never makes a line run twice, whichever signs were lit
+- T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track
+  - Context: Automatic crossovers off, one waypoint past a stop, another platform clicked there: no offer, and the running line stops. Also a waypoint moves 787 m when a crossover is taken. Plan notes/T-8591-plan.md, checked. After T-8583. For 0.6.
   - Goal: Every waypoint on a cut piece stays where it was put.
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
