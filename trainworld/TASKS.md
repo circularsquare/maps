@@ -224,7 +224,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
+- T-8563 [P3] {L:help-tutorial} {waits:Anita's pick of the picture (a-2027-01-01-17)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
@@ -461,7 +461,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8639 [P4] {L:edit-speed} {waits:T-8640, whose plan takes it in} Undoing a stop keeps the line's own choice of trains
   - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
   - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
-- T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait (taking, 2027-01-01, agent t8640)
+- T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait
   - Context: New plan January 1: the train type of a line being drawn is worked out as its route is stored, in the click's own edit, where trams already are. withAutoFast goes, and T-8639 is folded in. After T-8637 and T-8294. Estimated on the big save: third quick stop 0.5 to 1 s (4 to 5 now).
   - Goal: A stop clicked right after another answers at once, no trains of the wrong type are bought, and an undo keeps the line's own choice of trains
 - T-8645 [P4] {L:edit-speed} {waits:T-8614 on master, the same lines} Dakhla's stations still hold up a big save's opening

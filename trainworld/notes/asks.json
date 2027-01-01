@@ -102,5 +102,21 @@
     "since": "2027-01-01",
     "by": "Count: nearby trips between islands",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-17",
+    "title": "version A (regions colored by the share of",
+    "text": "Ask Anita: version A (regions colored by the share of visitors on holiday, dots for hotel towns) or B (a circle per region for visitors a day, holiday part in yellow)? I'd ship A. (from r-75565582 T-8563, report)",
+    "since": "2027-01-01",
+    "by": "Design: one country's regions, visitors ",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-18",
+    "title": "are the title \"Holiday visitors\" and the color",
+    "text": "Ask Anita: are the title \"Holiday visitors\" and the color key \"Share of all visitors\" fine as worded? (from r-75565582 T-8563, report)",
+    "since": "2027-01-01",
+    "by": "Design: one country's regions, visitors ",
+    "role": "main"
   }
 ]
