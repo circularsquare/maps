@@ -33,8 +33,8 @@ export interface PiInput extends CornerInput {
   level: Level;
 }
 
-/** Where a drawn route starts or ends: a new node, an existing node, splitting an edge, or (T-4214 stage D) the node route
- * edit `seq` ended at, for a track run's next segment sent before that edit's answer (workers/clockRunEnds.ts). */
+/** Where a drawn route starts or ends: a new node, an existing node, splitting an edge, or (T-4214 stage D) the node a
+ * track run goes on from after route edit `seq`, for its next segment sent before that edit's answer (workers/clockRunEnds.ts). */
 export type RouteEnd =
   | { kind: "free"; x: number; y: number; level: Level }
   | { kind: "node"; node: NodeId }

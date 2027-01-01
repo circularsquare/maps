@@ -441,6 +441,87 @@ fn branch_off_a_station() {
     run_rows("branch off a station", rows);
 }
 
+/// docs/ui-building.md "Drawing track" (T-8668): a run into a station leaves it past the platform's end on the side it goes on to.
+#[test]
+fn t8668_a_run_goes_on_past_a_stations_far_end() {
+    let lone = |n: u8| move || {
+        let mut a = api_rich();
+        assert_eq!(a.add_free_station(&ends(free(0.0, 110.0), free(0.0, -110.0)), n, 200, "S".into()), 0, "{}", a.issue_kinds());
+        (a, n)
+    };
+    let through = || (Shape { n: 2, template: TEMPLATE_SIDE, past: Past::Through }.station_table().api, 2);
+    let dead_end = || {
+        let mut a = api_rich();
+        let e = route(&mut a, free(0.0, 900.0), free(0.0, 0.0), 2);
+        let end = a.w.net.edge_b[e as usize];
+        assert_eq!(a.add_station(1, end, 0.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
+        (a, 2)
+    };
+    let layouts: [(&str, Box<dyn Fn() -> (TrackApi, u8)>); 4] = [
+        ("on long track", Box::new(through)),
+        ("on its own", Box::new(lone(2))),
+        ("on single track", Box::new(lone(1))),
+        ("at a dead end", Box::new(dead_end)),
+    ];
+    for (name, build) in layouts {
+        for side in [1.0, -1.0] {
+            let (mut a, n) = build();
+            let station = a.last_stations()[0];
+            let net = &a.w.net;
+            assert!(net.anchor_of(station).is_some(), "{name}: the node is the platforms' middle");
+            let (mid, half) = (net.node_y[station as usize], net.platform_len(station) as f64 / 2.0);
+            let far = |way: f64| free(-350.0, mid + way * 800.0);
+            let to = at_node(&a, station);
+            route(&mut a, far(side), to, n);
+            let next = a.route_next();
+            assert_eq!(next, station, "{name} from {side}: the run goes on from the station");
+            // Back out on the side it came in on: where it would from the segment's end, at most 8 m on.
+            let joint = a.route_end();
+            let [old, new] = [joint, next].map(|n0| {
+                let from = at_node(&a, n0);
+                route(&mut a, from, free(350.0, mid + side * 800.0), n);
+                let y = a.w.net.node_y[a.w.net.end_node(a.route_pieces[0], 0) as usize];
+                assert_eq!(a.undo(), 0, "{}", a.issue_kinds());
+                y
+            });
+            let at = a.w.net.node_y[joint as usize];
+            assert!((new - old).abs() < 0.01 && (new - at).abs() < 8.0, "{name} from {side}: from the station {new}, from the end {old}, the end {at}");
+            for again in [false, true] {
+                let from = at_node(&a, next);
+                route(&mut a, from, far(-side), n);
+                let net = &a.w.net;
+                let ys: Vec<f64> = a.route_pieces.iter().flat_map(|&e| {
+                    let len = net.edge_len[e as usize];
+                    (0..=40).map(move |k| crate::track::geom::pos_at(net.edge_pieces(e), len * f64::from(k) / 40.0).1)
+                }).collect();
+                assert!(ys.iter().all(|y| (mid - y) * side > half), "{name} from {side}, again {again}: the next segment lies over the platforms: {ys:?}");
+                if !again { assert_eq!(a.undo(), 0, "{}", a.issue_kinds()); }
+            }
+        }
+    }
+}
+
+/// docs/ui-building.md "Drawing track" (T-8668): a run goes on from the end of a crossover placed after a segment into a station.
+#[test]
+fn t8668_a_run_goes_on_from_a_crossovers_end() {
+    let Layout { api: mut a, station, .. } = Shape { n: 2, template: TEMPLATE_SIDE, past: Past::Through }.station_table();
+    let to = at_node(&a, station);
+    route(&mut a, free(-350.0, 800.0), to, 2);
+    assert_eq!(a.route_next(), station);
+    let on = |a: &TrackApi, x: f64, y: f64| [2.0, piece_near(a, 0.0, y) as f64, x, y, 0.0];
+    let cut = ends(on(&a, -2.0, -300.0), on(&a, 2.0, -380.0));
+    a.set_route_join(&[-2.0, -300.0, 2.0, -380.0]);
+    assert_eq!(a.add_route(&cut, &[], 1, false), 0, "{}", a.issue_kinds());
+    a.set_route_join(&[]);
+    assert!(a.w.net.is_crossover_single(a.route_pieces[0]), "laid as a crossover");
+    let next = a.route_next();
+    assert_eq!(next, a.route_end());
+    let from = at_node(&a, next);
+    let e = route(&mut a, from, free(350.0, -800.0), 1);
+    let start = a.w.net.end_node(e, 0) as usize;
+    assert!((a.w.net.node_y[start] + 380.0).abs() < 10.0, "starts at y {}", a.w.net.node_y[start]);
+}
+
 /// T-7411: clicks under 5 m from a junction, planned or built, land the same.
 fn near_a_junction() -> Vec<Row> {
     // A built double on x = 0 (`tail`: single track south of y = 0) with branches planned at these y to these points.

@@ -65,8 +65,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   the track kind's smallest radius (the ghost and circle red), a click within 5 degrees of straight behind the start ("turn
   back on itself": the circle grows without bound), and anything the edit refuses (water, crossing
   other track at its level, a ramp shorter than the floor, "Levels" below). The preview gives the arc's
-  circle (centre and radius, `TrackApi::route_arc`) and an edit the segment's end node (`route_end`)
-  to chain from. Segment ends are plain joints.
+  circle (centre and radius, `TrackApi::route_arc`) and an edit the node to chain from (`route_next`:
+  the station clicked, else the segment's end node). Segment ends are plain joints.
 
 #### Pieces, reshaping and moving
 

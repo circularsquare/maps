@@ -694,14 +694,14 @@ export function ghostStrokes(a: PreviewAnswer) {
   return s;
 }
 
-/** T-4214 stage D: the node each of this session's route edits ended at, by seq, once answered (the newest 64) */
+/** T-4214 stage D: the node a run goes on from after each of this session's route edits, by seq, once answered (the newest 64) */
 const runNodes = new Map<number, number>();
 export function noteRunNode(seq: number, node: number) {
   runNodes.set(seq, node);
   if (runNodes.size > 64) runNodes.delete(runNodes.keys().next().value!);
 }
 
-/** a route end's node: its own, or the node the edit it names ended at once that edit is answered */
+/** a route end's node: its own, or the one the run goes on from after the edit it names, once that edit is answered */
 export function endNode(e: RouteEnd): number | undefined {
   return e.kind === "node" ? e.node : e.kind === "endOf" ? runNodes.get(e.seq) : undefined;
 }

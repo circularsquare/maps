@@ -365,8 +365,8 @@ Track is drawn through points, double and quad alike. The geometry is in [track-
   the lock's own light shows. While the track tool is active and keep placing is off, a muted
   indicator chip under the track bar shows it (omitting the key on touch devices). A
   segment that joins track (a loose end or other node, or the middle of a piece of track or
-  blueprint) ends the run whatever keep placing says; Shift held on that click still carries on from
-  the join. A double click, Escape, Enter or a right click on the map (not after a right drag, nor by touch) ends
+  blueprint) ends the run whatever keep placing says; Shift held on that click still carries on: from the
+  join, or from a station as a click on it does ("From a station" below). A double click, Escape, Enter or a right click on the map (not after a right drag, nor by touch) ends
   the run (the first click of
   the double places the last segment); the button stays on. A click on the start (within 6 px, or
   on its node) does the same at any later time: it ends the run, or drops a start that has no

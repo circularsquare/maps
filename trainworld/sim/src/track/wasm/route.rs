@@ -742,11 +742,17 @@ impl TrackApi {
         Ok(self.drawn_single(plan, [None; 2]))
     }
 
+    /// The route drawn ends at node `end`, its click on station `on` if any. A run goes on from the station, as only the
+    /// next segment says which side of the platform it leaves by.
+    fn ended_at(&mut self, end: u32, on: Option<u32>) {
+        (self.route_end, self.route_next) = (end, on.unwrap_or(end));
+    }
+
     /// Set the route tool's state from a crossover or merge as planned.
     fn drawn_single(&mut self, plan: super::crossovers::PlannedCrossover, picks: [Option<TrackPick>; 2]) -> (Op, Vec<Pi>, Vec<u32>, Vec<u32>) {
         self.route_pieces = vec![plan.single];
         self.route_junctions = plan.ends.to_vec();
-        self.route_end = plan.ends[1].0;
+        self.ended_at(plan.ends[1].0, None);
         self.route_picked = [0, 1].map(|k| picks[k].map(|_| plan.ends[k].0));
         self.route_arc.clear();
         (self.route_line, self.route_express) = (None, None);
@@ -977,13 +983,13 @@ impl TrackApi {
             End::Node(_) => (0.0, 0.0),
         };
         let toward_a = pis.first().map_or(b_at, |p| (p.x, p.y));
-        let (a, from_a, pick0) = branch_end(net, a, toward_a, self.pick_at[0], tracks)?;
+        let (a, from_a, pick0, _) = branch_end(net, a, toward_a, self.pick_at[0], tracks)?;
         let a = split_room(net, a, toward_a);
         on_ramp_end(net, a)?;
         let mut ra = self.resolve(a, pick0, None, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut ra, from_a);
         let toward_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
-        let (b, from_b, pick1) = match branch_end(&self.w.net, b, toward_b, self.pick_at[1], tracks) {
+        let (b, from_b, pick1, on_b) = match branch_end(&self.w.net, b, toward_b, self.pick_at[1], tracks) {
             Ok(v) => v,
             Err(i) => {
                 self.release(&new_nodes, &new_edges);
@@ -1062,7 +1068,7 @@ impl TrackApi {
                 }
             }
         }
-        self.route_end = rb.node;
+        self.ended_at(rb.node, on_b);
         self.route_picked = [pick0.map(|_| ra.node), pick1.map(|_| rb.node)];
         let shifted = [&ra, &rb].map(|r| Self::shifted_orig(&self.w.net, r));
         let count = if quad { 2 } else { tracks };

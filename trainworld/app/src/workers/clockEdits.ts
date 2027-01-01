@@ -248,7 +248,7 @@ function applyInner(op: EditOp): Applied {
   switch (op.op) {
     case "route": {
       const r = a.add_route(...routeArgs(a, op));
-      return { r, node: r === 0 ? a.route_end() : undefined };
+      return { r, node: r === 0 ? a.route_next() : undefined };
     }
     case "edgePis": {
       reshapeFor(a, op);

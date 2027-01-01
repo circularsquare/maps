@@ -220,6 +220,8 @@ pub struct TrackApi {
     route_arc: Vec<f64>,
     /// The end node of the last route asked about (new or existing).
     route_end: u32,
+    /// Where a run drawn on from it starts (`route_next`), set with it (`ended_at`).
+    route_next: u32,
     /// Its first and last node, each where the player picked the track it joins there.
     route_picked: [Option<u32>; 2],
     /// Per rendered segment of the last route/edge preview, authoritative geometry speed km/h.
@@ -475,6 +477,7 @@ impl TrackApi {
             ramp_last: true,
             route_arc: vec![],
             route_end: u32::MAX,
+            route_next: u32::MAX,
             route_picked: [None; 2],
             preview_speeds: vec![],
             preview_lanes: vec![],
