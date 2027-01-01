@@ -59,7 +59,7 @@ Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (nev
 1. **Tonight:** the sim trees share one round of full Rust, held saves and riders; app trees land as they come; 8800 rebuilt once the round is in, before she plays.
 2. **January 1:** she plays; what she finds and the last landings go in; cut in the late afternoon or evening on a release branch, its game json set to the freeze.
 3. **After the cut:** 15 languages (new strings and the 20 whose English changed: scratch/newtext06/changed-english.md), release build, smoke, leaks, the speed comparison again if loading or the sim changed, new zones image, zones that moved, the privacy page's date.
-4. **Her yeses, together:** the server deploy first (6 MB saves, Friends with SHONEI_FRIENDS=1, daily updates of shares, modded scores hidden, Newest by first share), then the publish, then the website push with the sources list. The server is never rolled back alone after that, and the page never goes back to 0.5.2.1: mend forward.
+4. **Her yeses, together:** the server deploy first (6 MB saves, Friends with SHONEI_FRIENDS=1, daily updates of shares, modded scores hidden, Newest by first share), then the publish, then the website push with the sources list. The list still lacks the trips between countries (data-register.md, M158-M164): Global Transnational Mobility Dataset 2.0 (European University Institute, doi 10.5281/zenodo.18496028, CC BY 4.0), Eurostat tour_dem_ttw 2019, Statistics Canada 24-10-0053-01, INEGI's 2019 travellers' survey, and national tourism counts for 35 pairs. The server is never rolled back alone after that, and the page never goes back to 0.5.2.1: mend forward.
 
 ## What decides when it is ready
 
