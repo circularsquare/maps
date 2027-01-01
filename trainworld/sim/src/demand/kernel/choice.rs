@@ -34,6 +34,9 @@ pub struct ChoiceEnd<'a> {
 pub struct ChoiceIn<'a> {
     pub p: &'a Params,
     pub sk: &'a Skims,
+    /// `rides_back`'s where the trip takes its way home for granted; empty for an outing inside a zone, which
+    /// chooses each way by itself
+    pub way_back: &'a [u32],
     /// the distance band's scale and offset (`Params::band`)
     pub band: (f32, f32),
     pub start: ChoiceEnd<'a>,
@@ -144,7 +147,7 @@ pub fn in_zone_choice(c: &ChoiceIn, buf: &mut ChoiceBuf) -> ChoiceOut {
     for x in a.st {
         let row = &sk.r[x.st as usize][..];
         // (boarding and alighting at one station is no rail trip: `ExpRows`' zero diagonal)
-        buf.e.extend(b.st.iter().map(|y| if y.st == x.st { f32::INFINITY } else { row.get(y.slot as usize).copied().unwrap_or(f32::INFINITY) }));
+        buf.e.extend(b.st.iter().map(|y| if y.st == x.st || !rides_back(c.way_back, x.st as usize, y.st as usize) { f32::INFINITY } else { row.get(y.slot as usize).copied().unwrap_or(f32::INFINITY) }));
     }
     // (every exp taken, then kept or zeroed: with a branch around it the load was 8% slower)
     for e in buf.e.iter_mut() {

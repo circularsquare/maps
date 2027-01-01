@@ -172,6 +172,19 @@ pub(crate) fn demand_ups(st_map: &[u32], n: usize, ups: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Each demand station's group of `way_back`: the smallest of the snapshot stations merged into it, 0 being the largest
+/// group, so a doubt never takes riders away. Empty when `way_back` does not match or all are in one group.
+pub(crate) fn demand_way_back(st_map: &[u32], n: usize, way_back: &[u32]) -> Vec<u32> {
+    if way_back.len() != st_map.len() {
+        return vec![];
+    }
+    let mut out = vec![u32::MAX; n];
+    for (&d, &g) in st_map.iter().zip(way_back) {
+        out[d as usize] = out[d as usize].min(g);
+    }
+    if out.windows(2).all(|w| w[0] == w[1]) { vec![] } else { out }
+}
+
 /// The passages between demand stations (T-1281): `pairs` of snapshot stations, flat, carried
 /// over to the demand stations they were merged into; a pair merged into one station is dropped.
 pub(crate) fn demand_passages(st_map: &[u32], pairs: &[u32]) -> Vec<[u32; 2]> {
@@ -244,6 +257,8 @@ pub(crate) struct Service {
     pub(crate) islands: Vec<u32>,
     /// `Network::st_ups` (`demand_ups`, T-1281).
     pub(crate) ups: Vec<u8>,
+    /// Each demand station's group of `way_back` (`demand_way_back`), empty where every station is in one (`rides_back`).
+    pub(crate) way_back: Vec<u32>,
     /// `Network::st_passage` (`demand_passages`, T-1281).
     pub(crate) passages: Vec<[u32; 2]>,
     /// `Network::st_apart` (`demand_passages` of the separated pairs, T-4048).
@@ -277,6 +292,9 @@ pub struct NetIn {
     pub complex: Vec<u32>,
     /// Per station, its `track::upgrades` bits (T-1281).
     pub ups: Vec<u8>,
+    /// Per station, its group of `way_back`, of the whole network: riders who need a way home ride only within one.
+    /// Empty: every station is in the same.
+    pub way_back: Vec<u32>,
     /// Station pairs joined by a passage, flat (T-1281): a change between the two walks the straight line at
     /// `PASSAGE_MPS`.
     pub passages: Vec<u32>,
@@ -325,6 +343,7 @@ impl NetIn {
         let mut bad: Vec<String> = [
             ("complexes", self.complex.len(), stations, "station"),
             ("upgrades", self.ups.len(), stations, "station"),
+            ("ways back", self.way_back.len(), stations, "station"),
             ("bus stretches", self.bus_n.len(), stops, "stop"),
             ("line kinds", self.kind.len(), lines, "line"),
             ("stops at grade", self.street.len(), stops, "stop"),
@@ -378,7 +397,7 @@ impl Service {
     pub(crate) fn build(plane: Plane, st_xy: &[f32], line_off: Vec<u32>, stops: &[u32], times: Vec<f32>, tph: Vec<[f32; PERIODS]>, cars: &[f32], net: &NetIn, bus_pts: &[f32], merge: (f32, f32)) -> Result<Service, String> {
         let kind = net.check(st_xy.len() / 2, &line_off)?;
         // every field by name, so a new one doesn't compile until it is read
-        let NetIn { complex, ups, passages, apart, bus_n, bus_pts: _, kind: _, street, back, on, span, gaps, islands } = net;
+        let NetIn { complex, ups, way_back, passages, apart, bus_n, bus_pts: _, kind: _, street, back, on, span, gaps, islands } = net;
         let nl = line_off.len() - 1;
         let nstops = stops.len();
         let (px, py, places) = merge_stations(plane, st_xy, &line_off, stops, merge.0, apart, back, islands);
@@ -417,6 +436,7 @@ impl Service {
             street,
             group: demand_groups(&st_map, n, complex),
             ups: demand_ups(&st_map, n, ups),
+            way_back: demand_way_back(&st_map, n, way_back),
             passages: demand_passages(&st_map, passages),
             apart: demand_passages(&st_map, apart),
             st_x,
@@ -486,6 +506,7 @@ impl Service {
             && same_bits(&self.cars, &o.cars)
             && self.group == o.group
             && self.ups == o.ups
+            && self.way_back == o.way_back
             && self.passages == o.passages
             && self.apart == o.apart
             && self.catches == o.catches

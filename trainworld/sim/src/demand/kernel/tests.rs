@@ -2609,7 +2609,7 @@ fn the_walking_rule_reads_the_real_minutes_between_stations() {
             let st = |a: usize| EndStation { st: a as u32, slot: sk.slot[a], at: NONE };
             let start = ChoiceEnd { st: &[st(2), st(0)], w: &[weights[0] / e(2), weights[1] / e(0)], min: 0.0, walk: &[150.0, 100.0], most: f32::INFINITY };
             let end = ChoiceEnd { st: &[st(1)], w: &[1.0], min: 0.0, walk: &[100.0], most: f32::INFINITY };
-            let c = ChoiceIn { p: &p, sk: &sk, band: (th, off), start, end, walk_on: direct, walk_cost: 20.0, apart: false, road: 30.0, paid: 0.0, free: 1.0, fans: None, fan_share: 0.0, fans_as_all: false };
+            let c = ChoiceIn { p: &p, sk: &sk, way_back: &[], band: (th, off), start, end, walk_on: direct, walk_cost: 20.0, apart: false, road: 30.0, paid: 0.0, free: 1.0, fans: None, fan_share: 0.0, fans_as_all: false };
             let out = in_zone_choice(&c, &mut ChoiceBuf::default());
             out.sum / out.all
         };

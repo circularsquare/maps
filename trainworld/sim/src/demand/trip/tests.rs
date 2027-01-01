@@ -6,15 +6,15 @@ use crate::demand::purpose::{ev, ERRANDS, MEDICAL, SCHOOL};
 use crate::demand::{kernel, pack, synth};
 
 /// The synthetic city's inner 12 km with two crossing lines (as api.rs's tests).
-fn small() -> (DemandApi, Vec<f32>) { small_with(vec![]) }
+fn small() -> (DemandApi, Vec<f32>) { small_with(NetIn::default()) }
 
-fn small_with(kind: Vec<u8>) -> (DemandApi, Vec<f32>) {
+fn small_with(net: NetIn) -> (DemandApi, Vec<f32>) {
     let (h, b, n) = small_pack();
     let mut api = DemandApi::new(&h, &b).unwrap();
     // T-854: parking at home from none to most, cell by cell
     api.params_mut().home_dens = Some(std::sync::Arc::new((0..n).map(|c| (c % 5) as f32 * 10_000.0).collect()));
     let (xy, stops, times, km) = small_net();
-    api.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], NetIn { kind, ..Default::default() }).unwrap();
+    api.set_network(&xy, &[17, 17], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0], &[10.0, 8.0], net).unwrap();
     api.set_fares(2.9, 0.1, &km).unwrap();
     (api, xy)
 }
@@ -168,15 +168,18 @@ fn reproduces_the_pass(e: &EverydayApi, q: usize, kinds: &[usize]) -> [usize; KI
 
 /// The pair choice is mode choice's: over every destination, an origin subzone's rail trips add
 /// up to what the solve kept for it, and the station pairs' shares to the solve's station pair
-/// matrix. Free flow and after a crowding round; with no ferry, and with line B one.
+/// matrix. Free flow and after a crowding round; with no ferry, and with line B one; with a way back from
+/// every station, and with none from some.
 #[test]
 fn pair_choice_reproduces_mode_choice() {
-    pairs_reproduce_mode_choice(false);
-    pairs_reproduce_mode_choice(true);
+    pairs_reproduce_mode_choice(false, vec![]);
+    pairs_reproduce_mode_choice(true, vec![]);
+    pairs_reproduce_mode_choice(true, (0..33).map(|s| (s % 5 == 2) as u32).collect());
 }
 
-fn pairs_reproduce_mode_choice(ferry: bool) {
-    let (mut api, _) = small_with(if ferry { vec![0, LineKind::Ferry as u8] } else { vec![] });
+fn pairs_reproduce_mode_choice(ferry: bool, way_back: Vec<u32>) {
+    let (mut api, _) = small_with(NetIn { kind: if ferry { vec![0, LineKind::Ferry as u8] } else { vec![] }, way_back, ..Default::default() });
+    let way_back = &api.svc().way_back.clone();
     // every pair solved, none dealt in chunks (T-874), so each one's trips are its own
     api.params_mut().set_extra("commute_chunk", 0.0).unwrap();
     for q in [0usize, 2] {
@@ -193,10 +196,10 @@ fn pairs_reproduce_mode_choice(ferry: bool) {
             let s = g.n_st;
             let sk = kernel::skims(g, p);
             let all = Places::all(s);
-            let cf = CommuteFans::new(g, p, &sk, api.ferry_lines(), &all, |x| api.want[x]);
+            let cf = CommuteFans::new(g, p, &sk, api.ferry_lines(), &all, way_back, |x| api.want[x]);
             assert_eq!(cf.is_some(), ferry);
             let fans = cf.as_ref().map(|c| &c.fc);
-            let mo = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, p, &api.nr, cf.as_ref());
+            let mo = kernel::mode_choice(&api.z, &api.gr, sz, &sk, &all, way_back, p, &api.nr, cf.as_ref());
             let od_want = |k: usize| mo.od[k] as f64 + mo.od_fan.get(k).copied().unwrap_or(0.0) as f64;
             let (z, gr) = (&api.z, &api.gr);
             let share = p.period_share as f64;

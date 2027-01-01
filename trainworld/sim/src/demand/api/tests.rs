@@ -13,7 +13,7 @@ pub(super) fn small_pack() -> (String, Vec<u8>) {
 }
 
 /// The small pack's everyday trips, its errands and leisure where `api`'s jobs are.
-fn small_everyday(api: &DemandApi) -> crate::demand::everyday::EverydayApi {
+pub(super) fn small_everyday(api: &DemandApi) -> crate::demand::everyday::EverydayApi {
     let (h, mut b) = small_pack();
     let mut h: serde_json::Value = serde_json::from_str(&h).unwrap();
     for name in ["errand_jobs", "leisure_jobs"] {
@@ -1399,12 +1399,14 @@ fn every_network_input_reaches_its_field() {
     gaps[12] = 1.4;
     let mut islands = vec![0u32; 2 * nstops];
     islands[13] = 9;
-    let net = NetIn { complex, ups, passages: vec![0, 22], apart: vec![1, 23], bus_n, bus_pts: vec![1.0, 2.0, 3.0, 4.0], kind: vec![LineKind::Bus as u8, LineKind::Tram as u8], street, back, on, span: span.clone(), gaps: gaps.clone(), islands: islands.clone() };
+    let way_back: Vec<u32> = (0..ns as u32).map(|i| (i == 4) as u32).collect();
+    let net = NetIn { complex, ups, way_back, passages: vec![0, 22], apart: vec![1, 23], bus_n, bus_pts: vec![1.0, 2.0, 3.0, 4.0], kind: vec![LineKind::Bus as u8, LineKind::Tram as u8], street, back, on, span: span.clone(), gaps: gaps.clone(), islands: islands.clone() };
     api.set_network(&xy, &n, &stops, &times, &tph, &cars, net).unwrap();
     let svc = api.svc.as_ref().unwrap();
     let at = |s: usize| svc.st_map[s];
     assert!(svc.group[at(8) as usize] == svc.group[at(2) as usize] && svc.group[at(3) as usize] != svc.group[at(2) as usize]);
     assert_eq!(svc.ups[at(3) as usize], 1);
+    assert_eq!(svc.way_back.iter().position(|&g| g == 1), Some(at(4) as usize));
     assert_eq!(svc.passages, vec![[at(0).min(at(22)), at(0).max(at(22))]]);
     assert_eq!(svc.apart, vec![[at(1).min(at(23)), at(1).max(at(23))]]);
     assert_eq!(svc.catches.len(), 1);
@@ -1562,12 +1564,12 @@ fn commute_fans_are_the_mix_of_two_choices() {
             p.walk_rule = 0.0;
         }
         let sk = kernel::skims(&st.g, &p);
-        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, api.ferry_lines(), &all, |x| sk.slot[x] != u32::MAX).unwrap();
+        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, api.ferry_lines(), &all, &[], |x| sk.slot[x] != u32::MAX).unwrap();
         let mut sk_f = sk.clone();
         for at in (0..s * s).filter(|&at| cf.fc.via[at] != kernel::NO_FAN) {
             sk_f.r[at / s][sk.slot[at % s] as usize] = cf.fc.cost[at];
         }
-        let choice = |sk: &kernel::Skims, fans: Option<&kernel::CommuteFans>| kernel::mode_choice(&api.z, &api.gr, sz, sk, &all, &p, &api.nr, fans);
+        let choice = |sk: &kernel::Skims, fans: Option<&kernel::CommuteFans>| kernel::mode_choice(&api.z, &api.gr, sz, sk, &all, &[], &p, &api.nr, fans);
         let (mo, m0, m1) = (choice(&sk, Some(&cf)), choice(&sk, None), choice(&sk_f, None));
         // T-3160: a few rows of the origins' stations held at a time, the same bits
         for (fans, full) in [(Some(&cf), &mo), (None, &m0)] {
@@ -1661,7 +1663,7 @@ fn commute_fans_go_back_by_stations_searched_to() {
                 .count()
         };
         let fc = kernel::FanCosts::new(&st.g, &st.p, sk, api.ferry_lines(), &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX).unwrap();
-        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, api.ferry_lines(), &kernel::Places::all(s), |x| sk.slot[x] != u32::MAX);
+        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, api.ferry_lines(), &kernel::Places::all(s), &[], |x| sk.slot[x] != u32::MAX);
         (on(&fc.via, &fc.ports), cf.map_or(0, |c| on(&c.fc.via, &c.fc.ports)))
     });
     assert!(all > 0 && kept == 0, "fan ways on from the port: {all}, the commute's {kept}");

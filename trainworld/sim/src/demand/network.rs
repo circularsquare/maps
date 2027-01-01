@@ -754,6 +754,8 @@ impl GameNet {
             extra: NetIn {
                 complex: u32s(take("complex")?),
                 ups: u8s(take("ups")?),
+                // (the worker's own, not packed: `find_way_back`)
+                way_back: vec![],
                 passages: u32s(take("passages")?),
                 apart: u32s(take("apart")?),
                 bus_n: u32s(take("catchN")?),
@@ -792,6 +794,12 @@ impl GameNet {
     /// A missing city on a save is an error, never a request for the flat fare of a real track run.
     pub fn fares_for(&self, id: &str) -> Option<&PopFares> {
         self.fares.as_ref().map(|rows| &rows[id])
+    }
+
+    /// Each station's group of `way_back`, as the game's demand worker gives it to every population.
+    pub fn find_way_back(&mut self) -> Result<(), String> {
+        self.extra.way_back = super::way_back::way_back(&self.ll, &self.line_n, &self.stops, &self.times, &self.tph, &self.cars, self.net_in(self.bus_ll.clone()))?;
+        Ok(())
     }
 
     /// What `set_network` takes beside the stations, lines and trains, with the bus stretches' points as `bus_pts`.

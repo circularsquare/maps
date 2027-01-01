@@ -397,12 +397,20 @@ function runsOnOf(n: DemandNetwork, lines: number[], whole?: boolean[]): { on?: 
  * shape (route nodes, stretches, pairs) have a helper each. */
 export const SLICED = {
   ups: "station", // T-1281, T-3740: upgrades
+  wayBack: "station",
   fz: "station", // fare zones
   fareS: "station", // T-6525: per-station rate fare multiple (default 1)
   baseS: "station", // T-6525: per-station base fare multiple (default 1)
   kind: "line",
   streetStops: "stop",
 } as const satisfies Partial<Record<keyof DemandNetwork, "line" | "stop" | "station">>;
+
+/** Groups numbered from 0 in the order of their numbers in the whole network, where a group made or gone elsewhere
+ * renumbers the rest: a view's keys must not see that, and where stations merge the smallest number wins. */
+function ranked(groups: number[]): number[] {
+  const rank = new Map([...new Set(groups)].sort((a, b) => a - b).map((g, i) => [g, i]));
+  return groups.map((g) => rank.get(g)!);
+}
 
 /** The whole network's `SLICED` fields for a view's `lines`, stops `at` (whole-network stop indices, in the view's
  * stop order) and `stations`. An array that is not one per line, stop or station is logged and left out. */
@@ -411,12 +419,13 @@ function slicedOf(n: DemandNetwork, lines: number[], at: number[], stations: num
   const size = { line: n.lineN.length, stop: n.stops.length, station: n.stXY.length / 2 };
   for (const [name, kind] of Object.entries(SLICED)) {
     const all = n[name as keyof typeof SLICED];
-    if (!all) continue;
+    if (!all?.length) continue;
     if (all.length !== size[kind]) { console.error(`demand network: ${name} has ${all.length} entries, one per ${kind} wants ${size[kind]}`); continue; }
     const idx = kind === "line" ? lines : kind === "stop" ? at : stations;
-    if (all instanceof Float32Array) {
-      if (idx.some((i) => all[i] !== 1)) out[name] = Float32Array.from(idx, (i) => all[i]);
-    } else if (idx.some((i) => all[i])) out[name] = all instanceof Uint8Array ? Uint8Array.from(idx, (i) => all[i]) : Uint32Array.from(idx, (i) => all[i]);
+    const own = name === "wayBack" ? ranked(idx.map((i) => all[i])) : idx.map((i) => all[i]);
+    const none = all instanceof Float32Array ? 1 : 0;
+    if (own.every((v) => v === none)) continue;
+    out[name] = all instanceof Float32Array ? Float32Array.from(own) : all instanceof Uint8Array ? Uint8Array.from(own) : Uint32Array.from(own);
   }
   return out;
 }
@@ -476,7 +485,7 @@ function fareKey({ fare, fz }: DemandNetwork): string {
 function optParts(net: DemandNetwork): (ArrayBufferView | string)[] {
   // the rest go into each signature by their own rules (`periodSigs`, `subNetwork`)
   const { stXY, complex, lineN, stops, times, tph, cars, hopKm, fare, span, gaps, borders, ...parts } = net;
-  const opt = { ups: parts.ups, passages: parts.passages, apart: parts.apart, catchN: parts.catchN, catchXY: parts.catchXY, fareW: parts.fareW, baseW: parts.baseW, fareS: parts.fareS, baseS: parts.baseS, kind: parts.kind, streetStops: parts.streetStops, back: parts.back, on: parts.on, fz: parts.fz, fzDist: parts.fzDist, fzPassOff: parts.fzPassOff, fzPass: parts.fzPass, islands: parts.islands } satisfies Record<keyof typeof parts, unknown>;
+  const opt = { ups: parts.ups, wayBack: parts.wayBack, passages: parts.passages, apart: parts.apart, catchN: parts.catchN, catchXY: parts.catchXY, fareW: parts.fareW, baseW: parts.baseW, fareS: parts.fareS, baseS: parts.baseS, kind: parts.kind, streetStops: parts.streetStops, back: parts.back, on: parts.on, fz: parts.fz, fzDist: parts.fzDist, fzPassOff: parts.fzPassOff, fzPass: parts.fzPass, islands: parts.islands } satisfies Record<keyof typeof parts, unknown>;
   return Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
 }
 

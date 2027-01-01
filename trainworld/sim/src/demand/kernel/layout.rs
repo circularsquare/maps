@@ -85,6 +85,13 @@ pub(crate) fn station_walks(net: &Network, p: &Params) -> Vec<Vec<u32>> {
     near
 }
 
+/// Whether riders who ride from `a` to `b` can ride back at some time of the day, or `b` to `a`: the two stations share
+/// a group of `way_back` (`Service::way_back`; empty where every station does).
+#[inline(always)]
+pub fn rides_back(way_back: &[u32], a: usize, b: usize) -> bool {
+    way_back.is_empty() || way_back[a] == way_back[b]
+}
+
 /// The stations of each complex with more than one (`Network::st_group`), in station order.
 pub fn complex_members(group: &[u32]) -> Vec<Vec<u32>> {
     let mut by: HashMap<u32, Vec<u32>> = HashMap::new();

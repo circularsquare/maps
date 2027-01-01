@@ -3317,7 +3317,7 @@
   "tripInspector.groupNote": "Last line of a mode hover. train, none, drive, walk: shares such as 12%. apart: true when the two places are on land parts no road joins.",
   "tripInspector.liftedNote": "Note above the route in a trip panel when the train is not offered from the exact points but trips from nearby use it.",
   "tripInspector.liftedTip": "Hover of the note explaining why transit is not offered from the exact points. slower: true when walking is quicker than any transit trip. walk: 12 min. start, end: 8 min. max: 20 min.",
-  "tripInspector.noRail": "Note in a trip panel, under the transit heading, saying why transit is not offered. why: a reason code.",
+  "tripInspector.noRail": "Note in a trip panel, under the transit heading, saying why transit is not offered. why: a reason code; noWayBack: commuters could get there by transit, but never back.",
   "tripInspector.noRailTip": "Hover of the note on why transit is not offered. how: none, foot or footOrCar (how people get to the first station). start: 25 min. end: 12 min. max: 20 min.",
   "tripInspector.ofPeople": "Phrase ending 'of' in the trip mode hovers when no trips are counted. period: morning peak.",
   "tripInspector.ofTrips": "Phrase ending 'of' in the trip mode hovers ('Train: 45% of ...'). trips: '312k trips' or 'errands trips'. day: a phrase such as 'on weekdays'.",

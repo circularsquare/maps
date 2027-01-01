@@ -1,6 +1,6 @@
 // Per-job population set-up, figure readers and local solve for the demand worker (T-2374).
 
-import { DemandApi, EverydayApi, IntercityApi, FareIn, NetIn, day_factors, release_skims, wasm_memory_bytes } from "../wasm/demand/sim";
+import { DemandApi, EverydayApi, IntercityApi, FareIn, NetIn, day_factors, release_skims, wasm_memory_bytes, way_back } from "../wasm/demand/sim";
 import { cityById, worldToCity, worldToLonLat, type CityId } from "../game/cities";
 import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
@@ -67,7 +67,7 @@ const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof D
  * named, so a new one fails the typecheck here until it is passed on or set with the others. */
 export function netIn(net: DemandNetwork, busPoints: Float64Array): NetIn {
   const {
-    complex, ups, passages, apart, catchN, kind, streetStops, back, on, span, gaps, islands,
+    complex, ups, wayBack, passages, apart, catchN, kind, streetStops, back, on, span, gaps, islands,
     // passed or read by `setUpPops` itself
     stXY, lineN, stops, times, tph, cars, hopKm, catchXY, fare, borders, fz, fzDist, fzPassOff, fzPass, fareW, baseW, fareS, baseS,
     ...rest
@@ -77,7 +77,7 @@ export function netIn(net: DemandNetwork, busPoints: Float64Array): NetIn {
   const f32 = (a?: Float32Array) => a ?? new Float32Array(0);
   // each set by its name; `satisfies`: a field of `NetIn` left out or misspelt fails the typecheck
   return Object.assign(NetIn.none(), {
-    complex, ups: u8(ups), passages: u32(passages), apart: u32(apart), bus_n: u32(catchN), bus_pts: busPoints,
+    complex, ups: u8(ups), way_back: u32(wayBack), passages: u32(passages), apart: u32(apart), bus_n: u32(catchN), bus_pts: busPoints,
     kind: u8(kind), street: u8(streetStops), back: u32(back), on: u32(on), span: f32(span), gaps: f32(gaps), islands: u32(islands),
   } satisfies Omit<NetIn, "free">);
 }
@@ -87,6 +87,13 @@ function mapPairs(xy: ArrayLike<number>, to: (x: number, y: number) => readonly 
   const out = new Float64Array(xy.length);
   for (let k = 0; k < out.length; k += 2) [out[k], out[k + 1]] = to(xy[k], xy[k + 1]);
   return out;
+}
+
+/** The whole network with its `wayBack`, worked out once. Before any cut: a one way loop that leaves a city's reach has
+ * no way back in the city's own part. */
+export function withWayBack(n: DemandNetwork): DemandNetwork {
+  n.wayBack ??= way_back(mapPairs(n.stXY, worldToLonLat), n.lineN, n.stops, n.times, n.tph, n.cars, netIn(n, mapPairs(n.catchXY ?? [], worldToLonLat)));
+  return n;
 }
 
 export function cityNetwork(m: DemandNetwork, city: CityId) {

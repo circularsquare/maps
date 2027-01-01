@@ -46,8 +46,8 @@ export function viewDiff(x: PopView, y: PopView): string | null {
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     let u = a[k], v = b[k];
     // a station of no complex is numbered past every complex (`packService`): the same grouping
-    // under other numbers is the same input
-    if (k === "complex" && u instanceof Uint32Array && v instanceof Uint32Array) [u, v] = [canonical(u), canonical(v)];
+    // under other numbers is the same input, and so for the groups of riders who can ride back
+    if ((k === "complex" || k === "wayBack") && u instanceof Uint32Array && v instanceof Uint32Array) [u, v] = [canonical(u), canonical(v)];
     // left out where every value is 1 (`perPeriodNode`), so one line's step to or from 1 can add or drop the array
     const perNode = k === "span" || k === "gaps", len = (z: unknown) => (z as Float32Array | undefined)?.length ?? 0;
     if (perNode && len(u) !== len(v)) [u, v] = [u, v].map((z) => (len(z) ? z : new Float32Array(PERIODS.length * nr).fill(1)));

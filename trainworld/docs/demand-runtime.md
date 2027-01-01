@@ -302,7 +302,17 @@ and walks the search uses (`kernel/layout.rs`). Riders board only in a period wh
 share within their tolerance is over 0, and ride at least to the next stop. They get off where the stop allows it in a
 period with trains. They can walk once before boarding and once after a ride, and a walk alone is never a ride. Trains that
 carry on take their riders along. The largest group of each connected part is 0, the others 1 and up, and the
-list is empty where every station is 0. Trip figures don't read the groups yet.
+list is empty where every station is 0.
+
+Commutes, and outings between zones, never take a station pair in two groups (`rides_back`, M41): it weighs nothing in
+their mode choice, so its riders use other stations or other modes. Outings inside a zone and longer trips choose each
+way alone and don't read the groups. The demand worker works them out once for the whole network, before it cuts the
+clusters (`withWayBack`): a one way loop that leaves a city's reach has no way back in the city's own part. Each part
+numbers its stations' groups from 0 in the same order (`slicedOf`), and has no list where they are all one group. So a
+group made or gone in another part changes nothing here, while a change in who is grouped with whom calculates all five
+periods again. Where a part merges stations with different numbers, the smallest wins, so a doubt never takes riders
+away. The Trip panel says "No transit route back at any time of day."
+where a route runs there in the period but no station pair has a way back.
 
 ## Destination tables
 

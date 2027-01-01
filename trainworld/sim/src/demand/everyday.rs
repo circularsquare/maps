@@ -991,7 +991,7 @@ impl EverydayApi {
                     // T-3624: the purpose's weight on the car, before anything reads it
                     let purpose = ev(pair.kind() as usize);
                     let (road, paid) = (road * purpose.car_mul, paid * purpose.car_mul);
-                    let c = ChoiceIn { p, sk, band: bands[bd], start: a, end: b, walk_on, walk_cost: cw, apart, road, paid, free, fans, fan_share: purpose.fan_share, fans_as_all: false };
+                    let c = ChoiceIn { p, sk, way_back: &[], band: bands[bd], start: a, end: b, walk_on, walk_cost: cw, apart, road, paid, free, fans, fan_share: purpose.fan_share, fans_as_all: false };
                     let out = in_zone_choice(&c, &mut buf);
                     if !out.kept && out.tier == 0.0 {
                         continue;

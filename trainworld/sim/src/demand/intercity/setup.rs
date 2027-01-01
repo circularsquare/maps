@@ -30,6 +30,10 @@ pub(super) fn same_joins(a: &[Vec<u32>], b: &[Vec<u32>]) -> bool {
 }
 
 impl IntercityApi {
+    /// `rides_back`'s, for the commutes and outings between zones.
+    pub(super) fn way_back(&self) -> &[u32] {
+        self.svc.as_ref().map_or(&[], |s| &s.way_back)
+    }
     /// What `rail_logsum_cols` takes for trips from `zone` by riders weighing money at `f` times its
     /// country's (T-1431, an income group's): none where the factor comes to 1.
     pub(super) fn fx_of<'x>(&self, fx: &'x Option<FareX>, zone: usize, f: f32) -> Option<(&'x FareX, f32)> {

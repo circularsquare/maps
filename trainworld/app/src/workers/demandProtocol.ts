@@ -43,6 +43,9 @@ export interface DemandNetwork {
   passages?: Uint32Array;
   /** station pairs the player separated, flat (T-4048, `NetIn.apart`), absent where none */
   apart?: Uint32Array;
+  /** each station's group of riders who can ride back (`NetIn.way_back`), set by the worker for the whole network
+   * (`withWayBack`), never by `packService`; empty or absent where every station is in one */
+  wayBack?: Uint32Array;
   /** stops per line */
   lineN: Uint32Array;
   /** station index of every stop, line after line */

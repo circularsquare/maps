@@ -12,7 +12,7 @@ import { capRatio, editedStations, fareOf, faresMoved, lastNet, mapFrom, marketO
 import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
-import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
+import { jobTools, withWayBack, type JobCtx, type LocalBooks } from "./demandWorkerTools";
 import { auxJobs, boxes, cities, CITY_ORDER, cityOn, everyday, factsIn, fullTrail, groupOf, held, heldOn, heldQ, holdFinal, inbox, inHand, isEveryday, keptIn,LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketParts, maskOf, passByRound,passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, state, sumsByRound, versions, viewOf, waitWake, Work, zonesIn, pruneVersions, type Agreed, type FareOf, type JobCluster, type Population, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
@@ -37,7 +37,7 @@ export function setupAuxCity(id: CityId, version: number): JobCluster | undefine
   const a = cities.get(id);
   const job = auxJobs.get(version);
   if (!a || !job) return;
-  const n = job.net;
+  const n = withWayBack(job.net);
   if (!boxes.has(id)) boxes.set(id, cellBox(a.cell_xy()));
   const box = boxes.get(id) ?? null;
   const c = splitClusters(n, [{ id, box }], null, job.rounds, job.oneMarket).find((x) => x.cities.includes(id));
@@ -57,7 +57,7 @@ export async function prepareJob(rawJob: SolveJob) {
   if (job.split) job = { ...job, noPreview: true, ...(job.only ? { barrier: true, fresh: true } : {}) };
   const sp = job.split ?? null;
   state.planKinds = new Map((sp?.cities ?? []).map((c) => [c.id, c.kinds]));
-  const n = job.net;
+  const n = withWayBack(job.net);
   remapKept(job.ids ? { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times } : null);
   const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, setupMs: 0, periodsSolved: 0 };
   // the cities open now: a pack opened during this job waits for the next one (T-149)

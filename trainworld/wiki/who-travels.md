@@ -2,7 +2,7 @@
 
 People have places to be. Every trip in the game starts as a person who wants to get somewhere, train or no train. Your network changes how they get there: [[how-people-choose]].
 
-**Commutes.** Homes to jobs. Everyone with a job heads to one somewhere nearby, and nearer is likelier. A place full of jobs pulls harder, up to {{sim/src/demand/kernel/gravity.rs:PULL_CAP|0}} times the usual pull for its size. Past that some jobs stay empty, so a desert town with too many jobs on paper doesn't drag workers in from far away.
+**Commutes.** Homes to jobs. Everyone with a job heads to one somewhere nearby, and nearer is likelier. A place full of jobs pulls harder, up to {{sim/src/demand/kernel/gravity.rs:PULL_CAP|0}} times the usual pull for its size. Past that some jobs stay empty, so a desert town with too many jobs on paper doesn't drag workers in from far away. They only ride if your network can also bring them back at some time of the day.
 
 Each country has its own commute reach. The longer it is, the farther people go to work: {{pipeline/borders.json:commute_reach_km.HK}} km in Hong Kong, {{pipeline/borders.json:commute_reach_km.FR}} in France, {{pipeline/borders.json:commute_reach_km.JP}} in Japan, {{pipeline/borders.json:commute_reach_km.IN}} in India, and {{pipeline/borders.json:commute_reach_default_km}} where nothing better is known. Past the reach, jobs lose their pull quickly. On top of that, {{sim/src/demand/joint_solve.rs:LONG_SHARE*100}}% of workers everywhere commute {{sim/src/demand/joint_solve.rs:LONG_KM[0]}} to {{sim/src/demand/joint_solve.rs:LONG_KM[1]}} km to another town. People who work at home don't commute at all, and in some poorer countries that includes many people on their own farm or in their own shop.
 

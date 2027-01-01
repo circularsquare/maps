@@ -31,7 +31,7 @@ pub fn fast_ln(x: f32) -> f32 {
 
 /// The rows of exp(-theta (station-to-station cost - offset)) per band of `Params::band` (`row(band,
 /// access station)`, both stations by place), with a zero diagonal: boarding and alighting at the same
-/// station is not a rail trip. The access logsum per origin subzone is built from them. A cache, each
+/// station is not a rail trip, nor is one to a station with no way back (`rides_back`). The access logsum per origin subzone is built from them. A cache, each
 /// row worked out for the access stations the origins have, and kept until its slot is taken by a
 /// row the origins then at work need; an origin's own rows (`begin`, `ensure`) are never taken. A
 /// zone with few stations of its own reads a few rows of the table (T-3160).
@@ -41,6 +41,8 @@ struct ExpRows<'a> {
     st: &'a [u32],
     /// each place's slot in the skims
     to: &'a [u32],
+    /// `rides_back`'s, by station
+    way_back: &'a [u32],
     slot: Vec<u32>,
     key: Vec<u32>,
     used: Vec<u32>,
@@ -59,12 +61,12 @@ thread_local! {
 }
 
 impl<'a> ExpRows<'a> {
-    fn new(sk: &'a Skims, p: &'a Params, st: &'a [u32], to: &'a [u32], want: usize) -> Self {
+    fn new(sk: &'a Skims, p: &'a Params, st: &'a [u32], to: &'a [u32], way_back: &'a [u32], want: usize) -> Self {
         let nb = p.n_bands();
         let cap = (want * nb).min(EXP_CACHE_ROWS.max(nb * 64));
         #[cfg(test)]
         let cap = cap.min(EXP_ROWS_CAP.with(|c| c.get()));
-        ExpRows { sk, p, st, to, slot: vec![u32::MAX; nb * st.len()], key: vec![u32::MAX; cap], used: vec![0; cap], data: vec![0.0; cap * st.len()], hand: 0, gen: 0 }
+        ExpRows { sk, p, st, to, way_back, slot: vec![u32::MAX; nb * st.len()], key: vec![u32::MAX; cap], used: vec![0; cap], data: vec![0.0; cap * st.len()], hand: 0, gen: 0 }
     }
 
     /// The next origin: the rows it `ensure`s stay until it is done.
@@ -75,7 +77,7 @@ impl<'a> ExpRows<'a> {
 
     /// Makes row `a` of band `b` readable for the origin at work.
     fn ensure(&mut self, b: usize, a: usize) {
-        let ExpRows { sk, p, st, to, slot, key, used, data, hand, gen } = self;
+        let ExpRows { sk, p, st, to, way_back, slot, key, used, data, hand, gen } = self;
         let s = st.len();
         let at = b * s + a;
         if slot[at] != u32::MAX {
@@ -105,6 +107,11 @@ impl<'a> ExpRows<'a> {
             *e = if r.is_finite() { fast_exp(-th * (r - off)) } else { 0.0 };
         }
         row[a] = 0.0;
+        for (e, &t) in row.iter_mut().zip(st.iter()) {
+            if !rides_back(way_back, from, t as usize) {
+                *e = 0.0;
+            }
+        }
     }
 
     #[inline]
@@ -242,7 +249,8 @@ pub fn walked(sz: &Subzones, p: &Params, u: usize, k: usize) -> f32 {
     if k < sz.acc_mid[u] as usize { sz.acc_d[k] } else { p.walk_eq_m(sz.acc_t[k]) }
 }
 
-/// The commutes' mode choice. The stations are those of `pl`, every access entry's among them.
+/// The commutes' mode choice. The stations are those of `pl`, every access entry's among them; `way_back`:
+/// `rides_back`'s.
 ///
 /// With the ferry fans (T-3892, `CommuteFans`, on the same `pl`): `share` of every pair's trips
 /// cost rail as the fans' station pairs have it, a ferry's minutes at `FAN_RIDE_W` (each pair's
@@ -253,23 +261,23 @@ pub fn walked(sz: &Subzones, p: &Params, u: usize, k: usize) -> f32 {
 /// the walking rule refuses the fans the station pairs it refuses everyone (their weights at the
 /// fans' exps); the fans' trips on a ferry go to `od_fan`.
 #[allow(clippy::too_many_arguments)]
-pub fn mode_choice(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, fans: Option<&CommuteFans>) -> ModeOut {
+pub fn mode_choice(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, way_back: &[u32], p: &Params, nr: &NoRail, fans: Option<&CommuteFans>) -> ModeOut {
     match fans {
-        Some(_) => mode_choice_with::<true>(z, gr, sz, sk, pl, p, nr, fans),
-        None => mode_choice_with::<false>(z, gr, sz, sk, pl, p, nr, None),
+        Some(_) => mode_choice_with::<true>(z, gr, sz, sk, pl, way_back, p, nr, fans),
+        None => mode_choice_with::<false>(z, gr, sz, sk, pl, way_back, p, nr, None),
     }
 }
 
 /// `mode_choice` over every zone and station.
 #[cfg(test)]
 pub fn mode_choice_all(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, p: &Params, nr: &NoRail) -> ModeOut {
-    mode_choice(z, gr, sz, sk, &Places::all(sk.s), p, nr, None)
+    mode_choice(z, gr, sz, sk, &Places::all(sk.s), &[], p, nr, None)
 }
 
 /// `mode_choice`, compiled apart with fans and without, so the pair loop without them is
 /// the one before them (T-3892).
 #[allow(clippy::too_many_arguments)]
-fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, p: &Params, nr: &NoRail, fans: Option<&CommuteFans>) -> ModeOut {
+fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk: &Skims, pl: &Places, way_back: &[u32], p: &Params, nr: &NoRail, fans: Option<&CommuteFans>) -> ModeOut {
     let fans = if FANS { fans } else { None };
     // a station is its place in `pl` from here on: each access entry's, and each one's slot in the skims
     let s = pl.len();
@@ -385,7 +393,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk
                 }
             }
         }
-        ExpRows::new(sk, p, &pl.st, &to, want.iter().filter(|&&w| w).count())
+        ExpRows::new(sk, p, &pl.st, &to, way_back, want.iter().filter(|&&w| w).count())
     };
     // Destination zones by their cheapest walk (their first subzone: `build_subzones` sorts
     // them), so an origin visits only the prefix within `pair_walk_max` of its own walk: in

@@ -245,12 +245,14 @@ pub struct CommuteFans {
 }
 
 impl CommuteFans {
-    /// `searched` as `FanCosts::new` has it.
-    pub fn new(g: &Graph, p: &Params, sk: &Skims, kind: &[LineKind], pl: &Places, searched: impl Fn(usize) -> bool) -> Option<CommuteFans> {
+    /// `searched` as `FanCosts::new` has it; `way_back`: `rides_back`'s.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(g: &Graph, p: &Params, sk: &Skims, kind: &[LineKind], pl: &Places, way_back: &[u32], searched: impl Fn(usize) -> bool) -> Option<CommuteFans> {
         let mut fc = FanCosts::new(g, p, sk, kind, pl, &searched)?;
         let s = pl.len();
         // the trip home rides the legs back, towards the port left and the home station: a pair
-        // whose way back reaches a station no strategy was searched to goes the ordinary way
+        // whose way back reaches a station no strategy was searched to goes the ordinary way, and one
+        // with no way back at any time of the day goes neither
         let np = fc.np();
         let (mut row, mut col) = (vec![false; s], vec![false; s]);
         for a in (0..s).filter(|&a| fc.row[a]) {
@@ -264,7 +266,8 @@ impl CommuteFans {
                 let (pp, qq) = (fc.port_at[fi] as usize, fc.port_at[j as usize] as usize);
                 // (the port boarded is searched to, or is the home station with a ferry back)
                 let home = home_searched || a == pp && fc.ride[j as usize * np + fi].0 != NONE;
-                if (b == qq || searched(fc.ports[j as usize] as usize)) && home {
+                let back = rides_back(way_back, pl.st[a] as usize, pl.st[b] as usize);
+                if (b == qq || searched(fc.ports[j as usize] as usize)) && home && back {
                     row[a] = true;
                     col[b] = true;
                 } else {

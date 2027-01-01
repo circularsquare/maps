@@ -140,7 +140,7 @@ fn main() {
     }
 
     // the network, in each pack's frame and (the market) in longitude and latitude
-    let game_net = match packed {
+    let mut game_net = match packed {
         Some(n) => {
             println!("cities solved: {}", zones.join(", "));
             for (name, entries, hash) in n.inputs.iter().filter(|i| i.1 > 0) {
@@ -161,6 +161,7 @@ fn main() {
             GameNet { lines, ll, line_n: real.line_n, stops: real.stops, times: real.times, tph: real.tph, cars: real.cars, hop_km, ..Default::default() }
         }
     };
+    game_net.find_way_back().unwrap();
     let GameNet { ref ll, ref bus_ll, ref line_n, ref stops, ref times, ref tph, ref cars, ref hop_km, .. } = game_net;
     println!("network: {} stations, {} lines, {} stops, {} bus stretch points", ll.len() / 2, line_n.len(), stops.len(), bus_ll.len() / 2);
     st.mark("network read");

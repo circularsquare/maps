@@ -384,3 +384,5 @@ mod bus_tests;
 mod tram_tests;
 #[cfg(test)]
 mod islands_tests;
+#[cfg(test)]
+mod way_back_tests;

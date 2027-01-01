@@ -9,10 +9,13 @@ use std::sync::Arc;
 ///
 /// The route costs and fare km towards `b`'s stations are columns: `cols[j]` for `b[j]`, each by the
 /// station the trip starts from (T-1545), then the log of `b[j]`'s weight (`EndCol`). `x`: the fares
-/// weighed at `1 + x.1` (`FareX`).
+/// weighed at `1 + x.1` (`FareX`). `way_back`: `rides_back`'s, these trips taking their way home for granted.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn rail_logsum_cols(cols: &[EndCol], fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], beta: f32, th: f32, x: Option<(&FareX, f32)>, terms: &mut Vec<(u32, u32, f64)>) -> (f32, f64) {
+pub(super) fn rail_logsum_cols(cols: &[EndCol], fare: f32, a: &[(usize, f32)], b: &[(usize, f32)], way_back: &[u32], beta: f32, th: f32, x: Option<(&FareX, f32)>, terms: &mut Vec<(u32, u32, f64)>) -> (f32, f64) {
     rail_logsum_by(a, b, beta, th, terms, |j| cols[j].2, |sa, j| {
+        if !rides_back(way_back, sa, b[j].0) {
+            return f32::INFINITY;
+        }
         let (r, km, _) = cols[j];
         match x {
             None => r[sa] + fare,

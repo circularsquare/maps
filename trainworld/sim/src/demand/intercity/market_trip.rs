@@ -411,7 +411,7 @@ impl IntercityApi {
         let mut spread = |trip: &LineTrip, hz: usize, far: &[(usize, f32)], legs: f64, rail_legs: f64| {
             let (n, by) = if rail_legs > 0. { (rail_legs, &mut by_o) } else { (legs, &mut by_idle) };
             let home = if trip.ride { &self.access_c[hz] } else { &self.access_c_walk[hz] };
-            let (_, sum) = rail_logsum_cols(&cols(far, false), p.fare_min, home, far, pc.beta, trip.theta(&pc), self.fx_of(&fx, hz, 1.), &mut terms);
+            let (_, sum) = rail_logsum_cols(&cols(far, false), p.fare_min, home, far, self.way_back(), pc.beta, trip.theta(&pc), self.fx_of(&fx, hz, 1.), &mut terms);
             if sum > 0. {
                 for &(sa, sb, v) in &terms {
                     let x = n * v / sum;

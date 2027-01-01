@@ -2,7 +2,7 @@
 
 People have places to be. Every trip in the game starts as a person who wants to get somewhere, train or no train. Your network changes how they get there: [how people choose](how-people-choose.md).
 
-**Commutes.** Homes to jobs. Everyone with a job heads to one somewhere nearby, and nearer is likelier. A place full of jobs pulls harder, up to 20 times the usual pull for its size. Past that some jobs stay empty, so a desert town with too many jobs on paper doesn't drag workers in from far away.
+**Commutes.** Homes to jobs. Everyone with a job heads to one somewhere nearby, and nearer is likelier. A place full of jobs pulls harder, up to 20 times the usual pull for its size. Past that some jobs stay empty, so a desert town with too many jobs on paper doesn't drag workers in from far away. They only ride if your network can also bring them back at some time of the day.
 
 Each country has its own commute reach. The longer it is, the farther people go to work: 20 km in Hong Kong, 16 in France, 10 in Japan, 5 in India, and 10 where nothing better is known. Past the reach, jobs lose their pull quickly. On top of that, 1% of workers everywhere commute 50 to 150 km to another town. People who work at home don't commute at all, and in some poorer countries that includes many people on their own farm or in their own shop.
 

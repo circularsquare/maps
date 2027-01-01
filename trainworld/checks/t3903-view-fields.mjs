@@ -22,7 +22,7 @@ globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}
 // view (fare), 'part' = a piece of a variable-length group, 'skip' = never sent to a solve
 const SHAPE = {
   fare: 'view',
-  stXY: ['station', 2], complex: ['station', 1], ups: ['station', 1], fz: ['station', 1],
+  stXY: ['station', 2], complex: ['station', 1], ups: ['station', 1], wayBack: ['station', 1], fz: ['station', 1],
   passages: 'part', apart: 'part', borders: 'skip',
   lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], kind: ['line', 1], on: ['line', 2],
   stops: ['stop', 1], back: ['stop', 1], streetStops: ['stop', 1], catchN: ['stop', 1], catchXY: 'part', times: ['stop', 6],
@@ -50,7 +50,7 @@ try {
   const n = {
     stXY: Float32Array.from({ length: 2 * S }, (_, i) => (i % 2 ? 0 : 3000 * (i / 2))),
     complex: Uint32Array.from({ length: S }, (_, i) => i),
-    ups: set(Uint8Array, S, [2, 3]), fz: set(Uint32Array, S, [2, 3], 7),
+    ups: set(Uint8Array, S, [2, 3]), wayBack: set(Uint32Array, S, [2, 3]), fz: set(Uint32Array, S, [2, 3], 7),
     passages: Uint32Array.from([2, 3]), apart: Uint32Array.from([2, 3]), borders: '{}',
     lineN: Uint32Array.from(lineN), stops: Uint32Array.from(stopsOf),
     back: Uint32Array.from(stopsOf.map((s, k) => (k === 4 ? 4 : s))),

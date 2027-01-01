@@ -289,6 +289,7 @@ impl IntercityApi {
         let mut terms: Vec<(u32, u32, f64)> = vec![];
         let mut fares: Vec<f32> = vec![];
         let pc = commute_params();
+        let way_back = self.way_back();
         let (mut c_rail, mut c_frac) = (0f64, vec![0f32; self.cpairs.len()]);
         let mut c_cor = vec![0f64; m.n_open_corridors()];
         let pe = commute_params().everyday();
@@ -530,10 +531,10 @@ impl IntercityApi {
                     let th = cp.trip.theta(&pc);
                     let (rail_c, sum) = if swap {
                         let hcols = if cp.trip.ride { hc_ride.get_or_insert_with(|| cols(home, false)) } else { hc_walk.get_or_insert_with(|| cols(home, false)) };
-                        rail_logsum_cols(hcols, p.fare_min, &self.access_cw[w], home, pc.beta, th, fx_of(h), &mut terms)
+                        rail_logsum_cols(hcols, p.fare_min, &self.access_cw[w], home, way_back, pc.beta, th, fx_of(h), &mut terms)
                     } else {
                         let b = &self.access_cw[z];
-                        rail_logsum_cols(bc.get_or_insert_with(|| cols(b, false)), p.fare_min, home, b, pc.beta, th, fx_of(h), &mut terms)
+                        rail_logsum_cols(bc.get_or_insert_with(|| cols(b, false)), p.fare_min, home, b, way_back, pc.beta, th, fx_of(h), &mut terms)
                     };
                     if sum <= 0. {
                         continue;
@@ -588,10 +589,10 @@ impl IntercityApi {
                     let th = ep.trip.theta(&pe);
                     let (rail_c, sum) = if swap {
                         let hcols = if ep.trip.ride { hc_ride.get_or_insert_with(|| cols(home, false)) } else { hc_walk.get_or_insert_with(|| cols(home, false)) };
-                        rail_logsum_cols(hcols, p.fare_min, &self.access_ew[az], home, pe.beta, th, fx_of(h), &mut terms)
+                        rail_logsum_cols(hcols, p.fare_min, &self.access_ew[az], home, way_back, pe.beta, th, fx_of(h), &mut terms)
                     } else {
                         let b = &self.access_ew[z];
-                        rail_logsum_cols(bc.get_or_insert_with(|| cols(b, false)), p.fare_min, home, b, pe.beta, th, fx_of(h), &mut terms)
+                        rail_logsum_cols(bc.get_or_insert_with(|| cols(b, false)), p.fare_min, home, b, way_back, pe.beta, th, fx_of(h), &mut terms)
                     };
                     if sum <= 0. {
                         continue;

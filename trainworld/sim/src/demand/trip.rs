@@ -45,6 +45,9 @@ pub const WALKS_TOO_LONG: u32 = 3;
 pub const NO_ROUTE: u32 = 4;
 /// Every station pair takes longer than walking there (T-1059, T-2265).
 pub const WALK_FURTHER: u32 = 5;
+/// A route joins the two ends in this period, but none of its station pairs can be ridden back at any time of the day
+/// (`rides_back`); never for an outing inside a zone.
+pub const NO_WAY_BACK: u32 = 6;
 
 /// Whether the home end could drive to a station (`HEAD` slot 41, T-910): the trip is shorter than
 /// `Params::ride_min_km`, the drives were among its ways to a station, or it has no station
@@ -65,7 +68,7 @@ pub(crate) struct PairChoice {
     pub park: f32,
     /// The drive's whole cost at that mean, perceived minutes.
     pub road: f32,
-    /// `RAIL_OFFERED`, `WALKS_TOO_LONG`, `NO_ROUTE` or `WALK_FURTHER`.
+    /// `RAIL_OFFERED`, `WALKS_TOO_LONG`, `NO_ROUTE`, `WALK_FURTHER` or `NO_WAY_BACK`.
     pub why: u32,
     /// The cheapest perceived walk at each end (the logsum's offsets).
     pub m_u: f32,
@@ -111,7 +114,7 @@ fn quickest_min(c: &ChoiceIn) -> f32 {
     for (a, &x) in c.start.st.iter().zip(c.start.walk) {
         for (t, &y) in c.end.st.iter().zip(c.end.walk) {
             let w = c.sk.walked_at(a.st as usize, t.slot);
-            if a.st != t.st && w != u16::MAX && c.sk.cost_at(a.st as usize, t.slot).is_finite() {
+            if a.st != t.st && rides_back(c.way_back, a.st as usize, t.st as usize) && w != u16::MAX && c.sk.cost_at(a.st as usize, t.slot).is_finite() {
                 best = best.min(x + w as f32 + y);
             }
         }
@@ -128,7 +131,7 @@ fn cheapest(c: &ChoiceIn, wa: &[f32], wb: &[f32], any: bool) -> Option<(usize, u
     for (i, a) in c.start.st.iter().enumerate() {
         for (j, t) in c.end.st.iter().enumerate() {
             let cost = wa[i] + c.sk.cost_at(a.st as usize, t.slot) + wb[j] + c.p.fare_min;
-            if a.st == t.st || !cost.is_finite() || (ruled && !walk_ok(c.start.walk[i], c.sk.walked_at(a.st as usize, t.slot), c.end.walk[j], c.walk_on)) {
+            if a.st == t.st || !rides_back(c.way_back, a.st as usize, t.st as usize) || !cost.is_finite() || (ruled && !walk_ok(c.start.walk[i], c.sk.walked_at(a.st as usize, t.slot), c.end.walk[j], c.walk_on)) {
                 continue;
             }
             if best.is_none_or(|b| cost < b.2) {
@@ -154,6 +157,7 @@ struct Trip<'a> {
     /// the purpose's weight on the car (T-3624)
     car_mul: f32,
     /// as `ChoiceIn` has them
+    way_back: &'a [u32],
     fans: Option<&'a FanCosts>,
     fan_share: f32,
     fans_as_all: bool,
@@ -169,7 +173,7 @@ pub(crate) fn pair_choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims
     let walk_cost = if sz.apart(u, v) { NO_WALK } else { walk_cost(api, i, j) };
     // the zone pair's walking with no rail, of which rail takes its share (`mode_choice`)
     let no_rail = if walk_cost < NO_WALK { api.nr.split(gr, p, i, j, (gr.base(z, i) + gr.key(z, j)) as usize) } else { 0.0 };
-    let t = Trip { d, band_d2: z.d2_m(i, j), long: ride_offered(z, p, i, j), walk_on: d * gr.walk_factor(i, j), walk_cost, no_rail, car_mul: 1.0, fans, fan_share: super::purpose::WORK_ROW.fan_share, fans_as_all: true };
+    let t = Trip { d, band_d2: z.d2_m(i, j), long: ride_offered(z, p, i, j), walk_on: d * gr.walk_factor(i, j), walk_cost, no_rail, car_mul: 1.0, way_back: &api.svc().way_back, fans, fan_share: super::purpose::WORK_ROW.fan_share, fans_as_all: true };
     choice(api, sz, p, sk, u, v, &t)
 }
 
@@ -182,7 +186,7 @@ pub(crate) fn pair_choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims
 pub(crate) fn everyday_choice(ev: &TripInputs, sz: &Subzones, p: &Params, sk: &Skims, fans: Option<&FanCosts>, u: usize, v: usize, cells_m: f32, cells: bool) -> PairChoice {
     let (d, walk_factor) = if cells { (cells_m, ev.walk_factor_cells) } else { (ev.pair.map_or(cells_m, |x| x.0), ev.walk_factor) };
     let walk_on = d * walk_factor;
-    let t = Trip { d, band_d2: d * d, long: d >= p.ride_min_km * 1000.0, walk_on, walk_cost: p.walk_trip_cost(walk_on / 1000.0), no_rail: ev.no_rail, car_mul: ev.car_mul, fans, fan_share: ev.fan_share, fans_as_all: false };
+    let t = Trip { d, band_d2: d * d, long: d >= p.ride_min_km * 1000.0, walk_on, walk_cost: p.walk_trip_cost(walk_on / 1000.0), no_rail: ev.no_rail, car_mul: ev.car_mul, way_back: &[], fans, fan_share: ev.fan_share, fans_as_all: false };
     choice(ev.engine, sz, p, sk, u, v, &t)
 }
 
@@ -217,6 +221,7 @@ fn choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: u
     let c = ChoiceIn {
         p,
         sk,
+        way_back: t.way_back,
         band,
         start: ChoiceEnd { st: &st_u, w: &w_u, min: m_u, walk: &walk_u, most: f32::INFINITY },
         end: ChoiceEnd { st: &st_v, w: &w_v, min: m_v, walk: &walk_v, most: f32::INFINITY },
@@ -244,7 +249,8 @@ fn choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: u
     pc.why = if out.kept || (unweighed && best.is_some()) {
         RAIL_OFFERED
     } else if unweighed && cheapest(&c, ways.0, ways.1, true).is_none() {
-        NO_ROUTE
+        let there = !c.way_back.is_empty() && cheapest(&ChoiceIn { way_back: &[], ..c }, ways.0, ways.1, true).is_some();
+        if there { NO_WAY_BACK } else { NO_ROUTE }
     } else {
         WALK_FURTHER
     };
@@ -776,7 +782,7 @@ impl DemandApi {
         let ends: Vec<u32> = [u, v].iter().flat_map(|&u| &grouped.acc_st[grouped.acc_off[u] as usize..grouped.acc_off[u + 1] as usize]).chain(&cz.acc_st).copied().collect();
         let pl = with_ports(g, ferry, &ends);
         let fans = match m {
-            Model::Commute => CommuteFans::new(g, p, &sk, ferry, &pl, |x| searched[x]).map(|c| c.fc),
+            Model::Commute => CommuteFans::new(g, p, &sk, ferry, &pl, &self.svc().way_back, |x| searched[x]).map(|c| c.fc),
             Model::Everyday(_) => FanCosts::new(g, p, &sk, ferry, &pl, |x| searched[x]),
         };
         let choose = |zs: &Subzones, p: &Params, a: usize, b: usize, cells: bool| match m {
@@ -923,7 +929,7 @@ impl DemandApi {
     /// none), rail's share of the trips that do not walk, rail's utility against the road; the
     /// chance of walking, rail and driving; the cheapest perceived walk at each end; the base
     /// fare (perceived minutes) and perceived minutes per dollar; station pairs, routes; why rail
-    /// is not offered (`RAIL_OFFERED`..`NO_ROUTE`); the two cells' x, y; the share of the rail
+    /// is not offered (`RAIL_OFFERED`..`NO_WAY_BACK`); the two cells' x, y; the share of the rail
     /// riders on routes not listed; the car's ownership cost per trip (perceived minutes, T-620),
     /// which the whole cost includes and the parking leaves out; walking the whole way, real
     /// minutes (T-628); an everyday purpose's subzone pair's trips a day (0: a commute, or no
