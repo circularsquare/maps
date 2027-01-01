@@ -390,9 +390,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
-- T-8656 [P3] {L:real-networks} China, India and Türkiye's track graphs match their newer maps
-  - Context: Their map extracts are newer than the track graphs in use (found with T-8641). Cutting the graphs again moves 319 hops in their 22 networks, and hops with no track to follow fall from 335 to 142, Xi'an's from 115 to 0. About 6 minutes, one core. Judge it alone, then rebuild with T-8572, T-8573 and T-8641.
-  - Goal: Lines in those 22 networks follow mapped track wherever the map has it
+- T-8656 [P3] {L:real-networks} {waits:T-8571 on master, same file} A track graph older than its map is refused
+  - Context: Graphs for China, India and Türkiye, cut again, are better: hops off track 335 to 142, one hop in Bengaluru worse (notes/T-8656.md has the commands). Put them in place once T-8641's trials end. No step cuts a graph again after a new extract: realnet.line_graph should refuse an older one, as it does a missing one. After T-8571.
+  - Goal: Routing never uses a track graph older than its region's map
 - T-8657 [P4] {L:real-networks} Real lines get the train that still fits
   - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. In Rome nine lines share a track that ends 84 percent full under a 90 percent target, and FL7 drops from 4.8 to 3.7 an hour. From T-8593's plan. T-8572 may hide it: count again after it lands.
   - Goal: No line in the starting networks loses a train its track has room for
