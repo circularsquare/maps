@@ -1,24 +1,8 @@
 [
   {
-    "id": "a-2027-01-01-35",
-    "title": "Regions map: its line of text, and putting a file back",
-    "text": "On the Demand window's new map of one country, is this line good: 'Most long trips go to nearby places with many people. Regions with many hotels per resident get extra holiday visitors.' And may I put the file with the country shapes back to its committed version in the map's working copy (the builder was not allowed to)?",
-    "since": "2027-01-01",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
     "id": "a-2027-01-01-41",
     "title": "is a service worker that keeps only a",
     "text": "Ask Anita: is a service worker that keeps only a \"can't be reached\" page fine, given your 11-19 decision against one? (from r-f4f31593 T-8675, report)",
-    "since": "2027-01-01",
-    "by": "Plan: playing from Spain on match days",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-42",
-    "title": "leave the second address (landing 3) until more",
-    "text": "Ask Anita: leave the second address (landing 3) until more players in Spain write in? I'd leave it. (from r-f4f31593 T-8675, report)",
     "since": "2027-01-01",
     "by": "Plan: playing from Spain on match days",
     "role": "main"

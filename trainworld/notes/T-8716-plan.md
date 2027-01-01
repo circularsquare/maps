@@ -22,10 +22,10 @@ Why nothing simpler: a lit sign on the stop's own platform would say trains turn
 The review's suggested mend (accept any such stop on the arrival side) would break the case that works: where trains stop on the way back, asking for the other side would then also find an end, and signs would show on both sides. The way back has to be looked at too.
 
 ## Changes
-1. `TurnEnd::at`: a third end. The stop is on the side asked for, the station has a Terminal, the line isn't on Exact stops, trains don't turn there, no waypoint lies past it, and **the other run comes back through the station by the other side**. `passed` already asks the same of a run's path, so it takes the run and the side as arguments. `past` becomes "trains don't turn here", which gives today's value in both old cases. A line of one lap has no other run, so nothing changes for it.
+1. `TurnEnd::at`: a third end. The stop is on the side asked for, the station has a Terminal, the line isn't on Exact stops, trains don't turn there, no waypoint lies past it, and **the other run comes back through the station by the other side**. `passed` already asks the same of a run's path, so it takes the run and the side as arguments. `past` becomes `!turned`, with `turned` as it is worked out there now (the stop has a list, or its trains turn here). That gives today's value in both old cases. It is not `!turns`: a stop with a list whose trains run on past it is an end they turn at, as now. A line of one lap has no other run, so nothing changes for it.
 2. `TurnEnd::clicked`: "the click is one as at any station" holds for the stop's only platform when the stop is on the end's own side. That replaces `!past` in that one test: the same answer in both old cases, and in the new one the lit arrow takes the stop off.
 3. `line_turn_signs`: where trains go past, a platform whose click isn't the end's (`clicked` gives none) gets no sign row. The app then draws the arrow it draws today. No new number goes to the app.
-4. `guessPlat` in the app (how a click looks until the answer is in): at a station with signs, a click that moves the stop, or swaps sign for arrow, puts out every other lit button, also on the same side. Today it does so only across sides or only within one, so the old arrow would stay lit for a moment.
+4. `guessPlat` in the app (how a click looks until the answer is in). Another lit button goes out when the click moves the stop and that button is on the same side **or the station has signs**, or when the click lights something and one of the two is a sign and the other an arrow. Without the signs condition, a move at an ordinary station between a line's ends would put out the other direction's platform. Today a sign and an arrow on the same side aren't compared, nor arrows on opposite sides, so the old arrow would stay lit for a moment.
 
 Nothing else is needed [R]: `station_platforms`, `reach_row` and `plan_click` all go by `TurnEnd`. The click takes the path `past` already has: a list of that one platform, which makes trains turn there. A click on the arrow of trains coming back becomes the same kind of edit as from lit signs (`EditKind::Light`): it leaves the line running or is refused.
 Exact stops: unchanged. Waypoints: an end with a waypoint past it still gets no signs, and waypoints have no platform buttons of this kind.
@@ -34,13 +34,12 @@ Exact stops: unchanged. Waypoints: an end with a waypoint past it still gets no 
 At a Terminal where trains stop on the way out and turn farther on, the platform they stop at keeps its lit arrow, and the other platforms get turn back signs. Click a sign and trains turn there. No text is added: the hovers are the ones signs and arrows have. Stations that show signs today look and work the same.
 
 ## Not asked for
-Ask Anita: Where trains stop at a Terminal platform but turn farther on, that platform keeps its lit arrow and only the others get turn back signs, so turning trains on that same platform takes two clicks (another sign, then its own): is that fine? My pick: yes, because a lit sign would say trains turn there when they don't.
-Built that way unless she says otherwise. A limit that stays: a Terminal with one platform gets no sign in this case, as today.
+Settled by the orchestrator (top of this file), so no question is open: turning trains on the platform they stop at takes two clicks, another sign and then its own. A limit that stays: a Terminal with one platform gets no sign in this case, as today.
 
 ## Readers
 | Thing | Places (`wasm/` in `sim/src/track/`) |
 |---|---|
-| `TurnEnd::at`, `of_stop`, `under` | `platforms.rs:97, 198, 209, 435, 1274, 1687, 1743, 1914, 1940`; `passed_end.rs:46` (Exact stops only, unchanged) |
+| `TurnEnd::at`, `of_stop`, `under` | `platforms.rs:97, 197, 208, 435, 1274, 1687, 1743, 1914, 1925, 1940`; `passed_end.rs:46` (Exact stops only, unchanged) |
 | `past` | `clicked` only |
 | `clicked` | `platforms.rs:441` (`several`, false without a list), `plan_click` |
 | `line_turn_signs` | `clockQueries.ts:50`, `stopMarkers.ts` `platsFrom`; a platform without a row is an arrow there already |
@@ -53,12 +52,15 @@ Built that way unless she says otherwise. A limit that stays: a Terminal with on
 - A click on the lit arrow takes the stop off. Undo.
 - A click on the sign: refused with NeedCrossovers and nothing changed while automatic crossovers are off. With them on, trains turn on that platform and both signs are back. A click on the first platform's sign then lights both. Undo.
 - The arrow of trains coming back: the hover says it moves the stop, and after the click only it is lit.
-`stands_at_east` counts two signs always; it takes the expected number instead.
+`stands_at_east` stays as it is (two signs, three buttons), since two other tests call it. The case with one sign is asserted in this test itself.
 
 Already covered, and must stay as they are: signs on one side only where trains stop on the way back (`stands_at_east` in the same test); no signs with a waypoint past the end (`exact_tests` `passes_to_waypoint` and the tests that call it); none on a closed loop (`t7908_a_switch_leaves_ends_open`).
 Expected results that change: none found by reading every test that reads signs. If one does, the builder lists it and stops.
 
-Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` passes. `guessPlat` has no test of its own: in the game, click a sign there and the old arrow goes out at once.
+Done:
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` passes.
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `npm run check --prefix trainworld/app` passes.
+- One game run with `node trainworld/checks/play.mjs`, as `guessPlat` has no test: a double track with three stations, its only crossover past the last one, automatic crossovers off. Click the last station's platform whose track runs in, then build a Terminal there. Screenshot: one lit arrow, one unlit sign, one unlit arrow. Turn automatic crossovers on and click the sign: the old arrow goes out at once, and the signs are as the answer has them after. If it doesn't reproduce in 2 runs, stop and report the shape you need.
 
 ## Edit time, derived state, rules, docs
 Edit time: one more look along one path, only at a Terminal where trains don't turn. Derived state: none. Saves: no change.
@@ -66,15 +68,15 @@ Track rule rows: 0 added, 0 removed; R93 stays true as written. Goals: Track 6 h
 Docs: `docs/ui-building.md` "Platforms at a line's end", the rule above in two sentences. One raw changelog item: turn back signs also show at a Terminal where trains stop on the way out and turn farther on.
 
 ## Deletes
-- `past` worked out from the stop's side, and `guessPlat`'s two separate tests for the same side and the other. Nothing else becomes unused.
+- `past` worked out from the stop's side. `guessPlat` keeps its same-side test, now with the signs condition beside it. Nothing else becomes unused.
 
 ## Production files
 trainworld/sim/src/track/wasm/platforms.rs#TurnEnd#line_turn_signs
-trainworld/sim/src/track/wasm/plats_tests.rs#stands_at_east#an_arrow_stands_beside_the_signs
+trainworld/sim/src/track/wasm/plats_tests.rs#an_arrow_stands_beside_the_signs
 trainworld/app/src/map/stopMarkers.ts#guessPlat
 trainworld/docs/ui-building.md
 trainworld/changelog/next.json
 
-Estimate: 40 minutes [E]; one landing. Builder: Gemini Neon (track work).
+Estimate: 50 minutes [E]; one landing. Builder: Gemini Neon (track work).
 
 VERDICT: simplest
