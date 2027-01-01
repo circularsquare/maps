@@ -3,6 +3,8 @@
 // Run with: npm run test:ts --prefix trainworld/app src/workers/lineFaresSave.test.ts
 import * as sim from "../wasm/track/sim";
 import { meanStopDiscount } from "../game/fareCurve";
+import { TRACK_SPECS } from "../game/trackKinds";
+import { trainTypeOf } from "../game/trainTypes";
 const { default: init, TrackApi } = sim;
 import type { EditOp } from "./protocol";
 import type { SaveHeader } from "./saveFile";
@@ -108,5 +110,21 @@ same("after the load");
 const fresh = newLine("New", 10_000);
 assert(fresh === copy, `a line made after the load takes the number the copy had: ${fresh}, not ${copy}`);
 assert(records().get("New") === JSON.stringify({ mul: 1, days: [] }), `a line made after the load has ${records().get("New")}`);
+
+// docs/ui-building.md "Markers and clicks": a stop click on the line being drawn (`autoFast`) sets its type, and no edit after it does
+a.set_route_kind(TRACK_SPECS.highSpeed.id);
+a.set_route_hsr(true);
+const other = newLine("Fast", 12_000), stops = [...a.line_stops(other)];
+const typeOf = (line: number) => trainTypeOf(a.line_type(line));
+assert(typeOf(edit({ op: "addLine", stops, name: "Started", colour: "#cc0000", autoFast: true })) === "highSpeed", "a line started on high-speed track");
+const drawn = edit({ op: "addLine", stops, name: "Drawn", colour: "#cc0000" });
+assert(apply({ op: "setStops", line: drawn, stops: [stops[0], 999_999], autoFast: true }).r !== 0, "no such station");
+edit({ op: "setStops", line: drawn, stops: [stops[1], stops[0]] });
+assert(typeOf(drawn) === "train", "a refused click leaves no line being drawn");
+edit({ op: "setStops", line: drawn, stops: stops.slice(0, 1) });
+edit({ op: "toggleStop", line: drawn, station: stops[1], autoFast: true });
+assert(typeOf(drawn) === "highSpeed", "the click sets the type");
+edit({ op: "setStops", line: other, stops: [stops[1], stops[0]] });
+assert(typeOf(other) === "train", "the next edit, on another line, leaves that line's type");
 
 console.log("lineFaresSave: each line keeps its fare multiple and money history through a save and load; ok");

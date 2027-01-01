@@ -160,9 +160,9 @@ fn t8637_a_turn_past_the_last_stop_counts_only_the_stretch_run() {
     assert!(a.owes());
     assert!(a.w.net.line_runs(0).iter().all(|r| r.iter().filter(|s| s.node == east).all(|s| s.side == 1)), "premise: turns past East");
     assert!(a.w.net.line_path(0).iter().any(|&p| path_edge(p) == beyond), "premise: they turn on the high-speed piece");
-    let answered = a.line_fast_share(0);
+    let answered = a.w.net.line_fast_share(0);
     a.settle_owed();
-    let got = [answered, a.line_fast_share(0)];
+    let got = [answered, a.w.net.line_fast_share(0)];
     assert!(got.iter().all(|&s| s > 0.0 && s < 0.2), "{got:?}");
 }
 

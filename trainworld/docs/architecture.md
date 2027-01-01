@@ -841,7 +841,7 @@ matching JavaScript. A changed asset hash is reported and ambiguous matches are 
   does (an edit's panic always goes back to before the edit; any other uses the live network when it
   can still be read). The network copy it opens (`kept`, clockPanic.ts) is taken at a quiet moment (1.5 s with no
   edit, nothing owed or waiting; the once-a-second tick) and not after every edit: the edits of
-  tracks and stops since it (`replayable` in `editTraits.ts`, excluding `autoFast`, at most 40) are written
+  tracks and stops since it (`replayable` in `editTraits.ts`, at most 40) are written
   down and made again in order on the new model. They name nodes, edges and lines by id and a save renumbers ids
   densely. For nodes and edges the journal is used only while no id is free below the highest in use (`save_keeps_ids`; new
   ids are handed out lowest first); otherwise, and for any non-replayable edit, the edit takes a whole copy as it ends.

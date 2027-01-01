@@ -544,6 +544,8 @@ pub struct TrackWorld {
     plans_on: usize,
     /// `shown_after` is on: a built piece stays whole at its planned branches, under the id the map knows.
     whole_hosts: bool,
+    /// The line being drawn, whose type each edit takes from its route (`auto_type_ops`).
+    pub(crate) auto_type: Option<u32>,
     /// Sketches and kept trials change the network without notifying price readers.
     sketches: Vec<Op>,
 }

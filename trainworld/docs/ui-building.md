@@ -1332,8 +1332,8 @@ track places a waypoint. Switching back keeps the order until the next stop addi
 A **new line** is one from New line until its stop editing first ends (Done, Enter, Escape,
 another tool or line). While it is new, each stop added or removed on the map sets its trains: high
 speed when more than half its route's km is high-speed track, ordinary otherwise (a track's New line
-button does the same for the two stops it starts with). The type is set before the stops and both undo
-together. Setting the type by hand ends this for that line; a
+button does the same for the two stops it starts with). The stop and the type are one edit and one undo, and the
+next stop sets the type again (`TrackWorld::auto_type`). Setting the type by hand ends this for that line; a
 line edited later keeps its type. Where markers overlap under a click, the line's stops win, then
 stations the line's path reaches as it is, then the rest it can reach; on a new line, a station no
 running line's trains stop at then wins over one they do. Cable stops on another blueprint count as served too.

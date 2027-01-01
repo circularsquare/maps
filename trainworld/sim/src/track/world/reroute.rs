@@ -294,6 +294,10 @@ impl TrackWorld {
         frozen.hold(&self.net, &pool);
         let (ops, mut rows) = self.rederive_ops(&affected, &frozen, &cx, &der.checked, &info.no_route);
         let _ = self.follow_up(ops, watch, note, &mut inv, &mut t, &mut der);
+        // (once every piece is measured, and before the passing tracks, which are sorted by type too)
+        if how == Apply::Edit {
+            let _ = self.follow_up(self.auto_type_ops(), watch, note, &mut inv, &mut t, &mut der);
+        }
         let mut aff_ids: Vec<u32> = affected.iter().map(|x| x.0).collect();
         let mut was = std::collections::HashMap::new();
         impact::restored_lines(&inv, &mut was);
@@ -381,6 +385,23 @@ impl TrackWorld {
         }
         t.op_cuts = op_cuts;
         Ok((inv, t, der, issues, rows))
+    }
+
+    /// The line being drawn given the type its route asks for: high-speed trains where more than half its km is
+    /// high-speed track, else ordinary ones. None while it has no route; any other type is the player's pick or its stops'.
+    fn auto_type_ops(&self) -> Vec<Op> {
+        let net = &self.net;
+        let drawn = self.auto_type.filter(|&l| {
+            net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) && !net.line_broken[l as usize] && !net.line_path(l).is_empty()
+                && matches!(net.line_type(l), TrainType::Train | TrainType::HighSpeed)
+        });
+        let Some(id) = drawn else { return vec![] };
+        let fast = net.line_fast_share(id) > 0.5;
+        if fast == (net.line_type(id) == TrainType::HighSpeed) {
+            return vec![];
+        }
+        let pick = if fast { TrainType::HighSpeed } else { TrainType::Train };
+        net.line_data(id).map(|d| Op::Line { id, data: Some(LineData { pick, ..d }) }).into_iter().collect()
     }
 
     /// T-4037: ops moving each anchor on a piece `der` derived again to its platforms' middle on the piece as it is now

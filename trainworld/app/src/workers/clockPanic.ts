@@ -73,11 +73,6 @@ function modelNow(a: TrackApi): Kept {
 // or once the journal is long. A recovery opens the last copy and makes the journalled edits again, in order. Every
 // other edit takes a whole copy where it always did, so the journal never holds an edit after one it cannot replay.
 
-/** edits that change only the network, with no money or worker state of their own: made again by `apply` alone (a
- * stop edit with `autoFast` swaps a line's type and settles owed services, so it is not one) */
-function replayable(op: EditOp): boolean {
-  return !!TRAITS[op.op].replayable && !("autoFast" in op && op.autoFast);
-}
 interface Journalled { op: EditOp; at: number }
 let journal: Journalled[] = [];
 /** edits applied so far (`noteApplied`), and how many the last whole copy holds: an edit whose follow-up ends after a
@@ -117,7 +112,7 @@ export const panicState = {
  * fleet are read; any other edit, and a call with none, takes the whole copy. */
 export function keep(edit?: { op: EditOp; n: number; at: number }) {
   try {
-    if (edit && kept && copyKeepsIds && !unjournalled && replayable(edit.op) && cs.api!.save_keeps_ids()) {
+    if (edit && kept && copyKeepsIds && !unjournalled && TRAITS[edit.op.op].replayable && cs.api!.save_keeps_ids()) {
       if (edit.n > copyHolds && edit.n > lastJournalled) {
         journal.push({ op: edit.op, at: edit.at });
         lastJournalled = edit.n;

@@ -75,6 +75,12 @@ impl TrackApi {
         self.join = on;
     }
 
+    /// The line the player is drawing: while set, each edit that routes it also picks its type, high-speed trains
+    /// where more than half its km is high-speed track, else ordinary ones. None at the end of each action.
+    pub fn auto_type(&mut self, line: Option<u32>) {
+        self.w.auto_type = line;
+    }
+
     pub(super) fn done(&mut self, r: Result<EditResult, Vec<Issue>>) -> u32 {
         self.done_with(r, None, false)
     }

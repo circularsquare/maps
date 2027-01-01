@@ -525,7 +525,7 @@ fn t6477_runs_on_sends_no_walk() {
 
 /// A built double track with two stations, high-speed or not, its track in slot `ordinary` made ordinary; and a line
 /// with only its first stop, as a new line has after one click.
-fn one_stop_line(hsr: bool, ordinary: Option<u32>) -> (TrackApi, u32, [u32; 2]) {
+pub(super) fn one_stop_line(hsr: bool, ordinary: Option<u32>) -> (TrackApi, u32, [u32; 2]) {
     use crate::track::params::TrackKind;
     use crate::track::wasm::test_util::{ends, free, place};
     let mut a = api();
@@ -548,9 +548,9 @@ fn shares_after_click(a: &mut TrackApi, l: u32, stops: &[u32]) -> [f64; 2] {
     a.set_answer_first(true);
     assert_eq!(a.set_stops(l, stops), 0, "{}", a.issues());
     assert!(a.owes());
-    let answered = a.line_fast_share(l);
+    let answered = a.w.net.line_fast_share(l);
     a.settle_owed();
-    [answered, a.line_fast_share(l)]
+    [answered, a.w.net.line_fast_share(l)]
 }
 
 fn t8637_the_high_speed_share_follows_the_route_the_click_made() {

@@ -21,7 +21,7 @@ import { fleetKind, trainFleet } from "../../game/fleets";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
 import { MAX_TYPED_VEHICLES, loopHalves, type LineInput, type LineStats, type StationInput } from "../../game/types";
-import { display, inClickOrder, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool } from "../../game/ui";
+import { display, inClickOrder, lineDraft, newLine, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool } from "../../game/ui";
 import { purposeBeforeTrips } from "../../game/tripText";
 import { dailyRiders } from "../../map/trackHover";
 import { CROWD_LOAD_FROM, CROWD_LOAD_STRONG, FULL_FLOOR } from "../../map/rendererShaders";
@@ -552,7 +552,11 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
     const need = fleetOf(st) * (carsAs(st, type, shortestPlatform(plats).platCap) - has);
     return need > 0 ? "\n" + carsBought(trainKind(m, type), need) : "";
   };
-  const pick = (type: LineStats["type"]) => { if (type && type !== st.type) void edit({ op: "lineType", line: l.num, type }); };
+  const pick = (type: LineStats["type"]) => {
+    if (!type || type === st.type) return;
+    if (newLine.peek()?.line === l.num) newLine.value = null; // now, so a stop click before the answer keeps the pick
+    void edit({ op: "lineType", line: l.num, type });
+  };
   const label = pickable(st.type) ? tr("lineInspector.trains", { vehicle: vehicleOf(st) }) : "", picks = picksFor(st.type);
   return (
     <ul class="rows">

@@ -33,7 +33,8 @@ export interface Traits {
   journal?: "unjournalled" | "kept";
   /** ownState only: saved at once when it paid */
   autosaves?: true;
-  /** The crash copy's journal makes it again after a panic (T-4457) */
+  /** It changes only the network, with no money or worker state of its own, so the crash copy's journal makes it again by
+   * `apply` alone after a panic (T-4457) */
   replayable?: true;
   /** Outside the track model's undo history: "off", the page keeps its own steps (game/fareUndo.ts) or none; "drawn", it also
    * changes what is drawn, so an undo after it takes back an older edit than it shows (game/pending.ts) */

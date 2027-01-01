@@ -72,7 +72,7 @@ import { drawBand, placeMarks } from "./toolMarks";
 import { besideFor, joinPoint, onStart, pxPerMetre, snap, spotFamily, trackEndPts } from "./trackSnap";
 import { pointClick, pointHover } from "./toolPoint";
 import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, requestPreview, schedulePaint, segmentClick, showPreview, snapMove, snapReq, standIn, straight, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
-import { addVia, aimAt, autoFast, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
+import { addVia, aimAt, autoFast, lineClick, loopStop, moveVia, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
 
 export class Tools {
   start: Placed | null = null;
@@ -810,7 +810,6 @@ export class Tools {
   queueStop(station: number, tier?: StopTier, oneWay = false) { queueStop(this, station, tier, oneWay); }
   platformStop(station: number, side: number, place: number) { platformStop(this, station, side, place); }
   autoFast(id: number): boolean { return autoFast(id); }
-  noteFast(id: number) { noteFast(id); }
 
   // ---------------------------------------------------------------- markers
 

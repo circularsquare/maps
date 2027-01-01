@@ -22,7 +22,6 @@ import { saves } from "./slots";
 import { connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
 import { goneLineFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
-import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
 import { cs, freezeCheckpoint, loanOp, send } from "./clockState";
 import { TRAITS } from "./editTraits";
@@ -93,31 +92,6 @@ const dropWhy = () => ["DropStop"];
 function pickChanged(a: TrackApi, r: number): Applied {
   const skipped = a.last_skipped();
   return { r, skipped, why: r === 0 && skipped ? issues() : undefined };
-}
-
-/** T-1899: a new line's stop edit (`edit`), its trains then high-speed when more than half its
- * route's km is high-speed track and ordinary otherwise. The type is set before the stops in the undo
- * history (an undo takes the stop back first), and nothing the first try bought is kept. T-4272: what answered edits
- * owe is worked out and paid before the cash and fleets are read, as the follow-up would, so putting them back keeps the
- * trains those services bought. */
-function withAutoFast(a: TrackApi, line: number, edit: () => number): Applied {
-  settleOwedNow();
-  const cash = a.cash(), fleets = a.fleets();
-  const back = () => (a.take_back(), a.set_cash(cash), a.set_fleets(fleets));
-  const r = edit();
-  if (r !== 0 || !a.line_path(line).length) return { r };
-  const fast = a.line_fast_share(line) > 0.5;
-  if (fast === (trainTypeOf(a.line_type(line)) === "highSpeed")) return { r };
-  back();
-  if (a.set_line_type(line, trainTypeCode(fast ? "highSpeed" : "train")) !== 0) return { r: edit() };
-  const charge = a.last_charge(), trainCharge = a.last_train_charge();
-  a.join_edit(true); // T-4185: the stops edit takes back with the type, one undo
-  if (edit() !== 0) {
-    a.join_edit(false);
-    back();
-    return { r: edit() };
-  }
-  return { r: 0, charge: charge + a.last_charge(), trainCharge: trainCharge + a.last_train_charge() };
 }
 
 /** T-4713: a header record kept by line id, written under the ids the load will give, of the lines there are
@@ -223,11 +197,13 @@ export function apply(op: EditOp): Applied {
   // an Exact line's Simple schedule comes back as it was left: no edit reaches it, nor a change of train kind
   const exact = "line" in op && typeof op.line === "number" && cs.api!.line_daily_mode(op.line);
   try {
+    if ("autoFast" in op && op.autoFast && "line" in op) cs.api!.auto_type(op.line);
     if (exact) return TRAITS[op.op].simple ? { r: 0, noop: true } : applyInner(op);
     return withKindHeadways(op, () => applyInner(op));
   }
   finally {
     cs.api?.join_edit(false);
+    cs.api?.auto_type();
     const rounds = (cs.api?.settle_rounds() ?? 0) - rounds0;
     if (rounds > 0) freezeCheckpoint("settle", { op: op.op, rounds, ms: performance.now() - start }); // T-4194: ms is the whole edit's
     freezeCheckpoint("apply-end", { op: op.op, ms: performance.now() - start });
@@ -426,14 +402,10 @@ function applyInner(op: EditOp): Applied {
       const [h, m, l] = NEW_LINE.train.trains;
       const tram = a.stops_tram(new Uint32Array(op.stops)); // T-3889: any tram stop
       const type = tram ? TRAIN_TYPES.tram : TRAIN_TYPES.train;
+      if (op.autoFast) a.auto_type(id);
       const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, type.newCars ?? cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
       if (r !== 0) return { r, line: id };
-      // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();
-      if (op.autoFast && a.line_fast_share(id) > 0.5 && a.set_line_type(id, trainTypeCode("highSpeed")) === 0) {
-        charge += a.last_charge();
-        trainCharge += a.last_train_charge();
-      }
       // T-3588: the weekend percent "Apply to all lines" set for new lines
       if (cs.newLineWeekendShare !== null && cs.newLineWeekendShare !== 100 && a.set_line_weekend_share(id, cs.newLineWeekendShare) === 0) {
         charge += a.last_charge();
@@ -474,29 +446,20 @@ function applyInner(op: EditOp): Applied {
       if (r === 0) cs.madeSymbols.set(String(id), symbol);
       return { r, line: id };
     }
-    case "setStops": {
-      const set = () => a.set_stops(op.line, new Uint32Array(op.stops));
-      return op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-    }
+    case "setStops":
+      return { r: a.set_stops(op.line, new Uint32Array(op.stops)) };
     case "toggleStop":
-    case "toggleStops":
-    case "oneWayStop": {
-      const set = () => {
-        switch (op.op) {
-          case "toggleStop": return a.toggle_stop(op.line, op.station);
-          case "toggleStops": return a.toggle_stops(op.line, new Uint32Array(op.stations));
-          case "oneWayStop": return a.one_way_stop(op.line, op.station);
-        }
-      };
-      const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-      if (op.op === "toggleStops" && out.r === FOLD_SPLIT) return out;
-      if (op.op === "toggleStops" && out.r === STOP_NOOP) return { r: 0, noop: true };
-      return withClickTier(a, out);
+      return withClickTier(a, { r: a.toggle_stop(op.line, op.station) });
+    case "toggleStops": {
+      const r = a.toggle_stops(op.line, new Uint32Array(op.stations));
+      if (r === FOLD_SPLIT) return { r };
+      if (r === STOP_NOOP) return { r: 0, noop: true };
+      return withClickTier(a, { r });
     }
-    case "platformStop": {
-      const set = () => a.platform_stop(op.line, op.station, op.side, op.place);
-      return withClickTier(a, op.autoFast ? withAutoFast(a, op.line, set) : { r: set() });
-    }
+    case "oneWayStop":
+      return withClickTier(a, { r: a.one_way_stop(op.line, op.station) });
+    case "platformStop":
+      return withClickTier(a, { r: a.platform_stop(op.line, op.station, op.side, op.place) });
     case "dropStop":
       return refusedAs(a.take_stop(op.line, op.station), dropWhy);
     case "endLineAt":

@@ -16,7 +16,7 @@ Lines are already routed again and sorted onto passing tracks this way, as follo
 
 ## The change
 - **Where:** in `apply_rerouted_inner` (`world/reroute.rs`), after the follow-up that routes the lines again (line 296) and before `passing_stations_touched` (line 300). All track is laid and measured by then. Not at the very end (line 382): a line's pace there includes its type, so a line just made high-speed would not be sorted onto the passing tracks until a later edit.
-- **What:** only for a real edit (`Apply::Edit`), when `auto_type` is a live line that isn't broken, has a route, and has a type the player could pick (`is_picked()`). If `line_fast_share > 0.5` and it isn't high speed, or the other way round, one `follow_up` with `Op::Line` and the new type. Metro and intercity stay on ordinary track, as today.
+- **What:** only for a real edit (`Apply::Edit`), when `auto_type` is a live line that isn't broken, has a route, and runs ordinary or high-speed trains (not all of `is_picked()`, which also holds Metro and Intercity: those are only ever the player's pick). If `line_fast_share > 0.5` and it isn't high speed, or the other way round, one `follow_up` with `Op::Line` and the new type. Metro and intercity stay on ordinary track, as today.
 - **`line_fast_share`** stays as T-8637 wrote it, but moves from `TrackApi` to `Network` (`net/paths.rs`), where the sim can read it. One copy. It reads the line as stored, so an empty way back counts nothing.
 - **The same edit:** `follow_up` puts its inverse into the edit's own and its touched lines into the edit's own, so it is one undo, one redo and one owed piece of work. After a crash the click is made again through `apply`, which names the line again.
 - **Only clicks that stand change the type.** Every take-back inside a click is of a try that ended broken or without a route (`crossovers.rs:314`, `platforms.rs:1413`, `1449`), and those keep the type. So the type never makes `sets_rates` true for them, and taking them back costs what it does on any line. A refused edit is undone before anything is owed. Previews and `row_back` aren't `Apply::Edit`.
@@ -40,8 +40,8 @@ Lines are already routed again and sorted onto passing tracks this way, as follo
 
 ## What the player sees when a click changes the type (big save)
 1. At the click, about 0.4 s: the stop, the route and the train button, all at once. Cash and cars haven't moved.
-2. About 4 s after the last click: trains and figures. Cash falls once, for the new type's cars. Ordinary trains still owed from an earlier click are never bought; ones already bought stay as spares, as today.
-3. Too little cash: cash goes below zero at step 2, as for every stop click (Anita 11-25 and 12-20, a-2026-12-20-23). Today the type change alone is refused.
+2. About 4 s after the last click: trains and figures. Cash falls once, for the new type's cars, if the line can run then. Crossovers a click lays are blueprints until Edit stops closes, so a line that needs them buys its cars only after that. Ordinary trains still owed from an earlier click are never bought; ones already bought stay as spares, as today.
+3. Too little cash: cash goes below zero at step 2, as for every stop click (Anita 11-25 and 12-20, a-2026-12-20-23). A track's New line, which starts with both stops, does the same. Today the type change alone is refused.
 4. Undo of that click: the old route and type; it finishes the owed train work first, so the cars are bought and stay as spares (T-6567), as today.
 5. Still slow: a player with own default headways waits about 4 s on a click that changes the type (`withKindHeadways` joins a second edit). Not fixed here.
 

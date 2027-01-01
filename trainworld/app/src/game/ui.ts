@@ -520,10 +520,9 @@ export const viaTap = signal(false);
 /** T-5158: why the track tool's current ghost is refused (shown in #tool-notes while the ghost is red, null otherwise). */
 export const trackGhostRefusal = signal<string | null>(null);
 effect(() => { tool.value; lineDraft.value.line; loopTap.value = false; viaTap.value = false; stopRowAdd.value = null; trackGhostRefusal.value = null; });
-/** T-1899: the line whose first stops are being picked, from New line until its stop editing ends,
- * and the train type the stops last gave it: its clicks pick high-speed or ordinary trains by the
- * track and prefer stations no trains stop at. Null once the player sets the type by hand. */
-export const newLine = signal<{ line: number; type: import("./trainTypes").TrainType } | null>(null);
+/** T-1899: the line whose first stops are being picked, from New line until its stop editing ends: its clicks pick
+ * high-speed or ordinary trains by the track and prefer stations no trains stop at. Null once the player sets the type by hand. */
+export const newLine = signal<{ line: number } | null>(null);
 /** A newly created line opens its inspector with the default name selected for replacement. */
 export const renameLinePrompt = signal<string | null>(null);
 /** How the Lines and Stations lists are sorted: the column clicked and its direction (T-310). Kept

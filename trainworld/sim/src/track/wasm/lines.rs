@@ -102,6 +102,10 @@ impl TrackApi {
         d.x = Extra::of_high(&d);
         if closed(&d.stops) { close_way(&self.w.net, id, &mut d); }
         let kind = if self.w.net.line_ok(id) { crossovers::EditKind::Add } else { crossovers::EditKind::Priced };
+        // (a line being drawn is never refused for money, as its stop clicks aren't)
+        if self.w.auto_type == Some(id) {
+            return self.unrefused(|a| a.commit_stop_edit(id, d, stops, kind));
+        }
         self.commit_stop_edit(id, d, stops, kind)
     }
     /// Change a line's stops, keeping everything else; the path is found again.

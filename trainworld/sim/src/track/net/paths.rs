@@ -551,6 +551,27 @@ impl Network {
         self.line_back.get(l as usize).and_then(|b| b.as_ref()).map(|b| b.path.clone())
     }
 
+    /// T-1899: the share of what rail line `id`'s trains run, both ways, on high-speed track; 0 with no route.
+    pub(crate) fn line_fast_share(&self, id: u32) -> f64 {
+        if !self.line_ok(id) || self.is_bus(id) || self.is_ferry(id) || self.line_broken[id as usize] {
+            return 0.0;
+        }
+        // (the network's route, not the trains': an answered edit still owes their services)
+        let back = self.back_path(id);
+        let (mut all, mut fast) = (0.0, 0.0);
+        for (r, path) in [Some(self.line_path(id)), back.as_deref()].into_iter().enumerate() {
+            let Some(path) = path else { continue };
+            for (&p, win) in path.iter().zip(self.line_windows(id, r, path)) {
+                let m = win.map_or_else(|| self.entry_len(p), |(a, b)| b - a);
+                all += m;
+                if self.track_kind(path_edge(p), path_key(p)).is_hsr() {
+                    fast += m;
+                }
+            }
+        }
+        if all > 0.0 { fast / all } else { 0.0 }
+    }
+
     /// Return path for a line whose forward run is `(stops, path)` and stored return is `stored`:
     /// `stored` when non-empty, otherwise `path` reversed entry by entry (`reverse_entry`) for an open line,
     /// and empty for a closed loop with no stored return.

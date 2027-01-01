@@ -552,6 +552,268 @@ fn t6567_line_delete_and_new_are_answered() {
     assert_eq!(counted, 0);
     assert_eq!(c.phases().len(), counted * 4);
     assert!(c.line_phases(0).is_empty());
+
+    t8640_a_drawn_line_gets_its_type_in_the_click();
+    t8640_a_drawn_line_starts_with_its_stops_whatever_the_cash();
+    t8640_quick_clicks_buy_only_the_last_types_cars();
+    t8640_the_type_is_read_after_the_clicks_crossovers();
+    t8640_a_try_with_no_route_is_taken_back_owed();
+    t8640_loops_and_trams();
+    t8640_the_type_sorts_the_passing_station();
+}
+
+/// Line `l` as the page draws it: its clicks answered first, its type following its route.
+fn drawing(a: &mut TrackApi, l: u32) {
+    a.settle_owed();
+    a.take_trains_bought();
+    a.set_answer_first(true);
+    a.auto_type(Some(l));
+}
+
+fn type_of(a: &TrackApi, l: u32) -> TrainType {
+    a.w.net.line_type(l)
+}
+
+fn all_high_speed(a: &mut TrackApi) {
+    let edges = live_edges(a);
+    assert_eq!(a.set_edges_kind(&edges, TrackKind::HighSpeed as i32 + 1, &[]), 0, "{}", a.issues());
+}
+
+fn one_stop(a: &mut TrackApi, stop: u32) -> u32 {
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[stop], 6, 4, 2, 0, 0, "Drawn".into()), 0, "{}", a.issues());
+    l
+}
+
+/// Builds the crossovers one-stop line `l` needs with each of `ways`, so that it runs as soon as it has those stops, then
+/// leaves it at its one stop with no cars owned.
+fn build_turns(a: &mut TrackApi, l: u32, ways: &[&[u32]]) {
+    let one = a.line_stops(l);
+    for stops in ways {
+        assert_eq!(a.set_stops(l, stops), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(a.line_running(l), "premise: it runs");
+    }
+    assert_eq!(a.set_stops(l, &one), 0, "{}", a.issues());
+    a.settle_owed();
+    a.set_fleets(&vec![0; a.fleets().len()]);
+}
+
+fn t8640_a_drawn_line_gets_its_type_in_the_click() {
+    let (mut a, l, stops) = runrows_tests::one_stop_line(true, None);
+    build_turns(&mut a, l, &[&stops]);
+    drawing(&mut a, l);
+    let (cash, cars) = (a.cash(), a.fleets());
+    assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
+    assert_eq!(type_of(&a, l), TrainType::HighSpeed, "in the click's own answer");
+    assert!(a.owes());
+    assert_eq!((a.cash(), a.fleets()), (cash, cars.clone()));
+    assert!(a.take_trains_bought().is_empty());
+    a.settle_owed();
+    let hs = TrainType::HighSpeed.spec().fleet;
+    let mut want = cars;
+    want[hs] = a.fleets()[hs];
+    assert!(want[hs] > 0);
+    assert_eq!(a.fleets(), want, "only high-speed cars");
+    let paid = want[hs] as f64 * FLEET_ROWS[hs].price;
+    assert!((cash - a.cash() - paid).abs() < 1e-6, "paid once: {} of {paid}", cash - a.cash());
+
+    // One undo takes back the stop and the type, and the next click gives the type again, as a redo does.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!((type_of(&a, l), a.line_stops(l)), (TrainType::Train, stops[..1].to_vec()));
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!((type_of(&a, l), a.line_stops(l)), (TrainType::HighSpeed, stops.to_vec()));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
+    assert_eq!(type_of(&a, l), TrainType::HighSpeed, "after an undo");
+
+    // No line being drawn, or another one.
+    let plain = |other: bool| {
+        let (mut a, l, stops) = runrows_tests::one_stop_line(true, None);
+        let second = one_stop(&mut a, stops[1]);
+        drawing(&mut a, second);
+        if !other { a.auto_type(None); }
+        assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!([l, second].map(|x| type_of(&a, x)), [TrainType::Train; 2]);
+        a.save()
+    };
+    assert_eq!(plain(true), plain(false));
+
+    // Another type is one the player picked.
+    let (mut a, l, stops) = runrows_tests::one_stop_line(true, None);
+    drawing(&mut a, l);
+    assert_eq!(a.set_line_type(l, TrainType::Metro as u8), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
+    assert_eq!(type_of(&a, l), TrainType::Metro);
+}
+
+/// A track's New line, which starts with both stops, is never refused for money, as its stop clicks aren't.
+fn t8640_a_drawn_line_starts_with_its_stops_whatever_the_cash() {
+    let start = |drawn: bool, cash: f64| {
+        let (mut a, l, stops) = runrows_tests::one_stop_line(true, None);
+        build_turns(&mut a, l, &[&stops]);
+        a.set_cash(cash);
+        let new = a.new_line_id();
+        if drawn { a.auto_type(Some(new)); }
+        let r = a.set_line_with_trains(new, &stops, 6, 4, 2, 0, 0, "New".into());
+        a.settle_owed();
+        (r, a, new, stops.to_vec())
+    };
+    let price = |drawn: bool| {
+        let (r, a, ..) = start(drawn, 1e6);
+        assert_eq!(r, 0, "{}", a.issues());
+        1e6 - a.cash()
+    };
+    let (ordinary, fast) = (price(false), price(true));
+    assert!(0.0 < ordinary && ordinary < fast, "premise: {ordinary}, {fast}");
+    let cash = (ordinary + fast) / 2.0;
+    let (r, a, new, stops) = start(true, cash);
+    assert_eq!(r, 0, "money short: {:?}", a.money_short);
+    assert_eq!((type_of(&a, new), a.line_stops(new)), (TrainType::HighSpeed, stops));
+    assert!((a.cash() - (cash - fast)).abs() < 1e-6, "{}", a.cash());
+
+    let (r, a, ..) = start(false, ordinary / 2.0);
+    assert!(r != 0 && a.money_short.is_some(), "a line not being drawn is refused");
+}
+
+fn t8640_quick_clicks_buy_only_the_last_types_cars() {
+    for fast_last in [true, false] {
+        let mut a = api();
+        a.set_cash(1e6);
+        a.set_route_hsr(!fast_last);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let joint = at_node(&a, crate::track::wasm::test_util::node_near(&a, 3000.0, 0.0));
+        a.set_route_hsr(fast_last);
+        assert_eq!(a.add_route(&ends(joint, free(9000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let stops = [(300.0, "West"), (2700.0, "Mid"), (8700.0, "East")].map(|(x, name)| crate::track::wasm::test_util::place(&mut a, x, 0.0, 120, name));
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = one_stop(&mut a, stops[0]);
+        build_turns(&mut a, l, &[&stops[..2], &stops]);
+        drawing(&mut a, l);
+        let was = a.fleets();
+        let [first, last] = if fast_last { [TrainType::Train, TrainType::HighSpeed] } else { [TrainType::HighSpeed, TrainType::Train] };
+        for (n, want) in [(2, first), (3, last)] {
+            assert_eq!(a.set_stops(l, &stops[..n]), 0, "{}", a.issues());
+            assert_eq!(type_of(&a, l), want, "{n} stops");
+        }
+        a.settle_owed();
+        let now = a.fleets();
+        assert_eq!(now[first.spec().fleet], was[first.spec().fleet], "none of the first click's type");
+        assert!(now[last.spec().fleet] > was[last.spec().fleet]);
+    }
+}
+
+/// Track that is high-speed for 20 m more than half the way, before the click cuts ordinary crossovers into it.
+fn t8640_the_type_is_read_after_the_clicks_crossovers() {
+    use crate::track::wasm::test_util::{edge_at, place};
+    let mut a = api();
+    a.set_route_hsr(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let stops = [place(&mut a, 300.0, 0.0, 120, "West"), place(&mut a, 2700.0, 0.0, 120, "East")];
+    for x in [1000.0, 1540.0, 2040.0] {
+        assert_eq!(a.add_point(edge_at(&a, x), x, 0.0), 0, "{}", a.issues());
+    }
+    // (both tracks high-speed for 540 m, neither for 500 m, one elsewhere)
+    let [both, neither] = [1300.0, 1800.0].map(|x| edge_at(&a, x));
+    let edges: Vec<u32> = live_edges(&a).into_iter().filter(|&e| e != both).collect();
+    let slots: Vec<u32> = edges.iter().map(|&e| if e == neither { 3 } else { 1 }).collect();
+    assert_eq!(a.set_edges_kind(&edges, TrackKind::Regular as i32 + 1, &slots), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = one_stop(&mut a, stops[0]);
+    drawing(&mut a, l);
+    assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
+    let share = a.w.net.line_fast_share(l);
+    assert!(share < 0.5 && share * 4800.0 + 58.0 > 2400.0, "premise: only the crossovers make it less than half, {share}");
+    assert_eq!(type_of(&a, l), TrainType::Train);
+    a.settle_owed();
+    assert_eq!(type_of(&a, l), TrainType::Train);
+}
+
+fn t8640_a_try_with_no_route_is_taken_back_owed() {
+    let mut s = crate::track::wasm::test_util::scenes::straight(2, 8000.0, &[(500.0, "A"), (4000.0, "B"), (7500.0, "C")]);
+    let a = &mut s.a;
+    all_high_speed(a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (l, other) = (one_stop(a, s.stations[0]), one_stop(a, s.stations[0]));
+    build_turns(a, l, &[&s.stations, &s.stations[..2]]);
+    drawing(a, l);
+    assert_eq!(a.set_stops(l, &s.stations), 0, "{}", a.issues());
+    assert_eq!(type_of(a, l), TrainType::HighSpeed);
+    a.settle_owed();
+    assert_eq!(a.set_stops(other, &s.stations[..2]), 0, "{}", a.issues());
+    assert!(a.owes_trains());
+    let kept = |a: &TrackApi| (a.cash(), a.fleets(), type_of(a, l), a.w.net.line_data(l));
+    let was = kept(a);
+
+    // What `commit_line_in` does with a removal that ends with no route.
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.drop_stops(&a.w.net, |_, _, stop| stop.node != s.stations[1]);
+    assert_eq!(a.commit_unrouted(l, &d, vec![], crate::track::wasm::crossovers::EditKind::Removal), 0, "{}", a.issues());
+    assert!(a.w.net.line_path(l).is_empty(), "premise: no route");
+    assert_eq!(type_of(a, l), TrainType::HighSpeed, "a line with no route keeps its type");
+    a.take_back();
+    assert!(a.owes_trains(), "the other line's click is still owed");
+    assert!(kept(a) == was);
+}
+
+fn t8640_loops_and_trams() {
+    let mut r = crate::track::wasm::test_util::scenes::double_ring();
+    // (the ring is built)
+    let edges = live_edges(&r.a);
+    assert_eq!(r.a.rebuild_pieces(&edges, &[], 99.0, TrackKind::HighSpeed as i32 + 1, &[]), 0, "{}", r.a.issues());
+    let l = one_stop(&mut r.a, r.st_a);
+    drawing(&mut r.a, l);
+    for stops in [&[r.st_a, r.st_b][..], &[r.st_a, r.st_b, r.st_c, r.st_d, r.st_a]] {
+        assert_eq!(r.a.set_stops(l, stops), 0, "{}", r.a.issues());
+        assert!(r.a.owes() && !r.a.line_broken(l));
+        assert_eq!(type_of(&r.a, l), TrainType::HighSpeed);
+    }
+
+    let (mut a, [_, tram, east]) = tram_tests::tram_between_rail();
+    let rail: Vec<u32> = live_edges(&a).into_iter().filter(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Regular).collect();
+    assert_eq!(a.set_edges_kind(&rail, TrackKind::HighSpeed as i32 + 1, &[]), 0, "{}", a.issues());
+    let l = one_stop(&mut a, tram);
+    drawing(&mut a, l);
+    assert_eq!(a.set_stops(l, &[tram, east]), 0, "{}", a.issues());
+    assert!(a.w.net.line_fast_share(l) > 0.5, "premise: mostly on high-speed track");
+    assert_eq!(type_of(&a, l), TrainType::Tram);
+}
+
+/// A line drawn beside an express of the same pace is the faster one once its trains are high-speed.
+fn t8640_the_type_sorts_the_passing_station() {
+    let scene = |by_hand: bool| {
+        let mut s = crate::track::wasm::test_util::scenes::straight(2, 8000.0,
+            &[(500.0, "A"), (2250.0, "X"), (4000.0, "B"), (5750.0, "Y"), (7500.0, "C")]);
+        let a = &mut s.a;
+        all_high_speed(a);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let b = s.stations[2];
+        assert_eq!(a.set_station_upgrade(&[b], crate::track::upgrades::PASSING, true), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let quick = [s.stations[0], b, s.stations[4]];
+        let [express, _] = [&quick[..], &s.stations].map(|stops| {
+            let l = one_stop(a, stops[0]);
+            assert_eq!(a.set_stops(l, stops), 0, "{}", a.issues());
+            passloop_tests::construct_if_planned(a, l);
+            l
+        });
+        let slots = |a: &TrackApi, l: u32| [0, 1].map(|r| {
+            let net = &a.w.net;
+            net.place_slot(b, net.line_runs(l)[r].iter().find(|x| x.node == b).unwrap().place.unwrap())
+        });
+        assert!(slots(a, express).iter().all(|x| [1, 2].contains(x)), "premise: the express is inside, {:?}", slots(a, express));
+        let l = one_stop(a, quick[0]);
+        drawing(a, l);
+        if by_hand { a.auto_type(None); }
+        assert_eq!(a.set_stops(l, &quick), 0, "{}", a.issues());
+        if by_hand { assert_eq!(a.set_line_type(l, TrainType::HighSpeed as u8), 0, "{}", a.issues()); }
+        assert_eq!(type_of(a, l), TrainType::HighSpeed);
+        [express, l].map(|l| slots(a, l))
+    };
+    let drawn = scene(false);
+    assert!(drawn[0].iter().all(|x| [0, 3].contains(x)) && drawn[1].iter().all(|x| [1, 2].contains(x)), "{drawn:?}");
+    assert_eq!(drawn, scene(true));
 }
 
 fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {

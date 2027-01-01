@@ -24,8 +24,6 @@ export const trainTypeCode = (type: TrainType): number => ORDER.indexOf(type);
 
 /** Whether the player picks this type for a line (sim `TrainType::PICKS`); any other comes from the line's stops. */
 export const pickable = (type: TrainType | undefined): boolean => !!type && TRAIN_TYPES[type].pick;
-/** The player's pick behind a line's type, "train" where the stops give the type. */
-export const pickOf = (type: TrainType | undefined): TrainType | undefined => (type && !pickable(type) ? "train" : type);
 
 /** Train and high speed keep their original save keys. */
 export const HEADWAY_KEYS = {

@@ -7,7 +7,6 @@ import { settleNewLineColour } from "../game/lineColour";
 import { exactRows, lastRowAt, placeNow, type PlaceRef } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { stopClick } from "../game/routeFaults";
-import { pickOf } from "../game/trainTypes";
 import { type RailAddPosition, stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
@@ -307,7 +306,7 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
   }, { station, undo: () => tk.stops?.clearHot() }).finally(() => tk.stops?.settlePlatform(id, station));
 }
 
-/** A stop edit of line `id` is in the world: the line tool's stops follow, and a new line's type and colour. `spot`: what was
+/** A stop edit of line `id` is in the world: the line tool's stops follow, and a new line's colour. `spot`: what was
  * clicked (`spotOf`). */
 function stopEdited(tk: Tools, id: number, clickTier: [number, number] | undefined, spot: string) {
   if (tool.peek() === "line" && lineDraft.peek().line === id) {
@@ -315,7 +314,6 @@ function stopEdited(tk: Tools, id: number, clickTier: [number, number] | undefin
     if (latest) lineDraft.value = { line: id, stops: latest.stops.map(Number) };
     if (clickTier?.[0] === 4) tk.stops?.noteReversal(spot, clickTier[1]);
   }
-  tk.noteFast(id);
   void settleNewLineColour(id);
 }
 
@@ -365,21 +363,5 @@ async function toggle(tk: Tools, station: number, id: number, game: number, refu
   }
 }
 
-/** T-1899: whether a stop edit on `id` picks its train type by the track: while it is the new line
- * and the player has not set the type by hand since the last stop edit. */
-export function autoFast(id: number): boolean {
-  const n = newLine.peek();
-  if (n?.line !== id) return false;
-  const type = pickOf(clickWorld()?.lineStats[String(id)]?.type);
-  if (type && type !== n.type) {
-    newLine.value = null;
-    return false;
-  }
-  return true;
-}
-
-/** T-1899: the type the new line's stops gave it, to tell a later change by hand. */
-export function noteFast(id: number) {
-  const type = pickOf(clickWorld()?.lineStats[String(id)]?.type);
-  if (newLine.peek()?.line === id && type) newLine.value = { line: id, type };
-}
+/** T-1899: whether a stop edit on `id` picks its train type by the track. */
+export const autoFast = (id: number): boolean => newLine.peek()?.line === id;
