@@ -152,3 +152,8 @@ Review: artifacts/trainworld/review/t8614-T-8614-code-written-202612312227036901
 - A trip opened from bubbles passes the cell ids it already has (`TripPlaces.near/far`, `own`, `to`, `a.best`/`b.best`) to `trip`. Nothing looks the cell up again by position. Free map clicks, station ends and travel time keep the real-cell lookup.
 - Tests: a home bubble and an attraction over 600 m from a pack cell give a trip with the purpose's count, both ways round; the same for one within 600 m, with the attraction's own walk.
 - One-off count, not a check: subzones before and after on the typical and the big save, and how many stations change land part from the `access.rs` search.
+
+## Landing 2 after its review (January 1, settled by the orchestrator)
+- **Islets near an inhabited island that is off the main land (finding 3):** every attraction is searched. The nearest cell's part is kept only when that cell is within `NEAR_CELL_M` (600 m: the Statue of Liberty). Farther out the islet has a part of its own.
+- **Bridges the walking map lacks (finding 7):** Goat Island, Belle Isle and Jinji Lake are accepted as they are for 0.6: three places, about 22,000 visits a day worldwide, reached by the player's transit. After 0.6 world data stores one fact per attraction in the data run (its land, with the ways a car may use drawn in, holds a cell), and `islands::parts` skips those. Until then no list by hand.
+- Findings 1, 2, 4, 5 and 6 are built as the review writes them. An attraction whose land can't be checked draws nobody, as on master.

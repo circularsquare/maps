@@ -251,6 +251,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.
   - Other: notes/T-263.md
+- T-8642 [P4] {L:attractions} Goat Island and Belle Isle can be driven to again
+  - Context: From T-8614 landing 2: the walking map lacks their road bridges (also Jinji Lake in Suzhou), so only transit reaches them. World data stores one fact per attraction in its data run after 0.6: whether its land, with drivable ways drawn in, holds a cell. The sim skips those. Alcatraz must stay an island.
+  - Goal: Sights with a road bridge get drivers, Alcatraz doesn't
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
