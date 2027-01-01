@@ -1,6 +1,7 @@
 # T-8739: one page setting for every file address the game uses
 
 Planned 2027-01-01 on master 0bdfc21e2. Nothing built, no game run, no code changed. It replaces the section "T-8739" in [T-8736-plan.md](T-8736-plan.md), whose model it keeps.
+Revised the same day after its check ([T-8739-check.md](T-8739-check.md), pass with fixes): both fixes are in "Tests".
 **[read]** in code. Not in this task: packing hills and railways (T-8740), anything in `desktop/` or `main.ts` (T-8736, being built).
 
 ## Model
@@ -66,11 +67,11 @@ This is all T-8740 needs: a hill tile is asked for as `net/s3.amazonaws.com/elev
   - `openMapTiles` with a stubbed fetch: the index is asked for in the folder, its tile addresses come back in the folder, also by the second route (`//planet`);
   - `regionsJson` returns a base in the folder;
   - every address asked for passes `mayAsk` of `desktop/files.cjs` once its folder is taken off. Comment cites docs/architecture.md "Threads, pipeline and determinism", where data addresses are described.
-- **One game run** (row "App logic"): a one-off script in `artifacts/trainworld/scratch/t8739/`, on the worker's own Vite. It adds the setting to the page, pointing at a made-up folder on the same address, and answers that folder from the web.
+- **One game run** (row "App logic"): a one-off script in the worker's own scratch folder, `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/<tree>/`, by its full path, on the worker's own Vite. It adds the setting to the page, pointing at a made-up folder on the same address, and answers that folder from the web.
   New York, hills on, satellite on for one view. It must show: street map, hills and satellite drawn; no request straight to any of the five hosts; each folder address passes `mayAsk`. One picture. Railways come from beside the page on a dev server, so the unit test covers them.
   The website without the setting is what every other check already runs.
 
-**Done:** `npm run check --prefix trainworld/app`; `node trainworld/checks/ts-test.mjs src/game/dataBase.test.ts`; the run above; `node trainworld/checks/gates.mjs --change feature`. Allowed for a Claude worker; Gemini may not run the scratch script.
+**Done:** `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/game/dataBase.test.ts`; the run above; `node trainworld/checks/gates.mjs --change feature`. All allowed for a Claude worker.
 
 **Later, not the worker's:** the next time the orchestrator has a build with this in it, `node trainworld/desktop/trial.mjs --only same,disk` on that build, which is T-8736's open half of its step 5.
 

@@ -51,7 +51,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8732 [P2] {L:releases} {after:T-8720} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
-- T-8743 [P3] {L:releases} {waits:a plan, being written} Each release keeps what its error lines need
+- T-8743 [P3] {L:releases} Each release keeps what its error lines need
   - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
   - Goal: An error line from a live version leads to the line of code
 
@@ -121,7 +121,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8736 [P3] {L:steam} The downloadable game's own window opens the game (taking, 2027-01-01, agent desktop)
   - Context: Landings 2 and 5 of notes/T-3853-plan.md: the street map's address as a page setting, then the Electron app. Windows and Linux first, no Mac (Anita 01-01: 'um. okay'). Her 01-01: pack satellite, hill shading and real railways into each region's download too, ideally in the first release. Plan first: sizes per region and whether each licence allows it.
   - Goal: A Windows program opens the game, plays with internet, and keeps its saves after closing
-- T-8739 [P3] {L:steam} {waits:a plan: which addresses, one place, read by the app and the website} One page setting for every file address the game uses
+- T-8739 [P3] {L:steam} {waits:T-8736, whose builder adds the page setting it reads} One page setting for every file address the game uses
   - Context: From notes/T-8736-plan.md: satellite, hills, railways and the street map each have their own address in the code, so an app can't answer from disk. One setting in the page names them all. 35 to 50 minutes.
   - Goal: The downloadable game can serve every map layer itself; the website does as today
 - T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
@@ -131,6 +131,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
   - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
   - Goal: Places come with openly licensed satellite pictures that look as good as today's
+- T-8753 [P3] {L:steam} {after:T-8736} The downloadable game is packed into an installer for Windows
+  - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list; updates and signing are to be settled in its plan.
+  - Goal: One file a player downloads, installs and plays with
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -418,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
   - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
   - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
-- T-8704 [P2] {L:passing-tracks} {waits:one plan with T-8652 and T-8699 by the track lead} Gaps at line ends lose the fewest trips
+- T-8704 [P2] {L:passing-tracks} {waits:Anita's yes to minutes at the ends, and T-8665 on master (timing.rs)} Gaps at line ends lose the fewest trips
   - Context: From T-8683's review, findings 3 and 4: the cap of 1 in 10 lets a line of 20 trains run 18 where 19 ran 19, lines still miss up to 13% of departures, and a new search can jump from two gaps to none.
   - Goal: The game picks the number of empty gaps that loses the fewest trips, counting standing trains and missed departures, and adding a train never lowers the trips.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
