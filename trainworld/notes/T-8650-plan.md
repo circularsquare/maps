@@ -2,11 +2,13 @@
 
 The plan is `trainworld/notes/T-5138-A4-plan.md`, all of it; the wording of every text is in `trainworld/notes/T-5138-texts.txt`. This file holds only the files for the launch.
 
+**From the last check (T-8650-check.md), taken whole; it wins over T-5138-A4-plan.md where they differ:** a run of pictures reads the account and `accountList` when it starts, not when it is asked for, and the queue starts afresh when the account changes. The start menu's pictures (`settleNow`) use the same queue. One test: a run waits, the account changes, and no picture is asked for under the new one. The count "as many `/games` as master" holds only while no second panel or delete question opens with pictures still coming: count it that way.
+
 ## Production files
 - `trainworld/app/src/game/withFriends.ts#*`
 - `trainworld/app/src/ui/WithFriends.tsx#*`
 - `trainworld/app/src/workers/cloud.ts#AccountList#listGames`
-- `trainworld/app/src/game/accountGames.ts#refreshAccountGames#pictures#elsewhereAt`
+- `trainworld/app/src/game/accountGames.ts#refreshAccountGames#pictures#elsewhereAt#settleNow`
 - `trainworld/app/src/game/accountGames.test.ts`
 - `trainworld/app/src/game/account.ts#AccountConfig#FriendsState`
 - `trainworld/app/src/game/friends.ts#friendError#call`
