@@ -1,5 +1,7 @@
 # T-8580: a waypoint past a line's last stop takes the turn with it
 
+**Approved while it was built (orchestrator, 2026-12-31 19:45):** with only the sign against arriving trains lit, the test's "no slower" becomes two exact comparisons: the distance driven equals that of the same line without a Terminal, and the round trip time equals that of the line without a Terminal and with that same platform picked. (Against the line that stops on the way out it came to 795.5 s and 794.3 s: same track, braking in other places.) Also changed, beyond the list below: `net/costs.rs` (the distance formula as its own function), `net/cycle.rs` and `net.rs` (re-exports), `docs/code-map.md`.
+
 Checked twice: failed first (`T-8580-check.md`), then pass with fixes (`T-8580-check2.md`). All findings are worked in.
 
 Plan, 2026-12-31, by the track lead. [R] = read in the code of tree `t8371b` (T-8371 landing 2, on 97e7de87b), [T] = tried on that tree's WASM, [I] = inferred, check it first. Rust paths are under `trainworld/sim/src/track/`.
