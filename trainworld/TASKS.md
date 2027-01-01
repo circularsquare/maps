@@ -231,7 +231,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6, and Anita's answer a-2027-01-01-21} Visitors to an attraction near a zone border count once
-  - Context: Step 1 (islands and 3 km reach) lands for 0.6. Left: 4,291 sights near a zone border send full visitors from every open zone near. notes/T-8614-3-plan.md shares them by the people near, with the game's border factors, one file made with each freeze. After T-8642's data run and Anita's answer on West Jerusalem and Ramallah.
+  - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
@@ -384,12 +384,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} {waits:T-8571 and T-8572 on master, same files} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
-- T-8656 [P3] {L:real-networks} {waits:T-8571 on master, same file} A track graph older than its map is refused
+- T-8656 [P3] {L:real-networks} A track graph older than its map is refused
   - Context: Graphs for China, India and Türkiye, cut again, are better: hops off track 335 to 142, one hop in Bengaluru worse (notes/T-8656.md has the commands). Put them in place once T-8641's trials end. No step cuts a graph again after a new extract: realnet.line_graph should refuse an older one, as it does a missing one. After T-8571.
   - Goal: Routing never uses a track graph older than its region's map
 - T-8657 [P4] {L:real-networks} Real lines get the train that still fits
-  - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. In Rome nine lines share a track that ends 84 percent full under a 90 percent target, and FL7 drops from 4.8 to 3.7 an hour. From T-8593's plan. T-8572 may hide it: count again after it lands.
+  - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. Rome: FL7 4.8 to 3.7 an hour on track 84 percent full. T-8572's proof, likely the same but not traced: Berlin's 93 Bisamkiez 2.1 to 1.1 at 81 percent, S46 7.9 to 6.0 (scratch/t8572/proof/ber_compare.txt). Count again after T-8572 lands.
   - Goal: No line in the starting networks loses a train its track has room for
+- T-8661 [P2] {L:real-networks} No two real lines run the same stops
+  - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
+  - Goal: No two lines in a real network have the same stops, and Rome loses no trains to doubles.
 - T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -454,7 +457,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Part 2, after 0.6: the rest of the memory. Converting game-day-324 takes 1,116 MB, against 608 MB in 0.5.2.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
-- T-8645 [P4] {L:edit-speed} {waits:T-8614 on master, the same lines} Dakhla's stations still hold up a big save's opening
+- T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
   - Goal: No one city takes more than a few seconds of a save's opening
 - T-8655 [P4] {L:edit-speed} {waits:T-8438 on master, same files} Hovering a line with many stops counts less
