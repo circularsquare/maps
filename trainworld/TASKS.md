@@ -123,7 +123,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
-- T-8741 [P3] {L:steam} {waits:the satellite samples of 40 cities, being checked} Satellite pictures a download may include
+- T-8741 [P3] {L:steam} {waits:a second look at the 13 weak cities in older years, if Anita says yes} Satellite pictures a download may include
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
   - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
   - Goal: Places come with openly licensed satellite pictures that look as good as today's
@@ -273,7 +273,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
-- T-8737 [P2] {L:schematic} {waits:a design and pictures for Anita, being written} Players can adjust their schematic map by hand
+- T-8737 [P2] {L:schematic} Players can adjust their schematic map by hand
   - Context: Anita 01-01: many players love their schematic maps, export them and fix them in an image editor. She wants nudging lines, stations and maybe water in the game, easier than an image editor but still powerful. Design first, with pictures.
   - Goal: Anita has picked a design from pictures, and a plan says how the changes survive edits to the network
 
@@ -442,13 +442,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8715 [P2] {L:real-networks} {waits:T-8653 (ringway) on master; plan written} Track planner counts a one-way ring's trains on one track
   - Context: From T-8653: the planner still counts the trains of a ring that runs one way per line on both tracks. Berlin's S41 runs 14.7 trains an hour and S42 16.0, the map asks 18.25.
   - Goal: Berlin's ring lines get within one train an hour of the map's figure, before the networks are rebuilt.
+- T-8744 [P2] {L:real-networks} {waits:a diagnosis and plan, being written} Real networks miss stations outside the city's region
+  - Context: 0.6, Discord 01-01 14:35 to 15:07, three players: in Toronto and Chicago nearly every station outside the region's border is missing from the real network, tracks run on. Also Chicago track shown as quad that isn't, Toronto's College and Spadina tram crossing wrong.
+  - Goal: A line that runs past the region's border keeps its stations, or stops at the border
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
 - T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type (taking, 2027-01-01, agent sometracks)
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
-- T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform (taking, 2027-01-01, agent ringclose)
+- T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform
   - Context: Was T-7669, folded into T-8065 and taken out again 12-28, since it changes where trains stop. No player report. Section 5 of notes/T-8065-plan.md has what was tried, notes/T-7661-check.md point 6 the gaps. First put the lap right in edited_stops_in, where a loop against a one-sided platform comes out several laps long. Needs a plan by the track lead
   - Goal: One rule says where each lap of a loop stops, and no loop comes out longer than drawn
 - T-8304 [P4] {L:track-rework} {goal:T4} {waits:Anita: a new rule needs her OK} Branch from a station whose platform splits over a fork
@@ -545,6 +548,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: The code is in and the line file is proven equal. Left, world data's: bfb's missing unit, the map file links, India's batch 5 run with the added zones, then check.py after (notes/T-7722.md).
   - Goal: Every town in Nepal and Bhutan belongs to its own country
   - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
+- T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone
+  - Context: Samarkand's southwest: 98,750 people in no zone (report 1797256029). Gaps between zones are filled only up to 50 km2 (PIECE_MAX_KM2 in zone_borders.py), and a unit's leftover is kept only from 10% or 200 km2. Isfahan's north edge (141 km2) and Formosa in Argentina look the same, untested. Table: scratch/batchready/ready.md.
+  - Goal: People between two zones belong to one of them, before Uzbekistan's turn in batch 6
+  - Other: zone_borders.py, osm_units.py
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
@@ -610,7 +617,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany (taking, 2027-01-01, agent frstudents)
+- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany
   - Context: The US is done: 227 zones use official counts since 12-29. Now France, by notes/T-315-plan.md: 3,059,745 students from the ministry's file, downloaded 01-01; Paris has 111,000 today and 405,000 officially. Germany is T-8734. Needs a run over 129 zones afterwards.
   - Goal: Students in French zones are on the right campuses, by official counts
   - Other: notes/T-315.md; sources found 01-01: artifacts/trainworld/scratch/studentsrc/sources.md
@@ -625,3 +632,6 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
 - T-8734 [P3] {L:jobs-places} {after:T-315} German students are where their universities are
   - Context: Landing B of notes/T-315-plan.md: Destatis counts per site (689 sites, 2,864,160 students, downloaded 01-01) have towns only in their names, so a hand-checked table of places is needed. Today Munich has 57,000 students, officially 111,000.
   - Goal: Every German site's students are in its town, and the national total is exact
+- T-8746 [P3] {L:jobs-places} {after:T-8734} Run the official student counts into France and Germany's zones
+  - Context: T-315's code (France) and T-8734's (Germany), then world data's run over up to 129 zones, recipe in notes/T-315-plan.md sections 6 to 8, about an hour at 4 cores. Read Paris's campus outlines again first: only 4 of 800 are known.
+  - Goal: Students in French and German zones in the game match the official counts
