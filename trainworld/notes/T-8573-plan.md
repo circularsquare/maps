@@ -1,9 +1,9 @@
 # T-8573: Real railways get the number of tracks the map shows
 
-From master's code; the rule was tried in a scratch copy on eight saved plans. Nothing was built, no save made. Scripts and trial: `artifacts/trainworld/scratch/t8573p/` (`trial.patch`; its switch `VAR=O` is the form below).
-**Small**: about 12 lines of Python in one file, two tests. After 0.6, for the next rebuild. The 63 shipped networks stay as they are.
-Worth building for Ladozhsky and for steady counts; most of the invented track stays until T-8638.
-**What a player gets:** in a rebuilt Saint Petersburg the line out of Ladozhsky has its 3 double tracks again. In Osaka and Moscow some double tracks that exist only on our side go. PATH is not in this task (see below). **Goal, suggested:** "A main line's double tracks don't depend on which of the map's two tracks each line was drawn on, and its trains run as well as in the shipped networks."
+From master's code; the rule was tried in a scratch copy on all 63 saved plans. Nothing was built, no save made. Scripts and trial: `artifacts/trainworld/scratch/t8573p/` (`trial.patch`; the form below is its switch `VAR=R FILL=1.0`).
+**Small**: about 15 lines of Python in one file, three tests. After 0.6, for the next rebuild. The 63 shipped networks stay as they are.
+**What a player gets:** in a rebuilt Saint Petersburg the line out of Ladozhsky has its 3 double tracks again. Melbourne, Osaka, Madrid, Lisbon and Fukuoka lose double tracks that exist only on our side. No city's plan holds fewer suburban trains than today, and seven hold more. PATH is T-8641.
+**Goal, suggested:** "A main line's double tracks don't depend on which of the map's two tracks each line was drawn on, and its trains run as well as in the shipped networks."
 
 ## Where the count comes from (`realcorridors.build`, the loop that sets `cap` and `fresh`)
 1. `cap` starts from the map: half the parallel tracks within 30 m, rounded up.
@@ -13,56 +13,65 @@ Worth building for Ladozhsky and for steady counts; most of the invented track s
 - **Second fault:** a piece partly in tunnel counts only tracks with its first stretch's tunnel tag, so some count 0 (Osaka 87 km, New York 36, Moscow 25). Compare each sample with the tunnel tag of the mapped track nearest it instead.
 
 ## The rule
-**Main-line trains of one company share whatever tracks are there.** On a piece where every line is main line and of one operator, `apart` is not used. Steps 1 and 3 stay, and so does the fill of 0.6. Anything else keeps `apart`: metros, trams, two companies side by side, a metro and a main line on one piece.
+1. **Main-line trains of one company share whatever tracks are there.** Where every line on a piece is main line and of one operator, `apart` is not used.
+2. **A main line gets more track once a double track is over 1.0 full,** not 1.15 (`APART_LOAD_RAIL`, beside `PACK_LOAD_RAIL`). It is still filled to 0.6.
 
-## Which limit is right: 0.6
-Evidence: 652 suburban lines in 15 saves already built (`real63/out`, `real63old/out`; script `fill.mjs`). "Full" is the planner's own load for the trains asked, on the double track each line was really laid on.
+Anything else stays as it is: metros, trams, two named companies, a metro and a main line on one piece.
+
+**Where the data names no operator, all main lines count as one company.** That is every city made from OSM, and London's National Rail. The test works only in Tokyo, Paris, New York, Toronto, Sendai and for London's Overground. It earns its one condition in Tokyo: without it Keisei's main line and JR's Narita branch share one double track for 7.5 km and go 3 km round.
+- **What its absence costs:** nothing found. Lines of two OSM names lose a double track on 36 km: Melbourne 20 (Metro and V/Line), Osaka 12, Fukuoka 3, Lisbon 1. On all of it the map shows no more tracks than the rule gives.
+- **Filling it from OSM** would be easy (the tags are in the extract) but wrong: JR West and JR Kyushu are each spelled two ways, Berlin has DB Regio three ways, and companies share track. A name doesn't say whose track it is.
+
+## The limits: add past 1.0, fill to 0.6
+Evidence: suburban lines in saves already built (`real63/out`, `real63old/out`; `fill.mjs` on 15 saves, `fill2.mjs` on 20 for the last three rows). "Full" is the planner's own load for the trains asked, on the double track each line was really laid on.
 
 | Busiest double track | Lines | Run under 90% of the trains asked | Held for over a fifth of the trip |
 |---|---|---|---|
 | 0.45-0.6 | 122 | 1% | 1% |
 | 0.6-0.75 | 56 | 0% | 9% |
 | 0.75-0.9 | 55 | 9% | 31% |
-| 0.9-1.05 | 68 | 25% | 29% |
-| 1.05-1.2 | 37 | 73% | 35% |
+| 0.95-1.0 | 21 | 19% | 43% |
+| 1.0-1.05 | 29 | 45% | 31% |
+| 1.05-1.1 | 23 | 61% | 26% |
 
-- Where we add track we choose how full it gets, so fill to 0.6. Filling to 0.9 would have put Ladozhsky and Vitebsky at 0.75-0.9. That part of the earlier trial is dropped. **When to add stays 1.15, as today.** Between 0.9 and 1.15 the plan trims trains to fit, as it does now. Adding from 0.9 gives more invented track than today: Moscow 279 km against 218, Osaka 161 against 118.
+With 1.15 kept, Lisbon's plan holds 50 trains an hour, not 55 (one line down 18%), and 21 lines in Osaka fall by more than 5%. Adding from 0.9 gives far more invented track (Osaka 161 km).
 
-## Tried on the saved plans (`real63/out`, main line only)
-Extra track is km of double track over the map's count. Trains are suburban trains an hour the plan can hold, by its own estimate.
+## All 63 plans (`real63/out`, main line only)
+Extra track is km of double track over the map's count. Trains are suburban trains an hour the plan can hold, by its own estimate. The last two columns are km that lose a double track, and km whose fullest one goes past 0.6 / past 0.9.
 
-| | Extra track, now | With the rule | Trains, now | With the rule |
+| | Extra, now > rule | Trains, now > rule | Lose | Past 0.6 / 0.9 |
 |---|---|---|---|---|
-| Saint Petersburg | 209 | 228 (Ladozhsky's third) | 261 | 261 |
-| Moscow | 218 | 200 | 274 | 271 |
-| Osaka | 118 | 65 | 764 | 768 |
-| Tokyo | 74 | 63 | 1,208 | 1,208 |
-| Sapporo, Rome, London, New York | 70, 16, 4, 0 | 70, 16, 0, 0 | 37, 85, 323, 93 | the same |
+| Osaka | 118 > 96 | 764 > 781 | 42 | 41 / 18 |
+| Melbourne | 33 > 8 | 180 > 197 | 31 | 29 / 9 |
+| Fukuoka; Madrid; Lisbon | 14, 11, 9 > 0, 0, 1 | 174, 68, 55, the same | 14, 10, 9 | 14, 10, 8 / 0 |
+| Barcelona; Paris; Moscow | 38, 7, 218 > 29, 2, 255 | 128, 189 the same; 274 > 294 | 7, 7, 6 | 7, 5, 6 / 0, 0, 2 |
+| Brussels; Guangzhou; Rio | 7, 5, 3 > 2, 0, 0 | 82 > 83; 25, 65 the same | 5, 5, 3 | 5, 5, 3 / 1, 0, 0 |
+| Seoul; Stockholm; London | 1, 4, 4 > 0, 0, 3 | 38, 65, 323, the same | 1, 1, 1 | 1, 1, 1 / 0 |
+| Only gain: Saint Petersburg; Tokyo; Sapporo | 209, 74, 70 > 241, 71, 71 | 261, 1,208, 37 > 269, 1,220, 42 | 0 | 0 / 0 |
 
-Ladozhsky: 3 double tracks for 26.8 of 29.7 km, under 0.6 except the first 0.7 km. On the other 2.9 km no crossover joins the two mapped tracks, so they stay two corridors. Vitebsky keeps 6, Paveletsky 2 to 6. No line's way changes by over 300 m. Tokyo and Osaka were run with the operator test; the others without it; Moscow and Saint Petersburg have one operator, so the same there, and London is to be checked.
-**Joining up and down tracks inside `apart`, for every kind of line:** the same main-line counts in Moscow, Saint Petersburg, Osaka and Tokyo (within 2 km). Not taken: in London it puts the Bakerloo and the Northern on one double track for 0.6 km and the Tube holds 220 trains an hour, not 233; trams lose 17 an hour in Moscow and 17 in Saint Petersburg. It also sends Keisei's main line and JR's Narita branch 3 km round, which the operator test avoids.
+- Chicago, New York, Rome and Taiwan gain 2-9 km of double track; trains the same. The other 42 cities don't change. In Osaka 26 km, and up to 7 km in four other cities, was cut up differently and is not in the last two columns.
+- **Lines that fall by more than 5% in the plan:** Osaka 9 (worst 9%), Melbourne 4 (9%), Moscow 4 (7%). Nowhere else.
+- Ladozhsky: 3 double tracks for 29.4 of 29.7 km. Vitebsky keeps 6, Paveletsky 2 to 6: too many trains asked, which is T-8638.
 
-## The check's other points
-- **Metro and main line on one piece:** as today. 2-5 km each in Barcelona, Berlin, Chongqing, London, Rome and Tokyo. A neighbour within 30 m adding to the count is also as today.
-- **One way drawn for two tracks:** two such railways side by side would share one double track until 1.15. In the 63 plans that could touch 1.6 km, in Osaka. **Express and local 15-30 m apart, and directions over 15 m apart:** true, and the same on master. **`cap < len(units)` and the `l["feed"]` crash:** true of the old trial only; both pieces of code are gone. Read the operator with `.get`: the test's lines have none.
-
-## PATH: left out
-All three patterns run on the subway's track from 33 St to 23 St (1 km), because the track graph doesn't say whose track it is. Guessing from who used it can take a company's own spare track, as the check says. What it takes: noritetsu's `ways.json` lists the mapped lines on each track, but `realgraph.py` keeps only the track ids. Keep the lines too, match them to our lines, prefer a line's own track, and cut the graphs again.
+**Not taken: joining up and down tracks inside `apart` for every kind of line.** Same main-line counts, but London's Bakerloo and Northern share one double track and the Tube holds 220 trains an hour, not 233; trams lose 17 an hour each in Moscow and Saint Petersburg.
 
 ## Checks
-- **Tests** in `test_realcorridors.py`, in the way of `TrackFamilyTests`: six suburban lines over two joined parallel tracks get the same double tracks whether they lie on one or are split over both; two operators side by side keep one each. **Plans, no build:** `cap.py <city> real63/out <tag> <pipeline folder>`, then `lost.py` and `cmp.py`: the tables above, for Saint Petersburg, Osaka, Tokyo and London.
+- **Tests** in `test_realcorridors.py`, in the way of `TrackFamilyTests`: six suburban lines over two joined parallel tracks get the same double tracks whether they lie on one or are split over both; two operators side by side keep one each; a main line at 1.05 gets a second. Read the operator with `.get`: the test's lines have none.
+- **Plans, no build:** `all.py` (63 cities, 2 cores, about 20 minutes; empty `plans/` first), then `diff63.py`: the table above.
 - **Proof before any rebuild, with T-8572 in** (without it lines pile onto one double track whatever the plan says). Suburban trains an hour that run:
 
 | Build with `realsave` | Shipped | Last rebuild | Must reach |
 |---|---|---|---|
 | Saint Petersburg: all, Ladozhsky, Vitebsky | 250, 56, 86 | 227, 34, 85 | 238, 51, 77 |
-| Osaka: all (loses the most track) | 767 | 779 | 730 |
 | Moscow: all, Paveletsky | 252, 66 | 217, 31 | 239, 59 |
+| Osaka (loses the most) | 767 | 779 | 730 |
+| Melbourne (loses the most outside Japan) | 150 | 135 | 143 |
+| London | 312 | 313 | 297 |
 
-Also no line marked STOP by `realcompare.py`. `runs.mjs` gives these sums. If Osaka misses, add track from a lower load than 1.15; if Ladozhsky or Paveletsky misses, look in T-8572 first.
+- **What stops a city:** a suburban line running 20% fewer trains than shipped and under 90% of what it asks, or the city's suburban trains down 5%. Between shipped and the last rebuild no line of 271 in Berlin, London, Madrid, Nagoya and Fukuoka fell that far, so it isn't noise. `realcompare.py` already names lines past 20%; `noise.mjs` counts them, `runs.mjs` gives the sums. The later full rebuild is read the same way.
 
 ## Order
-T-8573 and T-8572 in either order (no shared code), then the proof, then T-8574, then one rebuild. T-8572's Rome targets stand: FL4's and FL7's double tracks barely change. T-8638 removes the rest of the invented track.
+T-8573 and T-8572 in either order (no shared code), then the proof, then T-8574, then one rebuild.
 
 ## Production files
 - `trainworld/pipeline/realcorridors.py`
