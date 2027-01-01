@@ -60,6 +60,9 @@ const BUILD: Traits = { buys: "construction" };
 const CONSTRUCT: Traits = { ...BUILD, snapshot: "paid", constructionNotice: true };
 const NAME: Traits = { nameOnly: true };
 const LINE_ROWS: Traits = { rowsFirst: true };
+// a line setting demand reads (room, running cost, fare) that need not move a time, and the sim lists a line for trips only
+// when its stops, running or times change
+const LINE_READ: Traits = { ...LINE_ROWS, snapshot: true };
 
 export const TRAITS: Record<OpName, Traits> = {
   // track
@@ -163,12 +166,12 @@ export const TRAITS: Record<OpName, Traits> = {
   setDailyWeekendSame: { ...SERVICE, ...TRAINS },
   lineLook: { ...NAME, demand: "neutral" },
   removeLine: { demand: "wide" },
-  lineCars: { ...LINE_ROWS, ...TRAINS },
-  lineType: LINE_ROWS,
-  lineTypes: { ...LINE_ROWS, ...TRAINS },
+  lineCars: { ...LINE_READ, ...TRAINS },
+  lineType: LINE_READ,
+  lineTypes: { ...LINE_READ, ...TRAINS },
   lineOneWay: { ...LINE_ROWS, lineStops: true },
   lineLimit: LINE_ROWS,
-  lineFareDist: { ...LINE_ROWS, snapshot: true, demand: "wide" },
+  lineFareDist: { ...LINE_READ, demand: "wide" },
   groupMembers: { ...LINE_ROWS, demand: "neutral" },
   groupName: { ...LINE_ROWS, demand: "neutral" },
   groupLook: { ...LINE_ROWS, demand: "neutral" },
