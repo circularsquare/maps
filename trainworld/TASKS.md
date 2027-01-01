@@ -120,7 +120,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7965 [P3] {L:demand-ideas} {waits:after 0.6 (plan: notes/T-7965-plan.md, count first)} Nearby trips between islands count the sea
+- T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
   - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
   - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
   - Other: notes/T-7600-list.md (its end); notes/demand-checks.md (islands no road reaches) (T-2214). Not before 0.6; after the switch's rows are settled.
@@ -234,7 +234,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
   - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
-- T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
+- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
@@ -373,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8571 [P3] {L:real-networks} {waits:0.6 released, then T-8572's rebuild} Tokyo's Yamanote line runs as a full ring
+- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
   - Context: Yamanote, Madrid ML4, Wuhan 12, Singapore's loop, Hiroshima L, Istanbul T3, Lisbon 12E and Melbourne's City Circle are open though their track is a closed ring. Plan notes/T-8571-plan.md, needs its check. Rebuild the eight with T-8572's.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
@@ -385,7 +385,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
   - Context: Plan notes/T-8574-plan.md, checked January 1: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. Can be built now; the last proof and the rebuild come after T-8572 and T-8573.
   - Goal: No rebuilt real network has a piece of track under 3 m
-- T-8593 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
+- T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
   - Context: From T-8574's plan (section on limits under 5 km/h): trams 41, 52 and 60 pass a 1.2 and 1.7 km/h limit in the network players get. Also Stockholm 40/41, New York W, Rome Termini. Cause and likely fix are in the plan; time lost not measured. Needs a network rebuild.
   - Goal: No line in a real network passes a limit under 5 km/h
 - T-750 [P4] {L:real-networks} {waits:Anita: an idea, not asked for} Add a real network to a running sandbox
@@ -404,7 +404,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
-- T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
+- T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8598 [P3] {L:track-rework} A waypoint past a ring line's end goes past it
@@ -444,7 +444,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel (taking, 2027-01-01, agent t8650)
   - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
   - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
-- T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
