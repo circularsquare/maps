@@ -6,9 +6,7 @@ World data, 2027-01-01, by reading. Code only: no run, no pack, no download. One
 **Today.** `pipeline/routes.py` stores `ROAD_DETOUR` (1.3) for a pair with no road path. The sim multiplies every stored factor by `road_routed_scale` = 1.3 / 1.210 (`sim/src/demand/kernel.rs` `drive_factor`), so these drive at 1.40.
 **Rule.** What the pack stores is the routed factor, before the game's scale. A pair with no path stores the factor that comes out at `ROAD_DETOUR` after it: 1.210, written as one named constant beside `ROAD_DETOUR` with that
 reason in its comment.
-**Where** (each is the value for "no path"): `_near`'s `np.where(den > 0, ..., ROAD_DETOUR)` (about line 802), `drive_tables`' no-road branch and its log line (about 849-852), `_routed`'s `ff` (about 920), `drive_factors`' two returns
-for no road and for the same point (about 941, 949) and its docstring. Not the straight connectors from a place to its road (`zconn`, `cconn`, `d * ROAD_DETOUR`): those are metres on the ground and get the scale like the rest of the path.
-- `drive_factors` has callers besides the packs: check each multiplies by the scale as its docstring asks. One that doesn't is named in the report and left as it is.
+**Where** (each is the value for "no path"): `_near`'s `np.where(den > 0, ..., ROAD_DETOUR)` (about line 802), `drive_tables`' no-road branch and its log line (about 849-852), `_routed`'s `ff` (about 920), and nothing else. **`drive_factors` is deleted**: nothing calls it (git grep, checked twice), so it and its line in docs/demand-runtime.md go, with any helper only it used. Not the straight connectors from a place to its road (`zconn`, `cconn`, `d * ROAD_DETOUR`): those are metres on the ground and get the scale like the rest of the path.
 - Finished packs keep 1.3 until their next route build: on disk it can't be told from a real 1.30 (T-7723-plan.md). Mixed packs are fine, 0.1% of near pairs and 1.1% of far ones.
 - No sim change.
 
@@ -25,8 +23,8 @@ for no road and for the same point (about 941, 949) and its docstring. Not the s
 - **What the player will see:** nothing until a zone is rebuilt; then island and far drives without a road are 7% shorter.
 
 ## Done when
-- A test for each: a pair with no path stores the value that times 1.3 / 1.210 is 1.3 (within the pack's rounding), with and without roads in the pack; a 90 m wide river in a 50 m mask isn't asked for, a 110 m one is.
-- `docs/` where the 1.3 or the 80 m is stated says the new rule (grep `demand-rules.md`, `country-data.md`, `world-run.md`, `zones.md`).
+- A test for each: a pair with no path stores the value that times 1.3 / 1.210 is 1.3 (within the pack's rounding), with and without roads in the pack; a 90 m wide river in a 50 m mask isn't asked for, a 110 m one is. Their comments cite `demand-runtime.md` "Routed walking and driving" and `adding-a-city-by-hand.md` "5. Check each pack".
+- `docs/` where the 1.3 or the 80 m is stated says the new rule (`demand-runtime.md` "Routed walking and driving" states the 1.3; then grep `demand-rules.md` M74, `country-data.md`, `world-run.md`, `zones.md`, `adding-a-city-by-hand.md`).
 - The pipeline and gate unit tests, ruff and the gates pass.
 - T-8228 closes with T-8246.
 
