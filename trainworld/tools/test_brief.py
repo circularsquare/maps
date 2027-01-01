@@ -514,16 +514,24 @@ class CommittedPlan(unittest.TestCase):
             self.write(rel, "x")
         self.git("add", "trainworld")
         self.git("commit", "-q", "-m", "code")
-        for files, model, script, kind in (
-                ("net/a.rs,tools/test_a.py,checks/a.mjs,docs/x.md", "gpt-6.3-astra", "codex_agent.py", "sim"),
-                ("app/src/a.ts", "gpt-6.3-astra", "codex_agent.py", "logic"),
-                ("checks/a.mjs", "gpt-6.3-astra", "codex_agent.py", "tooling")):
-            out, (launch, start) = self.invoke("--files", files)
-            self.assertEqual(launch[launch.index("--model") + 1], model)
+        models = brief.worker_models
+        model = models.worker_model(models.CODE_MODEL)
+        script = next(tool for family, tool in (("claude", "builder.py"), ("codex", "codex_agent.py"),
+                                                ("gemini", "gemini_agent.py"))
+                      if models.CODE_MODEL in models.MODELS[family])
+        for files, row in (
+                ("net/a.rs,tools/test_a.py,checks/a.mjs,docs/x.md", "Trip figures, sim"),
+                ("app/src/a.ts", "App logic"),
+                ("checks/a.mjs", "Tooling")):
+            _, (launch, start) = self.invoke("--files", files)
+            for call in (launch, start):
+                self.assertEqual(call[call.index("--model") + 1], model)
             self.assertNotIn("--trivial", launch)
             self.assertEqual(start[0], script)
-            brief_text = (self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md").read_text(encoding="utf-8")
-            self.assertIn({"sim": "Trip figures, sim", "logic": "App logic", "tooling": "Kind: Tooling"}[kind], brief_text)
+            self.assertIn(f"Kind: {row}.", self.started_brief())
+
+    def started_brief(self):
+        return (self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md").read_text(encoding="utf-8")
 
     def test_tooling_game_run_refused_before_writing(self):
         proof = "Proof: one game run with play.mjs."
@@ -537,11 +545,10 @@ class CommittedPlan(unittest.TestCase):
     def test_plan_budget_overrides_files_and_yields_to_flag(self):
         self.write("notes/T-100-plan.md", "Proof: one game run.\nBudget: logic\n")
         with mock.patch.object(brief, "uncommitted_plan_error", return_value=None):
-            out, (_, start) = self.invoke("--files", "none")
-            self.assertIn("logic budget", out)
-            self.assertIn("start", start)
-            out, _ = self.invoke("--files", "none", "--kind", "edit")
-            self.assertIn("edit budget", out)
+            self.invoke("--files", "none")
+            self.assertIn("Kind: App logic.", self.started_brief())
+            self.invoke("--files", "none", "--kind", "edit")
+            self.assertIn("Kind: Edit speed.", self.started_brief())
 
     def test_refused_files_never_write(self):
         for entry in ("compile.rs", "sim/src/track/", "net/missing.rs", "tools/brief.py"):

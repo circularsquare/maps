@@ -662,6 +662,7 @@ class WasmPlanTests(unittest.TestCase):
         now = int(time.time())
         for rel in inputs:
             write(root / rel, "1", now)   # checked out after the modules below were built
+        write(root / "sim/src/lib.rs", "".join(f'include_str!("../../{rel}");\n' for rel in inputs), now - 500)
         git("init", "-q")
         git("add", "-A")
         git("commit", "-qm", "inputs", when=now - 500)

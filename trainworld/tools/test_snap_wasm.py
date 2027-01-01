@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-import re
 import sys
 import tempfile
 import unittest
@@ -23,6 +22,11 @@ class SnapTest(unittest.TestCase):
                     path /= "fixture"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"input" + newline)
+            (root / "sim/src/lib.rs").write_bytes(b'include!("../../app/table.tsv");' + newline)
+            (root / "sim/src/tests.rs").write_bytes(b'include_str!("../../app/read-by-a-test.ts");' + newline)
+            (root / "app").mkdir()
+            for name in ("table.tsv", "read-by-a-test.ts"):
+                (root / "app" / name).write_bytes(b"input" + newline)
         app = tw / "app"
         for module in ("track", "demand"):
             out = app / "src/wasm" / module
@@ -40,19 +44,21 @@ class SnapTest(unittest.TestCase):
         version.return_value = "different version"
         self.assertNotEqual(key, snap.build_key(other / "sim"))
         version.return_value = "fixture version"
+        (other / "app/read-by-a-test.ts").write_bytes(b"changed")
+        self.assertEqual(key, snap.build_key(other / "sim"))
+        (other / "app/table.tsv").write_bytes(b"changed")
+        self.assertNotEqual(key, snap.build_key(other / "sim"))
+        (other / "app/table.tsv").write_bytes(b"input\n")
         (other / "sim/build.rs").write_bytes(b"Input\n")
         self.assertFalse(snap.take(other / "app", snap.build_key(other / "sim")))
 
-    def test_external_includes(self):
-        sim = Path(__file__).resolve().parents[1] / "sim"
-        for path in (sim / "src").rglob("*.rs"):
-            if path.name.endswith("tests.rs") or "tests" in path.relative_to(sim).parts:
-                continue
-            for name in re.findall(r'\binclude(?:_str|_bytes)?!\s*\(\s*"([^"]+)"', path.read_text(encoding="utf-8")):
-                target = (path.parent / name).resolve()
-                if sim not in target.parents:
-                    self.assertIn(target, [sim.parent / item for item in snap.INPUTS],
-                                  f"{path} includes {target}, add it to INPUTS")
+    def test_outside_inputs(self):
+        found = set(snap.outside_inputs(Path(__file__).resolve().parents[1] / "sim"))
+        tables = {"app/src/game/" + name for name in ("countryIncome.json", "line-letter.tsv", "maxVehicles.json")}
+        self.assertLessEqual(tables, found)
+        read_by_test_files = {"app/src/game/income.ts", "app/src/game/trainMove.ts", "app/src/workers/saveFile.ts",
+                              "app/vite.config.ts", "pipeline/readsave.py"}
+        self.assertFalse(read_by_test_files & found)
 
     def test_guard(self):
         with tempfile.TemporaryDirectory() as tmp:

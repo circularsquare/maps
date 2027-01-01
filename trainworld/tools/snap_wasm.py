@@ -33,6 +33,7 @@ if _TOOLS_DIR not in sys.path:
 sys.path.append(str(Path(_TOOLS_DIR).parent / "pipeline"))
 from progress import Progress  # noqa: E402
 import shared_lock  # noqa: E402
+import simbin  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 
@@ -51,13 +52,21 @@ DEMAND = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm"
 MARK = os.path.join("src", "wasm", "full.json")
 DEMAND_TABLES = ("app/src/game/countryIncome.json",)
 INPUTS = ("sim/build.rs", "sim/Cargo.toml", "sim/Cargo.lock", "sim/.cargo/config.toml",
-          "sim/src", "sim/save-levels", "app/src/game/maxVehicles.json",
-          *DEMAND_TABLES)
+          "sim/src", "sim/save-levels")
+
+
+def outside_inputs(sim):
+    """The build inputs beside sim/: what its sources include from there. Test files are left out, or every edit to an
+    app source a test reads would rebuild the WASM."""
+    sim = Path(sim).resolve()
+    sources = (*sim.glob("build.rs"), *sim.glob("src/**/*.rs"))
+    return sorted(simbin.outside_includes(sim, (p for p in sources if not p.name.endswith("tests.rs")
+                                                and "tests" not in p.relative_to(sim).parts)))
 
 
 def source_hash(sim):
     h = hashlib.sha256()
-    for name in INPUTS:
+    for name in (*INPUTS, *outside_inputs(sim)):
         root = sim.parent / name
         files = sorted(p for p in root.rglob("*") if p.is_file()) if root.is_dir() else [root]
         for path in files:

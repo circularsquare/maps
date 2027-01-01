@@ -1371,7 +1371,6 @@ def wasm_current():
     """Whether both modules in app/src/wasm are of the sim/ and the other build inputs as they are now."""
     wasm = os.path.join(APP, "src", "wasm")
     root = os.path.join(TREE, "trainworld")
-    inputs = [p for p in snap_wasm.INPUTS if not p.startswith("sim/")]
     try:
         stamp = os.path.join(wasm, ".sim-tree")
         with open(stamp, encoding="utf-8") as f:
@@ -1385,7 +1384,7 @@ def wasm_current():
             return subprocess.run(["git", "-C", root, *args], check=True, capture_output=True, text=True,
                                   creationflags=CREATE_NO_WINDOW).stdout.strip()
 
-        for rel in inputs:
+        for rel in snap_wasm.outside_inputs(os.path.join(root, "sim")):
             written = os.path.getmtime(os.path.join(root, rel))
             # A checkout gives an unchanged file a new mtime, and a copy of the modules keeps their old one:
             # a committed input is as old as its commit, unless written here since the stamp.

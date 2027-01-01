@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 SIM_CACHE_KEEP = 2  # old content-keyed frozen sim copies kept alongside the current one (T-6175)
-_SIM_INCLUDE = re.compile(r"""include_(?:str|bytes)!\(\s*"([^"]+)"\s*\)""")
+_SIM_INCLUDE = re.compile(r"""\binclude(?:_str|_bytes)?!\s*\(\s*"([^"]+)"\s*,?\s*\)""")
 _LEASES = {}  # resolved cache entry Path -> [(fd, lease_path), ...]
 _LEASE_GUARD = threading.Lock()
 _LEASE_SEQ = 0
@@ -91,13 +91,27 @@ def drop_linked(top):
     shutil.rmtree(top, ignore_errors=True)
 
 
+def outside_includes(sim_dir, sources):
+    """The files outside the resolved `sim_dir` that `sources` (.rs files under it) include, by path from its parent."""
+    found = {}
+    for source in sources:
+        for ref in _SIM_INCLUDE.findall(source.read_text(encoding="utf-8", errors="ignore")):
+            cand = Path(os.path.normpath(source.parent / ref))
+            if sim_dir not in cand.parents and cand.is_file():
+                try:
+                    rel = os.path.relpath(cand, sim_dir.parent).replace(os.sep, "/")
+                except ValueError:
+                    rel = str(cand)
+                found[rel] = cand
+    return found
+
+
 def sim_hash(sim_dir):
     """T-6175: content hash of `sim_dir` (excluding target/ and pkg/) and any external files its .rs sources
-    include via include_str!/include_bytes!, so a frozen copy and its cargo target are reused across
-    jobs until sim/ or an included file changes."""
+    include, so a frozen copy and its cargo target are reused across jobs until sim/ or an included file changes."""
     sim_dir = Path(sim_dir).resolve()
     h = hashlib.sha256()
-    ext = {}
+    sources = []
     for top, dirs, files in os.walk(sim_dir):
         dirs[:] = sorted(d for d in dirs if d not in ("target", "pkg"))
         for f in sorted(files):
@@ -108,17 +122,8 @@ def sim_hash(sim_dir):
             data = p.read_bytes()
             h.update(b"F\0" + rel.encode("utf-8") + b"\0" + str(len(data)).encode() + b"\0" + data + b"\0")
             if p.suffix == ".rs":
-                for ref in _SIM_INCLUDE.findall(data.decode("utf-8", errors="ignore")):
-                    cand = Path(os.path.normpath(p.parent / ref))
-                    try:
-                        cand.relative_to(sim_dir)
-                    except ValueError:
-                        if cand.is_file():
-                            try:
-                                erel = os.path.relpath(cand, sim_dir.parent).replace(os.sep, "/")
-                            except ValueError:
-                                erel = str(cand)
-                            ext[erel] = cand
+                sources.append(p)
+    ext = outside_includes(sim_dir, sources)
     for erel in sorted(ext):
         data = ext[erel].read_bytes()
         h.update(b"E\0" + erel.encode("utf-8") + b"\0" + str(len(data)).encode() + b"\0" + data + b"\0")
