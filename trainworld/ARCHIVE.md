@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes (2026-12-31): closed without code: No player can see it: the game is published only from a freeze, and a freeze that lacks a zone can't be published (T-5705). A failed zone keeps its built pack, so a fix costs a check and no rebuild (T-5931), and a data run keeps an undo copy. About 120 zones were rebuilt this week with the last good freeze publishable all along.
+- T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice (2026-12-31): The arrow takes the last stop's place where its only platform's track runs back, else it goes in beside it; adding the stop by a row or a waypoint is the same click. Close check (Neon): done.
 - T-8624 [P3] {L:map-look} Read the driving times table without decoding it (2026-12-31): driveOf searches the table's bytes instead of a map of decoded pairs, with the same figures; a bad table fails the load and is fetched again. Close check (Neon): done.
 - T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track (2026-12-31): An edit that cuts the track under a line carries its waypoints and exact stops over by the cuts themselves, so they no longer move and a running line doesn't stop. Rest: T-8623. Close check (Neon): done.
 - T-8601 [P2] {L:timetables} The first and last stop show their stop time (2026-12-31): The shift moves the train that is marked, the panel no longer changes height, and a selected first or last stop shows how long trains stand there and why it can't be set. Close check (Neon): done.
