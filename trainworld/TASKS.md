@@ -91,18 +91,21 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
-- T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
+- T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen (taking, 2027-01-01, agent phonetools)
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
-- T-8681 [P1] {L:small-fixes} Longer trains start a new trip calculation at once
-  - Context: T-8676, played on 8800's def061ce6, 01-01: on a Simple schedule every 20 min, changing a line's train length started no new trip calculation for over 40 s; the next headway edit brought it in. On Exact every 10 min it came at once. A player who lengthens full trains may see no gain.
-  - Goal: A change of train length is counted in trips as soon as any other edit, or the cause is known and is right.
-- T-8698 [P3] {L:small-fixes} A train's alighting figures follow the train picked
+- T-8698 [P3] {L:small-fixes} A train's alighting figures follow the train picked (taking, 2027-01-01, agent alightpick)
   - Context: From T-8691, by reading, not seen in a game: TrainInspector.tsx lineAlight asks by line, run and departure, but asks again only when the account changes, so the figures can stay another train's.
   - Goal: Picking another train shows its own figures for who gets off.
-- T-8702 [P1] {L:small-fixes} The real network window is smaller, has Done, no Select all (taking, 2027-01-01, agent noselectall)
+- T-8702 [P1] {L:small-fixes} The real network window is smaller, has Done, no Select all
   - Context: Anita, 01-01: the real world network window shouldn't have a Select all button. Picking every region at once would likely crash a player's computer. Clear and the whole country button stay.
   - Goal: The window offers single regions, the rest of a country, and Clear.
+- T-8705 [P1] {L:small-fixes} New game suggests cities in the player's own country (taking, 2027-01-01, agent startcities)
+  - Context: Anita, 01-01: show New York, London, Tokyo, then the two biggest cities of the country the player seems to be in, e.g. Osaka and Nagoya in Japan, Paris and Marseille in France; Paris or Guangzhou fill in when the country has too few.
+  - Goal: Every player sees five suggestions, two of them from home where there are two.
+- T-8706 [P1] {L:small-fixes} The first loading screen has the game's own background (taking, 2027-01-01, agent openingbg)
+  - Context: Anita, 01-01: the first loading screen is fully white in the light theme; it should have the soft warm off white of the light game, and the dark one should match the dark game.
+  - Goal: No change of background color from the first screen to the title screen, in every theme, light and dark.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -246,22 +249,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8685 [P1] {L:map-look} The travel time map drives around water
-  - Context: Anita, 01-01 (picture, pin at Toba, Irago across Ise Bay: '34min to the pin by car or plane'): 'seems to show cars driving over water ... in practice we actually have cars go around'. Within one city the map seems to add a straight drive (ui-demand-views.md: 'taken to be on one landmass'); trips use routed roads.
-  - Goal: From Irago to Toba the map says about what the trip explorer's car takes, and no color jumps straight across a bay.
 - T-8693 [P2] {L:map-look} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8696 [P1] {L:map-look} Trains keep their shape when zoomed far out
-  - Context: Anita, 01-01, pictures south of Katowice on her Poland save: trains are 'always aggressively curved even on pretty straight track', and 'oscillate back and forth curve direction each frame'. Fine zoomed in; it starts zoomed out, just before the zoom where trains no longer show.
-  - Goal: At every zoom where trains show, a train lies along its track and doesn't change shape from frame to frame.
-- T-8701 [P1] {L:map-look} Station dots of one kind disappear at the same zoom (taking, 2027-01-01, agent dotfade)
-  - Context: Found on the Poland pictures, 01-01: since T-8392 (0.6 only) a station with one line loses its dot sooner than one with two when zooming out, so whole lines lose their dots while the track beside them keeps them (trains from zoom 9.0 to 9.2, trams 9.3 to 10).
-  - Goal: Zooming out, all train dots go together and all tram dots go together, at any station size.
 - T-8703 [P2] {L:map-look} Station dots hide by how crowded the stations are
   - Context: Anita, 01-01: dots were hidden sooner (T-8392) to thin out areas full of stations, but lone lines lose theirs too; maybe make it density sensitive. T-8701 first puts back train dots for 0.6.
   - Goal: Zooming out, dots go first where stations crowd together and stay on lines with room around them, without a patchy look along one line.
-- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income (taking, 2027-01-01, agent regionsmap)
+- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8590 [P1] {L:translations} {waits:0.6's cut, when the texts are final} 0.6's new texts in 15 languages
@@ -396,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
-- T-8683 [P1] {L:passing-tracks} Lines wait whole headways at their ends and run rarely (taking, 2027-01-01, agent endcap)
+- T-8683 [P1] {L:passing-tracks} Lines wait whole headways at their ends and run rarely
   - Context: T-8679, 01-01: opening 0.5 saves in 0.6, 35 lines in 12 of 53 games wait whole headways at their ends so faster trains can pass (T-7192's rule): round trip 22 percent longer at the median, 215 at worst. 8ng66bk6 line 126: 91 to 286 min, 2.0 to 0.6 trains an hour with 3 trains. 0.5.2.1 doesn't do it.
   - Goal: No line in the measured saves runs over 10 percent less often because it waits at its ends.
 - T-8692 [P2] {L:passing-tracks} An express is placed where it meets fewest slow trains
@@ -408,6 +402,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
   - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
   - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
+- T-8704 [P2] {L:passing-tracks} {waits:T-8651 on master, same code} Gaps at line ends lose the fewest trips
+  - Context: From T-8683's review, findings 3 and 4: the cap of 1 in 10 lets a line of 20 trains run 18 where 19 ran 19, lines still miss up to 13% of departures, and a new search can jump from two gaps to none.
+  - Goal: The game picks the number of empty gaps that loses the fewest trips, counting standing trains and missed departures, and adding a train never lowers the trips.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -458,12 +455,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8633 [P4] {L:track-rework} {waits:a player who meets it} A waypoint's dot stays right while a track move waits
   - Context: Plan: notes/T-8633-plan.md, medium, needs a new save level. While a move of built track waits for Construct, a waiting line's waypoint dot stays on the old track, and a click on the line where it is drawn misses. Dot and click have to land together.
   - Goal: A waiting line's waypoint is shown and clicked where Construct puts it
-- T-8682 [P3] {L:track-rework} {waits:0.6's release branch} A Rust test for cables run through lone stations
+- T-8682 [P3] {L:track-rework} {waits:0.6's release branch (layouts and proof in report r-eca6ce07)} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
-- T-8697 [P3] {L:track-rework} A cable from two stacked stations starts right
-  - Context: T-8669's review, finding 1 (artifacts/trainworld/review/chainstation-T-8669-code-written-opus.md): in trackSnap.ts another station's loose end is measured against 20 m, and stacked on another level it is 20 m give or take rounding. Just over, its side is fixed too early and the next part can be refused or curl back. By reading, not seen in a game.
-  - Goal: Two cable stations at one spot on two levels: a cable joined zoomed out leaves toward the next point, with a test row.
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -476,18 +470,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8686 [P3] {L:timetables} A stop nobody can use says so
   - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
   - Goal: Setting such a stop shows one line that says what is wrong.
-- T-8688 [P1] {L:timetables} One click on a platform in the panel removes it
-  - Context: Anita, 01-01: 'lets just have one setting the lines. and maybe on tooltip of platform we can just say click to remove platform'. Today a click goes through boarding only and disembarking only first, so removing takes three. First part, for 0.6: the click and its hovers; a marked platform's first click clears the mark. Notes/T-8677.md.
-  - Goal: One click removes a platform, its hover says so, and no click sets boarding only on a platform anymore.
 - T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted
   - Context: From T-8677: after the click is gone, a save's platform settings become line settings on loading (the game already works out the sum per line, stop and direction), then the stored bits, drawing and strings go. 6 of 29 saves have it; where line and platform disagree the line's stays. File list in notes/T-8677.md.
   - Goal: No platform has a setting of its own, and trips in those 6 saves stay the same.
 - T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board
   - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
   - Goal: A stop set through the line shows its arrows on the map's platform.
-- T-8691 [P1] {L:timetables} A new line doesn't open in Exact
-  - Context: Anita, 01-01 (picture, La Paz, new cable car Line 12): 'i made a new line and im confused why it assumes i want exact mode in schedule.' The window shows Exact, 122 trains each way, No departures; the panel has 0 cabins and no headway in every period. Perhaps a deleted line's timetable, or a copied line.
-  - Goal: A new line is on Simple with its mode's default, and a deleted line's timetable never reaches another line.
 - T-8695 [P2] {L:timetables} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
