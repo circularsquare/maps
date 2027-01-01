@@ -105,3 +105,7 @@ The `if lit.len() == 2` in the test. In the code nothing: one function gets a se
 Builder: Astra, with an Opus review. One landing, about 45 minutes, on T-8580.
 
 VERDICT: simplest
+
+## To settle on the way (from T-8580, 2026-12-31)
+
+With exact stops on, two waypoints on the same spot and the second taken off, a development page logs "T-4214 check: the patched rows differ from the state's: line 0's paths" (twice out of twice on T-8580's tree; not known whether master before it does). Likely `movedPaths` (clockPatchLines.ts) takes the way back from `line_back_path` and the full state from `line_run_rows`, as in T-7339's notes, so the line's way back could be drawn wrong until the full state arrives. Play scratch/t8371b/setup.js and scratch/t8580/game6.js once before your change, with the two values printed and a picture right after the step. If a player can see it, mend it by having both read one source; if not, leave it and say so.
