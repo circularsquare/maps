@@ -62,7 +62,7 @@ Parents when zoomed out, children when zoomed in, down to 6 px. Outside `freeze.
 - What the player sees in a city where the car wins almost everywhere (a pin in a suburb without a station): no line, or a small ring round a station. That is the true answer, so nothing more is added.
 - **Where the two driving rules meet**, at the edge of the pin's city: about 53 against 57 min at 50 km from Nagoya, 70 against 77 at 75 km, not visible in the picture. Worst from a rural or suburban pin: 30 against 44 min at 30 km [ran]. Left as it is.
 
-**Settled (orchestrator, 12-31 22:20):** the darker line counts parking, as the trip explorer shows a drive (left in b-contours.png). Anita has the picture; landing 1 doesn't wait for her.
+**Settled (orchestrator, 12-31 22:20):** the darker line counts parking, as the trip explorer shows a drive (left in b-contours.png). Anita, 22:30: "yeha we can go with left and count parking. i liek the light lines. the dark contour line is a bit strong and we can maybe 60% its opacity". So the darker line is drawn at 60% of the opacity it has in the picture, and the light lines stay as pictured.
 
 ## Costs
 | | Counted or measured | |
