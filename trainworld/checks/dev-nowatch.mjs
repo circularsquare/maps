@@ -20,7 +20,7 @@ import { PLAY_DIR, playStates } from './lib/play-state.mjs';
 import { packsForTree } from './lib/packs-for-tree.mjs';
 
 const ME = fileURLToPath(import.meta.url);
-const TREE = resolve(fileURLToPath(new URL('../../', import.meta.url)));
+export const TREE = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
 export async function restartHosted(server, port, token, states = playStates(PLAY_DIR), selectPacks) {
   const game = states.game(port);

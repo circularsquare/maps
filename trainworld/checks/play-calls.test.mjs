@@ -8,7 +8,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { loadPage, playControl, refreshDevServer, releaseGame, runDo, stopReason } from './play.mjs';
 import { corePlan, othersWaiting, pythonExe } from './cores.mjs';
-import { freshMiddleware, restartHosted } from './dev-nowatch.mjs';
+import { TREE, freshMiddleware, restartHosted } from './dev-nowatch.mjs';
 import { ARTIFACTS } from './lib.mjs';
 import { actions } from './lib/actions.mjs';
 import { shotPath } from './lib/play.mjs';
@@ -503,12 +503,13 @@ test('fresh reload restarts only the hosted Vite between pages with the same cla
     drop() { events.push('drop'); this.held = false; },
   };
   const conf = { port: 6150, host: { pid: 42, port: 43210 } };
-  const state = { tree: resolve('.'), token: 'mine' };
+  const state = { tree: TREE, token: 'mine' };
   const server = { restart() { events.push('restart'); this.httpServer = { listening: true }; } };
   const game = (port) => port === conf.port ? state : null;
   const page = {
     conf, state, lease, save: (patch) => Object.assign(state, patch),
     close: () => events.push('close'), open: () => events.push('open'),
+    closeBrowser: () => events.push('close browser'),
     async fetchFn(url, init) {
       assert.equal(url, 'http://127.0.0.1:43210/');
       await restartHosted(server, conf.port, init.headers['x-play-token'], { game });
