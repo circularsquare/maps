@@ -107,7 +107,7 @@ About 30 keys in 15 languages, plus the renamed title. They show English until T
 - `trainworld/docs/code-map.md`
 
 Docs: ui-panels.md "The explainers" and a Track window paragraph; the Effective time paragraph becomes "The Navigation window". Wiki: none, no rule changes.
-`EffectiveTimeSheet.tsx` keeps its file name and keys. `en.json` is also touched by other open tasks: merge late.
+The Effective time window's file keeps its file name and keys. `en.json` is also touched by other open tasks: merge late.
 
 ## Tests and checks
 Typecheck, `checks/i18n.mjs`, and screenshots of the window on a computer and at 390 px, plus the Help button row at 390 px (four buttons, may wrap). No Rust, no benchmarks, no new test:
