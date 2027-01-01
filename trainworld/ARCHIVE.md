@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8662 [P4] {L:real-networks} Cross-platform changes in the starting networks cost only the walk (2027-01-01): Not built (notes/T-8662.md): 541 places in the 63 networks where two lines share a platform in reality, about 1 trip in 18 changes there, but free changes add only 0.1 to 0.4 percent trips. Laying them by direction takes 8 to 12 hours and a rebuild of all 63, and breaks the two pairs side by side Anita approved (T-1305).
+- T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea (2027-01-01): Not built (Anita, 01-01): people on islands really would travel more with easy access, and long tunnels to islands are fun. Nearby trips over water stay as they are. Counts in the notes.
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows (2027-01-01): on master (f18a7af9e): one operator's main lines count as one set of lines, more double tracks only when one is really full. Six cities built (notes/T-8573-proof.md): suburban trains an hour up 1 to 40 percent on what players have; for the next rebuild. Rest: T-8670.
 - T-8663 [P2] {L:small-fixes} The real network picker opens on the city picked (2027-01-01): Done: it opens round the start city, or round the middle marker if none is picked. Wide windows are as before. Close check (Neon): done.
 - T-8656 [P3] {L:real-networks} A track graph older than its map is refused (2027-01-01): Done: the build stops and names the command that cuts the region's graph again. Close check (Neon): done.

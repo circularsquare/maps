@@ -1,5 +1,7 @@
 # T-5138: building one map with friends. Design
 
+**Anita, 01-01: everyone building on a shared map sees each other's names**, friends of each other or not. Server (tw-shared-maps) and app show the name where they now leave it out for someone who isn't your friend. Never ask this again.
+
 2026-12-30. Planning only; nothing built or run. "Checked" means read in code or docs today; "supposed" is marked. Decided by Anita: 12-01, not live, the owner wins and can kick with a prompt, others are warned (recorded only in TASKS.md); 12-21, keep taking turns, drop live multiplayer (sweep list, item 22); 12-30, "yeah taking turns fine for first version."
 
 ## 1. In plain words

@@ -1,5 +1,7 @@
 # Mods for trainsworld: a design to react to (January 1, 2027)
 
+**Anita's answers, 01-01:** mods that only read, draw, rename or build at normal prices keep the game on the leaderboards, without much effort on a perfect line. Mods start as a file the player opens; she may make a Discord channel for sharing them. Internet: "idk. some people want to like replace the satellite maps with google maps or something ... should we even support that sort of thing". Orchestrator: no internet for mods in the first version. Other map pictures are a setting of their own, not a mod's right to the internet: the player enters the address of a map tile source, the game loads it. Google's terms don't allow its tiles outside its own map code, so the game offers none itself. Look at it after the first step.
+
 **My pick: a mod is one small web page that runs in a locked box inside the game.** An AI writes the page, the player
 pastes it in, and it gets a switch in Settings. It can read the network, rename and recolor things, and show its own panel.
 It can't reach the player's sign-in or saves. The reading and renaming half is already on anita.garden today.

@@ -20,7 +20,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: The data run, after 0.6's release branch and Anita's yes (a-2027-01-01-10), then attractions.json, the doc counts and the changelog item. Shared with T-8634's.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
-- T-7723 [P3] {L:world-tooling} {waits:Anita: figures OK first (a-2027-01-01-11)} Driving in the hills inside a zone is too fast
+- T-7723 [P3] {L:world-tooling} {waits:the bus update, with a softer figure than planned} Driving in the hills inside a zone is too fast
   - Context: Planned 01-01: main roads and highways slow by the slope round both ends of a drive, buses too. Two flat valleys with a range between stay as they are. No commute solves. Figures are with Anita. The sim half is the trainworld orchestrator's; the data goes with the light pass after 0.6. notes/T-7723-plan.md
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
@@ -94,6 +94,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8669 [P4] {L:small-fixes} Cable continued through a station starts at its far end
   - Context: T-8668 mended this for all track but cable. For a cable station near a loose end the page sends the cable's end node in place of the station's (app/src/map/trackSnap.ts 162-172, openEnd), so the next piece starts on the near side. Two separate drags work. Found in T-8668's Opus review, finding 1.
   - Goal: A cable drawn on from a station with Shift+click leaves it on the side it goes to.
+- T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
+  - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
+  - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -128,10 +131,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7965 [P3] {L:demand-ideas} {waits:Anita's yes (a-2027-01-01-16)} Nearby trips between islands count the sea
-  - Context: Counted (notes/T-7965.md): 1,492 pairs under 250 km without a road, 1.8 million trips a weekday, 2 to 4.6 times real wherever a full count exists. One worldwide factor of 0.4, by zone, brings every measured crossing to 0.7-1.8 times real. Commutes over water are too high as well: count them first.
-  - Goal: Trips across water near the real counts, with one rule for the whole world
-  - Other: notes/T-7600-list.md (its end); notes/demand-checks.md (islands no road reaches) (T-2214). Not before 0.6; after the switch's rows are settled.
 - T-8075 [P3] {L:demand-ideas} {waits:set aside by Anita; plan: a survey comparison first (notes/T-8075-plan.md)} Fit walking to surveys and add bikes as a mode
   - Context: Anita 12-27, for later: more walks, fewer cars, bikes as a mostly cosmetic mode, train use about as now. On 41 real networks (no buses) trains are near or above real in most cities, but cars are far above (Paris 54% against 34%) and walks far below (22% against 40%). Bikes were T-634, closed 12-21.
   - Goal: Walking and car shares near published surveys, bikes shown apart from walks, train totals on the 41 real networks about as before
@@ -149,6 +148,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
+- T-8672 [P4] {L:demand-ideas} {waits:T-3077 on master, same code} An opened city counts trips from unopened neighbors
+  - Context: Opening a city lowers its trips to other places, 19 percent at the median city, until its neighbors are open, since outings that start there aren't counted. Anita 01-01: 'doesn't matter that much. ideally yeah but is it hard'. The stored everyday total already holds them (notes/T-3077-plan.md, line 46). Train share of opened cities falls slightly.
+  - Goal: A city's trips to other places stay the same when it is opened.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -232,13 +234,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8563 [P3] {L:help-tutorial} {waits:Anita's pick of the picture (a-2027-01-01-17)} One country's regions by tourism and income
+- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8590 [P1] {L:translations} {waits:0.6's cut, when the texts are final} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6, and Anita's answer a-2027-01-01-21} Visitors to an attraction near a zone border count once
+- T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6} Visitors to an attraction near a zone border count once
   - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
@@ -268,7 +270,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} {waits:0.6's release, and Anita's answers on leaderboards, internet and where mods are found} Mod support beyond forks
+- T-3377 [P3] {L:open-source} {waits:0.6's release branch, then its first step} Mod support beyond forks
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
@@ -383,10 +385,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8550 [P4] {L:real-networks} {waits:a player noticing} Moscow's ring in games already started
   - Context: T-8518: the shipped Moscow save stores line 14 from Likhobory and from Nizhegorodskaya as turning back, not as rings; loading keeps that. Trains wait 3 minutes there and turn. Service isn't short of what riders ask for. New games are right after the 63 are rebuilt.
   - Goal: Only if a player notices: both run round in games already started
-- T-8638 [P3] {L:real-networks} {waits:Anita, who sees the counts first} Suburban lines without a mapped frequency share their railway's trains
+- T-8638 [P3] {L:real-networks} {waits:T-8653 and T-8661 on master, same file} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
-- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan (taking, 2027-01-01, agent pathtrack)
+- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
@@ -398,9 +400,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8661 [P2] {L:real-networks} {waits:T-8573 and T-8653 on master, same file; plan and check are done} No two real lines run the same stops
   - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
   - Goal: No two lines in a real network have the same stops, and Rome loses no trains to doubles.
-- T-8662 [P4] {L:real-networks} Cross-platform changes in the starting networks cost only the walk
-  - Context: From T-3985's count (artifacts/trainworld/scratch/t3985/result.json). Starting networks lay each pair of tracks side by side, 8 m apart, so no island platform forms, and a change that is cross-platform in reality costs the 2 minute penalty: Union Square 4,5/6, Times Square N,Q/R,W, Tokyo and Ueno Yamanote/Keihin-Tohoku. Needs the map's platforms and track order.
-  - Goal: Where the real platform is shared, the starting network has an island platform, and the change costs its walk.
 - T-8670 [P2] {L:real-networks} {waits:T-8638, T-8657, T-8661 on master, then the rebuild} Osaka and Moscow judged again before the networks are rebuilt
   - Context: From T-8573's six builds (notes/T-8573-proof.md, scratch/t8573/build): Osaka - Takatsuki falls from 7.9 to 5.4 trains an hour, Kansai Airport - Tennoji takes 128 minutes (was 91), 18 of 92 Osaka lines lie off their planned track, and Moscow's Paveletsky lines get 53 trains an hour of 59. Too many trains asked may be the cause (T-8638).
   - Goal: Both networks ship with no line more than 20 percent below what players have, or with the reason written down.
@@ -447,7 +446,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8659 [P3] {L:accounts-server} {waits:0.6's release branch; tree turnrule is done and reviewed} Who builds on a shared map, decided by one rule
   - Context: Second of four landings of T-5138's taking turns, notes/T-5138-A5-plan.md (landing 2), checked. The rule of its section 1 as one pure function, the shared record with its write id and own copy, and the four server calls. Switched off: nothing calls it yet.
   - Goal: Played against random orders of two players and lost answers, every edit ends in the newest version or in an own copy.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
+- T-7697 [P3] {L:cleanup} {waits:T-8438 and T-8651 on master, same docs} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
