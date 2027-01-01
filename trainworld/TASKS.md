@@ -85,10 +85,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8664 [P2] {L:small-fixes} {waits:world data's place lists with island names from OpenStreetMap, in a data run after 0.6} Ports on islands take the island's name
   - Context: No code yet: the base map has no island label for Alcatraz or Liberty Island. The note lists three ways on.
   - Goal: A new port within 400 m of a named island takes its name, if that name is free.
-- T-8667 [P3] {L:small-fixes} The line drawing program takes less time to prepare
-  - Context: Measured for T-8581 (notes/T-8581-plan.md): on a first visit the browser prepares 20 WebGL programs, and the one for lines takes about half of it, 5.2 of 9.3 s on a busy computer. Trains take 3.0. After T-8581's second step the menu no longer waits for them, but the map does, and Firefox still freezes.
-  - Goal: The lines program is prepared in clearly less time on a first visit, with lines drawn exactly as before.
-- T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end (taking, 2027-01-01, agent chainstation)
+- T-8667 [P3] {L:small-fixes} The map's drawing programs take a third less to prepare
+  - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
+  - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
+- T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end
   - Context: Shift+click on a station, then on past it: the next leg starts at the near end and lies over the platforms. The station is lost in route_op_as (wasm/route.rs), which keeps only the near junction. In 0.5.2.1 too, by the code. Cause and fix: notes/diag-track-chain-2027-01-01.md. For 0.6 if it is clean by the cut.
   - Goal: A leg that goes on from a station starts as a click on that station does, in both directions.
 - T-8669 [P4] {L:small-fixes} Cable continued through a station starts at its far end
@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
+- T-8565 [P4] {L:accounts-server} A new game shows another game's old versions (taking, 2027-01-01, agent savecards)
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
 - T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
@@ -461,9 +461,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
-  - Context: Part 2, after 0.6: the rest of the memory. Converting game-day-324 takes 1,116 MB, against 608 MB in 0.5.2.
-  - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
+- T-8292 [P4] {L:edit-speed} Leaving through tracks searches only as far as useful
+  - Context: Counted 01-01: move_stops in passing.rs searches without a limit, then refuses any trip that isn't the stored one's way. On game-day-324 that is 35.5 of 49.9 million labels, memory 469 to 1,109 MB. A probe limited to twice the stored trip's time peaked at 476, same saves. The plan's two bullets save nothing. Notes in tree loadmem2.
+  - Goal: Converting game-day-324 stays under 608 MB, and every held save converts the same.
   - Other: notes/T-7925.md
 - T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
