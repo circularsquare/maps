@@ -157,6 +157,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Was T-873, closed 12-24 as seen once in October and not measured again. The boarding account lets a train empty completely partway along a line. Check it still happens first.
   - Goal: The boarding account no longer empties trains mid-line
   - Other: notes/someday.md
+- T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives
+  - Context: From T-8615: trip.rs charges home parking for a start nobody lives at when either end has no station in reach, and nowhere else. Up to 20 min in the densest zones. Only the Trip panel's Parking, car total and shares use it; the isochrone map's darker line already leaves it out.
+  - Goal: One rule for home parking everywhere in the Trip panel: none where nobody lives.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -256,7 +259,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
   - Context: draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed (T-8615's measurements, notes/T-8615.md).
   - Goal: No task over 50 ms on this PC after a pin or a pan, and the same picture.
-- T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
+- T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening (taking, 2027-01-01, agent t8626)
   - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
@@ -510,9 +513,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
-- T-8622 [P4] {L:timetables} Page check message after the last waypoint is removed (taking, 2027-01-01, agent t8622)
-  - Context: T-8589's builder 12-31, notes/T-8589.md: the page check speaks up when the last waypoint comes off; the quick patch has the way back, the full state has none. The map draws the same before and after
-  - Goal: Taking off the last waypoint gives no page check message, or the note says why it is harmless
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
