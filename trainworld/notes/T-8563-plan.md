@@ -32,7 +32,7 @@ It is the game's own holiday label (M180, the Demand window's Holidays row), cou
 | Holiday visitors | title, in place of Trips between countries | new |
 | Share of visitors | color key, then 25% 40% 60% 90% | new |
 | Hotel rooms | dot key, then 5k 25k 200k; and the tag | new |
-| On holiday | tag, under the region's name and Visitors per day (new too) | new |
+| Holiday share | tag, under the region's name and Visitors per day (new too) | new |
 | {rooms} hotel rooms | tag on a dot (not pictured) | new |
 | World, Europe, Asia, the country's and region's names | buttons, tag | reused |
 B alone adds "Visitors to each region".
