@@ -77,6 +77,9 @@ WALK_CLASSES = ("primary", "primary_link", "secondary", "secondary_link", "terti
                 "pedestrian", "footway", "path", "steps", "cycleway", "track", "corridor",
                 "trunk", "trunk_link")
 ROAD_DETOUR = 1.3
+# The stored factor of a pair no road joins. The sim multiplies every stored factor by 1.3 / 1.210
+# (`road_routed_scale`, sim/src/demand/kernel.rs), so this one drives at ROAD_DETOUR.
+NO_PATH_FACTOR = 1.210
 # road pieces in a connected part of the graph smaller than this many junctions are not joined to
 MIN_COMPONENT = 200
 
@@ -220,7 +223,6 @@ DRIVE_WIN = 6          # zone drive factors within this many squares, supercells
 SUPER = 4              # supercell side, in squares (a metro's)
 SUPER_ZONE = 8         # ... a countryside zone's (T-1084: 16 km, Anita 2026-10-23)
 QSCALE = 64.0          # factor = exp(q / QSCALE), q a byte
-FMAX = float(np.exp(255 / QSCALE))
 
 
 def local_xy(lon, lat, lon0, lat0):
@@ -653,7 +655,7 @@ class RoadGraph:
             n = max(n, int(max(ea.max(), eb.max())) + 1)
         return coo_matrix((np.concatenate([ln, ln]), (np.concatenate([lo, hi]), np.concatenate([hi, lo]))), shape=(n, n)).tocsr()
 
-    def snap(self, px, py, water_dense=None, wm=None, k=8, part=None, road_part=None):
+    def snap(self, px, py, water_dense, wm, k=8, part=None, road_part=None):
         """Each place's nearest road point whose straight line to it crosses no water (the 25 m
         mask), else the nearest. With `part` (each place's) and `road_part` (each road point's, -1
         for none), only road points on the place's own part, where its part has any (T-2213).
@@ -670,12 +672,11 @@ class RoadGraph:
             has = np.isfinite(d3[:, 0])
             d[has], i[has] = d3[has], i3[has]
         choice = np.zeros(len(px), np.int64)
-        if water_dense is not None:
-            done = np.zeros(len(px), bool)
-            for j in range(k):
-                ok = ~done & ~crosses_water(px, py, self.px[i[:, j]], self.py[i[:, j]], water_dense, wm)
-                choice[ok] = j
-                done |= ok
+        done = np.zeros(len(px), bool)
+        for j in range(k):
+            ok = ~done & ~crosses_water(px, py, self.px[i[:, j]], self.py[i[:, j]], water_dense, wm)
+            choice[ok] = j
+            done |= ok
         rows = np.arange(len(px))
         return i[rows, choice], d[rows, choice]
 
@@ -799,7 +800,7 @@ def _near(zs):
         w = G["w"][cs] * (S > 1.0)
         num = np.bincount(grp, weights=w * R, minlength=len(J))
         den = np.bincount(grp, weights=w * S, minlength=len(J))
-        out.append((i, np.where(den > 0, num / np.maximum(den, 1e-9), ROAD_DETOUR)))
+        out.append((i, np.where(den > 0, num / np.maximum(den, 1e-9), NO_PATH_FACTOR)))
     return out
 
 
@@ -822,7 +823,7 @@ def super_of(city):
 def drive_tables(zs, graph, wm, dense, workers=2, log=print, side=SUPER, cell_part=None, road_part=None):
     """Near (zone windows) and far (supercells of side x side squares) drive factors. With
     `cell_part` and `road_part`, places join roads on their own land part (T-2213). A pack with
-    no road to join (`RoadGraph.joinable`) drives every pair at ROAD_DETOUR (T-5718)."""
+    no road to join (`RoadGraph.joinable`) stores NO_PATH_FACTOR for every pair (T-5718)."""
     wins = [zs.window(i, DRIVE_WIN) for i in range(zs.n)]
     win_off = np.zeros(zs.n + 1, np.int64)
     win_off[1:] = np.cumsum([len(w) for w in wins])
@@ -846,10 +847,9 @@ def drive_tables(zs, graph, wm, dense, workers=2, log=print, side=SUPER, cell_pa
         f, ff, snap_m = _routed(zs, graph, wm, dense, workers, log, cell_part, road_part, rows, win_off, win_ids,
                                 sup, srep)
     else:
-        # as a far pair with no finite road already is: the straight line at ROAD_DETOUR
         log(f"  no road to join within reach ({graph.n:,} junctions, none in a piece of {MIN_COMPONENT}): "
-            f"every drive at {ROAD_DETOUR}", flush=True)
-        f, ff, snap_m = np.full(len(win_ids), ROAD_DETOUR), np.full((nsup, nsup), ROAD_DETOUR), None
+            f"every drive at {ROAD_DETOUR} times the straight line", flush=True)
+        f, ff, snap_m = np.full(len(win_ids), NO_PATH_FACTOR), np.full((nsup, nsup), NO_PATH_FACTOR), None
     stats = {"zones": zs.n, "near_pairs": int(len(f)), "supercells": nsup,
              "snap_median_m": snap_m, "near_limit_m": NEAR_LIMIT_M}
     return quantise(f), sup.astype(np.uint16), quantise(ff).ravel(), stats, (rows, win_ids, f, None)
@@ -917,37 +917,8 @@ def _routed(zs, graph, wm, dense, workers, log, cell_part, road_part, rows, win_
         num[a_] = np.bincount(sup, weights=w[a_] * np.where(good[a_], Rs[a_], 0.0), minlength=nsup)
         den[a_] = np.bincount(sup, weights=w[a_] * S[a_], minlength=nsup)
     num, den = num + num.T, den + den.T
-    ff = np.where(den > 0, num / np.maximum(den, 1e-9), ROAD_DETOUR)
+    ff = np.where(den > 0, num / np.maximum(den, 1e-9), NO_PATH_FACTOR)
     return f, ff, round(float(np.median(cd)), 1)
-
-
-# ---------------------------------------------------------------- any list of places
-
-def drive_factors(lon, lat, extracts, lon0=None, lat0=None, pad_m=20_000.0):
-    """Routed road metres over straight metres between every pair of places (lon, lat arrays),
-    over the drivable roads of `extracts` (Geofabrik names), the way the packs' zone tables are
-    made but place to place: for zones of another kind or across pack edges (T-276). Returns an
-    n x n array (1.3 on the diagonal; the game multiplies a pack's factors by
-    `road_routed_scale`, 1.3 / 1.210, and should do the same with these)."""
-    from scipy.sparse.csgraph import dijkstra
-    lon, lat = np.asarray(lon, float), np.asarray(lat, float)
-    lon0 = float(np.mean(lon)) if lon0 is None else lon0
-    lat0 = float(np.mean(lat)) if lat0 is None else lat0
-    x, y = local_xy(lon, lat, lon0, lat0)
-    ways = [read_ways(e, True) for e in extracts]
-    graph = RoadGraph(ways, lon0, lat0, (x.min() - pad_m, y.min() - pad_m, x.max() + pad_m, y.max() + pad_m))
-    n, nj = len(x), graph.n
-    if not graph.joinable:
-        return np.full((n, n), ROAD_DETOUR)  # as drive_tables'
-    p, d = graph.snap(x, y)
-    v = nj + np.arange(n)
-    g = graph.csr((np.concatenate([v, v]), np.concatenate([graph.pa[p], graph.pb[p]]),
-                   np.maximum(np.concatenate([graph.la[p], graph.lb[p]]), 0.01)))
-    D = dijkstra(g, directed=False, indices=v)[:, nj:nj + n]
-    R = d[:, None] * ROAD_DETOUR + D + d[None, :] * ROAD_DETOUR
-    S = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])
-    f = np.where(S > 1.0, R / np.maximum(S, 1.0), ROAD_DETOUR)
-    return np.where(np.isfinite(f), np.maximum(f, 1.0), FMAX)
 
 
 # ---------------------------------------------------------------- the pack

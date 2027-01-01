@@ -135,7 +135,7 @@ and both end counts. Cutting before balance would move the removed trips elsewhe
 Run `pipeline/routes.py` for the city after changing its zones. Its `--check` lists missing and
 stale routes. Runtime checks zone count and `zones_check` (position, region and block size).
 Missing or stale tables leave the straight-line defaults of M61 and M74. No local lookup spans
-packs. For unscaled factors between arbitrary places use `drive_factors` in that script.
+packs.
 
 **Walking grid.** A 50 m pixel blocks walking at ordinary cost where three of four mask pixels
 are water. Walkable OpenStreetMap bridges restore land, excluding motorways and requiring explicit
@@ -173,9 +173,9 @@ There is no walking comparison between parts. The regional layer uses the main p
 junctions. Join the nearest road point reachable without crossing water on the same part (any
 part if none there), allowing the straight-line detour for that connector. Within six squares
 use zone factors weighted over destination cells by commuters. Beyond, use regional supercells
-four squares wide, eight in countryside packs. A missing path or no joinable network within
-the 20 km margin gives a raw table factor of 1.3, still encoded and scaled under M74. The scale
-preserves the New York speed fit. For density D the open-to-dense speed difference in M76 is
+four squares wide, eight in countryside packs. A missing path between supercells, or no joinable
+network within the 20 km margin, stores 1.210 (`NO_PATH_FACTOR`), which M74's scale makes 1.3 times
+the straight line. Within the window a road over 50 km, or none, counts as 50 km. The scale preserves the New York speed fit. For density D the open-to-dense speed difference in M76 is
 multiplied by 1 / (1 + D / 5,000) and added to the dense speed.
 
 Both windows store factors as exp(byte / 64), ordered by x offset, y offset then existing region.

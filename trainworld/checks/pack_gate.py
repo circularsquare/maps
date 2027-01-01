@@ -309,14 +309,13 @@ def write_water_points(city, extracts, outline=None):
 
 def water_points(header, mask, outline, city=None, row=None):
     """T-424, T-5931: one point a polygon, its polylabel in pack metres, where the polygon is at least
-    2 x WATER_MIN_RADIUS_M across; the share of them the mask calls water. Reads data/work/<city>.water_points.json
+    2 x WATER_MIN_RADIUS_M across and as wide as the mask keeps (`min_width_m`: narrower water was dropped from it on
+    purpose); the share of them the mask calls water. Reads data/work/<city>.water_points.json
     when present so re-gating after extract sweep still checks water; a parked row missing both file and cache FAILs."""
     if city and os.path.exists(water_points_path(city)):
         with open(water_points_path(city), encoding="utf-8") as f:
             doc = json.load(f)
         rows, exs = doc["points"], doc.get("extracts", [])
-        if len(rows) < 3:
-            return {"skip": f"{len(rows)} water polygons {2 * WATER_MIN_RADIUS_M:.0f} m across in the outline"}
         sx, sy = to_xy(header, [p[0] for p in rows], [p[1] for p in rows])
         xy = np.column_stack([sx, sy, [p[2] for p in rows]])
     else:
@@ -324,10 +323,11 @@ def water_points(header, mask, outline, city=None, row=None):
         if polys is None:
             msg = f"no OSM water cache for {', '.join(exs) or 'its extracts'}"
             return {"fail": f"no water_points file or {msg}"} if (row or {}).get("status") == "parked" else {"skip": msg}
-        pts = _sample_water_points(polys, header["origin"]["lon"], header["origin"]["lat"])
-        if len(pts) < 3:
-            return {"skip": f"{len(pts)} water polygons {2 * WATER_MIN_RADIUS_M:.0f} m across in the outline"}
-        xy = np.array(pts)
+        xy = np.array(_sample_water_points(polys, header["origin"]["lon"], header["origin"]["lat"])).reshape(-1, 3)
+    width = max((header.get("water") or {}).get("min_width_m") or 0.0, 2 * WATER_MIN_RADIUS_M)
+    xy = xy[2 * xy[:, 2] >= width]
+    if len(xy) < 3:
+        return {"skip": f"{len(xy)} water polygons {width:.0f} m across in the outline"}
     wet = mask.at(xy[:, 0], xy[:, 1])
     lo, la = lonlat(header, xy[~wet, 0], xy[~wet, 1])
     return {"value": float(wet.mean()), "n": len(xy), "extracts": exs, "points": xy,

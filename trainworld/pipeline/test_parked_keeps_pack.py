@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import shapely
+
 HERE = Path(__file__).resolve().parent
 for d in (HERE, HERE.parent / "tools", HERE.parent / "tools" / "country", HERE.parent / "checks"):
     if str(d) not in sys.path:
@@ -318,6 +320,30 @@ class ParkedKeepsPack(unittest.TestCase):
             res_ok = pack_gate.water_points(hdr, FakeMask(), None, city="a", row={"status": "parked"})
             self.assertAlmostEqual(res_ok["value"], 2 / 3)
             self.assertEqual(res_ok["n"], 3)
+
+    def test_water_narrower_than_the_mask_keeps_is_not_asked_for(self):
+        """docs/adding-a-city-by-hand.md "5. Check each pack": a 50 m mask drops water under 100 m wide."""
+        class DryMask:
+            def at(self, x, y):
+                return pack_gate.np.zeros(len(x), bool)
+
+        hdr = {"origin": {"lon": 0.0, "lat": 0.0}, "water": {"cell_m": 50.0, "min_width_m": 100.0}}
+        k = pack_gate.math.degrees(1 / pack_gate.R_EARTH)
+        widths = [90, 110, 110, 110]
+        stored = {"points": [[2000 * i * k, 0.0, w / 2] for i, w in enumerate(widths)]}
+        rivers = [shapely.box(2000 * i * k, 0, (2000 * i + w) * k, 1000 * k) for i, w in enumerate(widths)]
+        with mock.patch.object(pack_gate, "WORK", str(self.root / "data/work")), \
+                mock.patch.object(pack_gate, "water_polygons", return_value=(rivers, [])):
+            for source in ("sampled", "stored"):
+                if source == "stored":
+                    (self.root / "data/work/a.water_points.json").write_text(json.dumps(stored), encoding="utf-8")
+                with self.subTest(source=source):
+                    res = pack_gate.water_points(hdr, DryMask(), None, city="a")
+                    self.assertEqual([round(2 * r, -1) for r in res["points"][:, 2]], [110] * 3)
+                    wide = pack_gate.water_points({**hdr, "water": {"min_width_m": 120.0}}, DryMask(), None, city="a")
+                    self.assertEqual(wide, {"skip": "0 water polygons 120 m across in the outline"})
+                    old = pack_gate.water_points({**hdr, "water": {}}, DryMask(), None, city="a")
+                    self.assertEqual(old["n"], 4)
 
     def test_osm_sweep_finished_uses_needs_build(self):
         make_pack(self.packs, "a")

@@ -147,7 +147,8 @@ university lump among the top cells by jobs as normal LODES (T-043); the rest is
 `read_pack.py` must print OK on the cells, commute, gravity (worst row and column sums around
 1e-4 or better, zones split by state where it applies, the border factor) and water lines. Water
 and land test points need no hand list (T-424): the gate (section 8) tests OSM water polygons'
-polylabels and OSM stations against the mask; `WATER_TESTS` in `read_pack.py` keeps the older
+polylabels and OSM stations against the mask, leaving out polygons under 80 m wide there or under the
+mask's own `min_width_m`; `WATER_TESTS` in `read_pack.py` keeps the older
 cities' hand points. Look at the water image: rivers and lakes where they belong, nothing odd at
 the edges. Record cells, population, jobs, commutes, zones and `.bin` raw and gzipped size.
 (`look_pack.py`'s titles say "2020 Census" and "LODES WAC" for every pack.)
