@@ -17,9 +17,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: The files moved 12-11 and nothing is left in data/work. The temporary guard and the move script go with T-6436. Left: Russia's 183 plan rows have no solve region, so its zones are solved as one block of about 2 hours. An edit of the plan file under its lock, before the data run that takes Russia.
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again (taking, 2027-01-01, agent t6436)
-  - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
-  - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: Missing: Tottori Sand Dunes, Amanohashidate (a player in Japan), Wat Pho; dunes, sandbars and gorges aren't counted. Wat Arun is in, but low. In though nobody can visit: Syonan Jinja 411,000 visits a year, Jurong Bird Park 684,000, The Istana 1.04M. OSM matches a third of the rows, so a place drops only on a positive sign.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
@@ -52,7 +49,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8531 [P2] {L:releases} {waits:her word on the website push} The credits name every source and its right licence
   - Context: NOTICE.md is right on master and the about page is corrected in the website folder, not committed: it goes out on her word (a-2026-12-31-3), with the CBS line copied again from cbs.gov.il first. Left in the game: the satellite credit in app/src/map/basemap.ts still has EOX's old address and wording (now EOxCloudless, https://cloudless.eox.at, CC BY-NC-SA 4.0).
   - Goal: Every credit row in that file marked missing or wrong is right on the about page and in NOTICE.md
-- T-8632 [P3] {L:workflow} Three tooling tests fail on master
+- T-8632 [P3] {L:workflow} Three tooling tests fail on master (taking, 2027-01-01, agent t8632)
   - Context: From T-8630: test_brief expects gpt-6.3-astra and a logic budget; test_snap_wasm finds line-letter.tsv missing from the snapshot's INPUTS, so a change to that table alone wouldn't rebuild 8800's sim.
   - Goal: The tooling tests pass, and a change to that table rebuilds the snapshot.
 
@@ -304,7 +301,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
-- T-8635 [P1] {L:open-source} 0.6 goes out without the Load a mod button (taking, 2027-01-01, agent t8635)
+- T-8635 [P1] {L:open-source} 0.6 goes out without the Load a mod button
   - Context: Anita, January 1: 'we might wanna disable the mod button for 0.6 given how limited the scope of possible mods is right now, and how visible the button is'. The settings file mods (T-3377) are only on master, never released.
   - Goal: No player meets mods in 0.6, and games that carry a mod still open.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
@@ -491,7 +488,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Plan: notes/T-8463-plan.md, rewritten January 1 after its check: each place's price over new crossovers is kept for one click, direct trips are searched as today. By counts on the big save a waypoint's hover and the click after do 67 to 73% less work. After T-8366.
   - Goal: Each place is priced over new crossovers once a click
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
-  - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: the search list in blocks, same answers. Part 2, after: bound the optional line repairs, which can change routes in old saves.
+  - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: smaller search entries (144 to 80 and 40 to 24 bytes), same answers, about 470 MB less at the peak. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
 - T-8294 [P4] {L:edit-speed} New line shows up at the click
@@ -502,6 +499,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7792, closed 12-27 as unmeasured with whole edits at 0.1-0.3 s. By reading, every edit anywhere rebuilds each line stopping at a one-way platform. Measure on a save with many first.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
+- T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
+  - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: part A of notes/T-8294-plan.md. A failing test first.
+  - Goal: The line's type follows the route the click just made, from the first two stops.
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
