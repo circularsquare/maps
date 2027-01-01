@@ -625,6 +625,9 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
   - Context: draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed (T-8615's measurements, notes/T-8615.md).
   - Goal: No task over 50 ms on this PC after a pin or a pan, and the same picture.
+- T-8626 [P4] {L:map-look} Adak and Damascus open slowly on a big save
+  - Context: T-8614's builder 12-31, native counts on the big save: Adak takes about a minute to take the network and Damascus 13 to 19 s, with attractions or without, so probably on master too. Not profiled, not checked in the browser.
+  - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
 
 ### Track and trains
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
