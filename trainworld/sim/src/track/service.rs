@@ -1608,16 +1608,13 @@ impl Service {
     /// One running line's trips drawn in `[t0, t1)`, as `trips` gives them (T-2603, the line's
     /// timetable chart, whose window can be hours long).
     pub fn line_trips(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
-        self.line_trips_on(net, l, None, t0, t1)
+        self.trips_in_view(net, l, None, t0, t1, TripView::Ran)
     }
 
-    /// `line_trips` with every day of kind `row` when given, whatever the line's calendar says (`run_deps_as`).
-    pub(super) fn line_trips_on(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64) -> Vec<Trip> {
-        self.trips_in_view(net, l, row, t0, t1, TripView::Ran)
-    }
-
-    pub(super) fn line_trips_stored(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
-        self.trips_in_view(net, l, None, t0, t1, TripView::Stored)
+    /// Line `l`'s timetable as it is set now, in past hours too: what the schedule window shows and a move of one train
+    /// reads. Every day is of kind `row` when given, whatever the line's calendar says (`run_deps_as`).
+    pub(super) fn line_trips_stored(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64) -> Vec<Trip> {
+        self.trips_in_view(net, l, row, t0, t1, TripView::Stored)
     }
 
     fn trips_in_view(&self, net: &Network, l: usize, row: Option<usize>, t0: f64, t1: f64, view: TripView) -> Vec<Trip> {

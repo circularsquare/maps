@@ -1,7 +1,7 @@
 // docs/track-and-service.md "Scheduling"
 import { LANGS, formatDuration } from "../../i18n/intl";
 import { boardOf, meets, type Course } from "./mareyMeet";
-import { parseStopTime } from "./stopTime";
+import { endStand, parseStopTime } from "./stopTime";
 
 // docs/track-and-service.md "Scheduling"
 function stopTimeRefreshesMeeting() {
@@ -34,5 +34,15 @@ function stopTimeParsing() {
   if (parse("29s") !== "short" || parse("4m") !== 240 || parse("1:30") !== 90) throw Error("stop time limits");
 }
 
+// docs/ui-windows.md "Departures, timetable and chart"
+function endStandIsWhatIsLeft() {
+  const arrive = (p: number) => (p === 0 ? 600 : 660);
+  const at = (...trips: [number, number, number][]) => String(endStand(trips.map(([p, dep, next]) => ({ p, dep, next })), arrive));
+  if (at([0, 0, 720], [0, 300, 1020]) !== "120,120") throw Error("equal stands");
+  if (at([0, 0, 720], [1, 300, 1260], [0, 600, NaN]) !== "120,300") throw Error("stands that differ");
+  if (at([0, 600, NaN]) !== "null") throw Error("no next departure");
+}
+
 stopTimeRefreshesMeeting();
 stopTimeParsing();
+endStandIsWhatIsLeft();

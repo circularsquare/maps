@@ -672,8 +672,11 @@ notes/T-3817.md]
 
 - **Right**: the timetable over the chart.
 - **Departures**: headed with a station picker (the line's stops in order, each station once). Until the player picks a station,
-  it shows the first stop, or in Exact the first stop other than either end if there is one. When stop times can be set, the picker reads "Set stop time for".
-  Type a duration for each visit or step by 5 seconds (Shift for 15 seconds, Ctrl for a minute).
+  it shows the first stop, or in Exact the first stop other than either end if there is one. In Exact the picker reads "Set stop time for".
+  Type a duration for each visit or step by 5 seconds (Shift for 15 seconds, Ctrl for a minute). Clicks made while an edit is
+  out add to the time last asked for; the panel keeps its height and a picked train stays picked. At an end where trains turn back
+  one row says how long they stand there, from when a train arrives to its next departure (shortest to longest over the
+  board's 24 hours where it differs, trains that go out of service left out), and a sentence says it can't be set.
   Below it is the board: one row per local hour of the line, from 4:00 through to 3:00, kept to the hours from the first train to
   the last, each direction's minutes in its own column. The headings, waits, train counts, tabs and stop time controls
   name each direction by the same stop at every station. It's the terminus on an open line, the second stop that
@@ -729,8 +732,9 @@ notes/T-3817.md]
   click, Shift 15 s, Ctrl 10 min, or click the value to type in seconds, `m:ss`, or `1m30s`; the arrows' hovers say how far it can still
   go, and with no room left, what stops it). On Exact the value is a local time. Each move wraps within the departure's original local day.
   Another step, a drag or Remove uses the last accepted second even before the new column is drawn.
-  On Simple the value of a train that has left is what its departure is moved from the next day;
-  its column and bullet stay as it ran. This is the tightest range of the train and those timed with it (`move_room`). Another line's
+  The window shows the timetable as it is set now, in past hours too, and the arrows move the picked train in it at once, one
+  that has left included; on the map that train finishes its trip as it left, and its departure is at the new time from the next
+  day (`line_trips`, `line_trips_stored`). The arrows' room is the tightest range of the train and those timed with it (`move_room`). Another line's
   train can stop it sooner. A click elsewhere in the table or
   chart, a switch of direction or day, or Esc lets it go (Esc closes the window on the second press). A press on the arrows
   neither drags the table nor lets it go. The pick is kept by its line, run and departure in the line's pattern (`lineTrips`' `at`),

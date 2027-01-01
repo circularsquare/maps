@@ -128,12 +128,11 @@ impl TrackWorld {
             _ => return Err(none(Why::NoTimetable)),
         };
         let (dur, hcap) = self.svc.reach(net, l);
-        let (earlier, later) = self.svc.move_reach(l, self.svc.eras_of(l), false);
-        let trips = self.svc.line_trips_on(net, l, row, dep - dur - hcap - earlier - 120.0, dep + 2.0 * hcap + later + 120.0);
+        let (earlier, later) = self.svc.move_reach(l, &[], false);
+        let trips = self.svc.line_trips_stored(net, l, row, dep - dur - hcap - earlier - 120.0, dep + 2.0 * hcap + later + 120.0);
         let Some(me) = trips.iter().find(|t| t.run == run && (t.dep - dep).abs() < 0.5) else { return Err(none(Why::NoTrain)) };
         let base = me.draw - me.moved as f64;
-        // a step starts from the player's stored move: not the game's own (the gap's, auto-space's), and not what a train that
-        // has left ran
+        // a step starts from the player's stored move, not the game's own (the gap's, auto-space's)
         let cur = self.svc.lattice(net, l).map_or(me.moved as f64, |lat| lat.secs_now(&moves::player(&self.svc.moves_of(l)), me, row));
         let stand = |r: u8| ls.min_stand(r as usize);
         let stops = net.line_stops(line);
@@ -164,7 +163,7 @@ impl TrackWorld {
         let mut next_same = trips.iter().filter(same).filter(|t| t.dep > me.dep).min_by(|a, b| a.dep.total_cmp(&b.dep)).copied();
         if prev_same.is_none() || next_same.is_none() {
             let span = MAX_MOVE_S + dur + hcap + earlier.max(later) + 120.0;
-            let wide = self.svc.line_trips_on(net, l, row, dep - span, dep + span);
+            let wide = self.svc.line_trips_stored(net, l, row, dep - span, dep + span);
             if prev_same.is_none() {
                 prev_same = wide.iter().filter(same).filter(|t| t.dep < me.dep).max_by(|a, b| a.dep.total_cmp(&b.dep)).copied();
             }
@@ -225,8 +224,8 @@ impl TrackWorld {
             let ofs = pl.shift + pl.lead;
             // the partner's departure nearest this one's, on the same day
             let g = dep + (k - ofs - dep + 0.5 * DAY).rem_euclid(DAY) - 0.5 * DAY;
-            let (pe, pl_later) = self.svc.move_reach(p.line as usize, self.svc.eras_of(p.line as usize), false);
-            let trips = self.svc.line_trips(net, p.line as usize, g - 7200.0 - pe, g + 7200.0 + pl_later);
+            let (pe, pl_later) = self.svc.move_reach(p.line as usize, &[], false);
+            let trips = self.svc.line_trips_stored(net, p.line as usize, None, g- 7200.0 - pe, g + 7200.0 + pl_later);
             let Some(t) = trips.iter().filter(|t| t.run == p.run && moves::apart(moves::key_of(t.dep, ofs), k) < 0.5 * t.hw).min_by(|a, b| moves::apart(moves::key_of(a.dep, ofs), k).total_cmp(&moves::apart(moves::key_of(b.dep, ofs), k))) else { continue };
             if let Ok(r) = self.move_range(p.line, p.run, t.dep) {
                 out.push((p.line, p.run, t.dep, r));

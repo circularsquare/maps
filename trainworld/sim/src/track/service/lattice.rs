@@ -149,8 +149,7 @@ impl Lattice {
     pub fn row_at(&self, g: f64) -> usize {
         self.cal.row(((g + self.shift) / DAY_S).floor() as i64)
     }
-    /// The seconds `moves` give `t`'s departure on this pattern, its line's now, which a trip that left before an edit did not
-    /// run; `row`: the kind of day, the departure's own when None.
+    /// The seconds `moves` give `t`'s departure on this pattern; `row`: the kind of day, the departure's own when None.
     pub(crate) fn secs_now(&self, moves: &[Move], t: &Trip, row: Option<usize>) -> f64 {
         moves::secs(moves, t.run as usize, t.dep, t.hw, self.shift + self.lead, row.unwrap_or_else(|| self.row_at(t.dep)))
     }

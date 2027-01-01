@@ -36,8 +36,12 @@ import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { dailyRuns, headwaySets, NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { callDirection, depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
-import { parseStopTime, type StopError } from "./stopTime";
+import { endStand, parseStopTime, type StopError } from "./stopTime";
+import { lineTrips } from "./lineTrips";
 import { runsOf, runStops } from "../../game/lineRuns";
+import { live } from "../../map/live";
+import { arriveS } from "../../map/networkEval";
+import { profileRun } from "../../map/profiles";
 import { crowdingShown } from "./CrowdingPanel";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 
@@ -115,8 +119,6 @@ function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: 
   const [station, setStation] = useState<string | null>(null);
   const initial = (st.daily && stops.find((s) => s !== l.stops[0] && s !== l.stops[l.stops.length - 1])) || stops[0];
   const at = station !== null && stops.includes(station) ? station : initial;
-  const calls = useStopTimes(l, st, exact);
-  const here = calls?.filter((c) => c.at === at);
   // T-4013, T-4333: trains still leave a disembarking-only stop, so its departures stay, marked per direction
   const onlyPacked = st.stopOnly?.[at] ?? 0;
   const shift = st.shift ?? 0;
@@ -153,16 +155,12 @@ function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: 
   return (
     <>
       <div class="sp-tools">
-        <span class="h sp-board-h">{t(calls?.length ? "schedulePanel.stopTime" : "schedulePanel.departures")}</span>
+        <span class="h sp-board-h">{t(exact ? "schedulePanel.stopTime" : "schedulePanel.departures")}</span>
         <select aria-label={t("schedulePanel.station")} value={at} onChange={(e) => setStation(e.currentTarget.value)}>
           {stops.map((s) => <option value={s}>{stopLabel(w, s)}</option>)}
         </select>
       </div>
-      {!!here?.length && <div class="sp-exact">
-        {here.map(({ run, stop, row, seconds, maximum }) =>
-          <StopTime maximum={maximum} key={run + "/" + stop + "/" + seconds} line={l.num} run={run} stop={stop} seconds={seconds}
-            st={st} direction={callDirection(w, l, st, run, row)} />)}
-      </div>}
+      {exact && <StopTimes l={l} st={st} at={at} t0={t0} />}
       {waitRows.map((r) => <div class="sp-wait muted" key={r.key} data-tip={r.even}>{r.text}</div>)}
       <div class="sp-board" ref={body} style={{ "--runs": Math.max(1, runs.length) }}>
         {shown && !rows.length && <p class="muted">{t("schedulePanel.noDepartures")}</p>}
@@ -277,27 +275,50 @@ function decodeDaily(d: Float64Array | null | undefined): DailyState {
   return { isDaily: true, hasWeekend, fleet, run0, run1 };
 }
 
-function useStopTimes(l: LineInput, st: LineStats, exact: boolean) {
+/** An Exact line's stop times at the chosen station `at`. Mounted only on Exact: the last answer is kept while a newer one
+ * loads, and leaving Exact drops the stop times, so the answer goes with it. */
+function StopTimes({ l, st, at, t0 }: { l: LineInput; st: LineStats; at: string; t0: number }) {
   const w = world.value!;
-  return useClockQuery(exact ? { what: "lineStopTimes", line: l.num } : null, [exact, l.num, w.version], (d) => {
+  const times = useClockQuery({ what: "lineStopTimes", line: l.num }, [l.num, w.version], (d) => {
     const stops = [0, 1].map((r) => runStops(l.stops, st.backRun, r));
-    return Array.from({ length: (d.length - 1) / 4 }, (_, i) => {
+    const calls = Array.from({ length: Math.max(0, (d.length - 1) / 4) }, (_, i) => {
       const [run, stop, row, seconds] = d.subarray(1 + i * 4, 5 + i * 4);
       return { maximum: d[0], run, stop, row, seconds, at: stops[run][row] };
     });
-  }, true);
+    return { version: w.version, calls };
+  });
+  if (!times) return null;
+  const here = times.calls.filter((c) => c.at === at);
+  // the runs whose trains end here and turn back: where they carry on instead, the stop time can be set
+  const ends = dailyRuns(l, st).filter((run) => {
+    const order = runStops(l.stops, st.backRun, run), last = order.length - 1;
+    return order[last] === at && !times.calls.some((c) => c.run === run && c.row === last);
+  });
+  return <>
+    {here.length > 0 && <div class="sp-exact">
+      {here.map(({ run, stop, row, seconds, maximum }) =>
+        <StopTime maximum={maximum} key={run + "/" + stop} line={l.num} run={run} stop={stop} stored={seconds} version={times.version}
+          st={st} direction={callDirection(w, l, st, run, row)} />)}
+    </div>}
+    {ends.length > 0 && <EndStop l={l} runs={ends} t0={t0} />}
+  </>;
 }
 
-function StopTime({ line, run, stop, seconds, maximum, direction, st }: {
-  line: number; run: number; stop: number; seconds: number; maximum: number; direction: string; st: LineStats;
+function StopTime({ line, run, stop, stored, version, maximum, direction, st }: {
+  line: number; run: number; stop: number; stored: number; version: number; maximum: number; direction: string; st: LineStats;
 }) {
   const [error, setError] = useState<StopError>();
+  // clicks made before the stored time catches up add to the time last asked for; `from` is the world version holding it
+  const [asked, setAsked] = useState<{ value: number; from: number } | null>(null);
+  const seconds = asked && version < asked.from ? asked.value : stored;
   const shown = duration(seconds);
   const set = (value: number) => {
     setError(undefined);
     if (value === seconds) return;
-    pickedTrain.value = null;
-    void edit({ op: "setStopTime", line, run, stop, seconds: value });
+    const mine = { value, from: Infinity };
+    setAsked(mine);
+    void edit({ op: "setStopTime", line, run, stop, seconds: value }).then((a) =>
+      setAsked((now) => (now !== mine ? now : a.ok ? { value, from: world.peek()?.version ?? 0 } : null)));
   };
   const parse = (text: string) => {
     const result = parseStopTime(text, st.dwellS, maximum);
@@ -318,6 +339,21 @@ function StopTime({ line, run, stop, seconds, maximum, direction, st }: {
       : error === "long" ? t("schedulePanel.stopMaximum", { time: duration(maximum), vehicle: vehicleOf(st) })
       : t("schedulePanel.stopMinimum", { time: duration(st.dwellS), vehicle: vehicleOf(st) })}</span>}
   </>;
+}
+
+/** How long trains that end `runs` at the chosen station stand there until they leave again, over the board's day. */
+function EndStop({ l, runs, t0 }: { l: LineInput; runs: number[]; t0: number }) {
+  const trips = useClockQuery({ what: "lineTrips", line: l.num, t0, t1: t0 + DAY }, [l.num, world.value!.version, t0], lineTrips);
+  const net = live.overlay?.renderer.net;
+  const stand = trips && net ? endStand(trips.filter((x) => runs.includes(profileRun(x.p))), (p) => arriveS(net, p)) : null;
+  const [from, to] = (stand ?? []).map(duration);
+  return <div class="sp-exact">
+    {(stand || !trips) && <div class="sp-exact-row sp-exact-way">
+      <span class="sp-periods-label">{t("schedulePanel.endStop")}</span>
+      <span>{stand ? (from === to ? from : t("schedulePanel.endStopRange", { from, to })) : null}</span>
+    </div>}
+    <span class="muted small">{t("schedulePanel.endStopWhy")}</span>
+  </div>;
 }
 
 function ExactControls({ l, st, daily, viewingWeekend }: {

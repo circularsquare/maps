@@ -162,22 +162,16 @@ impl TrackApi {
     pub fn late_max_s(&self) -> f64 {
         LATE_MAX_S
     }
-    /// T-2603: line `line`'s trips (all shares, T-3335) drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
-    /// profile index, departure and end as `trips` gives them, and the time of its train's next departure (NaN for none); T-4597: its departure in the line's
+    /// T-2603: line `line`'s trips (all shares, T-3335) in `[t0, t1)` as its timetable is set now, past hours too (`trips` has what
+    /// ran), game seconds, in absolute time, `line_trip_stride` numbers a trip: the profile index, departure, end, and the time of its train's next departure (NaN for none); T-4597: its departure in the line's
     /// pattern (`Trip::dep`, which `move_train` names a train by), the seconds it is moved off it, and who moved it (`moved_info`);
-    /// T-4915: for a 90 s gap move, the other line's id and its departure time at the shared stop (game seconds of day; NaN for none);
-    /// then the seconds its departure is moved now, which the arrows show (a trip that left before an edit ran another).
+    /// T-4915: for a 90 s gap move, the other line's id and its departure time at the shared stop (game seconds of day; NaN for none).
     pub fn line_trips(&self, line: u32, t0: f64, t1: f64) -> Vec<f64> {
         let (net, svc) = (&self.w.net, &self.w.svc);
-        let mv = svc.moves_of(line as usize);
-        let (trips, edited) = self.schedule_trips(line as usize, t0, t1);
-        // the trips that left before an edit are read on this one; with no moves each reads 0
-        let lat = edited.filter(|_| !mv.is_empty()).and_then(|_| svc.lattice(net, line as usize));
-        trips.iter()
+        self.schedule_trips(line as usize, t0, t1).iter()
             .flat_map(|t| {
                 let (by, oline, oat) = moved_info(svc, net, t);
-                let set = if edited.is_some_and(|until| t.dep < until) { lat.as_ref().map_or(0.0, |lat| lat.secs_now(&mv, t, None)) } else { t.moved as f64 };
-                [profile_index(t.line, (t.run, t.level, t.var)) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, by as f64, oline, oat, set]
+                [profile_index(t.line, (t.run, t.level, t.var)) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, by as f64, oline, oat]
             })
             .collect()
     }
@@ -258,7 +252,7 @@ impl TrackApi {
     /// stop is never a departure; a stop the run passes twice is two.
     pub fn station_departures(&self, line: u32, node: u32, t0: f64, t1: f64) -> Vec<f64> {
         let Some(ls) = self.svc_line(line) else { return vec![] };
-        let (trips, _) = self.schedule_trips(line as usize, t0, t1);
+        let trips = self.schedule_trips(line as usize, t0, t1);
         let mut out: Vec<(f64, u8, usize)> = vec![];
         // the one place this reads a trip's timetable: its own (T-3346 stage 2)
         let prof = |t: &crate::track::service::Trip| ls.prof_of(t.run as usize, t.level as usize, t.var);
@@ -776,13 +770,8 @@ impl TrackApi {
     }
 
     // The board and chart must name the same editable departures, even in past hours.
-    fn schedule_trips(&self, l: usize, t0: f64, t1: f64) -> (Vec<crate::track::service::Trip>, Option<f64>) {
-        let (net, svc) = (&self.w.net, &self.w.svc);
-        if net.daily_of(l).is_some() {
-            (svc.line_trips_stored(net, l, t0, t1), None)
-        } else {
-            (svc.line_trips(net, l, t0, t1), svc.eras_of(l).last().map(|e| e.until))
-        }
+    fn schedule_trips(&self, l: usize, t0: f64, t1: f64) -> Vec<crate::track::service::Trip> {
+        self.w.svc.line_trips_stored(&self.w.net, l, None, t0, t1)
     }
 
     /// Rail-aware sampler over `[s_lo, s_hi]` of `(line, run)`, building each entry's lead-moved rail(s) once.
@@ -950,25 +939,20 @@ fn trip_row(t: &crate::track::service::Trip, epoch: f64) -> [f32; 4] {
     [profile_index(t.line, (t.run, t.level, t.var)) as f32, (t.draw - epoch) as f32, (t.end - epoch) as f32, next]
 }
 
-const LINE_TRIP_STRIDE: u32 = 10;
+const LINE_TRIP_STRIDE: u32 = 9;
 
 /// T-4597/T-4915: who moved trip `t`, as `line_trips` gives it: 0 nobody, 1 the player (`MoveKind::Own`), 2 with a train timed to it
 /// (`With`), 3 the 90 s gap (`Gap`), 4 auto-space (`Auto`), plus for a gap move the other line's parent id and its departure time
-/// at the shared stop (game seconds of day; NaN for none). The move is the one `moves::secs` took for it, from the moves of
-/// the pattern it ran (the era's it left in, else the line's now): of its run, the nearest its key within half its headway.
+/// at the shared stop (game seconds of day; NaN for none). The move is the one `moves::secs` took for it, from the
+/// line's moves now: of its run, the nearest its key within half its headway.
 fn moved_info(svc: &crate::track::service::Service, net: &Network, t: &crate::track::service::Trip) -> (u8, f64, f64) {
     use crate::track::moves::{self, MoveKind};
     if t.moved == 0.0 {
         return (0, f64::NAN, f64::NAN);
     }
     let l = t.line as usize;
-    let (mv, lat) = match svc.eras_of(l).iter().find(|e| t.dep < e.until) {
-        Some(e) => (e.moves.clone(), e.lat.clone()),
-        None => match svc.lattice(net, l) {
-            Some(lat) => (svc.moves_of(l), lat),
-            None => return (0, f64::NAN, f64::NAN),
-        },
-    };
+    let Some(lat) = svc.lattice(net, l) else { return (0, f64::NAN, f64::NAN) };
+    let mv = svc.moves_of(l);
     let k = moves::key_of(t.dep, lat.shift + lat.lead);
     mv.iter()
         .filter(|m| m.run == t.run && m.row as usize == lat.row_at(t.dep) && moves::apart(m.at, k) < 0.5 * t.hw)

@@ -569,8 +569,8 @@ chart of a rail line, drawn only in the schedule panel under its timetable, on t
 scroll are the table's ([ui-panels.md](ui-panels.md#schedule-panel)). Time runs across on the line's own local clock; the
 stops run down by their distance along the line (run 0's offsets, run 1's mapped through the stops both share), north up as
 the stops list (the top-down rule, `drawnReversed`), each named at the left where its name clears the one above (the ends
-always). The past is under a half veil and now is a line in the accent colour. Each trip the map draws
-(`TrackApi.line_trips`, the same departures, ends and hand-overs as `trips`; the timetable, without the display guard's lag)
+always). The past is under a half veil and now is a line in the accent colour. Each trip of the timetable as it
+is set now (`TrackApi.line_trips`, past hours too, whatever a train that left before an edit ran; without the display guard's lag)
 is a line in the line's colour, curved as its run profile goes (speeding up, slowing, standing at stops), then a dashed line
 at the terminal while its train stands for its next departure. Hover on a trip thickens it and names its ends.
 

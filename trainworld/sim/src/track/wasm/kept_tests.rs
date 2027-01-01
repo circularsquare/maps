@@ -235,9 +235,10 @@ fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
 /// T-8373 (docs/track-and-service.md 6.3, "Trains join and leave at the ends"): a line that had trains and stopped only to
 /// wait for its own crossovers has its timetable's trains out at once, as in the opened save; any other fills from its ends.
 fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
+    use crate::track::service::Trip;
     const NOW: f64 = 86400.0 + 11.0 * 3600.0 + 7.0 * 60.0;
-    // (a trip's 10 numbers, `line_trips`; NaN where it has none)
-    let trips = |a: &TrackApi, l: u32, at: f64| a.line_trips(l, at, at + 0.001).into_iter().map(|v| if v.is_nan() { -1.0 } else { v }).collect::<Vec<f64>>();
+    // (what is out, so what ran: `TrackApi::line_trips` is the timetable as it is set now)
+    let trips = |a: &TrackApi, l: u32, at: f64| a.w.svc.line_trips(&a.w.net, l as usize, at, at + 0.001);
     let out = |a: &TrackApi, l: u32| trips(a, l, NOW);
     let running = |a: &TrackApi, l: u32| a.w.svc.lines[l as usize].running;
     let opened = |a: &TrackApi, l: u32| {
@@ -246,8 +247,8 @@ fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
         b.set_now(NOW);
         out(&b, l)
     };
-    let partway = |a: &TrackApi, trips: &[f64], at: f64| trips.chunks_exact(10).filter(|t| {
-        let left = at - t[4];
+    let partway = |a: &TrackApi, trips: &[Trip], at: f64| trips.iter().filter(|t| {
+        let left = at - t.dep;
         left > 120.0 && left < a.w.svc.lines.iter().flat_map(|ls| ls.round_trip).fold(0.0, f64::max) / 2.0 - 120.0
     }).count();
     let scene = |answer_first: bool, counts: u32| {
@@ -303,7 +304,7 @@ fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
         a.settle_owed();
         build(&mut a, l);
         all_back(&a, l, &format!("{what}, 6 trains"));
-        assert!(out(&a, l).len() / 10 <= 6, "6 trains at most");
+        assert!(out(&a, l).len() <= 6, "6 trains at most");
         // a line on the same track that kept running
         let (mut a, l, st) = scene(first, 4);
         let other = a.new_line_id();
@@ -315,7 +316,7 @@ fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
         drop_first(&mut a, l);
         build(&mut a, l);
         all_back(&a, l, &format!("{what}, beside another"));
-        let deps = |t: &[f64]| t.chunks_exact(10).map(|t| (t[0], t[4])).collect::<Vec<_>>();
+        let deps = |t: &[Trip]| t.iter().map(|t| (t.run, t.level, t.var, t.dep)).collect::<Vec<_>>();
         assert_eq!(deps(&out(&a, other)), deps(&had), "{what}: the other line's trains run on");
         // no cash for the crossover at first, and the game's periods split meanwhile
         let (mut a, l, _) = scene(first, 4);
@@ -362,7 +363,7 @@ fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
             build(&mut a, l);
             let now = out(&a, l);
             assert_eq!(now.is_empty(), minutes == 0, "{what}: {now:?}");
-            assert!(now.chunks_exact(10).all(|t| t[4] >= NOW - minutes as f64 * 60.0 - 60.0), "{what}: none that left before: {now:?}");
+            assert!(now.iter().all(|t| t.dep >= NOW - minutes as f64 * 60.0 - 60.0), "{what}: none that left before: {now:?}");
             assert_eq!(now, opened(&a, l), "{what}: as the opened save");
         }
 

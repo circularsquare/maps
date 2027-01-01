@@ -2566,7 +2566,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   partner's move away too, without asking for room. **Weekends**: a move belongs to its kind of day (`Move::row`); every line's lattice carries
   the line's calendar and never `rest_on`, so timed pairs stay timed; a weekend train moves alone. `retime` takes each train's
   moved stand off its room and checks it per train (`train_lost`, `floor`). **A train that has left** keeps running as it did:
-  the arrows step from, and show, the seconds its departure is moved from its next day on (`Lattice::secs_now`). **Lies**: capacity's queueing and the spacing see
+  the schedule window, its arrows and the range read the timetable as it is set now (`Service::line_trips_stored`), where that
+  train moves at once; its departure is at the new time from its next day on. The map, riders and capacity read what ran. **Lies**: capacity's queueing and the spacing see
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to
   about half a minute where every other train of a 30 min row moves 6 min, and riders see it only at shared stops (6.3 above,
   demand-rules.md M124).
@@ -2602,8 +2603,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   on that day, or reloading, clears both histories. With no + left, - takes out the train whose neighbours are closest
   together, never the first or last (of two trains, the later). A typed number adds or takes out until that direction
   has that many. Emptying all directions lets the next count space trains evenly again. An exact line in an older
-  save counts as changed. The schedule window uses the stored second for each departure, even after it has left.
-  The board inside the schedule window follows it. Running trains on the map and the separate station window keep their history. Individual trains may be added on the timetable or chart
+  save counts as changed. The schedule window and its board use the stored second for each departure, even after it has left.
+  Running trains on the map and the separate station window keep their history. Individual trains may be added on the timetable or chart
   (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap; close to one where it meets a train coming the other way at
   a station on single track it takes that, [ui-inspectors.md](ui-inspectors.md) "The timetable chart"), or
   nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of
