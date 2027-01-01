@@ -18,7 +18,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
-  - Context: The data run, after 0.6's release branch and Anita's yes (a-2027-01-01-10), then attractions.json, the doc counts and the changelog item. Delete data/work/t2667/cells.npz first: it is old and never remakes itself.
+  - Context: Step 1 landed 01-01 (1af347bd0): the script counts dunes, canyons, wats and sandbars near homes, and leaves out closed places and offices. Left is step 2, one data run with T-8634's, after 0.6's release branch and your yes to three downloads (a-2027-01-01-10). Read the left-out list by sign: V-3 cannon, Palace of Coudenberg, Bibi-Heybat Mosque. notes/T-7201.md
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:Anita: figures OK first (a-2027-01-01-11)} Driving in the hills inside a zone is too fast
   - Context: Planned 01-01: main roads and highways slow by the slope round both ends of a drive, buses too. Two flat valleys with a range between stay as they are. No commute solves. Figures are with Anita. The sim half is the trainworld orchestrator's; the data goes with the light pass after 0.6. notes/T-7723-plan.md
