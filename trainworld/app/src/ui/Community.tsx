@@ -14,7 +14,7 @@ import { Friends } from "./Friends";
 import { friendError, friendsOn, friendsView } from "../game/friends";
 import { accountId, accountOpen, friendsState,accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
 import { endSaveRun, loadingSave, runSave, SaveSays } from "./saveRun";
-import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShares, linkedShare, takeLinkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, shareJob, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
+import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares,linkedShare, takeLinkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, shareJob, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
 import { dailyOn, setDaily } from "../game/dailyShare";
 import { shareCopyTip } from "../game/lineageTip";
 import { saveSlotsState } from "../workers/clockClient";
@@ -304,6 +304,14 @@ function Browse() {
   const linked = linkedShare.value;
   const signedIn = session.value?.account.id ?? "";
   useEffect(() => takeLinkedShare(setPicked, setLinkError), [linked, signedIn]);
+  // `liked` and `mine` are as the account that fetched the row saw it (as `viewedRow`'s): the open share loses them and is asked for again
+  useEffect(() => {
+    if (!picked) return;
+    let live = true;
+    setPicked({ ...picked, liked: undefined, mine: undefined });
+    fetchShare(picked.id).then((r) => { if (live) setPicked((p) => p && p.id === r.id ? r : p); }, () => {});
+    return () => { live = false; };
+  }, [signedIn]);
   const friends = view === "friends", filtered = !friends && view !== "bookmarked";
   const people = friends ? friendsView.value : null;
   const ids = people?.on ? people.friends.map((p) => p.id).sort().join() : "";

@@ -120,7 +120,7 @@ function addSatProtocol() {
  * drawn map at its 0% look (T-3278). */
 const SAT_SOURCES: { id: string; tiles: string; maxzoom: number; bounds?: [number, number, number, number]; painted?: Rgb[]; attribution: string }[] = [
   { id: "sat-eox", tiles: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg", maxzoom: 14,
-    attribution: 'Sentinel-2 cloudless by <a href="https://s2maps.eu" target="_blank">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)' },
+    attribution: '<a href="https://cloudless.eox.at" target="_blank">EOxCloudless</a> by <a href="https://eox.at" target="_blank">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)' },
   { id: "sat-gsi", tiles: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", maxzoom: 18, bounds: [122.5, 20.3, 154.5, 46.3],
     // land, the sea from shallow to deep, and black where there is no photo
     painted: [[254, 252, 255], [0, 37, 115], [7, 36, 104], [12, 32, 91], [14, 30, 82], [16, 29, 74], [16, 25, 64], [15, 24, 55], [16, 20, 47], [15, 17, 38], [15, 17, 32], [15, 15, 27], [8, 8, 10], [0, 0, 0]],

@@ -126,9 +126,11 @@ const cairo = 0x853e628ffffffffn, number = Number(cairo >> 30n & 0x3fffffn);
 // Two places of one parent in the pin's city, one across the water, and another parent no road reaches.
 const at9 = (child: number, last: number) => ((number * 8 + child) * 64 + 9) * 8 + last, spot = unit(31, 30);
 const rowsOf = [[at9(1, 0), 20], [at9(1, 1), 130], [at9(2, 0), Infinity]].flatMap(([n, minutes], i) => [31.1 + i / 1000, 30, minutes, travelKey(cellId(n, 9))]);
-const own = drain(ownDrives(Float64Array.from(rowsOf), spot)), place = (i: number) => unit(rowsOf[4 * i], rowsOf[4 * i + 1]);
+const own = drain(ownDrives(Float64Array.from(rowsOf), spot, 0)), place = (i: number) => unit(rowsOf[4 * i], rowsOf[4 * i + 1]);
 check([0, 1, 2].every(i => same(ownDrive(own, [at9(1, 0), at9(1, 1), at9(2, 0)][i], 9, place(i), spot), rowsOf[4 * i + 2])), "A place has the trip explorer's drive");
 check(same(ownDrive(own, number * 8 + 1, 6, place(0), spot), 20) && same(ownDrive(own, at9(1, 5), 9, place(0), spot), 20), "A merged cell has its quickest, as does one without its own");
 check(ownDrive(own, number * 8 + 2, 6, place(2), spot) === Infinity, "No road, no drive");
+const paid = drain(ownDrives(Float64Array.from(rowsOf), spot, 15)), atPin = ownDrive(paid, at9(1, 5), 9, spot, spot);
+check(same(ownDrive(paid, at9(1, 0), 9, place(0), spot), 5) && atPin > 0 && atPin < 5, "The pin's parking doesn't shrink with the distance");
 check(cellId(number, 5) === cairo, "A number is its H3 index");
 check(cellId(Math.floor(number / 8), 4) === parentIndex(4)(cairo), "Its parent drops a digit");
