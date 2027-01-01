@@ -31,7 +31,7 @@ export function RealNetworks({ regions, start, onPick, onClose }: {
 
   useLayoutEffect(() => {
     const opened = regionMap(canvas.current!, {
-      colors: ["--region-land", "--real-available", "--accent"], marked: marked.current!, openOn: regions,
+      colors: ["--region-land", "--real-available", "--accent"], marked: marked.current!, openOn: regions, around: start,
     });
     map.current = opened;
     return () => opened.destroy();

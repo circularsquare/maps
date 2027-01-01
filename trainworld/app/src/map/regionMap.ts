@@ -18,7 +18,7 @@ type Paint = {
   tip: (city: City) => string;
   tap?: (id: string) => void;
 };
-type Options = { colors: string[]; marked?: HTMLElement; openOn?: string[] };
+type Options = { colors: string[]; marked?: HTMLElement; openOn?: string[]; around?: string | null };
 
 // The rings are split at the date line. Keep one narrow box, tested at both edges of the world.
 function overlaps(b: Box, left: number, right: number) {
@@ -50,7 +50,7 @@ function boxesOf(p: PackedOutlines | null) {
   return boxes;
 }
 
-export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }: Options) {
+export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn, around }: Options) {
   // Fit the same extent before and after the full outlines arrive.
   const north = merc.fromLonLat(0, Math.max(...CITIES.map(c => zoneBox(c)[3])))[1];
   const south = merc.fromLonLat(0, Math.min(...CITIES.map(c => zoneBox(c)[1])))[1];
@@ -232,7 +232,8 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
     drawRegions();
   }
 
-  /** The first view: the picked regions, else in a tall window the map's height, where the whole world is a thin band. */
+  /** The first view: the picked regions, else in a tall window the map's height (the whole world would be a thin band),
+   * so only a slice of the world shows: the one round `around`, or round the middle marker. */
   function open(picked: string[]) {
     let x: number, y: number, scale: number;
     if (picked.length) {
@@ -242,7 +243,8 @@ export function regionMap(canvas: HTMLCanvasElement, { colors, marked, openOn }:
       x = (left + right) / 2; y = (top + bottom) / 2;
       scale = 0.9 * Math.min(width / (right - left), height / (top - bottom));
     } else if (height > width) {
-      x = markers.map(m => m.mx).sort((a, b) => a - b)[markers.length >> 1];
+      x = around ? merc.fromLonLat(...cityById(around).center)[0]
+        : markers.map(m => m.mx).sort((a, b) => a - b)[markers.length >> 1];
       y = (north + south) / 2;
       scale = (height - 4) / (north - south);
     } else return;
