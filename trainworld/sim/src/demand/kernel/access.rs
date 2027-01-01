@@ -185,16 +185,22 @@ pub fn build_access(city: &City, net: &Network, p: &Params) -> Access {
     let pp = p.parts.as_deref();
     let real = city.real_cells();
     if let Some(pp) = pp {
+        // Bucket and first ring of the last search. Another station's first ring is at most the buckets between the two
+        // nearer, so its search starts there.
+        let mut last = (0, 0, 0);
         a.st_part = (0..net.n_stations())
             .map(|s| {
                 let (sx, sy) = (net.st_x[s], net.st_y[s]);
                 // a station off the cells' grid searches from the grid's edge
                 let (bx, by) = ((((sx - minx) / size).floor() as i32).clamp(0, w - 1), (((sy - miny) / size).floor() as i32).clamp(0, h - 1));
                 let mut best = p.routes.as_ref().and_then(|r| pp.island_at(r.walk.as_ref()?, sx, sy)).unwrap_or((f32::INFINITY, pp.main));
+                // an island's station looks at rings 0 and 1 whatever they hold, so its search tells nothing of the cells
+                let open = best.0.is_infinite();
+                let start = if open { (last.2 - (bx - last.0).abs().max((by - last.1).abs())).max(0) } else { 0 };
                 // rings of buckets until one holds a cell, then one more (a nearer cell can lie
                 // in the next ring)
                 let mut found = None;
-                for r in 0..(w.max(h) + 1) {
+                for r in start..(w.max(h) + 1) {
                     for k in ring_buckets(bx, by, r, w, h) {
                         for &c in &cells[off[k] as usize..off[k + 1] as usize] {
                             let d2 = (city.x[c as usize] - sx).powi(2) + (city.y[c as usize] - sy).powi(2);
@@ -209,6 +215,9 @@ pub fn build_access(city: &City, net: &Network, p: &Params) -> Access {
                     if found.is_some_and(|f| r > f) {
                         break;
                     }
+                }
+                if let Some(f) = found.filter(|_| open) {
+                    last = (bx, by, f);
                 }
                 best.1
             })

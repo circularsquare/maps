@@ -3042,6 +3042,66 @@ fn ring_buckets_match_the_square_walk() {
     }
 }
 
+/// T-8645: a station search that starts where the last one ended gives the land part a search from ring 0 does.
+// docs/demand-runtime.md "Which packs a worker holds"
+#[test]
+fn st_part_is_the_same_with_other_stations_before_it() {
+    const MAIN: u16 = 0;
+    const B: u16 = 1;
+    const ISLAND: u16 = 2;
+    // one row of 1 km buckets: land B in bucket 30, main land past it and far up (so that the grid begins at 0),
+    // and an attraction's cell in bucket 12
+    let x = vec![30_190.0, 31_500.0, 32_500.0, 0.0, 12_300.0];
+    let y = vec![0.0, 0.0, 0.0, 100_000.0, 0.0];
+    let n = x.len();
+    let attraction = crate::demand::pack::Attraction { i: 0, near: 0, visitors: 0.0 };
+    let city = crate::demand::pack::City { name: "row".into(), h3: (1..=n as u64).collect(), x, y, pop: vec![100.0; n], jobs: vec![100.0; n], region: vec![], gravity: None, attractions: vec![attraction] };
+    // 200 m pixels, all water but one 1.9 km north of the station in bucket 28
+    // (outside the raster is land: a station's walk onto land reaches 10 pixels, none of which may leave it)
+    let (w, h, land) = (30u32, 30u32, (14u32, 24u32));
+    let (mut rows, mut runs) = (vec![0u32], Vec::<u16>::new());
+    for r in 0..h {
+        runs.extend(if r == land.1 { vec![0, land.0 as u16, land.0 as u16 + 1, w as u16] } else { vec![0, w as u16] });
+        rows.push(runs.len() as u32);
+    }
+    let mut bin: Vec<u8> = rows.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let row_len = bin.len();
+    bin.extend(runs.iter().flat_map(|v| v.to_le_bytes()));
+    let header = serde_json::json!({
+        "routes": {"walk": {"size": [w, h], "origin_m": [26_000.0, -3_000.0], "cell_m": 200.0}},
+        "arrays": [
+            {"name": "walk_row", "offset": 0, "count": rows.len()},
+            {"name": "walk_x", "offset": row_len, "count": runs.len()},
+        ],
+    });
+    let mut routes = crate::demand::routes::Routes::bare(&build_zones(&city, Params::default().zone_m));
+    routes.walk = crate::demand::routes::WalkGrid::from_pack(&header.to_string(), &bin).unwrap();
+    assert!(routes.walk.is_some());
+    let parts = Parts { cell: vec![B, MAIN, MAIN, MAIN, MAIN], main: MAIN, z_off: vec![0], s_part: vec![], s_pop: vec![], s_jobs: vec![], cell_slot: vec![], mixed: vec![], islands: vec![(land.1 * w + land.0, ISLAND)] };
+    let p = Params { parts: Some(std::sync::Arc::new(parts)), routes: Some(std::sync::Arc::new(routes)), ..Params::default() };
+    // in this order, each station's search starts where the ones before it leave it
+    let stations: [([f32; 2], u16); 7] = [
+        ([5_500.0, 0.0], B),
+        ([15_500.0, 0.0], B),
+        ([12_500.0, 0.0], B),
+        ([28_990.0, 0.0], ISLAND),
+        ([25_500.0, 0.0], B),
+        // off the grid, one past each corner
+        ([-20_000.0, -20_000.0], B),
+        ([60_000.0, 150_000.0], MAIN),
+    ];
+    let parts_of = |at: &[[f32; 2]]| {
+        let mut net = common_test_net(&[], &[], &[]);
+        (net.st_x, net.st_y) = at.iter().map(|a| (a[0], a[1])).unzip();
+        build_access(&city, &net, &p).st_part
+    };
+    let together = parts_of(&stations.map(|s| s.0));
+    for (k, &(at, part)) in stations.iter().enumerate() {
+        // alone, its search starts at ring 0
+        assert_eq!((together[k], parts_of(&[at])[0]), (part, part), "station {k} at {at:?}");
+    }
+}
+
 /// The ring search finds the same K nearest stations within the bound as a full scan.
 #[test]
 fn access_matches_a_full_scan() {
