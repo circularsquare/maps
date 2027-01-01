@@ -242,10 +242,14 @@ export const MARKET_QUERIES: ReadonlySet<QueryKind> = new Set<QueryKind>(["icSel
  * market (every cluster's part), each over the periods of the answer's `mask` */
 export const MARKET_POP = "market";
 
+/** A zone's pack as the page sends it: at level of detail `level`, with the rows of the world's attractions that are the
+ * zone's (`zoneAttractions`). Every worker must get the same rows, as they number the zone's last cells. */
+export interface CityPack { id: CityId; header: string; bin: ArrayBuffer; level?: number; attractions: Uint32Array }
+
 export type ToDemand =
   /** start the WASM with the periods this worker solves; city packs (header text and .bin) and
    * zones' market packs may come here or in `open`s after it (T-149) */
-  | { kind: "init"; packs: { id: CityId; header: string; bin: ArrayBuffer }[]; intercity?: MarketPack[]; rows?: MarketRows; periods: number[]; aux?: boolean;
+  | { kind: "init"; packs: CityPack[]; intercity?: MarketPack[]; rows?: MarketRows; periods: number[]; aux?: boolean;
       /** T-173: open a small synthetic everyday layer first (`everyday_warm_up`), before `ready` */
       warmEveryday?: boolean;
       /** T-2802: the least the WASM memory grows by, bytes (`heapStep` in deviceMemory.ts) */
@@ -271,7 +275,7 @@ export type ToDemand =
    * (once the solve in hand ends, if it covers the zone); the aux worker opens every zone fine */
   | {
       kind: "open";
-      packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[];
+      packs: CityPack[];
       intercity?: MarketPack[];
       rows?: MarketRows;
       drives?: Uint8Array;

@@ -1,6 +1,6 @@
 import type { CityId } from "../game/cities";
 import { demandRecovered, figuresHole } from "../game/crashCount";
-import type { FromDemand, ToDemand } from "./demandProtocol";
+import type { CityPack, FromDemand, ToDemand } from "./demandProtocol";
 import { periodsOfWorker } from "./demandPack";
 import { postAttractions } from "./demandAttractions";
 import { demandMaxMemory } from "./deviceMemory";
@@ -12,8 +12,6 @@ export interface FocusHooks {
   opened(id: CityId): void;
   failed(why: string): void;
 }
-
-type Pack = { id: CityId; header: string; bin: ArrayBuffer; level?: number };
 
 /** The viewed zone can finish while the main pool works on the rest of the network.
  * One worker handles all periods and queries to avoid keeping extra copies of each zone. */
@@ -35,7 +33,7 @@ export class FocusPool {
   get alive() { return !this.ended; }
   holds(id: CityId) { return this.open.includes(id) || this.opening.has(id); }
 
-  post(pack: Pack) {
+  post(pack: CityPack) {
     if (this.ended || this.holds(pack.id)) return;
     this.opening.add(pack.id);
     this.worker.postMessage({ kind: "open", packs: [pack], first: true } satisfies ToDemand, [pack.bin]);

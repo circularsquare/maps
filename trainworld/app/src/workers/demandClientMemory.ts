@@ -254,8 +254,8 @@ export class DemandClientMemory {
     const items = aux ? [...this.h.packs.auxFetching] : [...this.h.packs.fetching].filter((x) => this.h.holds(i, x));
     const bare = i === this.h.auxAt ? [...this.h.packs.fetchingBare] : [];
     const city = async (id: CityId) => {
-      const [header, bin] = await this.h.packs.downloadPack(id);
-      return { id, header: new TextDecoder().decode(header), bin: bin.slice().buffer as ArrayBuffer, level: this.h.levels.levelPosted.get(id) ?? LOD_FINE };
+      const [header, bin, attractions] = await this.h.packs.downloadPack(id);
+      return { id, header: new TextDecoder().decode(header), bin: bin.slice().buffer as ArrayBuffer, level: this.h.levels.levelPosted.get(id) ?? LOD_FINE, attractions };
     };
     try {
       const markets = items.filter(isMarket).map(marketZone);

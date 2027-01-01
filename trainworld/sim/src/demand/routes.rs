@@ -39,6 +39,8 @@ const OCTILE_MAX: f32 = 1.0824;
 /// walkable pixels within this many pixels (500 m at 50 m: a res-9 cell's centre can lie that far
 /// out when the land it holds is a strip of shore).
 const SNAP_PX: i32 = 10;
+/// Land that runs on this many pixels (5.5 km) from an attraction is no island of its own.
+const ISLAND_PX: i32 = 110;
 
 /// The walking barrier: row runs of barrier pixels, row 0 south, as the pack's water mask.
 pub struct WalkGrid {
@@ -51,7 +53,44 @@ pub struct WalkGrid {
     xs: Vec<u16>,
 }
 
+/// What `WalkGrid::island` finds round an attraction.
+pub enum Land {
+    /// Homes or jobs, or land on past `ISLAND_PX`.
+    Joined,
+    /// Neither: its pixels.
+    Island(Vec<u32>),
+    /// It leaves the raster first.
+    Unsure,
+}
+
 impl WalkGrid {
+    /// A pack's, or None if it has none.
+    pub fn from_pack(header: &str, bin: &[u8]) -> Result<Option<WalkGrid>, String> {
+        let v: Value = serde_json::from_str(header).map_err(|e| format!("header: {e}"))?;
+        let wb = &v["routes"]["walk"];
+        let arrays = v["arrays"].as_array().ok_or("header has no arrays")?;
+        let (Some((rows, nr)), Some((xs, nx))) = (array(arrays, bin, "walk_row", 4), array(arrays, bin, "walk_x", 2)) else { return Ok(None) };
+        let size = wb["size"].as_array().ok_or("routes.walk lacks size")?;
+        let origin = wb["origin_m"].as_array().ok_or("routes.walk lacks origin_m")?;
+        let (w, h) = (size[0].as_i64().unwrap_or(0) as i32, size[1].as_i64().unwrap_or(0) as i32);
+        if nr != h as usize + 1 {
+            return Err("walk_row does not have one entry per row plus one".into());
+        }
+        let row_off: Vec<u32> = rows.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+        if row_off[h as usize] as usize != nx {
+            return Err("walk_row does not index walk_x".into());
+        }
+        Ok(Some(WalkGrid {
+            x0: origin[0].as_f64().unwrap_or(0.0) as f32,
+            y0: origin[1].as_f64().unwrap_or(0.0) as f32,
+            cell: wb["cell_m"].as_f64().ok_or("routes.walk lacks cell_m")? as f32,
+            w,
+            h,
+            row_off,
+            xs: xs.chunks_exact(2).map(|c| u16::from_le_bytes(c.try_into().unwrap())).collect(),
+        }))
+    }
+
     /// Barrier bytes (1 barrier) over columns c0..c0+w, rows r0..r0+h; outside the grid is land.
     fn window(&self, c0: i32, r0: i32, w: i32, h: i32) -> (Vec<u8>, bool) {
         let mut bar = vec![0u8; (w * h) as usize];
@@ -79,6 +118,96 @@ impl WalkGrid {
         }
         let runs = &self.xs[self.row_off[r as usize] as usize..self.row_off[r as usize + 1] as usize];
         runs.partition_point(|&v| v as i32 <= c) % 2 == 1
+    }
+
+    /// The number of the pixel (x, y) is on, row by row; None outside the grid.
+    pub fn pixel(&self, x: f32, y: f32) -> Option<u32> {
+        let c = ((x - self.x0) / self.cell).floor() as i32;
+        let r = ((y - self.y0) / self.cell).floor() as i32;
+        self.number(c, r)
+    }
+    fn number(&self, c: i32, r: i32) -> Option<u32> {
+        (c >= 0 && r >= 0 && c < self.w && r < self.h).then(|| (r * self.w + c) as u32)
+    }
+
+    /// The walkable pixels (x, y) joins (`nearest_walkable`), nearest first. Empty out on the water or outside the grid.
+    pub fn land_of(&self, x: f32, y: f32) -> Vec<u32> {
+        let Some(at) = self.pixel(x, y) else { return vec![] };
+        if !self.is_barrier(x, y) {
+            return vec![at];
+        }
+        let (c0, r0, w) = (at as i32 % self.w - SNAP_PX, at as i32 / self.w - SNAP_PX, 2 * SNAP_PX + 1);
+        let mut near = nearest_walkable(&self.window(c0, r0, w, w).0, w, SNAP_PX, SNAP_PX);
+        near.sort_by_key(|e| e.1);
+        near.iter().filter_map(|&(i, _)| self.number(c0 + i as i32 % w, r0 + i as i32 / w)).collect()
+    }
+
+    /// The pixels within `SNAP_PX` of pixel `at`, as a range of numbers a row.
+    pub fn rows_around(&self, at: u32) -> impl Iterator<Item = std::ops::RangeInclusive<u32>> + '_ {
+        let (c, r) = (at as i32 % self.w, at as i32 / self.w);
+        ((r - SNAP_PX).max(0)..=(r + SNAP_PX).min(self.h - 1))
+            .map(move |r| ((r * self.w + (c - SNAP_PX).max(0)) as u32)..=((r * self.w + (c + SNAP_PX).min(self.w - 1)) as u32))
+    }
+
+    /// All the land joined to the pixels `from`, met with a pixel `lived` or not.
+    /// Corners join here, unlike on a walk: a causeway drawn aslant must not cut off what people drive to.
+    pub fn island(&self, from: &[u32], lived: impl Fn(u32) -> bool) -> Land {
+        let Some(&first) = from.first() else { return Land::Unsure };
+        let (c0, r0, w) = (first as i32 % self.w - ISLAND_PX, first as i32 / self.w - ISLAND_PX, 2 * ISLAND_PX + 1);
+        let mut shut = self.window(c0, r0, w, w).0;
+        let mut queue: std::collections::VecDeque<(i32, i32)> = from.iter().map(|&p| (p as i32 % self.w - c0, p as i32 / self.w - r0)).collect();
+        if queue.iter().any(|&(c, r)| c < 0 || r < 0 || c >= w || r >= w) {
+            return Land::Joined;
+        }
+        for &(c, r) in &queue {
+            shut[(r * w + c) as usize] = 1;
+        }
+        let (mut land, mut leaves) = (vec![], false);
+        while let Some((c, r)) = queue.pop_front() {
+            let Some(p) = self.number(c0 + c, r0 + r) else {
+                leaves = true;
+                continue;
+            };
+            if lived(p) {
+                return Land::Joined;
+            }
+            land.push(p);
+            for (nc, nr) in (-1..=1).flat_map(|dc| (-1..=1).map(move |dr| (c + dc, r + dr))) {
+                if nc < 0 || nr < 0 || nc >= w || nr >= w {
+                    return Land::Joined;
+                }
+                let j = (nr * w + nc) as usize;
+                if shut[j] == 0 {
+                    shut[j] = 1;
+                    queue.push_back((nc, nr));
+                }
+            }
+        }
+        if leaves { Land::Unsure } else { Land::Island(land) }
+    }
+
+    /// The middle of pixel `at`.
+    pub fn middle(&self, at: u32) -> (f32, f32) {
+        let (c, r) = (at % self.w as u32, at / self.w as u32);
+        (self.x0 + (c as f32 + 0.5) * self.cell, self.y0 + (r as f32 + 0.5) * self.cell)
+    }
+
+    /// Makes land of a barrier pixel.
+    pub fn raise(&mut self, at: u32) {
+        let (c, r) = ((at % self.w as u32) as u16, (at / self.w as u32) as usize);
+        let (a, b) = (self.row_off[r] as usize, self.row_off[r + 1] as usize);
+        let i = a + self.xs[a..b].partition_point(|&v| v <= c);
+        if (i - a) % 2 == 0 {
+            return;
+        }
+        // the run [s, e) round c becomes [s, c) and [c + 1, e), an empty one left out
+        let (s, e) = (self.xs[i - 1], self.xs[i]);
+        let runs: Vec<u16> = [(s, c), (c + 1, e)].into_iter().filter(|(s, e)| s < e).flat_map(|(s, e)| [s, e]).collect();
+        let more = runs.len() as i64 - 2;
+        self.xs.splice(i - 1..=i, runs);
+        for o in &mut self.row_off[r + 1..] {
+            *o = (*o as i64 + more) as u32;
+        }
     }
 
     /// The walk from (x, y) out to about `max_m` straight, across barriers at WATER_COST: a search
@@ -314,8 +443,8 @@ impl Routes {
     }
 
     /// The pack's routes for `city`'s zones `z`, or None (with the reason) if it has none or they
-    /// do not fit these zones.
-    pub fn from_pack(header: &str, bin: &[u8], city: &City, z: &Zones) -> Result<Option<Routes>, String> {
+    /// do not fit these zones. `walk`: its walking raster (`WalkGrid::from_pack`).
+    pub fn from_pack(header: &str, bin: &[u8], city: &City, z: &Zones, walk: Option<WalkGrid>) -> Result<Option<Routes>, String> {
         let v: Value = serde_json::from_str(header).map_err(|e| format!("header: {e}"))?;
         let rb = &v["routes"];
         if !rb.is_object() {
@@ -329,31 +458,11 @@ impl Routes {
             return Ok(None);
         }
         let mut r = Routes::bare(z);
-        // the walking barrier
-        let wb = &rb["walk"];
-        if let (Some((rows, nr)), Some((xs, nx))) = (array(arrays, bin, "walk_row", 4), array(arrays, bin, "walk_x", 2)) {
-            let size = wb["size"].as_array().ok_or("routes.walk lacks size")?;
-            let origin = wb["origin_m"].as_array().ok_or("routes.walk lacks origin_m")?;
-            let (w, h) = (size[0].as_i64().unwrap_or(0) as i32, size[1].as_i64().unwrap_or(0) as i32);
-            if nr != h as usize + 1 {
-                return Err("walk_row does not have one entry per row plus one".into());
-            }
-            let row_off: Vec<u32> = rows.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
-            if row_off[h as usize] as usize != nx {
-                return Err("walk_row does not index walk_x".into());
-            }
-            r.walk = Some(WalkGrid {
-                x0: origin[0].as_f64().unwrap_or(0.0) as f32,
-                y0: origin[1].as_f64().unwrap_or(0.0) as f32,
-                cell: wb["cell_m"].as_f64().ok_or("routes.walk lacks cell_m")? as f32,
-                w,
-                h,
-                row_off,
-                xs: xs.chunks_exact(2).map(|c| u16::from_le_bytes(c.try_into().unwrap())).collect(),
-            });
+        if let Some(walk) = walk {
             // (the cell count: the kept station walks name cells, and a pack opened without its
             // attractions has fewer)
-            r.id = (nx as u64) << 32 ^ (z.n as u64) << 8 ^ (city.len() as u64) << 16 ^ check;
+            r.id = (walk.xs.len() as u64) << 32 ^ (z.n as u64) << 8 ^ (city.len() as u64) << 16 ^ check;
+            r.walk = Some(walk);
         }
         // zone tables: canonical windows in the pack, dense here
         if let Some((near, _)) = array(arrays, bin, "drive_near", 1) {

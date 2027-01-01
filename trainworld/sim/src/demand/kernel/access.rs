@@ -180,8 +180,8 @@ pub fn build_access(city: &City, net: &Network, p: &Params) -> Access {
         fill[b] += 1;
     }
     drop(fill);
-    // T-2214: a station's land part is its nearest cell's (a ferry port's, its own shore's); an
-    // attraction's cell has no part of its own to give
+    // T-2214: a station's land part is its nearest cell's (a ferry port's, its own shore's). An attraction's cell
+    // gives none, but the land of its own island counts as a cell would
     let pp = p.parts.as_deref();
     let real = city.real_cells();
     if let Some(pp) = pp {
@@ -190,7 +190,7 @@ pub fn build_access(city: &City, net: &Network, p: &Params) -> Access {
                 let (sx, sy) = (net.st_x[s], net.st_y[s]);
                 // a station off the cells' grid searches from the grid's edge
                 let (bx, by) = ((((sx - minx) / size).floor() as i32).clamp(0, w - 1), (((sy - miny) / size).floor() as i32).clamp(0, h - 1));
-                let mut best = (f32::INFINITY, pp.main);
+                let mut best = p.routes.as_ref().and_then(|r| pp.island_at(r.walk.as_ref()?, sx, sy)).unwrap_or((f32::INFINITY, pp.main));
                 // rings of buckets until one holds a cell, then one more (a nearer cell can lie
                 // in the next ring)
                 let mut found = None;

@@ -94,7 +94,7 @@ function client(city: CityId, s: State) {
   };
   h.pub = Object.assign(new DemandClientPublish(h), { unsettledZone: () => false, addBareViews() {}, askTurn() {} });
   const packs: any = (h.packs = new DemandClientPacks(h, false)), queries: any = (h.queries = new DemandQueries(h));
-  packs.downloadPack = () => Promise.resolve([new TextEncoder().encode("{}"), new Uint8Array(4)]);
+  packs.downloadPack = () => Promise.resolve([new TextEncoder().encode("{}"), new Uint8Array(4), new Uint32Array(0)]);
   packs.knownReach = () => (s.reachUnknown ? null : new Set(s.reached ? [city] : []));
   if (s.reached) { packs.fetching.add(city); packs.bytes.set(city, 4); }
   if (s.covered) packs.opened.add(city);
@@ -343,7 +343,7 @@ for (const [name, s] of Object.entries(STATES)) for (const city of [VIEW, BESIDE
   let downloads = 0, downloaded!: () => void;
   const data = new Promise<void>((r) => { downloaded = r; });
   packs.fetching.clear();
-  packs.downloadPack = async () => { downloads++; await data; return [new TextEncoder().encode("{}"), new Uint8Array(4)]; };
+  packs.downloadPack = async () => { downloads++; await data; return [new TextEncoder().encode("{}"), new Uint8Array(4), new Uint32Array(0)]; };
   packs.fetchCity(VIEW, "undecided");
   b.want({ dv: null, purpose: "all" });
   await new Promise((r) => setTimeout(r, 3000));
@@ -415,7 +415,7 @@ function copies() {
   for (const id of [BESIDE, AFTER]) { packs.fetching.add(id); packs.opened.add(id); packs.bytes.set(id, 4); }
   packs.downloadPack = (id: CityId) => new Promise((ok, no) => {
     asked.push(id);
-    ends.set(id, (good) => (good ? ok([new TextEncoder().encode("{}"), new Uint8Array(4)]) : no(new Error("no such file"))));
+    ends.set(id, (good) => (good ? ok([new TextEncoder().encode("{}"), new Uint8Array(4), new Uint32Array(0)]) : no(new Error("no such file"))));
   });
   const settled = () => new Promise((r) => realTimeout(r, 5));
   return { packs, asked, end: (id: CityId, good = true) => { ends.get(id)?.(good); return settled(); } };

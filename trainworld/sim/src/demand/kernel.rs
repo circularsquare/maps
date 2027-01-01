@@ -954,6 +954,8 @@ pub struct Parts {
     pub cell_slot: Vec<u32>,
     /// The zones with a slot off `main`, ascending.
     pub mixed: Vec<u32>,
+    /// The walking raster's pixels that are an attraction's own island (`islands::parts`), ascending, each with its part.
+    pub islands: Vec<(u32, u16)>,
 }
 
 impl Parts {
@@ -975,7 +977,7 @@ impl Parts {
                 l.push(part[c]);
             }
         }
-        let mut pp = Parts { cell: vec![], main, z_off: vec![0], s_part: vec![], s_pop: vec![], s_jobs: vec![], cell_slot: vec![0; city.len()], mixed: vec![] };
+        let mut pp = Parts { cell: vec![], main, z_off: vec![0], s_part: vec![], s_pop: vec![], s_jobs: vec![], cell_slot: vec![0; city.len()], mixed: vec![], islands: vec![] };
         for (i, l) in by_zone.iter_mut().enumerate() {
             l.sort_unstable();
             pp.s_part.extend_from_slice(l);

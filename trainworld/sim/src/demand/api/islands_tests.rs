@@ -308,6 +308,88 @@ fn t2256_far_end_parts() {
         assert!((eoff_u - want_eu).abs() <= 1e-3 * want_eu.max(1.0), "everyday no-way {eoff_u} vs {want_eu}");
     }
 
+    // docs/demand-runtime.md "Which packs a worker holds": islands with no homes or jobs, on walking rasters of 50 m pixels from (-1000, -1000),
+    // 240 by 40. `wet`: whether pixel (column, row) is water
+    let z = DemandApi::new(&header, &bin).unwrap().z.clone();
+    let raster = |wet: &dyn Fn(i32, i32) -> bool| {
+        let (mut rows, mut runs) = (vec![0u32], vec![]);
+        for r in 0..40 {
+            runs.extend((0..=240).filter(|&c| (c > 0 && wet(c - 1, r)) != (c < 240 && wet(c, r))).map(|c| c as u16));
+            rows.push(runs.len() as u32);
+        }
+        let (mut h, mut bin) = (serde_json::from_str::<serde_json::Value>(&header).unwrap(), bin.clone());
+        for (name, dtype, count, bytes) in [
+            ("walk_row", "u32", rows.len(), rows.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()),
+            ("walk_x", "u16", runs.len(), runs.iter().flat_map(|v| v.to_le_bytes()).collect()),
+        ] {
+            h["arrays"].as_array_mut().unwrap().push(serde_json::json!({"name": name, "dtype": dtype, "per": "row", "count": count, "offset": bin.len()}));
+            bin.extend(bytes);
+        }
+        h["routes"] = serde_json::json!({"zones": z.n, "zones_check": crate::demand::routes::zones_check(&z), "walk": {"size": [240, 40], "origin_m": [-1000.0, -1000.0], "cell_m": 50.0}});
+        (h.to_string(), bin)
+    };
+    // the last attraction's visits by (rail, walk, drive, no way), the stations' parts, the commutes by mode at the pack's cells
+    let open = |(h, bin): &(String, Vec<u8>), list: &[f32], st_xy: &[f32]| {
+        let mut a = DemandApi::at_level(h, bin, lod::FINE, list).unwrap();
+        let mut e = EverydayApi::beside(&a, h, bin).unwrap();
+        let times = [600.0f32, 0.0].repeat(6);
+        a.set_network(st_xy, &[2], &[0, 1], &times, &[4.0; 3], &[2.0], NetIn::default()).unwrap();
+        e.set_network(st_xy, &[2], &[0, 1], &times, &[4.0; 3], &[2.0], NetIn::default()).unwrap();
+        for q in 0..PERIODS {
+            assert!(a.solve(q) && e.solve(q));
+        }
+        let n = a.city.len();
+        let m = if list.is_empty() { vec![0.0; 8 * n] } else { e.modes_all(Some(crate::demand::purpose::ATTRACTION), WEEKDAY, None) };
+        let commutes = a.modes_cells(a.sz.as_ref(), &a.sub_sums(), WEEKDAY as u32);
+        let own: Vec<f32> = (0..8).flat_map(|k| commutes[k * n..k * n + 4].to_vec()).collect();
+        ([3, 4, 5, 7].map(|k| m[k * n + n - 1] as f64), a.sz.as_ref().map_or(vec![], |sz| sz.st_part.clone()), own)
+    };
+    let (year, town) = (365_000.0, [0.0f32, 0.0, 1500.0, 0.0]);
+    // Nobody walks or drives to an island of its own, a ferry brings riders, its visits are as many either way, and no other
+    // station or trip changes: one on the raster, one (Alcatraz) with only water there, and one 1.5 km beyond the
+    // inhabited island, which has a part of its own
+    for (what, x, drawn) in [("between", 3500.0f32, true), ("no land drawn", 3500.0, false), ("past the other island", 9000.0, true)] {
+        let col = ((x + 1000.0) / 50.0) as i32;
+        let pack = raster(&|c, r| !((c - col).abs() < 4 && (16..24).contains(&r) && drawn) && ((70..130).contains(&c) || c >= 180));
+        let list = [x, 0.0, year];
+        let (none, _, _) = open(&pack, &list, &town);
+        let (ferry, parts, _) = open(&pack, &list, &[1500.0, 0.0, x + 100.0, 100.0]);
+        assert_eq!(parts, vec![0, 2], "{what}: the mainland's port and the island's");
+        assert_eq!((none[0], none[1], none[2]), (0.0, 0.0, 0.0), "{what}: rail, walk, drive with a line on the mainland alone");
+        assert_eq!((ferry[1], ferry[2]), (0.0, 0.0), "{what}: walk, drive with a ferry");
+        assert!(ferry[0] > 10.0, "{what}: {} riders", ferry[0]);
+        let visits = |v: [f64; 4]| v.iter().sum::<f64>();
+        assert!((visits(ferry) / visits(none) - 1.0).abs() < 1e-4, "{what}: {} visits with a ferry, {} without", visits(ferry), visits(none));
+        let line = [0.0f32, 0.0, 6000.0, 0.0];
+        let ((_, with, commutes), (_, without, plain)) = (open(&pack, &list, &line), open(&pack, &[], &line));
+        assert_eq!((with, commutes), (without, plain), "{what}: the stations and commutes elsewhere");
+    }
+    // The Statue of Liberty: in the water 560 m from an inhabited island's cell, which the raster has in the water too, and
+    // nearer an empty island. The inhabited one's port brings it visitors
+    let liberty = raster(&|c, r| !((186..188).contains(&c) && (28..30).contains(&r)) && ((70..130).contains(&c) || c >= 150));
+    let (visits, parts, _) = open(&liberty, &[8060.0, 50.0, year], &[1500.0, 0.0, 7500.0, 0.0]);
+    assert_eq!(parts, vec![0, 1]);
+    assert!(visits[0] > 10.0, "{} riders to the statue", visits[0]);
+    let at = |pack: &(String, Vec<u8>), list: &[f32]| DemandApi::at_level(&pack.0, &pack.1, lod::FINE, list).unwrap().base.parts.as_ref().unwrap().cell[4..].to_vec();
+    // A pier 200 m from a cell the raster has in the water keeps that cell's walkers, an empty island within 500 m or not
+    let pier = raster(&|c, r| !((63..66).contains(&c) && (18..22).contains(&r)) && (40..130).contains(&c));
+    let list = [2200.0, 0.0, year];
+    assert_eq!(at(&pier, &list), vec![2]);
+    assert_eq!(open(&pier, &list, &[1700.0, 0.0, 6000.0, 0.0]).1, vec![0, 1], "the pier beside the island");
+    assert_eq!(open(&pier, &list, &[2050.0, 0.0, 6000.0, 0.0]).1, vec![2, 1], "a stop nearer the island");
+    // Moinat ghat: on an islet of the raster's, but 100 m from a cell on the main land, so it is that cell's place
+    let ghat = raster(&|c, r| (51..54).contains(&c) && (19..22).contains(&r) && (c, r) != (52, 20));
+    assert_eq!(at(&ghat, &[1600.0, 0.0, year]), vec![0]);
+    // An attraction 500 m off the shore is the shore's and one 650 m off is an island, whichever comes first
+    let shore = raster(&|c, _| (70..130).contains(&c));
+    let (near, far) = ([2975.0, 0.0, year], [3125.0, 0.0, year]);
+    assert_eq!(at(&shore, &[near, far].concat()), vec![0, 2]);
+    assert_eq!(at(&shore, &[far, near].concat()), vec![2, 0]);
+    // Nobody visits one off the raster, or on land that leaves it with no home or job met
+    let edge = raster(&|c, r| (70..130).contains(&c) && !((86..94).contains(&c) && r >= 36));
+    let a = DemandApi::at_level(&edge.0, &edge.1, lod::FINE, &[1500.0, 2500.0, year, 3500.0, 950.0, year, 2000.0, 0.0, year]).unwrap();
+    assert_eq!((a.attractions(), a.real_cells(), a.city.len()), (vec![2], 4, 5));
+
     // T-5906: a crossing too slow for anyone to take: the explorer still gives its one best route, at share 0
     {
         use crate::demand::trip::{HEAD, PAIR_LEN, RAIL_OFFERED};

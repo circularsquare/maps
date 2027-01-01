@@ -1,6 +1,7 @@
 //! Opening a city, and the network and fare inputs a worker is given before it solves.
 
 use super::*;
+use crate::demand::routes::{Routes, WalkGrid};
 
 impl Service {
     #[allow(clippy::too_many_arguments)]
@@ -69,6 +70,11 @@ impl DemandApi {
         let lod = Lod::of(level)?;
         let mut city = pack::parse(header, bin)?;
         city.add_attractions(attractions);
+        // T-2214: the pack's land parts (T-2213): one where it has none
+        let mut part: Vec<u16> = pack::cell_weights(header, bin, "part", city.real_cells())?.map_or(vec![0; city.real_cells()], |v| v.iter().map(|&v| v as u16).collect());
+        city.near_too(&mut part);
+        let mut walk = WalkGrid::from_pack(header, bin)?;
+        let islands = walk.as_mut().map_or(vec![], |w| crate::demand::islands::parts(&mut city, w, &mut part));
         let mut base = Params { asc_rail: ASC_RAIL, ..Params::default() };
         // the pack ships its own distance curve; the default serves only a city with no gravity
         // block, so take the pack's rather than re-solve with that
@@ -95,7 +101,7 @@ impl DemandApi {
             base.cordon = cordon_by_zone(&city, &z, (lon, lat)).map(Arc::new);
         }
         // T-275: the pack's routed walks and drives, if it has them for these zones
-        if let Some(r) = crate::demand::routes::Routes::from_pack(header, bin, &city, &z)? {
+        if let Some(r) = Routes::from_pack(header, bin, &city, &z, walk)? {
             base.routes = Some(Arc::new(r));
             gr.set_walk(&z, &base);
         }
@@ -118,11 +124,7 @@ impl DemandApi {
         let country = h["country"].as_str().or_else(|| h["everyday"]["country"].as_str()).unwrap_or("");
         base.set_extra("country_asc_rail", country_asc_rail(country))?;
         base.park_income = crate::demand::kernel::park_income_of(country_gdp_usd(country));
-        // T-2214: the pack's land parts (T-2213), if it has two or more
-        if let Some(mut part) = pack::cell_weights(header, bin, "part", city.real_cells())? {
-            city.near_too(&mut part);
-            base.parts = Parts::of(part.iter().map(|&v| v as u16).collect(), &city, &z).map(Arc::new);
-        }
+        base.parts = Parts::of(part, &city, &z).map(|pp| Arc::new(Parts { islands, ..pp }));
         let nr = Arc::new(NoRail::new(&z, &base));
         gr.set_walk_fine(&city, &z, &base, &nr);
         let ns = no_rail_trips(&z, &gr, &base, &nr);

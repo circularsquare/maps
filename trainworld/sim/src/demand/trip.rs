@@ -31,7 +31,7 @@ const NONE: u32 = u32::MAX;
 pub const NEAR_CELL_M: f32 = 600.0;
 /// An attraction gets visitors where a cell lies within this many metres (T-2666): a mountain's or
 /// lake's point is its summit or middle, a theme park's centre is off the built-up cells.
-pub const ATTRACTION_REACH_M: f32 = 2000.0;
+pub const ATTRACTION_REACH_M: f32 = 3000.0;
 /// Numbers in the answer's head, per station pair, and per leg (`DemandApi::trip`).
 pub const HEAD: usize = 48;
 pub const PAIR_LEN: usize = 20;

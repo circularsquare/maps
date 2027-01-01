@@ -88,6 +88,17 @@ impl City {
         }
         self.region = region;
     }
+    /// Takes out the attraction at cell `c`: nobody visits it.
+    pub(crate) fn drop_attraction(&mut self, c: usize) {
+        self.attractions.remove(c - self.real_cells());
+        for v in [&mut self.x, &mut self.y, &mut self.pop, &mut self.jobs] {
+            v.remove(c);
+        }
+        self.h3.remove(c);
+        if !self.region.is_empty() {
+            self.region.remove(c);
+        }
+    }
     /// A value per cell of the pack's own, carried on to the attractions' cells: each its nearest cell's.
     pub fn near_too<T: Copy>(&self, v: &mut Vec<T>) {
         v.extend(self.attractions.iter().map(|a| v[a.near as usize]).collect::<Vec<T>>());

@@ -18,7 +18,8 @@ import { memoryNeed, memoryRefusal } from "../game/memoryCheck";
 import { inactiveCities, isActive, isInactive } from "../game/inactiveCities";
 import { trackZones } from "../game/trackZones";
 import { viewCentre } from "../game/listScope";
-import type { BareFigures, OpenRejected, ToDemand } from "./demandProtocol";
+import { zoneAttractions } from "./demandAttractions";
+import type { BareFigures, CityPack, OpenRejected, ToDemand } from "./demandProtocol";
 import { MARKET_UNIT, type SavedCosts } from "./demandPlan";
 import { dataUrl } from "../game/dataBase";
 import { detoursAt, fetchMarketDrives } from "../game/marketRule";
@@ -54,7 +55,6 @@ const RANK_NEARBY = 2, RANK_CITY = 3, RANK_MARKET = 4;
 /** What failed together is not tried again all in one moment; never longer than `ms` */
 const spread = (ms: number) => ms * (0.75 + Math.random() / 4);
 
-type AuxPack = { id: CityId; header: string; bin: ArrayBuffer };
 
 const retryDelay = (tries: number) => BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1];
 
@@ -185,7 +185,7 @@ export class DemandClientPacks {
   auxFetching = new Set<CityId>();
   auxOpen = new Set<CityId>();
   /** Nearby requests behind the save's downloads. A pack already in hand travels with its request. */
-  private auxHeld = new Map<CityId, AuxPack | null>();
+  private auxHeld = new Map<CityId, CityPack | null>();
   private focusWatch?: () => void;
   /** T-325: cities fetched to open bare (the aux worker only), and those open so, with their figures */
   fetchingBare = new Set<CityId>();
@@ -851,7 +851,11 @@ export class DemandClientPacks {
     return p;
   }
 
-  async downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+  async downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array, Uint32Array]> {
+    const [bytes, attractions] = await Promise.all([this.packBytes(id), zoneAttractions(id)]);
+    return [...bytes, attractions];
+  }
+  private async packBytes(id: CityId): Promise<[Uint8Array, Uint8Array]> {
     const kept = this.kept.get(id);
     if (kept) {
       const [header, packed, z] = kept;
@@ -935,7 +939,7 @@ export class DemandClientPacks {
 
   /** Post an `open` to every worker (the last takes the original buffer, the others copies).
    * T-173: until the first worker is ready, the other solving workers' city packs wait (`held`). */
-  private post(open: { pack?: { id: CityId; header: string; bin: ArrayBuffer; level?: number }; intercity?: { id: CityId; bytes: Uint8Array; detours: Uint8Array }[]; rows?: Uint8Array }) {
+  private post(open: { pack?: CityPack; intercity?: { id: CityId; bytes: Uint8Array; detours: Uint8Array }[]; rows?: Uint8Array }) {
     // T-776: the market's rows go with the first market pack, the same way as its bytes
     const rows = open.intercity && !this.rowsSent ? open.rows : undefined;
     if (rows) this.rowsSent = true;
@@ -1007,7 +1011,7 @@ export class DemandClientPacks {
       this.settleWaiters();
       return true;
     };
-    this.downloadPack(id).then(([header, bin]) => {
+    this.downloadPack(id).then(([header, bin, attractions]) => {
       if (cancelled()) return;
       log.downloadedAt = performance.now();
       this.recovered(id);
@@ -1026,9 +1030,10 @@ export class DemandClientPacks {
       }
       if (!bare) this.bytes.set(id, bin.byteLength);
       const own = bin.byteOffset === 0 && bin.byteLength === bin.buffer.byteLength ? bin.buffer as ArrayBuffer : bin.slice().buffer;
-      const pack = { id, header: new TextDecoder().decode(header), bin: own };
-      // T-328: hashed before the bytes go to the workers (WebCrypto copies them at the call)
-      if (!bare) this.h.cache.hashPack(id, [header, bin]);
+      const pack = { id, header: new TextDecoder().decode(header), bin: own, attractions };
+      // T-328: hashed before the bytes go to the workers (WebCrypto copies them at the call), with the attractions, which
+      // number the zone's last cells
+      if (!bare) this.h.cache.hashPack(id, [header, bin, new Uint8Array(attractions.buffer)]);
       if (!bare) {
         // T-4051: a zone with no figures shown opens bare in the aux worker first, ahead of its full open there, so
         // the solve that covers it, sent once every worker has it, finds its view and takes the short path
@@ -1093,7 +1098,7 @@ export class DemandClientPacks {
     if (this.h.auxShared) return;
     for (const id of wanted) this.fetchAux(id);
   }
-  private postAux(pack: AuxPack) {
+  private postAux(pack: CityPack) {
     this.auxHeld.delete(pack.id);
     this.auxFetching.add(pack.id);
     this.h.workers[this.h.auxAt].postMessage({ kind: "open", packs: [pack], ...(this.firstZones().includes(pack.id) ? { first: true } : {}) } satisfies ToDemand, [pack.bin]);
@@ -1110,10 +1115,10 @@ export class DemandClientPacks {
     if (held) return this.postAux(held);
     this.auxHeld.delete(id);
     this.auxFetching.add(id);
-    this.downloadPack(id).then(([header, bin]) => {
+    this.downloadPack(id).then(([header, bin, attractions]) => {
       if (this.h.failed || !this.auxFetching.has(id) || !this.fetching.has(id)) return;
       const own = bin.byteOffset === 0 && bin.byteLength === bin.buffer.byteLength ? bin.buffer as ArrayBuffer : bin.slice().buffer;
-      const pack = { id, header: new TextDecoder().decode(header), bin: own };
+      const pack = { id, header: new TextDecoder().decode(header), bin: own, attractions };
       if (this.nearbyWaits(id)) {
         this.auxFetching.delete(id);
         this.auxHeld.set(id, pack);
@@ -1190,11 +1195,11 @@ export class DemandClientPacks {
     if (this.fetchingBare.has(id)) return true;
     return this.bubbleCopies.has(id) && this.drawnZones().includes(id) && !this.broken.has(id) && (this.bareMiss.get(id)?.until ?? 0) <= performance.now();
   }
-  private postBare(pack: AuxPack) {
+  private postBare(pack: CityPack) {
     this.fetchingBare.add(pack.id);
     this.h.workers[this.h.auxAt].postMessage({ kind: "open", packs: [pack], bare: true, ...(this.firstZones().includes(pack.id) ? { first: true } : {}) } satisfies ToDemand, [pack.bin]);
   }
-  private copyBare(pack: AuxPack, requestedAt = performance.now()) {
+  private copyBare(pack: CityPack, requestedAt = performance.now()) {
     this.h.start.loads.push({ item: pack.id, requestedAt, downloadedAt: performance.now(), bare: true });
     this.postBare({ ...pack, bin: pack.bin.slice(0) });
   }

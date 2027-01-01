@@ -23,7 +23,7 @@ h.queries = queries;
 const kept = new Set<string>();
 packs.viewedSet = () => kept;
 packs.marketZones = () => new Set();
-packs.downloadPack = async () => [new Uint8Array(), new Uint8Array()];
+packs.downloadPack = async () => [new Uint8Array(), new Uint8Array(), new Uint32Array()];
 packs.travelCity = a;
 const old = packs.openTravelPin(a);
 packs.travelCity = b;

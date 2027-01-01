@@ -18,7 +18,8 @@ const asked: string[] = [], failing = new Set<string>();
 globalThis.fetch = (async (input: string) => {
   const file = String(input).split("/").pop()!;
   asked.push(file);
-  if (file === "market-drives.bin") return new Response(null, { status: 404 });
+  // the page's own files, no pack's: they take no place in the line
+  if (file === "market-drives.bin" || file === "attractions.json") return new Response(null, { status: 404 });
   if (open >= CAP) { refused++; throw new TypeError("Failed to fetch"); }
   most = Math.max(most, ++open);
   await new Promise((r) => realTimeout(r, 1));

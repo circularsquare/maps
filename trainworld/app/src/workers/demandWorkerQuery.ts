@@ -8,7 +8,7 @@ import { ALL_PERIODS, isKeptSelection, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_L
 import { addIntercity } from "./demandSums";
 import { stepOf } from "./exactSum";
 import { everydayPartners } from "./demandWorkerMarket";
-import { attractionsIn } from "./demandWorkerPacks";
+import { attractionRows } from "./demandWorkerPacks";
 import { setupAuxCity } from "./demandWorkerPlan";
 import { clearTravel, destination, travelArea } from "./demandWorkerTravel";
 import { layoutMatches } from "./demandLayoutSpan";
@@ -274,7 +274,7 @@ export function query(msg: Query) {
     } else if (msg.kind === "cells") {
       // not open here (a focus change raced the client's wait): an empty answer, never a pool failure
       if (!a) return sendMessage({ kind: "cells", id: msg.id, xy: new Float32Array(0), h3: new BigUint64Array(0), zone: new Uint32Array(0), zoneXY: new Float32Array(1), attractions: new Uint32Array(0) });
-      const { world } = attractionsIn(msg.city), attractions = a.attractions().map((i) => world[i]);
+      const rows = attractionRows.get(msg.city)!, attractions = a.attractions().map((i) => rows[i]);
       const xy = a.cell_xy(), h3 = a.cell_h3(), zone = a.cell_zone(), zoneXY = a.zone_xy();
       for (let k = 0; k < xy.length; k += 2) {
         const p = cityToWorld(xy[k], xy[k + 1], msg.city); xy[k] = p.x; xy[k + 1] = p.y;

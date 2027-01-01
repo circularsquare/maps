@@ -263,12 +263,12 @@ export class DemandAside {
       this.ffetching.add(id);
       const fl = { id, at: performance.now(), got: 0 };
       this.fdlog.push(fl);
-      void this.h.packs.downloadPack(id).then(([header, bin]) => {
+      void this.h.packs.downloadPack(id).then(([header, bin, attractions]) => {
         this.ffetching.delete(id);
         fl.got = performance.now();
         if (this.fpool !== p) return;
         const own = bin.byteOffset === 0 && bin.byteLength === bin.buffer.byteLength ? bin.buffer as ArrayBuffer : bin.slice().buffer;
-        p.post({ id, header: new TextDecoder().decode(header), bin: own, level: this.h.levels.levelFor(id) });
+        p.post({ id, header: new TextDecoder().decode(header), bin: own, level: this.h.levels.levelFor(id), attractions });
       }, () => this.ffetching.delete(id));
       return;
     }

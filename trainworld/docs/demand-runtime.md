@@ -563,10 +563,18 @@ frozen combined crowding of all other demand. Bubbles count **trip legs** (a com
 **A pack without a purpose's sites.** The layer runs for any pack that carries the arrays (`errand_jobs` and the rest); one without them opens
 commute-only. A purpose whose arrays hold no sites (a school or university pair with either side zero) is an empty slot with no trips;
 with no leisure sites, social uses residents (and parks) alone. Residents must be positive, and a pair with only one of its two
-arrays is an error. Attractions are not in the pack: every demand worker opens it with those in its box
-(`DemandApi.at_level`), and each within reach of a cell of the pack's (M36) gets a cell of its own after them: at its own
-spot, with no homes or jobs, in its nearest cell's zone and land part. `real_cells` is the count of the pack's own, the only ones that
+arrays is an error. Attractions are not in the pack: the page sends every worker those in or near a zone's box with its pack
+(`zoneAttractions`, `DemandApi.at_level`). One near a zone line is in the list of the zone on each side, and each zone's people make
+all its visits. The key of the kept results covers the list. Each within reach of a cell of the
+pack's (M36) gets a cell of its own after them: at its own spot, with no homes or jobs, in its nearest cell's zone and land part. `real_cells` is the count of the pack's own, the only ones that
 share out a square or zone of trips with other places.
+
+**An attraction on an island of its own.** An attraction within 600 m (`NEAR_CELL_M`) of a cell of the pack's, or up to about
+740 m off diagonally where neither has land drawn near it, keeps that cell's land part, so the Statue of Liberty has Liberty Island's stops. At opening the land round every other one is searched on the walking raster
+(`islands.rs`). If it ends within 5.5 km without meeting a cell of the pack's, the attraction gets a land part of its own,
+shared with the others on that island. Where the raster has no land within 500 m (Alcatraz), its island is its own 50 m pixel.
+One off the raster, or on land that leaves the raster without meeting a cell, draws nobody: it may be
+across the sea. A station takes the part of the nearest of the pack's cells and the island's land within 500 m.
 
 ## Bare zones
 

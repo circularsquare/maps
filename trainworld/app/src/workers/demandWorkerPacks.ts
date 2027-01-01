@@ -1,11 +1,11 @@
 // Pack opening, closing, bare zones, market recomposition and warm-up for the demand worker (T-2374).
 
 import { DemandApi, EverydayApi, MarketPacks, NetIn, wasm_memory_bytes } from "../wasm/demand/sim";
-import { cityById, lonLatToCity, marketWorld, widenBox, zoneBox, type CityId } from "../game/cities";
+import { lonLatToCity, marketWorld, type CityId } from "../game/cities";
 import type { AttractionPoints } from "../game/attractions";
 import { EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
-import type { BareFigures, MarketPack, OpenRejected, ToDemand } from "./demandProtocol";
+import type { BareFigures, CityPack, MarketPack, OpenRejected, ToDemand } from "./demandProtocol";
 import { disturbed } from "./demandWorkerNet";
 import { bare, boxes, boxesOf, cities, composedOf, dead, everyday, failed, heap, held, heldQ, inHand, isPanic, MARKET_OF, marketParts, sendMessage, spareParts, squares, state, versions, type Population, type SolveJob } from "./demandWorkerState";
 
@@ -20,7 +20,7 @@ let corridorFile: Uint8Array | null = null;
  * carrying the everyday arrays gets the layer (every registered city since T-142); a pack
  * without them stays commute-only.
  */
-export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[], market: MarketPack[] | undefined, isBare = false, rejected: OpenRejected[] = []) {
+export function openPacks(packs: CityPack[], market: MarketPack[] | undefined, isBare = false, rejected: OpenRejected[] = []) {
   // T-492: a pack that does not open is left out and reported; the pool carries on
   const reject = (id: CityId, isMarket: boolean, err: unknown) => rejected.push({ id, market: isMarket, error: String(err) });
   for (const pack of packs) {
@@ -93,9 +93,9 @@ export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer;
 }
 
 /** A city's commutes and, on a solving worker, its everyday layer, at `level` (T-1222). */
-function openCity(pack: { id: CityId; header: string; bin: ArrayBuffer }, level: number) {
+function openCity(pack: CityPack, level: number) {
   const bin = new Uint8Array(pack.bin);
-  const a = DemandApi.at_level(pack.header, bin, level, attractionsIn(pack.id).list);
+  const a = DemandApi.at_level(pack.header, bin, level, attractionsOf(pack));
   // T-399: the everyday layer shares the commutes' cells, zones, gravity and routes
   let e: EverydayApi | null = null;
   try {
@@ -110,7 +110,7 @@ function openCity(pack: { id: CityId; header: string; bin: ArrayBuffer }, level:
 }
 
 /** T-1223: zones to open again at another level once the solve in hand, which covers them, ends */
-const reopenLater = new Map<CityId, { id: CityId; header: string; bin: ArrayBuffer; level?: number }>();
+const reopenLater = new Map<CityId, CityPack>();
 
 function opened(packs: { id: CityId }[], isBare: boolean, rejected: OpenRejected[]) {
   const failed = new Set(rejected.filter((r) => !r.market).map((r) => r.id));
@@ -134,21 +134,16 @@ function opened(packs: { id: CityId }[], isBare: boolean, rejected: OpenRejected
 /** T-4696: the page's list, when it comes (`init`'s `attractionsFollow`) */
 export let attractionsArrive: (rows: AttractionPoints) => void = () => {};
 export const attractionsSent = new Promise<AttractionPoints>((r) => { attractionsArrive = r; });
-/** The attractions in or near a zone's box: `list` as `DemandApi.at_level` takes them, x, y in the
- * pack's frame and visitors a year (those within reach of one of its cells get a cell each), and
- * `world`, each one's row in the world's list. */
-export function attractionsIn(id: CityId): { list: Float32Array; world: number[] } {
-  const [w, s, e, n] = widenBox(zoneBox(cityById(id)), 1000);
-  const out: number[] = [], world: number[] = [];
-  const { n: total, lng, lat, visitors } = state.attractions;
-  for (let i = 0; i < total; i++) {
-    const alng = lng[i], alat = lat[i];
-    if (alng < w || alng > e || alat < s || alat > n) continue;
-    const { x, y } = lonLatToCity(alng, alat, id);
-    out.push(x, y, visitors[i]);
-    world.push(i);
-  }
-  return { list: Float32Array.from(out), world };
+/** Each opened zone's attractions, as rows of the world's list (`CityPack`) */
+export const attractionRows = new Map<CityId, Uint32Array>();
+/** A pack's attractions as `DemandApi.at_level` takes them: x, y in the pack's frame and visitors a year. */
+function attractionsOf({ id, attractions }: CityPack): Float32Array {
+  attractionRows.set(id, attractions);
+  const { lng, lat, visitors } = state.attractions;
+  return Float32Array.from(Array.from(attractions).flatMap((i) => {
+    const { x, y } = lonLatToCity(lng[i], lat[i], id);
+    return [x, y, visitors[i]];
+  }));
 }
 
 const hasEveryday = (header: string) => JSON.parse(header).arrays.some((a: {name: string}) => a.name === "errand_jobs");
@@ -159,9 +154,9 @@ const hasEveryday = (header: string) => JSON.parse(header).arrays.some((a: {name
  * figures a solve of any network gives it (no subzone, no rail), worked out the same way as
  * `run` does per period (`citySummary`, `cityParts`).
  */
-function openBare(pack: { id: CityId; header: string; bin: ArrayBuffer }) {
+function openBare(pack: CityPack) {
   const bin = new Uint8Array(pack.bin);
-  const a = DemandApi.at_level(pack.header, bin, 0, attractionsIn(pack.id).list);
+  const a = DemandApi.at_level(pack.header, bin, 0, attractionsOf(pack));
   let e: EverydayApi | null = null;
   try {
     e = hasEveryday(pack.header) ? EverydayApi.beside(a, pack.header, bin) : null;
