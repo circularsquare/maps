@@ -31,23 +31,20 @@ out but at a high level start thinking". What misses it is decided when release 
 ## Where it stands (12-31 17:55)
 
 **No feature freeze** (Anita, 12-31 17:50: "dont hold back on putting things into 0.6, we did not feature freeze. if its an improvement (and not like a completely independent new feature) thheres no reason to not put it"; 17:40: "we still have like ~30 hrs til release"). What is finished and tested at the cut goes in.
-On master: everything planned before today, T-8581 part 1 (first visit 15.8 to 6.6 s). Data: **freeze 20261231-152131**, kept, publishable. 8800 = d168fd135 on it. Trial release build of that: artifacts/trainworld/publish/20261231-152131-trial (61 starts, 2,226 of 2,226 lines run; leaks pass).
+On master (19:10): everything planned before today and the evening's ten landings: T-8581 (both parts), T-8558, T-8587, T-8585, T-8582 landing A, T-8579 landing A, T-8584, T-8586. Data: **freeze 20261231-152131**, kept, publishable. 8800 is being built from 59553fa05 on it. Trial release build of d168fd135: artifacts/trainworld/publish/20261231-152131-trial (61 starts, 2,226 of 2,226 lines run; leaks pass).
 **Speed against 0.5.2.1** (typical, 3 pairs, scratch/bench06/compare.txt): every wait and memory the same within the range; processor time while loading 12% more (range 7%).
 The 12 terminal steps of the playtest list were played on 8800: one fault (T-8584).
 
-| Task | For players | State |
+| Task | For players | State (19:15) |
 |---|---|---|
-| T-8584 | Both signs come back when exact stops go off | building, sim |
-| T-8583, then T-8580 | Trains sent past a last stop turn close behind it; a waypoint past a Terminal turns its sign off (her yes) | T-8583 building, sim; T-8580 after it |
-| T-8585 | The opening card names a line the update stopped (her yes) | building |
-| T-8586 | About half of maglev's running cost follows local income (her idea) | being planned |
-| T-8587 | Phone texts say Hold and Tap (her yes) | building |
-| T-8558 | Stars in the region hover, more for big regions (her yes) | landing |
-| T-8581 part 2 | First visit faster still | building |
-| T-8579, T-8582 | The review's smaller faults, phone leftovers | being planned |
-| T-8438 | Planned crossovers go with their line | code in tree t8438; after T-8583, same area |
+| T-8579 landing B | The rebuild price includes the trains a slower line buys; two-way loops keep their shape; the Delete key works on a selected station; deleting a station names its bus lines | long tests, landing |
+| T-8583 | Trains sent past a last stop turn close behind it | built, played; two review findings at its builder |
+| T-8580 | A waypoint past a Terminal turns its sign off (her yes) | building on T-8583's code |
+| T-8582 landing B1 | Modes on a phone shows four columns; the tutorial says Tap (her yes) | building |
+| T-8590 | 0.6's new texts in 15 languages | 8 done; 16 texts wait for her |
+| T-8438 | Planned crossovers go with their line | after 0.6: same code as T-8583 and T-8580 |
 
-**Waits on Anita:** the arrow as it is (moot if T-8583 lands), the 18 text changes, the rows in Issues, buses, snap sound; the changelog and start-menu line on the board; her playtest.
+**Waits on Anita:** the 18 text changes (-28), the rows in Issues (-30), the phone's bottom panel (-42), the arrow's hover (-49), snap sound (-29), buses (-33 to -35, after 0.6); the changelog and start-menu line on the board; her playtest.
 
 ### The order
 
