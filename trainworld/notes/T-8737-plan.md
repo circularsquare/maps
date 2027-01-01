@@ -1,6 +1,6 @@
 # T-8737 plan: players adjust their schematic map by hand
 
-Written 2027-01-01. Paths are under `trainworld/`. No code was changed. Nothing here differs from what Anita asked for,
+Written 2027-01-01, revised the same day after the check (notes/T-8737-check.md). Paths are under `trainworld/`. No code was changed. Nothing here differs from what Anita asked for,
 except that nudging water comes after the first version (Questions). Picture: `../artifacts/trainworld/review/schematic-edit.png`.
 
 ## What players do and ask for
@@ -58,42 +58,99 @@ what is left out, simpler water, a title and a key.
 | Undo | slow, same solve | easy | easy |
 | Save size | small | whole drawing, hundreds of KB | small |
 
-**Pick: keep the places, keep the network live.** From the first move of a station, that map keeps the place of every
-station on it. The network still decides which stations and lines exist. This takes (b)'s steadiness without its staleness.
+**Pick: keep the places, keep the network live, and give the player a "Tidy up the rest" button.** From the first move of a station, its
+region keeps the place of every station in it. The network still decides which stations and lines exist. Nothing else moves by itself.
+When building has made the map crowded, the player presses the button and everything they haven't moved is laid out again.
 
-**Invariant: on an adjusted map a station stays where it was last drawn until the player moves or resets it, and everything
+**Invariant: in an adjusted region a station stays where it was last drawn until the player moves, resets or tidies it, and everything
 else (lines, bends, water, names) is worked out from those places.**
 
 Nothing simpler works: storing only moved stations is (c), since the others are solved afresh on each network change.
 
-- **Tidy angles hold by construction.** A stretch of line is never stored. Two stations in line at 0, 45 or 90 degrees get a
-  straight line, any other two get one bend (which of the two bends is kept if the player flips it). No nudge is refused.
-- **New station**: on a line between two kept stations, it goes on the drawn path between them, at its share of the way.
-  Anywhere else, it takes the automatic place, shifted as its nearest kept neighbors are shifted. Then it is kept too.
-- **Moved track**: nothing moves. **Deleted line**: it goes, the rest stays. **Deleted station**: its place goes unused and is
-  dropped at the next adjustment. Undoing the deletion brings the place back.
-- **Update with a new layout program**: an adjusted map doesn't move. Others get the new layout.
-- **Regions that join**: the one with more kept stations stays, the other shifts as a block. Regions that split keep their places.
+- **Tidy angles hold by construction.** A stretch of line (between junctions, line ends and moved stations) is never stored. Its two ends get a
+  straight line at 0, 45 or 90 degrees, else one bend (which one is kept if the player flips it). No nudge is refused.
+- **Per region.** Only the region with the moved station is held. Other regions stay automatic.
+- **New station, rule 1**: on a line between two held stations, it goes on the drawn stretch between them, at its share of the way. No layout.
+- **New stations, rule 2**: any others. Each group of new stations joined by lines takes its places from the automatic layout as one block, moved
+  so that the held stations it joins on to match (the mean, when it joins at several). The group keeps the spacing and angles the layout gave it.
+- New places are stored once drawn, so the next change doesn't move them. This is not an undo step.
+- **Moved track**: nothing moves. **Deleted line or station**: it goes, the rest stays. Its record is left unused, so undoing the deletion
+  brings the place back.
+- **Update with a new layout program**: an adjusted region doesn't move until it is tidied. Others get the new layout.
 - **Older saves**: no field, automatic map. A save opened in an older build loses the adjustments and nothing else.
 - **Never the network**: places are only read by the diagram worker, after the clock worker has finished the edit.
 
 **Matching stations**: a record is keyed by the station's place on the ground, never its id. Saves renumber node ids
 (`sim/src/track/save.rs`), and a new station takes the lowest free id, so an id could hand a deleted station's place to another.
-A record belongs to the nearest station without a nearer record, within 500 m (a proposed figure: a platform added to a
-complex moves its middle by tens of metres). Name records and place records use this one function.
+A record belongs to the nearest station without a nearer record, within 150 m (proposed; was 500 m). Name records and place records
+use this one function.
+
+### The check's questions on the pick (landings 2 to 4)
+
+**1. A new line across a held city whose stations can't move apart.** True, and the real weakness of holding still. The line is drawn, nothing is
+refused, and lines that share a stretch go side by side (`draw.ts#besideShifts`). But the new line can pass close to stations it doesn't serve,
+and wide bundles can touch their neighbors. Only the layout makes room (`layout.ts#separate`), so the player needs a way to run it: the
+button. Without it, one early nudge would switch off automatic layout in that region for the rest of the game.
+
+**2. A region that doubles in size.** Rule 2 places the new half as blocks, so it is tidy inside and joins on at the right places. Both halves are
+in pitches (the spacing between lines), so their scales agree. A block that wraps round the old part, such as an orbital line, can overlap it:
+the button again. Rule 2 does run the layout, so that wait is the same as today's, never longer. Rule 1, deletions and nudges don't run it.
+
+**3. Two regions that merge.** A record carries the number of the drawing it belongs to, so two held regions aren't read as one frame. The one
+with more held stations stays. The other moves as one block, shape kept, by rule 2's shift at the lines that join them. If only one was held, the other is
+simply new stations. Different densities stay different, and the blocks can overlap: the button. At the next adjustment both get one number.
+A region that splits keeps its places on both sides.
+
+**4. A new station taking a deleted one's record.** 500 m was too wide: stations in dense cities are 200 to 450 m apart. At 150 m, a platform added to
+a complex (tens of metres) still matches, and a station built at the next corner doesn't. A new station within 150 m of a deleted one does
+take its record. That is wanted: it is nearly always a replacement, and its drawn place is the gap the old one left. A station moved
+farther than 150 m counts as new, and rule 1 puts it between its neighbors, close to where it was. Records are no longer dropped at the
+next adjustment, so undoing a deletion always finds its place. Only Reset and the cap (oldest first) drop them.
+
+**5. Adding a city to the chosen ones.** A choice without adjustments starts from the moved stations of the choice the player came from, as if tidied
+around them. After that it has its own. So adding Philadelphia to New York keeps New York's adjustments.
+
+### The middle way compared
+
+**What would be held**: each station the player has moved, and the station at the other end of each stretch of line leaving it (the next
+junction, line end or moved station). Stations in between follow from those. Held stations joined by such stretches form a group.
+
+**Tidy up the rest**: run the automatic layout; put each group, shape unchanged, where the layout has it (its middle on the mean of its stations'
+automatic places); shift the other junctions and line ends with the nearest groups, weighted by nearness; place the
+stations between them by rule 1. The solver itself isn't changed. Places next to a group can stay crowded. Reset those stations to free them.
+
+| | Hold everything, no button | Lay the rest out again at each change | Hold everything, with the button (pick) |
+|---|---|---|---|
+| While building | nothing moves | unmoved stations move at every change | nothing moves |
+| After a lot of building | crowded for good | tidy | tidy when the player asks |
+| Wait after a nudge | redraw only | full layout | redraw only |
+| New code | rules 1 and 2 | groups, and the shift | both |
+
+**The middle way doesn't replace the pick, it completes it.** Until the button is pressed the rest must stand still anyway, so the places have to be
+kept in both. A record gets one more mark: moved by the player, or only kept. The button forgets the second kind and reuses rules 1 and 2.
+Laying the rest out at every change is rejected: a map the player has worked on would shift each time they build.
+
+**For Anita**: the answer stays yes, the other stations hold still while you build. New: a "Tidy up the rest" button lays out everything you haven't moved.
 
 ## Landings
 
 | | What the player gets | Minutes |
 |---|---|---|
-| L1 | Adjust mode; drag a name to any of 8 sides; undo, redo, reset; in the save and the pictures | 60 |
+| L1 | Adjust mode; drag a name to any of 8 sides; undo, redo, reset; in the save and the pictures | 80 |
 | Key | A key on the saved picture: each line's symbol, name and ends | 75 |
-| L2 | Kept places in the worker and the save, rule for new stations (no control yet) | 75 |
+| L2 | Kept places in the worker and the save, rules 1 and 2, merged regions (no control yet) | 90 |
 | L3 | Drag a station with guide lines; reset one or all | 75 |
+| L3b | "Tidy up the rest"; a new choice of cities starts from the last one's moved stations | 50 |
 | L4 | Drag a stretch of line; flip a bend; move several at once; arrow keys; phone | 80 |
 
-All five are the first version, about 6 hours of builder time. The key needs its own short design and picture first. Similar tasks: T-3654 (drawing on the map, 515 lines) and
-T-8627 (SVG, 344 lines, 40 minutes of agent time before landing). L2 is the risky one: its plan needs a second check.
+All six are the first version, about 7.5 hours of builder time. L3 and L3b go out in the same update. The key needs its own short design and picture first.
+Similar tasks: T-3654 (drawing on the map, 515 lines) and T-8627 (SVG, 344 lines, 40 minutes of agent time before landing).
+
+**Before L2 is planned in detail, measure two numbers on the big save** (`checks/player-saves.json`), one core, its largest region:
+1. **Time from drop to redrawn**: `drawing` plus `placeNames`, without a layout. It decides whether a whole region can be redrawn after each
+   drop or only the stretches touched. The typical save's 542 stations take 0.2 s.
+2. **What a fully held map adds to a save**: packed bytes, and the time added to writing it, since `header()` runs at every autosave. 4,000 made-up
+   stations came to 122 KB, 53 KB packed (random places, so near the worst case).
 
 Later, each on its own: nudging water (a kept ground point given to `sheetMap` beside the stations, 60); a title on
 the picture (30); order of lines side by side (30); rewording or hiding a name on the map only; a line's color or
@@ -109,7 +166,7 @@ width on the schematic only; free angles; ticks for stations.
   A click on a bend flips it to the other side.
 - **Several**: Shift+click adds or removes, Shift+drag draws a box. Dragging one moves all. Arrow keys move half a step.
 - **Phone**: tap picks a station and adds it to the pick, dragging a picked one moves all, dragging empty map pans, two fingers zoom.
-- **Reset** acts on what is picked, or the whole map when nothing is. A reset station goes where the rule for new stations puts it.
+- **Reset** acts on what is picked, or the whole map when nothing is. A reset station goes where the rules for new stations put it.
 - **When an adjustment can't be kept**: only when its station is gone. No notice is shown.
 - **Water** follows the stations as now. It is redrawn in the background when the player leaves the mode (the carry takes seconds).
 
@@ -118,23 +175,59 @@ width on the schematic only; free angles; ticks for stations.
 One record per moved name: ground place and one of `names.ts`'s 8 directions. It is shared by every choice of cities, since a side is
 relative to the station. (Places in L2 are per choice: each choice has its own layout.)
 
-- `app/src/game/undoStack.ts` (new) `#undoStack`: past and future of a value, 50 steps, as `drawings.ts` has now.
-  `drawings.ts` moves onto it, so there is one copy.
-- `app/src/game/schematicNames.ts` (new) `#schematicNames #takeSchematicNames #moveName #resetNames #undoNames #redoNames #adjusting`:
-  the records as a flat number list (lng and lat in 1e-5 degrees, direction), the mode signal, the stack. A load empties the stack.
-- `app/src/diagram/keptPlaces.ts` (new) `#matchGround`: records to graph nodes by the rule above, from the graph's `x`, `y`, `mid`,
-  `origin` and `k`. Nearest pairs first, so the answer doesn't depend on order.
-- `names.ts#placeNames` takes an optional kept direction per node. Such a node has only that direction's candidates. At
-  levels above `faint` it is placed before all others and is always drawn, at the lowest lift clear of lines, else unlifted. At
-  faint levels it takes its usual turn. Without kept directions the result is what it is now.
-- `diagram.worker.ts`: the graph message carries the directions; a new `names` message places names again from `shown`, with no layout.
-- `view.ts#startDiagramView`: in the mode, a press on a name (`nameAt`) starts a drag. The view draws that name at the nearest of
-  the 8 places around the pill as the pointer moves, and on drop sends `names` for that region. A press elsewhere pans as now.
-  `canvasGesture.ts#canvasGesture` gets an optional end-of-drag handler.
-- `DiagramButton.tsx#DiagramTopLeft`: the toggle. `ToolBar.tsx#DrawBar`'s row is the pattern for the bar.
-- `main.ts`: Ctrl+Z, Ctrl+Y and Esc go to the mode while it is on, beside the pencil's branch.
-- Save: header field `schematicNames`, message `schematicNames` both ways, class "flush" and "change" as `drawings` has.
-  Unlike drawings it goes with a shared copy.
+**Undo and mode** (page)
+- `app/src/game/undoStack.ts` (new) `#undoStack`: past and future of one value, 50 steps, as `drawings.ts` has now: change, undo, redo, clear,
+  and signals for whether undo and redo are possible. `drawings.ts` moves onto it, so there is one copy.
+- `app/src/game/schematicNames.ts` (new) `#schematicNames #takeSchematicNames #moveName #resetNames #undoNames #redoNames #adjusting`: the records
+  as one flat list (lng and lat in 1e-5 degrees, direction 0 to 7), the mode signal, the stack. `moveName` replaces the record matched to that station,
+  else adds one at the end. The stack keeps its steps when the mode is left and empties on a load.
+- **`adjusting` turns off** in `takeSchematicNames` (every load, and a refusal) and whenever `diagramShown` turns off.
+- **Keys** (`main.ts`): only while `diagramShown.peek() && adjusting.peek()`. Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z first call `view.ts#cancelNameDrag`, then
+  undo or redo names. They never reach the network's undo, even with nothing left to undo. Esc cancels a drag if there is one, else leaves
+  the mode. The next Esc does what it does today. The branch goes before the chain of Esc handlers.
+
+**Matching** (page)
+- `app/src/diagram/keptPlaces.ts` (new) `#matchGround`: records and one region's graph in, the record of each graph node out (-1 for none). Ground places
+  come from `regions.ts#nodeLngLat`. It reads the region's own `graph` as the page holds it, never the worker's stretched one.
+- **Grid**: records go in square cells 150 m wide (longitude scaled by the cosine of the latitude, wrapped at 180), and each station looks in its cell and the 8 around
+  it. The pairs found are sorted by distance, then record, then node, and taken in that order while both are free. Work grows with stations plus
+  records, never their product.
+- The worker gets directions per node and never sees records.
+
+**Placing** (`names.ts`)
+- `#nameAnchor` (new, taken out of `placeNames`' candidate loop): the anchor on a pill for a direction. `placeNames` and the drag both use it.
+- `#placeNames` takes an optional direction per node. Such a node's candidates are only those of that direction, on its first pill. At the levels above `faint`
+  these nodes are placed before all others, each at its cheapest candidate that passes the tests, else its cheapest one regardless, so a
+  moved name is always drawn there. At faint levels it takes its usual turn. With no directions the result is what it is now.
+
+**Keeping drawn regions current** (`view.ts`, `diagram.worker.ts`)
+- One rule, copied from `askThin`: **every laid-out region remembers the directions its names were placed with, and is asked again when they differ.**
+  This covers regions kept while cities are chosen (`keepSigs`), the switch for redrawing with buses, and undo, redo and reset alike.
+- `LaidOut` gets the directions used and the number of the last ask. `#askNames` (new) works out each region's directions and posts `names` where they
+  differ. It is called at the end of `compose`, like `askThin`, and when `schematicNames` changes.
+- The `graph` message carries the directions too, so a first layout needs no second pass.
+- New message `names` to the worker: `seq`, the region's `DiagramNames` (the page has them in its `NamePlan`), directions, ask. The worker calls `placeNames` with
+  the `graph`, `layout` and `d` of its `Shown`. `Shown` needs no new field. It answers `names` with `seq`, the plan and the ask. The page ignores an
+  old ask, keeps the plan's city names, puts the plan in the region and composes.
+- A region laid out for a share only (`lite`) isn't in the worker's `shown`. If its directions differ, the page drops it from `parts` and it is laid out again.
+- **Shares and pictures wait**: `shareReady` and `sharer`'s quick answer also need every region they use to have no names outstanding. The `names` answer calls
+  `shareReady`. `saver` uses what is on screen, as now.
+
+**Dragging** (`view.ts#startDiagramView`, `canvasGesture.ts#canvasGesture`)
+- In the mode, a press on a name (`nameAt`) starts a drag once the pointer has moved `CLICK_PX`. The name is drawn at whichever of the 8 places has its
+  middle nearest the pointer. The node's region is `partOf` and its index in it is counted from `base`.
+- `canvasGesture` gets two optional handlers: `end` (the last pointer lifted after a move) and `cancel` (pointer lost, or a second finger down). `regionMap.ts` passes neither.
+- On drop, `moveName`. Dropped where it started: no record, no undo step. A press elsewhere pans. Clicks on lines and stations do what they do today.
+
+**Controls**: `DiagramButton.tsx#DiagramTopLeft` gets the toggle before the save button, in the style of `diagram-water`. `ToolBar.tsx#MapToolBar` returns `AdjustBar` while
+`adjusting`, built like `DrawBar`: Undo, Redo, Reset. Each is greyed when it has nothing to do. Reset is one undo step.
+
+**Save and shared maps**
+- Header field `schematicNames`, message `schematicNames` both ways, class "flush" and "change" as `drawings` has. Unlike drawings it goes with a shared copy.
+- `saveFile.ts#cleanSchematicNames` (new), used on load: not a list, none. It reads threes and skips any that isn't three whole numbers with lng within
+  180 degrees, lat within 90 and direction 0 to 7. Over `MAX_MOVED_NAMES`, 20,000 (a guard against a broken or made-up file), it drops the oldest. `moveName` keeps the same cap.
+- **Someone else's turn**: `clock.worker.ts#refuse` sends `cs.schematicNames` back, as it does for `drawings`, so the page returns to what is saved.
+  `editGate.test.ts` gets the message in `others` and a line that the names come back.
 
 **Stop rule**: stop and report if with no records any name of the typical save's schematic is placed differently from master,
 or if a name can't be placed again without running the layout.
@@ -143,13 +236,15 @@ or if a name can't be placed again without running the layout.
 
 | Thing | Read or written at | Owner |
 |---|---|---|
-| `placeNames` | `diagram.worker.ts:178` (share), `:202` (screen) | `names.ts` |
+| `placeNames` | `diagram.worker.ts:178` (screen, `onSheet`), `:202` (share, `liteLayout`) | `names.ts` |
 | `nameAt` | `view.ts:1314` | `names.ts` |
+| `NamePlan` of a region | `view.ts` `parts` (kept by `regionSig`, `keepSigs`), `compose`, `shareReady`, `sharer`, `saver` | `view.ts` (`askNames`) |
+| Ground place of a node | `regions.ts#nodeLngLat` | `regions.ts` |
 | `canvasGesture` | `view.ts:1385`, `map/regionMap.ts:266` (passes no new handler) | `canvasGesture.ts` |
 | Undo of drawings | `main.ts:1112`, `ui/ToolBar.tsx:35`, `:453`, `clockClient.ts:1219` | `undoStack.ts` (new) |
 | Header field, pattern `schematic` and `drawings` | `saveFile.ts:182`, `:411` (key table), `clockSaveOpen.ts:54` (write), `:424` (read), `clockState.ts:351`, `sharedSave.ts:58`, `:72` (key table) | `clockState.ts` |
 | Message to the page | `protocolState.ts:1019`, `clockMain.ts:957`, `clockClient.ts:1218` | `clockMain.ts` |
-| Message to the worker | `protocolEdits.ts:458`, `clock.worker.ts:1050`, `clockFollowUpOrder.ts:86`, `:122` | `clock.worker.ts` |
+| Message to the worker | `protocolEdits.ts:458`, `clock.worker.ts:1050`, `clockFollowUpOrder.ts:86`, `:122`, `clock.worker.ts:515` (`refuse`), `editGate.test.ts` `others` | `clock.worker.ts` |
 
 `saveFile.ts#currentZones` needs nothing: the records are places, not zone ids.
 
@@ -168,13 +263,14 @@ Strings, all new unless marked: "Adjust map" (button hover), "Undo" and "Redo" (
 
 ## Edit time
 
-No work is added to an edit. The clock worker holds the list and writes it with the save: no scan, no cache skipped. Matching is
-one pass over a region's stations, only while the schematic is open. In L2 a region whose stations are all kept skips the layout solve.
+No work is added to an edit. The clock worker holds the list and writes it with the save: no scan, no cache skipped. Matching uses
+a grid over one region's stations and runs only while the schematic is open. In L2 a region with no rule 2 stations skips the layout solve, a small part of the wait
+(0.4 of 3.1 s on the typical save): the sheet and the water still run.
 
 ## Derived state
 
-L1: none stored. Which station a record belongs to is worked out at each graph. L2: none beyond the places, since bends and water
-are worked out again.
+L1: each laid-out region on the page keeps the names placed for it. `askNames` compares the directions they were placed with and asks again when they differ.
+Nothing derived is saved. L2: places of new stations are stored once drawn. Bends and water are worked out again.
 
 Size: about 20 characters a record. All 690 stations of the typical save would be about 14 KB before packing.
 
@@ -189,15 +285,15 @@ from places moved by the rule in this plan. The guides, pointer, name boxes, pen
 
 ## Questions
 
-- Keep the whole map still from the first station moved, or only the stations moved? (whole map)
-- Names first, then stations and lines? (yes: about an hour, and useful alone)
-- Separate adjustments for each choice of cities? (yes for stations and lines, since each choice has its own layout; names are shared)
+- Keep the other stations still while you keep building? (yes, with a "Tidy up the rest" button for everything you haven't moved)
+- Names first, then stations and lines? (yes: about 80 minutes, and useful alone)
+- Separate adjustments for each choice of cities? (yes for stations and lines, since each choice has its own layout, starting from the last choice's moved stations; names are shared)
 - Nudging water: first version or later? (later: it already follows the stations)
 - A key on the saved picture: first version too? (yes, right after names)
 
 ## Not asked for
 
-- Redo and Reset buttons: should they be there beside Undo? (yes: the drawing tool has Undo and Clear)
+- "Tidy up the rest" (L3b): a new button and string. Nothing of it is in L1.
 - Should Community pictures use the adjusted map? (yes, it is the map the player made)
 
 ## Production files
@@ -206,11 +302,11 @@ from places moved by the rule in this plan. The guides, pointer, name boxes, pen
 - `trainworld/app/src/game/schematicNames.ts#schematicNames#takeSchematicNames#moveName#resetNames#undoNames#redoNames#adjusting` (new)
 - `trainworld/app/src/diagram/keptPlaces.ts#matchGround` (new)
 - `trainworld/app/src/game/drawings.ts#takeDrawings#change#undoDrawing#redoDrawing#canUndoDrawing`
-- `trainworld/app/src/diagram/names.ts#placeNames`
-- `trainworld/app/src/diagram/view.ts#startDiagramView`
+- `trainworld/app/src/diagram/names.ts#placeNames#nameAnchor` (the second is new)
+- `trainworld/app/src/diagram/view.ts#startDiagramView#askNames#cancelNameDrag` (the last two are new)
 - `trainworld/app/src/map/canvasGesture.ts#canvasGesture`
-- `trainworld/app/src/workers/diagram.worker.ts#onSheet#liteLayout`
-- `trainworld/app/src/workers/clock.worker.ts#schematicNames` (new handler in the message table)
+- `trainworld/app/src/workers/diagram.worker.ts#onSheet#liteLayout#ToDiagram#FromDiagram` (and the message handler, top-level code)
+- `trainworld/app/src/workers/clock.worker.ts#refuse#schematicNames` (the second is a new handler in the message table)
 - `trainworld/app/src/workers/clockMain.ts#*` (one message sent beside `drawings`; top-level code)
 - `trainworld/app/src/workers/clockClient.ts#saveSchematicNames` (new, and one case beside `drawings`)
 - `trainworld/app/src/workers/clockState.ts#cs`
@@ -220,12 +316,14 @@ from places moved by the rule in this plan. The guides, pointer, name boxes, pen
 - `trainworld/app/src/workers/protocolState.ts#FromClock`
 - `trainworld/app/src/workers/saveFile.ts#SaveHeader#cleanSchematicNames` (the second is new)
 - `trainworld/app/src/game/sharedSave.ts#FIELDS`
-- `trainworld/app/src/ui/DiagramButton.tsx#DiagramTopLeft#AdjustBar` (the second is new)
+- `trainworld/app/src/ui/DiagramButton.tsx#DiagramTopLeft`
+- `trainworld/app/src/ui/ToolBar.tsx#DrawBar#MapToolBar#AdjustBar` (the last is new)
 - `trainworld/app/src/main.ts#*` (key handler; top-level code)
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
 - `trainworld/app/src/diagram/names.test.ts` (new)
 - `trainworld/app/src/game/sharedSave.test.ts`
+- `trainworld/app/src/workers/editGate.test.ts`
 - `trainworld/docs/ui-diagram.md`
 - `trainworld/changelog/next.json`
 
@@ -234,14 +332,20 @@ from places moved by the rule in this plan. The guides, pointer, name boxes, pen
 - `npm run check --prefix trainworld/app`
 - `node trainworld/checks/ts-test.mjs trainworld/app/src/diagram/names.test.ts` (new; its comment cites ui-diagram.md "Names"). It must
   show: a kept direction is used at every level above `faint` even where it overlaps; no records gives the same plan as before; a
-  record follows its station when the ids change and is not given to a different station built elsewhere. Small graph as in `graph.test.ts`.
+  record follows its station when the ids change and is not given to a station more than 150 m away; of two
+  stations in reach the nearer one gets it. Small graph as in `graph.test.ts`.
 - `node trainworld/checks/ts-test.mjs trainworld/app/src/game/sharedSave.test.ts`: names go with a shared copy, drawings still don't.
+- `node trainworld/checks/ts-test.mjs trainworld/app/src/workers/editGate.test.ts`: a refused move sends the saved names back.
 - One `play.mjs` run on the typical save (`checks/player-saves.json`): open the schematic, drag one name to the other side,
-  Ctrl+Z, Ctrl+Y, reload, one screenshot with the name where it was dropped. No benchmark (budget row: App logic).
+  Ctrl+Z, Ctrl+Y, choose one city and go back to all (the name is still moved). `play.mjs`
+  test pages don't autosave, so for the save: catch the page's download from "Download as a file" (`clockSaves.ts#exportGame`) with `page.waitForEvent`, save it in
+  the scratch folder and open it with `play.mjs reload <file.save>`. One screenshot with the name where it was dropped. No benchmark (budget row: App logic).
 
-Estimate 60 minutes. Builder: Claude Opus or Codex Astra for L1, L3 and L4 (app work), Opus for L2. Gemini Neon isn't needed: no track work.
+Estimate 80 minutes. Builder: Sonnet, Opus or Codex Astra for L1; Opus for L2 and L3b; any of them for L3 and L4. Gemini Neon isn't needed: no track work.
 
 VERDICT: simplest
 
 ## The orchestrator's calls (01-01)
 Each set of cities has its own station and line adjustments, moved names are shared; Community pictures show the adjusted map; the key gets its own short design. With Anita: whether the whole map holds still, and water after the first version.
+
+A new choice of cities starts from the last one's moved stations: confirmed (orchestrator, 01-01). The "Tidy up the rest" button goes to Anita with the next question on this.

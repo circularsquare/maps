@@ -47,6 +47,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8732 [P2] {L:releases} {after:T-8720} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
+- T-8743 [P3] {L:releases} Each release keeps what its error lines need
+  - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
+  - Goal: An error line from a live version leads to the line of code
 
 ## Demand
 
@@ -111,17 +114,17 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8735 [P3] {L:steam} {waits:the plan in T-8736, which says what a place's download holds} Places window of the downloadable game in pictures
   - Context: Anita 01-01: 'we can also continue working on standalone game version maybe'. Landing 1 of notes/T-3853-plan.md: the window to choose places and their sizes, and what the edge of a downloaded place looks like. Needs her yes before it is built.
   - Goal: Anita has seen both in pictures and said yes or what to change
-- T-8736 [P3] {L:steam} {waits:a plan, being written} The downloadable game's own window opens the game
+- T-8736 [P3] {L:steam} The downloadable game's own window opens the game (taking, 2027-01-01, agent desktop)
   - Context: Landings 2 and 5 of notes/T-3853-plan.md: the street map's address as a page setting, then the Electron app. Windows and Linux first, no Mac (Anita 01-01: 'um. okay'). Her 01-01: pack satellite, hill shading and real railways into each region's download too, ideally in the first release. Plan first: sizes per region and whether each licence allows it.
   - Goal: A Windows program opens the game, plays with internet, and keeps its saves after closing
-- T-8739 [P3] {L:steam} One page setting for every file address the game uses
+- T-8739 [P3] {L:steam} {waits:a plan: which addresses, one place, read by the app and the website} One page setting for every file address the game uses
   - Context: From notes/T-8736-plan.md: satellite, hills, railways and the street map each have their own address in the code, so an app can't answer from disk. One setting in the page names them all. 35 to 50 minutes.
   - Goal: The downloadable game can serve every map layer itself; the website does as today
-- T-8740 [P3] {L:steam} Hills and real railways packed per place for the download
+- T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
-- T-8741 [P3] {L:steam} {waits:Anita} Satellite pictures a download may include
-  - Need from Anita: Download about 120 MB of Earth Genome satellite samples, free and openly licensed, to check 40 cities for clouds? Pick: yes.
+- T-8741 [P3] {L:steam} {waits:the satellite samples of 40 cities, being checked} Satellite pictures a download may include
+  - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
   - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
   - Goal: Places come with openly licensed satellite pictures that look as good as today's
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
@@ -225,7 +228,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8719 [P1] {L:community} {waits:T-5138: taking turns works end to end} Friends comes back together with shared maps
   - Context: Anita 01-01: hold friends back, turn it on once there is a useful feature with it (shared maps, T-5138, next update). Server has SHONEI_FRIENDS=0 since 13:19. Changelog item c120 is hidden; it goes in that update's list.
   - Goal: The update that has shared maps turns friends on, with its changelog line and the dots menu (T-8718).
-- T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over (taking, 2027-01-01, agent takingturns)
+- T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over
   - Context: Landing 3 of part A5 of T-5138 (notes/T-5138-A5-plan.md, sections 1 to 6 and the calls below its file list). Landings 1 and 2 are on master. Anita 01-01: next update, and friends comes back with it.
   - Goal: With two browsers and a local server, one friend builds while the other watches, hands over, and no edit is lost; players see nothing until the switch.
 - T-8721 [P3] {L:community} {waits:T-8719: one server change for both, when friends comes back} Take back a sent friend request
@@ -251,6 +254,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8733 [P1] {L:map-look} {waits:diagnosis and a plan, being written (notes/stray-lines-plan.md)} The game notices stray lines and reports them
   - Context: Anita 01-01: straight lines all over the map still happen to players, we can't reproduce it and have no diagnosis. T-7408 tried one fix, cause unproven. She suggests the game catches it and sends it.
   - Goal: A browser that draws stray lines notices, tries to mend itself, and we learn the chip and which test failed
+- T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
+  - Context: Landing 2 of notes/stray-lines-plan.md: spikes and broken track on Adreno 650 and 830 phones, the second on 0.5.2.1, after T-7408's first try. invariant gl_Position in the line shaders; unproven, can't be tested here.
+  - Goal: No new report of spikes from an Adreno phone in the two weeks after the update
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -455,7 +461,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8682 [P3] {L:track-rework} {waits:T-8607 on master, same test file edit_table_tests.rs} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
-- T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal (taking, 2027-01-01, agent turnsigns)
+- T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal
   - Context: Release review 0.6, can wait 4; notes/T-8714-plan.md, Number 4: trains that stop on the way out and turn beyond a Terminal get no signs.
   - Goal: The signs show there, the platform the trains stop at stays recognisable, and a click on a sign turns them there.
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
@@ -604,9 +610,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany
-  - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
-  - Goal: Students in French and German zones are on the right campuses, by official counts.
+- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany (taking, 2027-01-01, agent frstudents)
+  - Context: The US is done: 227 zones use official counts since 12-29. Now France, by notes/T-315-plan.md: 3,059,745 students from the ministry's file, downloaded 01-01; Paris has 111,000 today and 405,000 officially. Germany is T-8734. Needs a run over 129 zones afterwards.
+  - Goal: Students in French zones are on the right campuses, by official counts
   - Other: notes/T-315.md; sources found 01-01: artifacts/trainworld/scratch/studentsrc/sources.md
 - T-508 [P4] {L:jobs-places} {waits:world data, after its rebuild runs} Overture Places where OSM is thin
   - Context: OSM's completeness is under 0.3 in some places.
