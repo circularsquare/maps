@@ -68,3 +68,8 @@ Keeping the finished hover's steps (the app asks the other platforms next, which
 - `trainworld/sim/src/track/wasm/stop_places.rs`
 - `trainworld/sim/src/track/wasm/order_table.rs`
 - `trainworld/sim/src/track/wasm/lines.rs`
+
+## From the check (wins over the text above)
+- Replaying a kept refusal (`ViaKept.refused`) clears `money_short`, `impact` and `crossover_offer` and restores `issues`, as `CommitOutcome::Refused` does, before `finish_line_edit`.
+- A hit on `plans` in `plan_click` gets the same stale check in tests as `stop_pick` (`Bound::Check`), and one test hovers, switches auto-build of crossovers, then clicks.
+- Both landings come after T-8438, which moves `auto_crossovers` and touches most of these files.

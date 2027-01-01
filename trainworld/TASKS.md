@@ -67,7 +67,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7973 [P2] {L:edit-speed} Pointing at a platform trains can reach is quick
+- T-7973 [P2] {L:edit-speed} {waits:T-8655 on master, same files} Pointing at a platform trains can reach is quick
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
@@ -463,7 +463,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8645 [P4] {L:edit-speed} {waits:T-8614 on master, the same lines} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
   - Goal: No one city takes more than a few seconds of a save's opening
-- T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
+- T-8655 [P4] {L:edit-speed} {waits:T-8438 on master, same files} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
@@ -481,7 +481,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8654 [P3] {L:checks} The riders tool gives each sight to one zone
   - Context: demand_mem gives an attraction to every open zone within reach, the game only to the zone whose boundary it is in. With the reach now 3 km, 20 sights count twice on the typical save, and riders differ from the game's by 376 of 10.2 million. Found by the landing agent in T-8614's checks.
   - Goal: demand_mem's riders equal the game's on both players' saves
-- T-8658 [P2] {L:memory} The phone crash count says when a game died (taking, 2027-01-01, agent phonecount)
+- T-8658 [P2] {L:memory} The phone crash count says when a game died
   - Context: Reports of a page that ran out of memory carry no step and not whether it was loading or playing, and a game that reopens lighter is not counted at all. So 0.6 cannot be compared with 0.5.2 on phones. notes/phone-memory-2027-01-01.md section 5.
   - Goal: Each such report names the step and loading or playing, and every lighter reopening sends one.
 
