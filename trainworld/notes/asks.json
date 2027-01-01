@@ -1,74 +1,10 @@
 [
   {
-    "id": "a-2026-12-31-28",
-    "title": "The new text of 0.6",
-    "text": "Which of the 18 suggested changes in artifacts/trainworld/new-text-0.6.txt are OK (I'd make all), and is there anything in the rest (19 to 102) you'd change?",
+    "id": "a-2026-12-31-54",
+    "title": "take the 94 off ordinary streets in 0.6,",
+    "text": "Ask Anita: take the 94 off ordinary streets in 0.6, and do the full bus speed rule in the update with coaches? I'd say yes. One side effect of waiting: some far-stop lines get faster in 0.6, then slower again in that update. (from r-8dfd1c6d T-8317, report)",
     "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-29",
-    "title": "A new snap sound",
-    "text": "Which new snap for placing track and stations: A, B, C or D on artifacts/trainworld/scratch/snap-sounds/index.html, or none? The current recording's licence doesn't allow it in a download. I'd take A by the measurements; nobody has heard them yet. Not needed for 0.6.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-30",
-    "title": "Issues list: lines that lost trains to full track",
-    "text": "Should the issues list (lower right of the map) also get one row for each line that runs fewer trains than set because its track is full, reading '{line} running less often than set', where a click selects the line? 0.6 already has the red number and the clock button in the line's panel; the row would show it without opening each line. It raises the orange count, by a lot on a crowded network. I'd build it after 0.6.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-33",
-    "title": "Bus update: the road sets how fast a bus goes?",
-    "text": "For the bus update after 0.6. New rule: a bus goes as fast as its road, and each stop costs time. Streets 25 km/h in town, up to 50 outside; motorways 35 in town, up to the bus's top speed outside. Today speed also depends on how far the bus is from a stop, which nothing shows. 88% of 632 lines stay within 5%. Pick: yes. Page: C:/Users/anita/projects/maps/artifacts/trainworld/scratch/busdesign/index.html",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-34",
-    "title": "Bus update: city buses up to 70 km/h, coaches up to 100?",
-    "text": "For the bus update after 0.6. Today any bus can reach 94 km/h on an empty road. With 70 for city buses and 100 for coaches, coaches have a reason to exist. Pick: yes. Page: C:/Users/anita/projects/maps/artifacts/trainworld/scratch/busdesign/index.html",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-35",
-    "title": "Bus update: figures for the double decker and the coach",
-    "text": "For the bus update after 0.6. Double decker: 135 riders, 40 s a stop, $1.1M, $7/km. Coach: 55 seats and nobody stands, 60 s a stop, $0.7M, $6/km. Pick: take them, tune after a playtest. Page: C:/Users/anita/projects/maps/artifacts/trainworld/scratch/busdesign/index.html",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-42",
-    "title": "Phone: the tab fills the bottom panel when nothing is selected?",
-    "text": "On a phone the bottom panel is split: 156 px for the tab's list, 234 px for what you selected, and that right part is empty until you select something. May the list fill the whole width while nothing is selected? Picking something brings the split back, so the list narrows as you tap a line. I'd do it, for 0.6.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-49",
-    "title": "Hover after clicking the arrow at a terminal",
-    "text": "After you click the arrow the hover says 'Trains reverse at the end of the track'. They now turn at a crossover close behind the station, so it says 'Trains reverse past the station' (trams: 'Trams reverse past the station'). OK?",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-53",
-    "title": "(none blocks the build): make Shanghai 4, Xi'an",
-    "text": "Ask Anita (none blocks the build): make Shanghai 4, Xi'an 8, Zhengzhou 5 and Moscow 14 one line each too? Should Istanbul T3 and Lisbon 12E run one way only, as in reality? Keep Melbourne's City Circle at 7.75 trains an hour, or leave it out? (from r-c0409b0a T-8571, report)",
-    "since": "2026-12-31",
-    "by": "Plan real ring lines (T-8571)",
+    "by": "Plan the bus speed rule (T-8317)",
     "role": "main"
   }
 ]
