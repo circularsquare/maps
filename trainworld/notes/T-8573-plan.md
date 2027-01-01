@@ -1,68 +1,68 @@
 # T-8573: Real railways get the number of tracks the map shows
 
-Written 01-01 from master's code, with the rule tried in a scratch copy on saved plans (nothing built, no save made). Scripts and the trial: `artifacts/trainworld/scratch/t8573p/` (`trial.patch`).
-**Small**: about 45 lines of Python in one file, two tests. After 0.6, for the next rebuild. Worth building, but the task's goal has to turn round.
-
-**Differs from the task's text.** No real tracks were lost. Near Ladozhsky the map has 2 tracks (one double track) for 20 km, in the lines graph and in the graph of all track alike. The old plan's 3 double tracks were invented, and so are
-the new plan's 2. The shipped Vitebsky line has 6 double tracks where the map has 2 or 3 tracks. Suggested goal: "Rebuilt real networks have the tracks the map shows, or the fewest more that their trains
-need, and PATH keeps to its own track in New York". Suggested title: as above.
+From master's code; the rule was tried in a scratch copy on eight saved plans. Nothing was built, no save made. Scripts and trial: `artifacts/trainworld/scratch/t8573p/` (`trial.patch`; its switch `VAR=O` is the form below).
+**Small**: about 12 lines of Python in one file, two tests. After 0.6, for the next rebuild. The 63 shipped networks stay as they are.
+Worth building for Ladozhsky and for steady counts; most of the invented track stays until T-8638.
+**What a player gets:** in a rebuilt Saint Petersburg the line out of Ladozhsky has its 3 double tracks again. In Osaka and Moscow some double tracks that exist only on our side go. PATH is not in this task (see below). **Goal, suggested:** "A main line's double tracks don't depend on which of the map's two tracks each line was drawn on, and its trains run as well as in the shipped networks."
 
 ## Where the count comes from (`realcorridors.build`, the loop that sets `cap` and `fresh`)
-1. `cap` starts from the map (half the parallel tracks within 30 m, rounded up). That part is right.
-2. `apart` raises it to the number of line groups that share no mapped track. The map draws a double track as two tracks, so a line put on the up track and one put on the down track count as two railways.
-3. If a double track is still over `APART_LOAD` (1.15 of what it can carry), `cap` jumps to the number of routes (`units`), up to 11.
-- **Old Ladozhsky plan:** all six lines on one of the two tracks, 1.5-1.7 full, so step 3: 3 double tracks. **New plan:** the line shapes moved a few metres, four lines on one track and two on the other, so step 2: 2 double tracks at 0.8, and step 3 never runs.
-  For 3 km no mapped crossover joins the two tracks (`CONNECT_M`, 2 km), so they become two corridors of one double track each. That is the "3, 2, 1".
-- **Moscow, Paveletsky:** the same flip, 2 to 6 double tracks from piece to piece, where the map has 2 to 4 tracks.
-- **Why so full:** the map gives these lines no frequency, so every stopping pattern gets the default, about 7 trains an hour. Vitebsky's 11 patterns ask for 80 an hour on a double track. Not this task (last section).
-- **A second fault:** a piece partly in tunnel counts only tracks with its first stretch's tunnel tag, so some count 0 (Osaka 87 km, New York 36, Moscow 25). Near Tokyo station the map has 4 tracks and the count says 0.
-
-## PATH at 33 St (`route_hops`)
-Not "one operator, two routes". All three patterns run on the subway's track between 33 St and 23 St, one beside the B and D, two beside the F and M. The first routing puts them on the subway's express tracks. The second makes those cost three times more, but the
-subway's local tracks were used by nobody in the first routing, so they have no owner and cost nothing extra, and they lie a few metres nearer than PATH's own. "One route between the same two stops" would put all three on the F and M's track, so it is dropped.
+1. `cap` starts from the map: half the parallel tracks within 30 m, rounded up.
+2. `apart` raises it to the number of line groups that share no mapped track. The map draws a double track as two tracks, so lines on the up track and lines on the down track count as two railways. **This is the fault.**
+3. If a double track is still over `APART_LOAD` (1.15 of what it can carry), `cap` goes to the number of routes, and `pack` fills each to `PACK_LOAD_RAIL` (0.6).
+- **Ladozhsky:** the map has one double track for 29 km. Shipped: all lines on one of its two tracks, far too full, so step 3 gives 3 double tracks at under 0.6. New plan: the shapes moved a few metres, the lines split over both tracks, step 2 gives 2 at 0.8 and step 3 never runs.
+- **Second fault:** a piece partly in tunnel counts only tracks with its first stretch's tunnel tag, so some count 0 (Osaka 87 km, New York 36, Moscow 25). Compare each sample with the tunnel tag of the mapped track nearest it instead.
 
 ## The rule
-- **Main-line trains share whatever tracks are there.** A piece with only main-line lines gets the map's count. Only if its trains would fill a double track past `APART_LOAD` does it get more, one at a time, until none is over `MAX_LOAD` (0.9).
-- **Spare track beside another company's line, joined to it, is that company's,** and costs as much as that company's own track.
-- Metros, trams and light rail keep `apart` and step 3 as they are: there two lines side by side really are two railways, and the map often draws each as one line (Victoria and Piccadilly at Finsbury Park).
+**Main-line trains of one company share whatever tracks are there.** On a piece where every line is main line and of one operator, `apart` is not used. Steps 1 and 3 stay, and so does the fill of 0.6. Anything else keeps `apart`: metros, trams, two companies side by side, a metro and a main line on one piece.
 
-**Why not the map's count alone?** Tried: Saint Petersburg's suburban trains fall from 261 to 161 an hour and Tokyo's Yamanote from 24 to 11, because the trains asked for are too many or counted twice. **Why not add track from 0.9?** Tried: Rome gets 28 km of double track more than today.
+## Which limit is right: 0.6
+Evidence: 652 suburban lines in 15 saves already built (`real63/out`, `real63old/out`; script `fill.mjs`). "Full" is the planner's own load for the trains asked, on the double track each line was really laid on.
 
-## Changes, all in `trainworld/pipeline/realcorridors.py`
-1. `build`: a `main_line(ls)` test on `line_key`; for those pieces no `apart`, and the add-one loop in place of the jump to `units`.
-2. `build`, the track count: compare tunnel tags with the mapped track nearest each sample, not the piece's first stretch.
-3. `route_hops`: unused tracks beside used ones take their neighbour's owner, and count as another class's only for a line of another `feed`. `track_groups` gives up its pair search to a helper both use (`track_pairs`).
-   **Keep the `feed` test:** without it London's Circle moved onto the Victoria at King's Cross.
-4. The text at the top of the file, and one paragraph in `docs/architecture.md` "Real networks".
+| Busiest double track | Lines | Run under 90% of the trains asked | Held for over a fifth of the trip |
+|---|---|---|---|
+| 0.45-0.6 | 122 | 1% | 1% |
+| 0.6-0.75 | 56 | 0% | 9% |
+| 0.75-0.9 | 55 | 9% | 31% |
+| 0.9-1.05 | 68 | 25% | 29% |
+| 1.05-1.2 | 37 | 73% | 35% |
 
-## Tried on the saved plans (`scratch/real63/out`)
-Extra track: km of double track over the map's count, main line only. Trains: suburban trains an hour the plan can hold, by its own estimate; the built save decides.
+- Where we add track we choose how full it gets, so fill to 0.6. Filling to 0.9 would have put Ladozhsky and Vitebsky at 0.75-0.9. That part of the earlier trial is dropped. **When to add stays 1.15, as today.** Between 0.9 and 1.15 the plan trims trains to fit, as it does now. Adding from 0.9 gives more invented track than today: Moscow 279 km against 218, Osaka 161 against 118.
+
+## Tried on the saved plans (`real63/out`, main line only)
+Extra track is km of double track over the map's count. Trains are suburban trains an hour the plan can hold, by its own estimate.
 
 | | Extra track, now | With the rule | Trains, now | With the rule |
 |---|---|---|---|---|
-| Moscow | 218 | 109 | 274 | 271 |
-| Saint Petersburg | 209 | 129 | 261 | 261 |
-| Osaka | 118 | 37 | 764 | 768 |
-| Tokyo | 74 | 62 | 1,208 | 1,208 |
-| Sapporo | 70 | 35 | 37 | 37 |
-| Rome | 16 | 8 | 85 | 85 |
+| Saint Petersburg | 209 | 228 (Ladozhsky's third) | 261 | 261 |
+| Moscow | 218 | 200 | 274 | 271 |
+| Osaka | 118 | 65 | 764 | 768 |
+| Tokyo | 74 | 63 | 1,208 | 1,208 |
+| Sapporo, Rome, London, New York | 70, 16, 4, 0 | 70, 16, 0, 0 | 37, 85, 323, 93 | the same |
 
-Ladozhsky comes out at 2 double tracks all the way (3 in the first 0.7 km, as mapped), Vitebsky at 4. New York: three hops change, all PATH's, now on its own track; no other line moves. London, tried with the 0.9 version: no Tube hop changes, 19 main-line hops do.
-**Which cities change:** those six, and by a rougher count Melbourne, Barcelona, London, Fukuoka, Paris, Brussels, Lisbon and Madrid (10-40 km each), Stockholm, Guangzhou, Rio, Mumbai, Santiago and Seoul (under 6). New York by PATH and the tunnel count. The rest only where a piece is partly in tunnel.
+Ladozhsky: 3 double tracks for 26.8 of 29.7 km, under 0.6 except the first 0.7 km. On the other 2.9 km no crossover joins the two mapped tracks, so they stay two corridors. Vitebsky keeps 6, Paveletsky 2 to 6. No line's way changes by over 300 m. Tokyo and Osaka were run with the operator test; the others without it; Moscow and Saint Petersburg have one operator, so the same there, and London is to be checked.
+**Joining up and down tracks inside `apart`, for every kind of line:** the same main-line counts in Moscow, Saint Petersburg, Osaka and Tokyo (within 2 km). Not taken: in London it puts the Bakerloo and the Northern on one double track for 0.6 km and the Tube holds 220 trains an hour, not 233; trams lose 17 an hour in Moscow and 17 in Saint Petersburg. It also sends Keisei's main line and JR's Narita branch 3 km round, which the operator test avoids.
+
+## The check's other points
+- **Metro and main line on one piece:** as today. 2-5 km each in Barcelona, Berlin, Chongqing, London, Rome and Tokyo. A neighbour within 30 m adding to the count is also as today.
+- **One way drawn for two tracks:** two such railways side by side would share one double track until 1.15. In the 63 plans that could touch 1.6 km, in Osaka. **Express and local 15-30 m apart, and directions over 15 m apart:** true, and the same on master. **`cap < len(units)` and the `l["feed"]` crash:** true of the old trial only; both pieces of code are gone. Read the operator with `.get`: the test's lines have none.
+
+## PATH: left out
+All three patterns run on the subway's track from 33 St to 23 St (1 km), because the track graph doesn't say whose track it is. Guessing from who used it can take a company's own spare track, as the check says. What it takes: noritetsu's `ways.json` lists the mapped lines on each track, but `realgraph.py` keeps only the track ids. Keep the lines too, match them to our lines, prefer a line's own track, and cut the graphs again.
 
 ## Checks
-- **Tests** in `pipeline/test_realcorridors.py`, in the way of `TrackFamilyTests`: six suburban lines over two parallel tracks get the same number of double tracks whether they lie on one track or are split over both; a line of another feed takes its own track, not the nearer spare one.
-- **Plans, no build:** `cap.py <city> real63/out <tag> <pipeline folder>` (1 core, 5-120 s a city), then `steady.py`, `cmp.py <before> <after>` and `hops.py`. Saint Petersburg, Moscow and New York must give the figures above. Then London and Tokyo: no metro line on another's track.
-  Known: in Tokyo the JR branch to Narita Airport and the Keisei main line each get 3 km longer. Look at why; if the new way is wrong, route lines off a full piece only past `APART_LOAD` too.
-- **Builds (orchestrator), with T-8572's `realsave`:** Saint Petersburg, Moscow, New York, against the shipped saves. Ladozhsky's and Paveletsky's lines at 60% of their shipped trains or more. If not, fill to `PACK_LOAD_RAIL` (0.6) in the add-one loop: more extra track, still steady.
-- The 63 shipped networks stay as they are. A rebuilt Moscow or Saint Petersburg will show fewer tracks than today's.
+- **Tests** in `test_realcorridors.py`, in the way of `TrackFamilyTests`: six suburban lines over two joined parallel tracks get the same double tracks whether they lie on one or are split over both; two operators side by side keep one each. **Plans, no build:** `cap.py <city> real63/out <tag> <pipeline folder>`, then `lost.py` and `cmp.py`: the tables above, for Saint Petersburg, Osaka, Tokyo and London.
+- **Proof before any rebuild, with T-8572 in** (without it lines pile onto one double track whatever the plan says). Suburban trains an hour that run:
 
-## Order with T-8572 and T-8574
-**T-8573, T-8572, T-8574, then one rebuild**, with T-8571 and T-8593 in it. They share no code, so three plans stay. T-8572 may be written at the same time, but its city figures must come from this task's plans: Rome's line past Colli Albani goes from 3 double tracks to 2 (the map has one), so its
-Rome targets need measuring again. This task mends the PATH crossing T-8572 left open. T-8572 is still needed wherever double tracks really lie side by side (New York 23 St, Stockholm, Melbourne). T-8574 comes last: its three short pieces must be found again in the new plan.
+| Build with `realsave` | Shipped | Last rebuild | Must reach |
+|---|---|---|---|
+| Saint Petersburg: all, Ladozhsky, Vitebsky | 250, 56, 86 | 227, 34, 85 | 238, 51, 77 |
+| Osaka: all (loses the most track) | 767 | 779 | 730 |
+| Moscow: all, Paveletsky | 252, 66 | 217, 31 | 239, 59 |
 
-## New work to file
-**Suburban lines without a mapped frequency share their railway's trains.** Context: each pattern gets about 7 an hour, so 11 patterns make 80 an hour out of Vitebsky vokzal. Goal: such a railway asks for no more trains than its mapped tracks carry, and the extra track goes. It changes trains in many cities, so Anita should see the counts first.
+Also no line marked STOP by `realcompare.py`. `runs.mjs` gives these sums. If Osaka misses, add track from a lower load than 1.15; if Ladozhsky or Paveletsky misses, look in T-8572 first.
+
+## Order
+T-8573 and T-8572 in either order (no shared code), then the proof, then T-8574, then one rebuild. T-8572's Rome targets stand: FL4's and FL7's double tracks barely change. T-8638 removes the rest of the invented track.
 
 ## Production files
 - `trainworld/pipeline/realcorridors.py`

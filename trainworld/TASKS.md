@@ -148,7 +148,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives
   - Context: From T-8615: trip.rs charges home parking for a start nobody lives at when either end has no station in reach, and nowhere else. Up to 20 min in the densest zones. Only the Trip panel's Parking, car total and shares use it; the isochrone map's darker line already leaves it out.
   - Goal: One rule for home parking everywhere in the Trip panel: none where nobody lives.
-- T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
+- T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover (taking, 2027-01-01, agent t3077)
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
   - Other: Needs a registry rebuild and upload; fold into the next data batch with T-3033. notes/T-3074.md
@@ -378,8 +378,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
-  - Context: Plan: notes/T-8573-plan.md. Real networks lay up to 11 double tracks where the map has one: a line on the up track and one on the down count as two railways. PATH runs on subway track at 33 St. One file, realcorridors.py; players get it with the next rebuild.
-  - Goal: Rebuilt real networks have the tracks the map shows, or the fewest more that their trains need, and PATH keeps to its own track in New York
+  - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
+  - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
 - T-8574 [P3] {L:real-networks} {waits:0.6 released, T-8572 and T-8573} Trams don't crawl over tiny track pieces
   - Context: Plan notes/T-8574-plan.md: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. After T-8572 and T-8573.
   - Goal: No rebuilt real network has a piece of track shorter than its two junctions need
@@ -396,6 +396,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8638 [P3] {L:real-networks} {waits:T-8573's new track plans, then counts for Anita} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
+- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
+  - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
+  - Goal: PATH has its own track from 33 St, as on the map
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
