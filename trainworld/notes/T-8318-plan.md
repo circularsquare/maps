@@ -89,7 +89,7 @@ No new scan, cache or work per edit: one more addition per hop. Derived state: n
 - `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`, `trainworld/tools/old-save-survey.mjs`
 - `trainworld/docs/track-and-service.md` (6.7 Riders, Run, Money, the `LBZ1` line), `trainworld/docs/ui-inspectors.md` (Bus row), `trainworld/wiki/buses.md`, `trainworld/changelog/next.json` (through `tools/changelog.py`)
 - `trainworld/wiki/brt.md`
-- Tests: `trainworld/sim/src/track/wasm/fleet_tests.rs`, `trainworld/sim/src/track/wasm/bus_tests.rs`, `trainworld/sim/src/track/wasm/tests/blueprint_tests.rs`, `trainworld/sim/src/track/wasm/tests/ground_tests.rs`, `trainworld/app/src/game/buses.test.ts`, `trainworld/app/src/game/fleets.test.ts`
+- Tests: `trainworld/sim/src/track/wasm/tests/fleet_tests.rs`, `trainworld/sim/src/track/wasm/bus_tests.rs`, `trainworld/sim/src/track/wasm/tests/blueprint_tests.rs`, `trainworld/sim/src/track/wasm/tests/ground_tests.rs`, `trainworld/app/src/game/buses.test.ts`, `trainworld/app/src/game/fleets.test.ts`
 
 Open trees with changes in these files: `takingturns` (saveFile, protocolEdits, protocolState, en.json), `t8438` (clockState, protocolEdits, docs 6.7's file), `platarrows` (protocolState), `wayback` (network.rs, en.json), `wikipass` (params.rs, docs). Small, separate places.
 
