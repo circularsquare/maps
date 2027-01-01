@@ -68,7 +68,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7973 [P2] {L:edit-speed} A platform click uses what its hover worked out
+- T-7973 [P2] {L:edit-speed} {waits:T-8655, whose plan holds this as its second part} A platform click uses what its hover worked out
   - Context: Hovers of busy platforms take 130 to 455 billion instructions, in the background; the click repeats that work (93 to 460). Landing 2 of notes/T-8655-plan.md keeps what a hover worked out, clicks then take 9 to 22. After T-8655 and T-8438.
   - Goal: Clicking a platform that was pointed at takes under 2 s on the Boston save: line 60 at 5515, line 182 at 10293.
   - Other: Plan: notes/T-8655-plan.md, landing 2, rechecked before its builder starts (its first plan is on master); counts: notes/T-7778.md
@@ -114,6 +114,16 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8736 [P3] {L:steam} {waits:a plan, being written} The downloadable game's own window opens the game
   - Context: Landings 2 and 5 of notes/T-3853-plan.md: the street map's address as a page setting, then the Electron app. Windows and Linux first, no Mac (Anita 01-01: 'um. okay'). Her 01-01: pack satellite, hill shading and real railways into each region's download too, ideally in the first release. Plan first: sizes per region and whether each licence allows it.
   - Goal: A Windows program opens the game, plays with internet, and keeps its saves after closing
+- T-8739 [P3] {L:steam} One page setting for every file address the game uses
+  - Context: From notes/T-8736-plan.md: satellite, hills, railways and the street map each have their own address in the code, so an app can't answer from disk. One setting in the page names them all. 35 to 50 minutes.
+  - Goal: The downloadable game can serve every map layer itself; the website does as today
+- T-8740 [P3] {L:steam} Hills and real railways packed per place for the download
+  - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
+  - Goal: A downloaded place has its hills and real railways without internet, within the licences
+- T-8741 [P3] {L:steam} {waits:Anita} Satellite pictures a download may include
+  - Need from Anita: Download about 120 MB of Earth Genome satellite samples, free and openly licensed, to check 40 cities for clouds? Pick: yes.
+  - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
+  - Goal: Places come with openly licensed satellite pictures that look as good as today's
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -146,9 +156,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8672 [P4] {L:demand-ideas} {waits:T-3077 on master, same code} An opened city counts trips from unopened neighbors
-  - Context: Opening a city lowers its trips to other places, 19 percent at the median city, until its neighbors are open, since outings that start there aren't counted. Anita 01-01: 'doesn't matter that much. ideally yeah but is it hard'. The stored everyday total already holds them (notes/T-3077-plan.md, line 46). Train share of opened cities falls slightly.
-  - Goal: A city's trips to other places stay the same when it is opened.
 - T-8700 [P3] {L:demand-ideas} {waits:T-8687 and T-8684 on master} Trips home in the evening look at trains going home
   - Context: From T-8687's plan, by reading: evening trips home are chosen on the evening's trains to work, so a line with only outbound evening trains (possible in Exact) carries nobody home, and one with only inbound ones carries them anyway.
   - Goal: An evening trip home uses the trains that run home at that hour.
@@ -280,7 +287,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} Mod support beyond forks
+- T-3377 [P3] {L:open-source} Mod support beyond forks (taking, 2027-01-01, agent modbox)
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.

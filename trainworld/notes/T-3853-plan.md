@@ -5,6 +5,7 @@ first question Anita has answered: one release, with offline places in it, no ru
 Marks: **[read]** in code or docs, **[measured]** from files on this PC, **[web]** from the page linked, **[guess]** worked out or remembered.
 Scripts and outputs: `../artifacts/trainworld/scratch/standalone/` (`sizes`, `units`, `layers`, `churn`: a .py and a .txt each).
 12-31: trials A, D and E are done. A is [T-8512-A.md](T-8512-A.md), marked **[seen]** below. Sizes in sections 2, 3 and 6 are now from `place_sizes.py` there; credits are in [T-3853-credits.md](T-3853-credits.md).
+2027-01-01: trials B and C are done too ([T-8512-BC.md](T-8512-BC.md)). Satellite, hill shading and real railways are now planned into the downloads, and the app has its own plan: [T-8736-plan.md](T-8736-plan.md). Where the two differ, that one holds.
 
 Settled already, not reopened: T-3853, T-3988 (itch.io, $0 or donate, $5 suggested), T-3729 (Steam, free) in [TASKS.md](../TASKS.md); no
 offline cache on the web version (T-3815, [DECISIONS.md](../DECISIONS.md)); after 0.6 ([plan-0.6.md](plan-0.6.md)).
@@ -35,12 +36,12 @@ What happens without each file is from trial A (the published 0.5.2.1 with every
 | Zone outlines, coarse sea | same | 17.6 MB | same | same | no outlines; sea counts as land | in the app |
 | Ground for building costs | same | 751 MB | 1.2 MB | 2.9 MB | Construct is refused | per place |
 | Real network starts | same | 4.6 MB | - | - | the menu stays and says it could not be downloaded [seen] | in the app |
-| Real track for snapping | same, and the real railway overlay's files | 154 MB, plus the overlay | US 27.9 MB, plus the overlay's 39 | 3.2 MB and up, plus the overlay's 10.5 | the button stays lit and does nothing [seen] | with the country and its overlay, later |
+| Real track for snapping | same, and the real railway overlay's files | 154 MB, plus the overlay | US 27.9 MB, plus the overlay's 39 | 3.2 MB and up, plus the overlay's 10.5 | the button stays lit and does nothing [seen] | with the country and its overlay |
 | Name index for far searches | same | 371 MB | - | - | finds only near places | online only; each place has its own names |
 | **Street map** (roads, water, names) | OpenFreeMap | 104 GB [[web](https://btrfs.openfreemap.com/areas/planet/20261227_080001_pt/planetiler_out.log)] | 400-600 MB whole [guess] | about 2.8 GB whole [guess] | blank land; no new bus or ferry line; road crossings are free, and nothing says so [seen] ([T-4275.md](T-4275.md)) | per place, slimmed |
-| Hill shading, line cross sections | AWS Terrain Tiles | not measured | not measured | not measured | flat look (shading is on by default); the cross section is a flat strip at 0 m [seen] | online only at first |
-| Satellite pictures | EOX, GSI, USGS | not measured | not measured | not measured | a plain background when switched on, nothing said [seen; USGS not tried] | online only |
-| Real railway overlay | data.anita.garden/noritetsu | 1.29 GB | US 39 MB, 61 more for extras | 10.5 MB, 3.5 more for extras | no overlay, though it is on by default; no snapping to real track either [seen] | online only at first |
+| Hill shading, line cross sections | AWS Terrain Tiles | not measured | not measured | not measured | flat look (shading is on by default); the cross section is a flat strip at 0 m [seen] | per place, about 28 MB for New York, 270 for Japan (T-8736) |
+| Satellite pictures | EOX, GSI, USGS | not measured | not measured | not measured | a plain background when switched on, nothing said [seen; USGS not tried] | per place behind one tick, from an open source instead of EOX 2024: about 118 MB for New York, 1.3 GB for Japan (T-8736); GSI and USGS photos online only |
+| Real railway overlay | data.anita.garden/noritetsu | 1.29 GB, of which the game reads 0.29 GB by default | US 39 MB, 61 more for extras | 10.5 MB, 3.5 more for extras | no overlay, though it is on by default; no snapping to real track either [seen] | per country, without the extras (T-8736) |
 | Accounts, cloud saves, Community, leaderboards, Friends | market.anita.garden | - | - | - | buttons hidden, game plays; after one failed check nothing more is asked for [seen] | when online |
 | Sending feedback | same | - | - | - | says the server seems to be down and keeps the message [seen] | when online |
 | Play counts, crash counts, achievement counts | same | - | - | - | never asked for [seen] | when online |
@@ -158,7 +159,7 @@ a release and is kept.
 
 1. **Start**: the same start menu, with one more button, **Places**. With internet nothing else differs, and nobody has to download anything.
 2. **Places**: the world map with zones. Search or click a city, or choose a whole country. It says "New York, 210 MB", keeps a total and
-   shows free disk space. Downloaded places are listed with a remove button.
+   shows free disk space. Hill shading and real railways are always in that figure; one tick adds satellite pictures and says how much (T-8736). Downloaded places are listed with a remove button.
 3. **From a game**: each saved game that needs places not on the computer has **Download its places**, with the size.
 4. **At the edge, offline**: land outside is grey, as outside the zones today. Track, stops and stations can't be placed there, and the
    message says the place isn't downloaded. With internet there is no edge.
@@ -166,34 +167,34 @@ a release and is kept.
    running costs with no fares ($250M gone in six game hours on the typical save), and it autosaves [seen, autosave read]. A save from level 47 or
    older is also converted without the water data: 536 old stations were counted, 464 with the data [seen], and the next save keeps that for good
    [read]. Never open it with cities switched off either: that would stop lines and change the figures.
-6. **Offline, the online-only things** (satellite, hill shading, real railways, snapping to real track, Community) are greyed out.
+6. **Offline, the online-only things** (Community, accounts, and satellite where its pictures weren't downloaded) are greyed out.
 
 Draft wording: "Places", "Download for offline play", "Download its places ({size})", "{place} isn't downloaded", "Remove download".
 All go to Anita with pictures before the window is built.
 
 ## 8. How it is built
 
-- **One build.** The app holds the same built files as the website. Three settings in the page say where things are: city data
-  and ground have theirs today (`tw-data`, `tw-terrain`), the street map gets one. All four users of the street map take the address from the
-  same place ([openMapTiles.ts](../app/src/map/openMapTiles.ts)) [read].
+- **One build.** The app holds the same built files as the website. City data and ground have page settings today (`tw-data`,
+  `tw-terrain`). One more, `tw-files`, sends every file address, street map, hills, satellite and railways included, through the app (T-8736).
 - **One "if desktop".** The app gives the page one small object: places, sizes, download, remove, online or not. The Places window exists
   when that object does. No other code asks.
 - **The street map file**: take OpenFreeMap's weekly world file (allowed; copying their live map is limited to 3,000 pieces and 50 MB a
   download, [web](https://openfreemap.org/tos/)), drop the unread layers, cut one file per zone, put them on our own storage. Zoomed-out
-  levels ship in the app. The world file is 104 GB and this PC has 89 GB free [measured], so this runs on a rented machine or by country.
+  levels ship in the app. The world file is 104 GB and this PC has 47 GB free [measured 01-01], so this runs on a rented machine, which also cuts the hills and satellite files (T-8736).
 - **The list of places** (files, sizes, checksums) is written at publish by one tool from the published files.
 - **Updates**: a game version and its trip data form one set. The app keeps playing the old set until the new one is complete, then switches
   and deletes the old. An update that arrives before a flight can't take the player's city away.
 - **Online features** need the server to accept the app's address (a server deploy, her yes). Google refuses sign-in inside apps
   ([web](https://developers.google.com/identity/protocols/oauth2/policies)), so it opens the normal browser; password sign-in works as is.
 - **Modded mark**: `modded.ts` marks a game for good when the page's host looks like another website [read]. The app's inner address must
-  be on its list of ours before anyone plays a real save in it.
+  count as ours before anyone plays a real save in it. `app://trainsworld` does already: a host with no dot counts as local [read].
 
 ## 9. Licences: what may be shipped
 
 What blocks a paid download, and every credit line: [T-3853-credits.md](T-3853-credits.md). Full table: [lic-assets.md](licences-before-money/lic-assets.md); per country: [data-register.md](../docs/data-register.md). Not legal advice.
 
-- **Stream only, don't ship**: EOX 2024 satellite (non-commercial), Japan's GSI pictures (copying may need an application).
+- **Don't ship**: EOX 2024 satellite (non-commercial; don't stream it in the app either), Japan's GSI pictures (copying may need an application; streaming is fine).
+- **Open satellite source to ship instead**: Earth Genome's 2025-26 Sentinel-2 mosaic, CC BY 4.0 (T-8736).
 - **Fine to ship with credit**: OpenStreetMap, the slimmed street map, the map style, ground heights, population from GHSL, all fonts, flags.
 - **Settle before shipping**: China's population grid (716 zones, no licence stated); Nepal, Kyrgyzstan and Turkmenistan shapes (about 20
   zones); City Population figures (377 zones, uncredited); Sao Paulo's survey; the real London, New York and Paris starts; `snap.wav`.
@@ -203,25 +204,30 @@ What blocks a paid download, and every credit line: [T-3853-credits.md](T-3853-c
 
 ## 10. Landings, in order (after 0.6)
 
+Order changed 01-01 (T-8736): one address setting for all files, the app before the map files, and the three layers packed with the street map.
+
 | # | What | Size | Waits for |
 |---|---|---|---|
-| 1 | Places window and edge: pictures and wording | small | Anita's yes |
-| 2 | Street map address as a page setting; the app's address in `modded.ts` | small | - |
-| 3 | Street map files: slim, cut by zone, host | large, mostly machine time | trial C |
-| 4 | The list of places, written at publish | small | 3 |
-| 5 | The app: window, files from disk or web, links in the browser, saves also as files | medium | trial B |
-| 6 | Places window with downloads that can stop and resume | large | 1, 4, 5 |
-| 7 | The edge, and saves that need places | medium | 6 |
-| 8 | Updates as one set; new version notice | medium | 4, 5 |
-| 9 | Credits inside, Windows and Linux packages, itch page | medium | licence answers |
-| 10 | Offline proof: cold start, build at a border, bus, ferry, crossing prices, same riders as online; a Steam Deck | medium | all |
-| 11 | Sign-in through the browser, Community and leaderboards in the app | medium | server deploy |
-| 12 | Steam build; Mac if wanted | medium | Valve, Apple |
+| 1 | The app: window, online play, files from disk when there, saves kept (T-8736) | 75-90 min | - |
+| 2 | One address setting for every file the game fetches (T-8736-plan, landing 1) | 35-50 min | tree t5900 |
+| 3 | Places window and edge: pictures and wording (T-8735) | small | Anita's yes |
+| 4 | Railway files for packing; the unread register terms | 90 min | - |
+| 5 | Files by zone: street map slimmed, hills, satellite; host them. The app reads them | large, mostly machine time | a rented machine, a look at 40 cities' satellite |
+| 6 | The list of places, written at publish | small | 5 |
+| 7 | Places window with downloads that can stop and resume | large | 3, 6 |
+| 8 | The edge, and saves that need places | medium | 7 |
+| 9 | Updates as one set; new version notice; saves also as normal files | medium | 6 |
+| 10 | Credits inside, Windows and Linux packages, itch page | medium | licence answers |
+| 11 | Offline proof: cold start, build at a border, bus, ferry, crossing prices, snapping, same riders as online; a Steam Deck | medium | all |
+| 12 | Sign-in through the browser, Community and leaderboards in the app | medium | server deploy |
+| 13 | Steam build. No Mac (Anita, 01-01) | medium | Valve |
+
+Satellite is the one part of 5 that may follow after the first release: then its tick is not shown yet.
 
 ## 11. Risks
 
 - **The street map is bigger than guessed**, or slimming takes something the game reads. Trial C.
-- **Something left out near a border** shows as fewer riders, quietly. Landing 10 compares offline and online figures on the same save.
+- **Something left out near a border** shows as fewer riders, quietly. Landing 11 compares offline and online figures on the same save.
 - **An update leaves a place half new.** Hence sets.
 - **Two more places to publish to** for every release, and old app versions that stay in use. Each old version needs its trip data
   kept online (about 3 GB a release).
@@ -240,14 +246,12 @@ the scratch folder. Sizes are my guesses.
 | **D** | Turn `units.py` into the tool that lists every place's files and total | The sizes the Places window shows, for any later data | small | done 12-31: `place_sizes.py`, section 3 |
 | **E** | One credits and licence file from the libraries, fonts and data list, with the missing ones added | Needed for any download, and the website lacks it too | small | done 12-31: [T-3853-credits.md](T-3853-credits.md) |
 
-Left: C, then B. With C's Singapore map in B's shell and the network off, that is the whole idea working for one city.
+All five are done ([T-8512-BC.md](T-8512-BC.md)): C's Singapore map drew in B's shell with the network off.
 If the plan changes to Tauri or to whole countries, A, C, D and E still hold; only B is thrown away. A and B claim cores like any game
 run, B checks that it draws on the graphics card, and neither shows a window.
 
-## 13. Questions for Anita
+## 13. Questions for Anita, answered
 
-1. **Download Electron (159 MB), a small map tool and Singapore's map for tomorrow's trial?** I'd say yes: without it C and B can't start.
-2. **Mac in the first release?** It needs a Mac to build on and Apple's yearly membership. I'd start with Windows and Linux (Steam Deck
-   included) and leave Mac players the website.
-3. **Offline without satellite, hill shading and the real railway overlay at first?** That also means no snapping to real track offline. They'd
-   still work with internet. I'd say yes.
+1. Download Electron, a map tool and Singapore's map: done 12-31.
+2. Mac: not at first. Windows and Linux (01-01, "um. okay").
+3. Satellite, hill shading and real railways online only at first: she would rather have them in the download, ideally in the first release (01-01). Planned in [T-8736-plan.md](T-8736-plan.md).
