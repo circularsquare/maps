@@ -52,15 +52,23 @@ export function travelSpot(point: TravelPoint | null, click: boolean, reason: Bl
   });
 }
 
-export const travelMinutes = computed(() => {
-  const frame = travelPicture.value, p = travelHover.value;
-  return frame?.pinned && frame.point === travelPinned.value && p && !touchInput.value ? frame.minutes(p) : NaN;
+/** Under the pinned picture, the quickest trip by car or plane from every place the game covers (travelWorld.ts). */
+export const travelWorld = signal<{ point: TravelPoint; minutes: (p: TravelPoint) => number } | null>(null);
+
+const travelHere = computed(() => {
+  const frame = travelPicture.value, p = travelHover.value, world = travelWorld.value;
+  if (!frame?.pinned || frame.point !== travelPinned.value || !p || touchInput.value) return { minutes: NaN, world: false };
+  const minutes = frame.minutes(p);
+  const other = !Number.isFinite(minutes) && world?.point === frame.point ? world.minutes(p) : NaN;
+  return Number.isFinite(other) ? { minutes: other, world: true } : { minutes, world: false };
 });
+export const travelMinutes = computed(() => travelHere.value.minutes);
 
 export function travelTag() {
-  const m = travelMinutes.peek();
-  if (Number.isNaN(m)) return null;
-  return [Number.isFinite(m) ? t("travel.time", { time: tDurationMin(m) }) : t("travel.none")];
+  const { minutes, world } = travelHere.peek();
+  if (Number.isNaN(minutes)) return null;
+  if (!Number.isFinite(minutes)) return [t("travel.none")];
+  return [t(world ? "travel.byOther" : "travel.time", { time: tDurationMin(minutes) })];
 }
 
 export function watchTravel() {
@@ -138,12 +146,20 @@ const ramp = ([[0, 0xfff6b0], [26, 0xa8e37d], [63, 0x8ac6fa], [115, 0xb893f7], [
 export const travelGradient = "linear-gradient(to right, "
   + ramp.map(s => "#" + s.colour.toString(16) + " " + travelPercent(s.minutes)).join(",") + ")";
 
+function mix(from: number, to: number, f: number) {
+  const channel = (shift: number) => Math.round(((from >> shift) & 255) * (1 - f) + ((to >> shift) & 255) * f);
+  return channel(16) << 16 | channel(8) << 8 | channel(0);
+}
+
 export function travelColour(time: number) {
-  if (!Number.isFinite(time)) return travelLand;
   const at = travelFraction(time);
   let next = 1;
   while (ramp[next].at < at) next++;
-  const lo = ramp[next - 1], hi = ramp[next], f = (at - lo.at) / (hi.at - lo.at);
-  const channel = (shift: number) => Math.round(((lo.colour >> shift) & 255) * (1 - f) + ((hi.colour >> shift) & 255) * f);
-  return channel(16) << 16 | channel(8) << 8 | channel(0);
+  const lo = ramp[next - 1], hi = ramp[next];
+  return mix(lo.colour, hi.colour, (at - lo.at) / (hi.at - lo.at));
 }
+/** A place that needs a car or plane is darker. */
+export const travelWorldColour = (time: number) => mix(travelLand, travelColour(time), 0.6);
+
+/** The light lines' white, on places the network reaches and on the darker ones. */
+export const travelLineOpacity = { reached: 0.3, world: 0.18 };

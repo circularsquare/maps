@@ -17,17 +17,19 @@ one at 30 min, etc. but farther apart for the later ones [...] maybe could just 
 With a pin, a place your network or a walk reaches keeps that time and its full color. Every other place shows the quickest trip by car or plane, at 60% of the color over the land gray.
 - Real minutes, as the trip explorer gives long trips [read, `game/marketRule.ts`]:
   - car: `c.driveMin + c.crossings.reduce((s, x) => s + x.min, 0)`, never `total` (it mixes in money and parking);
-  - plane: drive to an airport city + `AIR_TERMINAL_MIN + AIR_WAIT_MIN + flight.flightMin` + drive from one. Not `flight.min`, which has both airport drives in it already. Where the plane lands in the pin's own city, use the flight's `accessTo` for the last part.
+  - plane: `flight.min`, which has the terminal, the wait, the flight and both airport drives the rows give. **At both ends a city with a flight uses only its own airports**, so between two city middles the map's plane time is the
+    Trip panel's. A city without one (no airports in its row, or under 250 km from the other city) drives to or from the middle of a city that has one, and that city's own airport drive counts on top.
+    1,523 of the 4,950 cities have no airports (Kyiv, Alexandria). The Trip panel shows no flight for those. (Changed after the review, orchestrator 12-31: an airport isn't at its city's middle, it is up to 5 hours away.)
 - Past 24 h: one dark purple as now, full time in the hover. Stays dark: sea, land with nobody, lands without cities in the game (most of Africa), islands with no airport or road to one.
 - Countries the player hasn't opened are filled too. Deactivated cities stay as today.
 
 ## Landing 1: the world, look B, the light lines
 **Model**, new `app/src/map/travelWorld.ts`, on the page (no worker, no Rust):
-1. Sources: the pin, and each of the 3,427 cities with flights at its middle, with its plane time. Planes land at the 6 cities with flights quickest to drive from to the pin.
-2. A cell's time is the least of the car all the way and each source plus the drive to it, on the same connected land. (By city instead it is a patchwork, 20 h beside 6 h [ran].)
+1. Sources: the pin, and each of the 3,427 cities with flights at its middle, with its plane time. Planes land by the pin city's own airports; where it has none, at the 6 cities with flights quickest to drive from to the pin.
+2. A cell's time is the least of the car all the way and its own city's plane, or without one each source plus the drive to it, on the same connected land. (By city instead it is a patchwork, 20 h beside 6 h [ran].)
 3. Per city keep only the sources that can win in its box (best at its middle + twice the drive across the box), then test its cells against those. Exact.
 4. **All of it in 4 ms slices, step 3 included**: a city's short list is made when that city's turn comes (about 0.13 ms each), never all 20M distances at once (0.45 s in one go here [ran]). Cities in view only, nearest the pin first.
-5. Starts when pinned and today's picture is complete (`completeAt`). A new pin or unpinning drops the run. Short lists stay for the pin, so a pan redoes cells only. Edits start nothing.
+5. Starts when pinned and today's picture is complete (`completeAt`). A new pin or unpinning stops the run at once; the last pin's world stays up until the new pin's first picture. Short lists stay for the pin, so a pan redoes cells only. Edits start nothing.
 
 **Cells**: `app/src/game/world-cells.bin`, H3 resolution 5 cells with people, by city: 260,336 cells, 304 KB, 124 KB zipped [ran]. The script is written and reads back the same [ran]:
 move `artifacts/trainworld/scratch/t8615/world_cells.py` to `pipeline/`; the format is at its top. The orchestrator runs it with `--tree` in the builder's tree. Load by `new URL("../game/world-cells.bin", import.meta.url)`.
@@ -75,7 +77,7 @@ Parents when zoomed out, children when zoomed in, down to 6 px. Outside `freeze.
 
 So hovering pays about twice the painting per new picture, and no extra questions to the workers. Edits pay nothing until the picture repaints.
 
-**Approximations**: an airport is at its city's middle; a whole city is on one land; nobody rests on a 30 h drive; the lines are softened by about a cell.
+**Approximations**: within a city the drive to its middle is added to its airport drive; a whole city is on one land; nobody rests on a 30 h drive; the lines are softened by about a cell.
 
 ## Texts
 | Where | Old | New |
@@ -83,11 +85,11 @@ So hovering pays about twice the painting per new picture, and no extra question
 | Hover, pinned, on a darker place (`travel.byOther`) | Nothing modeled here / No route to the pin | {time} to the pin by car or plane |
 
 Nothing explains the darker line in words. Changelog, area other, `--note "follows c371"`: landing 1 "pin a point on the isochrone map and the rest of the world fills in with travel times by car and plane" and
-"contour lines on the isochrone map"; landing 2 "a darker line on the isochrone map where driving or flying gets quicker than transit".
+"added contour lines to the isochrone map", in one item; landing 2 "a darker line on the isochrone map where driving or flying gets quicker than transit".
 Docs: "Isochrone map" in `ui-demand-views.md` (scope, gaps, "without smoothing", "No journey includes driving"), a line each in `code-map.md`.
 
 ## Tests
-- `travelWorld.test.ts` (new): on 50 made-up cities the short lists give the same times as trying every source; other land gets none; the file's cells read back.
+- `travelWorld.test.ts` (new): whole pairs against the Trip panel's figures, Inverness and Kyiv among them; on 50 made-up cities the short lists give the same times as trying every source; other land gets none; the file's cells read back.
 - `travelContours.test.ts` (new): a level through a plain slope comes out 1 px wide where it should; none across a gap. `travelState.test.ts`: the tag takes the world's time on NaN and on Infinity. No expected result changes.
 - Landing 2: `travel_time/tests.rs`: `travel_drives` equals `trip`'s drive and parking for a few cells; `travelQueries.test.ts`: only the pin's city is asked.
 - One game check each (`play.mjs`, typical save): pin, zoom to the world, wait, screenshot; log time to full and the longest slice; hover and click an unopened country; lay one track while it fills. Commands: `node trainworld/checks/ts-test.mjs <file>`, typecheck; landing 2 also `agent_cargo.py wasm` and `test --full`.

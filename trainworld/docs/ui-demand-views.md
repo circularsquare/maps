@@ -62,10 +62,31 @@ or move the destination. With a pin, hovering shows the time to it and
 marks that time on the bottom-left scale. Escape, the cross or another
 click on the clock restores the previous view. Nothing is saved.
 
-Over water, outside a shown city or where no cell is available, the key
-says Nothing modeled here. In a deactivated city it names the city and
+Over water, outside every city or where no cell is available, the key
+says Nothing modeled here. So does a hover in an unopened country before
+there is a pin. In a deactivated city it names the city and
 explains how to activate it on hover. Keep the last picture when hovering
 there or leaving the map. Clicking a blocked spot clears the pin and picture.
+A click in an unopened country opens it and puts the pin there.
+
+**The world behind a pin** [T-8615, `map/travelWorld.ts`]. Once a pinned picture is complete, every
+other place with people gets the quickest trip to the pin by car or plane,
+in countries not opened too, filling outward from the pin. A place the network or a
+walk reaches keeps that time and its full color, even where driving is
+quicker. The others are at 60% of the color over the land's gray, and their hover says
+"by car or plane". Blank: deactivated cities, land with nobody or no city in
+the game, and land with neither a road nor a flight to the pin. Minutes are
+those of the trip explorer's long trips (`game/marketRule.ts`): the drive with
+its crossings, or the plane with the drives to and from the airport that the market's rows give each city.
+At both ends a city with a flight uses only its own airports, so between two city middles the time is the trip explorer's. A city without one
+(no airports, or under 250 km away) drives to or from the middle of a city that has one, and that city's own airport drive
+counts on top. For a pin in such a city, planes land at the 6 cities quickest to drive from. Within a city, the drive from its
+middle is added. A city is taken to be on one landmass.
+
+The cells are `game/world-cells.bin` (H3 resolution 5, `pipeline/world_cells.py`),
+merged or split to the finest 5 pixels or more across, at most resolution 9. Cities sharing a merged cell
+show its quicker time. The work is done in slices of 4 ms, for the view alone. A pan or zoom keeps the old picture until
+the new one is whole. Edits start none of it.
 
 Finish the helper's part of one picture before asking for the latest hover. Skip moves within
 the same displayed area, except clicks. Wait 250 ms before downloading a
@@ -104,7 +125,7 @@ the key says Calculating travel times.
 Start with individual cells regardless of the bubble detail setting. Group
 them only as needed to keep areas about four screen pixels across or larger
 and fit at most 300,000 per picture. Show the fastest time in each area
-without smoothing, at full opacity. Fill the H3 outline of each cell or, when
+without smoothing its color, at full opacity. Fill the H3 outline of each cell or, when
 grouped, its parent at the chosen resolution. Where outlines overlap,
 including when two zones share one parent, the nearer weighted center wins.
 
@@ -126,8 +147,11 @@ turns green, then blue at about an hour, violet at about two, pink at about
 three and red at 4. A second round in deeper tones follows: orange at 5
 hours, yellow at 6.5, green at 8, blue at 12, dark blue at 17 and dark purple
 at 24. Longer trips stay dark purple. The hover still shows the full time in
-hours and minutes. Unreachable land, gaps and pending areas share a darker
-gray. Water is deep teal. Water and gaps have no time. In both themes the
+hours and minutes. Light lines run at 15 and 30 minutes and 1, 2, 4, 8 and 16
+hours, 1 pixel wide, white at 30% where the network or a walk reaches and
+18% on the world behind a pin. They follow the times softened by about a cell (`map/travelContours.ts`), each part on its own, and stop
+where there is no time. Unreachable land, gaps and pending areas share a darker
+gray, and no shade covers unopened countries or the land outside the focused city. Water is deep teal. Water and gaps have no time. In both themes the
 view dims roads and hides satellite imagery and relief until it closes.
 
 The simulation measures journeys **toward** the pin on the whole connected network
@@ -143,7 +167,8 @@ shortest total over station pairs and walking the whole way. A direct walk
 can serve a cell without stations. It must stay on connected land and within
 the walking model's 10 km reach, including detours around water within a pack.
 Across packs use straight distance. The places must share a road landmass.
-No journey includes driving. A cell with neither option is unreachable.
+None of these journeys includes driving. A cell with neither option is unreachable
+without a pin, and with one shows the trip by car or plane.
 
 ## The demand selector and purpose filter
 

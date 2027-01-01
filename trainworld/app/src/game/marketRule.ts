@@ -102,6 +102,10 @@ const ferry = (km: number, n: number): Crossing => ({ kind: "ferry", usd: n * FE
 export interface Drive { rt: number; rk: number; ferryKm: number; ferries: number }
 export const RULE_DRIVE: Drive = { rt: 1, rk: 1, ferryKm: 0, ferries: 0 };
 let drives: Map<number, Drive> | null = null;
+/** by place, the least `rt` of its drives, at most 1 */
+let leastRt = new Float32Array();
+/** No drive to or from a place takes less than this part of the rule's minutes. */
+export const leastDriveRatio = (place: number) => leastRt[place] ?? 1;
 const pairKey = (a: number, b: number) => Math.min(a, b) * 65536 + Math.max(a, b);
 
 /** A drives table's zone ids, each one's pairs with later ones, and the byte its pairs start at; null for another file. */
@@ -140,6 +144,7 @@ function detoursIn(bytes: Uint8Array): Map<string, [number, number]> {
  * `MarketPacks::set_drives` reads it. */
 export function setMarketDrives(bytes: Uint8Array | null) {
   drives = null;
+  leastRt = new Float32Array(CITIES.reduce((n, c) => Math.max(n, c.place + 1), 0)).fill(1);
   const head = bytes && drivesHead(bytes);
   if (!bytes || !head) return;
   const { v, counts } = head, n = counts.length;
@@ -153,7 +158,11 @@ export function setMarketDrives(bytes: Uint8Array | null) {
       const pa = ids[a], pb = ids[v.getUint16(p, true)];
       const key = pa !== undefined && pb !== undefined && pa !== pb ? pairKey(pa, pb) : null;
       keys.push(key);
-      if (key !== null && !out.has(key)) out.set(key, { rt: ratio(v.getInt8(p + 2)), rk: ratio(v.getInt8(p + 3)), ferryKm: 0, ferries: 0 });
+      if (key === null || out.has(key)) continue;
+      const rt = ratio(v.getInt8(p + 2));
+      if (rt < leastRt[pa!]) leastRt[pa!] = rt;
+      if (rt < leastRt[pb!]) leastRt[pb!] = rt;
+      out.set(key, { rt, rk: ratio(v.getInt8(p + 3)), ferryKm: 0, ferries: 0 });
     }
   const nf = v.getUint32(p, true);
   p += 4;
@@ -353,7 +362,8 @@ export interface FlightCost {
   min: number;
   total: number;
 }
-function flightOf(a: MarketRow, b: MarketRow, km: number): FlightCost | null {
+/** `km` is the great circle between them, `AIR_FROM_KM` or more. */
+export function flightOf(a: MarketRow, b: MarketRow, km: number): FlightCost | null {
   let best: FlightCost | null = null;
   const ok = (x: [number, number[]]) => Number.isFinite(x[0]) && x[0] >= 0;
   const fw = fareWeight(a.country);

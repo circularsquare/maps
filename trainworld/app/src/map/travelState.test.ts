@@ -6,7 +6,7 @@ const { gameStamp } = await import("../workers/clockSaves");
 const { demandAskTurn, demandCovered, demandEdit, demandHeld, demandUpdating, networkWorld, sentNetwork, submittedNetwork, networkSent } = await import("../game/demand");
 const { continueWithoutDemand, gameReady, loadFailed, noTrips, tripsOff } = await import("../game/loading");
 const { travelOpen, travelParts, travelPin, travelStatus, travelTarget, travelPinned, travelSpot, travelNote, travelPicture,
-  travelMinutes, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag, travelMarks, travelPercent, travelColour } = await import("./travelState");
+  travelMinutes, travelWorld, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag, travelMarks, travelPercent, travelColour } = await import("./travelState");
 
 function check(ok: boolean, message: string) {
   if (!ok) throw new Error(message);
@@ -100,6 +100,17 @@ travelPicture.value = { ...frame, pinned: true };
 check(travelMinutes.value === 38, "The pinned picture answers the hover");
 travelPicture.value = { ...frame, pinned: true, minutes: () => 190 };
 check(travelTag()?.[0] === "3h 10min to the pin", "Pin times use the scale's duration units");
+travelWorld.value = { point, minutes: () => 840 };
+check(travelMinutes.value === 190 && travelTag()?.[0] === "3h 10min to the pin", "The network's time comes before a car's or plane's");
+for (const none of [NaN, Infinity]) {
+  travelPicture.value = { ...frame, pinned: true, minutes: () => none };
+  check(travelMinutes.value === 840 && travelTag()?.[0] === "14h to the pin by car or plane", "Without one, the car or plane answers");
+}
+travelWorld.value = { point, minutes: () => NaN };
+check(travelTag()?.[0] === "No route to the pin", "No way at all says so");
+travelWorld.value = { point: other, minutes: () => 840 };
+check(travelMinutes.value === Infinity, "The world behind another pin does not answer");
+travelWorld.value = null;
 travelSpot(null, false);
 check(Number.isNaN(travelMinutes.value) && travelTarget.value === point, "Leaving clears the bar marker only");
 travelSpot(other, true);

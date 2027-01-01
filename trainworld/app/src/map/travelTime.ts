@@ -4,7 +4,8 @@ import { cityById, getWorldFrame, widenBox, worldToLonLat, zonesTouching } from 
 import { demandAskTurn } from "../game/demand";
 import { inactiveAt, isActive } from "../game/inactiveCities";
 import { loadMarketRows, marketRow } from "../game/marketRule";
-import { zoneShown } from "../game/realms";
+import { showZoneRealm, zoneShown } from "../game/realms";
+import { timed } from "../game/stepTimes";
 import { mercLat } from "../game/terrain";
 import { placeAt } from "../game/zones";
 import { REST_MS } from "./hoverRest";
@@ -15,8 +16,10 @@ import { refreshHover } from "./demandHover";
 import { styleUp } from "./styleReady";
 import { mapRaster, rasterBox, type RasterBox } from "./terrainTint";
 import { h3Outline } from "./h3Outline";
-import { ownership, paint, sameView, travelGeometry, type Geometry } from "./travelPicture";
-import { travelColour, travelOpen, travelParts, travelPending, travelPicture, travelPin, travelPinned, travelSpot,
+import { drawContours } from "./travelContours";
+import { boxFrame, ownership, paint, sameView, travelGeometry, type Geometry } from "./travelPicture";
+import { startTravelWorld } from "./travelWorld";
+import { travelColour, travelLineOpacity, travelOpen, travelParts, travelPending, travelPicture, travelPin, travelPinned, travelSpot,
   travelNetwork, travelQuestion, travelStatus, travelTarget, watchTravel, type TravelCells } from "./travelState";
 
 const water = (map: MlMap, lng: number, lat: number) =>
@@ -28,42 +31,31 @@ export function travelPointer(map: MlMap, place: { lng: number; lat: number } | 
   const inactive = inactiveAt(lng, lat);
   if (inactive) return travelSpot(null, click, { inactive });
   const city = placeAt(lng, lat, true);
-  if (!city || !zoneShown(city) || water(map, lng, lat)) return travelSpot(null, click, {});
+  // Around a pin every country has times. Without one, an unopened country has none to show until a click opens it.
+  if (!city || !(zoneShown(city) || click || travelPinned.peek()) || water(map, lng, lat)) return travelSpot(null, click, {});
+  if (click) showZoneRealm(city);
   const [x, y] = getWorldFrame().fromLonLat(lng, lat);
   travelSpot({ x, y, city }, click);
 }
 
-function picture(box: RasterBox, res: number, cities: string[], parts: (Float64Array | undefined)[], old?: Geometry) {
-  const { W, H, x0, x1, y0, y1 } = box;
-  const sx = W / (x1 - x0), sy = H / (y1 - y0);
-  // the box can run past the antimeridian: a mercator x in the turn of the world nearest its middle
-  const near = (x: number) => x + Math.round((x0 + x1) / 2 - x);
-  function project(id: bigint, cx: number) {
-    return h3Outline(id).map((ll): [number, number] => {
-      const corner = MercatorCoordinate.fromLngLat(ll);
-      // Unwrap corners on the center's side of the antimeridian.
-      return [(corner.x + Math.round(cx - corner.x) - x0) * sx - 0.5, (corner.y - y0) * sy - 0.5];
-    });
-  }
+/** `cell`: a cell's width in pixels */
+function picture(box: RasterBox, res: number, cell: number, cities: string[], parts: (Float64Array | undefined)[], old?: Geometry) {
+  const { W, H } = box, frame = boxFrame(box);
   const parentOf = parentIndex(BUBBLE_RES[1]);
   function* cells(rows: Float64Array[]) {
     for (const part of rows) for (let i = 0; i < part.length; i += 4) {
-      const p = MercatorCoordinate.fromLngLat([part[i], part[i + 1]]), cx = near(p.x);
+      const [x, y] = frame.at(part[i], part[i + 1]);
       const id = travelIndex(part[i + 3]);
       const key = res === BUBBLE_RES[0] ? parentOf(id) : id;
-      const parent = key === id ? undefined : { id: key, outline: () => project(key, cx) };
-      yield { x: (cx - x0) * sx - 0.5, y: (p.y - y0) * sy - 0.5, outline: project(id, cx), parent };
+      const parent = key === id ? undefined : { id: key, outline: () => frame.outline(h3Outline(key), x) };
+      yield { x, y, outline: frame.outline(h3Outline(id), x), parent };
     }
   }
   const geometry = travelGeometry(box, res, cities, parts, rows => ownership(W, H, cells(rows)), old);
   const { areas } = geometry;
-  const { pixels, times } = paint(geometry, parts, travelColour);
-  function index(point: TravelPoint) {
-    const p = MercatorCoordinate.fromLngLat(worldToLonLat(point.x, point.y));
-    const x = Math.floor((near(p.x) - x0) * sx), y = Math.floor((p.y - y0) * sy);
-    return x >= 0 && x < W && y >= 0 && y < H ? y * W + x : -1;
-  }
-  const area = (p: TravelPoint) => areas[index(p)] ?? 0;
+  const { pixels, times } = timed("travelTime.paint", () => paint(geometry, parts, travelColour));
+  timed("travelTime.lines", () => drawContours(pixels, areas, times, W, H, cell, travelLineOpacity.reached));
+  const area = (p: TravelPoint) => areas[frame.index(...worldToLonLat(p.x, p.y))] ?? 0;
   return { geometry, pixels, area, minutes: (p: TravelPoint) => times[area(p)] };
 }
 
@@ -165,7 +157,7 @@ export function startTravelTime(map: MlMap) {
         const completeAt = travelStatus.peek() === null ? job.view : null;
         visible.clear();
         parts.forEach((cells, i) => { if (cells) visible.set(cities[i].id, { res, cells }); });
-        const frame = picture(box, res, ids, parts, geometry);
+        const frame = picture(box, res, width / metres, ids, parts, geometry);
         geometry = frame.geometry;
         const { pixels, area, minutes } = frame;
         raster.draw(box, pixels);
@@ -248,6 +240,7 @@ export function startTravelTime(map: MlMap) {
   };
   map.on("moveend", redraw);
   map.on("style.load", redraw);
+  startTravelWorld(map);
   watchTravel();
   effect(() => {
     if (!travelOpen.value) return;

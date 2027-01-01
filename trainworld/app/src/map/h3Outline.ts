@@ -111,6 +111,9 @@ function plane([j, u, v, r]: Base, dx: number, dy: number): Vec {
   return add(add(normal, x, scale*(u/2 + c*dx - s*dy)), y, scale*(v*Math.sqrt(3)/2 + s*dx + c*dy));
 }
 
+/** A pentagon has no child with digit 1. */
+export const isPentagon = (base: number, digits: number) => digits === 0 && base in pentagons;
+
 export function h3Outline(id: bigint): Point[] {
   const base = Number(id >> 45n & 127n), res = Number(id >> 52n & 15n);
   const pent = pentagons[base];

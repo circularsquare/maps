@@ -894,6 +894,7 @@
   "travel.calculating": "Calculating travel times",
   "travel.updating": "Updating travel times",
   "travel.time": "{time} to the pin",
+  "travel.byOther": "{time} to the pin by car or plane",
   "travel.none": "No route to the pin",
   "demandSelector.tipNone": "Hide demand bubbles ({key})",
   "demandSelector.tipHomes": "Show homes ({key})",

@@ -38,7 +38,8 @@ export function rasterBox(map: MlMap, margin: number, cellWidth = Infinity) {
 }
 export type RasterBox = ReturnType<typeof rasterBox>;
 
-export function mapRaster(map: MlMap, id: string, sampling: "nearest" | "linear") {
+/** `under`: the layer it stays beneath, when that one is on the map. */
+export function mapRaster(map: MlMap, id: string, sampling: "nearest" | "linear", under?: string) {
   const hide = () => {
     if (!styleUp(map)) return;
     if (map.getLayer(id)) map.removeLayer(id);
@@ -51,7 +52,7 @@ export function mapRaster(map: MlMap, id: string, sampling: "nearest" | "linear"
     ];
     if (!map.getSource(id)) map.addSource(id, { type: "image", coordinates });
     if (!map.getLayer(id)) {
-      const before = ["water_over_shade", "waterway"].find(k => map.getLayer(k)) ?? firstSymbolId(map);
+      const before = [under, "water_over_shade", "waterway"].find(k => k && map.getLayer(k)) ?? firstSymbolId(map);
       map.addLayer({
         id, type: "raster", source: id,
         paint: { "raster-resampling": sampling, "raster-fade-duration": 0, "raster-opacity": 1 },

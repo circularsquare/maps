@@ -13,6 +13,7 @@ import type { ShadeMeshIn, ShadeMeshOut } from "../workers/shadeMesh.worker";
 import { firstSymbolId } from "./basemap";
 import { cameraFrom, compile, PROJECT_GLSL, PROJECT_UNIFORMS, uniforms } from "./gl";
 import { GLOBE_EDGE, mercator, shadeMesh, type Poly, type ShadeMesh } from "./shadeMesh";
+import { travelOpen } from "./travelState";
 
 /** A shape that can be left clear: `key` names it for good, `polys` is asked for when it has to be made. */
 export interface ClearShape { key: string; polys: () => Poly[] }
@@ -159,7 +160,8 @@ class ShadeLayer implements CustomLayerInterface {
   }
 
   render(gl: WebGL2RenderingContext, args: { defaultProjectionData: Parameters<typeof cameraFrom>[0] }) {
-    if (mapBlank.peek() || !this.program || !this.map) return;
+    // the isochrone map colors every city alike, opened or not
+    if (mapBlank.peek() || travelOpen.peek() || !this.program || !this.map) return;
     // MapLibre remembers whose tile masks the stencil holds, so only its own clear makes it draw them again
     const frame = (this.map as unknown as { painter?: { frameRenderContext?: Frame } }).painter?.frameRenderContext;
     if (!frame) {
@@ -266,6 +268,7 @@ export function startShade(map: MlMap): ShadeLayer {
   effect(() => {
     void mapShade.value;
     void mapBlank.value;
+    void travelOpen.value;
     map.triggerRepaint();
   });
   return layer;

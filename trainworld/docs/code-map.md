@@ -341,6 +341,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
 - `demFlat.ts`: flattened hillshade
 - `travelTime.ts` draws the travel times from `travelState.ts` using `h3Outline.ts` for H3 boundaries and `travelPicture.ts` for pixel ownership and colors.
+- `travelWorld.ts` fills the world behind its pin with trips by car and plane from `game/world-cells.bin`. `travelContours.ts` draws both pictures' light lines.
 - `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse
 
 ### src/ferry/
@@ -590,6 +591,7 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 - `intercity.py`, `cross_everyday.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings and border factors
 - `borders.py`, `run_report.py`: national border factors, and `world_run.py`'s text for people
 - `world_field_build.py`, `world_field.py`, `longhaul.json`: global H3 r5 market field and trip parameters
+- `world_cells.py`: that field's cells by city, `app/src/game/world-cells.bin`
 - `census_targets/` stores raw home-to-work counts between registered packs. `census_targets/write.py <cc>` remaps a download after the pack set changes. `between(cc, packs)` counts both ends in the requested area and applies the work pack’s solved share only for sources that include home workers.
 - `fit_board.py` measures the survey and census comparisons for live packs and candidate solves. `tools/fitboard/index.html` reads its `tools/fitboard/fit.json` at `/twfit/`. See [Commute fit board](world-run.md#commute-fit-board).
 - `survey_targets.py` reads `survey_targets.json` in the game's trips, all purposes together. Match scope, average day and whole bands.
