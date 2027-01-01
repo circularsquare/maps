@@ -89,9 +89,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A new port on Alcatraz is named Fisherman's Wharf, 2 km away. The base map's tiles have no island label for Alcatraz or Liberty Island (Angel, Treasure and Roosevelt Island have one), so the names have to come from OpenStreetMap into our place lists, with a data run after 0.6. Ports only: stations and stops have streets. Found: notes/T-8664.md.
   - Goal: A new port within 400 m of a named island takes its name, if that name is free.
 - T-8667 [P3] {L:small-fixes} The line drawing program takes less time to prepare
-  - Context: Measured for T-8581 (notes/T-8581-2-plan.md): on a first visit the browser prepares 20 WebGL programs, and the one for lines takes about half of it, 5.2 of 9.3 s on a busy computer. Trains take 3.0. After T-8581's second step the menu no longer waits for them, but the map does, and Firefox still freezes.
+  - Context: Measured for T-8581 (notes/T-8581-plan.md): on a first visit the browser prepares 20 WebGL programs, and the one for lines takes about half of it, 5.2 of 9.3 s on a busy computer. Trains take 3.0. After T-8581's second step the menu no longer waits for them, but the map does, and Firefox still freezes.
   - Goal: The lines program is prepared in clearly less time on a first visit, with lines drawn exactly as before.
-- T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end
+- T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end (taking, 2027-01-01, agent chainstation)
   - Context: Shift+click on a station, then on past it: the next leg starts at the near end and lies over the platforms. The station is lost in route_op_as (wasm/route.rs), which keeps only the near junction. In 0.5.2.1 too, by the code. Cause and fix: notes/diag-track-chain-2027-01-01.md. For 0.6 if it is clean by the cut.
   - Goal: A leg that goes on from a station starts as a click on that station does, in both directions.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -389,7 +389,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8641 [P4] {L:real-networks} {waits:T-8573 on master, same file} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
-- T-8653 [P4] {L:real-networks} Rings mapped one way run one way (taking, 2027-01-01, agent ringway)
+- T-8653 [P4] {L:real-networks} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
 - T-8657 [P4] {L:real-networks} {waits:T-8653 and T-8661 on master, same code and the same lines} Real lines get the train that still fits
