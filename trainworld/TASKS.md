@@ -86,7 +86,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review (taking, 2026-12-31, agent t8579b)
+- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
   - Context: landing B, the Rust part: items 8, 10, 11, 12 of notes/T-8579-plan.md
   - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
 - T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
@@ -177,9 +177,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8586 [P1] {L:other-modes} Half of maglev's running cost follows local income
-  - Context: Anita 12-31: 'maybe partly scale it? but have roughly half be fixed? idk'. Today it is the same worldwide while fares follow income, so a maglev can't pay in India at the starting fare. For 0.6.
-  - Goal: Half fixed, half scaled as other trains; docs, Modes window and wiki say so.
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -356,15 +353,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off
+- T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off (taking, 2026-12-31, agent t8580)
   - Context: With Exact stops at a Terminal, a waypoint past the last stop can't be reached because the turn back sign holds the trains; the refusal wrongly blames one-way track. Without a Terminal it works. Found by T-8371 landing 2.
   - Goal: Trains stop on the way out and turn at the waypoint; one undo brings the sign back.
 - T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it
   - Context: The arrow is refused when a station stands farther along the track, 1.3 km of free track or not: a new crossover is only offered where trains arrive at a stop or a track end, never just past a stop they pass. Older than the arrow. notes/T-8371.md.
   - Goal: The arrow lays a crossover within 450 m past the station and trains turn there; no detour warning for a way the player chose.
-- T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off
-  - Context: With exact stops on, the arrow at a terminal clicked on and off, then exact stops off: one sign lit, was two, and the line fits fewer trains. The platform list is lost at the arrow click and nothing gives it back. notes/T-8371.md, plan in its own notes.
-  - Goal: Turning exact stops off lights a terminal's platforms again when none was chosen; a chosen single sign stays.
 - T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
   - Context: From T-8584: Terminal end, exact stops on, one sign chosen, then the arrow: the sign stays a stop of its own, 1,381 s a round against 813 with both signs lit first. Exact stops off then lights a sign trains don't use.
   - Goal: The arrow adds one stop past the end, whether one sign or two were lit.

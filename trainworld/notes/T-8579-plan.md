@@ -1,5 +1,7 @@
 # T-8579 plan: smaller faults from the 0.6 release review
 
+**Approved while landing B was built (orchestrator, 2026-12-31):** item 18, the Delete key on a selected lone station does nothing, in 0.5.2.1 too: `inComplexView` (app/src/game/complexView.ts) wants more than one member, and StationInspector.tsx drops its own check. The bus sentence says "near", since the new stop can be about 200 m away. Changed expected result: `one_refused_piece_does_not_leave_the_rest_ramping_at_every_node` counts 3 `tw.dry` calls, was 4, since the price step goes through `service_trial`, once per question.
+
 **Plan check 12-31: PASS WITH FIXES (T-8579-check.md). These calls stand above the text below (orch14):**
 - **Item 7 is not built** (cars bought in a hover asks the clock worker on every hover): closed for now.
 - Item 5: clamp the direction to the runs on offer (`runs.includes(pick) ? pick : runs[0]`), so a line that becomes a one-way loop never shows an empty table.
