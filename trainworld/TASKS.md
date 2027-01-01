@@ -249,7 +249,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
+- T-7619 [P4] {L:track-drawing} {waits:Anita: set aside 12-24; comes back when the slide can go from loading too} Changing a station re-lays its joining track smoothly
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
