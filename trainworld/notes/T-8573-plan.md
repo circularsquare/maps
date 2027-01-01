@@ -77,3 +77,12 @@ T-8573 and T-8572 in either order (no shared code), then the proof, then T-8574,
 - `trainworld/pipeline/realcorridors.py`
 - `trainworld/pipeline/test_realcorridors.py`
 - `trainworld/docs/architecture.md`
+
+## After the second check (orchestrator, 01-01; goes before the text above)
+The check says "simplest". Its small points, all taken:
+- Read the operator with `.get`, as said above; the trial's patch indexes it and would fail on the existing test.
+- `pack_load` and the new rule look at the same lines: either both take high-speed lines in or neither does. Say which and why.
+- A unit test for the tunnel tag fix.
+- What stops a city: a line counts only when it loses more than 2 trains an hour as well (3 to 2 is a third, and nothing a player sees), and it is compared with the last rebuild as well as with what players have now, since Melbourne and Moscow had dropped before this change. Lines are matched by name and stops; a line that can't be matched is listed, never skipped without a word.
+- The list of the proof also names the waits at shared track (trips held over 20%), and the four cities beside Osaka with re-cut pieces.
+

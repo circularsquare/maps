@@ -377,7 +377,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8571 [P3] {L:real-networks} {waits:0.6 released, then T-8572's rebuild} Tokyo's Yamanote line runs as a full ring
   - Context: Yamanote, Madrid ML4, Wuhan 12, Singapore's loop, Hiroshima L, Istanbul T3, Lisbon 12E and Melbourne's City Circle are open though their track is a closed ring. Plan notes/T-8571-plan.md, needs its check. Rebuild the eight with T-8572's.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
-- T-8572 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Real network lines stay on the track planned for them
+- T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them (taking, 2027-01-01, agent t8572)
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
@@ -439,7 +439,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8643 [P2] {L:accounts-server} Signing out clears the list of account games
   - Context: Found by reading, in T-5138-A4's check: signing out or changing account doesn't empty accountList, and a list request under way for the old account is used for the new one (account.ts:286, :748; accountGames.ts:105-109). The next person on that browser can see the last one's game names. Fix as friends.ts:28 does.
   - Goal: After signing out or changing account, no game of the last account is listed or asked for
-- T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
+- T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds (taking, 2027-01-01, agent t8646)
   - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
   - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
