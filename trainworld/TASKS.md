@@ -220,6 +220,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
+- T-8602 [P2] {L:map-look} The title moves up once the start screen has loaded
+  - Context: Anita 12-31, picture: since the new loading screen the top of the start screen is empty and the saves list is short. Shift the title up once loaded.
+  - Goal: More saves fit on the start screen than now, and nothing jumps while loading
+- T-8603 [P2] {L:map-look} The isochrone map's colors go on past red
+  - Context: Anita 12-31, legend picture: after red at 4h continue to medium orange, yellow, green, blue, dark blue and dark purple; 'currently it just looks like a lot of red', the red part not very wide.
+  - Goal: Trips of 4 to 24 hours show in clearly different colors, with a narrow red
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
@@ -232,6 +238,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8596 [P3] {L:translations} Table headings fit in every language (taking, 2026-12-31, agent t8596b)
   - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
+- T-8604 [P2] {L:schematic} The schematic marks rubber tires, monorails and cable cars
+  - Context: Anita 12-31: the black stripe and white dots 'look ok and we should draw them on the schematic map too. also cable car towers i guess and cable car lines can be a bit thinner'. On the map since T-8522.
+  - Goal: The schematic shows a line's kind the way the map does, and cable car lines are thinner
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -371,6 +380,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
   - Context: From T-8580's tests (its notes): on a ring line with an end at C, Shift+click 600 m past C puts the waypoint at B, the ring's other end, so C keeps its signs. By either click trains go 10.7 km farther and don't turn close behind C, as the ring offers another trip.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
+- T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type
+  - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
+  - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -409,6 +421,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8484 [P2] {L:timetables} A line full track cut shows its old number
   - Context: Landing 4 is next: the Issues rows for lines full track cut. The clock button and its memory are in.
   - Goal: Nobody's number changes without saying so, and one click sets it back
+- T-8599 [P2] {L:timetables} Exact's shift moves the train that is marked
+  - Context: Anita 12-31, on 8800: plus and minus shift the next train (7:39), not the thick one under the time line; then nothing moves. It seems to shift trains still to leave, not running ones. Her diagnostics (77), (78) of 20:14 in Downloads.
+  - Goal: Plus and minus move the marked train, or say why it can't move
+- T-8600 [P2] {L:timetables} Exact's panel keeps its height when a time changes
+  - Context: Anita 12-31: each click on a stop time's plus or minus changes the whole panel's height for a frame, 'really jarring'.
+  - Goal: Changing a stop time moves nothing else on screen
+- T-8601 [P2] {L:timetables} The first and last stop show their stop time
+  - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
+  - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
+- T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares
+  - Context: Anita 12-31: why over 100 km differs from 10 km (the base fare), and whether the hover should say default fares or follow the fares set now. Chosen: follow them and say so.
+  - Goal: The break-even loads change with the fares you set, and the hover says they use them
+- T-8608 [P2] {L:fares} Maglev starts at 1.5x fares, and the chart says so
+  - Context: Anita 12-31: 'we should maybe revert the default maglev to 1.5. thats probably where people want it... we can maybe just explain that its at 1.5x fare'. Undoes T-8567 (f735a41db).
+  - Goal: A new game's maglev charges 1.5x, and the effective time chart names that
+- T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches
+  - Context: Anita 12-31: full running cost only for a line that reaches its mode's top speed (metro 100); one that peaks at 70 pays less by itself; a limit lowers it more. Stepping the limit down stops once where the saving ends. Changes T-8489.
+  - Goal: A metro line that never passes 70 km/h costs less to run without a limit
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
