@@ -64,3 +64,10 @@ trainworld/docs/track-and-service.md
 trainworld/wiki/slower-trains.md
 ## Estimate
 3 to 4 hours for a Gemini Neon builder, mostly changed test numbers. T-8089 (45 lines added, 18 removed, same functions) took just under 4 hours from launch to landing.
+
+## From the check (wins over the text above)
+- The gap at the next stop is measured from when the faster train **leaves** it, plus the 1 s, never from when it arrives: rounding under half a second must not let the slower one in first.
+- Old saves: a save at or over `END_GAPS_LEVEL` (122) skips the search for its end waits on load, so a line that now waits less would keep the old wait until edited. Raise that level in this change, with a test on a save from before.
+- Lines set by how often trains come lose a few trains on load (about 19 over the big save); lines set by train count keep them and run a little more often. The changelog says so.
+- If the express stops at the passing station too, the slower train may be drawn close behind it for a moment: the one game run looks at that.
+- Wiki: `slower-trains.md`, its lines on the gap, on late lines, and its code references. No track rule row changes.

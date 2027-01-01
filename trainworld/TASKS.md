@@ -354,7 +354,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station
   - Context: From T-2241's counts (notes/T-2241.md): in 6 of 35 saves with two or more faster lines, one faster line's waits count 3 to 5 times at a station, where two is the most. Korea save, Line 1 express: 17.5 min of waits one way in the figures, about 4.4 on the trains. Likely overlapping stretches from capacity::stretches.
   - Goal: A slow line's figures count each wait behind a faster train once
-- T-8652 [P3] {L:passing-tracks} Busy slow lines show longer waits than their trains make
+- T-8652 [P3] {L:passing-tracks} {waits:T-8651, which is built first} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
