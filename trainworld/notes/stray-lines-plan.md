@@ -3,6 +3,50 @@
 2027-01-01. Anita: "the line drawing bug where like straight lines are drawn all over the map seems to still be happening
 ... maybe have diagnostics catch this sort of thing and send it if a player experiences it?"
 
+## Repair for live 0.6 (ready to build, apart from everything below)
+
+**Base:** 4728fa1f8, branch `tw/rel06` (not in the tree rel06 itself). Master's `strokeSlots.ts` is the same file, so the same change lands there.
+
+**The fault.** `strokeSlots.ts#planPatch` chooses where an edit's segments go in the graphics buffers. Where a spot is too full it
+lays a stretch around it out again. It remembers only the last such stretch. When a third full spot's stretch grows left past the second,
+it can stop halfway into the first. The two then overlap, and a segment of the later one starts inside the earlier one and ends past it.
+`rendererStrokes.ts#staged` puts that in an array made for the earlier one: `RangeError: offset is out of bounds`, thrown inside
+`setNetwork` after the edit is in the shared arrays and before the old simplified copies go. Straight lines follow (section 2).
+It takes three full spots in one network, so many edits in one go, and buffers a long session has filled up. It also explains real
+track missing with no error: where the overlap fits, the earlier stretch wipes or repeats segments.
+
+**Invariant:** the stretches laid out again are always apart; one that reaches into another takes the whole of it.
+
+**The change**, `planPatch` only: replace the pair holding the last stretch (`prevA`, `prevB`) by a list of all stretches, in order.
+When a stretch grows left into the last on the list, it takes that one's start and removes it from the list, and looks again, until
+it touches none. When it is settled it goes on the list. Nothing else changes; the plan it makes is the same whenever the old one was right.
+The changed file: `artifacts/trainworld/scratch/stray-lines/strokeSlots.fixed.ts` (compare with the original; 4 places).
+
+**No guard with it.** Catching a throw in `setNetwork` is landing 1: it is bigger than this and touches the order things are freed in.
+
+**Test**, new `app/src/map/strokeSlots.test.ts`: random edits on a random layout, each plan written into a plain array as `staged` and the
+holes do; every item lies inside its stretch, and the array then holds the new segments in order. Seed 7, 3,000 plans, sets of
+200-3,200 segments, a sixteenth spare (what a simplified copy has): about 3.5 s. Model: `scratch/stray-lines/strokeSlots.test.model.ts`.
+
+| Run (node, same seeds) | Before | After |
+|---|---|---|
+| seed 7, 3,000 plans, small sets, a sixteenth spare (the test) | 10 faults, first at plan 138 | 0 |
+| seed 5, 14,079 plans, a quarter spare (the first find) | 8 | 0 |
+| seed 5, 20,000 plans, a sixteenth spare | 40 | 0 |
+| seed 21, 20,000 plans, a sixteenth spare | 54 | 0 |
+
+**Since when:** 0.4.7 (2026-11-25), commit 55750cf6a (T-4262 stage 2). 0.4.7 (058b348af) has it. Every version since does.
+
+**What the player will see:** no more straight lines from this. Changelog: one raw item, area as `docs/changelog-style.md` has for the map.
+**Edit time:** the same work. **Track rules:** none. **Saves:** none touched, app code only.
+**Done:** `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/map/strokeSlots.test.ts`, shown failing on
+the old file first; `npm run test:ts --prefix trainworld/app src/map/strokeWidth.test.ts` (reads the same module's constants). One small
+builder run (Sonnet).
+
+Production files of the repair:
+- trainworld/app/src/map/strokeSlots.ts#planPatch
+- trainworld/app/src/map/strokeSlots.test.ts (new file)
+
 ## 1. The reports, newest first
 
 None in the feedback inbox from 0.6 (published today 13:35). Discord after 12-28 09:48 is not saved here and was not read.
