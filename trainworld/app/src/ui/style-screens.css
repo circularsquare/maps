@@ -25,6 +25,11 @@
   #tool-notes { width: auto; max-width: none; }
   .help-panel { left: 0; width: 100%; max-height: calc(100% - 48px); border-left: 0; border-right: 0; }
   .help-q { min-height: calc(32px / var(--ui, 1)); }
+  /* T-8582: the Modes table scrolls sideways, so its window runs nearly edge to edge and the mode names wrap sooner to leave
+     four whole columns. max-width: the browser's own dialog margin is wider than this one */
+  .saves-panel.modes-panel { width: calc(var(--win-w) - 16 * var(--win-px)); max-width: none; }
+  .modes-panel .saves-inner { padding-inline: 10px; }
+  .modes-panel th:first-child { width: 28cqi; max-width: 28cqi; }
 }
 
 /* T-1259, T-1852, T-1885: under the tab row the tab area takes the dock's whole height, the inspector
