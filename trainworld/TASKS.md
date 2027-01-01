@@ -220,18 +220,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
   - Context: Anita 12-31: 'a bit sad how the isochrone map doesnt eventually fill up the whole world. could we make it so that if we wait long enough it just keeps computing for the whole world if pinned?' 21:57: look B (darker where a car or plane is needed), light contour lines, a darker line where car or plane beats transit. Plan being made.
   - Goal: With a pin, travel times spread out until the world is covered
+- T-8624 [P3] {L:map-look} Read the driving times table without decoding it
+  - Context: setMarketDrives (app/src/game/marketRule.ts) turns the drives table into about 3 million objects in one piece: 0.3 to 0.5 s once, and about 80 MB held for as long as the page is open (T-8615's measurements, notes/T-8615.md). Phones run out of memory. The file is sorted, so driveOf can look a pair up in its bytes.
+  - Goal: Same figures for every pair, no decoding, and the memory gone. Counted before and after on the typical save.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8618 [P2] {L:help-tutorial} Help has a Track window, and Effective time becomes Navigation (taking, 2026-12-31, agent t8618)
-  - Context: Anita 12-31: 'maybe we should make an explainer for train pathfinding. and rename effective time explainer to like passenger pathfinding'.
-  - Goal: Help has a window on how trains pick their tracks, and the effective time one is renamed
-- T-8619 [P2] {L:help-tutorial} Plainer names and minute list in the Effective time window
-  - Context: Anita 12-31 22:15, 4 pictures: names, the four captions, Canada, the Lowest key and the minute list
-  - Goal: The window reads as she listed, and the minute list goes waiting, walking, riding, driving
-- T-8621 [P2] {L:help-tutorial} Demand window has one row for long trips, shorter captions (taking, 2026-12-31, agent t8621)
-  - Context: Anita 12-31 22:20: her captions for every row; nearby and faraway merged, abroad too
-  - Goal: The window reads as she wrote it, and the merged rows add up to the old four
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
@@ -365,10 +359,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice (taking, 2026-12-31, agent t8589)
+- T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
   - Context: Exact stops on, only the sign on the platform whose track runs back lit, then the arrow: trains run the line twice, 1,704 s against 1,041. Plan notes/T-8589-plan.md, checked. After T-8580, whose code it uses. For 0.6.
   - Goal: The arrow never makes a line run twice, whichever signs were lit
-- T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track (taking, 2026-12-31, agent t8591b)
+- T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track
   - Context: Automatic crossovers off, one waypoint past a stop, another platform clicked there: no offer, and the running line stops. Also a waypoint moves 787 m when a crossover is taken. Plan notes/T-8591-plan.md, checked. After T-8583. For 0.6.
   - Goal: Every waypoint on a cut piece stays where it was put.
 - T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
@@ -421,6 +415,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8601 [P2] {L:timetables} The first and last stop show their stop time
   - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
   - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
+- T-8623 [P3] {L:timetables} Done builds every crossover of an offer that was taken
+  - Context: T-8591's builder 12-31, notes/T-8591.md: with Auto-build crossovers off, an offer of 2 crossovers taken and then Done builds only the one for turning, and the line stays planned. apply_offer_inner marks only spec.turn crossovers as the game's own
+  - Goal: After taking the offer, Done builds all of its crossovers and the line runs
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -640,6 +637,9 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
+- T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
+  - Context: draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed (T-8615's measurements, notes/T-8615.md).
+  - Goal: No task over 50 ms on this PC after a pin or a pan, and the same picture.
 
 ### Track and trains
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
@@ -654,3 +654,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
+- T-8622 [P4] {L:timetables} Page check message after the last waypoint is removed
+  - Context: T-8589's builder 12-31, notes/T-8589.md: the page check speaks up when the last waypoint comes off; the quick patch has the way back, the full state has none. The map draws the same before and after
+  - Goal: Taking off the last waypoint gives no page check message, or the note says why it is harmless
