@@ -30,6 +30,10 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
   - Context: The data run with T-7201's, after 0.6's release branch, then attractions.json, the wiki text and the changelog item.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
+- T-8722 [P2] {L:world-tooling} Attractions list gets what its first run showed wrong
+  - Context: Found 01-01 by the trial run (scratch/attrrun/report.md). English counties are listed as nature, a closing date often only means the state shut a church, and seven Thai temples are lost. 19 published counts to add. The list is made once, after this.
+  - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
+  - Other: notes/T-7201.md, notes/T-8634.md
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -176,7 +180,7 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Compare jobs by 2016 census district with the game's. Anita's yes to both ABS files on 12-29; abs.gov.au is closed until 4 January 2027 9:00 Sydney time, and it refuses our downloads, so she fetches them in her browser after that. Plan: notes/T-1876-plan.md.
   - Goal: Commuters in Sydney, Melbourne and the other cities go to the job centres of the 2016 Working Population Profile (ABS, CC BY 4.0).
   - Other: notes/T-1857.md
-- T-2511 [P3] {L:schematic-rivers} {after:v0.6} Diagram sea fallbacks
+- T-2511 [P3] {L:schematic-rivers} {after:v0.6} {waits:Anita taking up rivers on the diagram again (paused by her)} Diagram sea fallbacks
   - Context: Seen 2026-12-06: sea still ends in straight cuts at drawn grid edge (sheetMap rings along border). Jamaica Bay and Boso side not retried. Plan in notes/T-2511.md.
   - Other: notes/T-2497.md
 - T-8299 [P4] {L:schematic-rivers} {after:v0.6} Diagram water time
@@ -291,10 +295,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
-- T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
-  - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
-  - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
-  - Other: notes/T-3448.md
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
@@ -462,7 +462,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
-- T-8686 [P3] {L:timetables} A stop nobody can use says so (taking, 2027-01-01, agent stopuse)
+- T-8686 [P3] {L:timetables} A stop nobody can use says so
   - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
   - Goal: Setting such a stop shows one line that says what is wrong.
 - T-8690 [P2] {L:timetables} Platforms show when all their lines only board (taking, 2027-01-01, agent platarrows)

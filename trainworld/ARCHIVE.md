@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3453 [P3] {L:schematic-layout} Finer schematic grid near dense cities (2027-01-01): closed without code: No longer true: cities in a big joined network now get at least the room they get alone (New York 17.8 against 14.3 line spacings per km, Cairo 15.6 against 8.5), and a finer grid made one smaller and the drawing three times slower. notes/T-3453-plan.md.
 - T-8712 [P1] {L:small-fixes} 0.6's last small fixes on the release branch (2027-01-01): The release branch's last small fixes went out with 0.6 and are on master; the retry of the attractions list comes with T-8614. Rest: T-8614.
 - T-8708 [P4] {L:timetables} Boarding only can be changed at a return-only stop (2027-01-01): Done: one place for the setting, old marks converted on loading; an Exact line's return-only stop can be edited. Close check (Neon): done.
 - T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted (2027-01-01): Done: one place for the setting, old marks converted on loading; an Exact line's return-only stop can be edited. Close check (Neon): done.
