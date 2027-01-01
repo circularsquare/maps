@@ -533,6 +533,30 @@ impl LineSvc {
     pub(crate) fn stored_rail_stops(net: &Network, l: u32) -> Self {
         rail_line(net, l, RailDetail::Stops)
     }
+
+    /// The station a rail line's setting for run `r`'s stop `k` is kept under, which can be another node of the station its
+    /// train stands at. `back`: the return's own stops (`LineData::return_rows`).
+    pub(crate) fn only_station(&self, r: usize, k: usize, back: &[u32]) -> Option<u32> {
+        self.stop_index(r, k)
+            .and_then(|i| self.stops.get(i).copied())
+            .or_else(|| back.get(k).copied().filter(|_| r == 1 && self.asymmetric))
+            .or_else(|| self.stop_node(r, k))
+    }
+
+    /// Fill `only` from rail line `l`'s stop settings.
+    pub(crate) fn set_only(&mut self, net: &Network, l: u32, back: &[u32]) {
+        self.only = Default::default();
+        if net.line_only(l).is_empty() { return; }
+        for r in 0..self.live_runs() {
+            let kinds: Vec<u8> = (0..self.run_stop_count(r)).map(|k| {
+                let (out, home) = crate::track::net::unpack_only(self.only_station(r, k, back).map_or(0, |s| net.stop_only(l, s)));
+                if r == 0 { out } else { home }
+            }).collect();
+            if kinds.iter().any(|&k| k != 0) {
+                self.only[r] = kinds;
+            }
+        }
+    }
 }
 
 fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
@@ -602,56 +626,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                     net.end_turn(station, a, d, stop, built, [arr.as_slice(), dep.as_slice()])
                 });
             }
-            let has_line_only = !net.line_only(l).is_empty();
-            for r in 0..ls.live_runs() {
-                let n = ls.run_stop_count(r);
-                // 0xFF: no platform record seen for this stop yet, so a stand without one adds no mark and cancels none.
-                let mut plat = vec![0xFFu8; n];
-                for (k, node_i) in ls.runs[r].stands() {
-                    if k >= n || ls.runs[r].away.iter().any(|x| x.0 as usize == k) {
-                        continue;
-                    }
-                    let run = &ls.runs[r];
-                    // a train at an end can stand at any platform the end uses
-                    let alts = if node_i == 0 {
-                        &ls.ends[ls.after(r)].alts[..]
-                    } else if node_i + 1 == run.nodes.len() {
-                        &ls.ends[r].alts[..]
-                    } else {
-                        &[]
-                    };
-                    let others = alts.iter().filter_map(|x| net.platform_on_as(run.nodes[node_i], x.track, built));
-                    for pid in ls.stop_platform(net, r, node_i, built).into_iter().chain(others) {
-                        if let Some(crate::track::net::PlatformAt::On { face, .. }) = net.platform(pid).and_then(|p| p.at()) {
-                            plat[k] &= crate::track::net::face_only(face);
-                        }
-                    }
-                }
-                for k in 0..n {
-                    let mut u = if has_line_only {
-                        let served = ls
-                            .stop_index(r, k)
-                            .and_then(|i| ls.stops.get(i).copied())
-                            .or_else(|| (r == 1 && ls.asymmetric).then(|| back.as_ref().and_then(|b| b.0.get(k).copied())).flatten())
-                            .or_else(|| ls.stop_node(r, k));
-                        served.map_or(0, |s| {
-                            let p = net.stop_only(l, s);
-                            if r == 0 { p & 3 } else { (p >> 2) & 3 }
-                        })
-                    } else {
-                        0
-                    };
-                    if plat[k] != 0xFF {
-                        u |= plat[k];
-                    }
-                    if u != 0 {
-                        if ls.only[r].is_empty() {
-                            ls.only[r].resize(n, 0);
-                        }
-                        ls.only[r][k] = u;
-                    }
-                }
-            }
+            ls.set_only(net, l, back.as_ref().map_or(&[], |b| &b.0));
             ls.ok = detail == RailDetail::Timed;
             ls.built = built;
             ls.shift = net.line_shift(l);

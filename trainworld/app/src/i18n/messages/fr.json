@@ -4453,8 +4453,6 @@
   "stationInspector.scheduledMode": "{station} compte {mode, select, train {{n, plural, one {# train à l’horaire} other {# trains à l’horaire}}} metro {{n, plural, one {# métro à l’horaire} other {# métros à l’horaire}}} intercity {{n, plural, one {# train interurbain à l’horaire} other {# trains interurbains à l’horaire}}} hsr {{n, plural, one {# train à grande vitesse à l’horaire} other {# trains à grande vitesse à l’horaire}}} tram {{n, plural, one {# tram à l’horaire} other {# trams à l’horaire}}} monorail {{n, plural, one {# monorail à l’horaire} other {# monorails à l’horaire}}} rubberTyred {{n, plural, one {# métro sur pneus à l’horaire} other {# métros sur pneus à l’horaire}}} maglev {{n, plural, one {# maglev à l’horaire} other {# trains maglev à l’horaire}}} cable {{n, plural, one {# cabine à l’horaire} other {# cabines à l’horaire}}} bus {{n, plural, one {# bus à l’horaire} other {# bus à l’horaire}}} other {{n, plural, one {# ferry à l’horaire} other {# ferries à l’horaire}}}} aujourd’hui",
   "stationInspector.platformPicture": "Quais",
   "stationInspector.needsPlatform": "Une station a besoin d’au moins un quai.",
-  "stationInspector.useBoard": "Montée uniquement",
-  "stationInspector.useAlight": "Descente uniquement",
   "stationInspector.dragEdge": "Glisser vers un autre côté ou une autre voie pour déplacer",
   "stationInspector.dragWrongGap": "Un quai ne peut être déplacé que vers un espace surligné.",
   "stationInspector.heldEdge": "Change à la construction",

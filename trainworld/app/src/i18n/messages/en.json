@@ -2760,8 +2760,6 @@
   "stationInspector.platforms": "Station length",
   "stationInspector.platformPicture": "Platforms",
   "stationInspector.needsPlatform": "A station needs one platform.",
-  "stationInspector.useBoard": "Boarding only",
-  "stationInspector.useAlight": "Disembarking only",
   "stationInspector.dragEdge": "Drag to another side or track to move it",
   "stationInspector.dragWrongGap": "A platform can only move to a highlighted gap.",
   "stationInspector.heldEdge": "Changes when constructed",

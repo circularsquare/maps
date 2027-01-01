@@ -987,6 +987,7 @@ impl TrackWorld {
                 n.touch.joins.push(TrackRemap::Join { onto: target, parts });
                 Op::Batch(back)
             }
+            Op::Marks { node, marks } => Op::Marks { node, marks: n.load_table.marks.insert(node, marks).unwrap_or_default() },
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },
             Op::TrainCounts { id, trains, tph } => {
                 let old = n.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;
@@ -1099,6 +1100,7 @@ impl TrackWorld {
                             if let (Some(d), Some(at)) = (n.station_data(node), n.handed_at(node, hand)) {
                                 ops.push(Op::Station { node, data: Some(StationData { at, ..d }) });
                             }
+                            ops.extend(hand.marks_op(n, node));
                         }
                     }
                     carry_lines(n, &mut ops, &[], &hands);

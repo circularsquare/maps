@@ -4453,8 +4453,6 @@
   "stationInspector.scheduledMode": "{station} té {mode, select, train {{n, plural, one {# tren a l’horari} other {# trens a l’horari}}} metro {{n, plural, one {# tren de metro a l’horari} other {# trens de metro a l’horari}}} intercity {{n, plural, one {# tren interurbà a l’horari} other {# trens interurbans a l’horari}}} hsr {{n, plural, one {# tren d’alta velocitat a l’horari} other {# trens d’alta velocitat a l’horari}}} tram {{n, plural, one {# tramvia a l’horari} other {# tramvies a l’horari}}} monorail {{n, plural, one {# monocarril a l’horari} other {# monocarrils a l’horari}}} rubberTyred {{n, plural, one {# metro sobre pneumàtics a l’horari} other {# metros sobre pneumàtics a l’horari}}} maglev {{n, plural, one {# maglev a l’horari} other {# trens maglev a l’horari}}} cable {{n, plural, one {# cabina a l’horari} other {# cabines a l’horari}}} bus {{n, plural, one {# autobús a l’horari} other {# autobusos a l’horari}}} other {{n, plural, one {# ferri a l’horari} other {# ferris a l’horari}}}} avui",
   "stationInspector.platformPicture": "Andanes",
   "stationInspector.needsPlatform": "Una estació necessita almenys una andana.",
-  "stationInspector.useBoard": "Només pujada",
-  "stationInspector.useAlight": "Només baixada",
   "stationInspector.dragEdge": "Arrossega a un altre costat o via per moure-la",
   "stationInspector.dragWrongGap": "Una andana només es pot moure a un espai ressaltat.",
   "stationInspector.heldEdge": "Canvia en construir",

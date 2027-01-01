@@ -2730,8 +2730,6 @@
   "stationInspector.platformLength": "Screen-reader label of the platform length stepper in a station view.",
   "stationInspector.platforms": "Row label in a station view: how long the platforms are.",
   "stationInspector.platformPicture": "Screen-reader label of the station panel's picture of a station's tracks and platforms.",
-  "stationInspector.useBoard": "Hover on a platform edge in the station view's track picture when riders only board there (older saves; a click allows both).",
-  "stationInspector.useAlight": "Hover on a platform edge in the station view's track picture when riders only disembark there (older saves; a click allows both).",
   "stationInspector.dragEdge": "Line of the hover on a platform block in the station view's track picture: dragging it to the other side of its track, or beside another track, moves the platform there (between two tracks it makes an island; onto a track with a platform the two trade tracks).",
   "stationInspector.dragWrongGap": "Notice when a platform in the station view's track picture is dropped on a gap that is not highlighted as a place it can move to.",
   "stationInspector.heldEdge": "Last line of the hover on a platform edge in the station view's track picture that a built station gains or loses only when Construct is clicked (the tracks move then).",

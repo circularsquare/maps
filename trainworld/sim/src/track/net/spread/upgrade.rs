@@ -45,8 +45,8 @@ impl Network {
             .count() as u32
     }
 
-    /// T-5226: `StationData` for stop node `m` with every unfaced non-looped `PlatformAt::On` promoted to its drawn face
-    /// (preserving any `face_use`), or `None` if no platform changes.
+    /// T-5226: `StationData` for stop node `m` with every unfaced non-looped `PlatformAt::On` promoted to its drawn face, or
+    /// `None` if no platform changes.
     pub(crate) fn legacy_upgrade_data(&self, m: u32) -> Option<StationData> {
         let mut d = self.station_data(m)?;
         let right = Self::picture_right(self.node_heading[m as usize]);
@@ -62,8 +62,7 @@ impl Network {
                 continue;
             }
             let Some(drawn) = self.drawn_face(*piece, *key, *m_s, right) else { continue };
-            let u = face_use(*face, false).max(face_use(*face, true));
-            *face = with_face_use(drawn, drawn == FACE_RIGHT, u);
+            *face = drawn;
             changed = true;
         }
         changed.then_some(d)

@@ -2842,8 +2842,6 @@
   "stationInspector.today": "Today",
   "stationInspector.tramUpkeepRiders": "Tram stops cost {price} per day and {rider} each time a rider boards or disembarks.",
   "stationInspector.upgradesUpkeep": "Upgrades add {amount} per day.",
-  "stationInspector.useAlight": "Disembarking only",
-  "stationInspector.useBoard": "Boarding only",
   "stationInspector.waiting": "Waiting",
   "stationInspector.waitingNow": "Waiting now",
   "stationInspector.wholeComplex": "Show the whole complex",

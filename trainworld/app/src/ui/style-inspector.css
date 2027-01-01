@@ -442,9 +442,6 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 .platform-picture .pp-platform.add:hover { background: var(--tint); }
 .platform-picture .pp-platform.fixed { cursor: default; }
 .platform-picture .pp-platform { display: flex; align-items: center; justify-content: center; }
-/* global svg { width: 16px; height: 16px } would otherwise overflow the 7px platform bar and steal hits from the island half above */
-.platform-picture .pp-use { display: block; width: 24px; height: 7px; overflow: visible; pointer-events: none; }
-.platform-picture .pp-use path { fill: none; stroke: var(--bg); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 /* a taller place to tap than the 7 px block */
 .platform-picture .pp-platform { position: relative; }
 .platform-picture .pp-platform::after { content: ""; position: absolute; inset: -3px 0; }

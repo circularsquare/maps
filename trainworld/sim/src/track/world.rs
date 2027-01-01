@@ -23,6 +23,7 @@ mod history;
 mod impact;
 pub(crate) mod join;
 mod load;
+mod old_marks;
 mod ops;
 #[cfg(feature = "track-api")]
 mod put_back;
@@ -123,6 +124,9 @@ pub enum Op {
     /// batch is applied: a forward edit stores them meeting the rails across their nodes (`TrackWorld::end_ops`).
     /// Applying it changes nothing.
     Laid(super::ends::LaidEnds),
+    /// Stop node `node`'s marked platforms (`LoadTable::marks`), renamed with their track while a save loads; its inverse
+    /// sets back the list it found.
+    Marks { node: u32, marks: Vec<(super::net::PlatformAt, u8)> },
     Batch(Vec<Op>),
 }
 

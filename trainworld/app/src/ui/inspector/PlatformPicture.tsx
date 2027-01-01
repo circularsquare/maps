@@ -43,7 +43,7 @@ const SeparateIcon = () => <svg viewBox="0 0 16 16"><path d="M6 3v10M10 3v10M3.5
 const CHIPS = 4;
 
 /** One place for a platform: beside track `row` of `group`, a block (`on`) or a dashed box. `edge` (T-3977): the place of a
- * platform that has edges, above (0) or below (1) its track, whose state is 0 for a dashed box, else 1 to 3 (`Row.edges`). */
+ * platform that has edges, above (0) or below (1) its track, whose state is 0 for a dashed box, else 1 (`Row.edges`). */
 interface Slot { group: Group; row: Row; on: boolean; edge?: 0 | 1; state?: number }
 
 /** T-4829, T-5183: a platform edge's block being dragged: its slot and row, the gaps it may drop onto (across its own
@@ -55,23 +55,6 @@ interface Drag { sl: Slot; row: number; from: string; targets: Map<string, DragT
 const DRAG_PX = 4;
 /** The gap above track `row` of the group of stop node `station` (row count: the gap below the last). */
 const gapKey = (station: number, row: number) => `${station}:${row}`;
-
-/** An edge an older save keeps to boarding only (state 2) or disembarking only (3). */
-const marked = (sl: Slot) => sl.state === 2 || sl.state === 3;
-const USE_TIP = ["stationInspector.useBoard", "stationInspector.useAlight"] as const;
-
-/** The mark in a platform edge's block: a chevron towards the track where riders board, away from it where they disembark,
- * both where they do both. */
-function UseMark({ state, edge }: { state: number; edge: 0 | 1 }) {
-  const toward = edge === 0 ? "M-3 -1.5 L0 1.5 L3 -1.5" : "M-3 1.5 L0 -1.5 L3 1.5";
-  const away = edge === 0 ? "M-3 1.5 L0 -1.5 L3 1.5" : "M-3 -1.5 L0 1.5 L3 -1.5";
-  const at = state === 1 ? [[-5, toward], [5, away]] : [[0, state === 2 ? toward : away]];
-  return (
-    <svg class="pp-use" viewBox="-12 -3.5 24 7" height="7" aria-hidden="true">
-      {at.map(([x, d]) => <path key={x} transform={`translate(${x} 0)`} d={d as string} />)}
-    </svg>
-  );
-}
 
 /** A platform change sent quietly, so a refusal can name the line that needs the platform. */
 async function change(op: EditOp): Promise<void> {
@@ -130,7 +113,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   };
   // T-4829, T-5183, T-5431: any platform block of a station drags to a gap beside a track it may go to: across its own
   // track where it is an edge and that side is free (a built station's flip holds until Construct), else onto another
-  // track of its piece, keeping what each edge is for; where platforms name their tracks a platform of the station
+  // track of its piece, keeping its edges; where platforms name their tracks a platform of the station
   // there trades tracks with it. Whether a station's platforms may change tracks at all is the sim's (`Group.moves`); a
   // passing loop's two platforms are its two ways, so they stay.
   const isHeld = (sl: Slot) => sl.edge !== undefined && ((sl.row.held >> sl.edge) & 1) === 1;
@@ -213,8 +196,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   const slotTip = (sl: Slot, clickable: boolean, draggable: boolean) => {
     const g = sl.group;
     const addPrice = sl.edge === undefined ? g.price : sl.row.edgePrice;
-    const tip = marked(sl) ? [t(USE_TIP[sl.state! - 2]), t("lineInspector.setBoardBoth")]
-      : !sl.on ? [t("stationInspector.addPlatform"), ...(addPrice > 0 ? [t("stationUpgrades.costs", { price: money(addPrice * 1e6) })] : [])]
+    const tip = !sl.on ? [t("stationInspector.addPlatform"), ...(addPrice > 0 ? [t("stationUpgrades.costs", { price: money(addPrice * 1e6) })] : [])]
       : !clickable ? []
       : [t(isLast(sl) ? "stationInspector.needsPlatform" : "stationInspector.removePlatform")];
     return [...tip, ...(draggable ? [t("stationInspector.dragEdge")] : []), ...(isHeld(sl) ? [t("stationInspector.heldEdge")] : [])].join("\n");
@@ -287,10 +269,8 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
               onPointerDown={draggable ? grab(sl, row, gap, targets, clickable) : undefined} onPointerMove={draggable ? pull : undefined} onPointerUp={draggable ? drop : undefined} onPointerCancel={draggable ? () => setDrag(null) : undefined}
               onClick={!clickable ? undefined : () => {
                 if (dragged.current) { dragged.current = false; return; }
-                if (marked(sl)) setEdges(sl, sl.edge!, 1); else if (sl.on) remove(sl); else if (edged) setEdges(sl, sl.edge!, 1); else add(sl);
-              }}>
-              {edged && sl.on && <UseMark state={sl.state!} edge={sl.edge!} />}
-            </span>
+                if (sl.on) remove(sl); else if (edged) setEdges(sl, sl.edge!, 1); else add(sl);
+              }} />
           )}
           {sep && (
             <button class="btn icon mini pp-sep" aria-label={t("stationInspector.separateStation")} data-tip={t("stationInspector.separateStation")}

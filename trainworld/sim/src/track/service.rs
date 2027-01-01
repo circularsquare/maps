@@ -245,8 +245,7 @@ pub struct LineSvc {
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
     pub timed: Option<TimingKey>,
     /// T-4013, T-4333, T-7180: per run and stop in that run's travel order, what riders may not do
-    /// (0 both, `BOARD_ONLY` (1), `ALIGHT_ONLY` (2), or 3 neither), folded from `LineData::only` and the
-    /// stopped platform's edges (`face_only`); empty per run when unrestricted. Demand reads it through `span::line_span`.
+    /// (0 both, `BOARD_ONLY` (1) or `ALIGHT_ONLY` (2)), from `LineData::only`; empty per run when unrestricted. Demand reads it through `span::line_span`.
     pub only: [Vec<u8>; 2],
 }
 
@@ -450,9 +449,8 @@ impl LineSvc {
         }
         mask
     }
-    /// T-4013, T-4333, T-7180: what riders may not do at run `r`'s `k`-th stop (in run `r`'s travel order),
-    /// combining the line's setting and the platform's edges: 0 both, `BOARD_ONLY` (1) nobody disembarks,
-    /// `ALIGHT_ONLY` (2) nobody boards, or 3 neither.
+    /// T-4013, T-4333, T-7180: what riders may not do at run `r`'s `k`-th stop (in run `r`'s travel order): 0 both, `BOARD_ONLY` (1) nobody disembarks,
+    /// `ALIGHT_ONLY` (2) nobody boards.
     #[inline]
     pub fn stop_only_at(&self, r: usize, k: usize) -> u8 {
         self.only[r].get(k).copied().unwrap_or(0)

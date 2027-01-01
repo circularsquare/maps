@@ -4453,8 +4453,6 @@
   "stationInspector.scheduledMode": "{station}今日時刻表：{mode, select, train {{n, plural, other {#班列車}}} metro {{n, plural, other {#班捷運列車}}} intercity {{n, plural, other {#班城際列車}}} hsr {{n, plural, other {#班高速列車}}} tram {{n, plural, other {#班路面電車}}} monorail {{n, plural, other {#班單軌列車}}} rubberTyred {{n, plural, other {#班膠輪捷運列車}}} maglev {{n, plural, other {#班磁浮列車}}} cable {{n, plural, other {#班吊廂}}} bus {{n, plural, other {#班公車}}} other {{n, plural, other {#班渡輪}}}}",
   "stationInspector.platformPicture": "月台",
   "stationInspector.needsPlatform": "車站至少需要一座月台。",
-  "stationInspector.useBoard": "僅上車",
-  "stationInspector.useAlight": "僅下車",
   "stationInspector.dragEdge": "拖曳到另一側或另一條軌道以移動",
   "stationInspector.dragWrongGap": "月台只能移動到標示出的空位。",
   "stationInspector.heldEdge": "動工後生效",

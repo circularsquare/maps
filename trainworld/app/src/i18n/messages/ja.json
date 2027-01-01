@@ -4453,8 +4453,6 @@
   "stationInspector.scheduledMode": "{station}の本日のダイヤ：{mode, select, train {{n, plural, other {列車#本}}} metro {{n, plural, other {地下鉄#本}}} intercity {{n, plural, other {都市間列車#本}}} hsr {{n, plural, other {高速列車#本}}} tram {{n, plural, other {トラム#本}}} monorail {{n, plural, other {モノレール#本}}} rubberTyred {{n, plural, other {ゴムタイヤ式地下鉄#本}}} maglev {{n, plural, other {リニアモーターカー#本}}} cable {{n, plural, other {ゴンドラ#台}}} bus {{n, plural, other {バス#本}}} other {{n, plural, other {フェリー#便}}}}",
   "stationInspector.platformPicture": "ホーム",
   "stationInspector.needsPlatform": "駅にはホームが1つ必要です。",
-  "stationInspector.useBoard": "乗車専用",
-  "stationInspector.useAlight": "降車専用",
   "stationInspector.dragEdge": "別の側や線路へドラッグして移動",
   "stationInspector.dragWrongGap": "ホームは強調表示された隙間にのみ移動できます。",
   "stationInspector.heldEdge": "着工時に反映されます",

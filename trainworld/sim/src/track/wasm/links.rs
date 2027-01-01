@@ -1553,7 +1553,7 @@ pub(super) struct Taken {
 }
 
 fn narrow_platforms(net: &Network, node: u32, mut data: StationData, taken: &[PlatformAt]) -> Op {
-    use crate::track::net::{face_laid, face_only, with_face_plan, with_face_use, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT};
+    use crate::track::net::{face_laid, with_face_plan, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT};
 
     for &at in taken {
         let PlatformAt::On { piece, key, along, face } = at;
@@ -1572,13 +1572,12 @@ fn narrow_platforms(net: &Network, node: u32, mut data: StationData, taken: &[Pl
                 if face_plan(face) != 0 || face_plan(*existing) != 0 {
                     *existing = with_face_plan(*existing, face_planned(*existing) | side);
                 }
-                *existing = with_face_use(*existing, right, face_only(face));
             }
             data.at.0.remove(i);
         } else {
             let laid = if face_laid(face) && !face_blueprint(face) { side } else { 0 };
             let plan = if face_plan(face) != 0 { side } else { 0 };
-            let moved = with_face_use(with_face_plan(laid | (face & FACE_BLUEPRINT), plan), right, face_only(face));
+            let moved = with_face_plan(laid | (face & FACE_BLUEPRINT), plan);
             data.at.0[i] = PlatformAt::On { piece, key: next, along, face: moved };
         }
     }

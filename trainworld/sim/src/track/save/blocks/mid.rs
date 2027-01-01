@@ -5,7 +5,7 @@ use super::super::super::bus::{self, HandAt, HandStop};
 use super::super::super::daily::DailySchedule;
 use super::super::super::ferry::Boat;
 use super::super::super::moves::{self, Move, MoveKind};
-use super::super::super::net::{pack_only, Bundle, OuterGroup, PlannedShape, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
+use super::super::super::net::{face_planned, pack_only, Bundle, OuterGroup, PlannedShape, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use super::super::super::params::*;
 use super::super::super::vias::TrackSpot;
 use super::super::decode::{lv_in, pis_from, ramps_in};
@@ -723,6 +723,21 @@ pub(crate) fn write_lfc1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     w.lists(tag, c.nodes, faces, |w, face| w.all(face));
 }
 
+/// The bits of a face that said what each of its edges is for, in saves from before only a line's stop did (`T-8689.level`).
+const OLD_USES: u16 = 0x3c;
+
+/// What such a face keeps its platform to, 0 for both: bits 2 and 3 are the left edge's use, 4 and 5 the right's. Two edges forbid
+/// what both do; a platform from before faces has one edge, its use under either.
+fn face_only(face: u16) -> u8 {
+    let [left, right] = [2, 4].map(|at| ((face >> at) & 3) as u8);
+    match face_planned(face & !OLD_USES) & FACE_SIDES {
+        FACE_LEFT => left,
+        FACE_RIGHT => right,
+        FACE_SIDES => left & right,
+        _ => left.max(right),
+    }
+}
+
 pub(crate) fn read_lfc1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let node = u32::try_from(r.u()?).ok();
@@ -737,14 +752,21 @@ pub(crate) fn read_lfc1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
                 c.unknown += 1;
                 continue;
             };
-            if !face_saveable(f) {
-                continue;
-            }
+            let (mark, f) = (face_only(f), f & !OLD_USES);
             let key = e.and_then(|e| c.net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key));
             for p in d.at.all_mut() {
                 let PlatformAt::On { piece, key: k, face, .. } = p;
-                if Some(*piece) == e && Some(*k) == key {
+                if Some(*piece) != e || Some(*k) != key { continue; }
+                if face_saveable(f) {
                     *face = f;
+                }
+                let marks = &mut c.net.load_table.marks;
+                // (a track saved twice, a passing loop's two platforms: the last face is both platforms')
+                if let Some(marks) = marks.get_mut(&n) {
+                    marks.retain(|(PlatformAt::On { piece: e, key, .. }, _)| (*e, *key) != (*piece, *k));
+                }
+                if matches!(mark, BOARD_ONLY | ALIGHT_ONLY) {
+                    marks.entry(n).or_default().push((*p, mark));
                 }
             }
         }
@@ -851,8 +873,10 @@ pub(crate) fn write_lbo2(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
                 resolved.into_iter().filter_map(|(s, k)| Some((plan.stops.iter().position(|p| p.id == s)?, k))).collect()
             }
             None => {
+                // (a station only an Exact line's return stops at is not among its stops: its node, counted on from them)
                 let st = c.net.line_stops(l);
-                lo.iter().filter_map(|&(s, k)| Some((st.iter().position(|&x| x == s)?, k))).collect()
+                let index = |s: u32| st.iter().position(|&x| x == s).or_else(|| Some(st.len() + c.node(s)? as usize));
+                lo.iter().filter_map(|&(s, k)| Some((index(s)?, k))).collect()
             }
         }
     };
@@ -873,7 +897,11 @@ pub(crate) fn read_lbo2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             }
             let stop = match &bus_stops {
                 Some(stops) => stops.get(j).copied(),
-                None => c.net.line_stops(i as u32).get(j).map(|&s| (Some(s), [0.0; 2], None)),
+                None => {
+                    let st = c.net.line_stops(i as u32);
+                    let node = || u32::try_from(j - st.len()).ok().filter(|&n| c.net.is_station(n));
+                    st.get(j).copied().or_else(node).map(|s| (Some(s), [0.0; 2], None))
+                }
             };
             match stop {
                 Some((Some(s), ..)) => c.add_only(i, s, k as u8),

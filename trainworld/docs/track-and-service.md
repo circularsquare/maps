@@ -1036,15 +1036,16 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   switched-off blueprint pieces. Trains run moved tracks at the piece's length, held to each S's
   speed over it (`Network::track_limits`), so only trains on the moved tracks slow, and a line on one is timed again
   when its S changes. The map draws it from `TrackApi::spreads`.
-  **What an edge is for** (notes/T-3977.md; `face_use`, `TrackApi::set_platform_edges`): each edge of a platform that has a
-  face is for boarding and disembarking, boarding only or disembarking only (bits 2 to 5 of the face, save level 57). A
-  track with an edge on each side is the Spanish solution (one platform record, one stop point), usually one side to board
-  and the other to disembark; the second edge is a face like any other, so it makes a strip and spreads the tracks beside
-  it, charged as above. The station panel's picture sets the edges and only clears a use (ui-inspectors.md "Station view"); a change of use alone costs nothing and is undoable even on a built station. Riders follow the edges as the panel shows them: nobody boards at a platform whose edges are all disembarking only, nobody disembarks where they are all boarding only, on top of the line's own stop setting (`face_only`, folded into `LineSvc::only`); where a run stands at two platforms for a stop (`Run::stands`, including `end_back`), riders may do whatever either platform allows. Platforms from before faces on a piece (except single-track passing loops) start on their drawn side in the picture (notes/T-5024.md), so they can be dragged, have edges added/removed and uses cleared like new ones; a use-only change keeps laid sides at 0 (free, moves no track), and on a constructed station a side change holds its plan with laid sides at 0 so built track stays unmoved until Construct.
+  **A platform with two edges** (`TrackApi::set_platform_edges`): a track with an edge on each side is the Spanish solution
+  (one platform record, one stop point); the second edge is a face like any other, so it makes a strip and spreads the
+  tracks beside it, charged as above. An edge is there or not: only a line's stop can be boarding only or disembarking only
+  ("Boarding-only and disembarking-only stops"). Platforms from before faces on a piece (except single-track passing loops)
+  start on their drawn side in the picture (notes/T-5024.md), so they can be dragged and have edges added and removed like new
+  ones; on a constructed station a side change holds its plan with laid sides at 0 so built track stays unmoved until Construct.
   **Held until Construct** (notes/T-4829.md; `face_plan`): on a constructed station a change of which sides a platform's
   edges are on (an edge dragged across its track in the picture, added or taken away) moves built track, so it waits for
   Construct (her 11-29: "click construct to finalize and shift the tracks"): the face keeps the sides laid now, which trains run
-  past and the map draws (an edge going away keeps no use), and holds the new sides in bits 6 and 7 (save level 59). The edit is undoable and costs nothing;
+  past and the map draws, and holds the new sides in bits 6 and 7 (save level 59). The edit is undoable and costs nothing;
   setting the sides back as laid drops it. The station is in the blueprint meanwhile (Construct All, its own Construct button
   and the quote reach it), priced once per side-by-side group (`held_group`, with the first active held station carrying what
   the group adds over its partners' stored prices and never below its own laid price, whose tracks still in
@@ -2112,11 +2113,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   other run's, a one way stop turned round or a route drawn again from its other end, its setting goes to that run
   (`bus::moved_only`); a one way stop made to serve both ways has its setting both ways, and one made one way keeps none for the other way. Removed stops lose it,
   and copies keep it. Demand reads each run's bits through
-  the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-rules.md M126–M128), where
-  the stopped platform's edges (`face_only`) add to the line's own setting and a stop both rule out takes no
-  riders (`SPAN_PASS`); a
+  the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-rules.md M126–M128); a
   change wakes demand as a stop edit does; `busmerge::places_ok` leaves restricted bus stops unmerged. The line panel's
-  split stop circle sets it (ui-inspectors.md). Saved in `LBO2`.
+  split stop circle sets it (ui-inspectors.md). Saved in `LBO2`. In older saves a platform could have
+  the setting: opening one gives it to each rail line stopping there, per direction, where the line has none
+  (`give_marks_to_lines`, notes/T-8689.md). Where a run stands at two platforms for a stop, the line gets what both forbid.
 
 #### Line groups
 

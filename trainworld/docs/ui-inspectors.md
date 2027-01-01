@@ -493,7 +493,7 @@ A block with no heading, only a rule above it:
   rail, so the dot-click remove and Shift-click end-line gestures stay intact while editing) and whenever a stop has a
   restriction set, the stop circle splits into half-size semicircles, right half for one direction and left for the other
   following the driving side (`rightHand`), showing a half only for a direction whose trains stop there
-  (`LineStats.stopRuns`). Clicking a half cycles that direction for this line only through both (semicircle) -> boarding only (arrow pointing in
+  (`LineStats.stopRuns`; on an Exact line, a row for a stop only one way makes has that way's half alone). Clicking a half cycles that direction for this line only through both (semicircle) -> boarding only (arrow pointing in
   toward the line) -> disembarking only (arrow pointing out from the line) -> both. Manual-stop buses list every stop on the
   same bar like trains with the same split control; auto/spaced buses have it on their listed stops. Bus lists keep the
   control while stops are edited. The schedule panel's timetable, departures board and station timetable
@@ -944,10 +944,8 @@ instead.
     boxes show only for a station with no twin.
   - **Platforms with edges**: a station whose platforms name their tracks (as the station tool places them) is shown with no clicks,
     except on a platform that has edges (including older platforms, which start on their drawn side): its place is above or below
-    its track by the side each edge is on, a chevron in the block towards the track where riders board, away from it where they
-    disembark, both where they do both; a click removes the edge (on an edge marked one way only, as an older save may have it,
-    the first click allows both), and a dashed box on the free side adds an edge, with its price on a built station when the edge adds spread cost (a
-    second edge on one track is the Spanish solution; track-and-service.md "What an edge is for"). Two edges facing each other
+    its track by the side each edge is on; a click removes the edge, and a dashed box on the free side adds an edge, with its price on a built station when the edge adds spread cost (a
+    second edge on one track is the Spanish solution; track-and-service.md "A platform with two edges"). Two edges facing each other
     across a gap are drawn as one island block.
   - **Dragging a platform** (`move_platform`): any platform block of the station is dragged across its own track where it is an edge
     and that side is free, else beside another track of its piece, its edges coming along with the dragged one on the side dropped

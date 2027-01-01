@@ -959,7 +959,8 @@ impl TrackApi {
             }
             return self.run(Op::Line { id, data: Some(d) });
         }
-        if !d.stops.contains(&station) {
+        // (an Exact line doesn't list a stop only its return makes)
+        if !d.stops.contains(&station) && !crate::track::runs::stops_at(d.circuit.runs(), station) {
             return self.refuse(Issue::LinePath { line: id });
         }
         let cur = self.w.net.stop_only(id, station);
