@@ -283,6 +283,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8642 [P4] {L:attractions} {waits:world data's data run, the code is in} Jinji Lake's point stands in the lake
   - Context: The code landed; left is the data run after 0.6.
   - Goal: Those sights stand on their shore and get drivers
+- T-8754 [P2] {L:attractions} Galapagos and San Andres get their real sights
+  - Context: Anita 01-01: 'galapagos might be fun lets have those too. theyd be fun tourist spot'. Both become zones in batch 8. Counted: Tortuga Bay 140,224, Las Grietas 131,793, the tortoise center by the Darwin Station 148,499, Johnny Cay about 200,000. The script refuses islands and lacks these places: it needs a small table of hand-placed sights. Rows: scratch/attrrun/islands.md.
+  - Goal: Tourists visit Santa Cruz's beaches and tortoises and San Andres' Johnny Cay, and Baltra airport has its 527,526 passengers
+  - Other: attractions_json.py (after t8722), airport_passengers.csv
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
@@ -421,7 +425,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
   - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
   - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
-- T-8704 [P2] {L:passing-tracks} {waits:Anita's yes to minutes at the ends, and T-8665 on master (timing.rs)} Gaps at line ends lose the fewest trips
+- T-8704 [P2] {L:passing-tracks} {waits:T-8665 on master (timing.rs)} Gaps at line ends lose the fewest trips
   - Context: From T-8683's review, findings 3 and 4: the cap of 1 in 10 lets a line of 20 trains run 18 where 19 ran 19, lines still miss up to 13% of departures, and a new search can jump from two gaps to none.
   - Goal: The game picks the number of empty gaps that loses the fewest trips, counting standing trains and missed departures, and adding a train never lowers the trips.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses

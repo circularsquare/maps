@@ -6,7 +6,7 @@ In a player's words: a slow line that lets expresses pass runs as many trains a 
 **Second version, 01-01 afternoon:** Anita's words through the orchestrator are in (running much less often because of extra waits should be looked into and probably capped; a longest wait per line with a little padding is a yes; needing more
 trains in the worst case is fine), T-8651 alone is counted (neutral, lands by itself), L17 is explained, and landing 3 has its plan.
 
-**Needs Anita's yes to one thing, if her words above weren't already the answer** (the last section). **Differs from her 12-19 answer** on lines that share a junction (a-2026-12-19-68, "this seems a bit too complicated for now"): they need it too, see "Which lines".
+**Anita said yes, 01-01 18:38:** "lets do the spare time change for line schedulling. generally want to maximize trips if ur just setting trian count". **Differs from her 12-19 answer** on lines that share a junction (a-2026-12-19-68, "this seems a bit too complicated for now"): they need it too, see "Which lines".
 
 ## Rule
 **A line set by number of trains waits at its ends as long as makes it run the most trips a day. On a tie, the shortest wait. Never over a tenth of its round trip.**
