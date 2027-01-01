@@ -220,6 +220,6 @@ export function Leaderboard() {
 /** The trophy beside the achievements; nothing until accounts are on. */
 export function LeaderboardButton() {
   if (accountState.value !== "on") return null;
-  return <button class="btn icon mini lb-open" data-tip={t("leaderboard.title")} aria-label={t("leaderboard.title")}
+  return <button class="btn icon lb-open" data-tip={t("leaderboard.title")} aria-label={t("leaderboard.title")}
     onClick={(e) => { e.stopPropagation(); boardsOpen.value = true; }}><Icon.trophy /></button>;
 }
