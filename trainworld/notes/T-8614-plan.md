@@ -146,3 +146,9 @@ Docs: `demand-rules.md` M36, M37; `demand-runtime.md` "each goes to its nearest 
 - `trainworld/app/src/map/attractionMarks.ts`
 - `trainworld/app/src/map/tripView.ts`
 - `trainworld/sim/src/demand/kernel.rs`
+
+## After the Opus review of landing 1 (orchestrator, 12-31 22:55)
+Review: artifacts/trainworld/review/t8614-T-8614-code-written-20261231222703690195-opus.md, finding 1, accepted; it replaces line 51 for trips opened from bubbles:
+- A trip opened from bubbles passes the cell ids it already has (`TripPlaces.near/far`, `own`, `to`, `a.best`/`b.best`) to `trip`. Nothing looks the cell up again by position. Free map clicks, station ends and travel time keep the real-cell lookup.
+- Tests: a home bubble and an attraction over 600 m from a pack cell give a trip with the purpose's count, both ways round; the same for one within 600 m, with the attraction's own walk.
+- One-off count, not a check: subzones before and after on the typical and the big save, and how many stations change land part from the `access.rs` search.
