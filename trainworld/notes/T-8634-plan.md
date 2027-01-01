@@ -15,6 +15,13 @@ Anita left the design to world data and wants to be told what it is ("do researc
 2. **Kathmandu Valley and Kashmir Valley join `LEFT_OUT`** (regions people live in). What is near them (Dal Lake, say) then forms its own group.
 3. **The biggest estimates are looked up before the file lands.** Every uncounted place over 1M with under 2,000 rooms, and the 20 biggest uncounted, are checked on the web; a published count goes into `FIGURES` with its year and source, in its existing form but without the spared-the-limit flag unless the code needs it. Without a published count the estimate stays. Remote Himalayan peaks that stay too high are a known limit, told to Anita.
 4. **Fuji-Hakone-Izu National Park** (0.41M at hotels, its point over 25 km from Fuji): the worker says in the report whether it counts Fuji twice. If so it is left out by hand.
+5. **From the plan check** (T-8634-check.md), all taken:
+   - `pack_cells()` reads the packs' `jobs` too, and builds its cache again when that has none.
+   - `FIGURES` rows keep three parts: count, year, `False`.
+   - `ICONS["nature"]` gains the new classes (valley, glacier, fjord, bay, inselberg, monolith, and any other class this rule brings), so no sight here gets the "other" icon.
+   - Three behaviors of world6.py are part of the rule: waterfalls, caves and hot springs with 20 or more editions can take visitors for a sight nearby (Yosemite Falls, Shiraito Falls); national parks and protected areas can't, since their point is in the wild; towns, ports and buildings are never famous nature (Q486972, Q44782, Q811979).
+   - `nature.json` is keyed on its query, like the script's other caches.
+   - "Done when" by step. Step 1 (code): the unit tests, py_compile and ruff. Step 2 (data): the `--report` run, the look-ups in 3, no row changed outside the famous groups, the look at Fuji and Ha Long.
 The limit on sights per area (M35) is Anita's from 12-18. Famous nature being spared it is told to her before the data step, which waits for her yes to the 6 GB file anyway; if she objects, the data step waits.
 
 ## The rule
@@ -74,8 +81,8 @@ Second-best, **giving the visits to listed sights nearby by size**: Fuji's go to
 - `fetch_nature` asks it. `sitelinks`, `pageviews`, `figure`, `budget` and `people_within` are used as they are. `budget` runs a second time on copies of the list with nature added, and only nature's figures are kept, so no other sight moves.
 - Rooms come from `hotel_rooms.OUT`, and people and jobs near a spot from the packs' cells, as T-7201 reads them (`pack_cells`). Only hotels within 2 km of a zone's homes or jobs count.
 - A hotel's weight is its rooms times (1 minus its distance to the sight over 25 km), at least 2%.
-- Visits kept at hotels stand at the densest 2 km of rooms, under the sight's own name, item number and nature icon.
-- `LEFT_OUT` gains Mount Arafat. `report` prints places by total, where each goes, sums by country, and the estimate against counts.
+- Visits kept at hotels stand at the 2 km with the most weighted rooms, under the sight's own name, item number and nature icon.
+- `LEFT_OUT` gains Mount Arafat, Kathmandu Valley and Kashmir Valley. `report` prints places by total, where each goes, sums by country, and the estimate against counts.
 - T-7201's canyon class stays for small canyons. A canyon already in a famous group gets no second row.
 
 Nothing in the app or the simulation changes.
@@ -110,6 +117,7 @@ Ha Long Bay, the Grand Canyon, Yosemite, Banff, Table Mountain and about 750 oth
 
 ## Production files
 - `trainworld/pipeline/attractions_json.py#fetch_nature#famous_nature#build#report#LEFT_OUT` (first two new)
+- `trainworld/pipeline/attractions_osm.py#pack_cells`
 - `trainworld/pipeline/test_attractions.py` (new in T-7201)
 - `trainworld/docs/demand-rules.md` (M35, M36, one new row), `trainworld/docs/data-register.md` ("Which places are attractions"), `trainworld/wiki/who-travels.md` ("Attractions")
 - `trainworld/app/src/game/attractions.json`, `trainworld/changelog/next.json` (step 3, through `tools/changelog.py`)
