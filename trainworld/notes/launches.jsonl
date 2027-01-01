@@ -3123,3 +3123,5 @@
 {"t": "2026-12-31T23:57:24Z", "name": "t8580", "tasks": ["T-8580"], "tree": "t8580"}
 {"t": "2027-01-01T00:14:12Z", "name": "t8582b", "tasks": ["T-8582"], "tree": "t8582b"}
 {"t": "2027-01-01T00:43:27Z", "name": "t8588", "tasks": ["T-8588"], "tree": "t8588", "trivial": "one check at the start of one tool: an unknown city id is refused with the nearest ids named"}
+{"t": "2027-01-01T01:05:24Z", "name": "tbus", "tasks": ["T-8595"], "tree": "tbus", "trivial": "one closure in hop_time and one expected number, already worked out in T-8317's plan; Neon reviews the finished diff"}
+{"t": "2027-01-01T01:12:08Z", "name": "t8484d", "tasks": ["T-8484"], "tree": "t8484d"}

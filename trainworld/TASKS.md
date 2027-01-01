@@ -317,7 +317,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8595 [P2] {L:buses} Buses don't reach 94 km/h on ordinary streets (taking, 2026-12-31, agent tbus)
+- T-8595 [P2] {L:buses} Buses don't reach 94 km/h on ordinary streets
   - Context: Landing 1 of notes/T-8317-plan.md (model and tests there). Anita 12-31: 'a bus in a town can reach 94 km/h on a normal street if the stops are really far apart? that does seem a bit buggy. maybe we should do this change even earlier?' For 0.6.
   - Goal: A bus on a street drives at the street's speed, however far its stops are
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
@@ -409,7 +409,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-31, agent t8484d)
   - Context: Landing 4 is next: the Issues rows for lines full track cut. The clock button and its memory are in.
   - Goal: Nobody's number changes without saying so, and one click sets it back
 

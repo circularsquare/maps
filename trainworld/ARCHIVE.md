@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6 (2026-12-31): closed without code: Landings A and B1 are on master. B2, the tab filling the phone's bottom panel, is declined: Anita 12-31 wants it consistent and predictable, and not to be asked again. notes/T-8582.md.
 - T-8588 [P3] {L:checks} play.mjs start refuses an unknown city id (2026-12-31): unknownCity in checks/lib.mjs, asked by checks/play.mjs and checks/lib/play.mjs. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review (2026-12-31): rebuild_quote in wasm/rebuild.rs, removal_rows in wasm/links.rs, touches in world/remap.rs, other_lap_first in circuit.rs, inComplexView in game/complexView.ts; items 7, 9 and 15 closed with reasons in the plan. Close check (Neon): done.
 - T-8586 [P1] {L:other-modes} Half of maglev's running cost follows local income (2026-12-31): run_fixed in track/params.rs, read by lineRunFactorOf in game/income.ts; the hover's wording is ask a-2026-12-31-46. Close check (Neon): done.
