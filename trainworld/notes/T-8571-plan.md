@@ -1,120 +1,90 @@
 # T-8571 plan: a ring whose feed stops one stop short is stored closed
+Rewritten 2027-01-01 after the check (`T-8571-check.md`) found the first version wrong. The new rule was run over the stop lists of all 56 networks built from OSM, and five of the rings were laid whole in scratch
+(`artifacts/trainworld/scratch/planrings2/`: `rings.py`, `all.txt`, `guard.py`, `build.py`; the Yamanote: `../plan-rings/yam.py`). Paths start at `trainworld/`.
 
-**Settled (orchestrator, 2026-12-31; Anita doesn't want to be asked about real railway facts):** two lines round the same ring listed from two stops (Shanghai 4, Xi'an 8, Zhengzhou 5, Moscow 14) become one line in the same rebuild, if it stays small; otherwise its own task. A ring that runs one way in reality (Istanbul T3, Lisbon 12E) runs one way in the game. Melbourne's City Circle stays, at its real frequency. Not for 0.6: built and rebuilt together with T-8572.
-
-Written 12-31 from master's code and the 63 new plans in `artifacts/trainworld/scratch/real63/out`. No track was built. The rule was run over all 63 at the network step only (stop lists), in
-`artifacts/trainworld/scratch/plan-rings/` (`trial.py`, results `t63.txt`; the Yamanote `yam.py`). Paths start at `trainworld/`.
-
-**Not for 0.6** (see "Bringing it to players"). **Differs from the task's text:** in four of the eight networks it also joins a ring's two directions, now two lines, or keeps them from splitting into two.
+**Settled (orchestrator, 2026-12-31):** two lines round one ring become one if it stays small: **it does, in here**. A ring that runs one way in reality runs one way in the game: **split off**, see "Split off". Melbourne's City Circle stays at its frequency.
+Not for 0.6: the code can be built now, players get it with the next rebuild of the real networks, after T-8572.
 
 ## Where the gap comes from
-Two causes, both before any track is laid. T-8551's code then does the rest: it runs trains round every line whose first and last stop are one station.
+1. **We cut the Yamanote ourselves.** `calib_tyo.py#paths` takes out a loop's least used segment "since the game's lines do not close". They do now. Of Tokyo's 139 lines it happens to this one alone.
+2. **OSM lists a ring's stops once each.** The route's drawing closes, but the stop list doesn't name the first stop again.
 
-1. **We cut the Yamanote ourselves.** `calib_tyo.py#paths` finds that the census line closes, then takes out its least used segment, "since the game's lines do not close". That reason is out of date. Of the 139
-   census lines it happens to the Yamanote alone.
-2. **OSM lists a ring's stops once each.** Madrid's ML4, and seven others below, have a route drawn as a closed loop, but the stop list doesn't name the first stop again at the end.
+Everything after that already runs trains round a line whose first and last stop are one (T-8551).
 
-## Simplest model and invariant
-**Invariant: a line whose own source track comes back to its start is stored with its first stop again at its end.** It is settled once, where the source is read, so every later step sees an ordinary ring.
+## Invariant
+**A line whose own track runs on from its last stop to its first, past no other stop of its route, is stored with its first stop again at its end, and all rings of one route start at one stop.** Settled once, where the source is read.
 
-The OSM rule in full: one of the route's drawings ends on the point it starts from (under 1 m, what `nearest_drawing` already calls closed), every stop of the line is within 300 m of that drawing (`realstops.ORDER_NEAR_M`), and
-no stop of it was left out for lying outside the area.
+The rule for OSM, all four needed:
+1. One of the route's drawings ends where it starts (under 1 m, as `nearest_drawing` has it), and no stop of the line was left out for lying outside the area.
+2. Turned to start at the line's first stop, the drawing passes the line's stops once each, in order, in one lap, none of them off it (`stops_along`, as the geometry step does).
+3. The stretch from the last stop on to the first passes no other stop of the route, from any of its patterns (a pass counts as in `stops_along`, `PASS_M`).
+4. Last and first stop are no farther apart than the route's longest hop.
 
-**How it tells a ring from a horseshoe:** by the drawing, never by how near the ends are. A horseshoe's drawing has two ends. No named lines and no distance between stops.
+| The check's case | Stays open by | Made-up shape tried (`guard.py`) |
+|---|---|---|
+| Part of a ring, on a route whose other pattern has the whole drawing | 3: it passes the stops left out | open |
+| Lollipop, or out and back | 3: the way back passes the stick's stops | open |
+| A horseshoe or ring with a real gap under a closed drawing | 4 | open |
+| Ends 50 m apart; a stop far off | 1; 2 | open |
 
-Why nothing simpler works:
-- *Ends within one stop's spacing.* Of the 52 lines I looked at as possible rings, 19 have ends nearer than their longest hop, and nine of those aren't in the table below: Brussels 2, the Delhi Pink Line and London's Southern loop among them.
-- *OSM's `roundtrip` tag, or the same name in `from` and `to`.* Several shipped rings have neither (Kaohsiung C, Moscow 5, Zhengzhou 5). `from` = `to` is also on many Brussels trams, Berlin 93, Osaka's Hankai line and Nagoya's Aonami Line, which
-  aren't rings. Each of the seven OSM lines below has one or the other, so the tags back the drawing up, but they are no rule.
-- *The flag `route_line` gives in the extract.* It also says ring for drawings with ends up to 300 m apart and for loose guesses where the track has gaps, and using it means new extracts for every city.
+None of 2, 3 and 4 refuses a true ring in the 63. Distance alone, OSM's `roundtrip` tag or the extract's own ring flag don't work instead: nine other lines (Brussels 2, Delhi's Pink Line) have ends nearer than their longest hop, and several shipped rings have no tag.
 
-## Every line it closes, of 2,249 in the 63
-Lap is the drawn length. "Closing" is the missing stretch along the drawing. In each, every stop comes once in one lap and the closing stretch never runs back along the line's own track.
-
-| Network | Line | Closing | Lap | A ring in the real world? |
+## Every line it changes, in all 63
+| Network | Line | Closes over | Trains an hour asked | |
 |---|---|---|---|---|
-| Tokyo | Yamanote | 1.4 km straight | 34 km | Yes. Hamamatsucho - Tamachi |
-| Madrid | ML4 (Parla tram), two lines | 458 and 1,272 m | 7.9 km | Yes. Becomes one line, 5.0 + 4.5 -> 9.5 trains an hour asked |
-| Wuhan | 12 | 734 m | 60.1 km | **Yes.** Press reports: first part 1 May 2026, the ring complete 29 October 2026, 37 stations, 59.9 km. Our list has those 37 |
-| Singapore | Circle Line, the two loop patterns | 1,277 and 946 m | 36.6 km | Yes, since 12 July 2026, both ways round. Becomes one line, 3.75 + 4.0 -> 8.0. The third pattern, Dhoby Ghaut - Prince Edward Road, stays open, as in reality |
-| Hiroshima | L (Hiroden loop), two lines | 466 and 219 m | 7.0 km | Yes by OSM (inner and outer loop, from and to the same stop). Not looked up elsewhere. Becomes one line, 9.5 |
-| Istanbul | T3 Kadikoy - Moda | 188 m | 2.6 km | Yes. Real trams go one way round only; ours go both ways, today too |
-| Lisbon | 12E | 410 m | 2.4 km | Yes by OSM (round trip, Martim Moniz to Martim Moniz), one way round only; ours both ways, today too. Not looked up elsewhere |
-| Melbourne | CCL, City Circle | 1,315 m | 5.6 km | **Not sure it should run as much as it does.** The City Loop is a ring and OSM has the service from Flinders Street to Flinders Street. What I found describes it as a service for closures and late evenings, and ours asks 7.75 an hour. The shape is right; the trains are the doubt |
+| Tokyo | Yamanote | 1.4 km, Hamamatsucho - Tamachi | as now | not laid |
+| Madrid | ML4, two lines -> one | 458 and 1,272 m | 5.0 + 4.5 -> 9.5 | laid, runs round |
+| Wuhan | 12 | 734 m | 14.5 -> 14.6 | laid, runs round |
+| Singapore | Circle Line, its two loop patterns -> one | 1,277 and 946 m | 3.75 + 4.0 -> 8.0 | not laid |
+| Hiroshima | L, two lines -> one | 466 and 219 m | 4.75 + 4.75 -> 9.5 | laid, runs round |
+| Istanbul | T3 | 188 m | as now | laid, runs round |
+| Lisbon | 12E | 410 m | as now | not laid |
+| Melbourne | CCL, City Circle | 1,315 m | as now | not laid |
+| Moscow | 14, two lines -> one | closed already | 2.9 + 2.6 -> 6.4 | not laid |
+| Shanghai | 4, two lines -> one | closed already | 9.0 + 8.25 -> 17.25 | not laid |
+| Xi'an | 8, two lines -> one | closed already | 9.75 + 6.6 -> 15.4 | not laid |
+| Zhengzhou | 5, two lines -> one | closed already | 9.75 + 6.75 -> 16.25 | laid, runs round |
 
-**Near misses that stay open, rightly as far as I know:** Brussels 2 (drawing ends 54 m apart; trains turn at Simonis and Elisabeth), Saint Petersburg T1 (out and back), Gurgaon's Rapid Metro (a loop at one end only), London's
-Circle (a spiral), Southern London Bridge - Victoria, New York M, Beijing 13, Montreal 2, Barcelona L4, Toronto 1.
-**Left open, not sure:** the Delhi Ring Railway and Buenos Aires's Constitucion - Temperley - Quilmes round trip are rings or round trips on paper, but neither drawing closes. Delhi's Pink Line has a 3.4 km gap in our data.
-
-**Tried on cities not in the game too:** 18 of 19 more extracts close nothing. Bucharest's tram 1/10 closes, a real ring.
-**Nothing else moves:** the other 49 OSM networks keep every line's stops, and so do the five read from timetables (London, New York, Paris, Toronto, Seoul) and Sendai, which this code doesn't touch.
+All are rings in the real world. The only other open line with a closed drawing is Singapore's pattern to Dhoby Ghaut, which stays open, rightly (1.7 km off the ring). Every other line in the 56 comes out with the same stops and trains. Of the seven networks not built from OSM, only Tokyo changes.
+In the laid cities every line runs. Hiroshima's tram 3 drops from 10.4 to 8.8 trains an hour, sharing the new stretch.
 
 ## Changes
-1. **`pipeline/realnet.py#load_osm`**, with a new helper `closes` beside it: once a relation's stop list is made, a line that meets the rule gets its first stop again at the end. It is first turned to start at the stop whose key sorts
-   lowest, so both directions start at one stop and `build_lines` joins them as it does any line's two directions. Without this Wuhan 12 splits into two lines of 8.25 and 6.25 (seen in the first trial).
-   The "closed" limit of 1 m becomes one constant, shared with `nearest_drawing`.
-2. **`pipeline/calib_tyo.py#paths`**: a loop goes back to its first station. The cut, the least used segment and the `riders` argument go. It also goes through stations in sorted order: today a Python set decides, so about half of
-   Tokyo's lines come out the other way round from one build to the next (same lines, same stops: checked), which muddies every comparison.
-3. **`docs/architecture.md` "Real networks"**: one sentence with the invariant, beside the one on a ring's drawing.
+1. **`pipeline/realnet.py#load_osm`**, second loop (by then all patterns of a route are known, and a nameless line keeps both end names), with a new helper `closes`:
+   - a line that meets the rule gets its first stop again at the end;
+   - a ring (closed here or before, no other stop twice) that doesn't start where the route's first ring does is turned to start there. `build_lines` then joins the two as it does any line's two directions. This is what joins the four shipped pairs;
+   - **direction:** decided by the first two stops against the last two, so a ring's two directions get "0" and "1". Today both get "0", and a stated frequency would be halved. No ring in the 63 has one, so nothing changes, but it is one expression;
+   - the build log names each line closed, and each with a closed drawing left open, with the reason.
+2. **`pipeline/realnet.py#nearest_drawing`**: "closed" and "turned to start at a stop" become one small helper it shares with `closes`.
+3. **`pipeline/calib_tyo.py#paths`**: a loop goes back to its first station. It walks stations in sorted order, since a Python set now decides which way round half of Tokyo's lines come out.
+4. **`docs/architecture.md` "Real networks"**: the invariant in one sentence.
 
-Shipped rings keep their lists: a line that already ends where it starts is left alone.
+## Split off: "Rings mapped one way run one way"
+Seven lines are rings with one direction mapped, and all seven run one way in reality: Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne CCL. We add the way back. It needs the trains counted for one direction, a mark on the line, the save
+builder to set it (`realsave.rs`, now T-8572's), track counted for one direction, and builds to prove it: bigger than all of the above. **Until then players see** trains both ways round on all seven, as today, and Berlin's ring with twice its trains, since S41 and S42 each run both ways.
+Goal for it: "A ring mapped in one direction runs that way only, and Berlin's ring has the trains of S41 one way and S42 the other".
 
 ## Readers
-Of a line's `stops` with the first one repeated: all are T-8551's or older, and 30 shipped rings already go through them.
-- `realnet.py#nearest_drawing` (1255; turns a closed drawing to the first stop), `#stops_along` (1210), `#build_lines` (702), `#cmd_geom` (1275)
-- `realcorridors.py#build` (677-680: one node for both), `#station_places`, `#run_bounds`
-- `realshared.py#track_model` (146-173: `rings`)
-- `sim/src/bin/realsave.rs:580` `loop_kinds`
-- `realcompare.py#places` and `#pairs`; `realconfig.py#line_key`
+A `stops` list with its first stop repeated is read as it is for today's shipped rings: `realnet.py` `nearest_drawing`, `stops_along`, `build_lines`, `cmd_geom`; `realcorridors.py#build`; `realshared.py#track_model` (`rings`); `realsave.rs` (`loop_kinds`); `realcompare.py`; `realconfig.py#line_key`.
+`paths` is called once, in `cmd_trips`. No row of `realnet_ends.json` names one of these lines. Moscow's keep list names line 14 twice; both rows then pick the one line (`realauto.py#kept`).
+Other tasks: no function shared with T-8572, T-8573 or T-8574. T-8593 edits `realnet.py#cmd_geom`: land one after the other.
 
-`paths` is called only at `calib_tyo.py:238`. Of `shapes` from the extract: `realnet.py:1288` and `realside.py:71`, both unchanged.
-No row in `realnet_ends.json` or `realauto_keep/` names one of these lines.
-
-## Deletes
-- `calib_tyo.py#paths`: the cut at the least used segment, `use`, and the `riders` argument with its one caller.
-
-## Track rules, goals, edit time, derived state
-0 rule rows added or removed. No refusal added. No edit or preview code. Derived state: none.
-Stops and waypoints: real networks have no waypoints, so nothing to match.
+## Deletes, rules, goals, edit time
+Deleted: the cut in `paths`, `use`, the `riders` argument. 0 track rule rows, nothing refused, no edit code, no derived state. No waypoints in real networks.
 
 ## What the player will see
-In a new game from one of these eight networks, trains on the line run all the way round, and the gap has track. The Terminals at its two ends go if no other line ends there. Madrid's ML4, Hiroshima's L and Singapore's Circle Line
-loop are one line each, where they were two. Games already started keep what they have. No new text.
-Changelog, when the networks ship: "the Yamanote Line, Madrid's ML4, Wuhan's Line 12 and five other ring lines in real networks run all the way around".
+In a new game after the rebuild, trains on these lines run all the way round and the gap has track. Seven rings are one line where they were two. Games already started keep what they have. Changelog then: "the Yamanote Line, Madrid's ML4, Wuhan's Line 12 and other ring lines in real networks run all the way around". Not asked for: nothing.
 
-## Not asked for
-- Shanghai 4, Xi'an 8, Zhengzhou 5 and Moscow 14 are each two lines round the same ring, listed from two different stops. Turning every ring to one starting stop would make each one line. Do it too, in a later rebuild?
-- Istanbul's T3 and Lisbon's 12E run one way round in reality. Should a ring mapped in one direction only run one way in the game?
-- Melbourne's City Circle: keep it at 7.75 trains an hour, or leave it out?
-
-## Tests
-- `pipeline/test_realauto_rates.py`, class `Rates`, using its own small extracts: a closed drawing with each stop listed once gives one line that ends where it starts, and so do two directions listed from different stops.
-  It must also show that these stay open: a drawing whose ends are 50 m apart; a closed drawing with a stop far off it; one with a stop outside the area.
-- Same file: `calib_tyo.paths` on a loop with a branch gives the loop closed and the branch as its own line.
-
-Comments cite `docs/architecture.md`, "Real networks".
-
-## Done when
-- The tests pass: `venv/Scripts/python.exe -m unittest trainworld/pipeline/test_realauto_rates.py` and `.../test_real_tram.py`; `node trainworld/checks/gates.mjs --change fix`.
-- The network step over the 63 closes exactly the lines in the table. **Stop and report** if it closes another or misses one.
-- Tokyo, Madrid, Wuhan and Singapore are built in the task's scratch folder, each also with master's code in the same run. Every ring in the table has one station where it closes and no reversal there, no other line stops running, and there
-  are no more full places than master's build has. This is the first time these lines are laid: the trial stopped at stop lists.
-
-## Bringing it to players
-- **Networks:** `tyo mad wuh sin hij ist lis mel`. Seconds for each on one core, from the 12-31 logs: 146, 29, 17, 11, 21, about 15 (guess), 19, 212. So about 5 minutes without Melbourne, 8 with it, plus the comparison.
-- **Alone?** Yes in principle: each network is its own file, and Sendai was replaced alone on 12-31. It needs the same save level as the rest, and a new freeze, because the app is built from one.
-- **Melbourne can't go alone.** Its shipped file is laid from its old plan, because a new plan loses trains until T-8572 is in. A ring needs a new plan. So it waits for T-8572.
-- **The ship command may hold some:** Madrid, Hiroshima and Singapore each have one line fewer, and Singapore's new build was held once already. Each needs `--accept` with the reason.
-- **When: the rebuild after 0.6, with T-8572.** 0.6's data (20261231-152131) is on hold until 0.6 is cut around midday on 1 January. Going sooner means code, a check, builds, a new freeze and the riders check again on eight cities, for eight
-  lines. Don't squeeze it in.
+## Tests and done when
+- `pipeline/test_realauto_rates.py`, with its small extracts: one ring from two directions listed from different stops, full frequency, also when it is stated; each row of the check's table stays open. `calib_tyo.paths`: a loop with a branch gives the ring and the branch.
+- `venv/Scripts/python.exe -m unittest` on that file and `test_real_line_names.py`; `node trainworld/checks/gates.mjs --change fix`.
+- Without a track build: the network step over the 63 changes exactly the lines in the table. **Stop and report** otherwise.
+- At the rebuild (`tyo mad wuh sin hij ist lis mel mos sha xia zhe`): each ring is a loop with one station where it closes, and no line stops running. Cities with a line fewer need `--accept` with the reason.
 
 ## Production files
-- `trainworld/pipeline/realnet.py#load_osm#nearest_drawing#closes` (`closes` is new)
+- `trainworld/pipeline/realnet.py#load_osm#nearest_drawing#closes`
 - `trainworld/pipeline/calib_tyo.py#paths#cmd_trips`
-- `trainworld/pipeline/test_realauto_rates.py`, new tests
+- `trainworld/pipeline/test_realauto_rates.py`
 - `trainworld/docs/architecture.md`
 
 ## Estimate
-About 35 lines and two tests. 45-60 minutes with the four scratch builds. Similar: T-8552 (46 lines, same file), T-8551 (76 lines). Builder: Sonnet or Neon; the rule is settled and the expected list is above.
-
-VERDICT: simplest
+About 50 lines and two tests, 45-60 minutes. Builder: Sonnet or Neon.

@@ -401,6 +401,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
+- T-8653 [P4] {L:real-networks} Rings mapped one way run one way
+  - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
+  - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
 - T-8438 [P3] {L:track-rework} {waits:0.6 released; code in tree t8438, what is left in notes/T-8438.md} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -438,7 +441,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
   - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
   - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on
-- T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel
+- T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel (taking, 2027-01-01, agent t8650)
   - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
   - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
@@ -469,7 +472,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8639 [P4] {L:edit-speed} {waits:T-8640, whose plan takes it in} Undoing a stop keeps the line's own choice of trains
   - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
   - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
-- T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait
+- T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait (taking, 2027-01-01, agent t8640)
   - Context: New plan January 1: the train type of a line being drawn is worked out as its route is stored, in the click's own edit, where trams already are. withAutoFast goes, and T-8639 is folded in. After T-8637 and T-8294. Estimated on the big save: third quick stop 0.5 to 1 s (4 to 5 now).
   - Goal: A stop clicked right after another answers at once, no trains of the wrong type are bought, and an undo keeps the line's own choice of trains
 - T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
