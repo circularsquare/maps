@@ -2475,4 +2475,30 @@ fn waypoints_keep_their_place() {
         line.insert_stop(0, hop, slot, RunStop::auto('X' as u32));
         assert_eq!(shown(&line)[0], want, "hop {hop}, slot {slot}");
     }
+
+    a_platform_offer_leaves_waypoints_in_place();
+}
+
+/// T-8591 (R25): automatic crossovers off, another platform clicked at the middle station of four tracks: the crossovers are
+/// offered whether or not a waypoint is past where they cut the track, and it stays where it was put.
+fn a_platform_offer_leaves_waypoints_in_place() {
+    use test_util::{auto_off, click_via, runs_with_vias_at, scenes};
+    for (slot, x, side, place) in [(0, 3500.0, 1, 2), (1, 2800.0, 0, 3)] {
+        let what = format!("a waypoint at {x} on track {slot}, platform {side}:{place}");
+        let scenes::Straight { mut a, stations } = scenes::straight(4, 7000.0, &[(1000.0, "West"), (3000.0, "Mid"), (5000.0, "East")]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.set_auto_crossovers(true);
+        assert_eq!(a.set_line_with_trains(0, &stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!(click_via(&mut a, 0, slot, x, None), 0, "{what}: {}", a.issues());
+        runs_with_vias_at(&a, 0, &[(slot, x)], &what);
+        auto_off(&mut a);
+        let was = a.w.net.line_data(0).unwrap();
+        assert_ne!(a.platform_stop(0, stations[1], side, place), 0, "{what}: no offer");
+        assert_eq!(a.issue_kinds(), "NeedCrossovers:0", "{what}");
+        assert_eq!(a.w.net.line_data(0).unwrap(), was, "{what}: the line as it was");
+        assert_eq!(a.accept_crossover_offer(), 0, "{what}: {}", a.issues());
+        a.settle_owed();
+        runs_with_vias_at(&a, 0, &[(slot, x)], &what);
+    }
 }

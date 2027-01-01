@@ -26,6 +26,27 @@ pub(crate) fn via_at(a: &TrackApi, l: u32, k: usize) -> u32 {
     a.w.net.circuit(l).number(At::Via(k)).unwrap() as u32
 }
 
+/// A click that puts a waypoint on line `l` at (x, 0), on the track in `slot`, next to place `by` where given.
+pub(crate) fn click_via(a: &mut TrackApi, l: u32, slot: u32, x: f64, by: Option<u32>) -> u32 {
+    let e = edge_at(a, x);
+    let at = a.w.net.project(e, x, 0.0).0 / a.w.net.edge_len[e as usize];
+    let r = a.put_via(l, e, slot, at, None, by, false);
+    a.settle_owed();
+    r
+}
+
+/// Line `l` runs, and its waypoints are on the track in the slots and within 1 m of the x's of `want`, in any order.
+#[track_caller]
+pub(crate) fn runs_with_vias_at(a: &TrackApi, l: u32, want: &[(u32, f64)], what: &str) {
+    let net = &a.w.net;
+    let seen: Vec<(u32, f64)> = net.line_vias(l).iter().map(|v| {
+        (net.edge_recs[v.piece as usize].slot_of(v.key).expect("its track") as u32, net.via_xy(v).0)
+    }).collect();
+    let stays = |w: &(u32, f64)| seen.iter().any(|s| s.0 == w.0 && (s.1 - w.1).abs() < 1.0);
+    assert!(!a.line_broken(l) && a.runs_join(l), "{what}: stopped, waypoints {seen:?}, {}", a.issues());
+    assert!(seen.len() == want.len() && want.iter().all(stays), "{what}: waypoints at {seen:?}, not {want:?}");
+}
+
 /// Older saves held the original single two-way only until its planned neighbour was built.
 pub(crate) fn legacy_held_single(a: &mut TrackApi, e: u32) {
     let mut d = a.w.net.edge_data(e).unwrap();

@@ -693,15 +693,9 @@ pub(super) enum PendingLineEdit {
         id: u32,
         data: LineData,
         via: crate::track::vias::TrackSpot,
-        /// World coordinates of `via` before crossovers split its piece, so `build_pending_line` relocates it.
-        xy: (f64, f64),
     },
-    /// T-5055: re-route an already-committed line onto newly built detour crossovers, relocating any split vias.
-    Detour {
-        id: u32,
-        data: LineData,
-        via_xys: Vec<Option<(f64, f64)>>,
-    },
+    /// T-5055: re-route an already-committed line, as it is stored, onto newly built detour crossovers.
+    Detour { id: u32 },
 }
 
 pub(super) enum OfferState {
@@ -848,9 +842,15 @@ pub(in crate::track) enum EditKind {
 /// Build and route `LineData` for `edit` on the current (sketched or live) network using `route_cycle` + `settle_auto`,
 /// with `laid` sketched for it.
 fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Option<(u32, LineData)> {
+    // `data` is from before the crossovers were laid.
+    let carried = |data: &LineData| {
+        let mut d = data.clone();
+        d.circuit.each_spot(|v| *v = v.past_splits(&laid.ops));
+        d
+    };
     match edit {
         PendingLineEdit::Line { id, data, allow_dup } => {
-            let mut d = data.clone();
+            let mut d = carried(data);
             if super::platforms::routes_simply(&d) {
                 if let Some(ld) = super::platforms::simple_split(net, *id, &d, laid.see(net, &d)) {
                     d = ld;
@@ -863,34 +863,13 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
             }
             Some((*id, d))
         }
-        PendingLineEdit::Via { id, data, via, xy } => {
-            let mut d = data.clone();
-            // Relocate `via` onto whichever live half contains `xy` after crossovers split its original piece.
-            let mut relocated = *via;
-            let mut best: Option<(f64, u32, f32)> = None;
-            let halves = laid.ops.iter().filter_map(|op| match op {
-                Op::Split { new_edge, .. } => Some(*new_edge),
-                _ => None,
-            });
-            for e in std::iter::once(via.piece).chain(halves) {
-                if !net.edge_ok(e) || net.edge_recs[e as usize].slot_of(via.key).is_none() {
-                    continue;
-                }
-                let (s, dist) = net.project(e, xy.0, xy.1);
-                if dist < 2.0 && best.as_ref().map_or(true, |b| dist < b.0) {
-                    best = Some((dist, e, s as f32));
-                }
-            }
-            if let Some((_, e, s)) = best {
-                relocated.piece = e;
-                relocated.s = s;
-                d.circuit.each_spot(|v| if *v == *via { *v = relocated });
-            }
+        PendingLineEdit::Via { id, data, via } => {
+            let (mut d, via) = (carried(data), via.past_splits(&laid.ops));
             // (a search leaves out a waypoint whose piece is gone)
-            if !net.via_live(&relocated) {
+            if !net.via_live(&via) {
                 return None;
             }
-            let run = d.circuit.all_vias().find(|x| x.2 == relocated)?.0;
+            let run = d.circuit.all_vias().find(|x| x.2 == via)?.0;
             let runs = super::vias::route_via_cand(net, *id, &d, true, f64::INFINITY, laid.see(net, &d))?.runs;
             if runs[run].is_empty() {
                 return None;
@@ -898,33 +877,8 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
             d.back = CycleInput::apply_runs(net, &mut d, runs);
             Some((*id, d))
         }
-        PendingLineEdit::Detour { id, data, via_xys } => {
-            let mut d = data.clone();
-            let mut xys = via_xys.iter();
-            d.circuit.each_spot(|v| {
-                let Some(&Some((x, y))) = xys.next() else { return };
-                if net.via_live(v) {
-                    let (s, dist) = net.project(v.piece, x, y);
-                    if dist < 2.0 {
-                        v.s = s as f32;
-                        return;
-                    }
-                }
-                let mut best: Option<(f64, u32, f32)> = None;
-                for e in 0..net.edge_count() as u32 {
-                    if !net.edge_ok(e) || net.edge_recs[e as usize].slot_of(v.key).is_none() {
-                        continue;
-                    }
-                    let (s, dist) = net.project(e, x, y);
-                    if dist < 2.0 && best.as_ref().map_or(true, |b| dist < b.0) {
-                        best = Some((dist, e, s as f32));
-                    }
-                }
-                if let Some((_, e, s)) = best {
-                    v.piece = e;
-                    v.s = s;
-                }
-            });
+        PendingLineEdit::Detour { id } => {
+            let mut d = net.line_data(*id)?;
             let runs = CycleInput::route(net, *id, &d, laid.see(net, &d))?;
             d.back = CycleInput::apply_runs(net, &mut d, runs);
             Some((*id, d))
@@ -955,8 +909,9 @@ impl TrackApi {
     /// `from` is the line before anything of the edit was sketched.
     pub(super) fn plan_crossovers_for_edit_inner(&mut self, edit: PendingLineEdit, seed: Option<CycleSeed>, from: EditFrom) -> (PlacerOutcome, Option<CrossoverOffer>) {
         let (id, d, via) = match &edit {
-            PendingLineEdit::Line { id, data, .. } | PendingLineEdit::Detour { id, data, .. } => (*id, data, false),
+            PendingLineEdit::Line { id, data, .. } => (*id, data, false),
             PendingLineEdit::Via { id, data, .. } => (*id, data, true),
+            PendingLineEdit::Detour { .. } => unreachable!("check_detour_offer lays its own"),
         };
         let Some(inp) = CycleInput::of(&self.w.net, id, d, from.see(&self.w.net, d)) else { return (PlacerOutcome::Unreachable, None) };
         let inp = if via { inp.without_plats() } else { inp };

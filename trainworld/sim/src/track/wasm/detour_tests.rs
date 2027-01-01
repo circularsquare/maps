@@ -378,6 +378,39 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert_eq!(&rows[second..second + 2], &[st_a as f64, st_b as f64]);
     let s1 = a.line_stop_s(id, 1);
     assert!((rows[second + 2] - (s1[1] - s1[0])).abs() < 1e-6, "detour len {} != line_stop_s {}", rows[second + 2], s1[1] - s1[0]);
+
+    a_shorter_way_leaves_waypoints_in_place();
+}
+
+/// T-8591 (R25): trains turn far past M, and the shorter way offered cuts the track between M and a waypoint. It stays where
+/// it was put, also where the track is constructed before the offer is taken.
+fn a_shorter_way_leaves_waypoints_in_place() {
+    use crate::track::wasm::test_util::{auto_off, click_via, draw_xo, runs_with_vias_at, scenes};
+    for construct in [false, true] {
+        let what = format!("constructed in between: {construct}");
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(3000.0, "M"), (3700.0, "N"), (5000.0, "E")]);
+        auto_off(&mut a);
+        draw_xo(&mut a, 100.0, -2.0, 250.0, 2.0);
+        draw_xo(&mut a, 4650.0, -2.0, 4800.0, 2.0);
+        assert_eq!(a.set_line_with_trains(1, &[stations[0], stations[2]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        let spot = [(0, 4200.0)];
+        assert_eq!(click_via(&mut a, 1, spot[0].0, spot[0].1, None), 0, "{what}: {}", a.issues());
+        assert_eq!(a.add_stop(1, stations[1]), 0, "{what}: {}", a.issues());
+        let saved_s = a.crossover_offer_saved_s();
+        a.settle_owed();
+        runs_with_vias_at(&a, 1, &spot, &what);
+        assert!(saved_s > 0.0, "{what}: no shorter way offered, {} m out", path_len_m(&a, 1));
+        if construct {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        let (long, piece) = (path_len_m(&a, 1), a.w.net.line_vias(1)[0].piece);
+        assert_eq!(a.accept_crossover_offer(), 0, "{what}: {}", a.issues());
+        a.settle_owed();
+        assert_ne!(a.w.net.line_vias(1)[0].piece, piece, "{what}: premise, the cut is before the waypoint");
+        runs_with_vias_at(&a, 1, &spot, &what);
+        assert!(path_len_m(&a, 1) < long, "{what}");
+    }
 }
 
 /// A running line gets no crossover onto a blueprint leg it would keep off, nor an offer of one; once that leg is built

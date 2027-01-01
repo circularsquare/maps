@@ -8,6 +8,7 @@ use super::compile::{WAY_AB, WAY_BA};
 use super::geom;
 use super::net::{path_dir, path_edge, path_key, run_stop_nodes, LineData, Network, PathEntry, StopRules};
 use super::runs::{serve_walk, service_rows, stand_list, Stand};
+use super::world::Op;
 use std::ops::Range;
 
 /// Where a waypoint is on the track.
@@ -68,6 +69,26 @@ impl TrackSpot {
     pub fn hop_via(&self) -> HopVia {
         (self.piece, self.key, (self.s.max(0.0) * 10.0).round() as u32)
     }
+
+    /// This spot after the cuts in `ops`. Read in decimetres as a search reads it (`CycleInput::past_splits`): a crossover
+    /// may start right at a waypoint, which both must then have on the same side of the cut.
+    pub(crate) fn past_splits(mut self, ops: &[Op]) -> TrackSpot {
+        let (piece, _, dm) = self.hop_via();
+        let (now, s) = after_splits(ops, piece, dm as f64 / 10.0);
+        if now != piece {
+            (self.piece, self.s) = (now, s as f32);
+        }
+        self
+    }
+}
+
+/// Where the spot `s` m along `piece` is once the splits in `ops` have cut it, for what no cut carries: an edit still being
+/// tried. The lines on the map are carried by the cut itself (`TrackRemap`).
+pub(crate) fn after_splits(ops: &[Op], piece: u32, s: f64) -> (u32, f64) {
+    ops.iter().fold((piece, s), |(piece, s), op| match *op {
+        Op::Split { edge, s: cut, new_edge, .. } if edge == piece && s >= cut => (new_edge, s - cut),
+        _ => (piece, s),
+    })
 }
 
 impl Network {

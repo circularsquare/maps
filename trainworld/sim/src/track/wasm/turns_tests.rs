@@ -103,6 +103,7 @@ fn t7639_the_nearest_spot_on_each_side_decides() {
     waypoints_past_an_end(7000.0, &[6930.0]);
     a_waypoint_no_trip_reaches();
     an_end_with_a_crossover_gets_no_second();
+    two_waypoints_past_an_end_stay();
 }
 
 /// West (1000), Mid (3000) and East (5000), a Terminal where `terminal`, on a built double `len` m long, with a station at each of `more`: line 0
@@ -283,6 +284,33 @@ fn a_waypoint_no_trip_reaches() {
         a.settle_owed();
         assert!(!a.line_broken(0) && xos_past_east(&a).len() == 1, "{what}: {:?}", xos_past_east(&a));
     }
+}
+
+/// T-8591 (R25): two waypoints past West, where the cut for a crossover leaves those nearer the station on the new piece.
+fn two_waypoints_past_an_end_stay() {
+    use crate::track::wasm::test_util::{click_via, runs_with_vias_at};
+    let trip = |clicks: [(u32, f64); 2]| {
+        let what = format!("waypoints {clicks:?}");
+        let (mut a, [west, ..]) = past_east(true, 9000.0, &[], false, TrackKind::Regular, false, &[]);
+        assert_eq!(a.set_line_exact(0, true), 0, "{}", a.issues());
+        for (slot, x) in clicks {
+            let by = a.line_visits(0).chunks(7).find(|v| v[2] == west as f64).unwrap()[3] as u32;
+            assert_eq!(click_via(&mut a, 0, slot, x, Some(by)), 0, "{what}: {}", a.issues());
+        }
+        runs_with_vias_at(&a, 0, &clicks, &what);
+        let xos: Vec<f64> = singles(&a).into_iter().map(|s| mid_x(&a, s).round()).collect();
+        (route_secs(&a, 0), xos)
+    };
+    let mut slow = vec![];
+    for (near, far) in [(0, 0), (1, 1), (0, 1), (1, 0)] {
+        let clicks = [(near, 850.0), (far, 500.0)];
+        let (on, turned) = (trip(clicks), trip([clicks[1], clicks[0]]));
+        // The order of clicks costs no more than the search's own tie. (A second over: 0 at 850 then 1 at 500 is 20.07 s slower.)
+        if on.0 > turned.0 + crate::track::params::XO_TIE_S + 1.0 {
+            slow.push(format!("{clicks:?}: {on:?}, the other way round {turned:?}"));
+        }
+    }
+    assert!(slow.is_empty(), "seconds and crossovers: {slow:#?}");
 }
 
 /// T-8583: at West trains already turn over a crossover drawn 300 m past it. The arrow at East, with a station at the track's

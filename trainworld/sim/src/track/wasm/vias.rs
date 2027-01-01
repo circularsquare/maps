@@ -134,8 +134,7 @@ impl TrackApi {
 
     /// Line `d`, which has the waypoint `via`, over the crossovers it needs: `finish_placer`'s answer.
     fn lay_for_via(&mut self, id: u32, d: &LineData, via: TrackSpot, from: &EditFrom) -> Option<u32> {
-        let xy = self.w.net.via_xy(&via);
-        let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d.clone(), via, xy }, from.clone());
+        let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d.clone(), via }, from.clone());
         self.finish_placer(id, outcome)
     }
 
