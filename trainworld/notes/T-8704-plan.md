@@ -1,140 +1,148 @@
 # T-8704 plan, with T-8652 and T-8699: a slow line runs as many trains as it can
 
-Track lead, 2027-01-01. One plan for three tasks that all decide about late trains. [M] = counted on built code by t8651's builder, [R] = read in the code, [E] = estimate.
+Track lead. Third version, 2027-01-01 evening: the check (`T-8704-check.md`) is worked in, for master after T-8651 and with T-8665 (tree fastfirst). [M] = counted on built code, [R] = read in the code, [E] = estimate. Nothing was run for this version.
 In a player's words: a slow line that lets expresses pass runs as many trains a day as it can, and nobody has to set anything.
 
-**Second version, 01-01 afternoon:** Anita's words through the orchestrator are in (running much less often because of extra waits should be looked into and probably capped; a longest wait per line with a little padding is a yes; needing more
-trains in the worst case is fine), T-8651 alone is counted (neutral, lands by itself), L17 is explained, and landing 3 has its plan.
+**Anita's yes, 01-01:** "lets do the spare time change for line schedulling. generally want to maximize trips if ur just setting trian count". It also covers lines that share a junction, which on 12-19 was "a bit too complicated for now" (a-2026-12-19-68).
+**Waits for T-8665 on master** (same file, `timing.rs`).
 
-**Anita said yes, 01-01 18:38:** "lets do the spare time change for line schedulling. generally want to maximize trips if ur just setting trian count". **Differs from her 12-19 answer** on lines that share a junction (a-2026-12-19-68, "this seems a bit too complicated for now"): they need it too, see "Which lines".
+## What changed since the check
+| The check said | Now |
+|---|---|
+| Up to 20 tries, no bound, no fallback | At most 7 tries a slot. "Edit time" has the bound, the early count and the fallback |
+| The wait is cleared in the wrong place; nudges never settle | **Nothing is cleared.** The stored wait stays unless another runs 1% more trips, so most edits settle once, and nudges work as today |
+| `floor` runs before the search (T-8665) | `floor` no longer puts runs of these lines back on average waits, so there is nothing to wipe (its rule for trains beside a moved one stays) |
+| The slowest line is searched against old times | Accepted and counted; see "With T-8665" |
+| Readers, two tests, `LEK1`, commands, wording | In their sections |
 
 ## Rule
-**A line set by number of trains waits at its ends as long as makes it run the most trips a day. On a tie, the shortest wait. Never over a tenth of its round trip.**
-- A trip counts as run if a train is there to take it. Waiting longer spaces the trains out, so fewer trips are planned but fewer are missed.
-- The wait is stored per line, part of the day and end, as now, but in seconds. It replaces whole gaps between trains and T-8683's 1 in 10.
-- **The tenth is the cap Anita asked about**: waits at the ends never make a line's timetable over a tenth thinner. It costs nothing on the 15 lines tried, where the longest useful wait is 6.4% of the round trip; a twentieth would cost 8 trips of 1,771.
-- Aim for the most trips, not for a train at every departure: big L93 runs 90 half a minute in, and 78 by the time no departure is without a train.
+**A line set by number of trains keeps its wait at the ends unless another runs at least 1% more trips a day. The choices are none, 0.5, 1, 2, 3.5 and 5% of its round trip, never under half a minute.**
+- The best choice wins; on a tie the shortest. A trip counts as run if a train is there to take it: the timetable's departures minus those whose train comes too late.
+- 5% is the cap Anita asked for: waits at the ends never make a timetable over a twentieth thinner.
+- Stored per line, part of the day and end, in whole seconds, half at each end, or all at one end if only that end has late trains. It replaces whole gaps and T-8683's 1 in 10 on these lines.
 - Lines that keep a headway stay as they are: whole gaps, and more trains for them, which she is fine with.
-- Waits on the way, at passing stations, get no cap of their own: landing 2 makes them shorter and landing 3 lets the player cap them. By my script they are over a tenth of the round trip on 20 of 640 lines set by number of trains now, and on 11 after
-  landing 2 (over a fifth: 3, then 2, both on the big save).
+- **These lines always keep their trains' own waits** (`has_end_wait` is true for each slot the rule covers, also at no wait). Until now such a slot without a stored wait went through `floor`, which puts a whole run back on average waits when its trains are late.
 
-Why one rule is enough: T-8652 makes the round trip honest (the waits trains really have), and master's surplus minute per wait, which late trains lived on, becomes this wait, sized per line. T-8652 alone loses trips; the wait alone
-leaves Korea's Line 9 with 196 minutes of waits it doesn't make. Nothing simpler works: a fixed surplus is what master has, and it is too much for Line 9 and too little for short lines.
+Why one rule is enough: T-8652 makes the round trip honest, and master's surplus minute per wait, which late trains lived on, becomes this wait, sized per line. T-8652 alone loses trips; the wait alone leaves Korea's Line 9 with 196 minutes of waits it doesn't make.
+
+**Why the stored wait is not cleared.** A search from nothing was asked for on 12-20, as a result that depends on edits could differ after a reload. Since Anita's answer that day (a-2026-12-20-43) the wait is part of the timetable: stored, and read back unchanged. So edit and reload agree. Two ways
+of building the same network can end on different waits, each close to the best. Lines sharing a junction were left out for the same reason, so they can come in.
+
+## Which lines
+Every line set by number of trains, with 2 or more, that runs both ways, also where it shares a junction. Left out as now: loops, one-way lines, daily timetables, and lines whose parts of the day mix. Typical L10, L22 and L27 share a junction; without them the typical save gains nothing.
 
 ## What it gives [M]
-Trips run on a weekday, all lines that wait at passing stations. T-8652 as built:
+Trips run on a weekday, all lines that wait at passing stations. The last column has the best of the six choices on 15 lines only, the worst losers, tried one at a time with the others held still (`scratch/t8651/plan_full.log`):
 
-| Save | Master | T-8652 alone | With the best wait on the lines tried |
+| Save | Master | T-8652 alone | With the wait on the lines tried |
 |---|---|---|---|
 | Typical | 793 | 792 | 805 |
 | Korea | 4,562 | 4,641 | none tried |
-| Big | 5,794 | 5,814 | 5,853 |
-| 8ng66bk6 | 8,151 | 8,081 | 8,114 |
+| Big | 5,794 | 5,814 | 5,851 |
+| 8ng66bk6 | 8,151 | 8,081 | 8,113 |
 | 2zx44bbq | 5,151 | 5,076 | 5,087 |
 
-The wait was tried on 15 lines, picked as the worst losers, one at a time with the others held still (`scratch/t8651/room_now.log`):
-
-| Line (trains) | Master | T-8652 alone | Best, at how many minutes more a round trip |
-|---|---|---|---|
-| 8ng66bk6 L126 (3), L125 (3) | 59, 66 | 54, 63 | 64 at 5; 71 at 5.5 |
-| 8ng66bk6 L96 (2), L99 (6) | 83, 71 | 75, 65 | 83 at 1.5; 72 at 2 |
-| Big L59 (5), L93 (3) | 52, 85 | 47, 78 | 54 at 5.5; 90 at 0.5 |
-| Big L121 (2), L111 (7) | 76, 129 | 72, 120 | 80 at 2.5; 132 at 5 |
-| Typical L10 (11), L27 (7) | 200, 145 | 199, 145 | 207 at 0.5; 148 at 0.5 |
-| Typical L22 (5) | 128 | 124 | 126 at 0.5 |
-| 2zx44bbq L66 (3), L58 (2) | 119, 27 | 115, 23 | 122 at 2.5; 27 at 2.5 |
-| **Typical L17 (5)** | 124 | 117 | **117 at 0** |
-| **2zx44bbq L75 (7)** | 419 | 378 | **378 at 0** |
-| All 15 | 1,783 | 1,675 | 1,771 |
-| Without the last two | 1,240 | 1,180 | 1,276 |
-
-- **On 13 of the 15 it works**: 3% more trips than master together, and only L22 stays under it (by 2).
-- **Not shown yet: 8ng66bk6 and 2zx44bbq as a whole.** They are still 37 and 64 trips under master, with most of their lines not tried. Step 0 tries them all.
-- The steps must be small. In steps of 1 minute a round trip the 15 run 1,760, in steps of 2 minutes 1,745, against 1,771 in half minutes. Only the short lines need them: the five over 100 minutes lose 1 trip between them at a minute.
+- The 15 lines: master 1,783, T-8652 alone 1,675, with the wait 1,768. Twenty finer steps up to a tenth give 1,771, so the six are enough. Other sets of five gave 1,748 to 1,769: the small steps matter most.
+- **Korea's Line 9: 92 to 128 trips** from T-8652 alone.
+- **Not shown: 8ng66bk6 and 2zx44bbq as a whole**, still 38 and 64 under. Step 0 decides.
+- These are from before T-8665. Step 0 counts master again with it.
 
 ### The two it doesn't help
-- **L17: the game settles it at a rate its trains can't keep.** Explained [M for the numbers, R for the cause in `settle.rs`]:
-  - Its round trip is 75.3 minutes, and five departures come round in 74.4 (4.033 an hour needs 5.06 trains, it has 5). So each train just misses its turn and waits for the one after: one departure in six has no train. That is 27 of 32 run,
-    exactly the count for the morning. The evening has the same rate and should lose about as many; that count shows 26 of 26, so its timetable already leaves them out.
-  - "Never, at any extra minutes" in `T-8652.md` comes from the test, not the line: it scales the rate by the old round trip, so the line needs 5.06 trains at every step.
-  - Cause: where a wait and a rate chase each other, the settle stops a count line up to 3% short of trains (`Swing`), because the longer round trip held the waits its trains need. The wait at the ends does that now, so step 2 stops it with trains
-    to spare, as it does lines on a headway. That drops an exception. At the rate that fits, 3.98 an hour, I expect about 126 trips (master 124) [E].
-  - The other 14 lines fit their trains. No count has looked at the rest of the saves; step 0 does, as a line of 5 trains that is 1% short loses one trip in six.
-- **L22** is the same way round: 70.1 minutes then, 69.3 now, with 127 departures in the timetable against 129. It misses 3, and half a minute wins back 2 of the 4 it lost.
-- **L75's round trip did get longer**: 31.5 minutes in the 12-31 build, with no waits at all, and 32.6 now. By my script the new rule makes its trains wait 1.1 minutes, which is the whole difference. So a wait appeared; no wait
-  got a longer gap. Two things could do that, and step 0 tells them apart:
-  1. Its trains come every 4.5 minutes, so they may wait about 3.5 at most. With master's gap (60 s or more) letting an express by takes too long, so they never wait and the express follows. With a 1 s gap it fits. Then the express
-     gains and the local loses, and 419 was real.
-  2. On master its trains run through an express that left ahead of them, which T-8652 mends (`T-8652.md`, mend 3). Then 419 was never real.
-  If it is the first, landing 2 is the likely cure (a wait only where it is worth it; my script has 1.1 down to 0.9, so not all of it), and L75 comes back to me with the express's gain beside its loss.
+- **Typical L17 (124 to 117): the game settles it at a rate its trains can't keep.** Five departures come round in 74.4 minutes and its round trip is 75.3, so each train just misses its turn: one departure in six has no train. That is 27 of 32 in the morning, as counted. "Never" in
+  `T-8652.md` comes from the test, which scaled the rate from the old one. Cause [R]: where a wait and a rate chase each other, the settle stops a count line on the side where it is short of trains (`settle.rs` `Swing`, up to 3%), as the longer round trip held the waits its trains need.
+  The wait at the ends does that now, so step 2 stops it on the side with trains to spare, as it does headway lines. I expect about 126 [E].
+- **2zx44bbq L75 (419 to 378): open.** Its trains wait 1.1 minutes where they never waited. Either master's 60 s gap made letting an express by too long for a train every 4.5 minutes, and 419 was real; or its trains ran through an express that had left, and it wasn't. Step 0 tells which.
 
-## Which lines
-Every line set by number of trains that runs both ways, **also where it shares a junction with another line**. Left out as now: loops, one-way lines, daily timetables, and lines whose parts of the day mix.
-- Typical L10, L22 and L27 share a junction [M, `T-8652.md`]. Without these lines the typical save gains nothing.
-- They were left out because a search began from the wait stored before, so the same network could end in two ways. Step 3 clears it first.
+## Is landing 1 worth it?
+**Yes, if step 0 passes.** It is a gain on three saves, Line 9 gets a third more trips, and the code ends up with fewer rules than now ("Deletes"). If step 0 fails, **the smaller version**: T-8652 and the search are dropped, whole gaps on these lines go with T-8683's cap (it has a cliff at 10 and 20 trains), and
+landings 2 and 3 are built on master as it is. Then late trains keep today's rule (they leave right behind the express), Line 9 stays at 92 trips, and the round trips shown stay too long. Landing 2 would have to be counted again without T-8652.
 
 ## Steps
-**Landing 1 (T-8652 and T-8704 together; neither lands alone).** Start from branch `tw/keep-t8652`, after T-8651 is on master.
-0. **Count first, no new rule built.** Extend `scratch/t8651/tmp_room.rs` to every count line of the five saves that misses a trip or runs fewer than on master: the steps of step 4, **with the rate at trains / (round trip + wait)**, not scaled from the old rate. Print each slot's rate times round trip against
-   its trains, as settled. Print each slot's round trip and wait on master, and with both (T-8651 alone moves no line of the 15). For L75, print
-   on master each local that doesn't wait: is the express still to come (cause 1) or has it left (cause 2)? About 10 minutes of run [E]. **Go on if each save's total is at least master's, leaving out trips master only ran by running through
-   an express, and L17's and L75's kinds are explained.** Else stop; I decide with the table.
-1. The stored wait becomes gaps on a headway row or seconds on a count row (`line_end_k`, one enum). `gaps_s` gives seconds for both. `round_trip_at` adds the seconds; `N / (N - k)` goes. `trip_parts` and `busy_trains` count whole trains only
-   for gaps.
-2. `settle.rs`: a count line whose rate and round trip circle is settled with trains to spare, as headway lines are.
-3. `owe_end_k` clears a count line's wait before the edit settles. Then the search starts from nothing every time.
-4. `count_end_wait_k` becomes the rule: try 0, then half a minute more a round trip each time (a 200th of the round trip where that is longer), up to a tenth of it, half at each end, or all at one end if only that end has late trains. Keep the try with the most trips (planned less late, `missed_gaps`). Stop when no
-   train is late, when the planned trips alone are no more than the best, or after 20 tries. `TRAINS_PER_END_GAP` and the merge test in `count_own_end_slot` go.
-5. New level file, `END_GAPS_LEVEL` to it: a save below it searches every line once on load. Old gaps on count rows are dropped.
-6. Docs "Round trips on the trains' own waits", "The floor", the settle's circling lines; wiki `slower-trains.md`; one changelog item.
+**Landing 1.** From master with T-8665. T-8652's part is what `fdc53a502` (branch `tw/keep-t8652`) has over T-8651: take it over by hand, as T-8665 rewrote the loop around `passing_waits`. T-8652 and T-8704 land together.
+0. **Count first.** With T-8652 in and nothing else. Copy `tmp_room2.rs`, `tmp_plan.rs`, `tmp_count2.rs` and `cmp_trips.py` from `scratch/t8651/` to your own scratch folder; a temporary test goes in `timing/tests.rs` and out again after:
+   `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test <its name> --nocapture --secs 900`.
+   - Master with T-8665, then with T-8652: trips run, missed, and departures without a train, per line, on the five saves.
+   - Every line the rule covers that misses a trip: the six choices, **with the rate at trains / (round trip + wait)**, not scaled from the old rate.
+   - Each slot's rate times round trip against its trains, as settled: lists every line like L17.
+   - L75 on master: each local that doesn't wait, is the express still to come or has it left?
+   - T-8683's pairs, N and N + 1 trains.
+   - **Go on if each save's total is at least master's**, leaving out trips that ran through an express and lines like L17 (step 2's). Else stop; I decide with the table between the smaller version and landing 2 in the same landing.
+1. `Network::line_end_k` becomes an enum: `Gaps([k0, k1])` on a slot that keeps a headway, `Secs([s0, s1])` on a slot set by number of trains. A value of the other kind counts as none (`end_k_of` is the one place that checks), so switching a row never reads 90 seconds as 90 gaps.
+   `gaps_s` gives seconds for both, `round_trip_at` adds them, `N / (N - k)` goes. `trip_parts` and `busy_trains` count whole trains for gaps only.
+2. `settle.rs`: `side` is trains to spare for every line; `bounds` stays as it is. A line held has trains for its rate.
+3. `has_end_wait` takes in each slot `count_own_end_slot` allows; the junction test there goes.
+4. `count_end_wait_k` becomes the rule: the stored wait, then none and the five, each at rate `trains / (round trip without a wait + wait)`. Skip a choice whose whole timetable doesn't beat the best by 1%; stop when no train is late. The stations are set up once a run, as now; each try only times that line's own trains.
+5. **Edit time, now**, before the save format and the tests: see below.
+6. `LEK1` keeps its four numbers. Which kind they are follows from the row's own setting, so no tag. New level file, `END_GAPS_LEVEL` to it: a save below it drops the rows of lines set by number of trains and searches them once on load.
+7. Docs "Round trips on the trains' own waits", "The floor", the settle's circling lines; wiki `slower-trains.md`; one changelog item. The temporary tests go.
 
-**Landing 2: T-8699 part 1** (`T-8699-plan.md`): a slow train waits only for a wait at most 5 times what it saves. By my script it takes trains that come in late on count lines from 3,297 to 2,235 of 42,004, before any wait at the ends, and
-their rate up 0.7%. It goes second so each change is judged alone. Land it if no save runs fewer trips than after landing 1.
+**Landing 2: T-8699 part 1** (`T-8699-plan.md`): a slow train waits only for a wait at most 5 times what it saves. Lands if no save runs fewer trips than after landing 1.
+**Landing 3: T-8699 part 2** (`T-8699-plan2.md`): the longest wait a player sets.
 
-**Landing 3: T-8699 part 2**, the longest wait a player sets, Anita's yes 01-01: `T-8699-plan2.md`. It only lowers a limit, and the wait at the ends follows by itself.
+**After:** T-8692. T-8302 is done by landing 1: close it.
+- **T-8748 is not part of this, and goes before step 0.** A weekend rate a hair off the weekday's makes `lattice` call it a weekend of its own, and `stations_of` then skips all the line's waits. Landing 1 settles weekends apart for more lines, so it would meet this more often. It is small and moves trip counts.
+- **T-8750 is not part of this; it goes after landing 2, in one plan with T-8671.** Both are about a train's other waits on the same trip: T-8750 the later ones, T-8671 the earlier ones. Landing 2 takes many of those waits away, so count both again then.
 
-**After:** T-8692 (an express pays the average delay twice; its plan stands). T-8671 (waits added up over a trip) should be counted again then. T-8302 is done by landing 1: close it.
+## With T-8665
+`fit` times each run after the faster ones it waits for, then searches.
+- A middle line set by number of trains keeps its own waits without a stored one (step 3), so the slower line reads the trains that really run.
+- If a middle line gets a new wait in the same edit, the slower one was searched against its departures from before. The second timing puts every train's waits at the passing stations right, so no express runs through a local. Only the length of the wait at the ends can be off, and the next edit there looks again.
+- Lines that wait and are waited for are in 47 of 149 saves, 10 waiting runs of 81 on the big one wait for each other. **Count it at the end:** if the trips that really run are over 1% under what the search found on a save, the lines that wait for a changed one are searched once more in the second timing. Not built before that count asks for it.
+
+## Edit time
+**Bound from the code [R].** What is new on an edit:
+- Tries: 7 at most for each slot of each line owed a search (the edited lines and those sharing a passing station or junction with them, as today). A try is `train_waits` on that line's own weekday departures both ways, which `passing_waits` already does once for the same line in the same edit, and builds no profile. So the
+  search costs at most 7 times the part of `passing_waits` that isn't profiles. On the big save 41 such lines wait, and 40 have a late train, so nearly all of them will search when owed.
+- The second settle: only when a wait changes, and over `sharing_closure` of the changed lines. Owed lines share track with an edited one, so this is never more lines than the edit's own settle went over, from rates that are nearly right. Today an edit that changes a gap costs the same. A nudge in the timetable settles nothing first; there this is the only settle, as today.
+- Junction lines are searched for the first time. Previews, held drags and undo search nothing, as now.
+
+**Count it at step 5:** `agent_cargo.py wasm`, then `node trainworld/checks/edit-work.mjs <tree> --saves big`, then typical. Beside it, from a temporary test on the big save, for the same kinds of edit: lines searched, tries, second settles (`rt.own_end_rounds`, and master's number).
+
+**Over 3% more work on either save:**
+1. If it is the tries: a line beside the edit tries only its stored wait and none; only the lines edited get all choices. Count again.
+2. If it is the second settle: 1% becomes 2%. Count again.
+3. Still over: stop, report the table. Then the smaller version, unless I find better.
 
 ## How it is judged
-- Trips that really run on a weekday against master, five saves, `tmp_count2.rs` and `cmp_trips.py`. Never the share missed.
-- Landing 1: every save at or above master, Korea at least 4,600, Line 9 at least 120 (master 92). No line over 2% and 2 trips under master, apart from ones named with a cause.
-- A search judges with the others held still, and then the lines settle again. If the trips that really run come out over 1% under what the search found on a save, stop and report.
+- Trips that really run on a weekday against master with T-8665, five saves. Never the share missed.
+- Every save at or above master, Korea at least 4,600, Line 9 at least 120. No line over 2% and 2 trips under master, apart from ones named with a cause.
 
 ## What the player will see
-Slow lines set by number of trains skip fewer trips. Many stand some seconds to a few minutes longer at the ends. The line's panel already has the row for it, "Waiting at the ends for faster trains". Old saves get it when they load. Seoul Line 9 and lines
-like it run far more often. Trains leave right behind the express (T-8652). No new control, no new string.
-
-- **Adding a train** can still, now and then, not add a trip, as the trains then meet other expresses. The jump at 10 and 20 trains is gone.
+Slow lines set by number of trains skip fewer trips. Many stand half a minute to a few minutes longer at the ends; the line's panel already has the row, "Waiting at the ends for faster trains". Old saves get it when they load. Seoul Line 9 and lines like it run far more often. Trains leave right behind the express (T-8652). No new control or string.
+- **Adding a train can still lose a trip or two now and then**, as the trains then meet other expresses. So the task's "adding a train never lowers the trips" can't be promised. Its goal should read: "a line set by number of trains runs the most trips its waits at the ends allow". The drop at 10 and 20 trains is gone.
 - Track rule rows: 0 added, 0 removed. Goals: none less true.
-- Derived state: the stored wait, as now: searched once per edit that touches the line or its neighbors, saved, put back by undo.
-- **Edit time:** where no train is late, one try, as now. Else up to 20 tries over that line's own trains, no world scan and no profile built. A line with a wait also settles and is timed once more, as today. Previews and undo search
-  nothing. `edit-work.mjs` on typical, then big, decides: over 3% more work on either comes back to me.
+- Derived state: `line_end_k`, as now: searched on edits that touch the line or its neighbors, saved, put back by undo.
 
 ## Readers of the stored wait
-`gaps_s`: `end_stand`, `trip_len_var` (service.rs), `whole_stand` (timing.rs), gap_pass.rs:553. `end_stand`: boarding/day.rs:469, spacing.rs:241. `trip_parts`: `busy_trains`, read by wasm/service.rs:511. `end_k_of` or `line_end_k`: net/service.rs, net/append.rs,
-net/edit.rs:727, net/store.rs, save/blocks/late.rs:513-527, world/history.rs:1220 and 1242, world/load.rs:770, timing.rs (`cluster_key`, `has_end_wait`, `floor`). One owner: `Network::line_end_k`. A row switched between count and headway must drop the old one; check that the edit's own search does.
+`gaps_s`: `end_stand`, `trip_len_var` (service.rs), `whole_stand` (timing.rs), gap_pass.rs. `end_stand`: boarding/day.rs, spacing.rs. `trip_parts`: `busy_trains`, read by wasm/service.rs. **`LineSvc::end_waits`, read by wasm/schedule.rs for the panel's row: gives seconds as stored.** **`LineRates::end_k` (world.rs), undo and redo: takes the enum
+whole.** `end_k_of` or `line_end_k`: net/service.rs, net/append.rs, net/edit.rs, net/store.rs, save/blocks/late.rs (`LEK1`), world/history.rs, world/load.rs (`retime_with` compares kind and value), timing.rs (`cluster_key`, `has_end_wait`, `floor`).
 
 ## Deletes
-`TRAINS_PER_END_GAP`; the `N / (N - k)` round trip; the merge test in `count_own_end_slot`; the settle's own side for count lines; what T-8652 already deletes (`LATE_LEAD_S`, the late block in `passing_waits`, `Outcome::behind`).
+`TRAINS_PER_END_GAP`; the `N / (N - k)` round trip and `end_gap`'s count half; the junction test, and `Capacity::shares_merge` with what only it reads; `floor`'s run test for these lines; the settle's own side for count lines; what T-8652 deletes (`LATE_LEAD_S`, the late block in `passing_waits`, `Outcome::behind`).
 
 ## Tests
-- `end_gaps_take_at_most_a_tenth_of_the_trains` becomes "a line never runs fewer trips than with no wait", same pairs, every timing. Step 0 also runs the pairs: 3/6, 9/6, 12/7 and 3/3 run fewer trips
-  with T-8652 than on master (47.5, 150.8, 196.0, 47.6), and nobody has tried the wait on them. One still under master comes back to me.
-- `late_locals_at_a_merge_leave_right_behind`: at least T-8652's 145 trips.
-- New case inside one of those: a line whose rate and wait circle has the trains for its rate (L17's shape; if 2 tries don't make one, say what is needed).
-- **Changed expectations, approved here:** `t7192_count_pairs_wait_both_ways_at_every_phase` drops its `[1, 1]` gaps and "no local lost" on count pairs; `t7192_end_k_survives_a_reload` and `t7200_line_rows_carry_each_ends_wait` expect seconds. List each,
-  old and new. "No express runs through a local" stays everywhere.
-- No stored wait is over a tenth of its line's round trip (one line in the first test).
-- The same edit made twice, and undone and made again, gives the same wait.
-- Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, `held-saves.mjs --landing`, `edit-work.mjs <tree> --saves typical` then `big`, the five-save count, and one game run on Korea at Line 9 at 08:00 (no train drawn over another).
+- `end_gaps_take_at_most_a_tenth_of_the_trains` becomes "a line never runs fewer trips than with no wait, and no stored wait is over a twentieth of its round trip", same pairs, every timing. 3/6, 9/6, 12/7 and 3/3 ran fewer trips with T-8652 than on master (47.5, 150.8, 196.0, 47.6); one still under comes back to me.
+- **Changed expectations, approved here.** List each, old and new:
+  - `t7192_count_pairs_wait_both_ways_at_every_phase`: no `[1, 1]` gaps, no "no local lost" on count pairs.
+  - `t7192_end_k_survives_a_reload`, `t7200_line_rows_carry_each_ends_wait`: seconds.
+  - `late_locals_at_a_merge_leave_right_behind`: "the local stores no end wait" and "0 missed" go; in their place at least as many trips run as on master. Its comment follows.
+  - `a_moved_express_costs_its_local_no_trip`: "stores no end wait" and the `shares_merge` line go. "No more trips missed after the move than before" stays. Its last line ("went back to the average waits") tests `floor` for moved trains: if that can no longer happen here, say so and ask.
+  - A test that wants a circling count line held short of trains: the other side now, with trains for its rate.
+- "No express runs through a local" stays everywhere.
+- New, inside one of those: a row switched between number of trains and headway reads no old wait. Undo and making the edit again give the same wait.
+- L17's shape, if 2 tries make one: a circling line has trains for its rate.
+- Commands: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`; `node trainworld/checks/held-saves.mjs --landing`; the two `edit-work.mjs` runs again if code changed since step 5; the five-save count; one game run on Korea at Line 9 at 08:00 (no train drawn over another).
+- **`held-saves.mjs` passed on t8651's tree before its landing (12 saves, 0 failures); take master's result first.** It compares with the rates pinned for each save and refuses a line whose peak rate falls over 2%. Lines with a wait of 3.5 or 5% will be refused. Approve such a line with `--fewer-trains <save> <id> --why` only with its trips run a day beside it, at least master's. Any other: report.
 
 ## Production files
-trainworld/sim/src/track/timing.rs#count_end_wait_k#search_end_k#has_end_wait#cluster_key#passing_waits#stations_of#floor
+trainworld/sim/src/track/timing.rs#count_end_wait_k#search_end_k#has_end_wait#cluster_key#passing_waits#stations_of#floor#fit
 trainworld/sim/src/track/overtake.rs#*
-trainworld/sim/src/track/service.rs#gaps_s#trip_parts#end_gap#busy_trains#round_trip_at#count_own_end_slot
+trainworld/sim/src/track/service.rs#gaps_s#trip_parts#end_gap#end_waits#busy_trains#round_trip_at#count_own_end_slot
+trainworld/sim/src/track/capacity/limits.rs#shares_merge
 trainworld/sim/src/track/world/settle.rs#Swing#hold_circles
-trainworld/sim/src/track/world/load.rs#owe_end_k#retime_with
+trainworld/sim/src/track/world/load.rs#retime_with
 trainworld/sim/src/track/world/history.rs
+trainworld/sim/src/track/world.rs#LineRates
 trainworld/sim/src/track/net.rs
 trainworld/sim/src/track/net/service.rs
 trainworld/sim/src/track/net/append.rs
@@ -144,6 +152,7 @@ trainworld/sim/src/track/save.rs#END_GAPS_LEVEL
 trainworld/sim/src/track/save/decode.rs
 trainworld/sim/src/track/save/blocks/late.rs
 trainworld/sim/save-levels/T-8704.level (new)
+trainworld/sim/src/track/wasm/schedule.rs
 trainworld/sim/src/track/timing/tests.rs
 trainworld/sim/src/track/overtake/tests.rs
 trainworld/sim/src/track/wasm/t1071_tests.rs
@@ -153,15 +162,6 @@ trainworld/wiki/slower-trains.md
 trainworld/changelog/next.json
 
 ## Estimate
-Step 0 half an hour. Landing 1 four to five hours of an Opus builder, best t8651's own, who has the code and the counts; T-8652's part is built and reviewed. Opus because a wrong wait is quiet. Landing 2 about 90 minutes, landing 3 about two hours. All three are for the next update.
-
-## For Anita
-What changes from what she agreed: on 12-20 whole gaps between trains, on 12-19 not on lines that share a junction. Draft:
-
-> Slow trains that let expresses pass sometimes come in too late for their next trip, and then that trip doesn't run. May every train of such a line wait a little longer at the ends, only where the line then runs more trips a day, and never more than a tenth of its round trip? It is for lines set by number of
-> trains, also ones that share a junction. Example from a player's save: a line with 3 trains and a 95 minute round trip runs 59 trips a day in 0.6. With this and 5 minutes more it runs 64. On most lines it is half a minute to 5 minutes. You said yes to whole gaps
-> between trains before, but on a line with 3 trains that parks one of them.
-
-**Not asked for:** nothing else. Tell her with it: the cap is a tenth, and it costs none of the gain on the lines tried.
+Step 0 about an hour with T-8652 taken over onto T-8665. Landing 1 four to five hours more, an Opus builder, best t8651's own. Opus because a wrong wait is quiet. Landing 2 about 90 minutes, landing 3 about two hours.
 
 VERDICT: simplest
