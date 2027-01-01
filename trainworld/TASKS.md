@@ -229,6 +229,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2026-12-31, agent t8590)
   - Context: About 320 texts have no translation and 21 have an older English behind them, in each language. Started before the cut; what Anita rewords afterwards is redone alone (i18n.mjs --stale lists it).
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
+- T-8596 [P3] {L:translations} Table headings fit in every language
+  - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
+  - Goal: No heading overlaps or pushes a table wider than its window, in any language
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -314,7 +317,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8595 [P2] {L:buses} Buses don't reach 94 km/h on ordinary streets
+- T-8595 [P2] {L:buses} Buses don't reach 94 km/h on ordinary streets (taking, 2026-12-31, agent tbus)
   - Context: Landing 1 of notes/T-8317-plan.md (model and tests there). Anita 12-31: 'a bus in a town can reach 94 km/h on a normal street if the stops are really far apart? that does seem a bit buggy. maybe we should do this change even earlier?' For 0.6.
   - Goal: A bus on a street drives at the street's speed, however far its stops are
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
@@ -633,3 +636,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
+- T-8597 [P4] {L:translations} An open line panel changes language whole
+  - Context: From T-8590: switching language with a line's panel open left 'Turning is full' in English, though its translations exist. Not traced; not compared with a panel opened straight in the other language.
+  - Goal: Everything on screen is in the new language right after switching
