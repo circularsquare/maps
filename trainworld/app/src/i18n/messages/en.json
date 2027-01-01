@@ -3452,6 +3452,7 @@
   "tripView.ride": "{line} from {from} to {to}",
   "tripView.rideDetail": "{stops, plural, one {# stop} other {# stops}}, {time} on the {vehicle, select, train {train} tram {tram} bus {bus} cabin {cabin} other {boat}} after a {wait} wait{crowded, select, true {; effective time {perceived} with crowding} other {}}",
   "troubleList.crowding": "{name} crowding",
+  "troubleList.below": "{name} running less often than set",
   "troubleList.capacity": "{name} at {pct}% of capacity",
   "troubleList.full": "{full}/{trains} {vehicle, select, train {trains} tram {trams} bus {buses} cabin {cabins} other {boats}} left full in past 24h",
   "troubleList.held": "{vehicle, select, tram {Some trams wait at the ends of the line because the track is full.} other {Some trains wait at the ends of the line because the track is full.}}",

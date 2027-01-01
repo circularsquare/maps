@@ -313,6 +313,8 @@
   padding: 2px 6px; border: 1px solid var(--rule); background: var(--bg); font-size: 12px; }
 .rows.pick.trouble-list > li { margin: 0 -6px; }
 .trouble-list .val { display: inline-flex; align-items: center; }
+/* this label is a sentence: cut off, it would lose the words that say what is wrong */
+.trouble-list li:has(.trouble-cut) > .grow { white-space: normal; }
 .trouble-fig { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
 .trouble-fig svg, .trouble-mark svg { width: 14px; height: 14px; }
 .trouble-mark { display: inline-flex; flex: none; }

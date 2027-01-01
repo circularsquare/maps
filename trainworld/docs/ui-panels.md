@@ -369,8 +369,13 @@ the button is gone.
   the tag's "+3:40" or "104%"); lines leaving riders at the platform (a person and the count, both red; the row reads "{line} crowding") [T-2934, T-2944] where
   at least 3% of those who came for their trains (each once) and 10 riders were left in the past 24 hours; lines
   whose trains left full at least a quarter of the time with fewer left behind (a train and
-  "26/81", same label); a bus line's hovers say buses and a ferry's boats [T-2941]; last, lines with no stations (its chip, an alert mark, the hover "No stations"; a click
-  selects the line). Within a kind the bigger figure goes first. A row's hover ends with a line starting
+  "26/81", same label); a bus line's hovers say buses and a ferry's boats [T-2941]; running lines that full track lowered
+  below what was set (chip and grey alert mark, "{line} running less often than set", the one row whose text wraps), listed
+  as long as a weekday or weekend row keeps its old number (`RowFigs.was`, behind the line panel's clock button; a lowered
+  weekend percent alone gives no row), with no hover and a click selecting the line, except where only weekends were
+  lowered: the hover says "Weekends" and the click opens the timetable window too [T-8484]; last, lines with no stations
+  (its chip, an alert mark, the hover "No stations"; a click selects the line). Within a kind the bigger figure goes first
+  (lowered lines keep the lines' own order). A row's hover ends with a line starting
   "Try: " that names what to do about it (a few words per kind of capacity limit, `fix` in
   `game/capacityKinds.ts`, none where trains reverse on bare track, T-7725; more trains for crowding; stations for a line with none; rebuilding the track
   for a broken line) [T-2933].

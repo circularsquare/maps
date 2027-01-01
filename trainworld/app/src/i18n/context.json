@@ -3415,6 +3415,7 @@
   "tripView.ride": "Hover tag title over a ride leg of a trip. line: \"Line 4\"; from, to: station names.",
   "tripView.rideDetail": "Hover tag second row over a ride leg. stops: 6; time: \"14 min\"; vehicle: train, tram, bus or boat (a ferry); wait: \"4 min\"; crowded: true when crowding adds noticeable time; perceived: \"17 min\".",
   "troubleList.crowding": "A row of the Issues list (map's lower right): a line whose vehicles leave full or leave riders behind. name: the line's name, e.g. \"Red\".",
+  "troubleList.below": "A row of the Issues list (map's lower right): a line that runs fewer trains than its timetable was set to, because the track is full. name: the line's name, e.g. \"Red Line\". The line may be a tram or cable car.",
   "troubleList.capacity": "First line of the hover on a row of the trouble list: a spot that is nearly full or over capacity. name: the kind of spot, e.g. \"Junction\" or \"Platform\"; pct: e.g. 95.",
   "troubleList.full": "Hover on a row of the Issues list: a line whose vehicles often leave full. full: e.g. \"12\"; trains: e.g. \"30\"; vehicle: train, bus or boat. h is hours.",
   "troubleList.held": "Hover on a row of the trouble list: trains are held back at the line's ends. vehicle: train or tram (a tram's track and stops have their own words).",

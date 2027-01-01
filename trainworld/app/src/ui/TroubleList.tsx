@@ -13,13 +13,13 @@ import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import { count, duration } from "../game/format";
 import { nameWithin, nearestStation } from "../game/places";
 import { readToday, type LineToday } from "../game/today";
-import type { LineInput, Selection, WorldView } from "../game/types";
+import type { LineInput, LineStats, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
 import { display, selection, tool, troubleOpen } from "../game/ui";
 import { brokenLineText, routeFaults, showFault, type RouteFault } from "../game/routeFaults";
 import { pickTool } from "./toolKeys";
 import { sortLines } from "../game/placeLineOrder";
-import { stationsById, world } from "../game/world";
+import { rowWas, stationsById, world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
 import { toLngLat } from "../map/geo";
 import { reversalsOf } from "../map/reversalMarks";
@@ -27,6 +27,7 @@ import { locateLine, locateStation } from "./locate";
 import { useClockQuery } from "./useClockQuery";
 import { vehicleOf } from "./inspector/schedule";
 import { crowdingShown } from "./inspector/CrowdingPanel";
+import { scheduleShown } from "./inspector/SchedulePanel";
 import { Chip, Icon } from "./widgets";
 import { t, tNumber } from "../i18n";
 
@@ -42,7 +43,7 @@ const NEAR_RHO = 0.9;
 
 type Item = {
   key: string;
-  /** worst first: 0 broken line, 1 reversal, 2 spot over capacity, 3 riders left behind, 4 delay, 5 full trains, 6 line with no stations */
+  /** worst first: 0 broken line, 1 reversal, 2 spot over capacity, 3 riders left behind, 4 delay, 5 full trains, 6 line running less than set, 7 line with no stations */
   tier: number;
   size: number;
   lead: ComponentChildren;
@@ -58,6 +59,9 @@ const selecting = () => tool.peek() === "select";
 const pick = (s: Selection) => { if (selecting()) selection.value = s; };
 const goLine = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); };
 const goLineCrowding = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); crowdingShown.value = { line: l.id }; };
+const goLineSchedule = (l: LineInput) => () => { goLine(l)(); scheduleShown.value = { kind: "line", line: l.id }; };
+/** whether a weekday or weekend row still runs less than it was set to, full track having lowered it */
+const lowered = (st: LineStats, weekend: boolean) => Array.from({ length: st.periods }).some((_, k) => rowWas(st, k, weekend));
 
 type Mark = WorldView["capacity"][number][number];
 const byStations = new WeakMap<WorldView["save"]["stations"], WeakMap<Mark, ReturnType<typeof nearestStation>>>();
@@ -66,7 +70,7 @@ export function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>
   const out: Item[] = [];
   for (const l of w.save.lines) {
     if (!l.stops.length) {
-      out.push({ key: "n" + l.id, tier: 6, size: 0, lead: <Chip line={l} size="sm" plain />, label: l.name,
+      out.push({ key: "n" + l.id, tier: 7, size: 0, lead: <Chip line={l} size="sm" plain />, label: l.name,
         value: <span class="trouble-fig"><Icon.alert /></span>, tip: t("troubleList.noStations"), go: goLine(l) });
       continue;
     }
@@ -84,9 +88,18 @@ export function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>
         value: <span class="crowd-bad"><Icon.alert /></span>, tip, go });
       continue;
     }
-    const d = st.status === "running" ? day?.get(l.id) : undefined;
-    const vehicle = vehicleOf(st);
+    if (st.status !== "running") continue;
+    // above the day's counts, which this row doesn't wait for
+    const weekdays = lowered(st, false);
+    if (weekdays || lowered(st, true)) {
+      // the line's panel has weekdays only, so a cut on weekends alone opens the timetable too
+      out.push({ key: "w" + l.id, tier: 6, size: 0, lead: <Chip line={l} size="sm" plain />, label: t("troubleList.below", { name: l.name }),
+        value: <span class="trouble-fig trouble-cut"><Icon.alert /></span>, tip: weekdays ? "" : t("schedule.weekends"),
+        go: weekdays ? goLine(l) : goLineSchedule(l) });
+    }
+    const d = day?.get(l.id);
     if (!d) continue;
+    const vehicle = vehicleOf(st);
     const wanted = d.came;
     if (d.leftBehind >= LEFT_MIN && d.leftBehind >= LEFT_SHARE * wanted) {
       out.push({ key: "l" + l.id, tier: 3, size: d.leftBehind, lead: <Chip line={l} size="sm" plain />, label: t("troubleList.crowding", { name: l.name }),
@@ -188,7 +201,7 @@ function Trouble({ w }: { w: WorldView }) {
       {open && (
         <ul class="rows pick trouble-list">
           {items.map((it) => (
-            <li key={it.key} data-tip={it.tip} onClick={it.go}>
+            <li key={it.key} data-tip={it.tip || undefined} onClick={it.go}>
               {it.lead}
               <span class="grow">{it.label}</span>
               <span class="val">{it.value}</span>
