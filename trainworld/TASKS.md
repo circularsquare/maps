@@ -98,7 +98,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: also from T-3346: weekend rows with their own hours, weekend-only lines and the board's weekday/weekend tabs (half built, notes/T-3346.md and artifacts/trainworld/tt2-unported-2026-11-19.patch), reusing GabrielMoraez's PR 13, credited
 
 ## Interface
-- T-3729 [P4] {L:steam} Steam store page
+- T-3729 [P4] {L:steam} {waits:Anita: Steam} Steam store page
   - Context: 2026-11-19: Steamworks account made, fee paid, tax form in (Valve's checks take up to about 45 days); you're taking screenshots into artifacts/trainworld/steam/screenshots, then agents make the store images. You, 2026-11-18: a free downloadable version on Steam, no paid DLC, a Ko-fi link if allowed; disclose AI code and translations. Valve bans description links. No standalone build yet.
   - Goal: A live Coming soon page, then the downloadable build at least 2 weeks later.
   - Other: research/steam-page.md
@@ -124,7 +124,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves. Anita 12-24 dropped the junction helper and automatic stop spacing.
   - Goal: Real network saves build tram lines as tram track
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
-- T-3857 [P4] {L:demand-ideas} Sandbox demand scaling control
+- T-3857 [P4] {L:demand-ideas} {waits:Anita: an idea, not asked for} Sandbox demand scaling control
   - Context: Your TODO.md, 11-20, from player suggestions: "sandbox demand scaling, sandbox border damping controls". Border multipliers are already set in a sandbox's country view (T-4617, 11-28); overall demand scaling is what's left. Design for you first.
 - T-6818 [P3] {L:demand-ideas} {waits:after 0.6, planned with the domestic and trips abroad sessions} Far trips taken from real flights, spread over catchments
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
@@ -189,7 +189,7 @@ Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
 Anita's TODO.md short term, filed 2026-10-28 (afternoon).
 Anita's TODO.md short term, filed 2026-10-27 (night).
-- T-1444 [P4] {L:real-networks} Real network as a rival game mode
+- T-1444 [P4] {L:real-networks} {waits:Anita: an idea, not asked for} Real network as a rival game mode
   - Context: Design doc in notes/T-1444.md. Your 12-01 call: defer to P4 (long-term feature, like freight and player-built airports).
 Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
@@ -494,7 +494,7 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ## Someday
 Short fields; the full context is in each task's notes file.
-- T-6742 [P4] {L:world-rebuild} Fewer long trips from isolated places
+- T-6742 [P4] {L:world-rebuild} {waits:Anita: design OK first} Fewer long trips from isolated places
   - Context: Her 12-16: someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets how many trips of 25-300 km people make: Yakutsk's make 2.3 times Russia's average. Long trips by purpose is dropped (Anita 12-27); holidays are a purpose of their own already. notes/T-6742.md, notes/T-6754.md
   - Goal: Isolated places make a believable number of long trips, by a design she agrees with before any fit or build.
   - Other: notes/T-6742.md
@@ -524,7 +524,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7554, closed 12-26 as named on the update card and slowing every load. C06 L415 needs a longer route search. The other line's naming is done (T-7469).
   - Goal: C06 L415 runs after loading if that costs other saves nothing
   - Other: notes/T-7554-plan.md landing 2; check the save first
-- T-8304 [P4] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
+- T-8304 [P4] {L:track-rework} {goal:T4} {waits:Anita: a new rule needs her OK} Branch from a station whose platform splits over a fork
   - Context: Was T-7418, closed 12-26 as unreported; drawing from the arm works. Drawing a branch from the marker or trunk is refused. Anita kept a nearby refusal (a-2026-12-20-21); a new rule needs her OK.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
@@ -532,7 +532,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7416, closed 12-27 as one line, old saves only, platform pickable by hand. On loading, the A stays off the passing track though its own track with the other platform would do.
   - Goal: A local moves to the passing track whenever its own track allows, without going another way
   - Other: notes/T-7416.md
-- T-8298 [P4] {L:passing-tracks} Passing tracks button also joins loose outer tracks
+- T-8298 [P4] {L:passing-tracks} {waits:Anita: changing R82 needs her OK} Passing tracks button also joins loose outer tracks
   - Context: Was T-7659, closed 12-24 as only 2 of 26 such stations have room to join. The button refuses, though no train can pass. Changing rule R82 needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing
   - Other: notes/T-7631.md, T-7659-plan.md, docs/track-rules.md R82
@@ -570,7 +570,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 #### Pipeline (between runs: the runner's files are in use while one runs)
 
 ### World and countries
-- T-1344 [P4] {L:census-totals} Local data sources to take at a rebuild
+- T-1344 [P4] {L:census-totals} {waits:a rebuild of those countries} Local data sources to take at a rebuild
   - Context: Paris, London, Toronto, Seoul and Mumbai each have a local source we haven't used. Brazil's hospitals could come from its health ministry's DATASUS at its next rebuild; its school half isn't needed.
   - Goal: Take one when it's cheap or its pack is rebuilt.
   - Other: notes/T-1344.md
@@ -588,7 +588,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Other: notes/T-508.md
 
 ### Demand
-- T-263 [P4] {L:attractions} Stadium events
+- T-263 [P4] {L:attractions} {waits:an event system} Stadium events
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.
   - Other: notes/T-263.md
@@ -596,16 +596,16 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Japan's jobs total and public service are off.
   - Goal: Both fixed.
   - Other: notes/someday.md
-- T-5740 [P4] {L:demand-ideas} Pilgrimage and festival travel surges
+- T-5740 [P4] {L:demand-ideas} {waits:Anita: design first} Pilgrimage and festival travel surges
   - Context: Your 12-07 idea: Hajj (Mecca, the Haramain high-speed line and the Mashair metro) as a demand event, maybe others: Kumbh Mela (Prayagraj), Chhath (Bihar), Rath Yatra (Puri), Durga Puja (Kolkata), Arbaeen (Karbala), Eid homecoming (Indonesia's mudik), Chinese New Year. A complicating factor for demand, so the design comes to you first.
   - Goal: Big yearly pilgrimages and festivals bring their real crowds to the places they happen.
-- T-8096 [P4] {L:demand-ideas} Placeable attractions in a sandbox
+- T-8096 [P4] {L:demand-ideas} {waits:Anita: her idea, not asked for yet} Placeable attractions in a sandbox
   - Context: Anita 12-27: "custom addable POI demand", "just for destinations", "we can just do attraction right?". Spot, name, icon, visitors a year. Needs a limit by people nearby and visits at its own pin. Malls and offices are out. Not asked to be built yet. Near T-263, T-3857.
   - Goal: In a sandbox a player can place, edit and delete an attraction, sees its expected visitors first, and a station at its gate gets them
-- T-8097 [P4] {L:demand-ideas} Free build mode with homes, offices and malls for money
+- T-8097 [P4] {L:demand-ideas} {waits:Anita: her idea, maybe later} Free build mode with homes, offices and malls for money
   - Context: Anita 12-27: "be able to plop a house anywhere for money. separate game mode i guess", "we can pursue this maybe in the future". The network must not decide how much can be built. Someday; suggestions she hasn't approved: notes/T-8096.md.
   - Goal: A design for her to approve, when she picks it up
-- T-8276 [P4] {L:demand-ideas} Panels show the average day riders really make
+- T-8276 [P4] {L:demand-ideas} {waits:Anita: big fix for a small gain} Panels show the average day riders really make
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
@@ -617,14 +617,14 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 ### Performance
 
 ### Interface
-- T-750 [P4] {L:real-networks} Add a real network to a running sandbox
+- T-750 [P4] {L:real-networks} {waits:Anita: an idea, not asked for} Add a real network to a running sandbox
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
   - Other: notes/someday.md
-- T-8550 [P4] {L:real-networks} Moscow's ring in games already started
+- T-8550 [P4] {L:real-networks} {waits:a player noticing} Moscow's ring in games already started
   - Context: T-8518: the shipped Moscow save stores line 14 from Likhobory and from Nizhegorodskaya as turning back, not as rings; loading keeps that. Trains wait 3 minutes there and turn. Service isn't short of what riders ask for. New games are right after the 63 are rebuilt.
   - Goal: Only if a player notices: both run round in games already started
-- T-803 [P4] {L:map-look} More station faces by time of day
+- T-803 [P4] {L:map-look} {waits:Anita: an idea, not asked for} More station faces by time of day
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
@@ -636,13 +636,13 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
 
 ### Track and trains
-- T-8516 [P4] {L:code-health} Old saves convert through a frozen 0.6 sim
+- T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
 - T-8597 [P4] {L:translations} An open line panel changes language whole (taking, 2026-12-31, agent t8597)
   - Context: From T-8590: switching language with a line's panel open left 'Turning is full' in English, though its translations exist. Not traced; not compared with a panel opened straight in the other language.
   - Goal: Everything on screen is in the new language right after switching
-- T-8612 [P4] {L:schematic} Community cards mark monorail, rubber-tired and cable car lines
+- T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
