@@ -567,6 +567,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Her 12-16: someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets how many trips of 25-300 km people make: Yakutsk's make 2.3 times Russia's average. Long trips by purpose is dropped (Anita 12-27); holidays are a purpose of their own already. notes/T-6742.md, notes/T-6754.md
   - Goal: Isolated places make a believable number of long trips, by a design she agrees with before any fit or build.
   - Other: notes/T-6742.md
+- T-8644 [P3] {L:world-rebuild} {waits:Anita} Opening a city doesn't lower its trips to other places
+  - Need from Anita: Count everyday trips that start in a neighbour not opened yet, from the start? Lowers opened cities' train share slightly. Pick: yes.
+  - Context: From T-3077: a click opens a city, and London's figure goes from 4.14M (stored) to 3.45M on the typical save, since outings from unopened neighbours aren't counted. With T-3077's stored figures, before their data run.
+  - Goal: An opened city shows the same total as before, and its result gives only the train and walking parts
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
