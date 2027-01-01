@@ -492,7 +492,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
 - T-8294 [P4] {L:edit-speed} New line shows up at the click
-  - Context: Plan: notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows; answered first, as stop edits are, it takes one line. Construct is 0.7 to 1.1 s there and stays as it is.
+  - Context: Plan: part B of notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows. Answer first, as stop edits do. About 600 test calls make lines the old way, which is its size; joined settings must skip the cash check, and the next click waits for the one before.
   - Goal: Construct and New line show up at the click on big saves
   - Other: notes/T-6567-plan.md landing 12b
 - T-8303 [P4] {L:edit-speed} One-way platform lines are rebuilt only by edits near them
