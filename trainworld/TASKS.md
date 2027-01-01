@@ -177,6 +177,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
+- T-8613 [P2] {L:other-modes} Modes window in red and green again
+  - Context: Anita 12-31: bring back red and green shading in the Modes window, and use today's orange and blue only when the demand bubbles are set to Color blind.
+  - Goal: Red and green by default, orange and blue with Color blind
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -220,15 +223,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
-  - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
-  - Goal: The schematic shows the same black middle and white dots
-- T-8602 [P2] {L:map-look} The title moves up once the start screen has loaded
-  - Context: Anita 12-31, picture: since the new loading screen the top of the start screen is empty and the saves list is short. Shift the title up once loaded.
-  - Goal: More saves fit on the start screen than now, and nothing jumps while loading
-- T-8603 [P2] {L:map-look} The isochrone map's colors go on past red
-  - Context: Anita 12-31, legend picture: after red at 4h continue to medium orange, yellow, green, blue, dark blue and dark purple; 'currently it just looks like a lot of red', the red part not very wide.
-  - Goal: Trips of 4 to 24 hours show in clearly different colors, with a narrow red
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
   - Context: The map of trips between countries shows on 8800 with the next freeze; then Anita looks at it, and its changelog item goes in.
   - Goal: She picked a look, and Help opens the modes window and the explainer
@@ -238,12 +232,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8596 [P3] {L:translations} Table headings fit in every language (taking, 2026-12-31, agent t8596b)
+- T-8596 [P3] {L:translations} Table headings fit in every language
   - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
-- T-8604 [P2] {L:schematic} The schematic marks rubber tires, monorails and cable cars
-  - Context: Anita 12-31: the black stripe and white dots 'look ok and we should draw them on the schematic map too. also cable car towers i guess and cable car lines can be a bit thinner'. On the map since T-8522.
-  - Goal: The schematic shows a line's kind the way the map does, and cable car lines are thinner
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -433,13 +424,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8601 [P2] {L:timetables} The first and last stop show their stop time
   - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
   - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
-- T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares
+- T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares (taking, 2026-12-31, agent t8605)
   - Context: Anita 12-31: why over 100 km differs from 10 km (the base fare), and whether the hover should say default fares or follow the fares set now. Chosen: follow them and say so. Also hers: the hover names the country it's for and says it changes by country.
   - Goal: The break-even loads change with the fares you set, and the hover says they use them
 - T-8608 [P2] {L:fares} Maglev starts at 1.5x fares, and the chart says so
   - Context: Anita 12-31: 'we should maybe revert the default maglev to 1.5. thats probably where people want it... we can maybe just explain that its at 1.5x fare'. Undoes T-8567 (f735a41db).
   - Goal: A new game's maglev charges 1.5x, and the effective time chart names that
-- T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches (taking, 2026-12-31, agent t8606)
+- T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches
   - Context: Anita 12-31: full running cost only for a line that reaches its mode's top speed (metro 100); one that peaks at 70 pays less by itself; a limit lowers it more. Stepping the limit down stops once where the saving ends. Changes T-8489.
   - Goal: A metro line that never passes 70 km/h costs less to run without a limit
 
