@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8654 [P3] {L:checks} The riders tool gives each sight to one zone (2027-01-01): closed without code: the rule it asked demand_mem to copy (one zone owns a sight) was taken out of T-8614 before it landed. In 9e1e21a3d the game gives a sight to every open zone within reach, as the tool does.
+- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring (2027-01-01): Rings closed in the pipeline; players see them at the next rebuild of the networks. Close check (Neon): done.
+- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces (2027-01-01): Joined junctions; trams 23, 27, 39 and A are measured at the next rebuild of the networks. Close check (Neon): done.
+- T-8648 [P3] {L:checks} Retry on roads that didn't load asks for them again (2027-01-01): Done: a call that joined a stuck download asks once more when that ends without the tile, so at most one extra request a tile. Close check (Neon): done.
+- T-8649 [P3] {L:checks} The everyday cross check allows rounding in its totals (2027-01-01): Done: totals may differ by rounding between the two solves; a count off by one still fails. Close check (Neon): done.
 - T-8639 [P4] {L:edit-speed} Undoing a stop keeps the line's own choice of trains (2027-01-01): With T-8640 on master cd27e9fc9: undoing a stop on a new line keeps its train type.
 - T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait (2027-01-01): On master cd27e9fc9: every stop click on a new line is one edit with its train type in it. Second stop over high-speed track 27.7 to 0.73 billion instructions, third with the second still owed 28.4 to 1.43. A line being drawn is never refused for money, added after the Opus review.
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach (2027-01-01): Done: a waypoint hover where no trip can be built takes 15.4G instructions where it took 48.3G (line 193 of the big save), and 237G where it took 552G (line 15). Same answer. Close check (Neon): done.

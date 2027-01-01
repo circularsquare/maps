@@ -238,7 +238,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Stadium events as an attraction.
   - Other: notes/T-263.md
 - T-8642 [P4] {L:attractions} Jinji Lake's point stands in the lake
-  - Context: Goat Island and Belle Isle have their bridges in their own zones' packs, so nothing is left there. Jinji Lake's point and three others are out in the water: world data corrects them in the attractions list after 0.6, and leaves out wrecks far at sea. Six small sights with a probable road stay on transit.
+  - Context: The code landed; left is the data run after 0.6.
   - Goal: Those sights stand on their shore and get drivers
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
@@ -469,9 +469,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8647 [P3] {L:checks} Beta saves check waits out a full computer
   - Context: t7482-beta-merge.mjs timed out at two different places while the computer was full; no change touches what it tests. Run it once on a quiet computer: if it passes, close this. notes/T-8647-diagnosis.md, point 3.
   - Goal: It passes on a quiet computer, or its real cause is known
-- T-8654 [P3] {L:checks} {waits:T-8614's shares, which close it} The riders tool gives each sight to one zone
-  - Context: demand_mem gives an attraction to every open zone within reach, the game only to the zone whose boundary it is in. With the reach now 3 km, 20 sights count twice on the typical save, and riders differ from the game's by 376 of 10.2 million. Found by the landing agent in T-8614's checks.
-  - Goal: demand_mem's riders equal the game's on both players' saves
 - T-8658 [P2] {L:memory} {waits:Anita: two additions to the privacy page, ask a-2027-01-01-20} The phone crash count says when a game died
   - Context: Reports of a page that ran out of memory carry no step and not whether it was loading or playing, and a game that reopens lighter is not counted at all. So 0.6 cannot be compared with 0.5.2 on phones. notes/phone-memory-2027-01-01.md section 5.
   - Goal: Each such report names the step and loading or playing, and every lighter reopening sends one.
