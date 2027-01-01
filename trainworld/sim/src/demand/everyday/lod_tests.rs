@@ -52,7 +52,7 @@ fn open(h: &str, b: &[u8], lod: Lod) -> (DemandApi, EverydayApi) {
     a.lod = lod;
     a.params_mut().commute_chunk = lod.chunk;
     a.params_mut().chunk_salt = lod.sampling.salt;
-    let e = EverydayApi::beside_with(&a, h, b, &[]).unwrap();
+    let e = EverydayApi::beside(&a, h, b).unwrap();
     (a, e)
 }
 
@@ -95,7 +95,7 @@ fn solve_day(a: &mut DemandApi, e: &mut EverydayApi, rounds: usize, mut each: im
 
 /// The synthetic city's inner 12 km as an everyday pack (errands at the jobs, leisure at a
 /// third of the people), its gravity shipped, and the cross through its middle.
-fn small_zone() -> (String, Vec<u8>, RealNet) {
+pub(super) fn small_zone() -> (String, Vec<u8>, RealNet) {
     let mut city = synth::synth_city(1).inner(12_000.0);
     let p = Params::default();
     let z = kernel::build_zones(&city, p.zone_m);
@@ -135,12 +135,12 @@ fn levels_fine_is_today_coarse_keeps_rail() {
     let (h, b, net) = small_zone();
     let today = {
         let mut a = DemandApi::new(&h, &b).unwrap();
-        let mut e = EverydayApi::beside_with(&a, &h, &b, &[]).unwrap();
+        let mut e = EverydayApi::beside(&a, &h, &b).unwrap();
         (e.destinations.clone(), day_of(&mut a, &mut e, &net))
     };
-    let mut a = DemandApi::at_level(&h, &b, lod::FINE).unwrap();
+    let mut a = DemandApi::at_level(&h, &b, lod::FINE, &[]).unwrap();
     assert_eq!(a.level(), lod::FINE);
-    let mut e = EverydayApi::beside_with(&a, &h, &b, &[]).unwrap();
+    let mut e = EverydayApi::beside(&a, &h, &b).unwrap();
     assert_eq!(e.level(), lod::FINE);
     assert!(e.destinations == today.0, "the fine samples are today's");
     let fine = day_of(&mut a, &mut e, &net);
@@ -157,7 +157,7 @@ fn levels_fine_is_today_coarse_keeps_rail() {
         }
         [c, d, t]
     };
-    let coarse = DemandApi::at_level(&h, &b, lod::COARSE).unwrap();
+    let coarse = DemandApi::at_level(&h, &b, lod::COARSE, &[]).unwrap();
     assert_eq!(coarse.level(), lod::COARSE);
     assert_eq!(coarse.base.commute_chunk, lod::COARSE_CHUNK);
     // both levels over the same draws (draw 0 is the game's): one draw of fine is itself as far
@@ -195,7 +195,7 @@ fn levels_fine_is_today_coarse_keeps_rail() {
     assert!((c[2] / f[2] - 1.0).abs() < 0.002, "trips {} against {}", c[2], f[2]);
     let bias = (c[0] + c[1]) / (f[0] + f[1]) - 1.0;
     println!("coarse against fine over {draws} draws: rail {:+.3}% (commutes {:+.3}%, everyday {:+.3}%), {coarse_samples} samples against {fine_samples}", 100.0 * bias, 100.0 * (c[0] / f[0] - 1.0), 100.0 * (c[1] / f[1] - 1.0));
-    assert!(DemandApi::at_level(&h, &b, 2).is_err());
+    assert!(DemandApi::at_level(&h, &b, 2, &[]).is_err());
     assert!(bias.abs() < 0.005, "rail {:+.3}% on average", 100.0 * bias);
 }
 
@@ -207,7 +207,7 @@ fn estimate_keeps_trips_and_solve_replaces_it() {
     let hop_km = net.hop_km();
     let setup = || {
         let mut a = DemandApi::new(&h, &b).unwrap();
-        let mut e = EverydayApi::beside_with(&a, &h, &b, &[]).unwrap();
+        let mut e = EverydayApi::beside(&a, &h, &b).unwrap();
         a.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
         e.set_network(&net.st_xy, &net.line_n, &net.stops, &net.times, &net.tph, &net.cars, NetIn::default()).unwrap();
         a.set_fares(2.9, 0.1, &hop_km).unwrap();

@@ -229,10 +229,11 @@ export function standsIn(a: StoredDemand, b: CacheKey): string | null {
  * stands in too, so its final is written over it. */
 export const standsInNeed = (a: StoredDemand, b: CacheKey, covered: number, need: number): string | null => standsIn(a, b) ?? (covered !== need ? "zones" : null);
 
-/** T-5453: the kept bubbles, unless their zone's pack or level is not the solve's (its cells may be numbered otherwise). */
+/** T-5453: the kept bubbles, unless the demand code, or their zone's pack or level, is not the solve's (its cells may be
+ * numbered otherwise). */
 export function keptModes(a: StoredDemand, b: CacheKey): StoredDemand["modes"] {
   const m = a.modes;
-  return m && a.packs?.[m.city] !== undefined && a.packs[m.city] === b.packs[m.city] ? m : undefined;
+  return m && a.demand === b.demand && a.packs?.[m.city] !== undefined && a.packs[m.city] === b.packs[m.city] ? m : undefined;
 }
 
 /** T-5453: the zones a kept key's packs were solved coarse (T-1223). */

@@ -3,14 +3,13 @@
 // fewer than ON_SCREEN (15) bigger attractions lie within a screen-sized box centred on it, so
 // panning never changes which marks show and more appear as the map zooms in; with the purpose
 // filter on Attractions they show from further out. The share by train is the attractions purpose's
-// legs at the attraction's cell (the cell the demand layer gave it, the nearest within 2 km), so
-// two attractions in one cell share it.
+// legs at the attraction's own cell.
 
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
-import { activeCity, cityById, getWorldFrame, widenBox, zoneBox, type CityId } from "../game/cities";
+import { activeCity, type CityId } from "../game/cities";
 import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
-import { cellModes, cityCells, demandAskTurn, demandView, type DemandView } from "../game/demand";
+import { cellModes, cityCells, demandAskTurn, demandView, type CityCells, type DemandView } from "../game/demand";
 import { boxHolds } from "../game/frame";
 import { viewBox } from "./geo";
 import { count } from "../game/format";
@@ -34,8 +33,6 @@ import { PlaceThrottle } from "./moving";
 const GLYPHS = ATTRACTION_KINDS.map((k) => ATTRACTION_GLYPHS[k]);
 const SIZE = 12;
 const HOVER_PX = 8;
-/** As the sim's `ATTRACTION_REACH_M` (sim/src/demand/trip.rs). */
-const REACH_M = 2000;
 /** The zoom from which attractions show, and from which with the purpose filter on Attractions. */
 const MIN_ZOOM = 12;
 const MIN_ZOOM_FILTERED = 10;
@@ -121,8 +118,8 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
       window.open(`https://www.wikidata.org/wiki/Special:GoToLinkedPage/${wikis}/Q${all.qid[i]}`, "_blank", "noopener,noreferrer");
     });
   });
-  /** each zone's attractions (by index into `all`) with the cell the demand layer gave them */
-  const cellsOf = new Map<CityId, Map<number, number>>();
+  /** each zone's attractions (by index into `all`) with their cells */
+  const cellsOf = new Map<CityId, CityCells["attractions"]>();
   /** each zone's attractions' legs by mode on a day, and the result they were read from (weakly: a zone not visited again
    * would keep an old result's figures, about 15 MB) */
   const modesOf = new Map<string, { at: WeakRef<DemandView>; modes: Map<number, Modes> }>();
@@ -130,42 +127,17 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
   const marks: { el: HTMLDivElement; path: SVGPathElement; kind: number; mx: number; my: number; t: string; gone: boolean; lng: number; lat: number }[] = [];
   let shown: number[] = [];
 
-  /** The nearest cell within reach of each attraction in the zone's box, by a grid of cells. */
-  const placeIn = (zone: CityId, xy: Float32Array, n: number): Map<number, number> => {
-    const frame = getWorldFrame(), grid = new Map<string, number[]>();
-    for (let c = 0; c < n; c++) {
-      const k = `${Math.floor(xy[2 * c] / REACH_M)},${Math.floor(xy[2 * c + 1] / REACH_M)}`;
-      (grid.get(k) ?? grid.set(k, []).get(k)!).push(c);
-    }
-    const [w, s, e, nn] = widenBox(zoneBox(cityById(zone)), 1000), out = new Map<number, number>();
-    const { n: total, lng, lat } = all;
-    for (let i = 0; i < total; i++) {
-      const alng = lng[i], alat = lat[i];
-      if (alng < w || alng > e || alat < s || alat > nn) continue;
-      const [x, y] = frame.fromLonLat(alng, alat), gx = Math.floor(x / REACH_M), gy = Math.floor(y / REACH_M);
-      let best = -1, bd = REACH_M;
-      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-        for (const c of grid.get(`${gx + dx},${gy + dy}`) ?? []) {
-          const d = Math.hypot(xy[2 * c] - x, xy[2 * c + 1] - y);
-          if (d <= bd) { bd = d; best = c; }
-        }
-      }
-      if (best >= 0) out.set(i, best);
-    }
-    return out;
-  };
-
   const load = async (zone: CityId, focus: boolean, day: DemandDay) => {
     const key = `${zone}:${day}`, at = demandView.peek();
     if (!at || !all.n || modesOf.get(key)?.at.deref() === at || asked.has(key)) return;
     asked.add(key);
     const [cells, modes] = await Promise.all([cityCells(focus ? undefined : zone), cellModes("attractions", focus ? undefined : zone)]);
     asked.delete(key);
+    if (cells) cellsOf.set(zone, cells.attractions);
     if (demandView.peek() !== at) { ensure(); return; }
-    if (!cells || !modes || modes.noShare || modes.day !== day) return;
-    if (!cellsOf.has(zone)) cellsOf.set(zone, placeIn(zone, cells.xy, cells.n));
+    if (!cells || !modes || modes.noShare || modes.day !== day || modes.workRail.length !== cells.n) return;
     const out = new Map<number, Modes>();
-    for (const [i, c] of cellsOf.get(zone)!) out.set(i, { train: modes.workRail[c], walk: modes.workWalk[c], drive: modes.workDrive[c], none: modes.workNone[c] });
+    for (const [i, c] of cells.attractions) out.set(i, { train: modes.workRail[c], walk: modes.workWalk[c], drive: modes.workDrive[c], none: modes.workNone[c] });
     modesOf.set(key, { at: new WeakRef(at), modes: out });
   };
 
@@ -176,15 +148,20 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     void load(focus, true, day);
     for (const id of nearbyZones.peek()) if (id !== focus) void load(id, false, day);
   };
+  const onShow = () => [activeCity.peek(), ...nearbyZones.peek()];
   /** The modes of an attraction from the zones on show, on the day shown. */
   const modesAt = (i: number): Modes | null => {
     const day = shownDay.peek();
-    for (const id of [activeCity.peek(), ...nearbyZones.peek()]) {
+    for (const id of onShow()) {
       const m = modesOf.get(`${id}:${day}`)?.modes.get(i);
       if (m) return m;
     }
     return null;
   };
+  /** Nobody visits attraction `i`, too far from every home and job: its zone (the zones on show where it lies in none) has
+   * told which attractions it reaches, and no zone on show reaches this one. */
+  const unreached = (i: number, zone: CityId | null): boolean =>
+    (zone ? [zone] : onShow()).every((id) => cellsOf.has(id)) && !onShow().some((id) => cellsOf.get(id)?.has(i));
 
   let drawn = 0;
   const out: [number, number] = [0, 0];
@@ -281,12 +258,12 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     if (!shown.length) return null;
     const i = markAt(map.project([p.lng, p.lat]));
     if (i === undefined) return null;
-    const lines = [escape(attractionName(all, i)), t("attractionMarks.visits", { visits: count(visitsOn(all.visitors[i], shownDay.peek())), when: shownDayPhrase.peek() })];
-    const modes = modesAt(i), legs = modes ? modes.train + modes.walk + modes.drive + modes.none : 0;
-    if (modes && legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
-    else if (!modes && demandComing.peek()) {
-      const id = placeAt(all.lng[i], all.lat[i]);
-      if (id && isActive(id) && !zoneFailures.peek().has(id) && (id === activeCity.peek() || nearbyZones.peek().includes(id))
+    const lines = [escape(attractionName(all, i))], id = placeAt(all.lng[i], all.lat[i]);
+    if (!unreached(i, id)) {
+      lines.push(t("attractionMarks.visits", { visits: count(visitsOn(all.visitors[i], shownDay.peek())), when: shownDayPhrase.peek() }));
+      const modes = modesAt(i), legs = modes ? modes.train + modes.walk + modes.drive + modes.none : 0;
+      if (modes && legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
+      else if (!modes && demandComing.peek() && id && isActive(id) && !zoneFailures.peek().has(id) && onShow().includes(id)
         && !modesOf.has(`${id}:${shownDay.peek()}`)) lines.push(t("commuterView.shareComing"));
     }
     if (wikipediaMark(i) !== undefined) lines.push(t("attractionMarks.openWikipedia"));

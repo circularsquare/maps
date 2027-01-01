@@ -162,7 +162,7 @@ fn t2256_far_end_parts() {
         pop: vec![1000.0, 800.0, 500.0, 400.0],
         jobs: vec![1200.0, 600.0, 300.0, 200.0],
         region: vec![],
-        gravity: None,
+        gravity: None, attractions: vec![],
     };
     let (header, mut bin) = pack::write(&city);
     let mut h: serde_json::Value = serde_json::from_str(&header).unwrap();

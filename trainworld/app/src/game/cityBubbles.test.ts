@@ -107,7 +107,7 @@ function client(city: CityId, s: State) {
         const q = queries.pendingQueries.get(m.id);
         if (!q) return;
         queries.pendingQueries.delete(m.id);
-        q.done([m.kind === "cells" ? { kind: "cells", id: m.id, xy: new Float32Array(2 * CELLS).fill(1), h3: new BigUint64Array(CELLS), zone: new Uint32Array(CELLS), zoneXY: new Float32Array(3) }
+        q.done([m.kind === "cells" ? { kind: "cells", id: m.id, xy: new Float32Array(2 * CELLS).fill(1), h3: new BigUint64Array(CELLS), zone: new Uint32Array(CELLS), zoneXY: new Float32Array(3), attractions: new Uint32Array(0) }
           : m.kind === "bare" ? { kind: "bare", id: m.id, commute: !packs.bareOpen.has(m.city) ? null : m.purpose < 0 ? ones() : new Float32Array(0), masks: [31], parts: m.purpose === -2 ? [] : [ones()] }
           : m.kind === "cellModes" ? { kind: m.kind, id: m.id, modes: ones() }
           : m.kind === "zoneSquares" ? { kind: "zoneSquares", id: m.id, xy: new Float32Array(2), sq: new Uint32Array(CELLS), share: Float32Array.of(1, 0, 1, 0) }

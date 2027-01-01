@@ -103,7 +103,8 @@ the cells' own chances unchanged.
 
 For a commute in one period, `DemandApi.trip(q, from, to)` in `sim/src/demand/trip.rs`
 ([interface](ui-trip-explorer.md))
-takes the cell nearest each point (within 600 m, else the point is outside the city), reads the
+takes the pack's own cell nearest each point (within 600 m, else the point is outside the city), or, opened from bubbles,
+the two cells the bubbles name (`trip_cells`; the only way to an attraction's cell) while the zone they are from has the focus, reads the
 trip as a commute from a home in the first to work in the second, and answers for **those two
 cells** as one subzone per cell would (Anita, T-720; `cell_subzones`): each cell's own walk to its
 stations and bus stops (M87–M89), the home's rides those of its subzone, the drive between the cells, and

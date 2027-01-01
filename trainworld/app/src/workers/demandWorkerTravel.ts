@@ -78,8 +78,9 @@ function groups(city: CityId, { h3, xy }: Pick<CityGeometry, "h3" | "xy">, res: 
 export function travelArea(a: DemandApi, c: JobCluster | undefined, city: CityId, version: number, q: TravelArea) {
   let data = cache.get(a);
   if (!data) {
-    const h3 = a.cell_h3();
-    data = { h3, xy: a.cell_xy(), cells: Uint32Array.from(h3, (_, i) => i), levels: new Map() };
+    // (the pack's own cells: an attraction's would fill the hexagon of its nearest cell twice)
+    const real = a.real_cells(), h3 = a.cell_h3().slice(0, real);
+    data = { h3, xy: a.cell_xy().slice(0, 2 * real), cells: Uint32Array.from(h3, (_, i) => i), levels: new Map() };
     cache.set(a, data);
   }
   const { pin } = q, old = data.times;

@@ -9,7 +9,7 @@
 
 import { t as tr } from "../i18n";
 import { signal } from "@preact/signals";
-import { cityById, cityWithin } from "./cities";
+import { activeCity, cityById, cityWithin, type CityId } from "./cities";
 import { lngLatToPack, packToLngLat } from "./coords";
 import { metresBetween } from "./frame";
 import { fareWeight } from "./income";
@@ -632,26 +632,35 @@ export const routeLabel = (names: Map<string, string>) => (r: TripRoute) =>
  * new rounds and periods while the trip is the same. */
 export const openRoute = signal<string | null>(null);
 
-let query: ((from: [number, number], to: [number, number], purpose: number) => Promise<Trip | null>) | null = null;
+/** A trip's home and destination cells (pack cell ids). */
+export type CellPair = [number, number];
+/** A cell id means nothing outside the zone it came from. */
+export interface TripCells { zone: CityId; cells: CellPair }
+let query: ((from: [number, number], to: [number, number], purpose: number, known?: TripCells) => Promise<Trip | null>) | null = null;
 /** Set by workers/demandClient.ts when the pool starts. */
 export function setTripQuery(q: typeof query) {
   query = q;
 }
 /** Ask the demand workers about a trip as a commute (`purpose` -1) or as an everyday purpose
- * (an `EVERYDAY_KEYS` index), for the solve `demandView` shows. */
-export const askTrip = (from: [number, number], to: [number, number], purpose = -1): Promise<Trip | null> => query?.(from, to, purpose) ?? Promise.resolve(null);
+ * (an `EVERYDAY_KEYS` index), for the solve `demandView` shows; between the cells `known` while their zone has the
+ * focus, else the pack's own cells nearest the points. */
+export const askTrip = (from: [number, number], to: [number, number], purpose = -1, known?: TripCells): Promise<Trip | null> => query?.(from, to, purpose, known) ?? Promise.resolve(null);
 
 /** The two places the explorer counts trips between (T-586): the cells at the end the view
  * counts by (a bubble selection's end, else the trip's start as homes), and the cells at the
  * other end (pack cell ids). */
 export interface TripPlaces {
+  /** the zone every cell id here is from; null with no cells (a place as the near end) */
+  zone: CityId | null;
   end: "home" | "work";
   near: Uint32Array;
   far: Uint32Array;
+  /** the two cells the trip is between; none where the far end is in another zone */
+  cells?: CellPair;
   /** T-865: an end of more than one bubble: how many at each end, the station nearest each end's
    * centre (or ""), and the cell pairs the routes and times are averaged over, `from` homes to
    * `to` destinations (world metres), each weighted by its two bubbles' trips */
-  group?: { near: number; far: number; nearName: string; farName: string; samples: { from: [number, number]; to: [number, number]; w: number }[] };
+  group?: { near: number; far: number; nearName: string; farName: string; samples: { from: [number, number]; to: [number, number]; cells: CellPair; w: number }[] };
   /** T-885: a group of far places or 6 km zones (a box over inter-region bubbles), merged */
   fars?: MarketEnd[];
 }
@@ -819,7 +828,7 @@ export const tripOpenedFrom = signal<{ trip: Selection; from: Selection; places:
  * group. Returns the trip selection. */
 export function openFarTrip(sel: CommutersOneWay, from: Selection, near: [number, number], at: [number, number], far: MarketEnd, fars: MarketEnd[] = []): Selection {
   const trip: Selection = sel.end === "home" ? { kind: "trip", from: near, to: at, far } : { kind: "trip", from: at, to: near, far };
-  tripOpenedFrom.value = { trip, from, places: { end: sel.end, near: Uint32Array.from(sel.cells), far: new Uint32Array(0), ...(fars.length > 1 ? { fars } : {}), ...marketGroup(sel, near) } };
+  tripOpenedFrom.value = { trip, from, places: { zone: activeCity.peek(), end: sel.end, near: Uint32Array.from(sel.cells), far: new Uint32Array(0), ...(fars.length > 1 ? { fars } : {}), ...marketGroup(sel, near) } };
   return trip;
 }
 /** The period the explorer shows: null follows the busiest period of the purpose shown. */

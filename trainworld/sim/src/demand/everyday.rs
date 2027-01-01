@@ -10,7 +10,6 @@ use super::{
     network::PERIODS,
     pack::{self, City},
     purpose::{ev, everyday, Draw, AIRPORT, ATTRACTION, KINDS, OUTWARD, RETURN, SCHOOL, UNIVERSITY},
-    trip::ATTRACTION_REACH_M,
 };
 use crate::shared::PERIOD_HOURS;
 use std::sync::Arc;
@@ -147,27 +146,23 @@ const STAFF_M: f32 = 1000.0;
 const STAFF_LUMP: f32 = 2000.0;
 const STAFF_VISITORS: f32 = 1000.0;
 
-/// The leisure jobs that draw social outings: `leisure` less the staff of the attractions `a`
-/// ((x, y, visitors a year) triples), as `STAFF_M` says.
-fn social_leisure(commutes: &DemandApi, a: &[f32], leisure: &[f32]) -> Vec<f32> {
-    let city = &commutes.city;
+/// The leisure jobs that draw social outings: `leisure` less the staff of the city's attractions,
+/// as `STAFF_M` says.
+fn social_leisure(city: &pack::City, leisure: &[f32]) -> Vec<f32> {
     let mut out = leisure.to_vec();
     let lumps: Vec<usize> = (0..out.len()).filter(|&c| out[c] > STAFF_LUMP).collect();
     if lumps.is_empty() {
         return out;
     }
-    for t in a.chunks_exact(3) {
-        let (x, y, v) = (t[0], t[1], t[2]);
-        if !(v > 0.0) {
-            continue;
-        }
+    for (at, a) in (city.real_cells()..).zip(&city.attractions) {
+        let (x, y) = (city.x[at], city.y[at]);
         let mut near: Vec<(f32, usize)> = lumps
             .iter()
             .map(|&c| ((city.x[c] - x).powi(2) + (city.y[c] - y).powi(2), c))
             .filter(|&(d2, _)| d2 <= STAFF_M * STAFF_M)
             .collect();
         near.sort_by(|p, q| p.0.total_cmp(&q.0));
-        let mut staff = v / STAFF_VISITORS;
+        let mut staff = a.visitors / STAFF_VISITORS;
         for (_, c) in near {
             let take = (out[c] - STAFF_LUMP).max(0.0).min(staff);
             out[c] -= take;
@@ -400,28 +395,13 @@ fn airport_draw(z: &Zones, members: &[Vec<usize>], origin: &[f32], trips: &[f32]
     mass
 }
 
-/// T-263: the attractions (x, y, visitors a year triples) that lie in the pack, each as its index,
-/// the nearest cell within `ATTRACTION_REACH_M` and its visits a weekday: a year's visitors over 365
-/// days, set on weekdays so the weekend's factors (social's) bring the week back to them.
-fn attraction_sites(commutes: &DemandApi, a: &[f32]) -> Vec<(u32, u32, f32)> {
-    let city = &commutes.city;
-    if a.len() < 3 || city.len() == 0 {
-        return vec![];
-    }
-    let span = |v: &[f32]| v.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), &x| (lo.min(x), hi.max(x)));
-    let ((x0, x1), (y0, y1)) = (span(&city.x), span(&city.y));
+/// T-263: each cell's visits to its attraction a weekday (0 at the pack's own cells): a year's visitors
+/// over 365 days, set on weekdays so the weekend's factors (social's) bring the week back to them.
+fn attraction_visits(city: &pack::City) -> Vec<f32> {
     let p = everyday(ATTRACTION);
     let week = 7.0 / (365.0 * (5.0 + day_rate(SATURDAY, p) + day_rate(SUNDAY, p)));
-    let mut out = vec![];
-    for (i, t) in a.chunks_exact(3).enumerate() {
-        let (x, y, v) = (t[0], t[1], t[2]);
-        if !(v > 0.0) || x < x0 - ATTRACTION_REACH_M || x > x1 + ATTRACTION_REACH_M || y < y0 - ATTRACTION_REACH_M || y > y1 + ATTRACTION_REACH_M {
-            continue;
-        }
-        if let Some(c) = commutes.nearest_cell_within(x, y, ATTRACTION_REACH_M) {
-            out.push((i as u32, c as u32, v * week));
-        }
-    }
+    let mut out = vec![0.0; city.real_cells()];
+    out.extend(city.attractions.iter().map(|a| a.visitors * week));
     out
 }
 
@@ -576,9 +556,6 @@ pub struct EverydayApi {
     /// T-263, attractions, as the airports': visitors' home and lodging ends, and the draw.
     attraction_origin: Vec<f32>,
     attraction_scale: Vec<f64>,
-    /// Each attraction given to `beside_with` that lies in this pack: its index there, its cell
-    /// and its visits a weekday.
-    attractions: Vec<(u32, u32, f32)>,
     /// Where each purpose's samples start in `destinations` (one more entry than purposes),
     /// purpose by purpose.
     start: Vec<usize>,
@@ -1165,7 +1142,7 @@ impl EverydayApi {
             r.add(format!("{at}kept final's views"), bytes);
         }
         r.add(format!("{at}samples: live, first, kept"), [&self.live, &self.first].iter().map(|v| vb(*v) + v.iter().map(vb).sum::<usize>()).sum::<usize>() + vb(&self.kept) + self.kept.iter().map(vb).sum::<usize>());
-        r.add(format!("{at}per cell and zone (sz_part, airports, attractions, enrollment)"), vb(&self.sz_part) + vb(&self.wplace) + vb(&self.wpark) + vb(&self.school_enrollment) + vb(&self.university_enrollment) + vb(&self.airport_origin) + vb(&self.airport_visitor) + vb(&self.airport_scale) + vb(&self.airport_reach) + vb(&self.attraction_origin) + vb(&self.attraction_scale) + vb(&self.attractions));
+        r.add(format!("{at}per cell and zone (sz_part, airports, attractions, enrollment)"), vb(&self.sz_part) + vb(&self.wplace) + vb(&self.wpark) + vb(&self.school_enrollment) + vb(&self.university_enrollment) + vb(&self.airport_origin) + vb(&self.airport_visitor) + vb(&self.airport_scale) + vb(&self.airport_reach) + vb(&self.attraction_origin) + vb(&self.attraction_scale));
         let (mut net, mut g, mut l, mut parts, mut rest) = (0, 0, 0, 0, 0);
         for p in self.per.iter().flatten() {
             net += mem::network(&p.net);
@@ -1194,25 +1171,14 @@ impl EverydayApi {
         Self::beside(&DemandApi::new(header, bin)?, header, bin)
     }
     /// The everyday layer of the city whose commutes `commutes` holds (opened from the same
-    /// pack), sharing its cells, zones, gravity and routes (T-399).
+    /// pack), sharing its cells (the attractions' too), zones, gravity and routes (T-399).
     pub fn beside(commutes: &DemandApi, header: &str, bin: &[u8]) -> Result<EverydayApi, String> {
-        Self::beside_with(commutes, header, bin, &[])
-    }
-    /// `beside` with attractions (T-263): (x, y, visitors a year) triples in the pack's frame,
-    /// each taken where a cell of the pack lies within `ATTRACTION_REACH_M` (`attractions` lists them).
-    pub fn beside_with(commutes: &DemandApi, header: &str, bin: &[u8], attractions: &[f32]) -> Result<EverydayApi, String> {
-        let n = commutes.city.len();
-        let sites = attraction_sites(commutes, attractions);
-        let mut attraction_visits = vec![0f32; n];
-        for &(_, c, v) in &sites {
-            attraction_visits[c as usize] += v;
-        }
-        let pop =
-            pack::cell_weights(header, bin, "pop", n)?.ok_or("missing resident population")?;
-        let retail = pack::cell_weights(header, bin, "errand_jobs", n)?
-            .ok_or("missing errand attractors")?;
-        let leisure = pack::cell_weights(header, bin, "leisure_jobs", n)?
-            .ok_or("missing leisure attractors")?;
+        let city = &commutes.city;
+        let n = city.len();
+        let weights = |name: &str| city.weights(header, bin, name);
+        let pop = weights("pop")?.ok_or("missing resident population")?;
+        let retail = weights("errand_jobs")?.ok_or("missing errand attractors")?;
+        let leisure = weights("leisure_jobs")?.ok_or("missing leisure attractors")?;
         let sum = |v: &[f32]| v.iter().map(|&x| x as f64).sum::<f64>();
         let (tp, tl) = (sum(&pop), sum(&leisure));
         if tp <= 0.0 {
@@ -1231,11 +1197,11 @@ impl EverydayApi {
             })
         };
         // T-196: parks, where the pack has them, take PARK_SHARE of the social attraction
-        let parks = pack::cell_weights(header, bin, "park_draw", n)?.filter(|v| sum(v) > 0.0);
+        let parks = weights("park_draw")?.filter(|v| sum(v) > 0.0);
         let park_share = if parks.is_some() { PARK_SHARE } else { 0.0 };
         let (half_pop, half_leisure) = if tl > 0.0 { (0.5 * (1.0 - park_share), 0.5 * (1.0 - park_share)) } else { (1.0 - park_share, 0.0) };
         let tk = parks.as_ref().map_or(1.0, |p| sum(p));
-        let outing_leisure = social_leisure(commutes, attractions, &leisure);
+        let outing_leisure = social_leisure(city, &leisure);
         let ts = sum(&outing_leisure);
         let social: Vec<f32> = (0..n)
             .map(|c| {
@@ -1244,22 +1210,14 @@ impl EverydayApi {
                 (half_pop * pop[c] as f64 / tp + leisure_part + park_part) as f32
             })
             .collect();
-        let (children, school_enrollment) = pair(
-            pack::cell_weights(header, bin, "school_children", n)?,
-            pack::cell_weights(header, bin, "school_enrollment", n)?,
-            "school",
-        )?;
-        let (adults, university_enrollment) = pair(
-            pack::cell_weights(header, bin, "university_adults", n)?,
-            pack::cell_weights(header, bin, "university_enrollment", n)?,
-            "university",
-        )?;
+        let (children, school_enrollment) = pair(weights("school_children")?, weights("school_enrollment")?, "school")?;
+        let (adults, university_enrollment) = pair(weights("university_adults")?, weights("university_enrollment")?, "university")?;
         // T-142: airport ground trips per terminal cell and medical visit sizes per cell. A pack
         // without them (or with no airport, Springfield) leaves the purpose empty.
-        let airport_trips = nonzero(pack::cell_weights(header, bin, "airport_trips", n)?);
-        let medical = nonzero(pack::cell_weights(header, bin, "medical_visits", n)?);
+        let airport_trips = nonzero(weights("airport_trips")?);
+        let medical = nonzero(weights("medical_visits")?);
         // Access centroids and road density use real residents/employment, not commuter weights.
-        let jobs = pack::cell_weights(header, bin, "jobs", n)?.ok_or("missing jobs")?;
+        let jobs = weights("jobs")?.ok_or("missing jobs")?;
         let engine = commutes.with_weights(pop, jobs);
         let sampling = engine.lod.sampling;
         let (rate, decay) = (engine.base.everyday_rate, engine.base.everyday_decay_m);
@@ -1315,7 +1273,7 @@ impl EverydayApi {
         // they eat and stay), each normalised, every attraction keeping its own visits as an
         // airport does. No clearance as round a terminal: an attraction's own leisure jobs are
         // few, and with dozens of attractions in a centre it would take the centre's hotels out.
-        let (attraction_origin, attraction_mass) = if sites.is_empty() {
+        let (attraction_origin, attraction_mass) = if city.attractions.is_empty() {
             (vec![], None)
         } else {
             let origin: Vec<f32> = (0..n)
@@ -1324,7 +1282,7 @@ impl EverydayApi {
                     ((if tl > 0.0 { 0.5 } else { 1.0 }) * engine.pop()[c] as f64 / tp + lodging) as f32
                 })
                 .collect();
-            let mass = airport_draw(&engine.z, &members, &origin, &attraction_visits, |_| decay[ATTRACTION]);
+            let mass = airport_draw(&engine.z, &members, &origin, &attraction_visits(city), |_| decay[ATTRACTION]);
             (origin, Some(mass))
         };
         // Purpose indices stay stable: a missing purpose before a present one is an empty slot.
@@ -1484,7 +1442,6 @@ impl EverydayApi {
             airport_reach,
             attraction_origin,
             attraction_scale,
-            attractions: sites,
             start,
             live,
             first,
@@ -1517,11 +1474,6 @@ impl EverydayApi {
     /// The level its samples were drawn at: its commutes' (`DemandApi::at_level`, T-1222).
     pub fn level(&self) -> u32 {
         self.engine.lod.level
-    }
-    /// The attractions `beside_with` placed in the pack (T-263): per attraction its index in the
-    /// list given, its cell and its visits a weekday.
-    pub fn attractions(&self) -> Vec<f32> {
-        self.attractions.iter().flat_map(|&(i, c, v)| [i as f32, c as f32, v]).collect()
     }
     pub fn set_network(
         &mut self,

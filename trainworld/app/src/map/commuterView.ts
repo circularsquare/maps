@@ -26,7 +26,7 @@ import { cellModes, cityCells, demandAskTurn, demandUpdating, demandView, flows,
 import { count, wholeDistance } from "../game/format";
 import { BUBBLE_ALPHA, bubbleSchemeKey, purposeColour3, purposeSchemeOn, setBubbleColours, setBubbleShade, shareUnknown } from "../game/palette";
 import { dealFlows } from "../game/farChunks";
-import { GROUP_SAMPLE_SIDE, openFarTrip, tripOpenedFrom, type TripPlaces } from "../game/trip";
+import { GROUP_SAMPLE_SIDE, openFarTrip, tripOpenedFrom, type CellPair, type TripPlaces } from "../game/trip";
 import { compassWord, stationNameNear } from "../game/places";
 import { PURPOSE_CLASS, PURPOSES, type PurposeFilter } from "../game/purposes";
 import { tripWords } from "../game/tripText";
@@ -842,13 +842,17 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const to = bestOf(farB).best, own = bestOf(nearB).best;
     const xy = cellsWorld;
     const at = (c: number): [number, number] => [xy[c * 2], xy[c * 2 + 1]];
-    const pairOf = (n: number, f: number): { from: [number, number]; to: [number, number] } => (end === "home" ? { from: at(n), to: at(f) } : { from: at(f), to: at(n) });
-    const trip: Selection = { kind: "trip", ...pairOf(own, to) };
+    const pairOf = (n: number, f: number) => {
+      const cells: CellPair = end === "home" ? [n, f] : [f, n];
+      return { from: at(cells[0]), to: at(cells[1]), cells };
+    };
+    const { cells, ...points } = pairOf(own, to);
+    const trip: Selection = { kind: "trip", ...points };
     // T-586: the explorer counts the trips between the selection and every cell of the far bubbles,
     // as their hovers do
     const farCells: number[] = [];
     for (const q of qs) for (let k = g.off[q]; k < g.off[q + 1]; k++) farCells.push(g.members[k]);
-    const places: TripPlaces = { end, near: Uint32Array.from(sel.cells), far: Uint32Array.from(farCells) };
+    const places: TripPlaces = { zone: activeCity.peek(), end, near: Uint32Array.from(sel.cells), far: Uint32Array.from(farCells), cells };
     // T-865: several bubbles at an end: the busiest few a side, each to each, weighted by the near
     // bubble's trip legs times the far bubble's trips with the selection
     if (nearB.length > 1 || farB.length > 1) {

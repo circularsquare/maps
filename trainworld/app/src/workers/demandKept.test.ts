@@ -861,7 +861,7 @@ const clockAt = await import("../game/clock");
     try {
       state.current = version;
       state.jobCities.add(zone);
-      cities.set(zone, pop(DemandApi, 1) as InstanceType<typeof DemandApi>);
+      cities.set(zone, pop(DemandApi, 1) as import("../wasm/demand/sim").DemandApi);
       for (const split of [undefined, { market: false }]) {
         versions.set(version, { clusters: [], stations: 0, railed: true, nodes: 0, rounds: ROUNDS, markets: [], split });
         state.mine = [0];

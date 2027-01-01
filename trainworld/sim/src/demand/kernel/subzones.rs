@@ -415,6 +415,12 @@ pub fn build_subzones_on(city: &City, home_w: &[f32], work_w: &[f32], zones: &Zo
             }
             continue;
         }
+        // an attraction shares no subzone: its visitors walk to its own spot
+        if c >= city.real_cells() {
+            cell_sub[c] = nsub;
+            nsub += 1;
+            continue;
+        }
         if home_w[c] + work_w[c] <= 0.0 {
             continue; // nobody commutes from or to here
         }

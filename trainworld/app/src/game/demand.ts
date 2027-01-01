@@ -495,8 +495,12 @@ export const stationDemand = (id: string): StationDemand | null => demandView.va
 
 /** The city's cells and zones. Static for a city: ask once. */
 export interface CityCells {
-  /** number of cells */
+  /** number of cells: the pack's own, then one per attraction */
   n: number;
+  /** number of the pack's own cells */
+  real: number;
+  /** the cell of each attraction with visitors from this zone, by its row in the world's list (game/attractions.ts) */
+  attractions: Map<number, number>;
   /** x, y per cell in the loaded game's world frame (game/coords.ts turns them into lng/lat) */
   xy: Float32Array;
   /** H3 index (resolution 9) of each cell */

@@ -1082,7 +1082,7 @@ mod tests {
         let mut cities = vec![];
         for (id, x) in [("a", 0.0), ("b", 6000.0)] {
             let mut city = pack::City {
-                name: id.into(), h3: vec![1], x: vec![x], y: vec![0.0], pop: vec![100.0], jobs: vec![100.0], region: vec![], gravity: None,
+                name: id.into(), h3: vec![1], x: vec![x], y: vec![0.0], pop: vec![100.0], jobs: vec![100.0], region: vec![], gravity: None, attractions: vec![],
             };
             let params = kernel::Params { decay_pow: 1.3, decay_km: 20.0, decay_flat_km: 2.0, ..Default::default() };
             let (z, g, _) = kernel::city_gravity(&city, &params);
@@ -1125,7 +1125,7 @@ mod tests {
         let mut cities = vec![];
         for (id, xs, region, rids, params) in specs {
             let n = xs.len();
-            let mut city = pack::City { name: id.into(), h3: (1..=n as u64).collect(), x: xs, y: vec![0.0; n], pop: vec![100.0; n], jobs: vec![100.0; n], region, gravity: None };
+            let mut city = pack::City { name: id.into(), h3: (1..=n as u64).collect(), x: xs, y: vec![0.0; n], pop: vec![100.0; n], jobs: vec![100.0; n], region, gravity: None, attractions: vec![] };
             let (z, g, _) = kernel::city_gravity(&city, &params);
             city.gravity = Some(kernel::to_pack_gravity(&z, &g, &params));
             let (header, bin) = pack::write(&city);

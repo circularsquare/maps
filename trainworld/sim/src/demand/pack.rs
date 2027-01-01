@@ -3,6 +3,8 @@
 
 use serde_json::{json, Value};
 
+use super::trip::ATTRACTION_REACH_M;
+
 pub const FORMAT: u64 = 1;
 
 pub struct City {
@@ -22,11 +24,81 @@ pub struct City {
     /// The zone gravity solved by the pipeline; None if the pack has none (then the kernel
     /// solves it, which is what the pipeline itself does).
     pub gravity: Option<PackGravity>,
+    /// The attractions with a cell of their own: the last cells, in this order (`add_attractions`).
+    pub attractions: Vec<Attraction>,
+}
+
+/// An attraction's own cell.
+pub struct Attraction {
+    /// Its index in the list given.
+    pub i: u32,
+    /// The pack's own cell nearest to it.
+    pub near: u32,
+    /// Visitors a year.
+    pub visitors: f32,
 }
 
 impl City {
+    /// Every cell, the attractions' included.
     pub fn len(&self) -> usize {
         self.x.len()
+    }
+    /// The pack's own cells: 0..this.
+    pub fn real_cells(&self) -> usize {
+        self.len() - self.attractions.len()
+    }
+    /// The pack's own cell nearest (x, y) within `reach` metres.
+    pub fn nearest_within(&self, x: f32, y: f32, reach: f32) -> Option<usize> {
+        let mut best = (reach * reach, None);
+        for c in 0..self.real_cells() {
+            let d2 = (self.x[c] - x).powi(2) + (self.y[c] - y).powi(2);
+            if d2 <= best.0 {
+                best = (d2, Some(c));
+            }
+        }
+        best.1
+    }
+    /// Give each attraction within `ATTRACTION_REACH_M` of a cell one of its own, with no homes or jobs: `a` is
+    /// (x, y, visitors a year) triples in the pack's frame. Every opening of a pack must be given the same list,
+    /// or its cell numbers differ between workers.
+    pub fn add_attractions(&mut self, a: &[f32]) {
+        let span = |v: &[f32]| v.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), &x| (lo.min(x), hi.max(x)));
+        let ((x0, x1), (y0, y1)) = (span(&self.x), span(&self.y));
+        let r = ATTRACTION_REACH_M;
+        for (i, t) in a.chunks_exact(3).enumerate() {
+            let (x, y, visitors) = (t[0], t[1], t[2]);
+            if !(visitors > 0.0) || x < x0 - r || x > x1 + r || y < y0 - r || y > y1 + r {
+                continue;
+            }
+            if let Some(near) = self.nearest_within(x, y, r) {
+                // together, as `real_cells` is the difference of the two counts
+                self.attractions.push(Attraction { i: i as u32, near: near as u32, visitors });
+                self.x.push(x);
+                self.y.push(y);
+                self.pop.push(0.0);
+                self.jobs.push(0.0);
+            }
+        }
+        let mut h3 = std::mem::take(&mut self.h3);
+        self.near_too(&mut h3);
+        self.h3 = h3;
+        let mut region = std::mem::take(&mut self.region);
+        if !region.is_empty() {
+            self.near_too(&mut region);
+        }
+        self.region = region;
+    }
+    /// A value per cell of the pack's own, carried on to the attractions' cells: each its nearest cell's.
+    pub fn near_too<T: Copy>(&self, v: &mut Vec<T>) {
+        v.extend(self.attractions.iter().map(|a| v[a.near as usize]).collect::<Vec<T>>());
+    }
+    /// `cell_weights` of the pack this city was read from, 0 at the attractions' cells.
+    pub(crate) fn weights(&self, header: &str, bin: &[u8], name: &str) -> Result<Option<Vec<f32>>, String> {
+        let mut v = cell_weights(header, bin, name, self.real_cells())?;
+        if let Some(v) = &mut v {
+            v.resize(self.len(), 0.0);
+        }
+        Ok(v)
     }
     pub fn is_empty(&self) -> bool {
         self.x.is_empty()
@@ -48,7 +120,7 @@ impl City {
             pop: keep.iter().map(|&c| self.pop[c]).collect(),
             jobs: keep.iter().map(|&c| self.jobs[c]).collect(),
             region: vec![],
-            gravity: None,
+            gravity: None, attractions: vec![],
         }
     }
     /// `subset` of the cells within `radius_m` of the origin.
@@ -193,7 +265,7 @@ pub fn parse(header: &str, bin: &[u8]) -> Result<City, String> {
     let cells = v["cells"].as_u64().ok_or("header has no cells")? as usize;
     let zones = v["zones"].as_u64().unwrap_or(0) as usize;
     let name = v["city"].as_str().unwrap_or("?").to_string();
-    let mut city = City { name, h3: vec![], x: vec![], y: vec![], pop: vec![], jobs: vec![], region: vec![], gravity: None };
+    let mut city = City { name, h3: vec![], x: vec![], y: vec![], pop: vec![], jobs: vec![], region: vec![], gravity: None, attractions: vec![] };
     let (mut cz, mut gx, mut gy, mut row, mut col, mut zr) = (vec![], vec![], vec![], vec![], vec![], vec![]);
     let (mut ch, mut cw) = (vec![], vec![]);
     let (mut zhome, mut zwork, mut zc9, mut zsize) = (vec![], vec![], vec![], vec![]);
@@ -511,7 +583,7 @@ pub fn parse_attractions(json: &str) -> Result<Vec<[f64; 3]>, String> {
         .collect()
 }
 
-/// T-5849: project `[lon, lat, visits]` rows into a pack's equirectangular frame (`EverydayApi::beside_with`),
+/// T-5849: project `[lon, lat, visits]` rows into a pack's equirectangular frame (`City::add_attractions`),
 /// skipping rows outside `max_m` on either axis when `max_m.is_finite()`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn project_attractions(rows: &[[f64; 3]], lon0: f64, lat0: f64, max_m: f64) -> Vec<f32> {
@@ -539,7 +611,7 @@ mod tests {
             pop: vec![5.0, 0.0, 7.0],
             jobs: vec![0.0, 9.0, 1.0],
             region: vec![],
-            gravity: None,
+            gravity: None, attractions: vec![],
         }
     }
 

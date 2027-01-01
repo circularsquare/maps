@@ -793,7 +793,7 @@ export function startDemand(city = HOME_CITY, newGame = false) {
   onLoadStuck(() => c.memCtrl.restartStuck()); // T-3781
   setDownloadProbe(() => c.packs.oldestDownload()); // T-2756
   setUnitQuietProbe(() => c.solver.unitQuietMs()); // T-4343
-  setTripQuery((from, to, purpose) => c.queries.trip(from, to, purpose)); // T-195
+  setTripQuery((from, to, purpose, known) => c.queries.trip(from, to, purpose, known)); // T-195
   setMarketTripQuery((end, cells, far, farGid, near) => c.queries.marketTrip(end, cells, far, farGid, near)); // T-866, T-885
   setRowsSource((key, place) => c.queries.corridorRows(key, place)); // T-2136
   setEverydaySource((place) => c.queries.everydayPartners(place)); // T-4610

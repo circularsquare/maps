@@ -29,8 +29,8 @@ const NONE: u32 = u32::MAX;
 /// A point takes the nearest cell whose centre is within this many metres; farther, it is outside
 /// the city's cells (water, or past the pack's edge).
 pub const NEAR_CELL_M: f32 = 600.0;
-/// An attraction takes the nearest cell within this many metres (T-2666): a mountain's or lake's
-/// point is its summit or middle, a theme park's centre is off the built-up cells.
+/// An attraction gets visitors where a cell lies within this many metres (T-2666): a mountain's or
+/// lake's point is its summit or middle, a theme park's centre is off the built-up cells.
 pub const ATTRACTION_REACH_M: f32 = 2000.0;
 /// Numbers in the answer's head, per station pair, and per leg (`DemandApi::trip`).
 pub const HEAD: usize = 48;
@@ -564,14 +564,7 @@ impl DemandApi {
 
     /// The cell nearest (x, y) within `reach` metres.
     pub(crate) fn nearest_cell_within(&self, x: f32, y: f32, reach: f32) -> Option<usize> {
-        let mut best = (reach * reach, None);
-        for c in 0..self.city.len() {
-            let d2 = (self.city.x[c] - x).powi(2) + (self.city.y[c] - y).powi(2);
-            if d2 <= best.0 {
-                best = (d2, Some(c));
-            }
-        }
-        best.1
+        self.city.nearest_within(x, y, reach)
     }
 
     pub(crate) fn cell_walks(&self, p: &Params, sz: &Subzones, svc: &super::api::Service, c: usize) -> Vec<(f32, u32, f32)> {
@@ -944,10 +937,26 @@ impl DemandApi {
     /// onto a ride pays no transfer fare, being inside a fare zone run (T-3784), else 0, and a
     /// train's way in and out on the route's first and last rides (T-3888, perceived minutes).
     pub fn trip(&self, q: usize, ox: f32, oy: f32, dx: f32, dy: f32) -> Vec<f64> {
+        self.trip_between(q, self.nearest_cell(ox, oy), self.nearest_cell(dx, dy))
+    }
+
+    /// `trip` between two cells known already, as two bubbles' are: no position finds an attraction's
+    /// cell. An unknown cell is outside.
+    pub fn trip_cells(&self, q: usize, o: u32, d: u32) -> Vec<f64> {
+        self.trip_between(q, self.known_cell(o), self.known_cell(d))
+    }
+}
+
+impl DemandApi {
+    fn known_cell(&self, c: u32) -> Option<usize> {
+        Some(c as usize).filter(|&c| c < self.city.len())
+    }
+
+    fn trip_between(&self, q: usize, o: Option<usize>, d: Option<usize>) -> Vec<f64> {
         let mut h = vec![0f64; HEAD];
         let Some(st) = self.period(q) else { return h };
         h[1] = st.round as f64;
-        let (Some(o), Some(d)) = (self.nearest_cell(ox, oy), self.nearest_cell(dx, dy)) else {
+        let (Some(o), Some(d)) = (o, d) else {
             h[0] = -1.0;
             return h;
         };
@@ -968,12 +977,25 @@ impl EverydayApi {
     /// chooses it in solved period `q` (its own period graph and parameters, the subzone pair's
     /// mean distance, the cells' walk share).
     pub fn trip(&self, kind: u32, q: usize, ox: f32, oy: f32, dx: f32, dy: f32) -> Vec<f64> {
+        let api = self.engine();
+        self.trip_between(kind, q, api.nearest_cell(ox, oy), api.nearest_cell(dx, dy))
+    }
+
+    /// `DemandApi::trip_cells` for everyday purpose `kind`.
+    pub fn trip_cells(&self, kind: u32, q: usize, o: u32, d: u32) -> Vec<f64> {
+        let api = self.engine();
+        self.trip_between(kind, q, api.known_cell(o), api.known_cell(d))
+    }
+}
+
+impl EverydayApi {
+    fn trip_between(&self, kind: u32, q: usize, o: Option<usize>, d: Option<usize>) -> Vec<f64> {
         let mut h = vec![0f64; HEAD];
         let api = self.engine();
         if q >= PERIODS || self.solved_mask() >> q & 1 == 0 {
             return h;
         }
-        let (Some(o), Some(d)) = (api.nearest_cell(ox, oy), api.nearest_cell(dx, dy)) else {
+        let (Some(o), Some(d)) = (o, d) else {
             h[0] = -1.0;
             return h;
         };

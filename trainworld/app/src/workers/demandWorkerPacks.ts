@@ -95,11 +95,11 @@ export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer;
 /** A city's commutes and, on a solving worker, its everyday layer, at `level` (T-1222). */
 function openCity(pack: { id: CityId; header: string; bin: ArrayBuffer }, level: number) {
   const bin = new Uint8Array(pack.bin);
-  const a = DemandApi.at_level(pack.header, bin, level);
+  const a = DemandApi.at_level(pack.header, bin, level, attractionsIn(pack.id).list);
   // T-399: the everyday layer shares the commutes' cells, zones, gravity and routes
   let e: EverydayApi | null = null;
   try {
-    if (!state.aux && hasEveryday(pack.header)) e = EverydayApi.beside_with(a, pack.header, bin, attractionsIn(pack.id));
+    if (!state.aux && hasEveryday(pack.header)) e = EverydayApi.beside(a, pack.header, bin);
   } catch (err) {
     a.free();
     throw err;
@@ -134,19 +134,21 @@ function opened(packs: { id: CityId }[], isBare: boolean, rejected: OpenRejected
 /** T-4696: the page's list, when it comes (`init`'s `attractionsFollow`) */
 export let attractionsArrive: (rows: AttractionPoints) => void = () => {};
 export const attractionsSent = new Promise<AttractionPoints>((r) => { attractionsArrive = r; });
-/** The attractions in or near a zone's box, as `EverydayApi.beside_with` takes them: x, y in the
- * pack's frame and visitors a year (the layer keeps those within reach of one of its cells). */
-function attractionsIn(id: CityId): Float32Array {
+/** The attractions in or near a zone's box: `list` as `DemandApi.at_level` takes them, x, y in the
+ * pack's frame and visitors a year (those within reach of one of its cells get a cell each), and
+ * `world`, each one's row in the world's list. */
+export function attractionsIn(id: CityId): { list: Float32Array; world: number[] } {
   const [w, s, e, n] = widenBox(zoneBox(cityById(id)), 1000);
-  const out: number[] = [];
+  const out: number[] = [], world: number[] = [];
   const { n: total, lng, lat, visitors } = state.attractions;
   for (let i = 0; i < total; i++) {
     const alng = lng[i], alat = lat[i];
     if (alng < w || alng > e || alat < s || alat > n) continue;
     const { x, y } = lonLatToCity(alng, alat, id);
     out.push(x, y, visitors[i]);
+    world.push(i);
   }
-  return Float32Array.from(out);
+  return { list: Float32Array.from(out), world };
 }
 
 const hasEveryday = (header: string) => JSON.parse(header).arrays.some((a: {name: string}) => a.name === "errand_jobs");
@@ -159,10 +161,10 @@ const hasEveryday = (header: string) => JSON.parse(header).arrays.some((a: {name
  */
 function openBare(pack: { id: CityId; header: string; bin: ArrayBuffer }) {
   const bin = new Uint8Array(pack.bin);
-  const a = new DemandApi(pack.header, bin);
+  const a = DemandApi.at_level(pack.header, bin, 0, attractionsIn(pack.id).list);
   let e: EverydayApi | null = null;
   try {
-    e = hasEveryday(pack.header) ? EverydayApi.beside_with(a, pack.header, bin, attractionsIn(pack.id)) : null;
+    e = hasEveryday(pack.header) ? EverydayApi.beside(a, pack.header, bin) : null;
     return solveBare(a, e);
   } catch (err) {
     e?.free();

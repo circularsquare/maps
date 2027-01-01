@@ -404,7 +404,8 @@ export type ToDemand =
   /** the trip explorer (T-195): one trip from `from` to `to` (world metres) in every period this
    * worker holds, as a commute (`DemandApi.trip`), or with `purpose` (T-586: an index into
    * `EVERYDAY_KEYS`) as that everyday purpose (`EverydayApi.trip`; answers 0 for a city without it) */
-  | { kind: "trip"; id: number; city: CityId; version: number; round: number; from: [number, number]; to: [number, number]; purpose?: number }
+  /** `cells`: the two cells where known, asked about in place of the points */
+  | { kind: "trip"; id: number; city: CityId; version: number; round: number; from: [number, number]; to: [number, number]; purpose?: number; cells?: [number, number] }
   /** T-866: the trip explorer between zones, in every period this worker holds
    * (`IntercityApi.market_trip`): the longer trips of a selection's cells (as `icSel`) with place
    * `far`, or its 6 km zone `farGid` (-1 the whole place) */
@@ -646,7 +647,8 @@ export type FromDemand =
   /** a worker's `sub_sums_day` for one city once all its periods have `round` (sent unasked, T-119);
    * `local` (T-2532): an edit's local result's, which its whole solve's of the same round replace */
   | { kind: "sums"; version: number; round: number; city: CityId; mask: number; sums: Float32Array; everyday: Float32Array | null; day?: number; local?: true }
-  | { kind: "cells"; id: number; city: CityId; xy: Float32Array; h3: BigUint64Array; zone: Uint32Array; zoneXY: Float32Array }
+  /** `attractions`: for each of the last cells, its attraction's row in the world's list */
+  | { kind: "cells"; id: number; city: CityId; xy: Float32Array; h3: BigUint64Array; zone: Uint32Array; zoneXY: Float32Array; attractions: Uint32Array }
   | { kind: "travel"; id: number; city: CityId; answer: TravelAnswer | null }
   /** T-2136: null when this worker holds no market with that book */
   | { kind: "rows"; id: number; rows: CorridorRows | null }

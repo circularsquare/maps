@@ -31,7 +31,7 @@ use trainworld_sim::demand::api::{DemandApi, FareIn, NetIn};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{RealNet, PERIODS};
-use trainworld_sim::demand::pack;
+use trainworld_sim::demand::{lod, pack};
 use trainworld_sim::demand::purpose::KINDS;
 
 fn r1(v: &[f64]) -> Vec<f64> {
@@ -77,7 +77,13 @@ fn main() {
 
     let t0 = now_ms();
     let (h, b) = pack::load_raw(&pack_path).unwrap();
-    let mut api = DemandApi::new(&h, &b).unwrap();
+    // T-263: the world's attractions (app/src/game/attractions.json) in the pack's frame
+    let attractions: Vec<f32> = get("--attractions").map_or(vec![], |p| {
+        let rows = pack::parse_attractions(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let hv: Value = serde_json::from_str(&h).unwrap();
+        pack::project_attractions(&rows, hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap(), f64::INFINITY)
+    });
+    let mut api = DemandApi::at_level(&h, &b, lod::FINE, &attractions).unwrap();
     for (k, &x) in &set {
         api.params_mut().set_extra(k, x).unwrap_or_else(|e| panic!("{e}"));
     }
@@ -86,13 +92,7 @@ fn main() {
         api.refresh_walk();
     }
     // the everyday layer takes the commutes' parameters and walk curve as they are now
-    // T-263: the world's attractions (app/src/game/attractions.json) in the pack's frame
-    let attractions: Vec<f32> = get("--attractions").map_or(vec![], |p| {
-        let rows = pack::parse_attractions(&std::fs::read_to_string(&p).unwrap()).unwrap();
-        let hv: Value = serde_json::from_str(&h).unwrap();
-        pack::project_attractions(&rows, hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap(), f64::INFINITY)
-    });
-    let mut ev = if has("--no-everyday") { None } else { Some(EverydayApi::beside_with(&api, &h, &b, &attractions).unwrap()) };
+    let mut ev = if has("--no-everyday") { None } else { Some(EverydayApi::beside(&api, &h, &b).unwrap()) };
     let t_open = now_ms() - t0;
     // the everyday outings and their mean km by purpose only, no network (T-509 stage 4's decay fit)
     if has("--info-only") {

@@ -563,8 +563,10 @@ frozen combined crowding of all other demand. Bubbles count **trip legs** (a com
 **A pack without a purpose's sites.** The layer runs for any pack that carries the arrays (`errand_jobs` and the rest); one without them opens
 commute-only. A purpose whose arrays hold no sites (a school or university pair with either side zero) is an empty slot with no trips;
 with no leisure sites, social uses residents (and parks) alone. Residents must be positive, and a pair with only one of its two
-arrays is an error. Attractions are not in the pack: at opening the demand worker hands the everyday layer those in its box
-(`EverydayApi.beside_with`), and each goes to its nearest cell.
+arrays is an error. Attractions are not in the pack: every demand worker opens it with those in its box
+(`DemandApi.at_level`), and each within reach of a cell of the pack's (M36) gets a cell of its own after them: at its own
+spot, with no homes or jobs, in its nearest cell's zone and land part. `real_cells` is the count of the pack's own, the only ones that
+share out a square or zone of trips with other places.
 
 ## Bare zones
 
@@ -784,7 +786,8 @@ The station and trip tools use the same first drawing and retry rules as the bub
 (`map/cellLegs.ts`). The station count sums both ends across the zones its circle touches ([Placement
 help](ui-building.md)). Trip snapping uses only the focused zone. The helper copy stays open until the last reader has
 its full answer or stops. An attraction's hover says its transit share is still being calculated while it waits for
-its zone's, including when a bare answer has no share.
+its zone's, including when a bare answer has no share. One that no zone on show reaches has neither visits nor a share in
+its hover.
 
 ## Whose figures they are
 

@@ -863,7 +863,7 @@ fn fare_distances_follow_each_runs_track_and_base_is_once() {
 fn short_commutes_walk_unless_the_train_is_better() {
     let city = pack::City { name: "short".into(), h3: vec![1, 2],
         x: vec![0.0, 600.0], y: vec![0.0, 0.0],
-        pop: vec![100.0, 0.0], jobs: vec![0.0, 100.0], region: vec![], gravity: None };
+        pop: vec![100.0, 0.0], jobs: vec![0.0, 100.0], region: vec![], gravity: None, attractions: vec![] };
     let (h, b) = pack::write(&city);
     let mut api = DemandApi::new(&h, &b).unwrap();
     let baseline = api.info()[3];
@@ -1776,7 +1776,7 @@ fn commute_lengths_match_two_times_gravity_total() {
 /// centres (`walk_c`), not `NO_WALK`.
 #[test]
 fn one_cell_zones_own_pair_walks_between_centres() {
-    let city = pack::City { name: "one".into(), h3: vec![1, 2], x: vec![0.0, 6000.0], y: vec![0.0, 0.0], pop: vec![600.0, 400.0], jobs: vec![100.0, 500.0], region: vec![], gravity: None };
+    let city = pack::City { name: "one".into(), h3: vec![1, 2], x: vec![0.0, 6000.0], y: vec![0.0, 0.0], pop: vec![600.0, 400.0], jobs: vec![100.0, 500.0], region: vec![], gravity: None, attractions: vec![] };
     let (header, bin) = pack::write(&city);
     let api = DemandApi::new(&header, &bin).unwrap();
     let (z, gr) = (&*api.z, &*api.gr);
@@ -1799,7 +1799,7 @@ fn total_pop_counts_pack_residents_not_commute_home() {
         pop: vec![600.0, 400.0],
         jobs: vec![100.0, 500.0],
         region: vec![],
-        gravity: None,
+        gravity: None, attractions: vec![],
     };
     let (header, mut bin) = pack::write(&city);
     let plain = DemandApi::new(&header, &bin).unwrap();

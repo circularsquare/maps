@@ -763,7 +763,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       return [p.x, p.y];
     };
     const trip: Selection = { kind: "trip", from: centre(own.place), to: centre(fars[0].place), far: fars[0], near: { place: own.place, gid: -1 } };
-    tripOpenedFrom.value = { trip, from: sel, places: { end: "home", near: new Uint32Array(0), far: new Uint32Array(0), ...(fars.length > 1 ? { fars } : {}) } };
+    tripOpenedFrom.value = { trip, from: sel, places: { zone: null, end: "home", near: new Uint32Array(0), far: new Uint32Array(0), ...(fars.length > 1 ? { fars } : {}) } };
     return trip;
   };
   /** T-881, T-885: the inter-region bubbles whose centres are in a box (screen px): a bubble

@@ -18,7 +18,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::kernel::Zones;
+use super::{kernel::Zones, pack::City};
 
 /// Factor = exp(q / Q_SCALE) for a stored byte q.
 pub const Q_SCALE: f32 = 64.0;
@@ -313,9 +313,9 @@ impl Routes {
         }
     }
 
-    /// The pack's routes for zones `z`, or None (with the reason) if it has none or they do not
-    /// fit these zones.
-    pub fn from_pack(header: &str, bin: &[u8], z: &Zones) -> Result<Option<Routes>, String> {
+    /// The pack's routes for `city`'s zones `z`, or None (with the reason) if it has none or they
+    /// do not fit these zones.
+    pub fn from_pack(header: &str, bin: &[u8], city: &City, z: &Zones) -> Result<Option<Routes>, String> {
         let v: Value = serde_json::from_str(header).map_err(|e| format!("header: {e}"))?;
         let rb = &v["routes"];
         if !rb.is_object() {
@@ -351,7 +351,9 @@ impl Routes {
                 row_off,
                 xs: xs.chunks_exact(2).map(|c| u16::from_le_bytes(c.try_into().unwrap())).collect(),
             });
-            r.id = (nx as u64) << 32 ^ (z.n as u64) << 8 ^ check;
+            // (the cell count: the kept station walks name cells, and a pack opened without its
+            // attractions has fewer)
+            r.id = (nx as u64) << 32 ^ (z.n as u64) << 8 ^ (city.len() as u64) << 16 ^ check;
         }
         // zone tables: canonical windows in the pack, dense here
         if let Some((near, _)) = array(arrays, bin, "drive_near", 1) {
@@ -374,10 +376,12 @@ impl Routes {
             let win = rb["walk_zone"]["window"].as_i64().ok_or("routes.walk_zone lacks window")? as i32;
             let part = match array(arrays, bin, "walk_part", 1) {
                 Some((p, np)) if rb["walk_zone"]["parts"] == true => {
-                    if np != z.cell_zone.len() {
+                    if np != city.real_cells() {
                         return Err("walk_part does not have one entry per cell".into());
                     }
-                    p.to_vec()
+                    let mut part = p.to_vec();
+                    city.near_too(&mut part);
+                    part
                 }
                 _ => vec![],
             };

@@ -60,11 +60,15 @@ impl DemandApi {
         self.od_at.clear();
     }
 
-    /// Parse a city pack (header text and .bin bytes) and rebuild its zone gravity.
-    #[wasm_bindgen(constructor)]
-    pub fn new(header: &str, bin: &[u8]) -> Result<DemandApi, String> {
+    /// Parse a city pack (header text and .bin bytes), give each attraction near it a cell of its own
+    /// (`City::add_attractions`) and rebuild its zone gravity. `level`: its level of detail (T-1222,
+    /// `lod::FINE` or `lod::COARSE`): the commute chunks here, the everyday samples of the layer opened
+    /// beside it (`EverydayApi::beside`). A level is kept for good; another level is a new opening.
+    pub fn at_level(header: &str, bin: &[u8], level: u32, attractions: &[f32]) -> Result<DemandApi, String> {
         let t0 = now_ms();
+        let lod = Lod::of(level)?;
         let mut city = pack::parse(header, bin)?;
+        city.add_attractions(attractions);
         let mut base = Params { asc_rail: ASC_RAIL, ..Params::default() };
         // the pack ships its own distance curve; the default serves only a city with no gravity
         // block, so take the pack's rather than re-solve with that
@@ -91,13 +95,13 @@ impl DemandApi {
             base.cordon = cordon_by_zone(&city, &z, (lon, lat)).map(Arc::new);
         }
         // T-275: the pack's routed walks and drives, if it has them for these zones
-        if let Some(r) = crate::demand::routes::Routes::from_pack(header, bin, &z)? {
+        if let Some(r) = crate::demand::routes::Routes::from_pack(header, bin, &city, &z)? {
             base.routes = Some(Arc::new(r));
             gr.set_walk(&z, &base);
         }
         // T-854: residents per km² by zone, for parking at the home end (the pack's `nocar` is
         // not read)
-        let residents = if let Some(pop) = pack::cell_weights(header, bin, "pop", city.len())? {
+        let residents = if let Some(pop) = city.weights(header, bin, "pop")? {
             base.home_dens = Some(Arc::new(z.home_density(&pop)));
             pop.iter().map(|&p| p as f64).sum()
         } else {
@@ -115,7 +119,8 @@ impl DemandApi {
         base.set_extra("country_asc_rail", country_asc_rail(country))?;
         base.park_income = crate::demand::kernel::park_income_of(country_gdp_usd(country));
         // T-2214: the pack's land parts (T-2213), if it has two or more
-        if let Some(part) = pack::cell_weights(header, bin, "part", city.len())? {
+        if let Some(mut part) = pack::cell_weights(header, bin, "part", city.real_cells())? {
+            city.near_too(&mut part);
             base.parts = Parts::of(part.iter().map(|&v| v as u16).collect(), &city, &z).map(Arc::new);
         }
         let nr = Arc::new(NoRail::new(&z, &base));
@@ -125,17 +130,8 @@ impl DemandApi {
         let unr_all = ns.unr_home.iter().sum();
         // read only above; z and gr hold what the solves need of it (T-1611)
         city.gravity = None;
-        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fares: FareInputs::default(), open_ms: now_ms() - t0, same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, len_base: std::cell::OnceCell::new() })
-    }
-
-    /// `new` at a level of detail (T-1222, `lod::FINE` or `lod::COARSE`): the commute chunks
-    /// here, the everyday samples of the layer opened beside it (`EverydayApi::beside_with`).
-    /// A level is kept for good; another level is a new opening.
-    pub fn at_level(header: &str, bin: &[u8], level: u32) -> Result<DemandApi, String> {
-        let mut a = DemandApi::new(header, bin)?;
-        a.lod = Lod::of(level)?;
-        a.base.commute_chunk = a.lod.chunk;
-        Ok(a)
+        base.commute_chunk = lod.chunk;
+        Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fares: FareInputs::default(), open_ms: now_ms() - t0, same: 0, layout_same: false, reusable: false, lod, len_base: std::cell::OnceCell::new() })
     }
 
     pub fn level(&self) -> u32 {
@@ -215,6 +211,13 @@ impl DemandApi {
         let result = self.fares.apply(&mut self.base, self.svc.as_ref(), input, &mut changed);
         self.refare(changed);
         result
+    }
+}
+
+impl DemandApi {
+    /// At the fine level, with no attractions (tests and tools).
+    pub fn new(header: &str, bin: &[u8]) -> Result<DemandApi, String> {
+        DemandApi::at_level(header, bin, lod::FINE, &[])
     }
 }
 

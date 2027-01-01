@@ -169,8 +169,10 @@ pub fn build_access(city: &City, net: &Network, p: &Params) -> Access {
         fill[b] += 1;
     }
     drop(fill);
-    // T-2214: a station's land part is its nearest cell's (a ferry port's, its own shore's)
+    // T-2214: a station's land part is its nearest cell's (a ferry port's, its own shore's); an
+    // attraction's cell has no part of its own to give
     let pp = p.parts.as_deref();
+    let real = city.real_cells();
     if let Some(pp) = pp {
         a.st_part = (0..net.n_stations())
             .map(|s| {
@@ -190,7 +192,7 @@ pub fn build_access(city: &City, net: &Network, p: &Params) -> Access {
                             let k = (gx * h + gy) as usize;
                             for &c in &cells[off[k] as usize..off[k + 1] as usize] {
                                 let d2 = (city.x[c as usize] - sx).powi(2) + (city.y[c as usize] - sy).powi(2);
-                                if d2 < best.0 {
+                                if d2 < best.0 && (c as usize) < real {
                                     best = (d2, pp.cell[c as usize]);
                                 }
                             }

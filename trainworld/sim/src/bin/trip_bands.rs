@@ -23,7 +23,7 @@ use trainworld_sim::demand::{
     everyday::EverydayApi,
     intercity::{self, IntercityApi, MarketPacks, PlaceTripBands, SCOPES},
     lengths::{N_SURVEY_BANDS, SURVEY_BAND_NAMES},
-    pack,
+    lod, pack,
     purpose::{everyday as everyday_purpose, KINDS, WORK},
 };
 
@@ -259,7 +259,13 @@ fn build_market(game_dir: &str, packs_dir: &str, ids: &[String], attractions: &[
 fn count_local(id: &str, path: &str, day: usize, attractions_ll: &[[f64; 3]]) -> Result<PackCounts, String> {
     let (h, b) = pack::load_raw(path)?;
     let hv: Value = serde_json::from_str(&h).map_err(|e| e.to_string())?;
-    let d = DemandApi::new(&h, &b)?;
+    let attr = if attractions_ll.is_empty() {
+        vec![]
+    } else {
+        let (lon0, lat0) = (hv["origin"]["lon"].as_f64().ok_or("no origin.lon")?, hv["origin"]["lat"].as_f64().ok_or("no origin.lat")?);
+        pack::project_attractions(attractions_ll, lon0, lat0, f64::INFINITY)
+    };
+    let d = DemandApi::at_level(&h, &b, lod::FINE, &attr)?;
     let mut out = PackCounts {
         id: id.to_owned(),
         country: hv["country"].as_str().unwrap_or("").to_owned(),
@@ -270,13 +276,7 @@ fn count_local(id: &str, path: &str, day: usize, attractions_ll: &[[f64; 3]]) ->
     // a pack's own commutes and outings stay in its one country
     out.add("commute", "local", 0, &d.commute_lengths(day));
     if h.contains("\"errand_jobs\"") {
-        let attr = if attractions_ll.is_empty() {
-            vec![]
-        } else {
-            let (lon0, lat0) = (hv["origin"]["lon"].as_f64().ok_or("no origin.lon")?, hv["origin"]["lat"].as_f64().ok_or("no origin.lat")?);
-            pack::project_attractions(attractions_ll, lon0, lat0, f64::INFINITY)
-        };
-        let e = EverydayApi::beside_with(&d, &h, &b, &attr)?;
+        let e = EverydayApi::beside(&d, &h, &b)?;
         for (k, bands) in e.outing_lengths(day).iter().enumerate() {
             out.add(KINDS[k], "local", 0, bands);
         }

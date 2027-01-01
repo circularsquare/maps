@@ -24,7 +24,7 @@ import { shadeColours } from "../game/shades";
 import { lineSetUp } from "../game/startDifficulty";
 import { periodAt } from "../game/periods";
 import { isLong, type LongKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
-import { askMarketTrip, askTrip, averageTrips, endsApartM, ownRoad, workedOut, busiestPeriod, mergeMarketPeriods, marketKinds, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
+import { askMarketTrip, askTrip, averageTrips, endsApartM, ownRoad, workedOut, busiestPeriod, mergeMarketPeriods, marketKinds, type CellPair, type MarketEnd, type TripCells, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
 import { marketRidden, tripRidden, withRiders } from "../game/ridden";
 import { nobodyRides } from "../game/tripText";
 import { purposeFilter, selection, shownDay } from "../game/ui";
@@ -402,12 +402,16 @@ const noLongTrips = { trip: null, mix: null, purpose: "longer", busiest: null } 
  * workers move on.
  */
 async function explore(from: [number, number], to: [number, number], filter: PurposeFilter, places: TripPlaces | null, far?: MarketEnd, near?: MarketEnd): Promise<Omit<TripShown, "key" | "asking"> | null> {
+  // another zone with the focus would read the trip's cell ids as its own: it is asked by the points
+  const zone = activeCity.peek();
+  if (places?.zone && places.zone !== zone) places = null;
+  const known = (cells?: CellPair): TripCells | undefined => (cells && places?.zone ? { zone: places.zone, cells } : undefined);
   // T-866: a far end in another zone, picked as one of a bubble selection's far bubbles (T-885:
   // or several, or with a place as the near end too)
   const long = isLong(filter) ? filter : null;
   if (far && (places || near)) return exploreMarket(places?.end ?? "home", places?.near ?? new Uint32Array(0), places?.fars ?? [far], near, long);
   // the commute first: cheap, and it names the two cells
-  const commute = long ? null : await askTrip(from, to);
+  const commute = long ? null : await askTrip(from, to, -1, known(places?.cells));
   if (!commute && !long) return null;
   if (!commute || commute.outside) {
     // T-866: the trip tool's end in another zone: the start's cell to the far 6 km zone (or place)
@@ -417,6 +421,8 @@ async function explore(from: [number, number], to: [number, number], filter: Pur
     if (between) return exploreMarket(between.end, between.cells, [between.far], between.near, long);
     return long ? noLongTrips : { trip: commute, mix: null, purpose: "work", busiest: null };
   }
+  // the focus moved meanwhile: asked again, for the zone it is on now
+  if (activeCity.peek() !== zone) return null;
   const p0 = commute.periods.find((p) => p);
   const at = places ?? (p0 ? { end: "home" as const, near: Uint32Array.of(p0.cells[0]), far: Uint32Array.of(p0.cells[1]) } : null);
   const asked = at ? await flows(at.end, at.near) : null;
@@ -429,27 +435,28 @@ async function explore(from: [number, number], to: [number, number], filter: Pur
   const purpose: PurposeKey = filter !== "all" ? filter : top && top.rail + top.walk + top.drive > 0 ? top.key : "work";
   let trip = commute;
   if (purpose !== "work") {
-    const best = await bestKind(from, to, purpose);
+    const best = await bestKind(from, to, purpose, known(places?.cells));
     if (best === null) return null;
     if (best) trip = best;
   }
   // T-865: an end of several bubbles: the same purpose over the sampled cell pairs, averaged
   const samples = places?.group?.samples ?? [];
   if (samples.length > 1) {
-    const asked = await Promise.all(samples.map((s) => askTrip(s.from, s.to, trip.purpose)));
+    const asked = await Promise.all(samples.map((s) => askTrip(s.from, s.to, trip.purpose, known(s.cells))));
     if (asked.some((t) => !t)) return null;
     const ok = (asked as Trip[]).map((t, i) => ({ trip: t, w: samples[i].w })).filter((x) => !x.trip.outside && x.trip.periods.some((p) => p));
     const names = new Map((world.peek()?.save.stations ?? []).map((s) => [s.id, s.name]));
     if (ok.length) trip = averageTrips(ok, routeLabel(names));
   }
+  if (activeCity.peek() !== zone) return null;
   trip = { ...trip, periods: withRiders(trip.periods, mix) };
   return { trip, mix, purpose: trip.purpose < 0 ? "work" : purpose, busiest: f ? busiestPeriod(f, trip.purpose < 0 ? "work" : purpose) : null };
 }
 
 /** An everyday purpose's trip between two points; school counts university too, so the kind with
  * more trips between the two areas. Null while the workers move on, undefined where no kind has one. */
-async function bestKind(from: [number, number], to: [number, number], purpose: PurposeKey): Promise<Trip | null | undefined> {
-  const asked = await Promise.all(kindsOf(purpose).map((k) => askTrip(from, to, k)));
+async function bestKind(from: [number, number], to: [number, number], purpose: PurposeKey, known?: TripCells): Promise<Trip | null | undefined> {
+  const asked = await Promise.all(kindsOf(purpose).map((k) => askTrip(from, to, k, known)));
   if (asked.some((t) => !t)) return null;
   const trips = (t: Trip) => Math.max(0, ...t.periods.map((p) => p?.pairTrips ?? 0));
   return (asked as Trip[]).filter((t) => t.periods.some((p) => p)).sort((a, b) => trips(b) - trips(a))[0];
@@ -561,7 +568,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
   if (!cells) return undefined;
   const cellAt = (pt: [number, number]) => {
     let best = -1, bestD = 600 * 600;
-    for (let c = 0; c < cells.n; c++) {
+    for (let c = 0; c < cells.real; c++) {
       const d = worldStep(cells.xy[2 * c] - pt[0]) ** 2 + (cells.xy[2 * c + 1] - pt[1]) ** 2;
       if (d <= bestD) (bestD = d), (best = c);
     }

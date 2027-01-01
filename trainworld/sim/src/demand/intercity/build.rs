@@ -197,7 +197,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     let gkeys: Vec<Option<Frame>> = frames.clone();
     let gidx: Vec<usize> = (0..zones.len()).collect();
     order.sort_by_key(|&i| zones[i].place);
-    let mut group_cities: Vec<City> = gkeys.iter().map(|_| City { name: String::new(), h3: vec![], x: vec![], y: vec![], pop: vec![], jobs: vec![], region: vec![], gravity: None }).collect();
+    let mut group_cities: Vec<City> = gkeys.iter().map(|_| City { name: String::new(), h3: vec![], x: vec![], y: vec![], pop: vec![], jobs: vec![], region: vec![], gravity: None, attractions: vec![] }).collect();
     let mut group_lo = vec![usize::MAX; gkeys.len()];
     for &zi_ in &order {
         let zin = &zones[zi_];

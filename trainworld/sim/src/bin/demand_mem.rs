@@ -109,11 +109,11 @@ fn main() {
     let mut pops: Vec<(String, DemandApi, Option<EverydayApi>)> = vec![];
     for id in &zones {
         let (h, b) = pack::load_raw(&format!("{root}/data/packs/{id}.json")).unwrap();
-        let a = DemandApi::at_level(&h, &b, 0).unwrap();
-        st.mark(&format!("{id}: commutes (DemandApi)"));
         let (lon0, lat0) = origin(id);
         let near = pack::project_attractions(&att_rows, lon0, lat0, 400_000.0);
-        let e = EverydayApi::beside_with(&a, &h, &b, &near).ok();
+        let a = DemandApi::at_level(&h, &b, 0, &near).unwrap();
+        st.mark(&format!("{id}: commutes (DemandApi)"));
+        let e = EverydayApi::beside(&a, &h, &b).ok();
         drop((h, b));
         st.mark(&format!("{id}: everyday (EverydayApi)"));
         pops.push((id.clone(), a, e));

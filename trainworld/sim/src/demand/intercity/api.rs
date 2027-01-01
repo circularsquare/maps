@@ -146,7 +146,7 @@ pub struct PlaceTripBands {
 /// homes and jobs as the local layer's zones have them, and each zone's centre.
 pub(super) fn ride_zones(city: &City) -> (Zones, Vec<(usize, f32, f32)>) {
     let jobs: Vec<f32> = city.pop.iter().zip(&city.jobs).map(|(&p, &a)| ((a - p) / 2.).max(0.)).collect();
-    let sites = City { name: String::new(), h3: vec![], x: city.x.clone(), y: city.y.clone(), pop: city.pop.clone(), jobs, region: vec![], gravity: None };
+    let sites = City { name: String::new(), h3: vec![], x: city.x.clone(), y: city.y.clone(), pop: city.pop.clone(), jobs, region: vec![], gravity: None, attractions: vec![] };
     if sites.is_empty() {
         return (build_zones(&sites, 2000.), vec![]);
     }

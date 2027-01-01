@@ -107,13 +107,6 @@ fn t1056() {
     let pack_path = std::env::var("T938_PACK").expect("T938_PACK");
     let out_path = std::env::var("T938_OUT").expect("T938_OUT");
     let (h, b) = pack::load_raw(&pack_path).unwrap();
-    let mut api = DemandApi::new(&h, &b).unwrap();
-    if let Ok(s) = std::env::var("T938_SET") {
-        for kv in s.split(',').filter(|x| !x.is_empty()) {
-            let (k, x) = kv.split_once('=').unwrap();
-            api.params_mut().set_extra(k, x.parse().unwrap()).unwrap();
-        }
-    }
     // T-263: T263_ATTRACTIONS=<attractions.json> adds the attractions purpose
     let attractions: Vec<f32> = std::env::var("T263_ATTRACTIONS").map_or(vec![], |p| {
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
@@ -124,9 +117,16 @@ fn t1056() {
             [x as f32, y as f32, r[4].as_f64().unwrap() as f32]
         }).collect()
     });
-    let ev = EverydayApi::beside_with(&api, &h, &b, &attractions).unwrap();
+    let mut api = DemandApi::at_level(&h, &b, 0, &attractions).unwrap();
+    if let Ok(s) = std::env::var("T938_SET") {
+        for kv in s.split(',').filter(|x| !x.is_empty()) {
+            let (k, x) = kv.split_once('=').unwrap();
+            api.params_mut().set_extra(k, x.parse().unwrap()).unwrap();
+        }
+    }
+    let ev = EverydayApi::beside(&api, &h, &b).unwrap();
     let n = api.city.len();
-    let pop: Vec<f32> = pack::cell_weights(&h, &b, "pop", n).unwrap().unwrap();
+    let pop: Vec<f32> = api.city.weights(&h, &b, "pop").unwrap().unwrap();
     let mut acc = Acc(vec![[0.0; 4]; NS * NG]);
     // T-1147: per group, trips, trips x road km and trips x real driving minutes (the car's speed)
     let mut drv = vec![[0f64; 3]; NG];

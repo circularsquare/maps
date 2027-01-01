@@ -188,22 +188,23 @@ pub fn cordon_by_zone(city: &City, z: &Zones, origin: (f64, f64)) -> Option<Vec<
 
 /// Zones are the cells' 2 km squares, one per region in a square a region border cuts (T-162).
 /// Zone ids in order of each zone's first cell, so a pack with one region gets the zones it had
-/// before regions.
+/// before regions. An attraction's cell joins its nearest cell's zone and adds no land to it.
 pub fn build_zones(city: &City, zone_m: f32) -> Zones {
-    if city.len() == 0 {
+    let n = city.real_cells();
+    if n == 0 {
         // the extent folds below would be infinite and w * h overflow (T-449)
         return Zones { zone_m, n: 0, cell_zone: vec![], gx: vec![], gy: vec![], region: vec![], w: 0, h: 0, x0: 0., y0: 0., pop: vec![], jobs: vec![], ncell: vec![], size: vec![] };
     }
-    let minx = city.x.iter().cloned().fold(f32::INFINITY, f32::min);
-    let miny = city.y.iter().cloned().fold(f32::INFINITY, f32::min);
-    let maxx = city.x.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
-    let maxy = city.y.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+    let minx = city.x[..n].iter().cloned().fold(f32::INFINITY, f32::min);
+    let miny = city.y[..n].iter().cloned().fold(f32::INFINITY, f32::min);
+    let maxx = city.x[..n].iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+    let maxy = city.y[..n].iter().cloned().fold(f32::NEG_INFINITY, f32::max);
     let w = ((maxx - minx) / zone_m) as i32 + 1;
     let h = ((maxy - miny) / zone_m) as i32 + 1;
     let nreg = city.region.iter().copied().max().map_or(1, |r| r as usize + 1);
     let mut grid = vec![NONE; (w * h) as usize * nreg];
-    let mut z = Zones { zone_m, n: 0, cell_zone: vec![0; city.len()], gx: vec![], gy: vec![], region: vec![], w, h, x0: minx, y0: miny, pop: vec![], jobs: vec![], ncell: vec![], size: vec![] };
-    for c in 0..city.len() {
+    let mut z = Zones { zone_m, n: 0, cell_zone: vec![0; n], gx: vec![], gy: vec![], region: vec![], w, h, x0: minx, y0: miny, pop: vec![], jobs: vec![], ncell: vec![], size: vec![] };
+    for c in 0..n {
         let gx = ((city.x[c] - minx) / zone_m) as i32;
         let gy = ((city.y[c] - miny) / zone_m) as i32;
         let r = city.region.get(c).copied().unwrap_or(0);
@@ -224,6 +225,7 @@ pub fn build_zones(city: &City, zone_m: f32) -> Zones {
         z.pop[zi] += city.pop[c] as f64;
         z.jobs[zi] += city.jobs[c] as f64;
     }
+    city.near_too(&mut z.cell_zone);
     z
 }
 
@@ -946,12 +948,13 @@ pub fn zones_from_pack(city: &City, pg: &PackGravity) -> Zones {
         ncell: vec![0; n],
         size: if pg.size.len() == n && pg.size.contains(&2) { pg.size.clone() } else { vec![] },
     };
-    for c in 0..city.len() {
+    for c in 0..city.real_cells() {
         let zi = z.cell_zone[c] as usize;
         z.ncell[zi] += res9_cells(city, c);
         z.pop[zi] += city.pop[c] as f64;
         z.jobs[zi] += city.jobs[c] as f64;
     }
+    city.near_too(&mut z.cell_zone);
     if pg.cells9.len() == n {
         z.ncell.clone_from(&pg.cells9);
     }

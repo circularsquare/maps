@@ -292,7 +292,7 @@ fn main() {
     let t0 = std::time::Instant::now();
     let city = make_city(&spec["city"]);
     let mut api = DemandApi::new(&city.header, &city.bin).unwrap();
-    let mut ev = EverydayApi::beside_with(&api, &city.header, &city.bin, &[]).unwrap();
+    let mut ev = EverydayApi::beside(&api, &city.header, &city.bin).unwrap();
     let info = api.info();
     eprintln!("city: {} cells, {} zones, {:.0} commutes a day, opened in {:.1} s", info[0], info[1], info[2], t0.elapsed().as_secs_f64());
     let fares = &spec["fares"];

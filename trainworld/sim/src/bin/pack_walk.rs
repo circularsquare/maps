@@ -44,7 +44,7 @@ fn main() {
     let city = pack::parse(&header, &bin).unwrap_or_else(|e| panic!("{e}"));
     let pg = city.gravity.as_ref().expect("the pack has no zones");
     let z = kernel::zones_from_pack(&city, pg);
-    let r = routes::Routes::from_pack(&header, &bin, &z).unwrap_or_else(|e| panic!("{e}")).expect("the pack has no routes block");
+    let r = routes::Routes::from_pack(&header, &bin, &city, &z).unwrap_or_else(|e| panic!("{e}")).expect("the pack has no routes block");
     let grid = r.walk.as_ref().expect("the pack has no walking barrier raster");
     if !probes.is_empty() {
         // `--probe lon,lat,lon,lat`: the walk between two places, as the game finds a station's

@@ -21,7 +21,7 @@ function check(ok: unknown, why: string) { if (!ok) failed.push(why); }
 // A pack that last held a service can still return that service's station walks.
 const api = {
   travel_pin: () => Float64Array.of(0, 0, 0, 5, 6),
-  cell_h3: () => BigUint64Array.of(9n << 52n), cell_xy: () => Float32Array.of(0, 0),
+  real_cells: () => 1, cell_h3: () => BigUint64Array.of(9n << 52n), cell_xy: () => Float32Array.of(0, 0),
   travel_cells: (_cells: Uint32Array, times: Float32Array, cell: number) => Float32Array.of(times.length ? 99 : 4 + cell),
 } as unknown as DemandApi;
 cities.set(city, api);
@@ -69,6 +69,18 @@ for (const version of [-1, 7]) {
 
 const moved = await queries.travel(city, 7, { ...area, pin: { ...area.pin, cell: 1 } });
 check(moved instanceof Float64Array && moved[2] === 5, "Moving the pin replaces times without a clear");
+
+// T-8614: a trip opened from bubbles is asked about by their cells, for a commute and another purpose, and a map click's by its points.
+const asks: string[] = [];
+const said = (what: string) => (...args: number[]) => { asks.push(`${what} ${args.join()}`); return new Float64Array(35); };
+const layer = { trip: said("purpose points"), trip_cells: said("purpose cells"), purpose_count: () => 9 };
+bare.set(city, { a: { ...api, trip: said("points"), trip_cells: said("cells"), solved_mask: () => 1 }, e: layer } as never);
+const noPost = globalThis.postMessage;
+globalThis.postMessage = () => {};
+for (const ends of [{ cells: [3, 8] }, { cells: [8, 3], purpose: 6 }, {}]) query({ kind: "trip", id: 0, city, version: 7, round: 0, from: [0, 0], to: [0, 0], ...ends } as never);
+globalThis.postMessage = noPost;
+check(asks.length === 15 && asks[0] === "cells 0,3,8" && asks[5] === "purpose cells 6,0,8,3" && asks[10].startsWith("points 0,"), `Trips were asked as ${asks.join("; ")}`);
+bare.delete(city);
 
 const sweep = packs.sweep;
 packs.sweep = () => {};
@@ -165,4 +177,23 @@ packs.ensure = () => {};
 h.workers = [];
 packs.openRejected({ id: city, market: false, error: "test" }, false);
 check(demandAskTurn.peek() > turn && !queries.travelOpen(city), "A failed reopen wakes the map and removes the broken city");
+
+// T-8614: a trip's cell ids are read only by the zone they came from: with the focus on another, it is asked by its points.
+const sent: string[] = [];
+const q2 = new DemandQueries({
+  log: [], holding: null, computeN: 1, auxAt: 1,
+  asides: { fpool: null, fversions: new Map(), wakeFocusAsks() {} },
+  packs: { isOpen: () => true, isBare: () => false, fetching: new Set(), fetchingBare: new Set() },
+  workers: [{ postMessage(m: any) { sent.push(`${m.city} ${m.cells ?? "points"}`); q2.pendingQueries.get(m.id)!.done([]); } }],
+} as never);
+(q2 as any).viaRound = (_key: string, run: (t: object) => unknown) => run({ solve: { layout: [] }, version: 7, view: 7, round: 0 });
+const known = { zone: city, cells: [3, 8] as [number, number] };
+for (const focus of [city, other, city]) {
+  activeCity.value = focus;
+  await q2.trip([0, 0], [1, 1], -1, known);
+}
+check(sent.join("; ") === `${city} 3,8; ${other} points; ${city} 3,8`, `Cells across a focus change: ${sent.join("; ")}`);
+(q2 as any).viaRound = (_key: string, run: (t: object) => unknown) => { activeCity.value = other; return run({ solve: { layout: [] }, version: 7, view: 7, round: 0 }); };
+check((await q2.trip([0, 0], [1, 1], -1, known)) === null && sent.length === 3, "A focus change before the question is sent ends it");
+activeCity.value = city;
 if (failed.length) throw new Error(failed.join("\n"));

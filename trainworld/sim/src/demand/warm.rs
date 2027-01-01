@@ -24,7 +24,7 @@ fn pack(side: u32) -> (String, Vec<u8>) {
         pop: (0..n).map(|i| lump(i, 7919)).collect(),
         jobs: (0..n).map(|i| lump(i, 104729)).collect(),
         region: vec![],
-        gravity: None,
+        gravity: None, attractions: vec![],
     };
     let (header, mut bin) = pack::write(&city);
     let mut h: serde_json::Value = serde_json::from_str(&header).expect("pack::write's header");

@@ -127,7 +127,7 @@ fn everyday_trips_see_the_tram_lines_as_commutes_do() {
     let h = h.to_string();
     let open = |tram: bool| {
         let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 300.0, 150.0, 1.5);
-        let mut ev = EverydayApi::beside_with(&api, &h, &b, &[]).unwrap();
+        let mut ev = EverydayApi::beside(&api, &h, &b).unwrap();
         let net = || NetIn { kind: if tram { vec![0, 0, LineKind::Tram as u8] } else { vec![] }, ..Default::default() };
         api.set_network(&xy, &counts, &stops, &times, &tph, &cars, net()).unwrap();
         ev.set_network(&xy, &counts, &stops, &times, &tph, &cars, net()).unwrap();

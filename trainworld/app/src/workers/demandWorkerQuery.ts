@@ -8,6 +8,7 @@ import { ALL_PERIODS, isKeptSelection, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_L
 import { addIntercity } from "./demandSums";
 import { stepOf } from "./exactSum";
 import { everydayPartners } from "./demandWorkerMarket";
+import { attractionsIn } from "./demandWorkerPacks";
 import { setupAuxCity } from "./demandWorkerPlan";
 import { clearTravel, destination, travelArea } from "./demandWorkerTravel";
 import { layoutMatches } from "./demandLayoutSpan";
@@ -20,12 +21,13 @@ let waiting: Query[] = [];
 const BY_ROUND = new Set<Query["kind"]>(["station", "flowRail", "purposes", "icSel", "icStation", "transfers", "trip", "icTrip", "tripLengths", "airLegs", "regLegs", "icEveryday", "icZone"]);
 
 const SQUARE_M = 600, KEY_SPAN = 4096, KEY_OFFSET = 2048;
+/** The pack's own cells in 600 m squares: an attraction's cell has no part in a square. */
 function squaresOf(id: CityId, a: DemandApi): Squares {
   let s = squares.get(id);
   if (s) return s;
-  const xy = a.cell_xy(), w = a.cell_commuters(), n = xy.length / 2;
-  const key = new Int32Array(n), total = new Map<number, [number, number]>();
-  for (let c = 0; c < n; c++) {
+  const xy = a.cell_xy(), w = a.cell_commuters(), n = xy.length / 2, real = a.real_cells();
+  const key = new Int32Array(real), total = new Map<number, [number, number]>();
+  for (let c = 0; c < real; c++) {
     const p = cityToMarket(xy[2 * c], xy[2 * c + 1], id);
     const k = (Math.floor(p.x / SQUARE_M) + KEY_OFFSET) * KEY_SPAN + Math.floor(p.y / SQUARE_M) + KEY_OFFSET;
     key[c] = k;
@@ -38,12 +40,13 @@ function squaresOf(id: CityId, a: DemandApi): Squares {
 }
 /** T-3503: every cell's 600 m square (an index into `xy`, the squares' centres in market metres) and
  * its share of the square at each end (`share`: home end, then destination end), as
- * `selectionSquares` with every cell picked; a square with no weight at an end shares it evenly. */
+ * `selectionSquares` with every cell picked; a square with no weight at an end shares it evenly.
+ * An attraction's cell has share 0. */
 function zoneSquares(id: CityId, a: DemandApi) {
-  const s = squaresOf(id, a), n = s.key.length, w = a.cell_commuters();
+  const s = squaresOf(id, a), real = s.key.length, w = a.cell_commuters(), n = w.length / 2;
   const at = new Map<number, number>(), keys: number[] = [], cnt: number[] = [];
   const sq = new Uint32Array(n);
-  for (let c = 0; c < n; c++) {
+  for (let c = 0; c < real; c++) {
     let i = at.get(s.key[c]);
     if (i === undefined) at.set(s.key[c], (i = keys.length)), keys.push(s.key[c]), cnt.push(0);
     sq[c] = i;
@@ -51,7 +54,7 @@ function zoneSquares(id: CityId, a: DemandApi) {
   }
   const share = new Float32Array(2 * n);
   for (let end = 0; end < 2; end++)
-    for (let c = 0; c < n; c++) {
+    for (let c = 0; c < real; c++) {
       const tot = s.total.get(s.key[c])![end];
       share[end * n + c] = tot > 0 ? w[end * n + c] / tot : 1 / cnt[sq[c]];
     }
@@ -88,10 +91,10 @@ function baseLegs(m: IntercityApi, city: CityId, place: number, xy: Float32Array
  * the activity end with the zone's everyday layer `e`, T-3500: every square holding airport
  * terminals (cells with airport legs at that end) with their legs and the selected part. */
 function selectionSquares(id: CityId, a: DemandApi, end: number, cells: Uint32Array, e?: EverydayApi, day = 0, shown = false): SelSquares {
-  const s = squaresOf(id, a), n = s.key.length;
-  const w = a.cell_commuters();
+  const s = squaresOf(id, a), real = s.key.length;
+  const w = a.cell_commuters(), n = w.length / 2;
   const picked = new Map<number, number>();
-  for (const c of cells) if (c < n) picked.set(s.key[c], (picked.get(s.key[c]) ?? 0) + w[end * n + c]);
+  for (const c of cells) if (c < real) picked.set(s.key[c], (picked.get(s.key[c]) ?? 0) + w[end * n + c]);
   const xy = new Float32Array(2 * picked.size), share = new Float32Array(picked.size);
   const centre = (k: number, out: Float32Array, at: number) => {
     out[at] = (Math.floor(k / KEY_SPAN) - KEY_OFFSET + 0.5) * SQUARE_M;
@@ -109,7 +112,7 @@ function selectionSquares(id: CityId, a: DemandApi, end: number, cells: Uint32Ar
   if (m.length !== 8 * n) return { xy, share };
   const chosen = new Set(cells);
   const by = new Map<number, [number, number]>();
-  for (let c = 0; c < n; c++) {
+  for (let c = 0; c < real; c++) {
     const v = m[3 * n + c] + m[4 * n + c] + m[5 * n + c];
     if (!(v > 0)) continue;
     const t = by.get(s.key[c]) ?? by.set(s.key[c], [0, 0]).get(s.key[c])!;
@@ -270,7 +273,8 @@ export function query(msg: Query) {
       sendMessage({ kind: "travel", id: msg.id, answer }, answer && answer !== "noCell" ? [answer instanceof Float64Array ? answer.buffer : answer.times.buffer] : []);
     } else if (msg.kind === "cells") {
       // not open here (a focus change raced the client's wait): an empty answer, never a pool failure
-      if (!a) return sendMessage({ kind: "cells", id: msg.id, xy: new Float32Array(0), h3: new BigUint64Array(0), zone: new Uint32Array(0), zoneXY: new Float32Array(1) });
+      if (!a) return sendMessage({ kind: "cells", id: msg.id, xy: new Float32Array(0), h3: new BigUint64Array(0), zone: new Uint32Array(0), zoneXY: new Float32Array(1), attractions: new Uint32Array(0) });
+      const { world } = attractionsIn(msg.city), attractions = a.attractions().map((i) => world[i]);
       const xy = a.cell_xy(), h3 = a.cell_h3(), zone = a.cell_zone(), zoneXY = a.zone_xy();
       for (let k = 0; k < xy.length; k += 2) {
         const p = cityToWorld(xy[k], xy[k + 1], msg.city); xy[k] = p.x; xy[k + 1] = p.y;
@@ -278,7 +282,7 @@ export function query(msg: Query) {
       for (let k = 1; k < zoneXY.length; k += 2) {
         const p = cityToWorld(zoneXY[k], zoneXY[k + 1], msg.city); zoneXY[k] = p.x; zoneXY[k + 1] = p.y;
       }
-      sendMessage({ kind: "cells", id: msg.id, xy, h3, zone, zoneXY }, [xy.buffer, h3.buffer, zone.buffer, zoneXY.buffer]);
+      sendMessage({ kind: "cells", id: msg.id, xy, h3, zone, zoneXY, attractions }, [xy.buffer, h3.buffer, zone.buffer, zoneXY.buffer, attractions.buffer]);
     } else if (msg.kind === "subSums") {
       // from the copy taken when the round was whole, not from the state now (see sumsByRound: the weekday's, and the day
       // shown for the zones on screen, T-1904), else from the round held, or the last final (T-7552)
@@ -368,8 +372,12 @@ export function query(msg: Query) {
         const c = b ? undefined : cl;
         const k = msg.purpose ?? -1, layer = b ? b.e : everyday.get(msg.city);
         const qs = b ? PERIODS.map((_, i) => i) : split ? state.mine.filter((q) => (api.solved_mask() & (1 << q)) !== 0) : state.mine;
+        const everydayOf = layer && k < layer.purpose_count() ? layer : null, at = msg.cells;
+        const read = (q: number) => k < 0
+          ? at ? api.trip_cells(q, at[0], at[1]) : api.trip(q, o.x, o.y, d.x, d.y)
+          : !everydayOf ? new Float64Array(35) : at ? everydayOf.trip_cells(k, q, at[0], at[1]) : everydayOf.trip(k, q, o.x, o.y, d.x, d.y);
         for (const q of qs) {
-          const v = k < 0 ? api.trip(q, o.x, o.y, d.x, d.y) : layer && k < layer.purpose_count() ? layer.trip(k, q, o.x, o.y, d.x, d.y) : new Float64Array(35);
+          const v = read(q);
           if (v[0] === 1) {
             const p0 = cityToWorld(v[27], v[28], msg.city), p1 = cityToWorld(v[29], v[30], msg.city);
             v[27] = p0.x; v[28] = p0.y; v[29] = p1.x; v[30] = p1.y;

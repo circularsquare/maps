@@ -427,11 +427,20 @@ impl DemandApi {
         (reach, win)
     }
 
-    /// The city's cells: x, y per cell (metres east and north of the pack origin, pack order).
+    /// The city's cells: x, y per cell (metres east and north of the pack origin, pack order, then
+    /// the attractions').
     pub fn cell_xy(&self) -> Vec<f32> {
         self.city.x.iter().zip(&self.city.y).flat_map(|(&x, &y)| [x, y]).collect()
     }
-    /// H3 index of each cell (resolution 9).
+    /// How many of the cells are the pack's own; the rest are the attractions'.
+    pub fn real_cells(&self) -> u32 {
+        self.city.real_cells() as u32
+    }
+    /// For each cell after the pack's own, its attraction's index in the list the city was opened with.
+    pub fn attractions(&self) -> Vec<u32> {
+        self.city.attractions.iter().map(|a| a.i).collect()
+    }
+    /// H3 index of each cell (resolution 9; an attraction's is its nearest cell's).
     pub fn cell_h3(&self) -> Vec<u64> {
         self.city.h3.clone()
     }
@@ -455,7 +464,7 @@ impl DemandApi {
             off[s + 1] - off[s] > 1
         };
         let (mut sx, mut sy, mut sn) = (vec![0f64; self.z.n], vec![0f64; self.z.n], vec![0u32; self.z.n]);
-        for c in 0..self.city.len() {
+        for c in 0..self.city.real_cells() {
             let i = self.z.cell_zone[c] as usize;
             if shared(i) {
                 sx[i] += self.city.x[c] as f64;

@@ -120,7 +120,7 @@ pub struct CrossPack {
     /// per zone, its cells
     members: Vec<Vec<u32>>,
     /// T-2896 (5): the pack's airports, and per cell the airport trips' home and visitor end weight
-    /// in people (`EverydayApi::beside_with`'s half residents, quarter jobs, quarter leisure jobs,
+    /// in people (`EverydayApi::beside`'s half residents, quarter jobs, quarter leisure jobs,
     /// each a share of the pack's residents so packs compare)
     airports: Vec<AirSite>,
     air_origin: Vec<f32>,
@@ -161,7 +161,7 @@ impl CrossPack {
         let retail = or0(w("errand_jobs")?);
         let leisure = or0(w("leisure_jobs")?);
         let parks = or0(w("park_draw")?);
-        // social as `EverydayApi::beside_with` weighs it, each part a share of the pack's people
+        // social as `EverydayApi::beside` weighs it, each part a share of the pack's people
         // rather than of 1, so packs compare (T-1175)
         let (tp, tl, tk) = (sum(&pop), sum(&leisure), sum(&parks));
         let ps = if tk > 0.0 { 0.08 } else { 0.0 };

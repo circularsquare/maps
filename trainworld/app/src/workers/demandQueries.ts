@@ -13,7 +13,7 @@ import { flowsBody, selectionFlows, signature, stationFlows, sumParts, type Flow
 import { MARKET_UNIT } from "./demandPlan";
 import { primeDealt } from "../game/farChunks";
 import { tripLengthsOf, type TripLengths } from "../game/tripLengths";
-import { readMarketPeriod, readTripPeriod, tripKey, type MarketPeriod, type RouteNodes, type Trip } from "../game/trip";
+import { readMarketPeriod, readTripPeriod, tripKey, type CellPair, type MarketPeriod, type RouteNodes, type Trip, type TripCells } from "../game/trip";
 import { CACHE_VERSION } from "./demandCache";
 import { ROUNDS } from "./demandLoadModel";
 import type { DemandClient, Reply, Solve } from "./demandClient";
@@ -507,7 +507,8 @@ export class DemandQueries {
       if (!ok) return null;
       const [r] = await this.ask((q) => ({ kind: "cells", id: q }), [this.h.auxAt], [], other);
       if (r?.kind !== "cells" || r.xy.length === 0) return null;
-      return { n: r.xy.length / 2, xy: r.xy, h3: r.h3, zone: r.zone, zoneM: r.zoneXY[0], zoneXY: r.zoneXY.subarray(1) };
+      const n = r.xy.length / 2, real = n - r.attractions.length;
+      return { n, real, attractions: new Map(Array.from(r.attractions, (i, k) => [i, real + k])), xy: r.xy, h3: r.h3, zone: r.zone, zoneM: r.zoneXY[0], zoneXY: r.zoneXY.subarray(1) };
     });
     if (other !== undefined) {
       // a nearby zone's (T-276): kept per zone; callers share the arrays and only read them
@@ -1119,24 +1120,25 @@ export class DemandQueries {
    * commute, or as everyday purpose `purpose` (T-586, an index into `EVERYDAY_KEYS`), every period
    * from the worker holding it. Null while there is no solve, or the workers have moved on to a
    * newer network or round. */
-  trip(from: [number, number], to: [number, number], purpose = -1): Promise<Trip | null> {
+  trip(from: [number, number], to: [number, number], purpose = -1, known?: TripCells): Promise<Trip | null> {
     // T-979: a zone still opening is waited for (a bare one would otherwise be asked of workers
     // that never hold it); a zone open bare has no rounds, and only the aux worker holds it
     const city = activeCity.peek();
-    if (!this.h.packs.isOpen(city)) return this.h.packs.whenOpen(city).then((ok) => (ok && activeCity.peek() === city ? this.trip(from, to, purpose) : null));
+    if (!this.h.packs.isOpen(city)) return this.h.packs.whenOpen(city).then((ok) => (ok && activeCity.peek() === city ? this.trip(from, to, purpose, known) : null));
+    const cells = known?.zone === city ? known.cells : undefined;
     if (this.h.packs.isBare(city)) {
       const dv = demandView.peek();
-      return dv ? this.tripAt(shownTarget(dv.version, dv.round), from, to, purpose, true) : Promise.resolve(null);
+      return dv ? this.tripAt(shownTarget(dv.version, dv.round), from, to, purpose, cells, true) : Promise.resolve(null);
     }
-    return this.viaRound(`trip|${from}|${to}|${purpose}`, (t) => this.tripAt(t, from, to, purpose));
+    return this.viaRound(`trip|${from}|${to}|${purpose}|${cells ?? ""}`, (t) => (activeCity.peek() === city ? this.tripAt(t, from, to, purpose, cells) : Promise.resolve(null)));
   }
-  private async tripAt(t: Target, from: [number, number], to: [number, number], purpose: number, bare = false): Promise<Trip | null> {
+  private async tripAt(t: Target, from: [number, number], to: [number, number], purpose: number, cells?: CellPair, bare = false): Promise<Trip | null> {
     const solve = t.solve, version = t.view, round = t.round;
     if (!solve && !bare) return null;
     const at = routeNodes(solve?.layout ?? []);
     const periods: Trip["periods"] = PERIODS.map(() => null);
     let mask = 0, outside = false;
-    for (const r of await this.ask((id) => ({ kind: "trip", id, version: t.version, from, to, ...(purpose >= 0 ? { purpose } : {}) }), bare ? [this.h.auxAt] : undefined, [], undefined, t)) {
+    for (const r of await this.ask((id) => ({ kind: "trip", id, version: t.version, from, to, ...(purpose >= 0 ? { purpose } : {}), ...(cells ? { cells } : {}) }), bare ? [this.h.auxAt] : undefined, [], undefined, t)) {
       if (r.kind !== "trip" || !r.answers) return null;
       mask |= r.mask;
       r.periods.forEach((q, i) => {

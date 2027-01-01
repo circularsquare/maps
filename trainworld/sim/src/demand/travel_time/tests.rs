@@ -12,7 +12,7 @@ fn prices(km: &[f32], transfer: f32) -> FareIn {
 fn city() -> DemandApi {
     let city = pack::City {
         name: "Walk".into(), h3: vec![1, 2, 3, 4], x: vec![0., 1000., 12000., 500.], y: vec![0.; 4],
-        pop: vec![100., 100., 100., 0.], jobs: vec![100., 100., 100., 0.], region: vec![], gravity: None,
+        pop: vec![100., 100., 100., 0.], jobs: vec![100., 100., 100., 0.], region: vec![], gravity: None, attractions: vec![],
     };
     let (h, b) = pack::write(&city);
     DemandApi::new(&h, &b).unwrap()
