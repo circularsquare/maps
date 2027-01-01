@@ -89,3 +89,5 @@ The track check in `close_offer` moves to `circle_data`. Nothing else goes: `edi
 Builder: Astra, with an Opus review. One landing, about 60 minutes (a guess; `T-8591`, of about this size, was put at 45).
 
 VERDICT: simplest
+
+**After the code review (01-01, orchestrator):** the "same stretch, same direction" check goes, because the router holds that rule already (mirror_of); opening a ring cuts its two laps at the chosen stop (opened_at), so an exact ring opened again keeps the stops only its way back makes. Review: artifacts/trainworld/review/ringclose-T-8165-code-written-20270101144338081451-opus.md.

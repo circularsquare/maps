@@ -1,68 +1,82 @@
-# T-8205: Riders' side reads stored modes for stops and lines
+# T-8205: riders' side reads stored modes for stops and lines
 
-**After the check (T-8205-check.md):** Stored `ahead.snapshot`s from older builds have no `SnapshotLine.kind`: raise `CACHE_FORMAT` by one and refuse other formats before `serviceFromSnapshot` in `demandClientCache.ts`. `docs/demand-kernel.md` lines 209 and 216 name what this deletes: rewrite them. More test callers: `api/tests.rs` 1452, 1465, 1545, 1565, 1566, 1589, 1598, 1610 and `every_network_input_reaches_its_field`; `bus_tests.rs` 81 and 85 set `st_bus`. Regenerating old benchmark inputs is not part of this. If something doesn't reproduce in 2 runs, stop and report the shape you need.
+2027-01-01, by reading master at 58aec6d9e. No build, test or game run. Replaces the plan of 12-28, whose check (`T-8205-check.md`) is worked in where it still applies. Rust paths are under `trainworld/sim/src/`, app paths under `trainworld/app/src/`.
 
-Read-only review of master, 12-28. No builds or tests run. After T-8203 and the Europe run (`trainworld/TASKS.md:242-244`, `trainworld/notes/T-8203-plan.md:98-100`). I haven't confirmed the Europe run has finished.
+## What changed since 12-28
+- **The second ferry list is gone** (76b84a7f1, T-8411): both `set_ferry` methods and their fields went, and every fan reads `LineKind::Ferry` from `NetIn.kind`. Old steps 7 and 8 are done. `docs/demand-kernel.md` is gone too; `docs/demand-rules.md` and `docs/demand-runtime.md` name nothing this plan deletes.
+- **Each line's mode is stored** (5f01fce53), so `is_ferry`, `is_bus` and `line_type` are right. T-8204 is done. **This needs nothing more of T-8203**, and the two share no file.
+- **A station's flags already carry "BRT station"** to the trip calculation: one bit in the station's upgrades, set by the clock worker, never saved (`BRT_STATION`, 32). A street bus stop can travel the same way. That replaces the old plan's new array, its length check, its slicing and its JSON field.
 
-## The simplest model
-Keep the street bus stop flag the game already supplies. Give each demand line its existing `LineKind` once. Let ferry fans read that same kind. No new station taxonomy or ferry list. Worth doing for Anita's rule, with no confirmed player failure.
+## What a player meets today
+Nothing wrong, found by reading. A stop counts as a street bus stop when its stretch of route has two points or more, and every bus stop that is no station gets a stretch (`track/bus.rs`, `cover`) with at least its two ends (`bus_catches`). A bus line is known by carrying those stretches, and every bus line carries the list. So both guesses are right now; they would go wrong quietly if a stretch could be empty. This is tidying: five overlapping marks become one kind, and one scan goes.
 
-## Now
-- `busSnapshot` marks standalone bus stops `bus: true` (`trainworld/app/src/workers/clockDemand.ts:791-799`). `SnapshotStation` carries it (`trainworld/app/src/workers/protocolDemand.ts:48-52`). `serviceFromSnapshot` drops it (`trainworld/app/src/workers/demandClientCores.ts:414-424`).
-- `buildSnapshot` knows bus, ferry and train type but sends overlapping flags (`trainworld/app/src/workers/clockDemand.ts:475-479,547-558`). `lineKind` infers Bus from `catches` (`trainworld/app/src/workers/demandPack.ts:32-36`).
-- `demand_catches` makes a stop bus-only from two or more points. `Service::build` uses it before and after merging (`trainworld/sim/src/demand/api/service.rs:193-214,383-410`). This affects walking, changes and merging (`trainworld/sim/src/demand/network.rs:157-173`, `trainworld/sim/src/demand/busmerge.rs:140-149`).
-- `set_ferry` sends the same line classification again (`trainworld/app/src/workers/demandWorkerTools.ts:140-142`). Commutes and outings keep separate lists (`trainworld/sim/src/demand/api.rs:257-258`, `trainworld/sim/src/demand/everyday.rs:586-587,1618-1625`).
+## The rule
+**The snapshot says each line's kind and marks each street bus stop; the trip calculation never works either out from the stretches of route.**
 
-## Rule and steps
-1. Give `SnapshotLine` and `Service.lines` one required `kind` using `LineKind` (`trainworld/app/src/workers/demandProtocol.ts:16-17`). In `buildSnapshot` read T-8203's mode through `is_ferry`, `is_bus`, `line_type`. Send Ferry, Bus, Tram, Cable or Train. Remove `ferry`, `tram`, `cable` flags. Keep boat size, BRT and rail fare as fare attributes.
-2. Copy `kind` and station `bus` through `serviceFromSnapshot`. Include both in `canonical`, including its `allNamed` destructuring (`trainworld/app/src/workers/demandCache.ts:134-160`). Preserve existing street-tram grade and BRT upgrade semantics (`trainworld/app/src/workers/clockDemand.ts:442-453`).
-3. `packService` copies kinds after filtering and splitting asymmetric lines (`trainworld/app/src/workers/demandPack.ts:40-50,98-122`). Both halves inherit the kind. Keep all-train omission. Fare multipliers read kind at line 140. Only Bus supplies corridor points at lines 204-215.
-4. Pack optional `stBus: Uint8Array` in station order, omitted when all clear. Add it to `SLICED` as station and `optParts` (`trainworld/app/src/workers/demandClusters.ts:398-404,475-479`), `netIn` (`trainworld/app/src/workers/demandWorkerTools.ts:71-82`) and `GameNet::from_json` (`trainworld/sim/src/demand/network.rs:511,546-549`).
-5. Add `NetIn.st_bus`, empty or one byte per input station. Check length and binary values. In `frontier.rs:229-241,329` flag the standalone stops when adding them. Regenerate old benchmark inputs lacking bus flags where necessary. Never recover flags from points or IDs.
-6. Separate geometry from classification. `demand_catches` returns valid polylines only. Reduce the stored station flags through each existing station map. A merged place is bus-only exactly when every contributing station is a standalone bus stop. Use the flags for merge eligibility even without `bus_n`. Preserve `places_ok` exclusions and `tram_stops`' service rule (`trainworld/sim/src/demand/api/service.rs:607-624`).
-7. Delete both `set_ferry` methods, fields, initialization and callers. Pass the service's `&[LineKind]` to `places`, `with_ports`, `FanCosts` and `CommuteFans`. Test `LineKind::Ferry` by line and `contains` for the no-ferry shortcut. Outings use their engine's service. Trip queries use the relevant service's kinds and retain their own searched stations.
-8. Keep `same_layout` comparisons for kinds and bus flags (`trainworld/sim/src/demand/api/service.rs:487-493`). No separate ferry invalidation. Remove the extra list in `trainworld/sim/src/bin/demand_mem.rs:159-162,177-182`.
+Nothing simpler: the two facts are known in `buildSnapshot` and dropped on the way. Track rules: none added, none removed. Stops and waypoints: no waypoint reaches the trip calculation.
 
-## Tests and changed results
-- Extend `trainworld/app/src/workers/demandKept.test.ts:100-112` with `packService` and `canonical` cases. Bus without catches remains Bus, station-only BRT remains Bus with no street bus flags, changing just kind or station bus status changes the key. Master loses those distinctions.
-- Extend `trainworld/checks/t3903-view-fields.mjs:25-28,51-66,91` to check station flags survive both views. Extend `trainworld/sim/src/demand/network.rs:582-598` for JSON round-trip.
-- Extend `trainworld/sim/src/demand/api/bus_tests.rs:31-81` with zero, one and two points at an explicitly marked stop. All stay bus-only, only two yield a corridor. Mixed rail/bus place stays non-bus-only. Add bad flag lengths to `trainworld/sim/src/demand/api/tests.rs:1331-1380`.
-- In `trainworld/sim/src/demand/api/tests.rs:1394-1430` and `trainworld/sim/src/demand/everyday/tests.rs:1146-1169,1190-1205`, set Ferry through `NetIn.kind` alone. Fans must ride without the second call, which fails on master. Make controls Train, replace setter-length assertions with kind-length assertions and retain port, crowd and trip checks. I haven't verified numerical expectations after changing those controls.
+## Steps
+**Lines**
+1. `SnapshotLine` and `Service.lines` get one required `kind`, a code of `LineKind` (`workers/lineKind.ts`). `buildSnapshot` sets it: ferry, bus, tram, cable car, else train. `ferry`, `tram` and `cable` go. `boat`, `brt` and `railFare` stay: they are what a fare depends on, not the mode. `catches` stays as the stretches only.
+2. `serviceFromSnapshot` copies `kind`; `canonical` (`demandCache.ts`) names it in the key in place of the three marks, only where it isn't a train, so an all-train network keeps its key.
+3. `packService` takes `kind` from the line, both halves of a line that runs differently each way included. Its `lineKind` function goes. The stretches are packed for lines of kind Bus.
+
+**Stops**
+4. A flag `BUS_STOP` (64, free today) beside `BRT_STATION` in `shared/mod.rs` and `game/upgrades.ts`: set in the snapshot alone, never bought or saved. `busSnapshot` puts it in the stop's `upgrades`; `SnapshotStation.bus` goes, and its four readers in `clockDemand.ts` ask the flag. From there it travels with the upgrades: `serviceFromSnapshot`, the key, `packService`, the split by cluster and `NetIn.ups` need no change.
+5. `demand_catches` returns the stretches only. A new small function beside `tram_stops` answers which places are bus stops only, from the flags: every stop a line makes there is a flagged one (today's rule, so a place shared with a station stays a station). `Service::build` uses it both times, before and after merging. Merged places add their flags together, so nothing may read `BUS_STOP` from the merged upgrades: `Service::st_bus` stays the answer, as `st_tram` is.
+6. Every other reader of the upgrades tests its own bit (`PARK_RIDE`, `WAITING_ROOM`, `IN_BUILDING`, `BRT_STATION`), so the new one changes none of them.
+
+**Results kept from before**
+7. A kept snapshot of an older build has no `kind`. Raise `CACHE_FORMAT` by one and refuse another format in `netAhead` (`demandClientCache.ts`) before `serviceFromSnapshot`. Cost: the first load after the update shows no earlier trip figures while trips calculate, once per save. If T-8680 raises the format too, put both in one release so it happens once.
+8. `bin/frontier.rs` sets the flag for the stops it adds. Stored benchmark inputs (`GameNet::from_json`) lack it: their bus stops would count as stations, so the orchestrator makes the inputs with buses anew before comparing figures. Never guess the flag from the stretches there.
+
+## Readers
+From a search on 58aec6d9e.
+- **Line marks** (owner `buildSnapshot`, `workers/clockDemand.ts:560-571`): `workers/demandClientCores.ts:166`, `:413`; `workers/demandCache.ts:158`, `:160`; `workers/demandPack.ts:33-37`, `:99`, `:141`, `:205`, `:211`
+- **`SnapshotStation.bus`** (owner `busSnapshot`, `clockDemand.ts:798`): `clockDemand.ts:605`, `:611`, `:624`, `:631`
+- **`demand_catches`** (`demand/api/service.rs:194`): `:387`, `:408`
+- **`st_bus`**, unchanged: `demand/api/pass.rs:48`; `demand/api/service.rs:412`, `:492`; `demand/network.rs:245`; `demand/trip.rs:578`; `demand/busmerge.rs:148` (as `bus`)
+
+## Deletes
+`SnapshotLine.ferry`, `.tram`, `.cable` and the same three on `Service.lines`; `lineKind` in `demandPack.ts`; `SnapshotStation.bus`; the second answer of `demand_catches`. No old form is read beside the new one.
+
+## What the player will see
+Nothing, but for the one load in step 7. No strings, changelog or wiki. **Not asked for:** nothing.
+
+Edit time: the same reads per snapshot; a scan over the stretches becomes one over the stops. Derived state: `st_bus` stays worked out once per network, from flags. Goals: none gets less true.
+
+## Tests
+No expected figure changes. Setups with bus stretches must flag their stops, or those stops become stations: `demand/api/bus_tests.rs` (70), `demand/intercity/tests.rs` (1009), `demand/travel_time/tests.rs` (123).
+- `demand/api/bus_tests.rs`: a flagged stop with a stretch of 0, 1 and 2 points is a bus stop each time and only 2 gives a stretch; a place shared with a station isn't one. Fails on master for 0 and 1.
+- `workers/demandKept.test.ts`: a bus line without stretches is packed as Bus; changing only the kind, or only a stop's flag, changes the key.
+
+## Order
+Shares `demandClientCores.ts`, `demandCache.ts`, `demandPack.ts`, `protocolDemand.ts`, `clockDemand.ts` and `demand/api/service.rs` with **T-8680**, and `demand/api/service.rs` with **T-8687** (tree wayback). Both change what players get, so this goes after them, and after T-8684 if that is already planned on the same files. Nothing of T-8203 or T-8204 blocks it. No country run is affected: no pack changes.
 
 ## Done when
-`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` and `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm --demand`
-`npm run check --prefix trainworld/app` and `npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts`
-`node trainworld/checks/t3903-view-fields.mjs` and `node trainworld/checks/gates.mjs --change refactor`
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` and `agent_cargo.py wasm --demand`
+- `npm run check --prefix trainworld/app` and `npm run test:ts --prefix trainworld/app src/workers/demandKept.test.ts`
+- `node trainworld/checks/t3903-view-fields.mjs` and `node trainworld/checks/gates.mjs --change refactor`
+- The landing's figure diff shows nothing, on a save with buses, a ferry and a tram.
+- If it doesn't work in 2 runs, stop and report the shape you need.
 
 ## Production files
 - `trainworld/app/src/workers/protocolDemand.ts#*`
-- `trainworld/app/src/workers/clockDemand.ts#buildSnapshot`
-- `trainworld/app/src/workers/demandClientCores.ts#*`
-- `trainworld/app/src/workers/demandCache.ts#canonical`
-- `trainworld/app/src/workers/demandPack.ts#*`
-- `trainworld/app/src/workers/demandProtocol.ts#*`
-- `trainworld/app/src/workers/demandClusters.ts#*`
-- `trainworld/app/src/workers/demandWorkerTools.ts#*`
-- `trainworld/sim/src/demand/api/service.rs#*`
-- `trainworld/sim/src/demand/network.rs#*`
-- `trainworld/sim/src/demand/busmerge.rs#places_ok`
-- `trainworld/sim/src/demand/api.rs#*`
-- `trainworld/sim/src/demand/api/setup.rs#*`
-- `trainworld/sim/src/demand/api/readers.rs#with_weights`
-- `trainworld/sim/src/demand/api/pass.rs#*`
-- `trainworld/sim/src/demand/everyday.rs#*`
-- `trainworld/sim/src/demand/kernel/fans.rs#*`
-- `trainworld/sim/src/demand/trip.rs#*`
-- `trainworld/sim/src/bin/demand_mem.rs#*`
-- `trainworld/sim/src/bin/frontier.rs#*`
+- `trainworld/app/src/workers/clockDemand.ts#buildSnapshot#busSnapshot#joinConnected#busStopFares`
+- `trainworld/app/src/workers/demandClientCores.ts#Service#serviceFromSnapshot`
+- `trainworld/app/src/workers/demandCache.ts#CACHE_FORMAT#canonical`
+- `trainworld/app/src/workers/demandClientCache.ts#netAhead`
+- `trainworld/app/src/workers/demandPack.ts#lineKind#packService`
+- `trainworld/app/src/game/upgrades.ts#BUS_STOP` (new)
 - `trainworld/app/src/workers/demandKept.test.ts#*`
-- `trainworld/checks/t3903-view-fields.mjs#*`
+- `trainworld/sim/src/shared/mod.rs#BUS_STOP` (new)
+- `trainworld/sim/src/demand/api/service.rs#demand_catches#build`
+- `trainworld/sim/src/bin/frontier.rs#*`
 - `trainworld/sim/src/demand/api/bus_tests.rs#*`
-- `trainworld/sim/src/demand/api/tests.rs#*`
-- `trainworld/sim/src/demand/everyday/tests.rs#*`
-- `trainworld/sim/src/demand/kernel/tests.rs#*`
-- `trainworld/sim/src/demand/trip/tests.rs#*`
-- `trainworld/app/src/workers/demandClientCache.ts#*`
-- `trainworld/docs/demand-kernel.md`
+- `trainworld/sim/src/demand/intercity/tests.rs#*`
+- `trainworld/sim/src/demand/travel_time/tests.rs#*`
+
+## Estimate
+50 minutes, a guess; the old plan was about twice the files. Builder: Sonnet. It differs enough from the checked plan (a flag in place of an array) to want a short new check.
 
 VERDICT: simplest

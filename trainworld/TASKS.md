@@ -14,7 +14,7 @@ tasks (except those an open task or the handoff cites) live in `notes/archive/` 
 ## World and countries
 Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. The unattended city pipeline: notes/T-535.md "Stages".
 - T-5933 [P2] {L:world-tooling} {waits:0.6's release branch: an edit before Russia's data run} Russia's zones are solved by region
-  - Context: The files moved 12-11 and nothing is left in data/work. The temporary guard and the move script go with T-6436. Left: Russia's 183 plan rows have no solve region, so its zones are solved as one block of about 2 hours. An edit of the plan file under its lock, before the data run that takes Russia.
+  - Context: Every Russian row has its solve region since 01-01: nine federal districts, checked with the real program. Left: a builder adds Crimea's OpenStreetMap name to the table in country_rules.py, or Russia's next replan stops with an error. The data run doesn't need it. Exact text: scratch/batchprep/russia.md. Then the first run shows that each region settles.
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -51,7 +51,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 ## Demand
 
 - T-8581 [P1] {L:loading} {waits:0.6's release branch; then how it starts on an iPhone (Anita has an Android)} The first visit no longer freezes before the menu
-  - Context: a look on a real phone, and the first start of a built game timed
+  - Context: The menu is clickable after 1.0 to 1.5 s on a first start instead of 6.4 to 7.2, landed. Left: how it starts on an iPhone (Anita has an Android).
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
@@ -86,9 +86,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8664 [P2] {L:small-fixes} {waits:world data's place lists with island names from OpenStreetMap, in a data run after 0.6} Ports on islands take the island's name
   - Context: No code yet: the base map has no island label for Alcatraz or Liberty Island. The note lists three ways on.
   - Goal: A new port within 400 m of a named island takes its name, if that name is free.
-- T-8675 [P3] {L:small-fixes} {waits:0.6's release branch (built and reviewed, tree phonetools)} The phone's track tools fit the screen
-  - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
-  - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
@@ -105,7 +102,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: 2026-11-19: Steamworks account made, fee paid, tax form in (Valve's checks take up to about 45 days); you're taking screenshots into artifacts/trainworld/steam/screenshots, then agents make the store images. You, 2026-11-18: a free downloadable version on Steam, no paid DLC, a Ko-fi link if allowed; disclose AI code and translations. Valve bans description links. No standalone build yet.
   - Goal: A live Coming soon page, then the downloadable build at least 2 weeks later.
   - Other: research/steam-page.md
-- T-3988 [P3] {L:steam} {after:v0.6} Downloadable build on itch.io, $5 suggested
+- T-3988 [P3] {L:steam} {after:v0.6} {waits:Anita: how it is sold and what goes in it, planned with her} Downloadable build on itch.io, $5 suggested
   - Context: Her 12-15: Steam is unresponsive; itch.io after the 0.6 modes. You, 11-21: the standalone downloadable game with "a suggested donation of 5 dollars (but you can set it to 0)"; itch as the store ("$0 or donate", $5 suggested), and the anita.garden page linking to it. Steam stays free; no in-game donation link in the Steam build unless Valve's rules allow it.
   - Goal: An itch.io page with the downloadable build at $0 or donate ($5 suggested), linked from anita.garden.
   - Other: 11-25: no approval to wait for; her itch account exists (shonei); a first paid page may wait a few days for itch's Search and Browse review.
@@ -192,10 +189,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Left: stages M4 to M8 of notes/T-4334.md section 4: track and station tools (M4), mode lists, name, icon and color shown to you (M5), map drawing and snapping to real monorails (M6), docs, wiki, changelog and one game run (M7), real-network starts on monorail track (M8). M1 to M3 are T-4483 to T-4485. It crosses other track flat (your 12-20).
   - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
   - Other: notes/T-4334.md
-- T-8203 [P2] {L:other-modes} {waits:0.6 cut; then T-8371 landing 2 on master} Each line stores its own mode
-  - Context: Landing 2: notes/T-8203-2-plan.md, no change for players. The stored mode is in, save level 138.
+- T-8203 [P2] {L:other-modes} {waits:T-8438, T-8694, T-8165 and T-8713 on master, same files (notes/T-8203-plan.md)} Each line stores its own mode
+  - Context: Landing 2: notes/T-8203-plan.md (new 01-01, needs a short check), no change for players, 45 minutes. The stored mode is in, save level 138.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
-- T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
+- T-8205 [P3] {L:other-modes} {waits:T-8687, T-8680 and T-8684 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -218,22 +215,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} Shared maps with friends, taking turns
   - Context: Anita 12-30: 'maybe work on collaborative maps with friends … one of the msot requested forms of multiplayer'; 'taking turns fine for first version'. Design notes/T-5138-design.md: 8 tasks, on top of Friends (switched off, goes out with 0.6). Her 12-30: the score is the owner's only, and whoever has the turn may do everything. Next: A5 landings 3 and 4, then A6, A7.
   - Goal: An owner shares a map with friends; one builds at a time, the others watch, and nobody loses work
-- T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share
-  - Context: From T-8557: dailyShare.ts deletes a share the server made under another id (DailyDeps.remove, its line in lookDaily, its test). Since shonei-server 6c9e89f the server refuses such an update instead. After 0.6's server deploy. Players see no difference.
-  - Goal: One rule for which share a daily update replaces, held by the server
-- T-8717 [P3] {L:community} Small fixes in Friends after its first pictures
+- T-8717 [P3] {L:community} {waits:T-8718, whose tree has both} Small fixes in Friends after its first pictures
   - Context: Seen 01-01 (review/friends-*.png): signing in from the Friends tab leaves the Account window open; a sent request shows twice after a search and can't be taken back; Turn off friends sits tight under the list.
   - Goal: Signing in lands back on Friends, a sent request shows once and can be taken back, and the button has room.
-- T-8718 [P1] {L:community} Friends buttons go behind a dots menu and into Settings
-  - Context: Anita 01-01: block, report and remove so prominent is not good; hide them in a little three gray vertical dots button next to the friend. Turn off friends goes in Settings so nobody clicks it by accident, with a confirm (it has one).
-  - Goal: A friend's row has the name, the shared networks and gray dots; Turn off friends is only in Settings and asks first.
 - T-8719 [P1] {L:community} {waits:T-5138: taking turns works end to end} Friends comes back together with shared maps
   - Context: Anita 01-01: hold friends back, turn it on once there is a useful feature with it (shared maps, T-5138, next update). Server has SHONEI_FRIENDS=0 since 13:19. Changelog item c120 is hidden; it goes in that update's list.
   - Goal: The update that has shared maps turns friends on, with its changelog line and the dots menu (T-8718).
 - T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over (taking, 2027-01-01, agent takingturns)
   - Context: Landing 3 of part A5 of T-5138 (notes/T-5138-A5-plan.md, sections 1 to 6 and the calls below its file list). Landings 1 and 2 are on master. Anita 01-01: next update, and friends comes back with it.
   - Goal: With two browsers and a local server, one friend builds while the other watches, hands over, and no edit is lost; players see nothing until the switch.
-- T-8721 [P3] {L:community} Take back a sent friend request
+- T-8721 [P3] {L:community} {waits:T-8719: one server change for both, when friends comes back} Take back a sent friend request
   - Context: From T-8718's builder: the server's DELETE (twFriendDrop, shonei-server trainworld_friends.go) refuses a person you asked, so a request sent by mistake stays 30 days. Goes with the next server deploy.
   - Goal: A Request sent row can be taken back.
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -253,10 +244,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8703 [P2] {L:map-look} {waits:0.6's release branch (built and reviewed, tree crowddots)} Station dots hide by how crowded the stations are
-  - Context: Anita, 01-01: dots were hidden sooner (T-8392) to thin out areas full of stations, but lone lines lose theirs too; maybe make it density sensitive. T-8701 first puts back train dots for 0.6.
-  - Goal: Zooming out, dots go first where stations crowd together and stay on lines with room around them, without a patchy look along one line.
-  - Other: Plan: notes/T-8703-plan.md; design notes/T-8703-design.md
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -289,7 +276,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8266 [P3] {L:track-drawing} {waits:T-4248 on master, then the track lead counts again} Drawing track over 180 adds an end on each side
   - Context: Anita 12-29: ideally players just draw a track across and it builds this setup by itself. Always at 180, an end and a station on each side; none of T-4248-auto-gap.md's moving gap. The track lead counts it anew once T-4248 and T-8368 are in.
   - Goal: Track drawn over 180 in one piece gets a station on each side by itself
-- T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
+- T-3523 [P3] {L:open-source} {after:v0.6} {waits:Anita: which half day for the switch, nothing else changes then} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
@@ -471,9 +458,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
-- T-8686 [P3] {L:timetables} A stop nobody can use says so
-  - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
-  - Goal: Setting such a stop shows one line that says what is wrong.
 - T-8690 [P2] {L:timetables} Platforms show when all their lines only board (taking, 2027-01-01, agent platarrows)
   - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
   - Goal: A stop set through the line shows its arrows on the map's platform.
@@ -557,7 +541,7 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} {waits:world data's run synced: it changes pack_gate.py} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first
+- T-6033 [P3] {L:region-redraws} {waits:world data's rebuild runs, which carry it place by place} Small exclaves and missing coast fixed everywhere, Malaysia first
   - Context: The big data run builds the places with it (notes/big-data-run.md); no changelog item before that.
   - Goal: Every rebuild puts small cut-off pieces, coast and reclaimed land into the right zone; checks/split_zones.py --waiting then lists only rows with a known cause, anywhere in the world.
   - Other: Plan: notes/T-6033-plan.md
@@ -605,7 +589,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany
+- T-315 [P3] {L:jobs-places} {waits:the French and German source files: name and size first, then Anita's yes to the download} Official student counts per institution in France and Germany
   - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
   - Goal: Students in French and German zones are on the right campuses, by official counts.
   - Other: notes/T-315.md
