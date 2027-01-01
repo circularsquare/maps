@@ -149,8 +149,8 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8672 [P4] {L:demand-ideas} {waits:T-3077 on master, same code} An opened city counts trips from unopened neighbors
   - Context: Opening a city lowers its trips to other places, 19 percent at the median city, until its neighbors are open, since outings that start there aren't counted. Anita 01-01: 'doesn't matter that much. ideally yeah but is it hard'. The stored everyday total already holds them (notes/T-3077-plan.md, line 46). Train share of opened cities falls slightly.
   - Goal: A city's trips to other places stay the same when it is opened.
-- T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips (taking, 2027-01-01, agent wayback)
-  - Context: T-8677, played 01-01: with a stop disembarking only both ways, 30,178 of the city's 159,628 rail trips were commutes whose way home doesn't exist. A commute counts as rail if the way to work does. Moves trip figures: say by how much on the typical save.
+- T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips
+  - Context: Landing 1 is in: way_back.rs groups the stations riders can travel between both ways, and nothing reads the groups, so no rider moved. Left: landing 2, where riders use them.
   - Goal: A commute counts as rail only if there is a way home.
 - T-8700 [P3] {L:demand-ideas} {waits:T-8687 and T-8684 on master} Trips home in the evening look at trains going home
   - Context: From T-8687's plan, by reading: evening trips home are chosen on the evening's trains to work, so a line with only outbound evening trains (possible in Exact) carries nobody home, and one with only inbound ones carries them anyway.
@@ -260,6 +260,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
+- T-8723 [P3] {L:help-tutorial} The wiki matches what 0.6 does (taking, 2027-01-01, agent wikipass)
+  - Context: 0.6 is live since 01-01 13:35. Pages on upkeep, full trains, train speed, tracks, ferries and the new modes (rubber tire metro, monorail, maglev, cable cars) were to get one pass before it. Compare each page with docs and code as released (4728fa1f8).
+  - Goal: Every wiki page states 0.6's rules and prices, each new mode has its facts, and wiki/read is filled in again.
 - T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
   - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
@@ -290,11 +293,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} Mod support beyond forks
+- T-3377 [P3] {L:open-source} {waits:Anita: may acorn be downloaded from npm (asked 01-01 14:07)} Mod support beyond forks
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
+- T-8724 [P3] {L:open-source} {waits:T-3377's locked box on master} Mods list in Settings, paste or open a mod
+  - Context: Landing 2 of mods, plan notes/T-8724-plan.md. After T-3377's locked box.
+  - Goal: A player pastes a mod an AI wrote, switches it on, and sees its panel; a broken one shows its error.
+- T-8725 [P3] {L:open-source} {waits:T-8724 on master} Three example mods and a page for an AI
+  - Context: Landing 3 of mods, plan notes/T-8725-plan.md. After landing 2.
+  - Goal: The list starts with three examples, switched off, and a button copies the instructions an AI needs.
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
@@ -575,7 +584,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: notes/someday.md
 
 ### The next data batch on every pack
-- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
+- T-5848 [P2] {L:world-rebuild} {waits:the Romania numbers and whether batch 5's packs keep their joint blocks} Joint solve warm-starts from the previous solve
   - Context: Planned 01-01 (notes/T-5848-plan.md): each zone starts from the factors its pack already holds, about 10 lines in joint_solve.rs. Saves about 5 of the 22 to 30 hours of batches 5 to 8 if it lands before batch 5. Waits for Anita's yes; the trainworld orchestrator builds it, world data checks Romania with the real program.
   - Goal: Recalculating a country after a small change takes about a third of the time, within the same half percent
 - T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips
