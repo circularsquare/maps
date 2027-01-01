@@ -383,9 +383,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
   - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
   - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
-- T-8574 [P3] {L:real-networks} {waits:0.6 released, T-8572 and T-8573} Trams don't crawl over tiny track pieces
-  - Context: Plan notes/T-8574-plan.md: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. After T-8572 and T-8573.
-  - Goal: No rebuilt real network has a piece of track shorter than its two junctions need
+- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
+  - Context: Plan notes/T-8574-plan.md, checked January 1: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. Can be built now; the last proof and the rebuild come after T-8572 and T-8573.
+  - Goal: No rebuilt real network has a piece of track under 3 m
 - T-8593 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
   - Context: From T-8574's plan (section on limits under 5 km/h): trams 41, 52 and 60 pass a 1.2 and 1.7 km/h limit in the network players get. Also Stockholm 40/41, New York W, Rome Termini. Cause and likely fix are in the plan; time lost not measured. Needs a network rebuild.
   - Goal: No line in a real network passes a limit under 5 km/h

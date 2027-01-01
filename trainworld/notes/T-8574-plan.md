@@ -132,4 +132,10 @@ built arm by arm (`arms`), which puts each junction on its own track. That can c
 ## Estimate
 About 25 lines and one test. 40-50 minutes. Similar: T-8551 (76 lines, same function). Builder: Sonnet or Neon. It can go in the same run as the Korabelnaya task if that is planned first, since both change `track_model`.
 
-VERDICT: simplest
+## After the check (orchestrator, 01-01; goes before the text above)
+The check (T-8574-check.md) says "simplest" and that this can be built now: `realshared.py` is shared with neither T-8572 nor T-8573. Only the last proof and the rebuild wait for them. Its gaps, all taken:
+- A node with a `fan_up` is left out of the merge, or `fan_up` is keyed by a piece's end.
+- The merge comes before `moved_ends`, so its distances and node numbers are measured on the merged nodes.
+- `link_edges` and `leg_edges` skip a link whose two ends are one node, and `piece_edge` skips a collapsed piece before the branch that splits loops.
+- Goal as suggested above: no piece under 3 m. T-8593's four places are not mended by this; its cause for Korabelnaya ulitsa is right, and its plan comes separately.
+- Proof: the 63 kept plans before and after (pieces under 3 m, stops, order of stops, turns), nothing else moving.
