@@ -8,14 +8,28 @@ export const COUNTS = {
   walkBetween: 1.39,
   bus: 1.1,
   drive: 1.33,
-  fullTrain: 3,
   boarding: 2,
   disembarking: 2,
+  cableBoarding: 1,
+  cableDisembarking: 1,
+  stopBoarding: 0,
+  stopDisembarking: 0,
   changing: 2,
+  changingInBuilding: 1,
+  changingAcrossIsland: 0,
   space: 7,
   carUsd: 2.1,
   carUsdPerKm: 0.1365,
   carMinPerUsd: 3,
+} as const;
+
+/** What a minute riding counts as by load, every `step` of the rated load from 0 to the most the vehicle holds (`max` for a train
+ * or bus); `train` is the metro's, tram's and ferry's too. */
+export const RIDING = {
+  step: 0.05, max: 1.5,
+  train: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.194, 1.444, 1.75, 2.111, 2.528, 3, 3.528, 4.111, 4.75, 5.444, 6.194, 7, 7.861, 8.778, 9.75, 10.778],
+  bus: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.314, 1.589, 1.925, 2.322, 2.781, 3.3, 3.881, 4.522, 5.225, 5.989, 6.814, 7.7, 8.647],
+  cable: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 } as const;
 
 /** How people choose: `Params`' `beta`, `damp_min`, `ratio_fade_*`, `walk_tier`, `walk_tier_m`, `WALK_REACH_KM`, and

@@ -1,0 +1,14 @@
+/* T-8707: boarding, transfers and crowding in the Navigation window; `.et-stacked` where the two columns don't fit
+   (EffectiveTimeSheet.tsx works out the widths) */
+.et-riding { display: grid; grid-template-columns: var(--et-left) auto; justify-content: space-between; row-gap: 22px; }
+.et-riding .et-head { margin-bottom: 8px; }
+.et-extra { display: grid; grid-template-columns: minmax(0, 1fr) var(--et-bars) var(--et-figure); align-items: center; height: 26px; }
+.et-extra .et-bar { gap: 2px; }
+.et-group { line-height: 20px; }
+.et-extra + .et-group { margin-top: 10px; }
+.et-after { margin: 8px 0 0; line-height: 15px; }
+.et-stacked { grid-template-columns: minmax(0, 1fr); justify-content: normal; }
+.et-stacked .et-extra { grid-template-columns: minmax(0, 1fr) auto; height: auto; gap: 2px 14px; margin-top: 6px; }
+.et-stacked .et-way { white-space: normal; }
+.et-stacked .et-bar { grid-column: 1 / -1; order: 1; height: 22px; line-height: 22px; }
+.et-stacked .et-bar:empty { display: none; }

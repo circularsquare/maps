@@ -667,6 +667,9 @@ beside Effective time, with the trip left selected behind it: why a rider takes 
   whose distance fare isn't 1x says so beside its name ("Maglev, 1.5x fare").
 - **The share curve** has the selected trip's dot, as the trip panel gives its two times. A trip
   between cities has none, and one past the axis stands at its end.
+- **Boarding, transfers and crowding** (T-8707): what boarding and each kind of transfer add, as bars with a minute the same width
+  in every row, and what a minute of riding counts as by load, a curve each for trains, buses and cable cars. The test's writer
+  runs the demand model's own crowding rule for the curves. Left out: the extra minute for a transfer on foot at a bus stop, and the transfer fare.
 - **On a narrow window** the real time is left out, and the charts and lists stand under each other.
 
 **The Track window** (`ui/TrackSheet.tsx`): how trains use the player's track, in seven panels with a few sentences each:

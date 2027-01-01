@@ -1,11 +1,11 @@
 // T-8559, T-8619: the Navigation window (effective time), opened from the help panel and the trip panel's "?": what four example trips cost in
-// effective minutes by each way of making them, every mode by distance, what a minute and a dollar count as, and the
-// share of trips by transit with the selected trip on it.The figures are game/effectiveTime.ts's.
+// effective minutes by each way of making them, every mode by distance, what a minute and a dollar count as, the
+// share of trips by transit with the selected trip on it, and what boarding, transfers and crowding add. The figures are game/effectiveTime.ts's and game/effectiveTable.ts's.
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { COUNTS } from "../game/effectiveTable";
+import { COUNTS, RIDING } from "../game/effectiveTable";
 import { exampleTrips, farHalf, KINDS, longShare, nearHalf, ratioShare, WAY_FARE, type ExampleTrip, type Half, type Kind, type Part, type PartId, type TripRow, type Way } from "../game/effectiveTime";
 import { bigDistance, distUnit, metresFromShown, price, wholeDistance } from "../game/format";
 import { fareWeight, LONG_TRIP_MONEY } from "../game/income";
@@ -13,10 +13,11 @@ import { LINE_TYPE_BY_ID } from "../game/modes";
 import { iconInk, modeColours } from "../game/palette";
 import { tripView } from "../game/trip";
 import { fix1, modeName, num1, pctWhole } from "../game/tripText";
-import { t, tCountry, tNumber, type MessageKey } from "../i18n";
+import { t, tCountry, tNumber, tSeries, type MessageKey } from "../i18n";
 import { PLANE_PATH } from "../map/glyphs";
 import { shownPeriod } from "../map/tripView";
 import { SceneDrawing } from "./demandScenes";
+import "./effective-riding.css";
 import { Modal } from "./Modal";
 import { openModes } from "./ModesSheet";
 import { textWidth } from "./textWidth";
@@ -286,11 +287,122 @@ function Lists({ width, narrow }: { width: number; narrow: boolean }) {
   return <section class="et-lists">
     <List title={t("effectiveTime.minuteHead")} rows={[
       minute("effectiveTime.kindWait", 1, "wait"), minute("tripText.modeWalking", COUNTS.walk, "walk"), minute("effectiveTime.riding", 1),
-      minute("effectiveTime.ridingBus", COUNTS.bus), minute("effectiveTime.fullTrain", COUNTS.fullTrain), minute("effectiveTime.driving", COUNTS.drive),
+      minute("effectiveTime.ridingBus", COUNTS.bus), minute("effectiveTime.driving", COUNTS.drive),
       minute("effectiveTime.drivingFar", 1),
     ]} />
     <List title={t("effectiveTime.dollarHead")} rows={DOLLAR_COUNTRIES.map((c) => { const v = fareWeight(c); return { name: tCountry(c), v, kind: "money", text: v < 10 ? fix1(v) : tNumber(Math.round(v)) }; })} />
     <ShareCurve width={narrow ? width : width - 2 * (260 + 52)} />
+  </section>;
+}
+
+// ---- boarding, transfers and crowding
+
+type Mode = "train" | "metro" | "tram" | "bus" | "ferry" | "cable";
+const modeInk = (m: Mode) => iconInk(LINE_TYPE_BY_ID[m].colour), lineName = (m: Mode) => t(LINE_TYPE_BY_ID[m].name);
+const modeIcons = (...modes: Mode[]) => modes.map((m) => { const Glyph = Icon[LINE_TYPE_BY_ID[m].icon]; return <span key={m} class="et-icon" style={{ color: modeInk(m) }}><Glyph /></span>; });
+const plainIcon = (Glyph: () => JSX.Element) => [<span key="icon" class="et-icon"><Glyph /></span>];
+
+/** What a row adds: its minutes in parts, each with the word for it in the bar. */
+type Extra = { icons: JSX.Element[]; name: string; parts: { word?: MessageKey; min: number }[] };
+const sumMin = (x: Extra) => x.parts.reduce((a, p) => a + p.min, 0);
+
+function extras(): { perTrip: Extra[]; perTransfer: Extra[] } {
+  const ends = (board: number, disembark: number): Extra["parts"] => [{ word: "effectiveTime.barBoard", min: board }, { word: "effectiveTime.barDisembark", min: disembark }];
+  return {
+    perTrip: [
+      { icons: modeIcons("train", "metro", "tram"), name: t("effectiveTime.boardStation"), parts: ends(COUNTS.boarding, COUNTS.disembarking) },
+      { icons: modeIcons("cable"), name: lineName("cable"), parts: ends(COUNTS.cableBoarding, COUNTS.cableDisembarking) },
+      { icons: modeIcons("bus", "tram", "ferry"), name: t("effectiveTime.boardStop"), parts: ends(COUNTS.stopBoarding, COUNTS.stopDisembarking) },
+    ],
+    perTransfer: [
+      { icons: plainIcon(Icon.station), name: t("effectiveTime.transferStation"), parts: [{ min: COUNTS.changing }] },
+      { icons: plainIcon(Icon.building), name: t("effectiveTime.transferBuilding"), parts: [{ min: COUNTS.changingInBuilding }] },
+      { icons: plainIcon(Icon.islandPlatform), name: t("effectiveTime.transferIsland"), parts: [{ min: COUNTS.changingAcrossIsland }] },
+    ],
+  };
+}
+
+/** `px`: a minute's width. The parts of one bar all take the same form, the longest that fits each. */
+function ExtraRow({ row, px }: { row: Extra; px: number }) {
+  const shown = row.parts.filter((p) => p.min > 0), { colour, ink } = KIND.hassle;
+  const forms = [(p: Extra["parts"][0]) => p.word && `${t(p.word)} ${minutes(tNumber(p.min))}`, (p: Extra["parts"][0]) => p.word && `${t(p.word)} ${tNumber(p.min)}`];
+  const form = forms.find((f) => shown.every((p) => { const s = f(p); return s && textWidth(s) + 5 <= p.min * px; })) ?? ((p: Extra["parts"][0]) => tNumber(p.min));
+  return <div class="et-extra">
+    <span class="et-way">{row.icons}<span>{row.name}</span></span>
+    <span class="et-bar">{shown.map((p, i) => <i key={i} style={{ width: p.min * px - 2 + "px", background: colour, color: ink }}>{form(p)}</i>)}</span>
+    <span class="et-num">{wholeMin(sumMin(row))}</span>
+  </div>;
+}
+
+/** The load at which a curve of `RIDING` reaches `v`. */
+function loadAt(curve: readonly number[], v: number): number {
+  const i = Math.max(1, curve.findIndex((x) => x >= v));
+  return (i - (curve[i] - v) / (curve[i] - curve[i - 1])) * RIDING.step;
+}
+
+const CROWD_H = 230, GRID_MIN = [1, 5, 10], TRAIN_NAMES: Mode[] = ["train", "metro", "tram", "ferry"];
+/** Where the curves' names stand, as shares of the chart: the heights of the trains' and the bus's, and where the bus's starts. */
+const NAME_AT = { train: 0.71, bus: 0.36, busStart: 0.89 };
+
+function CrowdCurve({ width }: { width: number }) {
+  const top = Math.max(...RIDING.train, ...RIDING.bus, ...RIDING.cable) * 1.06, min1 = (v: number) => minutes(num1(v));
+  const grid = GRID_MIN.filter((v) => v < top).map((v) => ({ v, label: wholeMin(v) })), bold = (s: string) => textWidth(s, 12, 700);
+  const last = (curve: readonly number[]) => curve[curve.length - 1], rated = RIDING.train[Math.round(1 / RIDING.step)];
+  const x0 = Math.ceil(Math.max(...grid.map((g) => textWidth(g.label, 11)))) + 8, x1 = width - Math.ceil(Math.max(bold(min1(last(RIDING.train))), bold(min1(last(RIDING.bus))))) - 10;
+  const y0 = 4, y1 = CROWD_H - 48, sx = (q: number) => x0 + (q / RIDING.max) * (x1 - x0), sy = (v: number) => y1 - (v / top) * (y1 - y0);
+  const curve = (m: "train" | "bus" | "cable") => <path class="tg-edge" style={{ stroke: modeInk(m), strokeWidth: 2 }} d={"M" + RIDING[m].map((v, i) => pt(sx(i * RIDING.step), sy(v))).join("L")} />;
+  const label = (m: Mode, text: string, x: number, y: number, anchor: "start" | "end" = "start") => <text class="et-line-name" x={x} y={y} text-anchor={anchor} style={{ fill: modeInk(m) }}>{text}</text>;
+  const dot = (m: Mode, q: number, v: number) => <circle cx={sx(q)} cy={sy(v)} r="3" style={{ fill: modeInk(m) }} />;
+  /** Where `curve` passes the height `y`, px. */
+  const xAt = (curve: readonly number[], y: number) => sx(loadAt(curve, ((y1 - y) / (y1 - y0)) * top));
+
+  // two lines where the one is wider than the room left of the curve, both ending where the lower one clears it
+  const names = TRAIN_NAMES.map(lineName), whole = tSeries(names), tail = tSeries(names.slice(2)), nameY = sy(NAME_AT.train * top);
+  const split = bold(whole) > xAt(RIDING.train, nameY) - 7 - x0, lines = split ? [whole.slice(0, -tail.length).trim(), tail] : [whole];
+  const nameX = xAt(RIDING.train, nameY + (lines.length - 1) * 14) - 7;
+  // a long name moves left from the edge, then down until the curve is clear of its top
+  const inside = (x: number, name: string) => Math.min(x, x1 - 4 - bold(name)), busX = inside(sx(NAME_AT.busStart * RIDING.max), lineName("bus"));
+  let busY = sy(NAME_AT.bus * top);
+  while (busY < sy(RIDING.bus[0]) - 4 && xAt(RIDING.bus, busY - 10) + 6 > busX) busY++;
+
+  return <div>
+    <div class="et-head">{t("effectiveTime.ridingHead")}</div>
+    <div class="et-half"><svg width={width} height={CROWD_H} viewBox={`0 0 ${width} ${CROWD_H}`} role="img" aria-label={t("effectiveTime.ridingHead")}>
+      <rect class="et-ground" x={x0} width={x1 - x0} y={y0} height={y1 - y0} />
+      {grid.map(({ v, label }) => <g key={v}><line class="tg-grid" x1={x0} x2={x1} y1={sy(v)} y2={sy(v)} /><text class="tg-label" x={x0 - 6} y={sy(v) + 4} text-anchor="end">{label}</text></g>)}
+      {[0.5, 1].map((q) => <line key={q} class="tg-grid" x1={sx(q)} x2={sx(q)} y1={y0} y2={y1} />)}
+      {[0, 0.5, 1, RIDING.max].map((q) => <text key={q} class="tg-label" x={sx(q)} y={y1 + 14} text-anchor="middle">{pctWhole(q)}</text>)}
+      <text class="tg-label" x={sx(1)} y={y1 + 28} text-anchor="middle">{t("effectiveTime.rated")}</text>
+      <text class="tg-label" x={sx(RIDING.max)} y={y1 + 28} text-anchor="middle">{t("modesSheet.crush")}</text>
+      <text class="tg-label" x={(x0 + x1) / 2} y={y1 + 44} text-anchor="middle">{t("effectiveTime.howFull")}</text>
+      {curve("bus")}{curve("train")}{curve("cable")}
+      {dot("train", 1, rated)}{label("train", min1(rated), sx(1) - 7, sy(rated) - 4, "end")}
+      {(["train", "bus"] as const).map((m) => <g key={m}>{dot(m, RIDING.max, last(RIDING[m]))}{label(m, min1(last(RIDING[m])), x1 + 8, sy(last(RIDING[m])) + 4)}</g>)}
+      {dot("cable", 1, last(RIDING.cable))}{label("cable", lineName("cable"), inside(sx(1) + 6, lineName("cable")), sy(last(RIDING.cable)) + 13)}
+      {lines.map((s, i) => <g key={i}>{label("train", s, nameX, nameY + i * 14, "end")}</g>)}
+      {label("bus", lineName("bus"), busX, busY)}
+    </svg></div>
+    <p class="muted et-after">{t("effectiveTime.noRoom")}</p>
+  </div>;
+}
+
+const RIDING_GAP = 52, CROWD_MIN_PX = 400;
+function Riding({ width, narrow }: { width: number; narrow: boolean }) {
+  const { perTrip, perTransfer } = extras(), all = [...perTrip, ...perTransfer], most = Math.max(...all.map(sumMin));
+  const name = Math.ceil(Math.max(...all.map((x) => x.icons.length * 27 + textWidth(x.name, 14)))) + 12;
+  const figure = Math.ceil(Math.max(46, ...all.map((x) => textWidth(wholeMin(sumMin(x)), 14))));
+  const left = (px: number) => name + most * px + figure, room = (px: number) => width - left(px) - RIDING_GAP;
+  const beside = narrow ? undefined : [47, 40].find((px) => room(px) >= CROWD_MIN_PX), px = beside ?? width / most;
+  const rows = (list: Extra[]) => list.map((x) => <ExtraRow key={x.name} row={x} px={px} />);
+  return <section class={"et-riding" + (beside ? "" : " et-stacked")} style={{ "--et-left": left(px) + "px", "--et-bars": most * px + "px", "--et-figure": figure + "px" }}>
+    <div>
+      <div class="et-head">{t("effectiveTime.boardHead")}</div>
+      <div class="et-group muted">{t("effectiveTime.oncePerTrip")}</div>
+      {rows(perTrip)}
+      <div class="et-group muted">{t("effectiveTime.eachTransfer")}</div>
+      {rows(perTransfer)}
+    </div>
+    <CrowdCurve width={beside ? room(px) : width} />
   </section>;
 }
 
@@ -317,6 +429,7 @@ export function EffectiveTimeSheet() {
       <Trips width={width} narrow={width < NARROW_PX} />
       <Plot width={width} narrow={width < NARROW_PX} />
       <Lists width={width} narrow={width < NARROW_PX} />
+      <Riding width={width} narrow={width < NARROW_PX} />
     </>}</Measured>
     <button class="btn text" onClick={() => { close(); openModes(); }}><Icon.train />{t("buildTab.modesHead")}</button>
   </Modal>;

@@ -2,7 +2,7 @@
 //! examples out from. The drives' own distances and densities are here, since the drives are worked out here.
 
 use super::*;
-use crate::demand::api::FARE_MIN_PER_USD;
+use crate::demand::api::{CRUSH_PER_CAR, FARE_MIN_PER_USD, RATED_PER_CAR, SEATS_PER_CAR};
 use crate::demand::network::BUS_RIDE_WEIGHT;
 use crate::track::params::{TrackKind, TrainType};
 use crate::track::{profile, streets};
@@ -46,6 +46,26 @@ fn street_tram_min(km: f64, n: f64) -> f64 {
     (n * run + (n - 1.0) * f64::from(s.dwell_s)) / 60.0
 }
 
+/// The crowding curve's loads are this far apart, as shares of the rated load. Both starts (`crowd_start`, `BUS_CROWD_START`)
+/// fall on a step, so the curve drawn through the points keeps its corner.
+const CROWD_STEP: f32 = 0.05;
+
+/// What a minute aboard counts as at each load up to the most the vehicle holds: `crowd_factors` on one line of `kind`.
+fn riding(kind: LineKind, [seats, rated, crush]: [f32; 3]) -> Vec<f64> {
+    let p = Params::default();
+    let mut net = super::tests::common_test_net(&[&[0, 1]], &[6.0], &[2.0]);
+    net.line_kind = vec![kind];
+    (net.line_seats[0], net.line_rated, net.line_crush[0]) = (seats, vec![rated], crush);
+    let g = build_graph(&net, &p);
+    let weight = if kind == LineKind::Bus { BUS_RIDE_WEIGHT } else { 1.0 };
+    (0..=(crush / rated / CROWD_STEP).round() as usize).map(|i| {
+        let mut loads = Loads::zero(g.n_st, g.rn_line.len());
+        let hour = i as f32 * CROWD_STEP * rated * net.line_tph(0, p.period);
+        loads.seg[0] = hour * p.period_hours / p.peak_hour_factor;
+        f64::from(crowd_factors(&g, &net, &loads, &p).0[0] * weight)
+    }).collect()
+}
+
 /// Three decimals, so the file doesn't move with a platform's last bits.
 fn num(v: f64) -> String {
     ((v * 1000.0).round() / 1000.0).to_string()
@@ -63,6 +83,12 @@ fn render_ts() -> String {
         format!("paidMin: {}, free: {}, homeMin: {}", num(paid.into()), num((1.0 / (1.0 + to.jobs / p.park_free_d)).into()), num(p.home_park_at(HOME.residents).into()))
     };
     let (board, leave) = p.ends_min(LineKind::Train);
+    let (cable_board, cable_leave) = p.ends_min(LineKind::Cable);
+    // a street tram stop has none either (`build_graph`'s `street_stop`)
+    let (stop_board, stop_leave) = p.ends_min(LineKind::Bus);
+    // the window names these together in one row
+    assert_eq!(p.ends_min(LineKind::Tram), p.ends_min(LineKind::Train));
+    assert_eq!(p.ends_min(LineKind::Ferry), p.ends_min(LineKind::Bus));
     let bus_kmh = streets::bus_kmh_at(60.0 / f64::from(p.place_min_per_km(HOME.commuters).0), streets::lane_kmh(false));
     let bands: Vec<f64> = (0..p.n_bands()).map(|b| p.band(b).0.into()).collect();
 
@@ -71,10 +97,22 @@ fn render_ts() -> String {
         /** What a real minute, or a thing with no minutes of its own, counts as. */\nexport const COUNTS = {\n");
     for (name, v) in [
         ("walk", f(p.w_walk)), ("walkWhole", f(p.walk_trip_w)), ("walkBetween", f(p.w_xfer)), ("bus", f(BUS_RIDE_WEIGHT)), ("drive", f(p.w_drive)),
-        ("fullTrain", f(1.0 + p.crowd_alpha)), ("boarding", f(board)), ("disembarking", f(leave)), ("changing", f(p.transfer_min)), ("space", f(p.park_min)),
+        ("boarding", f(board)), ("disembarking", f(leave)), ("cableBoarding", f(cable_board)), ("cableDisembarking", f(cable_leave)),
+        ("stopBoarding", f(stop_board)), ("stopDisembarking", f(stop_leave)),
+        ("changing", f(p.transfer_min)), ("changingInBuilding", f(p.transfer_min * crate::shared::BUILDING_CHANGE)),
+        // `island_margin` takes off the whole fixed cost
+        ("changingAcrossIsland", f(0.0)),
+        ("space", f(p.park_min)),
         ("carUsd", f(p.car_own_usd_trip)), ("carUsdPerKm", f(p.car_own_usd_km)), ("carMinPerUsd", f(FARE_MIN_PER_USD)),
     ] {
         writeln!(out, "  {name}: {v},").unwrap();
+    }
+    // ferries take the trains' branch of `crowd_factors`, with the same seats a car
+    let car = [SEATS_PER_CAR, RATED_PER_CAR, CRUSH_PER_CAR];
+    writeln!(out, "}} as const;\n\n/** What a minute riding counts as by load, every `step` of the rated load from 0 to the most the vehicle holds (`max` for a train\n \
+        * or bus); `train` is the metro's, tram's and ferry's too. */\nexport const RIDING = {{\n  step: {CROWD_STEP}, max: {},", num((CRUSH_PER_CAR / RATED_PER_CAR).into())).unwrap();
+    for (name, kind, room) in [("train", LineKind::Train, car), ("bus", LineKind::Bus, car), ("cable", LineKind::Cable, [10.0; 3])] {
+        writeln!(out, "  {name}: [{}],", list(&riding(kind, room))).unwrap();
     }
     writeln!(out, "}} as const;\n\n/** How people choose: `Params`' `beta`, `damp_min`, `ratio_fade_*`, `walk_tier`, `walk_tier_m`, `WALK_REACH_KM`, and\n \
         * `band`'s scale up to each of `bandKm` and past the last; `longBand` between cities, softened past `longSoftMin` (`rel_tmax`) of the car's minutes. */\n\
