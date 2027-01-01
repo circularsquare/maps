@@ -94,12 +94,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen (taking, 2027-01-01, agent phonetools)
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
-- T-8698 [P3] {L:small-fixes} A train's alighting figures follow the train picked (taking, 2027-01-01, agent alightpick)
-  - Context: From T-8691, by reading, not seen in a game: TrainInspector.tsx lineAlight asks by line, run and departure, but asks again only when the account changes, so the figures can stay another train's.
-  - Goal: Picking another train shows its own figures for who gets off.
-- T-8702 [P1] {L:small-fixes} The real network window is smaller, has Done, no Select all
-  - Context: Anita, 01-01: the real world network window shouldn't have a Select all button. Picking every region at once would likely crash a player's computer. Clear and the whole country button stay.
-  - Goal: The window offers single regions, the rest of a country, and Clear.
 - T-8705 [P1] {L:small-fixes} New game suggests cities in the player's own country (taking, 2027-01-01, agent startcities)
   - Context: Anita, 01-01: show New York, London, Tokyo, then the two biggest cities of the country the player seems to be in, e.g. Osaka and Nagoya in Japan, Paris and Marseille in France; Paris or Guangzhou fill in when the country has too few.
   - Goal: Every player sees five suggestions, two of them from home where there are two.
@@ -163,7 +157,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips
   - Context: T-8677, played 01-01: with a stop disembarking only both ways, 30,178 of the city's 159,628 rail trips were commutes whose way home doesn't exist. A commute counts as rail if the way to work does. Moves trip figures: say by how much on the typical save.
   - Goal: A commute counts as rail only if there is a way home.
-- T-8700 [P3] {L:demand-ideas} Trips home in the evening look at trains going home
+- T-8700 [P3] {L:demand-ideas} {waits:T-8687 and T-8684 on master} Trips home in the evening look at trains going home
   - Context: From T-8687's plan, by reading: evening trips home are chosen on the evening's trains to work, so a line with only outbound evening trains (possible in Exact) carries nobody home, and one with only inbound ones carries them anyway.
   - Goal: An evening trip home uses the trains that run home at that hour.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
@@ -467,10 +461,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
-- T-8686 [P3] {L:timetables} A stop nobody can use says so
+- T-8686 [P3] {L:timetables} {waits:T-8689 on master} A stop nobody can use says so
   - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
   - Goal: Setting such a stop shows one line that says what is wrong.
-- T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted
+- T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted (taking, 2027-01-01, agent linemarks)
   - Context: From T-8677: after the click is gone, a save's platform settings become line settings on loading (the game already works out the sum per line, stop and direction), then the stored bits, drawing and strings go. 6 of 29 saves have it; where line and platform disagree the line's stays. File list in notes/T-8677.md.
   - Goal: No platform has a setting of its own, and trips in those 6 saves stay the same.
 - T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board
@@ -551,7 +545,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: First step and its run are on master (12-28, notes/T-7559.md). Left: Austria to Switzerland has 24,200 against 16,600; China to Hong Kong is 48% over; Donegal moves 28% when Britain is solved alone; a multiplier is the same both ways, real commuting isn't; everyday trips were never fitted; the country view mixes long trips with commutes (Anita, 12-23: a lot of work before showing it).
   - Goal: Each border's multiplier names its source, crossings within 25% of published counts, a neighbour solved alone moves them under 5%, the country view shows commutes and long trips apart.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
-- T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land (taking, 2027-01-01, agent t7722)
+- T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
   - Context: Code built 01-01, lands after 0.6's release branch: two border line entries for India and Bhutan. Left, world data's, with India's run: one zone gets its missing unit, 45 more zones on the build list (31 of them would otherwise leave land in no zone), then the check. Steps: notes/T-7722-plan.md. Tibet's tnr waits.
   - Goal: Every town in Nepal and Bhutan belongs to its own country
   - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
