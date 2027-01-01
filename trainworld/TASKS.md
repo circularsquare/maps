@@ -60,7 +60,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8581 [P1] {L:loading} {waits:0.6's release branch; then how it starts on an iPhone (Anita has an Android)} The first visit no longer freezes before the menu
   - Context: The menu is clickable after 1.0 to 1.5 s on a first start instead of 6.4 to 7.2, landed. Left: how it starts on an iPhone (Anita has an Android).
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
-- T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
+- T-3215 [P3] {L:jobs-places} {waits:Anita: two Canadian census files in Downloads (asked 01-01 18:25), then a builder} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
   - Other: UBC goes from 6,360 to about 12,500 jobs, SFU from 3,400 to about 10,000. Needs the Canada rebuild. notes/T-3213.md
@@ -261,6 +261,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
   - Context: Landing 2 of notes/stray-lines-plan.md: spikes and broken track on Adreno 650 and 830 phones, the second on 0.5.2.1, after T-7408's first try. invariant gl_Position in the line shaders; unproven, can't be tested here.
   - Goal: No new report of spikes from an Adreno phone in the two weeks after the update
+- T-8751 [P3] {L:map-look} {after:T-8729} Trip explorer and Random rider follow the passages
+  - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
+  - Goal: The dashed line of a change stays inside the station, along the way riders walk
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
