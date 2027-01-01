@@ -49,7 +49,10 @@ LEFT_OUT = {"UKR": (RAW / "isw_ukr_control_2026-09-29.geojson", 0.5),
 # land, "in" keeps only it, the row's own plan units added first. The Green Line as COD-AB PSE draws it, East Jerusalem in
 # the West Bank (Anita, 2026-11-10); OSM's relations there are Israel's (its Jerusalem District holds East Jerusalem,
 # Mateh Binyamin's council the land round Ramallah), and a plan extent does not bound a build
-LINES = {"ISR": (RAW / "cod_ab_pse_admin0.geojson", "out"), "PSE": (RAW / "cod_ab_pse_admin0.geojson", "in")}
+# T-7722: Nepal and Bhutan as OSM draws them (tools/country/himalaya_units.py line), since geoBoundaries' Indian units,
+# which builds fill from, run up to 5 km over; Bhutan's "in" keeps the land Natural Earth gives India
+LINES = {"ISR": (RAW / "cod_ab_pse_admin0.geojson", "out"), "PSE": (RAW / "cod_ab_pse_admin0.geojson", "in"),
+         "IND": (RAW / "osm_npl_btn.geojson", "out"), "BTN": (RAW / "osm_npl_btn.geojson", "in")}
 
 # ---------------------------------------------------------------- world plan: zone rules
 

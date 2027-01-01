@@ -111,9 +111,9 @@ Measured with OSM's own border (`held.py`, GHSL 2020):
 - **About 208,000 people of Nepal are in Indian packs**: `dap` 65,400 (Mechinagar, Bhadrapur), `nut` 36,000 (all of Marchawari), `nrp` 30,100 (Koshi), `dmr` 24,200
   (Malangawa), `khn` 20,400, `mhi` 15,800, `dhk` 7,100. That is 0.7% of the country.
 - China's `tnr` (Tingri) holds 1,757 km2 of Nepal's high border land with about 2,700 people.
-- A build cuts its outline along shipped packs, so all of this stays Indian or Chinese until those packs are rebuilt after Nepal and Bhutan are on the live plan.
-  `osm_units.held_land` then gives back a unit's land where a pack holds a tenth of it or more. That covers Marchawari, Koshi, Mechinagar, Malangawa, Gulariya and Bhadrapur,
-  and not Samdrup Jongkhar (6% of its district), which would need a hand fix.
+- A build cuts its outline along shipped packs, so all of this stays Indian or Chinese until those packs are rebuilt.
+- Rebuilding alone gives nothing back: `osm_units.held_land` only sees units of the row's own countries. India's and Bhutan's entries in
+  `country_rules.LINES` do it, Samdrup Jongkhar included (T-7722, notes/T-7722-plan.md).
 
 ## Edits: Nepal with Bhutan (text only, none applied)
 

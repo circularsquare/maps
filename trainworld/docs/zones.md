@@ -334,6 +334,11 @@ land, Palestine's keep only it. Israel's people are CBS's 2022 census by statist
 PCBS's governorates, the settlements cut out at 0 people. Gaza's row is held. The IL-PS border factor is 0.01.
 notes/T-2964.md.
 
+**India against Nepal and Bhutan** (T-7722) splits on the line OpenStreetMap draws for Nepal and Bhutan
+(`world_plan.LINES`): India's built outlines lose that land, Bhutan's keep only it. geoBoundaries' Indian units, which
+builds fill from, run up to 5 km over. Nepal's zones need no line, their units follow OSM. The file is OSM data (ODbL),
+written by `tools/country/himalaya_units.py line`.
+
 **Mercer County (Trenton) is part of New York's city zone**, not a non-city zone (Anita leaned
 this way). Reasons: it is in the New York combined statistical area; LODES holds 175,000 jobs
 between Mercer and New York's counties against 88,000 with Philadelphia's; and as a zone of
