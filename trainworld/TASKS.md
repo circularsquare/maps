@@ -299,7 +299,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
 - T-8635 [P1] {L:open-source} 0.6 goes out without the Load a mod button
-  - Context: Anita, January 1: 'we might wanna disable the mod button for 0.6 given how limited the scope of possible mods is right now, and how visible the button is'. The settings file mods (T-3377) are only on master, never released.
+  - Context: Nothing left, close it: changelog item c223 is hidden on the main tree.
   - Goal: No player meets mods in 0.6, and games that carry a mod still open.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
@@ -497,9 +497,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
-  - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: part A of notes/T-8294-plan.md. A failing test first.
+  - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
   - Goal: The line's type follows the route the click just made, from the first two stops.
-- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
+- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown (taking, 2027-01-01, agent t8620)
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
