@@ -1276,7 +1276,7 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert
   never shows it. The map card shows the percentage under the bar on the left (the count instead during conversion)
   and in the bar's hover ("42% loaded"). Until the main menu opens or a game starts loading, the page shows only
-  the menu logo, "is loading..." under it as plain text, on white in light mode or on the saved dark background. Startup
+  the menu logo, "is loading..." under it as plain text, on the saved theme's background, light or dark. Startup
   errors take the line's place. While loading, the window's height sets the logo's
   position, near the middle. With a saved game to list, logo and box move up to 16 px from the top over 0.3 s once
   the menu knows of one, and stay there on every sheet, even after the last save is deleted; with none they stay where

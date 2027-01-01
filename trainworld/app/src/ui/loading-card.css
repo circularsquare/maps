@@ -1,8 +1,6 @@
-:root, .opening {
+:root {
   --muted: color-mix(in srgb, var(--text) 58%, var(--bg));
   --rule: color-mix(in srgb, var(--text) 22%, var(--bg));
-}
-:root {
   --font: "Nunito", "Zen Maru Gothic", system-ui, sans-serif;
   --bar-h: 44px; /* T-349: one centre line; the status lies under the bar. T-1853: the sky beside the time */
 }

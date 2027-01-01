@@ -30,11 +30,9 @@
 :root[data-shade="dark"] { --cb-worst: #ec8432; --cb-best: #3dc0cf; }
 :root[data-colorblind] { --mode-worst: var(--cb-worst); --mode-best: var(--cb-best); }
 
-:root, .opening {
+:root {
   --shade: color-mix(in srgb, var(--text) 6%, var(--bg));
   --tint: color-mix(in srgb, var(--accent) 18%, var(--bg));
-}
-:root {
   /* a map handle under the pointer: light in dark too, or it is lost on the dark map */
   --handle-hot: color-mix(in srgb, var(--light-accent) 18%, var(--light-bg));
   --net-ink: #2b2b2b; /* station rims, in both themes */
