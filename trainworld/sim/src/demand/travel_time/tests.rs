@@ -197,6 +197,14 @@ fn travel_drives_charge_no_home_parking_where_nobody_lives() {
         assert!((drive - panel).abs() < 1e-3);
     }
     assert!((parking[0].1 - api.travel_park(2)).abs() < 1e-3 && parking[1].1 > parking[0].1);
+    // and with no station in reach of either end
+    api.set_network(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
+    api.solve(0);
+    for (x, (_, with_station)) in [1000., 0.].into_iter().zip(parking) {
+        let trip = api.trip(0, x, 0., 12000., 0.);
+        assert!(trip[4] < 0. || trip[5] < 0., "an end without a station");
+        assert!((trip[11] as f32 - with_station).abs() < 1e-3, "parking from {x}");
+    }
 }
 
 // docs/ui-demand-views.md "Travel time to here"

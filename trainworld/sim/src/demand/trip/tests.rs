@@ -495,6 +495,64 @@ fn ride_parts_add_up() {
     }
 }
 
+/// A trip from a cell where nobody lives takes its subzone's drives to a station without their
+/// parking at home.
+// docs/ui-trip-explorer.md "Effective time"
+#[test]
+fn drives_to_a_station_charge_no_home_parking_where_nobody_lives() {
+    let (mut api, _) = small();
+    api.solve(0);
+    let p = api.period(0).unwrap().p.clone();
+    let sz = api.sz.as_ref().unwrap();
+    let u = (0..sz.n).find(|&u| !sz.ride(u).is_empty() && sz.home_park[u] > 0.0).unwrap();
+    let o = sz.cell.iter().position(|&s| s as usize == u).unwrap();
+    let (hp, want): (f32, Vec<f32>) = (sz.home_park[u], sz.ride(u).map(|k| sz.acc_w[k]).collect());
+    let rides = |api: &DemandApi| {
+        let cz = api.cell_subzones(&p, o, u, o, u);
+        cz.ride(0).map(|k| cz.acc_w[k]).collect::<Vec<_>>()
+    };
+    assert_eq!(rides(&api), want);
+    std::sync::Arc::get_mut(&mut api.city).unwrap().pop[o] = 0.0;
+    assert_eq!(rides(&api), want.iter().map(|w| w - hp).collect::<Vec<_>>());
+}
+
+/// A short trip from a cell where nobody lives walks against a drive with no parking at home, with
+/// a station in reach or without, as a commute and as an errand.
+// docs/ui-trip-explorer.md "Effective time"
+#[test]
+fn walking_from_where_nobody_lives_weighs_no_home_parking() {
+    let (mut api, _) = small();
+    let mut e = small_everyday();
+    // a cell whose zone's parking at home is the most (`small_with`), near the crossing
+    let from_centre = |c: &usize| (api.city.x[*c] - 500.0).hypot(api.city.y[*c] - 500.0);
+    let o = (4..api.city.len()).step_by(5).min_by(|a, b| from_centre(a).total_cmp(&from_centre(b))).unwrap();
+    let d = api.nearest_cell(api.city.x[o] + 500.0, api.city.y[o]).unwrap();
+    assert_ne!(o, d);
+    std::sync::Arc::get_mut(&mut api.city).unwrap().pop[o] = 0.0;
+    std::sync::Arc::get_mut(&mut e.engine.city).unwrap().pop[o] = 0.0;
+    let trips = |api: &mut DemandApi, e: &mut EverydayApi| {
+        api.solve(0);
+        e.solve(0);
+        [api.trip_cells(0, o as u32, d as u32), e.trip_cells(ERRANDS as u32, 0, o as u32, d as u32)]
+    };
+    let no_network = |api: &mut DemandApi, e: &mut EverydayApi| {
+        api.set_network(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
+        e.set_network(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
+        trips(api, e)
+    };
+    let with = trips(&mut api, &mut e);
+    let bare = no_network(&mut api, &mut e);
+    api.params_mut().home_dens = None;
+    e.params_mut().home_dens = None;
+    let free = no_network(&mut api, &mut e);
+    for ((with, bare), free) in with.iter().zip(&bare).zip(&free) {
+        assert!(with[4] >= 0.0 && with[5] >= 0.0, "a station in reach of both ends");
+        assert!(bare[4] < 0.0 || bare[5] < 0.0, "an end without a station");
+        assert!(bare[17] > 0.0 && (bare[17] - free[17]).abs() < 1e-6, "walk {} with no parking at home {}", bare[17], free[17]);
+        assert!((with[17] - bare[17] * (1.0 - with[18])).abs() < 1e-5, "walk {} of {} with rail {}", with[17], bare[17], with[18]);
+    }
+}
+
 /// T-3730: the local panel's route list is `pick_routes` with the trip's pair shares: a route is
 /// listed whenever any rail rides, also when the biggest pair is under `PAIR_MIN` or its riders split.
 #[test]

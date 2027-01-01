@@ -106,7 +106,8 @@ rows' order, each real amount times its weight, and it always adds up to the row
 - the wait for a train with room is its own term after the wait, the transfer fares a term after the fare where the
   route changes and one is set, two changes or more written "changes 2 × 2";
 - a drive to the station is its parts: starting the drive, the drive, parking at the station, parking at home and the
-  car's dollars, or the drop-off where that is cheaper than parking;
+  car's dollars, or the drop-off where that is cheaper than parking. A start where nobody lives pays no parking at home,
+  here or by car all the way;
 - **first train to come** (bus, tram, boat or ride by the route's vehicles): the station pair's cost less the route's
   sum, plus or minus, since the pair's strategy is the expected cost over whichever useful departure comes first;
 - **choice of routes**: the model's logsum over every station pair people use less that pair's cost, never a plus.

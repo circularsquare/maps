@@ -605,9 +605,23 @@ impl DemandApi {
         if self.pop()[c] > 0.0 { p.home_park_cell(c) } else { 0.0 }
     }
 
+    /// The share walking between zones `i` (home) and `j` against a drive costing `car`, with
+    /// parking at home `hp`.
+    fn walk_against(&self, p: &Params, i: usize, j: usize, car: f32, hp: f32) -> f32 {
+        let (fixed, paid, free) = p.park_parts(&self.z, j);
+        p.walk_no_rail(car + fixed + hp, paid, free, walk_cost(self, i, j))
+    }
+
+    /// The parking at home in the drives to a station that a trip from cell `o` takes from its home
+    /// subzone `u`: the subzone's, and none where nobody lives.
+    fn ride_home_park(&self, o: usize, u: usize) -> f32 {
+        if self.pop()[o] > 0.0 { self.sz.as_ref().unwrap().home_park[u] } else { 0.0 }
+    }
+
     /// T-720: cells `o` (home, in subzone `u`) and `d` (in `v`) as subzones 0 and 1 of their own,
     /// as one subzone per cell (`Params::band_min` -1) builds them: each cell's own walk to its
-    /// `K` nearest stations, and the home's rides those of `u`. Drives go between the cells.
+    /// `K` nearest stations, and the home's rides those of `u` (`ride_home_park`). Drives go between
+    /// the cells.
     fn cell_subzones(&self, p: &Params, o: usize, u: usize, d: usize, v: usize) -> Subzones {
         let (sz, city) = (self.sz.as_ref().unwrap(), &self.city);
         let svc = self.svc.as_ref().unwrap();
@@ -638,6 +652,8 @@ impl DemandApi {
             part: if sz.part.is_empty() { vec![] } else { vec![sz.part[u], sz.part[v]] },
             st_part: vec![],
         };
+        // the subzone's rides come with its parking at home in their cost
+        let unpaid = sz.home_park[u] - self.ride_home_park(o, u);
         for (c, rides) in [(o, sz.ride(u)), (d, 0..0)] {
             for (w, st, m) in self.cell_walks(p, sz, svc, c) {
                 cz.acc_st.push(st);
@@ -648,7 +664,7 @@ impl DemandApi {
             cz.acc_mid.push(cz.acc_st.len() as u32);
             for k in rides {
                 cz.acc_st.push(sz.acc_st[k]);
-                cz.acc_w.push(sz.acc_w[k]);
+                cz.acc_w.push(sz.acc_w[k] - unpaid);
                 cz.acc_d.push(sz.acc_d[k]);
                 cz.acc_t.push(sz.acc_t[k]);
             }
@@ -706,14 +722,13 @@ impl DemandApi {
             let (i, j) = (self.z.cell_zone[o] as usize, self.z.cell_zone[d] as usize);
             let dm = h[6] as f32;
             let drive = p.drive_min_f(dm, p.drive_factor(i, j), p.place_min_per_km(zone_density(&self.z, i)), p.place_min_per_km(zone_density(&self.z, j)));
-            let hp = p.home_park_cell(o);
+            let hp = self.cell_home_park(p, o);
             let park = p.park_mean(&self.z, j) + hp;
             let rk = dm * 0.001 * p.drive_factor(i, j);
             let car = p.car_drive(drive, rk);
             // walking against that drive, as the zones' totals have it (`NoRail::split`)
-            let (fixed, paid, free) = p.park_parts(&self.z, j);
             let (pw, cm) = match m {
-                Model::Commute => (p.walk_no_rail(car + fixed + hp, paid, free, walk_cost(self, i, j)), 1.0),
+                Model::Commute => (self.walk_against(p, i, j, car, hp), 1.0),
                 Model::Everyday(ev) => (ev.no_rail, ev.car_mul),
             };
             h[7] = dm as f64;
@@ -773,10 +788,14 @@ impl DemandApi {
         h[38] = gc.r as f64;
         h[39] = if gc.apart { 0.0 } else { (1.0 - gc.pw - gc.r).max(0.0) as f64 };
         h[40] = grouped.walk(u).min_by(|&a, &b| grouped.acc_w[a].total_cmp(&grouped.acc_w[b])).map_or(-1.0, |k| grouped.acc_t[k] as f64);
-        // the rides the two cells take are the home subzone's, its parking at home included
-        let ride_home_park = grouped.home_park[u];
+        let ride_home_park = self.ride_home_park(o, u);
         let (sz, u, v) = (&cz, 0, 1);
-        let pc = choose(sz, p, u, v, true);
+        let mut pc = choose(sz, p, u, v, true);
+        // `nr.split` counts the zone's parking at home: an empty start walks against the drive shown
+        if matches!(m, Model::Commute) && self.pop()[o] == 0.0 && !pc.apart {
+            let (i, j) = (sz.zone[u] as usize, sz.zone[v] as usize);
+            pc.pw = self.walk_against(p, i, j, pc.road - pc.park, 0.0) * (1.0 - pc.r);
+        }
         let rail = pc.r;
         h[7] = pc.d_m as f64;
         h[8] = pc.pw as f64;

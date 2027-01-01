@@ -295,7 +295,7 @@ fn short_everyday_trips_walk_what_rail_leaves() {
     // proportion, so each cell walks its share of what rail leaves
     for c in 0..2 {
         let total = modes[c]+modes[3+c]+modes[6+c];
-        let pw = a.no_rail(0, c, 2, 700.0-city.x[c]);
+        let pw = a.no_rail(0, c, 2, 700.0-city.x[c], a.ep.home_park_cell(c));
         // (most of a 600-700 m trip walks, with no head start too: T-3888)
         assert!(pw>0.8, "{pw}");
         assert!(modes[c]>0.1*total, "rail takes some of them");

@@ -647,7 +647,8 @@ impl EverydayApi {
         };
         let walk_factor_cells = self.walk_factor(c, d);
         let searched = sz.filter(|_| !self.engine.ferry_lines().is_empty()).map_or(vec![], |sz| self.searched_ends(sz, st.g.n_st));
-        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail: self.no_rail(kind, c, d, self.distance(c, d)), car_mul: ev(kind).car_mul, walk_factor, walk_factor_cells, fan_share: ev(kind).fan_share, searched })
+        let no_rail = self.no_rail(kind, c, d, self.distance(c, d), self.engine.cell_home_park(&self.ep, c));
+        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail, car_mul: ev(kind).car_mul, walk_factor, walk_factor_cells, fan_share: ev(kind).fan_share, searched })
     }
     /// One sample of every subzone pair: its purpose, home and activity cells, and the pair's
     /// rail chance outward in period `q` (trip.rs's check).
@@ -700,8 +701,8 @@ impl EverydayApi {
     }
     /// A sample's share walking the whole way with no rail (T-558, `Params::walk_no_rail`),
     /// against the car each way (parking at the far end, the car times purpose `kind`'s
-    /// `car_mul`): the two ways' mean.
-    fn no_rail(&self, kind: usize, c: usize, d: usize, distance: f32) -> f32 {
+    /// `car_mul`): the two ways' mean. `hp` is the parking at the home end.
+    fn no_rail(&self, kind: usize, c: usize, d: usize, distance: f32, hp: f32) -> f32 {
         let p = &self.ep;
         let z = &self.engine.z;
         let (hz, az) = (z.cell_zone[c] as usize, z.cell_zone[d] as usize);
@@ -711,7 +712,6 @@ impl EverydayApi {
         }
         let mut out = 0.0;
         // T-854: the household's car is parked at home, so both ways pay the home end's parking
-        let hp = p.home_park_cell(c);
         let cm = ev(kind).car_mul;
         for (u, v) in [(hz, az), (az, hz)] {
             let f = p.drive_factor(u, v);
@@ -831,7 +831,7 @@ impl EverydayApi {
             local_share(distance)
         };
         let weight = budget * self.rate[kind] * share * fade * kept;
-        (weight, self.no_rail(kind, c, d, distance))
+        (weight, self.no_rail(kind, c, d, distance, self.ep.home_park_cell(c)))
     }
     fn edge(&self, k: usize) -> Option<(usize, usize, usize, f32, f32)> {
         let (kind, c, d, share) = self.ends(k)?;
