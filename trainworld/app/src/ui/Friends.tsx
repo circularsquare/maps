@@ -1,12 +1,15 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { accountOpen, boardSetting, session, setDisplayName } from "../game/account";
-import { ask, banned, block, drop, findPeople, friendsView, loadFriends, report, turnOff, turnOn, unblock, type Person, type Reason } from "../game/friends";
+import { accountOpen, boardSetting, friendsState, session, setDisplayName } from "../game/account";
+import { ask, banned, block, drop, findPeople, friendsOn, friendsView, loadFriends, report, turnOff, turnOn, unblock, type Person, type Reason } from "../game/friends";
 import { composing } from "../game/keys";
 import { t } from "../i18n";
 import { ReportAsk } from "./Community";
 import { FindInput } from "./FindInput";
 import { Named } from "./Flag";
 import { useModalDialog } from "./Modal";
+import { useDismiss } from "./useDismiss";
+import { Icon } from "./widgets";
 
 type Action = () => Promise<void>;
 export type Question = { title: string; yes: string; no: string; action: Action };
@@ -24,7 +27,51 @@ export function Confirm({ question, cancel, submit }: { question: Question; canc
   </dialog>;
 }
 
-function Search({ row }: { row: (p: Person) => preact.JSX.Element }) {
+/** Settings' Turn off friends, there only while they are on, so nobody presses it in passing; it asks first. */
+export function TurnOffFriends() {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!friendsOn() || !friendsState.value?.on) return null;
+  const submit = () => {
+    setAsking(false);
+    setBusy(true);
+    setError("");
+    turnOff().catch((e) => setError(e.message)).finally(() => setBusy(false));
+  };
+  return <>
+    <div class="game-mode"><button type="button" class="btn text" disabled={busy} onClick={() => setAsking(true)}>{t("friends.off")}</button></div>
+    {error && <p class="acct-msg bad" role="alert">{error}</p>}
+    {asking && <Confirm question={{ title: t("friends.offQuestion"), yes: t("friends.turnOff"), no: t("friends.keep"), action: turnOff }} cancel={() => setAsking(false)} submit={submit} />}
+  </>;
+}
+
+/** The way into an account from Friends: once signed in the account window closes, back onto what asked. */
+function SignIn() {
+  useEffect(() => () => { if (session.peek()) accountOpen.value = false; }, []);
+  return <><p>{t("friends.signIn")}</p><button type="button" class="btn text" onClick={() => { accountOpen.value = true; }}>{t("accountPanel.signIn")}</button></>;
+}
+
+/** A person's gray dots and what is behind them; an item with nothing to click is only said. */
+function More({ name, items, disabled }: { name: string; items: { label: string; click?: () => void }[]; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null), dots = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null);
+  useDismiss(box, open, () => { setOpen(false); dots.current?.focus(); });
+  useEffect(() => { if (open) menu.current?.scrollIntoView({ block: "nearest" }); }, [open]);
+  const label = [name, ...items.filter((i) => i.click).map((i) => i.label)].join(", ");
+  return <span class="cm-more" ref={box}>
+    <button type="button" class="btn icon" ref={dots} aria-label={label} aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}><Icon.dots /></button>
+    {open && <div class="cm-more-menu" ref={menu} role="group" aria-label={label}>
+      {items.map(({ label, click }) => click
+        // the dots take the focus first, so the question hands it back to something still there
+        ? <button type="button" class="btn text" onClick={() => { setOpen(false); dots.current?.focus(); click(); }}>{label}</button>
+        : <span class="muted">{label}</span>)}
+    </div>}
+  </span>;
+}
+
+/** The box and, once a search has answered, what it found in place of `children`, so nobody is on the tab twice. */
+function Search({ row, message, children }: { row: (p: Person) => preact.JSX.Element; message: ComponentChildren; children: ComponentChildren }) {
   const [typed, setTyped] = useState("");
   const [people, setPeople] = useState<Person[]>();
   const [error, setError] = useState("");
@@ -51,7 +98,8 @@ function Search({ row }: { row: (p: Person) => preact.JSX.Element }) {
         if (e.key === "Escape" && typed) { e.preventDefault(); e.stopPropagation(); change(""); }
       }} />
     {error && <p class="acct-msg bad">{error}</p>}
-    {visible && (visible.length ? visible.map(row) : <p class="muted">{t("friends.nobody")}</p>)}
+    {message}
+    {!visible ? children : visible.length ? visible.map(row) : <p class="muted">{t("friends.nobody")}</p>}
   </>;
 }
 
@@ -78,7 +126,7 @@ export function Friends() {
     if (owner) void run(loadFriends);
   }, [owner]);
   const button = (label: string, click: () => void) => <button type="button" class="btn text" disabled={busy} onClick={click}>{label}</button>;
-  if (!owner) return <><p>{t("friends.signIn")}</p>{button(t("accountPanel.signIn"), () => { accountOpen.value = true; })}</>;
+  if (!owner) return <SignIn />;
   if (banned.value) return <p class="acct-msg bad">{t("community.errBanned")}</p>;
   const message = error && <p class="acct-msg bad" role="alert">{error}</p>;
   if (!view) return message || <p class="small muted">{t("leaderboard.loading")}</p>;
@@ -103,38 +151,38 @@ export function Friends() {
     </>;
   }
   const cancel = t("community.reportCancel");
-  const row = (p: Person, group: "found" | "friend" | "asked" | "request") => {
+  /** One row for a person wherever they show, by where they stand with the player. */
+  const row = (found: Person) => {
+    const at = <G extends string>(group: G, list: Person[]) => { const p = list.find((o) => o.id === found.id); return p && { group, p }; };
+    const { group, p } = at("friend", view.friends) ?? at("asked", view.asked) ?? at("request", view.requests) ?? { group: "new" as const, p: found };
     const { id, name } = p;
-    const has = (list: Person[]) => list.some((other) => other.id === id);
-    const relation = group !== "found" ? group : has(view.friends) ? "friend" : has(view.asked) ? "asked" : has(view.requests) ? "request" : "new";
     return <div class="cm-person" key={id}>
       <strong><Named name={name} flag={p.flag} /></strong>
       {p.shares > 0 && <span class="small muted">{t("friends.count", { count: p.shares })}</span>}
-      {relation === "asked" && <span class="muted">{t("friends.asked")}</span>}
-      {(relation === "new" || relation === "request") && button(relation === "new" ? t("friends.add") : t("friends.accept"), () => run(() => ask(id)))}
+      {group === "asked" && <span class="muted">{t("friends.asked")}</span>}
+      {(group === "new" || group === "request") && button(group === "new" ? t("friends.add") : t("friends.accept"), () => run(() => ask(id)))}
       {group === "request" && button(t("friends.decline"), () => run(() => drop(id)))}
-      {group === "friend" && button(t("friends.remove"), () => confirm({ title: t("friends.removeQuestion", { name }), yes: t("friends.remove"), no: cancel, action: () => drop(id) }))}
-      {(group === "request" || group === "friend") && <>
-        {button(t("friends.block"), () => confirm({ title: t("friends.blockQuestion", { name }), yes: t("friends.block"), no: cancel, action: () => block(id) }))}
-        {p.reported ? <span class="muted">{t("community.reported")}</span> : button(t("community.report"), () => setReporting(p))}
-      </>}
+      {(group === "request" || group === "friend") && <More name={name} disabled={busy} items={[
+        ...(group === "friend" ? [{ label: t("friends.remove"), click: () => confirm({ title: t("friends.removeQuestion", { name }), yes: t("friends.remove"), no: cancel, action: () => drop(id) }) }] : []),
+        { label: t("friends.block"), click: () => confirm({ title: t("friends.blockQuestion", { name }), yes: t("friends.block"), no: cancel, action: () => block(id) }) },
+        p.reported ? { label: t("community.reported") } : { label: t("community.report"), click: () => setReporting(p) },
+      ]} />}
     </div>;
   };
   return <>
-    <Search row={(p) => row(p, "found")} />
-    {message}
-    {(view.requests.length > 0 || view.asked.length > 0) && <>
-      <h3>{t("friends.requests")}</h3>
-      {view.requests.map((p) => row(p, "request"))}
-      {view.asked.map((p) => row(p, "asked"))}
-    </>}
-    <h3>{t("friends.friends")}</h3>
-    {view.friends.length ? view.friends.map((p) => row(p, "friend")) : <p class="muted">{t("friends.empty")}</p>}
+    <Search row={row} message={message}>
+      {(view.requests.length > 0 || view.asked.length > 0) && <>
+        <h3>{t("friends.requests")}</h3>
+        {view.requests.map(row)}
+        {view.asked.map(row)}
+      </>}
+      <h3>{t("friends.friends")}</h3>
+      {view.friends.length ? view.friends.map(row) : <p class="muted">{t("friends.empty")}</p>}
+    </Search>
     {view.blocked.length > 0 && <>
       <h3>{t("friends.blocked")}</h3>
       {view.blocked.map(({ id, name }) => <div class="cm-person" key={id}><Named name={name} />{button(t("friends.unblock"), () => run(() => unblock(id)))}</div>)}
     </>}
-    {button(t("friends.off"), () => confirm({ title: t("friends.offQuestion"), yes: t("friends.turnOff"), no: t("friends.keep"), action: turnOff }))}
     {question && <Confirm question={question} cancel={() => confirm(null)} submit={() => { confirm(null); void run(question.action); }} />}
     {reporting && <ReportAsk<Reason> title={t("friends.report", { name: reporting.name })} busy={busy}
       reasons={[["offensive", t("friends.offensive")], ["bothering", t("friends.bothering")], ["other", t("community.somethingElse")]]}

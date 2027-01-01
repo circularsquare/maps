@@ -7,6 +7,13 @@
 .cm-person { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; }
 .cm-person strong { min-width: 0; max-width: 100%; }
 .cm-find-person, .cm-person input { width: min(100%, 280px); }
+/* a person with a menu: the dots at one right edge, and the menu opens back over the row */
+.cm-person:has(.cm-more) { max-width: 420px; }
+.cm-more { position: relative; margin-inline-start: auto; }
+.cm-more > .btn.icon { border-color: transparent; background: none; color: var(--muted); }
+.cm-more > .btn.icon:hover, .cm-more > .btn.icon[aria-expanded="true"] { border-color: var(--rule); }
+.cm-more-menu { position: absolute; inset-inline-end: 0; top: calc(100% + 4px); z-index: 30; width: max-content; display: flex;
+  flex-direction: column; gap: 4px; padding: 6px; background: var(--bg); border: 1px solid var(--rule); }
 .community-panel h3 { margin: 16px 0 8px; }
 .cm-where { display: flex; align-items: center; gap: 8px; }
 .cm-bar .lb-find { position: relative; margin: 0; width: 200px; }

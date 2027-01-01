@@ -1,11 +1,12 @@
 // T-3816, T-3799: the Lines tab's gear and its popover: the line types and cities to list, and the columns to show.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { t } from "../i18n";
 import { LINE_COLS, linesView, setOff, type LineCol } from "../game/linesView";
 import { LINE_TYPE_RANK, LINE_TYPES } from "../game/modes";
 import type { LineType } from "../game/transitModes";
+import { useDismiss } from "./useDismiss";
 import { Icon, ModeIcons } from "./widgets";
 
 /** a line type's icon and name, by the Type column's rank (`LINE_TYPES`) */
@@ -18,15 +19,7 @@ const colName = (c: LineCol) => ({ city: t("linesTab.colCity"), riders: t("lines
 export function LinesGear({ types, cities, leftOut }: { types: LineType[]; cities: [string, string][]; leftOut: number }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    // before main.ts's Escape, which would clear the selection too
-    const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); };
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("keydown", key, true);
-    window.addEventListener("pointerdown", away, true);
-    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", away, true); };
-  }, [open]);
+  useDismiss(box, open, () => setOpen(false));
   const v = linesView.value;
   const offTypes = new Set(v.types), offCities = new Set(v.cities), offCols = new Set(v.cols);
   const tip = t("linesTab.gear") + (leftOut ? "\n" + t("linesTab.leftOut", { count: leftOut }) : "");

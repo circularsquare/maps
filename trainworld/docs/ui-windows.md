@@ -523,8 +523,11 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - **Friends** [T-3850, `game/friends.ts`, `ui/Friends.tsx`, server `trainworld_friends.go`] is the last tab
   when Community and `trainworldFriends` are on. Off by default. Turning it on takes a display name and 60 minutes
   played with an account. Players who opt in can find one another by whole name (case and accents ignored).
-  Enter or a 600 ms pause searches. A request lasts 30 days. Declining quietly leaves Request sent on the other side.
-  Accepting shows each other's public networks, newest first, 12 per page. Turning off removes friends and requests,
+  Enter or a 600 ms pause searches, and what it finds shows in place of the lists. Signing in from here closes the
+  account window. A request lasts 30 days. Declining quietly leaves Request sent on the other side.
+  Accepting shows each other's public networks, newest first, 12 per page. Gray dots on a friend or an incoming
+  request hold Remove friend (friends only), Block and Report. **Turn off friends** is only in Settings, under
+  Account, while friends are on, and asks first. It removes friends and requests,
   preserving blocks and declines. Blocking ends the friendship and prevents discovery and requests.
   Reports on an incoming request or friend go privately to the Community inbox for review and expire after 90 days.
   A dot on Community and Friends marks incoming requests. The count comes with account settings at sign-in and load,

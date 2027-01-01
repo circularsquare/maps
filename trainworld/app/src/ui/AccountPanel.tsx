@@ -15,6 +15,7 @@ import { playedText } from "../game/gameTime";
 import { Leaderboard } from "./Leaderboard";
 import { Community, ShareDialog } from "./Community";
 import { FlagSetting } from "./Flag";
+import { TurnOffFriends } from "./Friends";
 import { Modal } from "./Modal";
 import { Icon } from "./widgets";
 import { SettingsSection } from "./SettingsSection";
@@ -240,6 +241,7 @@ export function AccountSection() {
         <span>{who}</span>
         <button class={"btn text" + (accountOpen.value ? " on" : "")} onClick={() => (accountOpen.value = !accountOpen.peek())}>{a ? t("accountPanel.accountSettings") : t("accountPanel.signIn")}</button>
       </div>
+      <TurnOffFriends />
     </SettingsSection>
   );
 }
