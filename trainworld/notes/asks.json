@@ -1,18 +1,1 @@
-[
-  {
-    "id": "a-2027-01-01-43",
-    "title": "On a line set by number of trains,",
-    "text": "Ask Anita: On a line set by number of trains, slow trains that let expresses pass can come in too late for their next trip, which is then not run. May every train of the line wait a few extra minutes at the ends, only where the line then runs more trips in total? Example: a line with 3 trains, one every 32 min, misses about 1 in 3 busy trips by my count. With at most 14 more minutes on a 95 minute round trip it would run one about every 36 min and miss few. You agreed to whole gaps between trains on 12-20, but that would stand one of the 3 trains. I'd do minutes. (from r-976a0417 T-8683, report)",
-    "since": "2027-01-01",
-    "by": "endcap: T-8683",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-53",
-    "title": "The trip explorer and \"Random rider\" draw a",
-    "text": "Ask Anita: The trip explorer and \"Random rider\" draw a change between stations as a straight dashed line. Should that follow the passages too? Pick: yes, as a small task after this one. (from r-f1584746 T-8729, report)",
-    "since": "2027-01-01",
-    "by": "Plan T-8729: walks inside stations",
-    "role": "main"
-  }
-]
+[]

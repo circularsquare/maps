@@ -3151,3 +3151,110 @@
 {"t": "2027-01-01T04:50:52Z", "name": "t8630", "tasks": ["T-8630"], "tree": "t8630", "trivial": "the plan check's own smaller version, taken as it proposed it"}
 {"t": "2027-01-01T04:52:14Z", "name": "t8627", "tasks": ["T-8627"], "tree": "t8627"}
 {"t": "2027-01-01T04:56:25Z", "name": "t8620", "tasks": ["T-8620"], "tree": "t8620", "trivial": "the rule is in the goal: pick by the schedule shown, as T-8599 did in the schedule window"}
+{"t": "2027-01-01T04:59:09Z", "name": "t7201-plan", "tasks": ["T-7201"], "tree": "t7201-plan", "readonly": "design"}
+{"t": "2027-01-01T05:02:39Z", "name": "t6436", "tasks": ["T-6436"], "tree": "t6436"}
+{"t": "2027-01-01T05:03:00Z", "name": "t8576", "tasks": ["T-8576"], "tree": "t8576", "trivial": "the reference gains the lines that run now, and the check names any line it has no entry for"}
+{"t": "2027-01-01T05:16:24Z", "name": "t8622", "tasks": ["T-8622"], "tree": "t8622", "trivial": "a page check message with no visible effect, traced in notes/T-8589.md"}
+{"t": "2027-01-01T05:30:06Z", "name": "t8366", "tasks": ["T-8366"], "tree": "t8366"}
+{"t": "2027-01-01T05:30:09Z", "name": "t8634-plan", "tasks": ["T-8634"], "tree": "t8634-plan", "readonly": "design"}
+{"t": "2027-01-01T05:32:12Z", "name": "t8635", "tasks": ["T-8635"], "tree": "t8635", "trivial": "one button hidden"}
+{"t": "2027-01-01T05:36:41Z", "name": "t8626", "tasks": ["T-8626"], "tree": "t8626"}
+{"t": "2027-01-01T05:40:33Z", "name": "t8632", "tasks": ["T-8632"], "tree": "t8632", "trivial": "three stale expectations; each says what it expects and gets"}
+{"t": "2027-01-01T05:48:24Z", "name": "t8620", "tasks": ["T-8620"], "tree": "t8620", "trivial": "the change is built and its design reviewed; only a test's setup and the checks are left"}
+{"t": "2027-01-01T05:50:07Z", "name": "t8292", "tasks": ["T-8292"], "tree": "t8292"}
+{"t": "2027-01-01T05:52:51Z", "name": "t8637", "tasks": ["T-8637"], "tree": "t8637", "trivial": "its check confirmed the bug and asked for a simpler version, which the plan now is; about 25 lines"}
+{"t": "2027-01-01T06:02:59Z", "name": "t8590", "tasks": ["T-8590"], "tree": "t8590", "trivial": "a second round by round one's method, the key list comes from the checks"}
+{"t": "2027-01-01T06:04:51Z", "name": "t7201", "tasks": ["T-7201"], "tree": "t7201"}
+{"t": "2027-01-01T06:06:32Z", "name": "t8332", "tasks": ["T-8332"], "tree": "t8332"}
+{"t": "2027-01-01T06:28:32Z", "name": "t8308", "tasks": ["T-8308"], "tree": "t8308"}
+{"t": "2027-01-01T06:32:36Z", "name": "t7723-plan", "tasks": ["T-7723"], "tree": "t7723-plan", "readonly": "design"}
+{"t": "2027-01-01T06:39:52Z", "name": "t8636", "tasks": ["T-8636"], "tree": "t8636", "trivial": "one line in trip.rs calls the helper T-8615 added; figures change only in the Trip panel"}
+{"t": "2027-01-01T06:51:37Z", "name": "t8625", "tasks": ["T-8625"], "tree": "t8625", "trivial": "plan checked twice; the second check's four points are written into it"}
+{"t": "2027-01-01T06:57:12Z", "name": "t8634", "tasks": ["T-8634"], "tree": "t8634"}
+{"t": "2027-01-01T06:57:56Z", "name": "t8631", "tasks": ["T-8631"], "tree": "t8631", "trivial": "one neutral User-Agent line that every script reads; no figure or game file changes"}
+{"t": "2027-01-01T07:13:31Z", "name": "t8294", "tasks": ["T-8294"], "tree": "t8294", "trivial": "plan checked twice; the second check's four points are settled in it"}
+{"t": "2027-01-01T07:18:18Z", "name": "t8463", "tasks": ["T-8463"], "tree": "t8463"}
+{"t": "2027-01-01T07:20:22Z", "name": "t8246", "tasks": ["T-8246"], "tree": "t8246"}
+{"t": "2027-01-01T07:23:48Z", "name": "t3077", "tasks": ["T-3077"], "tree": "t3077"}
+{"t": "2027-01-01T07:34:33Z", "name": "t8642-plan", "tasks": ["T-8642"], "tree": "t8642-plan", "readonly": "design"}
+{"t": "2027-01-01T07:43:54Z", "name": "t8643", "tasks": ["T-8643"], "tree": "t8643", "trivial": "one list emptied on a change of account, as friends.ts already does; no design open"}
+{"t": "2027-01-01T08:03:15Z", "name": "t8642", "tasks": ["T-8642"], "tree": "t8642"}
+{"t": "2027-01-01T08:11:02Z", "name": "t8646", "tasks": ["T-8646"], "tree": "t8646", "trivial": "planned and checked as landing 1 of notes/T-5138-A5-plan.md; the check (T-5138-A5-check.md) says it can be built as written"}
+{"t": "2027-01-01T08:20:34Z", "name": "t8572", "tasks": ["T-8572"], "tree": "t8572"}
+{"t": "2027-01-01T08:36:12Z", "name": "t8573", "tasks": ["T-8573"], "tree": "t8573"}
+{"t": "2027-01-01T08:42:32Z", "name": "t8574", "tasks": ["T-8574"], "tree": "t8574"}
+{"t": "2027-01-01T08:55:56Z", "name": "t8648", "tasks": ["T-8648"], "tree": "t8648", "trivial": "one retry in ensure() in roadFeed.ts, named in the task and its diagnosis"}
+{"t": "2027-01-01T08:55:56Z", "name": "t5848-plan", "tasks": ["T-5848"], "tree": "t5848-plan", "readonly": "design"}
+{"t": "2027-01-01T08:57:15Z", "name": "t8649", "tasks": ["T-8649"], "tree": "t8649", "trivial": "one comparison in one check"}
+{"t": "2027-01-01T09:08:36Z", "name": "t8640", "tasks": ["T-8640"], "tree": "t8640"}
+{"t": "2027-01-01T09:10:54Z", "name": "t8650", "tasks": ["T-8650"], "tree": "t8650", "trivial": "planned and checked three times; the last check's one simpler form (T-8650-check.md) is taken whole into the plan"}
+{"t": "2027-01-01T09:20:50Z", "name": "t8571", "tasks": ["T-8571"], "tree": "t8571"}
+{"t": "2027-01-01T09:47:53Z", "name": "t8651", "tasks": ["T-8651"], "tree": "t8651"}
+{"t": "2027-01-01T10:53:57Z", "name": "phonecount", "tasks": ["T-8658"], "tree": "phonecount", "trivial": "one more detail in a report row that exists, and the same row sent where a game reopens lighter; no player text"}
+{"t": "2027-01-01T11:10:14Z", "name": "t8438", "tasks": ["T-8438"], "tree": "t8438"}
+{"t": "2027-01-01T11:10:33Z", "name": "t8438", "tasks": ["T-8438"], "tree": "t8438"}
+{"t": "2027-01-01T11:20:26Z", "name": "turnrule", "tasks": ["T-8659"], "tree": "turnrule", "trivial": "landing 2 of the checked plan notes/T-5138-A5-plan.md"}
+{"t": "2027-01-01T11:49:14Z", "name": "t8593", "tasks": ["T-8593"], "tree": "t8593"}
+{"t": "2027-01-01T11:51:14Z", "name": "trainmark", "tasks": ["T-8660"], "tree": "trainmark", "trivial": "one wrong lookup of a train's departure, found and reproduced on 8800; the builder finds the cause first"}
+{"t": "2027-01-01T12:03:54Z", "name": "t8645", "tasks": ["T-8645"], "tree": "t8645"}
+{"t": "2027-01-01T12:22:19Z", "name": "graphage", "tasks": ["T-8656"], "tree": "graphage", "trivial": "one refusal beside the one for a missing graph; the graphs were measured in notes/T-8656.md"}
+{"t": "2027-01-01T12:35:23Z", "name": "ringway", "tasks": ["T-8653"], "tree": "ringway"}
+{"t": "2027-01-01T12:38:58Z", "name": "pickerview", "tasks": ["T-8663"], "tree": "pickerview", "trivial": "where one map opens; one number or one call"}
+{"t": "2027-01-01T12:40:27Z", "name": "portname", "tasks": ["T-8664"], "tree": "portname", "trivial": "one more source of a name before the two a port has today, about 10 lines"}
+{"t": "2027-01-01T12:55:51Z", "name": "chainstation", "tasks": ["T-8668"], "tree": "chainstation"}
+{"t": "2027-01-01T12:58:41Z", "name": "menufirst", "tasks": ["T-8581"], "tree": "menufirst"}
+{"t": "2027-01-01T13:10:02Z", "name": "loadmem2", "tasks": ["T-8292"], "tree": "loadmem2"}
+{"t": "2027-01-01T13:37:26Z", "name": "pathtrack", "tasks": ["T-8641"], "tree": "pathtrack"}
+{"t": "2027-01-01T13:44:48Z", "name": "savecards", "tasks": ["T-8565"], "tree": "savecards"}
+{"t": "2027-01-01T13:56:02Z", "name": "fastprograms", "tasks": ["T-8667"], "tree": "fastprograms"}
+{"t": "2027-01-01T14:12:30Z", "name": "phoneghost", "tasks": ["T-8674"], "tree": "phoneghost", "trivial": "An existing rule (ghostSpent, T-1756) no longer holds in one place; restoring it is a few lines."}
+{"t": "2027-01-01T14:50:19Z", "name": "ringclose", "tasks": ["T-8165"], "tree": "ringclose"}
+{"t": "2027-01-01T15:01:14Z", "name": "isowater", "tasks": ["T-8685"], "tree": "isowater", "trivial": "A wrong figure on one map: the right one exists in the game already (the trip explorer's drive); the map should use it."}
+{"t": "2027-01-01T15:04:47Z", "name": "platclick", "tasks": ["T-8688"], "tree": "platclick", "trivial": "One click handler and its hovers in one picture; the plan is in notes/T-8677.md."}
+{"t": "2027-01-01T15:12:00Z", "name": "t7722", "tasks": ["T-7722"], "tree": "t7722"}
+{"t": "2027-01-01T15:14:15Z", "name": "traincars", "tasks": ["T-8681"], "tree": "traincars", "trivial": "One word in one table; cause and run are in notes/T-8676.md."}
+{"t": "2027-01-01T15:17:31Z", "name": "staleexact", "tasks": ["T-8691"], "tree": "staleexact", "trivial": "Two lines in two files; cause, rule and run are in notes/T-8691.md."}
+{"t": "2027-01-01T15:19:30Z", "name": "endcap", "tasks": ["T-8683"], "tree": "endcap", "trivial": "One line in count_end_wait_k, one save level and one test; cause, counts and place are in notes/T-8683.md."}
+{"t": "2027-01-01T15:29:04Z", "name": "trainbend", "tasks": ["T-8696"], "tree": "trainbend", "trivial": "One line in one shader; cause, fix and picture are in notes/T-8696.md."}
+{"t": "2027-01-01T15:40:54Z", "name": "regionsmap", "tasks": ["T-8563"], "tree": "regionsmap"}
+{"t": "2027-01-01T15:42:21Z", "name": "dotfade", "tasks": ["T-8701"], "tree": "dotfade", "trivial": "One line in one function and its table of zooms; the cause and the line are in the decisions."}
+{"t": "2027-01-01T15:44:20Z", "name": "noselectall", "tasks": ["T-8702"], "tree": "noselectall", "trivial": "Removes one button, the function only it uses, its string and its test lines."}
+{"t": "2027-01-01T15:51:46Z", "name": "phonetools", "tasks": ["T-8675"], "tree": "phonetools"}
+{"t": "2027-01-01T15:57:23Z", "name": "alightpick", "tasks": ["T-8698"], "tree": "alightpick", "trivial": "One condition: ask again when the picked train changes."}
+{"t": "2027-01-01T15:58:38Z", "name": "startcities", "tasks": ["T-8705"], "tree": "startcities", "trivial": "Two of five suggested ids come from homeCountry() and the size the city search already ranks by."}
+{"t": "2027-01-01T16:02:49Z", "name": "openingbg", "tasks": ["T-8706"], "tree": "openingbg", "trivial": "One color variable in index.html's inline style."}
+{"t": "2027-01-01T16:08:13Z", "name": "linemarks", "tasks": ["T-8689"], "tree": "linemarks"}
+{"t": "2027-01-01T16:16:14Z", "name": "wayback", "tasks": ["T-8687"], "tree": "wayback"}
+{"t": "2027-01-01T16:24:12Z", "name": "crowddots", "tasks": ["T-8703"], "tree": "crowddots"}
+{"t": "2027-01-01T16:30:49Z", "name": "workerpack", "tasks": ["T-8673"], "tree": "workerpack", "trivial": "one helper brought in line with the demand worker, and checks nobody needs deleted"}
+{"t": "2027-01-01T16:46:25Z", "name": "hundred", "tasks": ["T-8709"], "tree": "hundred", "trivial": "one small text box in empty space, no logic"}
+{"t": "2027-01-01T16:56:06Z", "name": "navi", "tasks": ["T-8707"], "tree": "navi"}
+{"t": "2027-01-01T17:08:30Z", "name": "lostconn", "tasks": ["T-4074"], "tree": "lostconn"}
+{"t": "2027-01-01T17:11:42Z", "name": "words06", "tasks": ["T-8590"], "tree": "words06", "trivial": "translation of settled English text"}
+{"t": "2027-01-01T17:20:00Z", "name": "shares", "tasks": ["T-8614"], "tree": "shares"}
+{"t": "2027-01-01T17:39:58Z", "name": "relfix", "tasks": ["T-8712"], "tree": "relfix", "trivial": "four small named fixes from the release review, each with its place and fix"}
+{"t": "2027-01-01T18:09:52Z", "name": "smallfix", "tasks": ["T-8714"], "tree": "smallfix"}
+{"t": "2027-01-01T18:18:14Z", "name": "friendsmenu", "tasks": ["T-8718"], "tree": "friendsmenu", "trivial": "two buttons move on one screen, 20 minutes"}
+{"t": "2027-01-01T18:21:14Z", "name": "warmsolve", "tasks": ["T-5848"], "tree": "warmsolve"}
+{"t": "2027-01-01T18:28:37Z", "name": "takingturns", "tasks": ["T-8720"], "tree": "takingturns"}
+{"t": "2027-01-01T18:39:01Z", "name": "sharedelete", "tasks": ["T-8575"], "tree": "sharedelete", "trivial": "removes one dependency, its line and its test"}
+{"t": "2027-01-01T18:57:31Z", "name": "stopuse", "tasks": ["T-8686"], "tree": "stopuse"}
+{"t": "2027-01-01T18:58:35Z", "name": "platarrows", "tasks": ["T-8690"], "tree": "platarrows"}
+{"t": "2027-01-01T19:17:26Z", "name": "wikipass", "tasks": ["T-8723"], "tree": "wikipass", "trivial": "text only, one pass over the wiki against the code"}
+{"t": "2027-01-01T19:56:19Z", "name": "t8722", "tasks": ["T-8722"], "tree": "t8722"}
+{"t": "2027-01-01T20:06:44Z", "name": "turnsigns", "tasks": ["T-8716"], "tree": "turnsigns"}
+{"t": "2027-01-01T20:55:10Z", "name": "fastfirst", "tasks": ["T-8665"], "tree": "fastfirst"}
+{"t": "2027-01-01T21:14:42Z", "name": "sometracks", "tasks": ["T-8607"], "tree": "sometracks"}
+{"t": "2027-01-01T21:50:20Z", "name": "boardstop", "tasks": ["T-8680"], "tree": "boardstop"}
+{"t": "2027-01-01T22:23:27Z", "name": "copycrash", "tasks": ["T-8731"], "tree": "copycrash", "trivial": "one crash in one function, its cause is read and its fix named in the task"}
+{"t": "2027-01-01T22:31:57Z", "name": "modbox", "tasks": ["T-3377"], "tree": "modbox"}
+{"t": "2027-01-01T22:50:00Z", "name": "desktop", "tasks": ["T-8736"], "tree": "desktop"}
+{"t": "2027-01-01T22:50:55Z", "name": "frstudents", "tasks": ["T-315"], "tree": "frstudents"}
+{"t": "2027-01-01T23:06:59Z", "name": "desktop", "tasks": ["T-8736"], "tree": "desktop"}
+{"t": "2027-01-01T23:07:44Z", "name": "desktop", "tasks": ["T-8736"], "tree": "desktop"}
+{"t": "2027-01-01T23:11:00Z", "name": "desktop", "tasks": ["T-8736"], "tree": "desktop", "diagnosis": "No agent ever ran: the first brief.py was cut off by my own 55 s timeout while it made the tree, and the later ones met that half-made tree, which is now removed and made again; nothing about the task or the brief was wrong."}
+{"t": "2027-01-01T23:20:55Z", "name": "walkways", "tasks": ["T-8729"], "tree": "walkways"}
+{"t": "2027-01-01T23:23:45Z", "name": "qlever", "tasks": ["T-8749"], "tree": "qlever"}
+{"t": "2027-01-01T23:31:01Z", "name": "strokefix", "tasks": ["T-8752"], "tree": "strokefix", "trivial": "one function, the changed file is already written and measured, described in the top section of trainworld/notes/stray-lines-plan.md"}
+{"t": "2027-01-01T23:41:13Z", "name": "gaps50", "tasks": ["T-8745"], "tree": "gaps50"}
+{"t": "2027-01-01T23:50:26Z", "name": "relmaps", "tasks": ["T-8743"], "tree": "relmaps"}

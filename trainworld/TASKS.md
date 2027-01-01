@@ -57,7 +57,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 
 ## Demand
 
-- T-8581 [P1] {L:loading} {waits:0.6's release branch; then how it starts on an iPhone (Anita has an Android)} The first visit no longer freezes before the menu
+- T-8581 [P1] {L:loading} {waits:how it starts on an iPhone: a player's word, Anita has an Android} The first visit no longer freezes before the menu
   - Context: The menu is clickable after 1.0 to 1.5 s on a first start instead of 6.4 to 7.2, landed. Left: how it starts on an iPhone (Anita has an Android).
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Anita: two Canadian census files in Downloads (asked 01-01 18:25), then a builder} Canada's planned rows take census jobs
@@ -267,7 +267,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8751 [P3] {L:map-look} {after:T-8729} Trip explorer and Random rider follow the passages
   - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
   - Goal: The dashed line of a change stays inside the station, along the way riders walk
-- T-8752 [P1] {L:map-look} Edits no longer leave straight lines across the map (taking, 2027-01-01, agent strokefix)
+- T-8752 [P1] {L:map-look} {waits:the one game run, then the 0.6.0.1 repair with her yes} Edits no longer leave straight lines across the map (taking, 2027-01-01, agent strokefix)
   - Context: Live since 0.4.7, two players hit it in 0.6 on 01-01. strokeSlots.ts planPatch remembers only the last stretch it laid out again, so a third can cut into the first; the edit throws and stale copies draw straight lines. Repair: top section of notes/stray-lines-plan.md. T-8733 is the guard and the count.
   - Goal: Stretches laid out again never overlap; the same seeds give no fault, here and in a small 0.6 repair
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
@@ -537,6 +537,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
+- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
+  - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
+  - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
