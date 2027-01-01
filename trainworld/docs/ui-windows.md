@@ -761,7 +761,8 @@ notes/T-3817.md]
 - **Chart**: the timetable chart ([ui-inspectors.md](ui-inspectors.md) "The timetable chart") under the timetable,
   its stops scaled by distance, on the table's time axis: it zooms and scrolls with it. It draws the
   table's direction in front and the other direction dimmed behind, every line of a group alike (another line's way
-  by most of the track it shares). Hovering a train, its column or its path, lights it in both and fades the rest.
+  by most of the track it shares). Hovering a train, its column or its path, lights it in both and fades the rest
+  but the picked train.
 - **A group's**: from the group view's timetable icon (the line panel's), for a group with two or more running rail lines. Heading the
   group's pill and name, then "schedule"; the body is the timetable and chart at the panel's width. The table's rows
   are every station its lines stop at, each once (a station's complex counting as the station), in the group view's

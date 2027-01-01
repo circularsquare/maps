@@ -386,38 +386,37 @@ function Column({ c, x, cls, cells, dark }: { c: Col; x: number; cls: string; ce
   return <div class={"tt-col" + cls} data-k={c.key} style={{ left: x - COL / 2 + "px", bottom: 0, paddingTop: c.lo * ROW + "px", width: COL + "px", "--ink": legibleOn(c.bullet.colour, dark) }}>{cells}</div>;
 }
 
-/** The columns a train is drawn over and where they stand. */
-interface Over { cols: Col[]; drawn: Uint8Array; scale: number; x0: number; shift: number; dark: boolean; now: number; band: number }
+/** The columns a train is drawn over and where they stand, `pickedAt` the picked one's (drawn at any zoom). */
+interface Over { cols: Col[]; drawn: Uint8Array; scale: number; x0: number; shift: number; dark: boolean; now: number; band: number; pickedAt: number | undefined }
 
 /** Train `i` drawn over the rest: its bullet (`part` "head"), or its times with covers over the drawn columns it
- * lands on (a train not drawn at this zoom shows the same way). `cls` "on" for the hovered train, over a veil that
- * fades the rest; "picked" for the picked one (T-4555). */
-function Raised({ part, i, cls, veil, o }: { part: "head" | "body"; i: number; cls: string; veil: boolean; o: Over }) {
-  const { cols, drawn, scale, x0, shift, dark, now, band } = o;
+ * lands on (a train not drawn at this zoom shows the same way). `cls` "on" for the hovered train, "picked" for the
+ * picked one (T-4555). */
+function Raised({ part, i, cls, o }: { part: "head" | "body"; i: number; cls: string; o: Over }) {
+  const { cols, drawn, scale, x0, shift, dark, now, band, pickedAt } = o;
   const c = cols[i], x = x0 + c.t * scale;
   if (part === "head") {
-    return (
-      <>
-        {veil && <div class="tt-veil" />}
-        <span class={"tt-bullet " + cls + (c.rank ? " rel" : "") + movedClass(c)} style={{ left: x - COL / 2 + "px", width: COL + "px", top: band + MARK_H + (c.rank ? REL_DROP : 0) + "px" }}><Bullet l={c.bullet} /></span>
-      </>
-    );
+    return <span class={"tt-bullet " + cls + (c.rank ? " rel" : "") + movedClass(c)} style={{ left: x - COL / 2 + "px", width: COL + "px", top: band + MARK_H + (c.rank ? REL_DROP : 0) + "px" }}><Bullet l={c.bullet} /></span>;
   }
   const covers: number[] = [];
-  for (const d of [-1, 1]) for (let j = i + d; j >= 0 && j < cols.length && Math.abs(cols[j].t - c.t) * scale < COL; j += d) if (drawn[j]) covers.push(j);
+  for (const d of [-1, 1]) for (let j = i + d; j >= 0 && j < cols.length && Math.abs(cols[j].t - c.t) * scale < COL; j += d) if (drawn[j] || j === pickedAt) covers.push(j);
   return (
     <>
       {covers.map((j) => <span class="tt-cover" style={{ left: x0 + cols[j].t * scale - COL / 2 - 1 + "px", width: COL + 2 + "px" }} />)}
-      {veil && <div class="tt-veil" />}
       <Column c={c} x={x} cls={" " + cls + colClass(c, now)} cells={<Cells c={c} shift={shift} />} dark={dark} />
     </>
   );
 }
 
-/** The hovered train, read only here, so a hover is one element's change whatever the number of columns. */
-function Lit({ part, hot, at, picked, o }: { part: "head" | "body"; hot: Signal<string | null>; at: Map<string, number>; picked: string | null; o: Over }) {
+/** Fades the trains under it while one is hovered: the picked and the hovered train are drawn after it, both bold as on the chart. */
+function Veil({ hot, at }: { hot: Signal<string | null>; at: Map<string, number> }) {
+  return hot.value !== null && at.has(hot.value) ? <div class="tt-veil" /> : null;
+}
+
+/** The hovered train, unless it is the picked one, which is bold already. Only this, the veil and the chart read `hot`, so a hover changes few elements whatever the number of columns. */
+function Lit({ part, hot, at, o }: { part: "head" | "body"; hot: Signal<string | null>; at: Map<string, number>; o: Over }) {
   const i = hot.value === null ? undefined : at.get(hot.value);
-  return i === undefined ? null : <Raised part={part} i={i} cls={hot.value === picked ? "on picked" : "on"} veil o={o} />; // i18n-ignore: class names
+  return i === undefined || i === o.pickedAt ? null : <Raised part={part} i={i} cls="on" o={o} />;
 }
 
 /** A time as printed in the table, local: "742", "1008". */
@@ -813,7 +812,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   };
   // px from the table's left of game second 0
   const x0 = GUTTER - day0 * scale;
-  const over: Over = { cols, drawn, scale, x0, shift, dark, now, band };
+  const over: Over = { cols, drawn, scale, x0, shift, dark, now, band, pickedAt };
   // the arrows over their column, kept inside the view while it is in view, and gone with it when it is scrolled out
   const moveX = (x: number) => (x < left + GUTTER || x > left + vw ? x : Math.max(left + GUTTER + MOVE_W / 2, Math.min(left + vw - MOVE_W / 2, x)));
   const bullet = (c: Col, cls: string) => <span key={c.key} class={"tt-bullet" + cls + (c.rank ? " rel" : "") + movedClass(c)} style={{ left: x0 + c.t * scale - COL / 2 + "px", width: COL + "px", top: band + MARK_H + (c.rank ? REL_DROP : 0) + "px" }}>{bulletOf(c.bullet)}</span>;
@@ -872,8 +871,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
             ))}
             {backs}
             {fronts}
-            {pickedAt !== undefined && <Raised part="head" i={pickedAt} cls="picked" veil={false} o={over} />}
-            {<Lit part="head" hot={hot} at={colAt} picked={picked} o={over} />}
+            <Veil hot={hot} at={colAt} />
+            {pickedAt !== undefined && <Raised part="head" i={pickedAt} cls="picked" o={over} />}
+            <Lit part="head" hot={hot} at={colAt} o={over} />
             {found && target && pickedVehicle && (
               <div class="tt-move" style={{ left: moveX(x0 + found.t * scale) + "px" }}>
                 <TrainMove vehicle={pickedVehicle} m={target} moved={found.moved} nameOf={nodeName} />
@@ -893,8 +893,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
             {viewing === null && <span class="tt-now" style={{ left: GUTTER + (now - day0) * scale + "px" }} />}
             {marks.map((s) => <span class={"tt-hour-rule" + (s % HOUR ? "" : " full")} style={{ left: GUTTER + s * scale + "px" }} />)}
             {shown.map((i) => <Column key={cols[i].key} c={cols[i]} x={x0 + cols[i].t * scale} cls={colClass(cols[i], now)} cells={cellsOf(cols[i])} dark={dark} />)}
-            {pickedAt !== undefined && <Raised part="body" i={pickedAt} cls="picked" veil={false} o={over} />}
-            <Lit part="body" hot={hot} at={colAt} picked={picked} o={over} />
+            <Veil hot={hot} at={colAt} />
+            {pickedAt !== undefined && <Raised part="body" i={pickedAt} cls="picked" o={over} />}
+            <Lit part="body" hot={hot} at={colAt} o={over} />
           </div>
         </div>
       </div>
