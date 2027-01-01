@@ -388,7 +388,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8692 [P2] {L:passing-tracks} An express is placed where it meets fewest slow trains
   - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
   - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
-- T-8694 [P3] {L:passing-tracks} Trips count a changed train length from the sim
+- T-8694 [P3] {L:passing-tracks} {waits:T-8689 on master, same files (plan checked)} Trips count a changed train length from the sim
   - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. Needs the Rust tests.
   - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop

@@ -1,18 +1,26 @@
 [
   {
-    "id": "a-2027-01-01-26",
-    "title": "A small map reading tool for the attractions list",
-    "text": "Reading the Washington DC and Rhode Island map files needs a small program, osmium 4.4.0: 1.9 MB from pypi.org, the public Python library site. I had it on this computer in December, and a daily cleanup removed it. May I download it again? I'd say yes; the attractions list can't be made without it.",
-    "since": "2027-01-01",
-    "by": "world",
-    "role": "world"
-  },
-  {
     "id": "a-2027-01-01-33",
     "title": "for Poland the suggestions would be Warsaw and",
     "text": "Ask Anita: for Poland the suggestions would be Warsaw and Katowice (the whole Upper Silesian urban area) instead of Kraków. Is that all right? (from r-3273c44d T-8705, report)",
     "since": "2027-01-01",
     "by": "startcities",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-34",
+    "title": "on the Demand window's new map of one",
+    "text": "Ask Anita: on the Demand window's new map of one country, is this line good? \"Most long trips go to nearby places with many people. Regions with many hotels per resident get extra holiday visitors.\" (C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\regionsmap\\real-JP.png) (from r-cb83cf13 T-8563, report)",
+    "since": "2027-01-01",
+    "by": "regionsmap: T-8563",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-35",
+    "title": "Regions map: its line of text, and putting a file back",
+    "text": "On the Demand window's new map of one country, is this line good: 'Most long trips go to nearby places with many people. Regions with many hotels per resident get extra holiday visitors.' And may I put the file with the country shapes back to its committed version in the map's working copy (the builder was not allowed to)?",
+    "since": "2027-01-01",
+    "by": "orch14",
     "role": "main"
   }
 ]
