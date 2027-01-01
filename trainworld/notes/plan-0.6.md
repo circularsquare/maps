@@ -28,28 +28,26 @@ out but at a high level start thinking". What misses it is decided when release 
 - Achievements, the hat shop, mods, name settings, Taiwan as one real network, 61 real cities rebuilt with right names and stop order.
 - Friends: game and server parts written, off (T-3850).
 
-## Where it stands (12-31 20:57)
+## Where it stands (12-31 21:50)
 
 **No feature freeze** (Anita, 12-31 17:50: "dont hold back on putting things into 0.6, we did not feature freeze. if its an improvement (and not like a completely independent new feature) thheres no reason to not put it"; 17:40: "we still have like ~30 hrs til release"). What is finished and tested at the cut goes in.
 On master (19:10): everything planned before today and the evening's ten landings: T-8581 (both parts), T-8558, T-8587, T-8585, T-8582 landing A, T-8579 landing A, T-8584, T-8586. Data: **freeze 20261231-152131**, kept, publishable. 8800 is 59553fa05 on it. Trial release build of d168fd135: artifacts/trainworld/publish/20261231-152131-trial (61 starts, 2,226 of 2,226 lines run; leaks pass).
 **Speed against 0.5.2.1** (typical, 3 pairs, scratch/bench06/compare.txt): every wait and memory the same within the range; processor time while loading 12% more (range 7%).
 The 12 terminal steps of the playtest list were played on 8800: one fault (T-8584).
 
-Since 20:25 also on master, not on 8800: T-8583, T-8590, T-8594, T-8484 landing 4, T-8609. **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
+On master and in the 8800 being built (53eb28e4a): T-8583, T-8590, T-8594, T-8484 landing 4, T-8609, T-8603, T-8602, T-8604, T-8580. On master after it: T-8610, T-8611, T-8605, T-8608, T-8613. **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
 
-| Task | For players | State (20:57) |
+| Task | For players | State (21:50) |
 |---|---|---|
-| T-8580 | A waypoint past a Terminal turns its sign off | both reviews passed; the landing agent runs the long tests; its builder does edit work and a game look. Tonight's 8800 is built from its commit |
-| T-8606 | Running cost by the speed a line really reaches; the limit's steps stop where the saving ends | building (t8606, Opus), sim; plan checked |
-| T-8599, T-8600, T-8601 | Shifting a marked train, the jumping panel, stop time at the ends | building (t8599, Opus), a little sim; plan checked; 8600 and 8601 can land alone |
-| T-8603 | Isochrone colors past red | reviewed, with the landing agent |
-| T-8602 | Title moves up on the start screen | built; last change: no move without saves |
-| T-8604, T-8596 | Stripes, dots and towers on the schematic; table headings in other languages | building (t8604, t8596b), app only |
-| T-8605 with T-8608 | Break-even hover names the country; maglev fare back to 1.5x | after t8596b (same files), app only |
-| T-8610 | Greyed track type buttons say which types work | next free builder, app only, 15 minutes (T-8607's plan, section 1) |
-| T-8591, then T-8589 | Waypoints on track a crossover cuts; the arrow after a sign on the far platform | plans checked; after T-8580; Opus with an Opus review |
-| Last translation round | troubleList.below and every new text of tonight, and the changelog | T-8590 stays open for it |
-| T-8607 | Some tracks of a bundle as any type | after 0.6, about two days; plan checked |
+| T-8606 | Running cost by the speed a line really reaches: 10% saved at 70% of the type's top speed, never more | reviewed; long tests running |
+| T-8616 | Random rider's From and To hovers are gone | with the landing agent, app only |
+| T-8596 | Table headings in other languages | five review fixes (t8596b), app only |
+| T-8599, T-8600, T-8601 | Shifting a marked train, the jumping panel, stop time at the ends | built; last checks and an Opus review; second sim round |
+| T-8591, T-8589 | Waypoints stay put when a crossover cuts the track; exact stops and one lit sign | building (Opus), second sim round |
+| T-8614 | Every sight gets a spot of its own; islands by ferry or cable car | building landing 1 (Opus), then landing 2; she wants both, each lands alone |
+| T-8617 | Riders at stations say many more things | building, app only; she may reword |
+| T-8615 | A pinned isochrone map fills the whole world | being planned |
+| T-8618 | Help: a Track window; Effective time becomes Navigation | being drafted with a picture for her |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.
 Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (never ask again), arrow's hover "Trains reverse past the station", today's finger snap stays (only its credit changes, CC0 by banan_), no bus change in 0.6.

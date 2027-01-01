@@ -89,9 +89,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8616 [P2] {L:small-fixes} Random rider's From and To rows have no hover (taking, 2026-12-31, agent t8616)
+- T-8616 [P2] {L:small-fixes} Random rider's From and To rows have no hover
   - Context: Anita 12-31: 'i think we can drop these tooltips' (Starts from the homes and places around X; Disembarks at X, and the trip ends at the places around it).
   - Goal: Hovering From or To in Random rider shows nothing extra
+- T-8617 [P2] {L:small-fixes} Riders at stations say many more things (taking, 2026-12-31, agent t8617)
+  - Context: Anita 12-31: more random phrases 'so theres a bit more variety / it feels less preetitive'. About 7 per language today (map/facePhrases.ts).
+  - Goal: About 30 phrases in English and 20 or more in each other language, no quick repeats
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -177,9 +180,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8613 [P2] {L:other-modes} Modes window in red and green again
-  - Context: Anita 12-31: bring back red and green shading in the Modes window, and use today's orange and blue only when the demand bubbles are set to Color blind.
-  - Goal: Red and green by default, orange and blue with Color blind
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -229,13 +229,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
+- T-8618 [P2] {L:help-tutorial} Help has a Track window, and Effective time becomes Navigation
+  - Context: Anita 12-31: 'maybe we should make an explainer for train pathfinding. and rename effective time explainer to like passenger pathfinding'.
+  - Goal: Help has a window on how trains pick their tracks, and the effective time one is renamed
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8596 [P3] {L:translations} Table headings fit in every language
   - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
-- T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself
+- T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself (taking, 2026-12-31, agent t8614)
   - Context: Anita 12-31: 'could we make them distinct? this will also help for like when we add POI placement'. Today visits go to the nearest spot with homes or jobs, at most 2 km away; Alcatraz has no bubble. Also serves T-8096.
   - Goal: An attraction has its own spot and bubble, and a stop beside it gets its visitors
 
@@ -421,12 +424,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8601 [P2] {L:timetables} The first and last stop show their stop time
   - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
   - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
-- T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares
-  - Context: Anita 12-31: why over 100 km differs from 10 km (the base fare), and whether the hover should say default fares or follow the fares set now. Chosen: follow them and say so. Also hers: the hover names the country it's for and says it changes by country.
-  - Goal: The break-even loads change with the fares you set, and the hover says they use them
-- T-8608 [P2] {L:fares} Maglev starts at 1.5x fares, and the chart says so
-  - Context: Anita 12-31: 'we should maybe revert the default maglev to 1.5. thats probably where people want it... we can maybe just explain that its at 1.5x fare'. Undoes T-8567 (f735a41db).
-  - Goal: A new game's maglev charges 1.5x, and the effective time chart names that
 - T-8606 [P2] {L:money} Running cost falls with the speed a line really reaches
   - Context: Anita 12-31: full running cost only for a line that reaches its mode's top speed (metro 100); one that peaks at 70 pays less by itself; a limit lowers it more. Stepping the limit down stops once where the saving ends. Changes T-8489.
   - Goal: A metro line that never passes 70 km/h costs less to run without a limit
