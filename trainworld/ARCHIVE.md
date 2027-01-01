@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8678 [P2] {L:real-networks} The track planner counts a ring's one-way trains once (2027-01-01): Same task as T-8715, which has the plan; closed as a duplicate.
+- T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding (2027-01-01): Done: bars for boarding and transfers, a crowding curve each for trains, buses and cable cars; 14 texts wait for translation. Close check skipped: The orchestrator read the whole diff; only test code moves in sim/.
+- T-4074 [P4] {L:loading} Spain blocks the game during football matches (2027-01-01): Done: the new version notice shows only when the server has one; a failed download says so and the game goes on. Close check skipped: The orchestrator read the whole diff; the last sentence of the text was shortened at Anita's wish.
 - T-8711 [P2] {L:small-fixes} A sim change's last tests take half the time (2027-01-01): A sim change's last round runs the full Rust tests first, beside the held saves, and riders on the big save only when the change can reach it: 44 minutes would have been about 17 (notes/T-8711.md).
 - T-8709 [P2] {L:help-tutorial} Modes window explains which prices count 100 times (2027-01-01): Done: upkeep is shown like fares and running costs, with Anita's text beside the last table. Close check skipped: The orchestrator read the whole diff and looked at both pictures; the text is Anita's own.
 - T-8683 [P1] {L:passing-tracks} Lines wait whole headways at their ends and run rarely (2027-01-01): Done: such lines no longer run up to three times less often for one late train; save level 139. Close check (Neon): done.

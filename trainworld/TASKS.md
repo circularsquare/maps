@@ -422,10 +422,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8670 [P2] {L:real-networks} {waits:T-8638, T-8657, T-8661, T-8678, then the rebuild} Osaka and Moscow judged again before the networks are rebuilt
   - Context: From T-8573's six builds (notes/T-8573-proof.md, scratch/t8573/build): Osaka - Takatsuki falls from 7.9 to 5.4 trains an hour, Kansai Airport - Tennoji takes 128 minutes (was 91), 18 of 92 Osaka lines lie off their planned track, and Moscow's Paveletsky lines get 53 trains an hour of 59. Too many trains asked may be the cause (T-8638).
   - Goal: Both networks ship with no line more than 20 percent below what players have, or with the reason written down.
-- T-8678 [P2] {L:real-networks} {waits:T-8653 on master, same rule} The track planner counts a ring's one-way trains once
-  - Context: From T-8653: a ring whose lines each run one way is still counted as running both ways (realcorridors.trim_lines and the track counts). Berlin: S41 gets 14.7 trains an hour and S42 16.0, the map asks 18.25; each way had 24.9 with both lines before. Player: the Ring has about 40 percent fewer trains than on the old build.
-  - Goal: Berlin's ring gets the trains the map asks for, and rings get no track they don't need.
-- T-8715 [P2] {L:real-networks} Track planner counts a one-way ring's trains on one track
+- T-8715 [P2] {L:real-networks} {waits:T-8653 (ringway) on master; plan written} Track planner counts a one-way ring's trains on one track
   - Context: From T-8653: the planner still counts the trains of a ring that runs one way per line on both tracks. Berlin's S41 runs 14.7 trains an hour and S42 16.0, the map asks 18.25.
   - Goal: Berlin's ring lines get within one train an hour of the map's figure, before the networks are rebuilt.
 - T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
