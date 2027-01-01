@@ -228,7 +228,6 @@ function PerHour() {
 
 export function TrackSheet() {
   return <Modal open={trackOpen.value} onClose={() => (trackOpen.value = false)} title={t("trackSheet.title")} cls="track-panel">
-    <p class="tk-intro">{t("trackSheet.intro")}</p>
     <div class="tk-top">
       <section>
         <h3>{t("trackSheet.directionsHead")}</h3>

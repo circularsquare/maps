@@ -849,13 +849,11 @@ input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: def
 .et-narrow :is(.et-halves, .et-lists) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 /* T-8618: the Track window (TrackSheet.tsx); one column where the drawings would get small */
 .saves-panel.track-panel { font-size: 14px; }
-.tk-intro { margin: 0 0 12px; }
 .track-panel h3 { font-size: inherit; margin: 0 0 8px; }
 .track-panel p { margin-block: 8px 0; }
-.track-panel p.tk-intro { margin-block: 0 12px; }
 .tk-top, .tk-halves, .tk-three { display: grid; gap: 16px 26px; align-items: start; border-top: 1px solid var(--rule); padding: 12px 0 14px; }
 .tk-three { padding-bottom: 0; }
-.tk-top { grid-template-columns: minmax(0, 250fr) minmax(0, 608fr); }
+.tk-top { border-top: 0; padding-top: 0; grid-template-columns: minmax(0, 250fr) minmax(0, 608fr); }
 .tk-halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tk-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tk-turns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

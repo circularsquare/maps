@@ -1354,7 +1354,6 @@
   "helpTopic.timeTitle": "A button at the top of the help panel and the title of the window it opens, which explains how riders choose their way: what each part of a trip counts for. Navigation in the sense of finding the way, not moving the map. Short.",
   "helpTopic.timeIntro": "First paragraph of the Navigation window. Anita's own wording, copied word for word.",
   "trackSheet.title": "Title of the Track window, which explains with drawings how trains use the player's track, and the button in the help panel that opens it. Track means railway track. Short.",
-  "trackSheet.intro": "First line of the Track window (opened from the help panel). Each rail line picks its own way over the track the player built.",
   "trackSheet.directionsHead": "Heading in the Track window over a drawing of the directions trains run on single, double and quad track.",
   "trackSheet.quad": "Label in the Track window's drawing of track directions: four tracks side by side. Under \"Single track\" and \"Double track\".",
   "trackSheet.directions": "Text under the Track window's drawing of single, double and quad track.",
