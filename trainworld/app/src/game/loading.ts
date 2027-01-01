@@ -18,7 +18,7 @@ import { clock } from "./clock";
 import { cityById, type CityId } from "./cities";
 import { webgl2State } from "../map/webgl2";
 import { cardLine, keepLossLine } from "../map/graphicsInfo";
-import { stopped } from "./lighter";
+import { lighter, stepWords, stopped } from "./lighter";
 import { marketOff } from "./ui";
 import { coresByRule, poolSize } from "../workers/demandClientCores";
 import { slotOpenElsewhere } from "../workers/saveFile";
@@ -384,7 +384,7 @@ const LOAD_FLAG = "tw-load-started";
  * T-3933: also what a retry needs, kept out of the report: the most solving workers the load ran (`workers`; a worker
  * that ran out of memory may have cut them before the tab died) and the slot the game is in once the page knows it
  * (`slot`). T-7121: `playing` once the game is ready, so a tab death mid-play reopens it too. */
-interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; playing?: true; hidden?: true }
+interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; playing?: true; hidden?: true; light: number }
 let mark: (LoadMark & { t0: number }) | null = null;
 function writeMark() {
   try {
@@ -396,7 +396,7 @@ function writeMark() {
 function setLoadFlag(on: boolean, kind = "unknown") {
   if (on) {
     const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
-    mark = { kind, step: "picked", ms: 0, t0: Date.now(), ...(hidden ? { hidden: true as const } : {}) };
+    mark = { kind, step: "picked", ms: 0, t0: Date.now(), light: lighter().step, ...(hidden ? { hidden: true as const } : {}) };
   } else mark = null;
   writeMark();
 }
@@ -456,8 +456,14 @@ export function noteClockStep(step: string) {
 export const clockStepNow = () => (clockStep ? `${clockStep.step}, ${Math.round((performance.now() - clockStep.at) / 1000)} s ago` : ""); // i18n-ignore
 /** T-3933: what a retry of the died load needs (null when none died, or an old flag); `hidden`: the tab was closed in the background, or it
  * is another tab's still open */
-let died: { workers?: number; slot?: string; hidden?: boolean } | null = null;
+let died: { workers?: number; slot?: string; hidden?: boolean; light?: number; playing?: boolean } | null = null;
 export const diedLoad = () => died;
+/** T-8658: the crash count's words for the game that stopped (game/crashCount.ts): counts only. */
+export const stoppedWhen = (step: number | undefined, playing: boolean) => `(${stepWords(step ?? "?")}, ${playing ? "playing" : "loading"})`;
+/** The died game's row; an older flag says neither step nor when. */
+export const diedLine = (outcome: string) => `page died last time, ${outcome}${died ? ` ${stoppedWhen(died.light, !!died.playing)}` : ""}`; // i18n-ignore: the report
+/** The row of a game opening again by itself, one step lighter. */
+export const lighterReopening = signal("");
 /** Whether the last load or game in this tab never ended; the flag is cleared. */
 export async function lastLoadDied(): Promise<boolean> {
   try {
@@ -490,6 +496,8 @@ export async function lastLoadDied(): Promise<boolean> {
         died = {
           workers: Number.isInteger(m.workers) && m.workers! >= 0 ? m.workers : undefined,
           slot,
+          light: Number.isInteger(m.light) ? m.light : undefined,
+          playing: !!m.playing,
         };
         if (died.slot) setDiedSlot(died.slot);
       }
@@ -544,7 +552,8 @@ effect(() => {
 export function loadFailed(why: string, retried = false, updated = false, report?: string) {
   // (the track model running out is no stop: nothing a step lowers makes it smaller)
   const memory = isMemoryFailure(why) && !gameFailed.peek();
-  if (!retried && mark && !mark.playing && onLoadFail?.(why, memory, report)) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
+  // asked with no load in hand too: a page already leaving to open again takes what still arrives
+  if (!retried && onLoadFail?.(why, memory && !!mark && !mark.playing, report)) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
   console.error("load failed:", why); // i18n-ignore
   if (memory) gameStopped();
   failure.value = { shown: why, report: report ?? why };

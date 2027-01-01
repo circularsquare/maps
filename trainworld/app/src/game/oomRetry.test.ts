@@ -186,6 +186,11 @@ loading.loadFailed("out of memory while loading");
 await new Promise((r) => setTimeout(r, 0));
 assert(kept("slot-n") === 1 && loading.loadFailure.peek() === "the network dropped" && wentTo.includes("slot=slot-n"), `while loading: opened again, got ${wentTo}`);
 
+// T-8658: its row waits for the next page, and what still arrives on the way out is no second failure.
+assert(session.getItem("tw-crash-row") === "load ran short of memory, reopened lighter (step 0, loading)", `the row left: ${session.getItem("tw-crash-row")}`);
+loading.loadFailed("a worker's late error");
+assert(loading.loadFailure.peek() === "the network dropped", "a leaving page shows nothing more");
+
 // 8. No save, no step.
 nextPage();
 start(undefined, false);

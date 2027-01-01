@@ -109,9 +109,12 @@ eq(figures.figuresStopped.value, false, "recovery clears stopped");
 // 2. loadCannotFinish keeps translated text in loadFailure and English in loadFailureReport, and startCrashCount sends the English lines.
 const sent: CrashReport[] = [];
 sessionStorage.setItem("tw-page-start", "script failed");
+crash.rowForNextPage("load ran short of memory, reopened lighter (step 1, loading)");
 crash.startCrashCount(async (r) => { sent.push(r); });
 eq(sent[0]?.line, "page files: script failed", "page-start.js's note is sent");
 eq(sessionStorage.getItem("tw-page-start"), null, "and cleared");
+eq(sent[1]?.line, "load ran short of memory, reopened lighter (step 1, loading)", "so is the row a reloading page left");
+eq(sessionStorage.getItem("tw-crash-row"), null, "and cleared");
 sent.length = 0;
 
 // Trigger figures stopped again to check crashCount reports figuresWhy verbatim.
@@ -127,6 +130,23 @@ eq(loading.loadFailure.value, translated, "loadFailure keeps shown text");
 eq(loading.loadFailureReport.value, "page died last time, out of memory", "loadFailureReport is English");
 eq(sent.length, 2, "load report sent");
 eq(sent[1].line, "page died last time, out of memory", "crashCount sends English report");
+
+// T-8658: a died game's record gives the row its step and loading or playing, both sent; a lighter reopening is a row.
+sessionStorage.setItem("tw-load-started", JSON.stringify({ kind: "saved slot", step: "demand data", ms: 0, slot: "a", light: 2, playing: true }));
+await loading.lastLoadDied();
+const died = loading.diedLine("reopened lighter");
+eq(died, "page died last time, reopened lighter (step 2, playing)", "the died game's row");
+eq(crash.failureLine(died), died, "the step survives the number strip");
+loading.lighterReopening.value = died;
+eq(sent[2]?.line, died, "and is sent");
+sent.length = 2;
+for (const other of ["step 0.5", "step 1,000", "step 4", "step 12"]) eq(crash.failureLine(other), "step N", `no lighter step: ${other}`);
+sessionStorage.setItem("tw-load-started", JSON.stringify({ kind: "saved slot", step: "demand data", ms: 0 }));
+await loading.lastLoadDied();
+eq(loading.diedLine("out of memory"), "page died last time, out of memory (step ?, loading)", "a record without a step");
+sessionStorage.setItem("tw-load-started", "1");
+await loading.lastLoadDied();
+eq(loading.diedLine("out of memory"), "page died last time, out of memory", "a bare flag");
 
 // 3. T-7628: the graphics line says where and on which step; a page lost and then refused sends one line.
 const lighter = await import("./lighter");

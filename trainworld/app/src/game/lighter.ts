@@ -21,6 +21,8 @@ let now: Lighter = { step: 0 };
 /** What this page's game runs with, fixed before its map is made: none lowered with no slot. */
 export function openAs(slot?: string) { now = (slot && saves()[slot]) || { step: 0 }; }
 export const lighter = () => now;
+/** A step as diagnostics and the crash count write it. */
+export const stepWords = (step: number | "?" = now.step) => `step ${step}`;
 
 /** `slot`'s game stopped on this page, having run `cores` solving workers: its next page takes the step after this page's, so
  * two failures on one page count once. Skips the step a game with no intercity trips wouldn't notice. False with no step

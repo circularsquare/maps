@@ -1,15 +1,18 @@
 // T-4409: counts the game's failure screens on Anita's own server (shonei-server's POST /trainworld/crash, its
 // docs/trainworld-api.md "Failure counts"). One place watches the signals behind every failure notice (a load or
 // demand failure, lost graphics, the stopped track model, figures that stopped updating) instead of each screen
-// sending its own. What is sent: the build, the first line of the error with numbers and paths stripped so equal
-// errors group, and phone or computer. No session, no ids, nothing from the save. At most one send per kind per
-// page load. Quiet in the same places as the plays ping (game/playtime.ts); failures are silent.
+// sending its own; T-8658: a game opening again one step lighter is counted too, or a phone that recovers goes
+// unseen. What is sent: the build, the first line of the error with numbers and paths stripped so equal errors
+// group, and phone or computer. A died or reopened game's line also has its step (0 to 3, game/lighter.ts) and
+// loading or playing, to tell which versions and steps still die. No session, no ids, nothing else from the save.
+// At most one send per kind per page load. Quiet in the same places as the plays ping (game/playtime.ts); failures
+// are silent.
 
 import { effect, signal } from "@preact/signals";
 import { quiet } from "./playtime";
 import { BUILD } from "./buildInfo";
-import { graphicsGone, graphicsLossBig, graphicsLossPlace, graphicsLost, loadFailureReport, type GraphicsPlace } from "./loading";
-import { lighter } from "./lighter";
+import { graphicsGone, graphicsLossBig, graphicsLossPlace, graphicsLost, lighterReopening, loadFailureReport, type GraphicsPlace } from "./loading";
+import { stepWords } from "./lighter";
 import { figuresWhy } from "./figuresStopped";
 import { modelStopped } from "./modelStopped";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -37,7 +40,7 @@ export function failureLine(raw: string): string {
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "<url>")
     .replace(/(?<![\w<])(?:[A-Za-z]:)?(?:[\\/][^\s:"'()[\]]+)+/g, "<path>")
     .replace(/\b[0-9a-f]{8,}\b/gi, "N")
-    .replace(/\b\d[\d.,]*\b/g, "N")
+    .replace(/(?<!\bstep (?=[0-3](?![.,]?\d)))\b\d[\d.,]*\b/g, "N") // a lighter step (0 to 3) is what the count is for
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_LINE);
@@ -46,7 +49,13 @@ export function failureLine(raw: string): string {
 /** T-7628: where the graphics went, and the step the game was on (game/lighter.ts): lines on a step are saves that lost them
  * before. */
 export const graphicsLine = (what: "lost" | "refused", place: GraphicsPlace, big = false) =>
-  `graphics context ${what} (${place}, step ${lighter().step}${big ? ", big" : ""})`;
+  `graphics context ${what} (${place}, ${stepWords()}${big ? ", big" : ""})`;
+
+const NEXT_PAGE_ROW = "tw-crash-row";
+/** A row from a page that is about to reload, which its own send would not outlive: the next page sends it. */
+export function rowForNextPage(line: string) {
+  try { sessionStorage.setItem(NEXT_PAGE_ROW, line); } catch { /* storage refused: it goes uncounted */ }
+}
 
 let started = false;
 /** Begin counting through `send`. Idempotent; does nothing on a page that sends nothing. A failure that already
@@ -69,11 +78,18 @@ export function startCrashCount(send: (r: CrashReport) => Promise<unknown>) {
   effect(() => { const why = figuresWhy.value; if (why) report("figures", why); });
   effect(() => { const line = demandRecovered.value; if (line) report("recovered", failureLine(line)); });
   effect(() => { if (startFilesRetried.value) report("files", "start files in after another try"); });
-  // page-start.js's note that the page's own files failed or ran late, on this load or the one before it
+  effect(() => { const line = lighterReopening.value; if (line) report("reopened", line); });
+  // notes kept across a reload: page-start.js's, that the page's own files failed or ran late (on this load or the one
+  // before it), and `rowForNextPage`'s
   try {
-    const page = sessionStorage.getItem("tw-page-start");
-    sessionStorage.removeItem("tw-page-start");
+    const take = (key: string) => {
+      const note = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      return note;
+    };
+    const page = take("tw-page-start"), left = take(NEXT_PAGE_ROW);
     if (page) report("page", failureLine(`page files: ${page}`));
+    if (left) report("left", failureLine(left));
   } catch {
     // storage refused: such a start goes uncounted
   }

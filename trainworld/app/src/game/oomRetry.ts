@@ -3,8 +3,9 @@
 // same tab, or a load whose last solving worker ran out of memory in the page's sight.
 import type { GameChoice } from "../workers/clockClient";
 import { lastSlot, pageWith, reloadIntoGame, saveSlotsState } from "../workers/clockSaves";
+import { rowForNextPage } from "./crashCount";
 import { lighter, mySettings, openAs } from "./lighter";
-import { diedLoad, gameStopped, handleLoadFail, loadFailed, slotStopped } from "./loading";
+import { diedLine, diedLoad, gameStopped, handleLoadFail, lighterReopening, loadFailed, slotStopped, stoppedWhen } from "./loading";
 import { restoreMarket, startMarket } from "./ui";
 
 const no = (why: string) => { console.warn(`a game stopped; not opening it again: ${why}`); return null; }; // i18n-ignore
@@ -19,7 +20,9 @@ export function retryDiedLoad(): GameChoice | null {
   // what the vanished page ran with
   openAs(d.slot);
   startMarket(d.slot);
-  return slotStopped(d.slot, d.workers) ? { slot: d.slot } : no("it ran without trips");
+  if (!slotStopped(d.slot, d.workers)) return no("it ran without trips");
+  lighterReopening.value = diedLine("reopened lighter");
+  return { slot: d.slot };
 }
 
 /** `choice` as the page opens it: a save on its step. A new game, a file and a viewed network have none. */
@@ -57,6 +60,8 @@ export function retryLoadsInPage(save: () => Promise<void>, stay: () => void) {
       const slot = gameStopped(true);
       if (!slot) return giveUp("its game was not in a slot yet");
       ended = true;
+      // not "out of memory": readers count those words as the screen and vanished tabs
+      rowForNextPage(`load ran short of memory, reopened lighter ${stoppedWhen(lighter().step, false)}`); // i18n-ignore: the report
       reloadIntoGame({ save: false, before: () => pageWith({ slot }) });
     }, () => { clearTimeout(timer); giveUp("its game could not be saved"); });
     return true;

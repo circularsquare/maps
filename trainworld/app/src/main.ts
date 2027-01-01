@@ -147,7 +147,7 @@ import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
 import { finishPageStart, setupDone, startLoadingGate } from "./ui/LoadingScreen";
 import { afterPaint } from "./game/busy";
-import { choosing, lastLoadDied, loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
+import { choosing, diedLine, lastLoadDied,loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
 import { outOfMemoryText, refusedWhy } from "./game/loadText";
@@ -216,7 +216,7 @@ const lastDied = await lastLoadDied();
 const asked = lastDied ? retryDiedLoad() : choiceFromUrl();
 const urlChoice = asked && openLighter(asked);
 if (urlChoice) openingFrom(urlChoice);
-if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true, "page died last time, out of memory"); // i18n-ignore
+if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true, diedLine("out of memory")); // i18n-ignore
 // T-4725: an error while the game starts (a worker the browser refuses, say) ends the load with its message at once,
 // not after the loading card's quiet time with the wrong cause
 const startFailed = (err: unknown) => {
