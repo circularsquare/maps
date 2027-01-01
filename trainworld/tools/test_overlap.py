@@ -116,6 +116,12 @@ class Overlap(OverlapRepo):
         self.assertEqual(result["added"], ["trainworld/tools/new.py"])
         self.assertFalse(result["left"])
 
+    def test_declare_a_file_in_a_folder_the_plan_makes(self):
+        result = json.loads(self.script(OVERLAP, "console.log(JSON.stringify(m.declarable(process.argv.slice(1))))",
+                                        "trainworld/fresh/main.cjs", "fresh/other.cjs", "trainworld/fresh/deep/a.cjs"))
+        self.assertEqual(result["added"], ["trainworld/fresh/main.cjs"])
+        self.assertEqual(result["refused"], ["fresh/other.cjs", "trainworld/fresh/deep/a.cjs"])
+
     def test_a_plan_of_notes_alone_still_declares_its_files(self):
         declared = json.loads(self.script(OVERLAP, "console.log(JSON.stringify(m.declarable(process.argv.slice(1))))",
                                           "trainworld/notes/T-1.md"))["files"]

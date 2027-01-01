@@ -288,11 +288,13 @@ export function declarable(entries, root = twMaps(), { tracked, folders } = mast
     }
     if (!tracked.has(file) && !folders.has(path.posix.dirname(file))) {
       const matches = [...tracked].filter((p) => p.endsWith('/' + short));
-      if (matches.length !== 1) {
+      // a file in a folder the plan makes: its whole path is written, and only the last folder is new
+      const newFolder = !matches.length && /^\/?trainworld\//.test(entry) && folders.has(path.posix.dirname(path.posix.dirname(file)));
+      if (matches.length !== 1 && !newFolder) {
         refused.push(entry);
         continue;
       }
-      file = matches[0];
+      if (!newFolder) file = matches[0];
     }
     // A bare repeat in prose adds nothing to an explicit declaration, including #*.
     const prior = byFile.get(file);
