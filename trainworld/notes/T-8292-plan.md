@@ -1,0 +1,58 @@
+# T-8292: opening an old save takes less memory
+
+Filed from notes/T-7925.md. It got worse since: one of the two saves now takes 1,442 MB where 0.5.2 took 608. Part 1 for 0.6, part 2 after. Suggest P3.
+
+**What a player sees.** Nothing on most saves. On some 0.4 saves the clock worker grows while the save is converted and keeps the memory until the tab closes, since WASM memory never shrinks.
+A small computer or a phone can run out on that opening.
+
+**Measured** (Node, `TrackApi.load` only, WASM MB after the load; `artifacts/trainworld/scratch/t8292p/mem.mjs` and its JSON files):
+
+| save | master | master, search limit put back to 200,000 | its converted copy opened again | the copy, limit 200,000 |
+|---|---|---|---|---|
+| typical (0.4) | 33 | 33 | 33 | not run |
+| big (0.5) | 161 | 161 | 129 | not run |
+| polska (0.4) | 246 | 101 | 205 | 101 |
+| game-day-324 (0.4) | 1,442 | 165 | 97 | 97 |
+
+- So it is no longer "once per save": polska pays about 100 MB at every opening. T-7925 measured 33 for that copy.
+- game-day-324 grows from 165 to 670 in "mending old lines" and from 670 to 1,442 in "line repairs", line 17 of 19 or just after.
+- It doesn't explain the phones. Their reports (222 on 12-31) name no worker and no save, the two player saves, typical and big, show no extra, and a save like game-day-324 needs about 3 GB on a phone anyway.
+  It matters because 0.6 converts nearly every save, and this growth would be new to players with it.
+
+**The rule.** A search the load can do without never costs more memory than the save itself. A search that decides whether a line runs keeps its full limit: a lower one brings back lines falsely stopped.
+
+**Cause.** `sim/src/track/net/cycle.rs`, `Pass::search` (about 1182): every state goes in one list (`labels`), a map (`best_at`) and a queue. The list doubles by copying, so old and new stand side by side.
+At the limit (`CYCLE_SETTLE_MAX`, 3.6 million, `params.rs:1187`) the list holds about 490 MB, by reading the sizes, and its last doubling needs about 855.
+
+**Part 1, for 0.6: the list in blocks.** A small `Blocks<T>` in `cycle.rs`: blocks of 16,384, the first growing as an ordinary list so that small searches cost what they do now; `push`, `len`, index.
+`route_to`, `passes_vias`, `late_on_lap` and `propose::turns_on` take it instead of `&[Label]`. Same order, same indexes, **same answers**. Up to about 365 MB less at the limit, by the sizes; not measured.
+It helps long searches in edits and hovers too.
+
+**Part 2, after 0.6: repairs that are optional look no further than they can use.** `relay_load_lines` (`wasm/mend.rs`) lays a line that already runs again and keeps the result only if it is quicker and shorter than the
+stored trip (`keeps_mend`). Its searches know that bound and don't use it. First count the states of each search in both steps (`SEARCH_COUNTS`, test builds), since I didn't trace which search is the large one. Then:
+- in `lay_input` (`wasm/turns.rs` about 861), the `LastTry` search is thrown away unless it beats `b` by `must_save`: give it that limit (`propose_cycle_under`, whose search over built track is unbounded
+  today and would need the bound too). By reading, same answers; prove it on the player saves;
+- the search after it (`more.or_else`) can lead to another round, so a bound there could change a route. Only with a count of lines that change.
+- polska: the load asks for a way for a line that has none, at every opening (`world/load.rs` about 250-300, "deriving the network"). Not traced to a line. Find it before choosing a fix.
+
+**First read, before coding part 1:** where `labels` is emptied and replaced on a hover's call-off, and whether anything keeps a slice of it across a push.
+
+**Cases (part 1):** a search of one state; one that ends exactly on a block's edge; one that hits the limit; a hover called off partway.
+
+**Tests:** `Blocks` against a `Vec` across two block edges; the search tests in `net/cycle_tests.rs` unchanged. No changed expected results are approved.
+
+**Checks:** module tests, `check`, WASM, gates. `edit-work.mjs <tree> --saves typical` once: no row more than 1% up, since this is the innermost loop. `mem.mjs` on game-day-324 and polska, before and after, and the two
+converted saves byte for byte equal to master's. The full Rust run is the landing's. Docs: none. Changelog: none. Opus reviews it before it lands.
+
+## Production files
+Part 1:
+- trainworld/sim/src/track/net/cycle.rs: small
+- trainworld/sim/src/track/net/propose.rs: small (one signature)
+
+Part 2:
+- trainworld/sim/src/track/wasm/turns.rs: small
+- trainworld/sim/src/track/net/propose.rs: small
+- trainworld/sim/src/track/wasm/mend.rs: small
+- trainworld/sim/src/track/world/load.rs: unknown until polska's line is traced
+
+Safe for 0.6 by about 15:00 on January 1: part 1 yes, if `edit-work` stays flat. Part 2 no: it can change routes in old saves.

@@ -246,7 +246,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
   - Context: Landing 1 is on master: the world behind a pin by car and plane, and the light contour lines. Left: landing 2, the darker contour line, in tree t8615 (notes/T-8615-plan.md).
   - Goal: With a pin, travel times spread out until the world is covered
-- T-8627 [P2] {L:map-look} Save the network diagram as SVG (taking, 2026-12-31, agent t8627)
+- T-8627 [P2] {L:map-look} Save the network diagram as SVG
   - Context: A player asked, and Anita 12-31: could we export the schematic map as svg and/or pdf. Today Save picture makes a PNG (diagram/view.ts picture).
   - Goal: Save picture offers PNG and SVG. The SVG opens in a browser and in Inkscape, looks like the PNG, and its lines and names stay shapes and text.
 - T-803 [P4] {L:map-look} {waits:Anita: an idea, not asked for} More station faces by time of day
@@ -256,8 +256,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
   - Context: draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed (T-8615's measurements, notes/T-8615.md).
   - Goal: No task over 50 ms on this PC after a pin or a pan, and the same picture.
-- T-8626 [P4] {L:map-look} Adak and Damascus open slowly on a big save
-  - Context: T-8614's builder 12-31, native counts on the big save: Adak takes about a minute to take the network and Damascus 13 to 19 s, with attractions or without, so probably on master too. Not profiled, not checked in the browser.
+- T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
+  - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
@@ -496,20 +496,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
-  - Context: Was T-7925, closed 12-26 as once per save. Cause known: longer route searches during conversion leave memory held (game-day-324: 249 to about 660 MB). A 20-line fix is written up.
+  - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: the search list in blocks, same answers. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
-- T-8294 [P4] {L:edit-speed} Construct and New line show up at the click
-  - Context: Was T-7236, closed 12-27 as only 0.2-0.4 s on the big save. Constructing on a busy line was never counted. Count that first.
+- T-8294 [P4] {L:edit-speed} New line shows up at the click
+  - Context: Plan: notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows; answered first, as stop edits are, it takes one line. Construct is 0.7 to 1.1 s there and stays as it is.
   - Goal: Construct and New line show up at the click on big saves
   - Other: notes/T-6567-plan.md landing 12b
 - T-8303 [P4] {L:edit-speed} One-way platform lines are rebuilt only by edits near them
   - Context: Was T-7792, closed 12-27 as unmeasured with whole edits at 0.1-0.3 s. By reading, every edit anywhere rebuilds each line stopping at a one-way platform. Measure on a save with many first.
   - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
   - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-8623 [P3] {L:timetables} Done builds every crossover of an offer that was taken
-  - Context: T-8591's builder 12-31, notes/T-8591.md: with Auto-build crossovers off, an offer of 2 crossovers taken and then Done builds only the one for turning, and the line stays planned. apply_offer_inner marks only spec.turn crossovers as the game's own
-  - Goal: After taking the offer, Done builds all of its crossovers and the line runs
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
