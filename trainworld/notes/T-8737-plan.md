@@ -242,3 +242,6 @@ from places moved by the rule in this plan. The guides, pointer, name boxes, pen
 Estimate 60 minutes. Builder: Claude Opus or Codex Astra for L1, L3 and L4 (app work), Opus for L2. Gemini Neon isn't needed: no track work.
 
 VERDICT: simplest
+
+## The orchestrator's calls (01-01)
+Each set of cities has its own station and line adjustments, moved names are shared; Community pictures show the adjusted map; the key gets its own short design. With Anita: whether the whole map holds still, and water after the first version.
