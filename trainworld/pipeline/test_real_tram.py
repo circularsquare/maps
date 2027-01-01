@@ -159,6 +159,88 @@ class RealTramTests(unittest.TestCase):
                 if "curve" not in what:
                     self.assertTrue(all(np.all(np.diff(p[:, 0]) > 0) for p in laid))
 
+    def test_junctions_with_no_room_between_them_are_one(self):
+        """docs/architecture.md, "Real networks": a short piece gets one junction for its two ends, and only a piece
+        joins junctions."""
+        def model_of(stops, pieces, routes, passed=(), bends={}):
+            """`stops` are points, `pieces` the pairs of them they join, `routes` the points each line runs by. No line
+            stops at those in `passed`, and a piece in `bends` runs by way of that point."""
+            polys = [np.array([stops[a], *bends.get((a, b), []), stops[b]], float) for a, b in pieces]
+            called = [[n for n in r if n not in passed] for r in routes]
+            path = [[[pieces.index((a, b)), 1, 0] if (a, b) in pieces else [pieces.index((b, a)), -1, 0]
+                     for a, b in zip(r, r[1:])] for r in routes]
+            doc = {"pieces": [{"id": i, "pairs": 1, "ends": list(e)} for i, e in enumerate(pieces)],
+                   "lines": [{"path": p, "stops": r, "tph": [6] * 3} for p, r in zip(path, called)]}
+            net = {"lines": [{"kind": "tram", "cars": 2, "stops": r, "feed": "osm", "name": str(i)} for i, r in enumerate(called)],
+                   "stations": [{"name": str(i), "key": str(i)} for i in range(len(stops))]}
+            return realshared.track_model(doc, polys, net)
+
+        def junctions(model):
+            return sum(not n["station"] for n in model["nodes"])
+
+        def check_paths(model, routes):
+            for line, route in zip(model["lines"], routes):
+                ends = [(model["edges"][v >> 1]["a"], model["edges"][v >> 1]["b"])[::-1 if v & 1 else 1] for v in line["path"]]
+                self.assertEqual([b for _, b in ends[:-1]], [a for a, _ in ends[1:]])
+                self.assertEqual([model["nodes"][n]["station"]["name"] for n in line["stops"]], [str(s) for s in route])
+                # a line passes a junction from one side to the other
+                for u, v in zip(line["path"], line["path"][1:]):
+                    node, into = ends[line["path"].index(u)][1], model["edges"][u >> 1]
+                    if not model["nodes"][node]["station"]:
+                        a, b = (np.subtract(toward(model, e, node), model["nodes"][node]["xy"])
+                                for e in (into, model["edges"][v >> 1]))
+                        self.assertLess(a @ b, 0)
+
+        def toward(model, edge, node):
+            """The point `edge` leaves `node` toward."""
+            end, other = ("a", "b") if edge["a"] == node else ("b", "a")
+            return edge["lead_" + end] or model["nodes"][edge[other]]["xy"]
+
+        def check_headings(model):
+            """The ends at a junction lie along one heading, or the game refuses it (`NodeHeading`)."""
+            for i, node in enumerate(model["nodes"]):
+                if node["station"]:
+                    continue
+                to = [toward(model, e, i) for e in model["edges"] if i in (e["a"], e["b"])]
+                at = np.array([np.arctan2(*np.subtract(p, node["xy"])[::-1]) for p in to])
+                self.assertLess(np.abs((at - at[0] + np.pi / 2) % np.pi - np.pi / 2).max(), 0.003)
+
+        # a branch leaves each of the two middle stops across the piece between them, one more sharply than the other,
+        # so the two junctions have different headings
+        pieces = [(0, 1), (1, 2), (2, 3), (1, 4), (2, 5)]
+        routes = [[0, 1, 2, 3], [0, 1, 4], [3, 2, 5]]
+        for gap, want in ((29, 1), (60, 2)):
+            with self.subTest(gap=gap):
+                stops = [(-500, 0), (0, 0), (gap, 0), (gap + 500, 0), (500, 150), (gap - 500, -250)]
+                model = model_of(stops, pieces, routes)
+                self.assertEqual(junctions(model), want)
+                self.assertGreaterEqual(min(length(reallevels.edge_line(model, e)) for e in model["edges"]), 3)
+                check_paths(model, routes)
+                check_headings(model)
+
+        # three junctions in a chain, headed about 0, 50 and 100 degrees
+        u = np.array([np.cos(np.radians(100)), np.sin(np.radians(100))])
+        m = np.array([20, 0])
+        stops = [(-500, 0), (0, 0), tuple(m), tuple(m + 18 * u), tuple(m + 500 * u), (500, 150),
+                 tuple(m + 18 * u - 500 * np.array([u[1], -u[0]]) - 300 * u)]
+        pieces = [(0, 1), (1, 2), (2, 3), (3, 4), (1, 5), (3, 6)]
+        routes = [[0, 1, 2, 3, 4], [0, 1, 5], [4, 3, 6]]
+        model = model_of(stops, pieces, routes, passed=(2,),
+                         bends={(1, 5): [(60, 0)], (3, 6): [tuple(m + 18 * u - 60 * u)]})
+        self.assertEqual(junctions(model), 1)
+        check_paths(model, [[0, 1, 3, 4], [0, 1, 5], [4, 3, 6]])
+        check_headings(model)
+
+        # two forks facing each other on separate pieces, their junctions 1 m apart
+        stops = [(-500, 0), (0, 0), (500, 0), (500, 150), (600, 1), (100, 1), (-400, 1), (-400, 151)]
+        pieces = [(0, 1), (1, 2), (1, 3), (4, 5), (5, 6), (5, 7)]
+        routes = [[0, 1, 2], [0, 1, 3], [4, 5, 6], [4, 5, 7]]
+        model = model_of(stops, pieces, routes)
+        at = [n["xy"] for n in model["nodes"] if not n["station"]]
+        self.assertEqual(len(at), 2)
+        self.assertLess(np.hypot(*np.subtract(*at)), 2)
+        check_paths(model, routes)
+
     def test_a_ring_runs_through_the_stop_that_closes_it(self):
         """docs/architecture.md, "Real networks": a line whose first and last stop are one station runs through it, unless
         it comes back along the track it left by."""

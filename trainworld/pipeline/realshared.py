@@ -579,6 +579,82 @@ def track_model(doc, polys, net, farther=frozenset()):
     for li in rings:
         plat_of[(li, len(line_ends[li]))] = plat_of[(li, 0)]
 
+    # docs/architecture.md, "Real networks": the two junctions of a piece with no room between them are one. Before
+    # anything measures from a node or lays an edge. A fan's node stays, since `fan_up` says which way round it is passed
+    same, short = {}, set()
+    links, own, head = defaultdict(list), {}, {}  # junctions short pieces join; each one's heading; the joined one's
+    degree = Counter(node_of.values())
+    degree.update(j for chain, sids in g_chain.values() for _, j in chain for _ in sids)
+    degree.update(n for link in link_edges for n in link)
+    degree.update(n for leg in leg_edges for n in leg[:2])
+
+    def joined(n):
+        while n in same:
+            n = same[n]
+        return n
+
+    def leaves(e):
+        """The heading at the node a piece's end is on, and which way along it the piece leaves."""
+        if e in arm_head:
+            return arm_head[e], 1
+        hv, side = g_side[find(e)]
+        return hv, 1 if side[e] == 1 else -1
+
+    for key, poly in pair_poly.items():
+        ends = [node_of[(*key, end)] for end in (0, 1)]
+        if ends[0] == ends[1] or any(n in fan_up or nodes[n]["station"] for n in ends):
+            continue
+        p, q = (np.array(nodes[n]["xy"]) for n in ends)
+        line = LineString(poly)
+        if max(np.hypot(*(q - p)), abs(line.project(Point(q)) - line.project(Point(p)))) >= NUDGE:
+            continue
+        a, b = (joined(n) for n in ends)
+        if a != b:
+            # this piece's two ends go with it
+            if degree[a] + degree[b] - 2 > MAX_PORTS:
+                st["junctions on a short piece left apart (over 8 ends)"] += 1
+                continue
+            same[b] = a
+            degree[a] += degree[b]
+            st["junctions joined on a short piece"] += 1
+        degree[a] -= 2
+        short.add(key)
+        (own[ends[0]], d0), (own[ends[1]], d1) = (leaves((*key, end)) for end in (0, 1))
+        # the piece leaves its two junctions opposite ways, which says how their headings' signs agree however far
+        # the track bends
+        links[ends[0]].append((ends[1], -d0 * d1))
+        links[ends[1]].append((ends[0], -d0 * d1))
+    if same:
+        # the joined node stands midway, and the others leave the list: `realsave` builds every node it is given
+        members = defaultdict(list)
+        for n in range(len(nodes)):
+            members[joined(n)].append(n)
+        new = {}
+        for i, (root, ns) in enumerate(members.items()):
+            nodes[root]["xy"] = np.mean([nodes[n]["xy"] for n in ns], 0).round(3).tolist()
+            new.update({n: i for n in ns})
+        nodes = [nodes[root] for root in members]
+        # a joined junction has one heading, the mean of those it joins: the game refuses a node with two
+        for root, ns in members.items():
+            if len(ns) > 1:
+                sign, todo = {root: 1}, [root]
+                while todo:
+                    n = todo.pop()
+                    for m, s in links[n]:
+                        if m not in sign:
+                            sign[m] = sign[n] * s
+                            todo.append(m)
+                v = sum(sign[n] * own[n] for n in ns)
+                head[new[root]] = v / max(np.hypot(*v), 1e-9)
+        node_of = {e: new[n] for e, n in node_of.items()}
+        plat_of = {v: new[n] for v, n in plat_of.items()}
+        g_chain = {g: ([(sd, new[j]) for sd, j in chain], [new[s] for s in sids]) for g, (chain, sids) in g_chain.items()}
+        fan_up = {new[f]: new[j] for f, j in fan_up.items()}
+        link_hv = {(new[a], new[b]): h for (a, b), h in link_hv.items()}
+        link_edges = [(new[a], new[b]) for a, b in link_edges if new[a] != new[b]]
+        leg_edges = [(new[a], new[b], *rest) for a, b, *rest in leg_edges if new[a] != new[b]]
+        route_of = {v: [new[n] for n in r] for v, r in route_of.items()}
+
     def one_sided(g):
         return len(set(g_side[g][1].values())) == 1
 
@@ -619,7 +695,13 @@ def track_model(doc, polys, net, farther=frozenset()):
     def add_edge(a, b, ha, da, hb, db, poly, stray=math.inf):
         """An edge a to b leaving a along da * ha and b along db * hb, the polyline between. A lead stops where it would
         stand `stray` further off the polyline than its node does."""
-        A, B = np.array(nodes[a]["xy"]), np.array(nodes[b]["xy"])
+        def at_node(n, h, d):
+            """The node's own heading where it has one, taken the same way along."""
+            if n not in head:
+                return h, d
+            return head[n], d if h @ head[n] >= 0 else -d
+        (ha, da), (hb, db) = at_node(a, ha, da), at_node(b, hb, db)
+        A, B =np.array(nodes[a]["xy"]), np.array(nodes[b]["xy"])
         lead, line = min(np.hypot(*(B - A)) / 4, LEAD_MAX), LineString(poly)
 
         def kept(P, u):
@@ -672,13 +754,14 @@ def track_model(doc, polys, net, farther=frozenset()):
         for k, sid in enumerate(sids):
             for sd, j in chain:
                 a, b = (j, sid) if sd == 0 else (sid, j)
-                if len(sids) == 1:
+                if len(sids) == 1 and j not in head:  # a joined junction is off the straight, so it needs leads
                     conn[(a, b)] = len(edges)
                     edges.append({"a": a, "b": b, "lead_a": None, "lead_b": None, "line": []})
                 else:
                     A, B = np.array(nodes[a]["xy"]), np.array(nodes[b]["xy"])
                     conn[(a, b)] = add_edge(a, b, hv, 1, hv, -1, np.array([A, B]))
-                    edges[conn[(a, b)]]["beside"] = [f"s{gi}", k]
+                    if len(sids) > 1:
+                        edges[conn[(a, b)]]["beside"] = [f"s{gi}", k]
     # T-3790: fans and split junctions' links, each from the node behind along the heading to the one ahead
     for a, b in link_edges:
         conn[(a, b)] = add_edge(a, b, link_hv[(a, b)], 1, link_hv[(a, b)], -1, np.array([nodes[a]["xy"], nodes[b]["xy"]], float))
@@ -687,18 +770,14 @@ def track_model(doc, polys, net, farther=frozenset()):
         if beside:
             edges[conn[(a, b)]]["beside"] = beside
 
-    def leaves(e):
-        """The heading at the node a piece's end is on, and which way along it the piece leaves."""
-        if e in arm_head:
-            return arm_head[e], 1
-        hv, side = g_side[find(e)]
-        return hv, 1 if side[e] == 1 else -1
-
     piece_edge = {}
     for (pid, k), poly in pair_poly.items():
         ea, eb = (pid, k, 0), (pid, k, 1)
         a, b = node_of[ea], node_of[eb]
         (ha, da), (hb, db) = leaves(ea), leaves(eb)
+        if (pid, k) in short:
+            piece_edge[(pid, k)] = []  # lines pass from the edge before to the edge after
+            continue
         if a != b:
             piece_edge[(pid, k)] = [add_edge(a, b, ha, da, hb, db, poly, LEAD_STRAY if ea in arm_head or eb in arm_head else math.inf)]
             continue
