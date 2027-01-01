@@ -439,6 +439,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8643 [P2] {L:accounts-server} Signing out clears the list of account games
   - Context: Found by reading, in T-5138-A4's check: signing out or changing account doesn't empty accountList, and a list request under way for the old account is used for the new one (account.ts:286, :748; accountGames.ts:105-109). The next person on that browser can see the last one's game names. Fix as friends.ts:28 does.
   - Goal: After signing out or changing account, no game of the last account is listed or asked for
+- T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
+  - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
+  - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
