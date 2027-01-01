@@ -1,56 +1,59 @@
-# T-8280 and T-8281: Construct leaves a running line a way to turn wherever a crossover fits
+# T-8280: Construct leaves a running line a way to turn wherever a crossover fits
 
-**Small** (about 25 lines of code and one test). **Safe for 0.6 by 15:00 on January 1** if it is built and reviewed by about noon: it changes only the moment of Construct and its
-price, and no line on load. T-8280 happens on master. T-8281 is still only read in code. Trial run 1-1 on df6d69d3f; `links.rs` and the relay code are unchanged on master since.
+Rewritten January 1 after the check in notes/T-8281-check.md. **Recommendation: close it, and keep this plan for the first report.** About 30 lines of code and 45 of test, and it
+now changes `relay_broken`, which lengthening platforms and placing stations use too. No player has reported it. If built: small to medium, **after 0.6**. T-8281 is left out (end).
 
-**What a player sees (T-8280, run).** Auto-build crossovers is on. A line runs between First and Second. The player places a station near each end, then constructs the near one.
-There is room for a crossover at the near end and none at the far end. The near station costs $48.0M, and the line stops. Without the far station the same
-click costs $68.1M, brings the near crossover, and the line keeps running. The far station isn't even constructed, and nothing on screen connects the two.
+**What a player sees (run, 1-1, df6d69d3f).** Auto-build crossovers is on and a line runs between First and Second. The player places a station near each end and constructs the near one.
+A crossover fits at the near end and none at the far end. The station costs $48.0M and the line stops. Without the far station the same click costs $68.1M, brings
+the near crossover, and the line runs.
+
+**How rare.** In the count of 12-28 (notes/T-7751-count-l3-result.md, part 4) no running line turned past anything unbuilt, on the 8 saves with something planned. So nobody there was
+in this position. It also means those saves hardly test it: they don't show that Construct is right, only that the setup is uncommon.
 
 **The cause.**
-- `needed_crossovers` (`wasm/turns.rs:1574`) looks for one whole round trip that passes nothing planned. With no room at the far end there is none, so it returns nothing for either end.
-- Placed near end first: its waiting crossover is there until Done, then `finalize_line_crossovers` (`wasm/crossovers.rs:1104`) sweeps it as unneeded, for the same reason.
-- Placed far end first: the near crossover is never laid (`relay_broken`, `wasm/turns.rs:1371`, asks the whole trip too).
-- `crossovers_brought` (`wasm/links.rs:274`) then has nothing to bring. Construct never looks at whether the line can still run.
+- `needed_crossovers` (`wasm/turns.rs:1574`) looks for one whole round trip that passes nothing planned. With no room at the far end it finds none, and gives up on both ends.
+- So the near crossover is swept on Done (`finalize_line_crossovers`) or, with the far station placed first, never laid. Construct has nothing to bring and doesn't check the line.
 
-**The rule.** Construct looks at the network it leaves. Each running line whose turn it takes away gets the crossover it then needs, in the same edit and the same price, where
-one fits. A crossover is brought, and charged, only if the line can run with it. Where none fits the line stops, as today (Anita's "breaks when you construct the station").
+**The rule.** Construct looks at the network it leaves. A running line it leaves with no way round gets the crossover it needs, in the same edit and price, where one fits. A crossover
+laid as built is kept, and charged, only if the line then has a way round on built track alone. Where none fits the line stops, as today.
 
-**The change, all in `wasm/links.rs`.**
-1. One helper: does line `l` have a way round on built track alone? (`CycleInput::line(net, l, View::AsBuilt)`, `route_cycle`, and not `past`.) Not `runs_join`: after the sketch it
-   still reads false for a line that the brought crossover saves.
-2. T-8280, in `construct_batch` after `sketch_act`: with Auto-build crossovers on, every running line from `turned_past` that fails the helper goes into `lines` as
-   `Relay { built: true, running: true }`. `relay_broken` already lays, prices and takes back a set that doesn't help; it does this today for a crossover a platform replaces.
-3. T-8281, in `crossovers_brought`: after planning `more`, a line that still fails the helper has that plan taken back, and its crossovers are not brought.
+**The change.**
+1. `built_way(l)` in `wasm/turns.rs`, beside `planned_cycle_ok`: the same search with `View::AsBuilt`, and not `past`. In that view `past` means the trip uses track or a stop that isn't
+   built (`cycle_past`, `net/cycle.rs:1846`). It is the one question asked in both places below.
+2. `relay_broken` (`wasm/turns.rs:1371`): for `built && running`, both branches end on `built_way(line)`, in place of `planned_cycle_ok` (`:1385`) and `runs_join` (`:1394`). Other lines keep
+   today's questions: their crossovers are blueprints and cost nothing yet. This also mends the same fault where a longer platform replaces a built crossover.
+3. `construct_batch` (`wasm/links.rs:298`), after `rep_total` is worked out and before `unsketch_laid`: with Auto-build on, each line of `turned_past` that is running and has no
+   `built_way` goes through `relay_broken` as built and running. Last, so it sees the network after replaced crossovers are cleared, and its cost stays out of `rep_total`.
+4. `crossovers_brought` (`:274`) also returns the lines it skips because a switched-off move would come along (`g.off`). Step 3 leaves those out.
+5. `build_ground` (`wasm/world_data.rs:275`): call `construct_batch` in place of `sketch_act`, take its ops, release its ids (as `money.rs:466` does).
 
-**Tried (run):** step 2 in both orders: $68.1M quoted and paid, the near crossover built, the line runs. Near station alone, and a far end with room: same price and result as
-today, no second crossover. Patch with the trial and the scenes: `artifacts/trainworld/tree-patches/2027-01-01/t8281p-0030` (its step 2 uses `runs_join`; use the helper).
+**The check's points, against the code**
 
-**T-8281.** Four tracks, Auto-build off, two drawn crossovers; Construct brings both, and the one nearer the station blocks the turn at the other. By reading it needs over 450 m
-between them (`stub_walk`, `stubturn.rs:585`). My scene didn't show it: its line never ran, so nothing was tested. The line stops with or without the crossover; the player loses only its
-price. Try that scene once, with a line that runs first. If it shows the fault, keep step 3 and its case. If it doesn't, leave step 3 out and close T-8281.
+| Point | Verdict |
+|---|---|
+| `relay_broken` keeps a crossover by `runs_join` | Right. A trip over unbuilt track joins too, so the line would be charged and still stop. Step 2 |
+| `planned_cycle_ok` takes back one that helps | Right. It counts the far station as built, which is this very fault. Step 2 |
+| `build_ground` misses the laid crossover | Right, and it misses replaced ones today. The crossover's cut names its host piece, whose ground covers it. Step 5 |
+| Its cost goes to the wrong station | Right, when the same Construct also replaces a built crossover. Step 3's order settles it with no extra code |
+| The Build tab's rows leave it out | Right, and **not fixed**. With the far station switched off there, the near station's row says $48M and the total $68M. The total and the charge are right. Fixing it costs about 10 lines and a trial Construct each time the rows are priced |
 
-**First read, before coding:**
-- A line whose crossovers wait because they'd bring a move that is switched off (`moves_brought`, `g.off`) must be left out of step 2 too, or it gets a built crossover on moved track.
-- R63: a crossover the player removed isn't laid again there. `lay_line` asks `on_dropped` (`wasm/turns.rs:381`); the test proves it for this path.
-- `build_ground` (`wasm/world_data.rs:276`) lists what Construct touches from `sketch_act` alone. See whether it must list the laid crossover too; the replaced ones aren't listed today.
+**Not run:** steps 2, 4 and 5, and step 3 in its new place. The trial (`artifacts/trainworld/tree-patches/2027-01-01/t8281p-0030`) had step 3 before the clearing, with `runs_join`. It gave $68.1M
+quoted and paid and a running line in both placing orders, and no second crossover where one was already waiting.
 
-**Cases:** near then far, Done, near constructed; far then near; both constructed at once (no room at the far end: the line stops, no crossover is charged); Auto-build off (as today);
-the near crossover removed by the player (line stops, none laid); quote equals charge; one undo takes back station, crossover and money.
+**Test:** one in `wasm/tram_tests.rs` beside `t7319_no_room_past_blueprint_station`, on the trial's scene: near then far, far then near; both constructed at once (the line stops, no crossover is
+charged); unbuilt track that would close the trip (not kept on its account); Auto-build off; the near crossover removed by the player (R63: none laid); quote equals charge; one undo takes all back.
 
-**Tests:** one, in `wasm/tram_tests.rs` beside `t7319_no_room_past_blueprint_station`, with those cases on the trial's scene. These must pass unchanged: that test, `t7319_both_ends_*`,
-`t7319_construct_station_alone_*`, `t7002_no_room_*`, `t7487_*`, `t8078_*`. No changed expected results are approved.
+**Checks:** `agent_cargo.py test --full` in the tree, since step 2 reaches platform edits: any changed result there stops the build and is reported, none is approved. `check`, WASM, gates,
+`edit-work.mjs <tree>` typical then big (one more search per line whose turn is passed). Opus reviews it.
 
-**Checks:** module tests, `check`, WASM, gates. `edit-work.mjs <tree> --saves typical`, then `big`: the Construct price asks one route more per line whose turn is passed. The full Rust
-run and held saves are the landing's. Opus reviews it before it lands.
+**Rules and old saves.** No rule row's text changes (D1 and R33 stay true); the test joins R33's column. `docs/track-and-service.md:2162` gets half a sentence. No line moves when a save opens.
 
-**Rules and old saves.** No rule row's text changes: D1 lays a crossover where a line has no round trip without it, and R33 stays true. Add the test to R33. One sentence in
-`docs/track-and-service.md:2162` ("Construct brings only the crossovers a running line has no way round without") gets "and lays one where none is planned". No line moves or stops
-when a save opens. Player text: none. Changelog: one item, "Constructing a station near one end of a line no longer stops it when there's no room for a crossover at the other end".
-
-**Not done:** showing the near crossover as a blueprint before Construct. That needs the route search to count each end by itself, which changes every search (T-7338). The price shows it.
+**T-8281 (Construct charges for a crossover that stops the line): close as never seen.** Read in code only. My scene didn't show it, its line never ran, and I have no scene I'd trust to. The
+line stops with or without that crossover, so the player loses only its price.
 
 ## Production files
+None if closed. If built:
+- `trainworld/sim/src/track/wasm/turns.rs`
 - `trainworld/sim/src/track/wasm/links.rs`
 - `trainworld/sim/src/track/wasm/world_data.rs`
 - `trainworld/docs/track-and-service.md`

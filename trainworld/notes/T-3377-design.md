@@ -1,103 +1,114 @@
-## Mods for trainsworld
+# Mods for trainsworld: a design to react to (January 1, 2027)
 
-The simplest useful mod is a file of settings someone else has put together. You can share it, start a game with it and change the settings yourself afterwards.
+**My pick: a mod is one small web page that runs in a locked box inside the game.** An AI writes the page, the player
+pastes it in, and it gets a switch in Settings. It can read the network, rename and recolor things, and show its own panel.
+It can't reach the player's sign-in or saves. The reading and renaming half is already on anita.garden today.
+Only you can decide three things. They are at the end.
 
-I'd start there. We can see what people want to make before promising to keep more of the game open to mods.
+## 1. How other games do it
 
-**Loading a mod**
+"Memory" marks what I know but found no page for today.
 
-In New game, choose “Load a mod”, then “Open a file” or “Paste a link”.
+| Game | What a mod is | Find it, turn it on and off | The save | When the game updates | Safety |
+|---|---|---|---|---|---|
+| **Subway Builder** | A folder with a name card and [one JavaScript file](https://www.subwaybuilder.com/docs/getting-started/first-mod). It can change money, rules, trains, cities, map layers and panels ([list](https://www.subwaybuilder.com/docs/v1.0.0/api-reference)) | [A switch per mod in Settings, new ones start off](https://www.subwaybuilder.com/docs/v1.0.0/getting-started), then a reload. Desktop app only. Players made [Railyard](https://github.com/Subway-Builder-Modded/monorepo), an app to browse and install mods and maps | Docs don't say | The mod's "works with version" is [shown and never checked](https://www.subwaybuilder.com/docs). The [changelog](https://www.subwaybuilder.com/changelog) has mod fixes in many releases; one folder change broke mods and was undone | The code runs inside the game. Since 1.8.0 (November) mods [can't contact outside sites](https://www.subwaybuilder.com/changelog). Railyard's list [scans files for bad patterns](https://github.com/Subway-Builder-Modded/registry) |
+| **Factorio** | A zip: tables of things, plus [Lua script](https://lua-api.factorio.com/latest/auxiliary/mod-structure.html) | [Mods menu in the game](https://wiki.factorio.com/Mods) with browse, install, on and off | It remembers its mods and [offers to fetch them](https://wiki.factorio.com/Mods) | A mod names [one big version](https://lua-api.factorio.com/latest/auxiliary/mod-structure.html), so each big update needs a new release | The script language has [files and system access removed](https://lua-api.factorio.com/latest/auxiliary/libraries.html) |
+| **RimWorld** | Data files, or compiled code (memory) | Steam Workshop, then a mod list (memory) | Taking a mod out of a running game [often breaks it](https://steamcommunity.com/app/294100/discussions/0/1743390208992890230) | A [warning](https://www.rimworldwiki.com/wiki/About.xml) for a version the mod doesn't list, and it still loads | None, code mods run as the player (memory) |
+| **Minecraft data packs** | [A folder of data files](https://minecraft.wiki/w/Data_pack), no outside code | Picked per world | The list is kept in the world. A broken pack offers [a safe mode](https://minecraft.wiki/w/Data_pack) | A pack names the versions it fits | Data only. Minecraft's code mods (a different kind) once [stole sign-ins](https://www.bitdefender.com/en-us/blog/labs/infected-minecraft-mods-lead-to-multi-stage-multi-platform-infostealer-malware) |
+| **Cities: Skylines** | Code (memory) | Steam Workshop, switches in the game (memory) | Bad mods [break saves](https://steamcommunity.com/workshop/filedetails/discussion/2952968348/3819655463299119323) | Players keep [lists of broken mods](https://docs.google.com/spreadsheets/d/1mVFkj_7ij4FLzKs2QJaONNmb9Z-SRqUeG6xFGqEX1ew/htmlview) | In 2022 a popular mod [hid an updater](https://threatpost.com/cities-skylines-modder-banned-over-hidden-malware/178403/) and its author was banned |
+| **Cookie Clicker** | JavaScript [loaded into the page](https://github.com/domoddball/CookieMonster) | A bookmark, or a player-made [browser add-on with a list](https://addons.mozilla.org/en-CA/firefox/addon/cookie-clicker-mod-manager) | A mod can keep its own bit of data in the save (memory) | Breaks, author fixes it (memory) | None. On Steam, mods [block achievements](https://orteil.dashnet.org/cookieclickerworkshop.html) by default |
+| **Userscripts** | A script that a browser add-on puts on [chosen sites](https://violentmonkey.github.io/api/metadata-block/) | Script sites; a switch per script in the add-on | The game doesn't know | Breaks whenever the page changes | The player trusts the author. It can do anything the page can |
 
-You see the mod's name and what it changes before you start. For example,
+**trainsworld.org** has a [mods page](https://trainsworld.org/mods/) that lists nothing today. Its [form](https://trainsworld.org/mods/submit/)
+takes a link to a public repo and, if there is one, a userscript to install. A public repo goes live without review. Our notes say
+peanutmow hosts a mod there; I found none on the site or on their public GitHub, so how it works is unknown. Ask them.
 
-> **Night buses**  
-> New bus lines run every 10 min at night.  
-> Modded games are not listed on the leaderboards.
+**What I take from this.** A list with switches is what everyone ends up with. Mods that only add data or panels are
+safe to remove; mods that put new things into a save often aren't. Running strangers' code freely has gone badly before (Cities: Skylines,
+Minecraft), and Subway Builder added limits later. Figma is the closest web example: plugin panels run in [a locked frame](https://www.figma.com/blog/how-we-built-the-figma-plugin-system/).
 
-Choose “Start game” or “Remove mod”.
+## 2. What in our game could open up
 
-A link downloads the file once. The author can put a newer version at the same address without changing anyone's existing game.
+**Already open, on anita.garden now.** A set of 8 calls made for AI helpers (`trainsworld.bridge`, about 830 lines, in use by our own checks):
+- Read: cash, the clock, every station (name, place, riders), every line (color, trains, riders, crowding), timetables and departures.
+- Change: rename stations, lines and groups, and recolor lines. Undo works on all of it.
 
-**What you can make**
+The settings file for starting timetables and fares is also built, but never released. Its button is hidden for 0.6.
 
-To start with, you can set how often new buses, trams and ferries run at different times of day. Leave anything out to keep the game's usual settings.
+**Could open with a small door each:**
+- "A day passed" and "a line changed", so a mod can react.
+- Dots, lines and labels on the map. The mod sends a list and the game draws it.
+- Panel and map colors, and the building sounds. They are tables and sound files today.
+- Profit by line and by day, and trips between cities.
+- Building and schedules. Every player action, over 100 kinds, goes through one function with the same price and undo.
 
-Three examples
+**What the workers take as data.** Fares and starting timetables, yes. Cities too, but one is five matching files from our
+pipeline, so that is its own project. Prices, speeds and train sizes, no: they are compiled into the simulation and
+copied to the page, and both must agree. They would need to become a table saved with each game.
 
-* **Night buses** gives new bus lines a bus every 10 minutes at night.
-* **Frequent trams** gives new tram lines a tram every 5 minutes during the day.
-* **Island ferries** gives new ferry lines a boat every 30 minutes by day and every hour at night.
+**Too fragile to promise:** names inside the page's code (they change every build), the track and train drawing, the save file's
+layout, the messages between workers, and how riders choose.
 
-One file per game. You can combine settings in the file yourself.
+## 3. Three sizes
 
-The modding guide would have all three files to download, with instructions for changing the numbers and sharing your own.
+### A. Small: more settings in a file
+Anything in a table: timetables, fares, starting cash, map colors, lists of names.
+- **Could make:** ferries that only run from midnight to 6. Buses that are free forever. A 1920s sepia map. New stations all named after soups. A start with almost no cash.
+- **Player sees:** a file picked in New game. The author writes a few lines like `{"version":1,"name":"Ghost ferry", ...}`.
+- **Bad mod:** can't reach the sign-in, saves or leaderboard. No code runs, and the game checks every number.
+- **Cost:** low, but each new table is a promise to keep. **Risk:** people can't make anything really weird.
 
-**Saved games**
+### B. Medium: a page in a locked box (my pick)
+- **Could make:** a daily gossip paper about your late lines. A pet that eats riders and sulks when trains are empty. A radio that plays
+  a note each time a train leaves. A rival mouse company that writes rude letters when your cash drops. A button that renames every station after a cheese.
+- **Player sees:** Settings gets a **Mods** section: a list with a switch for each, "Add a mod" (paste or open a file), "Remove", and a line
+  saying what it may do ("Reads your network. Renames stations and lines."). New mods start off. Each open mod is a small panel with its name on top. No
+  button on the map or the start screen.
+- **Author writes** one file. This is a whole mod (calls are the real ones, except `game.on`, which is new):
 
-The saved game shows “Modded” and the mod's name. The leaderboard says “Modded games are not listed”.
+```html
+<!-- mod: Lonely station | about: finds the station nobody uses | asks: read -->
+<p id="who">waiting for midnight</p>
+<script>
+  game.on("day", async () => {
+    const { stations } = await game.listStations();
+    const s = stations.filter(s => s.boardingsPerDay !== null)
+      .sort((a, b) => a.boardingsPerDay - b.boardingsPerDay)[0];
+    if (s) who.textContent = `${s.name}: ${s.boardingsPerDay} riders a day. go say hi`;
+  });
+</script>
+```
+- **The page to paste into an AI** (a "Copy instructions for an AI" button): what the game is in five lines; "answer with one HTML file, no outside links or libraries";
+  the top line's format; every call with a sample answer; units (game seconds, riders per day, meters); limits (no internet, ask at most once a second, big
+  networks have thousands of stations); our panel colors; two whole examples; common mistakes; then "My idea is:".
+- **Bad mod:** it can't read the sign-in, other saves or the page, because the browser treats the box as [a different site](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)
+  and the game answers only the listed calls. So it can't send scores either. It can rename everything (undo fixes it), show rude or fake text in its own panel, or waste
+  computer time. The box gets no internet. Two small leaks need testing or closing: a box can try to move itself to another address, and [calls between browsers](https://developer.chrome.com/blog/connection-allowlist-announcement)
+  slip past the usual rule. What could leak is the network it was shown, or something typed into its panel.
+- **Save:** holds only normal renames and colors, so it opens fine without the mod. The mod's own notes stay in the browser.
+- **Cost:** we promise the list of calls and nothing else. New calls get added, old ones keep answering. Three example mods run in our checks, so we
+  notice before players do. It also works in the download. **Risk:** a mod stuck in a loop might freeze the game. The game should start with mods off after a crash.
 
-The settings belong to the save. You can change them in Timetables as usual. The game stays modded for good, including copies.
+### C. Big: code inside the game's page
+How Subway Builder and Cookie Clicker do it.
+- **Could make:** trains drawn as snakes. Zombies that only ride at night. Snow that slows trains. A view from the driver's seat. A whole new toolbar.
+- **Player sees** the same list, with a serious warning. The author writes JavaScript against our insides, and the AI needs our whole code to do it.
+- **Bad mod:** can copy the sign-in token, which also works for noritetsu. With it, it can read and overwrite every saved game, post scores and act as the player with friends.
+  Deleting the account still needs the password. Nothing technical stops it, only review, and one bad update gets past a review.
+- **Cost:** high. Most updates would break some mods, and people would blame the game. **I wouldn't offer this on anita.garden.** People who want it can run their own copy of the
+  code on their own site, which already works, is cut off from accounts here and is marked modded.
 
-If the file is missing or the author's site goes away, your game still works.
+## 4. What I'd do
 
-If the file won't load, nothing changes. Show “Couldn't load this mod.” If a setting is wrong, say which one, for example “The time between buses at night must be a positive number.”
+**B, in steps.** The first is useful alone:
+1. The Mods section with switches, paste or open a file, the locked box, today's 8 calls plus "a day passed", the AI page, and three examples (gossip paper,
+   station renamer, departure radio). After 0.6. Before building the rest, one test: does a stuck mod freeze the game, and do the two leaks close?
+2. Drawing on the map, then panel and map colors.
+3. Building, cash and rules. The settings file moves into the same list here, so there is one kind of mod.
 
-**What a mod can reach**
-
-* A settings file contains numbers and names. The game checks them and runs none of the author's code. The author can't read your saves or use your account through the file. Their site can see a request when you load a link.
-* A mod that runs someone else's code in the game page can read your saves, copy your sign-in details, change what you see and send requests as you. Giving it a short list of game controls doesn't stop that. I wouldn't offer this.
-* We could run code separately, away from the game's page and account, and give it only the information it needs. We'd also have to restrict where it can send information. I'd wait until there's something people want to make that needs this.
-* A modder can already host their own copy of the game. Their site can't directly read the saves or sign-in details on anita.garden. Anything you give their site is theirs to read.
-
-**What we'd have to keep working**
-
-The file format, what each setting means, its units and which new lines it affects. An old file should still give you the same settings.
-
-I'd leave new cities and changes to how trips are calculated for later. A city needs several matching files, and a missing city could leave someone unable to play their save.
-
-The smallest release I'd make is loading a local file of timetable settings, the permanent mark and the three examples. Links can follow.
-
-**Ask Anita:** Would you want a game to lose its place on the leaderboards for importing settings the player can already enter manually? Your existing rule says yes. That's the one part I'd reconsider for these files.
-
---- for the orchestrator
-
-**T-3377 · Read only design**
-
-`trainworld/TASKS.md:300-303` and `trainworld/notes/T-3707.md:3-26,58-64` establish the scope and permanent ranking rule.
-
-[ Alice's mod directory](https://trainsworld.org/mods/) leaves files with their authors and lists public repositories immediately. I couldn't verify her individual mod's implementation. Don't assume compatibility.
-
-`trainworld/app/src/game/registryData.ts:1` imports the registry. `trainworld/app/src/game/dataBase.ts:1-16,27-32` fixes the pack location for the build.
-
-`trainworld/app/src/workers/demandClientPacks.ts:792-810,1148-1155` loads matching city headers, binaries and market data. `trainworld/app/src/workers/packZip.ts:15-41` handles compressed arrays. Leave these alone.
-
-`trainworld/app/src/game/modded.ts:22-30,34-49` exposes the permanent page mark and detects unofficial builds and hosts.
-
-`trainworld/app/src/workers/clockClient.ts:259-263,639` carries that mark into subsequent workers. Calling it for a settings import would mark unrelated games.
-
-`trainworld/app/src/workers/clockState.ts:120-123` already merges save reasons with page reasons. Give the new game its own reason here. Keep the public page mark for code mods.
-
-`trainworld/app/src/game/bridge.ts:1-4,21-32` already exposes versioned reads and renames. Don't promise this whole interface to modders.
-
-`trainworld/app/src/game/account.ts:1-3,133-148,281-285` confirms the shared sign-in token. Browser isolation reference [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe).
-
-**Proposed landings, estimated**
-
-1. **60 min** Define version 1 JSON, short plain name, three named periods per supported mode, positive whole minutes within timetable limits. Reject unknown settings and oversized files. Reuse `trainworld/app/src/game/newLine.ts:25-52`.
-2. **75 min** Carry validated settings through `trainworld/app/src/workers/saveFile.ts:424` and initialize them in `trainworld/app/src/workers/clockSaveOpen.ts:449-500`. Include the real network start path at lines 470-472.
-3. **90 min** Add file selection, preview and removal in `trainworld/app/src/ui/NewGame.tsx:138-211`. Commit only on starting the game.
-4. **75 min** Show the reason on save cards via `trainworld/app/src/workers/saveFile.ts:714-741`, `trainworld/app/src/workers/clockSaveOpen.ts:172-193` and `trainworld/app/src/ui/SavesPanel.tsx:106,347`.
-5. **60 min** Write `trainworld/docs/modding.md` and three downloadable examples. Check export, import, sharing, missing files, rejected files and starting an ordinary game afterwards.
-6. **60 min** Add HTTPS link import through the same reader, without credentials or referrer, with a download limit and no automatic refresh.
-
-**Save contents**
-
-Keep the existing `newHeadway` values in seconds and the mod name in `modded`. No second copy of the settings, source address, executable code or dependency list.
-
-`trainworld/app/src/workers/saveFile.ts:83-98,202,220-222` and `trainworld/app/src/workers/clockSaveOpen.ts:43,411-419` already store and restore both.
-
-`trainworld/app/src/game/sharedSave.ts:72-74` accepts both. `trainworld/app/src/game/account.ts:504-510,535-537` excludes marked games. `trainworld/app/src/game/achievementCounts.ts:39` skips them.
-
-**On the edge.** Importing existing settings is useful, but permanently disqualifying a game for it may make the feature less useful than sharing ordinary timetable presets. No additional save model is needed either way.
-
-No files changed. No game runs or benchmarks.
+**Only you can decide:**
+1. **Which mods take a game off the leaderboards?** Your rule today is all of them, for good. I'd keep games ranked when a mod only reads, draws or renames, and
+   take them off when it gives cash or changes rules. For mods that build for you: you said on December 26 that games an AI plays can stay ranked, so I'd allow those too.
+2. **May a mod use the internet?** I'd say no. Yes would allow live weather or a shared chat, and would also let a mod send a player's network anywhere.
+3. **Where do players find mods?** I'd start with paste and files, shared on Discord or trainsworld.org, then add a short list you or a helper pick by hand.
+   Open posting in Community would grow faster and needs someone to watch it.

@@ -444,14 +444,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform
   - Context: Was T-7669, folded into T-8065 and taken out again 12-28, since it changes where trains stop. No player report. Section 5 of notes/T-8065-plan.md has what was tried, notes/T-7661-check.md point 6 the gaps. First put the lap right in edited_stops_in, where a loop against a one-sided platform comes out several laps long. Needs a plan by the track lead
   - Goal: One rule says where each lap of a loop stops, and no loop comes out longer than drawn
-- T-8280 [P4] {L:track-rework} No room at one end keeps the other end's crossover
-  - Context: Was T-7338, folded into T-7751 and left there as rare. With planned stations near both ends of a running line and no crossover room at one, the other end's isn't kept, so constructing that station stops the line.
-  - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
-  - Other: notes/T-7334-plan.md section 10
-- T-8281 [P4] {L:track-rework} Construct doesn't charge for a crossover that stops the line
-  - Context: Was T-7730, closed 12-24 as rare and only read in code: four tracks, automatic crossovers off, a hand-drawn crossover between same-way tracks. Construct charges, then the line can't run. Reproduce first.
-  - Goal: Constructing a station never stops a line that was running
-  - Other: notes/T-7487.md
 - T-8285 [P4] {L:track-rework} {goal:S1} One old line still stops after converting
   - Context: Was T-7554, closed 12-26 as named on the update card and slowing every load. C06 L415 needs a longer route search. The other line's naming is done (T-7469).
   - Goal: C06 L415 runs after loading if that costs other saves nothing
@@ -496,8 +488,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
-  - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
-  - Goal: Such a click ends after a few searches, with the answer it gives today
+  - Context: Plan: notes/T-8463-plan.md, rewritten January 1 after its check: each place's price over new crossovers is kept for one click, direct trips are searched as today. By counts on the big save a waypoint's hover and the click after do 67 to 73% less work. After T-8366.
+  - Goal: Each place is priced over new crossovers once a click
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
   - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: the search list in blocks, same answers. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
