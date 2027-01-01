@@ -473,6 +473,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait
   - Context: From T-8294's plan: withAutoFast finishes all owed train work before each stop click, to put cash and cars back if the train type changes, so a stop clicked right after New line waits out the rest of 5 to 7 s on a big save. No small safe fix found by reading. After T-8294.
   - Goal: A stop clicked right after another answers at once, and no trains of the wrong type are bought
+- T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
+  - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
+  - Goal: No one city takes more than a few seconds of a save's opening
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
