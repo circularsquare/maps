@@ -3,7 +3,7 @@
 2027-01-01. Anita: "the line drawing bug where like straight lines are drawn all over the map seems to still be happening
 ... maybe have diagnostics catch this sort of thing and send it if a player experiences it?"
 
-## Repair for live 0.6 (ready to build, apart from everything below)
+## Repair for live 0.6 (T-8752, being built; apart from everything below)
 
 **Base:** 4728fa1f8, branch `tw/rel06` (not in the tree rel06 itself). Master's `strokeSlots.ts` is the same file, so the same change lands there.
 
@@ -37,7 +37,7 @@ holes do; every item lies inside its stretch, and the array then holds the new s
 
 **Since when:** 0.4.7 (2026-11-25), commit 55750cf6a (T-4262 stage 2). 0.4.7 (058b348af) has it. Every version since does.
 
-**What the player will see:** no more straight lines from this. Changelog: one raw item, area as `docs/changelog-style.md` has for the map.
+**What the player will see:** no more straight lines from this. Changelog: one raw item, area `track`, `fix`.
 **Edit time:** the same work. **Track rules:** none. **Saves:** none touched, app code only.
 **Done:** `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/map/strokeSlots.test.ts`, shown failing on
 the old file first; `npm run test:ts --prefix trainworld/app src/map/strokeWidth.test.ts` (reads the same module's constants). One small
@@ -47,131 +47,129 @@ Production files of the repair:
 - trainworld/app/src/map/strokeSlots.ts#planPatch
 - trainworld/app/src/map/strokeSlots.test.ts (new file)
 
+## Seen in the game (2027-01-01)
+
+ttcm's save in 0.6's code (dev server of tree `rel06`), paused, zoom 8.2, bursts of 4-11 stops added or removed on random lines.
+
+| | 0.6 | with the changed file |
+|---|---|---|
+| Bursts, edits | threw at burst 11, after 80 edits | 60 bursts, 448 edits, nothing thrown |
+| Wrong segments in the track's copies, zoom 8.2, 9.2, 7.2 | 4,456, 8,933, 13,371 | 0, 0, 0 |
+| Picture (`artifacts/trainworld/scratch/stray-lines/`) | `proof-06-straight-lines.png`: New York to Boston, as in ttcm's | `proof-fixed-no-lines.png` |
+
+The throw: `setNetwork` > `carryLod` > `strokes` > `slotted` > `staged`, `offset is out of bounds`. The full sets had a sixteenth spare in both
+runs to get there sooner (live: a quarter); the copy that failed has a sixteenth in live too. The edits' timing differs between the runs, so
+they are not the same edits one for one; the node runs are. Not run on the published, minified build.
+
 ## 1. The reports, newest first
 
-None in the feedback inbox from 0.6 (published today 13:35). Discord after 12-28 09:48 is not saved here and was not read.
+Discord read to 01-01 17:50, its 248 pictures since 12-28 looked at too: no other A or B.
 
 | When, where | Build, machine | Picture | Stays? | Kind |
 |---|---|---|---|---|
-| 12-29 inbox 1798583587-8ceaebc3 | 0.5.2.1, Android Chrome, Adreno 830, zoom 11.2, Level | track in broken fragments; no long lines; `picture 0x` | reload doesn't help | B |
-| 12-27 Discord, Jakarta (bug-reports 1586714703806332948) | 0.5.2 or 0.5.2.1 by date, desktop, chip unknown | dozens of thin grey lines between unrelated stations, coloured lines right; "Calculating trips here" | gone after a refresh | A |
-| 12-26 Discord, Lausanne (screenshots 1586294523187695706) | 0.5.1.x by date, desktop, chip unknown, Profit | about 35 straight lines on the track, real track missing at their ends | not said | A |
+| **01-01 14:40 Discord ttcm, New York** (general 1588643000316207265, save) | 0.6 by date | thick blue lines New York to Boston, grey strays; "too many edits at once to the route" | not said | A, seen here |
+| **01-01 14:30 Discord, Tokyo** (bug-reports 1588640587639169215) | 0.6 by date, Profit | many long lines in profit colours, station dots right | not said | A |
+| 12-29 inbox 1798583587-8ceaebc3 | 0.5.2.1, Android Chrome, Adreno 830, Level | broken fragments; no long lines; `picture 0x` | reload doesn't help | B |
+| 12-27 Discord, Jakarta (bug-reports 1586714703806332948) | 0.5.2 or 0.5.2.1 by date, desktop | dozens of thin grey lines between unrelated stations | gone after a refresh | A |
+| 12-26 Discord, Lausanne (screenshots 1586294523187695706) | 0.5.1.x by date, desktop, Profit | about 35 straight lines, real track missing at their ends | not said | A |
+| 12-22 Discord, Toronto (bug-reports 1585072284429975733) | 0.5.0.x by date | "when I zoom out ... weird diagonal lines" | not said | A; `player-bugs-2026-12-23.md` thought T-7362 fixed it, which it did not |
 | 12-21 inbox 1797880459-4a815cdb | 0.5 beta, Adreno 650 | spike clouds cut at tile edges | with the view | B (T-7408) |
 | 12-21 Discord prize_preference; 12-20 inbox 1797861353-76ff7d81 | 0.5 beta; phone; RX 6600 XT | spikes at balloon loops and widths | with the view | fixed, T-7254 |
-| **12-19 inbox 1797726030-fce773d0, Manila** | 0.5.0.4 (mxuhvinv), Edge, AMD Radeon on D3D11, context never lost | long lines between unrelated places, on lines **and** track; other ones at each zoom; "disappear when I zoom in close" | stays over minutes | **A, with a page error** |
-| 11-28 pugl, Poland; 11-27 T-4400 | 0.4.x, Firefox on Windows | as A | until reload | A, one cause fixed (T-4401) |
+| **12-19 inbox 1797726030-fce773d0, Manila** | 0.5.0.4, Edge, Radeon | long lines on lines and track, other ones at each zoom; page error `offset is out of bounds` | over minutes | A, the same error |
+| 11-28 pugl, Poland; 11-27 T-4400 | 0.4.x, Firefox | as A | until reload | A, T-4401's cause, fixed; this one was live by then too |
 | 11-16 T-3481, 11-11 T-3150 | - | long lines, width NaN on the globe | - | fixed |
 
-So two live faults. **A**: long straight lines between real, unrelated places, on desktops, zoomed out. **B**: fragments and
-spikes on Adreno phones. Track not drawn at all (T-7650, T-8092) is a third and has no stray lines in it.
-12-24 1798132095 (Hong Kong, two selected lines straight from stop to stop) is unsettled and may be by design.
+**A**: long straight lines between real, unrelated places, zoomed out. **B**: fragments and spikes on Adreno phones (T-8742).
+12-24 inbox 1798132095 (Hong Kong, two selected lines straight from stop to stop) is unsettled and may be by design.
 
 ## 2. Cause of A
 
-**The mechanism (high confidence).** Each stroke the card draws carries both its ends, so stale or misplaced entries can lose
-or repeat a piece but cannot join two far places. Only one step joins pieces: the simplified copy drawn when zoomed out
-(`strokeLod.ts#simplifiedLater`, by `significance`). When the significance belongs to one network and the arrays to the next,
-a piece's start is dropped and the merged segment runs to another piece's end. That gives exactly what the pictures show: real
-ends, real track missing there, different lines at each zoom (a copy per zoom), none zoomed in (no copy), gone after reload.
+Zoomed out, a big network is drawn from **simplified copies** that join many short segments into one (`strokeLod.ts`, by `significance`).
+`NetworkRenderer.setNetwork` first writes the edit into the arrays shared with the drawn network (`netIn`), and some 70 lines later
+carries or drops the copies made from the old contents. A throw between leaves the old significance over new arrays: a piece's start is
+dropped and its segment runs to another piece's end. Nothing catches it, nothing counts it. It stays until a later edit makes the copies
+anew, or a reload. **What throws is `planPatch`'s overlap (the repair above).**
 
-**A real fault in the code.** `NetworkRenderer.setNetwork` first writes the edit into the arrays shared with the drawn network
-(`netIn`), and only some 70 lines later carries or drops the copies made from the old contents (`carryLod`, `dropLodOf`).
-Anything thrown between leaves the old significance over new arrays, and each zoom then makes a bad copy from it. Nothing
-catches it (`main.ts` `client.onState`), nothing counts it. It heals only when a later edit happens to upload whole, or by reload.
+How sure: seen here for ttcm's save. Manila has the same error text. Tokyo, Jakarta, Lausanne and Toronto: the same picture, all on builds with
+the fault, but no error line, so very likely, not proven.
 
-**Did it happen to players?** The Manila report carries `page error: RangeError: offset is out of bounds (... StartLogo-*.js)`,
-182 s before it was sent. That text is a typed array's `set`, and that file holds the map drawing code. Likely the same event,
-not proven: the error names a minified function, the 0.5.0.4 bundle is not kept here, and which `set` overran is unknown. The
-Jakarta and Lausanne reports came by Discord, with no diagnostics. Overall: about two in three that A is a throw in `setNetwork`; nearly sure that it is a bad copy.
+**Ruled out.** The carry's own arithmetic: 40,300 random edits in node, each compared with a copy made whole, 0 differ.
+**Every other typed-array `.set(` between the write and the copies**, by reading:
 
-**Tried here.** In node, with the game's own functions: an edit written in as `netIn` does, then nothing carried or dropped (as
-after a throw), then the next zoom's copy made. 304 of 400 edits gave stray joins, 14 on average and at most 28, in networks of
-200 pieces; none before the edit. In a browser it was **not** shown: one run (4 lines, NYC, copies forced, 3 zooms, no strays)
-had its test edit refused, so nothing was thrown, and the repeat got no core within 15 minutes. What overran is not reproduced.
+| Where | Can it overrun? |
+|---|---|
+| `rendererStrokes.ts#staged` | **yes, when two stretches overlap: the cause**, in the full sets and, with less spare room, the copies |
+| `strokePost.ts` (inside `netIn`) | no: sizes checked in `planStrokes` before |
+| `renderer.ts#fullValues` | no: the old length is checked, runs lie within the count |
+| `slotted`'s `held.set`, `writeSegs`, `keepTexture` | no: bounded by the runs, the layout, offset 0 |
+| `carryLod`: `patchSignificance`, `patchSimplified`, `bandFull` | no: covered by the 40,300 edits |
+| `oneWayMarks.ts` (chevrons), `copyBands`, `chunkBoxesLater` | not settled by reading |
 
-**Ruled out.** The carry itself: 40,300 random edits in node (`strokeRuns`, `StrokeSender.post`, `planStrokes`,
-`patchSignificance`, `patchSimplified`), each compared with a copy made whole: 0 differ, 0 strays. By reading: a timer job
-outliving an edit (guarded by `lodOf.get(s) !== st`), a staged network dropped or overtaken (serials differ, whole upload).
+## 3. Landing 1 (T-8733): an edit that fails to draw is drawn again, and counted
 
-| Possible cause | Would it look like A? | The one measurement that tells |
+**Is it still worth it?** With the cause fixed, a small part is. Kept: what costs nothing until something fails.
+
+| Part of the first plan | Now | Why |
 |---|---|---|
-| copy made from stale significance | yes | pieces' starts missing from the copy (`strayJoins`, below) |
-| stale or half-written buffers, wrong index range | no: pieces missing or doubled | `checkStrokes` readback, already in the report |
-| two drawings reading different contents (gathered buffer) | no: whole pieces only | same |
-| lost context | no; A's report had none lost | lost/restored counts, already in the report |
-| NaN or zero-length piece | single spikes or a vanished piece (T-3481) | NaN scan of `seg` |
-| phone chip works the corner out twice, differently | B: cut at tile edges | spikes go with `invariant gl_Position` |
-| too large numbers for the chip | wobble everywhere, not joins | - |
+| Catch in `setNetwork`, draw once more from scratch | **keep** | any throw there ends in this same picture, whatever its cause; about 15 lines |
+| One count line for it | **keep** | Anita's ask: we hear of it without a report. T-8743's `thrownLine` makes the line |
+| `strayJoins`, run when a player sends a problem report | **keep** | a report then says by itself whether it was A; one small function, no cost in play |
+| The same check after every copy made or carried, in slices | drop | work on every edit while zoomed out, for a cause nobody has seen since T-4401 |
+| `mendStrokes`, second time `wholeOnly`, the count of carries | drop | only served that check |
+| Names of the steps in `setNetwork` | drop | T-8743's function names say it |
 
-Reading corners back from the card (transform feedback) is not worth building: A is wrong before the card sees it, and B
-appears only in the tile pass, which a readback doesn't run.
+**What this gives up:** wrong lines from an unknown cause that throws nothing are not noticed by themselves, only in a report.
+If such a report comes (stray joins, and no page error), build the dropped check then.
 
-## 3. Landing 1: no copy joins two pieces, and a stopped network is taken again
+**Invariant:** after `setNetwork`, no simplified copy is left from the network before it unless it was carried to this one, also when something threw.
+Changing the order alone doesn't do it: `carryLod` needs the old copies until the end.
 
-**Invariant:** every place where a stroke set breaks (`runBreak`) starts a segment in each simplified copy of it.
-Nothing simpler works: fixing the order in `setNetwork` alone closes the one path we know, and the trigger isn't proven.
+- `renderer.ts#setNetwork`: its body moves, unchanged, to `takeNetwork`. `setNetwork` keeps the two sets it had and calls it in a `try`.
+  In the `catch`: for each of the two sets it had and the two it has now, `dropLodOf` and every `del()` of its `res` (deleting twice is harmless);
+  `track` and `lines` to null; count it; call `takeNetwork` once more. `this.net` is the new network by then, so that is a whole upload.
+  Old buffers go before new ones are made, so no double memory on a phone. A second throw goes on as today, and T-8743 counts it.
+- **Not** `restore`'s lines: those forget without freeing, as its context is lost. Here the context lives.
+- Callers need nothing: each goes on to its own next steps, which set the demand widths and fill again.
+- Not mended: a throw inside `netIn` itself (it runs once per network). Its writes are bounded (table above), and it is counted.
+- `crashCount.ts`: one signal `strokesMended` and its effect, like `demandRecovered`, at most one a page:
+  `thrownLine("network not drawn", err)`. Within the privacy page as it stands; no chip, zoom, browser, picture or save.
+- `strokeLod.ts`: new `strayJoins(s, first)`: how many breaks between pieces (`runBreak`, the one owner of that rule) have no merged segment starting there.
+- `overlay.ts#report`: one part more, `copies: 0 stray joins (track), 0 (lines)`, of the copies in view; `copies: none` when drawn whole.
 
-- `strokeLod.ts`: new `strayJoins(s, first, from, to)`: how many breaks between `from` and `to` have no merged segment starting
-  there. It reads `runBreak`, so the rule stays in one place.
-- `rendererStrokes.ts#workBand`: a last phase runs it in the same 8 ms slices before the copy is kept. Strays: the copy is not kept.
-- `rendererStrokes.ts#carryLod`: a carried copy is drawn at once, as now, and checked in slices from the next task (new
-  `checkCarried`, guarded like `workLod`), so the edit's own frame gets nothing added.
-- **Mending**, new `NetworkRenderer.mendStrokes(set, why)`: `setNetwork(this.net)`. Handed its own network, it already takes the
-  whole-upload path and drops every copy. The second time in one page, `strokeCheck.wholeOnly = true` as well, the existing
-  way of drawing without copies (slower zoomed out on big networks, right picture).
-- `renderer.ts#setNetwork`: its body moves to `takeNetwork`. If that throws, `setNetwork` forgets both stroke sets and their
-  copies (the lines `restore` has for this, shared as one helper `forgetStrokes`) and runs it once more, which is then a whole
-  upload. A second throw goes on as today. `takeNetwork` keeps the name of the step it is in (`guard`, `marks`, `widths`,
-  `track`, `lines`, `copies`, `tables`), so the count says where it stopped.
-- `crashCount.ts`: one new signal `strokesMended`, sent like `demandRecovered`: at most one a page. Lines:
-  `stray strokes in a track copy, made` / `..., carried`, and `network not drawn at widths: RangeError: offset is out of bounds`.
-- `overlay.ts#report` (the "map" line of a problem report), one part more: `copies: track made, lines carried over 12 edits, 0
-  stray joins; mended 1 (carried)`. The check is run there on the copies in view, so a report says at once if it was A.
-
-**Cost.** Measured here on 600,000 segments (more than all-Japan's sets): about 20 ms a copy, in 8 ms slices outside
-the frame, beside 103 ms to work out the significance. A typical game: under 2 ms. No memory. Nothing is added to a small game, which has no copies.
-
-**What is sent by itself.** The build, one line with numbers and paths taken out, phone or computer: what the privacy page
-already says for a failure, "also if the game then reopens by itself". No new promise. The graphics chip, the zoom or the
-browser would go beyond it and need Anita's yes and a new sentence there. Not needed for A, which is not the chip's doing, and
-for B the problem report has the chip. No pictures, no saves.
-
-**What the player will see.** Wrong lines last a fraction of a second after an edit, then the map is right, with no reload. Made
-copies are never shown wrong. No text, no button.
+**Order:** after T-8752 and T-8743 (it needs `thrownLine`, and both change `crashCount.ts`).
+**What the player sees:** an edit whose drawing fails comes out right a moment later. No text, no button. Changelog: none, or one raw item, area `track`.
+**Edit time:** a `try` around the same work. **Derived state:** none new. **Track rules:** 0 added, 0 removed.
+**Cost of `strayJoins`:** about 20 ms on 600,000 segments [measured], only when a report is made.
 
 **Readers** (grep, 2027-01-01)
-- `setNetwork`: main.ts:511, main.ts:1167, renderer.ts:1348 (`restore`), ui/StartLogo.tsx:45. All keep the name and get the retry.
-- `lodOf`: renderer.ts:378, 804, 1319; rendererStrokes.ts; checks/t4509-zoom-edits.mjs:35, 44; checks/t7650-lost-strokes.mjs:36.
-- `carryLod`, `dropLodOf`: renderer.ts:823, 825; rendererStrokes.ts:504, 512. `lodCarried`: renderer.ts:367, 821; rendererStrokes.ts.
-- `wholeOnly`: strokeCheck.ts (owner), rendererStrokes.ts:510, overlay.ts:294, strokeCheck.test.ts, checks/t7650-lost-strokes.mjs.
-- `runBreak`: strokeLod.ts, bandConstants.test.ts:4. `overlay.report`: ui/FeedbackPanel.tsx:84.
-
-**Edit time.** No whole-world scan in a loop, no cache skipped, nothing per preview. One pass over the set per edit while zoomed
-out, sliced, after the frame. `edit-work.mjs` must show no change in the edit's own work.
-**Derived state.** One counter of edits a copy was carried through, on `StrokeLodState`, for the report; 0 when made, copied by `carryLod`.
-**Track rules.** 0 rows added, 0 removed.
+- `setNetwork`: main.ts:511, main.ts:1167, `renderer.ts#restore`, ui/StartLogo.tsx:45. All keep the name.
+- `dropLodOf`: renderer.ts, rendererStrokes.ts. `runBreak`: strokeLod.ts, bandConstants.test.ts.
+- `overlay.report`: ui/FeedbackPanel.tsx:84, and **checks/t7650-lost-strokes.mjs:155, whose pattern matches the line's exact tail: change it with the new part.**
+- `lodOf`: checks/t4509-zoom-edits.mjs, checks/t7650-lost-strokes.mjs; unchanged.
 
 **Tests**
-- New `strokeLod.test.ts`: a sound copy has 0 strays; the last network's significance over an edit's arrays has some; the sliced
-  check agrees with the whole one. Model: `artifacts/trainworld/scratch/stray-lines/fuzz.test.ts` (a few seeds, under a second).
-- `checks/t7650-lost-strokes.mjs`, which already forces copies on a small NYC game: two steps more. (1) `guard.setNetwork` throws
-  once during an edit: afterwards 0 strays at two zooms, the edit is drawn, one count line with its step. (2) A carried copy's
-  `first` loses an entry: mended within a second; a second time: `wholeOnly`. About 20 s more. Start from `artifacts/trainworld/scratch/stray-lines/throw.mjs` (its throw was never reached: the edit must be one the game accepts).
-- `crashCount`'s existing test takes the new lines: numbers and paths gone.
-- Stop if `npm run test:ts` or the smoke check differs from master, or `mendStrokes` runs in any check that doesn't force it: that is fault A
-  caught in the act. Report the step and the edit.
+- New `app/src/map/strokeLod.test.ts`: a sound copy has 0 stray joins; the last network's significance over an edit's arrays has some. Model:
+  `artifacts/trainworld/scratch/stray-lines/thrown.test.ts`, a few seeds.
+- `checks/t7650-lost-strokes.mjs`, on its small New York game with copies forced: an edit while `guard.setNetwork` throws once (before the sets are
+  replaced), then one while `lodOf.get` throws once (after). Each time: the edit is drawn, 0 stray joins at two zooms, no WebGL error, one count line in
+  all. Use an edit the game accepts: `toggleStop` on a line's last stop. About 20 s more.
+- `crashCount`'s test takes the new line.
 
-**Done:** `npm run check --prefix trainworld/app`; the two test files by `npm run test:ts --prefix trainworld/app <file>`;
-`node trainworld/checks/t7650-lost-strokes.mjs <own Vite>`; `edit-work.mjs <tree> --saves typical`, then `big`;
-`node trainworld/checks/gates.mjs --change fix`. Changelog: one raw item. One builder run (Opus: the order inside `setNetwork` is delicate).
+**Docs:** `docs/architecture.md`, "Patches" and "Drawing and picking". **Budget:** "App logic", by `edit-work.mjs`.
+**Done:**
+- `npm run check --prefix trainworld/app`
+- `npm run test:ts --prefix trainworld/app src/map/strokeLod.test.ts`, and the same for crashCount's test
+- `node trainworld/checks/t7650-lost-strokes.mjs <own Vite>`, and `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `big`.
+  Master's results for both are not known here: run them on master first
+- `node trainworld/checks/gates.mjs --change fix`
+
+One builder run (Opus: what is freed, and when, is delicate).
 
 ## Production files
 
+- trainworld/app/src/map/renderer.ts#setNetwork#takeNetwork (`takeNetwork` new)
 - trainworld/app/src/map/strokeLod.ts#strayJoins (new function)
 - trainworld/app/src/map/strokeLod.test.ts (new file)
-- trainworld/app/src/map/rendererStrokes.ts#workBand#carryLod#checkCarried (`checkCarried` new)
-- trainworld/app/src/map/rendererParts.ts#StrokeLodState
-- trainworld/app/src/map/renderer.ts#setNetwork#takeNetwork#mendStrokes#forgetStrokes#restore (`takeNetwork`, `mendStrokes`, `forgetStrokes` new)
 - trainworld/app/src/map/overlay.ts#report
 - trainworld/app/src/game/crashCount.ts#strokesMended (new signal)
 - trainworld/checks/t7650-lost-strokes.mjs
@@ -180,22 +178,16 @@ out, sliced, after the frame. `edit-work.mjs` must show no change in the edit's 
 
 ## Deletes
 
-Nothing is replaced. The lines of `restore` that forget strokes move into `forgetStrokes`.
+Nothing is replaced.
 
-## 4. Landing 2, a task of its own: phones (B)
+## 4. Phones (B), T-8742
 
-`invariant gl_Position;` in `strokeShaders.ts#STROKE_VS`, the step T-7408 named for spikes that remain, and they did (Adreno 830, 0.5.2.1).
-It makes the phone's two passes work a corner out the same way. Unproven, and can't be seen here; cost at most a few percent of a
-stroke draw. The report's `picture 0x` also says that phone drew without the smoothed picture: read why in `StrokeCache` first.
-File: `trainworld/app/src/map/strokeShaders.ts#STROKE_VS`. Test: the shader compiles and a NYC picture is the same before and after.
+Not helped by any of this. `invariant gl_Position;` in `strokeShaders.ts#STROKE_VS`, the step T-7408 named for spikes that remain: it makes a
+phone's two passes work a corner out the same way. Unproven, and can't be seen here. The report's `picture 0x` also says that phone drew without
+the smoothed picture: read why in `StrokeCache` first. Test: the shader compiles, and a New York picture is the same before and after.
 
-## 5. After landing 1
+## 5. Afterwards
 
-The counts name the step that throws. Then fix that `set` and keep the check. No counts and no reports in three weeks: close A.
+No new report of A and no `network not drawn` count in three weeks after the repair is live: close A.
 
-## Not asked for
-
-- A count of every uncaught page error, same form and limits, would have shown the Manila error on 12-19. Worth its own task.
-- Keep each published bundle's source maps in `artifacts/trainworld/publish/`, so a page error in a report can be read.
-
-VERDICT: build landing 1 now; landing 2 as its own small task.
+VERDICT: release T-8752; build landing 1 as cut down here, after T-8743; T-8742 on its own.

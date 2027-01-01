@@ -51,7 +51,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8732 [P2] {L:releases} {after:T-8720} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
-- T-8743 [P3] {L:releases} Each release keeps what its error lines need
+- T-8743 [P3] {L:releases} Each release keeps what its error lines need (taking, 2027-01-01, agent relmaps)
   - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
   - Goal: An error line from a live version leads to the line of code
 
@@ -131,7 +131,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
   - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
   - Goal: Places come with openly licensed satellite pictures that look as good as today's
-- T-8753 [P3] {L:steam} {after:T-8736} The downloadable game is packed into an installer for Windows
+- T-8753 [P3] {L:steam} {after:T-8736} {waits:a plan, being written} The downloadable game is packed into an installer for Windows
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list; updates and signing are to be settled in its plan.
   - Goal: One file a player downloads, installs and plays with
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
@@ -258,9 +258,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8733 [P1] {L:map-look} {waits:diagnosis and a plan, being written (notes/stray-lines-plan.md)} The game notices stray lines and reports them
-  - Context: Anita 01-01: straight lines all over the map still happen to players, we can't reproduce it and have no diagnosis. T-7408 tried one fix, cause unproven. She suggests the game catches it and sends it.
-  - Goal: A browser that draws stray lines notices, mends the map itself, and we learn which step failed
+- T-8733 [P1] {L:map-look} {waits:T-8752 then T-8743 on master} The game notices stray lines and reports them
+  - Context: The cause is found and repaired in T-8752. Left is landing 1 of notes/stray-lines-plan.md, cut down 01-01: a catch in setNetwork that frees both sets and draws once more, one count through T-8743's thrownLine, and a stray-line check when a player sends a report.
+  - Goal: A failed map update draws itself again, is counted, and a player's report says if stray lines are on the map
 - T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
   - Context: Landing 2 of notes/stray-lines-plan.md: spikes and broken track on Adreno 650 and 830 phones, the second on 0.5.2.1, after T-7408's first try. invariant gl_Position in the line shaders; unproven, can't be tested here.
   - Goal: No new report of spikes from an Adreno phone in the two weeks after the update
@@ -283,7 +283,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8642 [P4] {L:attractions} {waits:world data's data run, the code is in} Jinji Lake's point stands in the lake
   - Context: The code landed; left is the data run after 0.6.
   - Goal: Those sights stand on their shore and get drivers
-- T-8754 [P2] {L:attractions} Galapagos and San Andres get their real sights
+- T-8754 [P2] {L:attractions} {waits:world data plans it, after T-8722 is on master} Galapagos and San Andres get their real sights
   - Context: Anita 01-01: 'galapagos might be fun lets have those too. theyd be fun tourist spot'. Both become zones in batch 8. Counted: Tortuga Bay 140,224, Las Grietas 131,793, the tortoise center by the Darwin Station 148,499, Johnny Cay about 200,000. The script refuses islands and lacks these places: it needs a small table of hand-placed sights. Rows: scratch/attrrun/islands.md.
   - Goal: Tourists visit Santa Cruz's beaches and tortoises and San Andres' Johnny Cay, and Baltra airport has its 527,526 passengers
   - Other: attractions_json.py (after t8722), airport_passengers.csv
@@ -571,7 +571,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: The code is in and the line file is proven equal. Left, world data's: bfb's missing unit, the map file links, India's batch 5 run with the added zones, then check.py after (notes/T-7722.md).
   - Goal: Every town in Nepal and Bhutan belongs to its own country
   - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
-- T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone (taking, 2027-01-01, agent gaps50)
+- T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone
   - Context: Samarkand's southwest: 98,750 people in no zone (report 1797256029). Gaps between zones are filled only up to 50 km2 (PIECE_MAX_KM2 in zone_borders.py), and a unit's leftover is kept only from 10% or 200 km2. Isfahan's north edge (141 km2) and Formosa in Argentina look the same, untested. Table: scratch/batchready/ready.md.
   - Goal: People between two zones belong to one of them, before Uzbekistan's turn in batch 6
   - Other: zone_borders.py, osm_units.py
@@ -579,6 +579,14 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: 01-01: about 4.6M people in 60 places are in no zone though the planner's rules read wrong there (scratch/norow/report.md). Its density test counts empty desert, and its distance test starts from the district's middle, not its people. What it leaves out stands in world_plan.json. The clear ones join batches 6 to 8 by hand.
   - Goal: A run's start lists each district over 20,000 people in no zone whose people live close together or near enough, and each one a zone holds without naming it
   - Other: world_plan.py, notes/T-5059.md
+- T-8755 [P2] {L:borders} The plan follows towns the border step moves
+  - Context: 01-01: the detached-piece rule (T-6033) gave whole towns to the zone around them, but the plan rows kept them, so Dhaka, Chattogram and Kishoreganj failed the gate. Moved by hand that night (scratch/bgdparked/edit.py). China's batch had none: its pieces were parts of big districts.
+  - Goal: When the border step gives 90 percent or more of a district to a neighbor, its plan row names it, before batch 6 builds
+  - Other: zone_borders.py prepare, world_run.py, gate_record.py
+- T-8756 [P3] {L:borders} Indian zones give back Bangladeshi land
+  - Context: As T-7722 did for Nepal and Bhutan. People of Bangladesh in Indian zones outside batch 5: zik 119,000, dit 78,000, blu 44,000, gig 42,000, jlp 26,000, nka 18,000, dhu 14,000 (rough lines). clr would fail its gate if rebuilt. Table: scratch/bgdparked/.
+  - Goal: Bangladesh's border towns are in Bangladesh's zones, with the small India update (Bhachau, the islands)
+  - Other: country_rules.py LINES, notes/T-7722-plan.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
