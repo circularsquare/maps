@@ -374,7 +374,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   stops at once and says so instead of spending its limit (T-5708): the full rebuild is its own queue job. A failure is a report problem that parks nothing and does not stop the freeze: the old table stays, and a zone missing
   from it takes the drive rule. Then `@corridors` (T-4199, `tools/corridor_file.mjs`; log `join.corridors.log`, about
   10 s) makes the market's corridor file for the rows and drives now; a failure is a report problem, and loads work the
-  corridors out themselves until a demand WASM build makes it. A new zone needs no terrain step: track is priced from the world's terrain blocks
+  corridors out themselves until a demand WASM build makes it. Once it is made, `zones.py --inter` (T-3077; log
+  `join.inter.log`, about 20 s) reads it and every registered zone's market file for the registry's `interTrips` (zones.md 6), under the `registry`
+  lock. It covers the whole world each time, since a rebuilt zone moves its neighbours' figures. A failure of either step
+  is a report problem and the old figures stay; a zone with none is shown as the market's result has it. A new zone needs no terrain step: track is priced from the world's terrain blocks
   (`data/terrain-world-v2/`, T-2901), which hold all land. Then a check that every file `vite.config.ts` copies into a
   production build exists for each shipped pack (it copies the registry's packs, so nothing more
   needs listing). Then `realms.py` assigns each zone's realm and writes `data/packs/realms.geojson` (T-975).
@@ -625,7 +628,7 @@ hand-made tier 0 packs; `--through "tier0 {id} --everyday"` runs that step on ev
 alone; `--backup NAME` backs up into `data/work/NAME/`); `cross_everyday --group auto`; `market_zones --full --workers N`
 (`--ids` selects regions for `cross`, then `market` includes the named zones and all registered
 members of each pair file whose solved list includes one of them). The gate keeps the named zones. Next come every zone's
-`localTrips`; the figures gate (`pack_gate.py --no-browser`) in N processes; `t2213_packs_load.py` against
+`localTrips`, then `@corridors` and `zones.py --inter` as in a solve's join (a failure prints a PROBLEM line and the pass goes on); the figures gate (`pack_gate.py --no-browser`) in N processes; `t2213_packs_load.py` against
 the baseline; `freeze.py`. Logs and times in `../artifacts/trainworld/light_pass/<batch>/`. A pack whose
 step failed stays res-9 in data/packs (or stays merged if `--undo` did not run) and the run stops after that step, listing the failed plan ids (`failed.txt`):
 rerun with the two printed commands. `plan` prints the id lists and writes nothing.

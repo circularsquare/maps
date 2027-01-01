@@ -15,7 +15,8 @@ Steps, in order (each its own process and log in ../artifacts/trainworld/light_p
              `--through TEMPLATE`: that step for every pack instead, e.g. "tier0 {id} --everyday")
   cross      cross_everyday.py --group auto with N threads (universities cross zone lines)
   market     market_zones.py --workers N --full: every zone file and every market row
-  trips      zones.local_trips: every registered zone's localTrips in the registry, in N processes
+  trips      zones.local_trips: every registered zone's localTrips in the registry, in N processes; then the market's
+             corridor file (`@corridors`) and from it every zone's interTrips (zones.py --inter)
   gate       checks/pack_gate.py --no-browser over every pack, in N processes, figures and rates
   load       checks/t2213_packs_load.py after.json --against the baseline
   freeze     freeze.py
@@ -288,6 +289,9 @@ class Run:
 
     def trips(self):
         self.step("trips", self.tw("light_pass", "trips"), env=self.threads())
+        if self.step("corridors", self.tw("@corridors"), check=False) or self.step("inter", self.tw("zones", "--inter"), check=False):
+            print("  PROBLEM: cities' trips to other places (interTrips) not worked out again, so the map shows the old ones "
+                  "(again: world_run.py step @corridors, then step zones --inter)", flush=True)
 
     def gate(self):
         exe = self.exe

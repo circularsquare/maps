@@ -1492,9 +1492,15 @@ class Run(Rebuild):
         ok, _, tail = self.step("@corridors", [], f"{L}.corridors.log", threads=1, limit=600)
         if not ok:
             self.problem(
-                f"MARKET CORRIDOR FILE NOT MADE (a stale fareBits.json, no drives or a script failure): browsers would refuse it, so loads work the corridors out at the old speed; "
-                f"fix it before a publish (again: world_run.py step @corridors): {str(tail)[-300:]}")
+                f"MARKET CORRIDOR FILE NOT MADE (a stale fareBits.json, no drives or a script failure): browsers would refuse it, so loads work the corridors out at the old speed, "
+                f"and cities' trips to other places (interTrips) stay the old ones; "
+                f"fix it before a publish (again: world_run.py step @corridors, then step zones --inter): {str(tail)[-300:]}")
             print("PROBLEM: market corridor file not made; see the report's problems", flush=True)
+            return
+        # T-3077: read from the file just made, so without one the registry keeps its old figures
+        ok, _, tail = self.step("zones", ["--inter"], f"{L}.inter.log", threads=1)
+        if not ok:
+            self.problem(f"cities' trips to other places not worked out again, so the map shows the old ones (again: world_run.py step zones --inter): {str(tail)[-300:]}")
 
     def commit_outputs(self, sync_only=False):
         """T-4760, T-5896: commit pipeline files and sync master's game json from the newest freeze (run_commit.py)."""

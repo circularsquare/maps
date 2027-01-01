@@ -2,6 +2,7 @@
 
     python pipeline/zones.py            register built non-city zones, then every zone's local trips
     python pipeline/zones.py --trips    only the local trips
+    python pipeline/zones.py --inter    only every zone's trips with other places (`inter_trips`), after `world_run.py step @corridors`
 
 1. Every `build_city.CITIES` entry with `"kind": "zone"` whose pack is built and that the registry
    lacks is appended to `app/src/game/registry.json`: a market place (ids are positions: append
@@ -85,12 +86,31 @@ def local_trips(reg, jobs=None):
     return {i: v[0] for i, v in trips.items()}
 
 
+def inter_trips(reg):
+    """T-3077: each registered zone's trips a day with other places with no rail (`interTrips`: [longer trips and commutes,
+    everyday outings], tools/inter_trips.mjs). The whole world each time, about 20 s: a rebuilt zone moves its neighbours' too."""
+    r = subprocess.run(["node", str(ROOT / "tools/inter_trips.mjs")], stdout=subprocess.PIPE, encoding="utf-8",
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode:
+        raise SystemExit(f"inter_trips.mjs failed (exit {r.returncode})")
+    trips = json.loads(r.stdout)
+    for c in reg["cities"]:
+        c["interTrips"] = trips[c["id"]]
+    return trips
+
+
 if __name__ == "__main__":
+    only_inter = "--inter" in sys.argv[1:]
+    if only_inter:
+        shared_lock.wait_app(ROOT)  # it loads app/ and the demand WASM
     with shared_lock.held("registry", "zones.py"):  # T-786
         reg = shared_lock.read_json(REG)
-        if "--trips" not in sys.argv[1:]:
-            print("registered:", register(reg) or "none")
-        print("local trips:", local_trips(reg))
-        for c in reg["cities"]:
-            c["box"] = zone_boxes.box(c["id"])  # T-302
+        if only_inter:
+            print(f"{len(inter_trips(reg))} zones' interTrips")
+        else:
+            if "--trips" not in sys.argv[1:]:
+                print("registered:", register(reg) or "none")
+            print("local trips:", local_trips(reg))
+            for c in reg["cities"]:
+                c["box"] = zone_boxes.box(c["id"])  # T-302
         shared_lock.write_atomic(REG, json.dumps(reg, indent=2, ensure_ascii=False) + "\n")

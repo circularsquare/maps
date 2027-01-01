@@ -17,6 +17,8 @@ export type CityId = string;
  * `name` is the shown name and `aliases` every other name search finds it by (T-825, game/zoneNames.ts).
  * `localTrips`: its local trip legs a day with no rail (pipeline/zones.py), for the far-zoomed
  * bubble of a zone not opened.
+ * `interTrips`: its trips with other places on the average day with no rail, [longer trips and commutes, everyday
+ * outings] (pipeline/zones.py `--inter`), which stand in until the market's result has them (corridorFigures.ts `outsideTrips`).
  * `market`: the city's place in the regional market, or -1 for one outside it (Toronto, T-277).
  * `place`: its place in the world market (every zone has one; `market` is the Northeast joint
  * commute gravity's). Its market row is in market-rows.json, fetched once a market pack opens
@@ -26,7 +28,7 @@ export type CityId = string;
  * (pipeline/zone_boxes.py, T-302), so where a zone is is known without fetching its files.
  * `country`: ISO 3166 alpha-2. `realm`: the realm it shows with (T-975, game/realms.ts;
  * pipeline/realms.py). */
-export interface City { id: CityId; name: string; aliases: string[]; kind?: "city" | "zone"; country?: string; realm?: string; origin: { lon: number; lat: number }; center: [number, number]; zoom: number; utcOffset?: number; market: number; place: number; localTrips?: number; box?: [number, number, number, number] }
+export interface City { id: CityId; name: string; aliases: string[]; kind?: "city" | "zone"; country?: string; realm?: string; origin: { lon: number; lat: number }; center: [number, number]; zoom: number; utcOffset?: number; market: number; place: number; localTrips?: number; interTrips?: [number, number]; box?: [number, number, number, number] }
 interface Registry {
   world: string;
   /** T-309: the UTC offset the game clock counts world time in (game/localTime.ts) */

@@ -11,7 +11,8 @@
 //   selection, every city is one bubble of its longer trips, the focused city too, in place
 //   of the focused city's own bubbles (T-186). A click on one selects the city (a `city`
 //   selection): it is drawn outlined, with one bubble per other city for the trips between them.
-//   These come from the market's corridors (`intercityDemand`), each new result shown as it lands.
+//   These come from the market's corridors (`intercityDemand`), each new result shown as it lands; before
+//   one, a city's trips with other places are the registry's (`outsideTrips`).
 //
 // Up close every far 6 km zone outside the focused market with a trip or more is shown, and those of
 // the focused market from OWN_FAR_M out (T-4140). Regional zooms aggregate a
@@ -35,7 +36,7 @@ import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
 import { askMarketTrip, marketKinds, openFarTrip, tripOpenedFrom, workedOut } from "../game/trip";
 import { cityDemandViews, demandView, intercityDemand, INTERCITY_PLACES, intercitySelection, retryStale, rowsLanded, rowsOf, type IntercitySelection, type PlaceFlows } from "../game/demand";
 import { builtCities } from "../game/worldTotals";
-import { ROW, rowKinds, shownMarket, Z, zoneOf, zoneRowOf, type MarketPairs } from "../game/corridorFigures";
+import { outsideTrips, ROW, rowKinds, shownMarket, zoneOf, zoneRowOf, type MarketPairs } from "../game/corridorFigures";
 import { count } from "../game/format";
 import { BUBBLE_ALPHA, bubbleColour, purposeColour3, purposeSchemeOn, rgb, setBubbleColours, setBubbleShade, shareUnknown, START_TIER_FILL, UNBUILT_FILL } from "../game/palette";
 import { inactiveCities, isInactive } from "../game/inactiveCities";
@@ -44,7 +45,7 @@ import { lineSetUp, startTier, type StartTier } from "../game/startDifficulty";
 import { longKind, PURPOSE_CLASS, purposeWords, type PurposeKey } from "../game/purposes";
 import { tripsAmount } from "../game/tripText";
 import { holidayShare, loadMarketRows } from "../game/marketRule";
-import { display, purposeFilter, selection, mapShade, shownDayPhrase } from "../game/ui";
+import { display, marketOff, marketRun, purposeFilter, selection, mapShade, shownDayPhrase } from "../game/ui";
 import type { CommutersOneWay, Selection } from "../game/types";
 import { DISC, RES_AREA_M2 } from "../workers/commutersProtocol";
 import { anchorVersion } from "./anchorVersion";
@@ -206,8 +207,6 @@ interface Marks {
 
 /** T-2136: how many zones' rows are asked ahead (game/demand.ts keeps 48 places' or sets') */
 const PREFETCH_PLACES = 16;
-/** the city view's market figures before any result (`MarketPairs.totals` all zero) */
-let noPairs: Float64Array | null = null;
 
 const discLngLats = new WeakMap<Marks, Float64Array>();
 function lngLats(m: Marks): Float64Array {
@@ -367,46 +366,42 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   /** One bubble per city, or a selected city and one bubble per other city (T-186). */
   const renderCities = (selected: string | null) => {
     const a = anchor();
-    // T-801: before any market result (a start on the world map) the overview is the local trips
-    // alone, and stays while a zone is selected, since its pairs need a solve
+    // T-801: before any market result (a start on the world map) the overview stays while a zone is
+    // selected, since its pairs need a solve
     const pairsIn = market;
     if (!pairsIn) selected = null;
     const own = selected ? cityById(selected) : null;
-    const totals = pairsIn?.totals ?? (noPairs ??= new Float64Array(Z * 3));
     const ownZone = own ? zoneOf(own.place) : -1;
     // T-2136: the selected zone's rows come from a worker; drawn again as they land (`rowWanted`)
     const row = pairsIn && ownZone >= 0 ? zoneRowOf(pairsIn, ownZone) : null;
     rowWanted = !!pairsIn && ownZone >= 0 && !pairsIn.rows.has(ownZone);
-    const at = (m: Float64Array | null, z: number, w = 3) => (!m || z < 0 ? { all: 0, rail: 0, air: 0 } : { all: m[w * z], rail: m[w * z + 1], air: m[w * z + 2] });
-    // (only ever the selected zone's pairs)
-    const pair = (a: number, b: number) => {
-      const z = zoneOf(b), r = zoneOf(a) === ownZone ? row : null;
-      return { ...at(r, z, ROW), walk: r && z >= 0 ? r[ROW * z + 3] : 0 };
+    /** the selected zone's trips with place `b` */
+    const pair = (b: number) => {
+      const z = zoneOf(b), [all, rail, air, walk] = row && z >= 0 ? row.subarray(ROW * z, ROW * z + 4) : [0, 0, 0, 0];
+      return { all, rail, air, walk };
     };
-    const total = (a: number) => at(totals, zoneOf(a));
-    // T-3503: a zone's everyday outings across its lines on foot
-    const interWalk = (a: number) => (pairsIn && zoneOf(a) >= 0 ? pairsIn.walk[zoneOf(a)] : 0);
     // T-276: zoomed out, a zone is one bubble as if it were one place: its local trips (the city
-    // view's, or with no rail the pipeline's count for a zone not opened) and the regional
-    // layer's trips to and from it (commutes between zones and longer trips)
+    // view's, or with no rail the pipeline's count for a zone not opened) and its trips to and from
+    // other places (`outsideTrips`)
     const local = cityDemandViews.peek();
     const opened = openedZones.peek();
     const tiered = !lineSetUp.peek();
     const loads = zoneLoads.peek();
     const day = shownDayPhrase.peek();
     // T-2748: a zoom step reuses the points and, within a tenth of a zoom level, their spacing; only the discs change
-    const inputs = [pairsIn, own, row, local, opened, tiered, loads, day, shownRealms.peek()];
+    const inputs = [pairsIn, own, row, local, opened, tiered, loads, day, shownRealms.peek(), marketOff()];
     const zoom = map.getZoom();
     const zq = zoomTenth(zoom);
     if (!cityPoints || inputs.some((x, k) => x !== cityPoints!.inputs[k])) {
       cityPoints = { inputs, all: CITIES.flatMap((c) => {
       const isOwn = c === own;
-      let t = { walk: 0, ...(!own || isOwn ? total(c.place) : pair(own.place, c.place)), none: 0 };
+      const inter = outsideTrips(c, pairsIn, local.has(c.id));
+      let t = { walk: 0, ...(!own || isOwn ? { all: inter.all, rail: inter.rail, air: inter.air } : pair(c.place)), none: 0 };
       if (!own) {
         // T-576: a zone's local walking is green; a zone not opened has no walk split (its walk is
         // inside `all`, so it draws as the rest)
         const v = local.get(c.id), lm = localModes(v);
-        t = { all: t.all + (v ? v.tripsPerDay : c.localTrips ?? 0), rail: t.rail + (v ? v.railTripsPerDay : 0), air: t.air, walk: (lm?.walk ?? 0) + interWalk(c.place), none: lm?.none ?? 0 };
+        t = { all: t.all + (v ? v.tripsPerDay : c.localTrips ?? 0), rail: t.rail + (v ? v.railTripsPerDay : 0), air: t.air, walk: (lm?.walk ?? 0) + inter.everyday[2], none: lm?.none ?? 0 };
       }
       // T-421: a zone still loading has its bar instead
       // T-975: the overview leaves out the realms not shown; a selection's far ends draw everywhere
@@ -437,16 +432,13 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
         const localLine = tr("intercityView.within", { count: count(localAll), when: day, name: tPlace(c.id, c.name) });
         const lm = localModes(v);
         const localBar = lm ? modeBar(lm.train, lm.walk, lm.drive, lm.none, 1, zoneTransit(v, c.id)) : "";
-        const inter = total(c.place);
         const interLine = tr("intercityView.interCity", { count: count(inter.all), when: day, name: tPlace(c.id, c.name) });
-        const iw = interWalk(c.place);
-        const interBar = modeBar(inter.rail, iw, Math.max(0, inter.all - inter.rail - iw - inter.air), 0, 1, zoneTransit(demandView.peek(), c.id, true), inter.air);
-        // T-3074: before any market result the inter-city figure is unknown, not 0: leave its row out
-        // T-3658: a 0 just means it is not calculated yet: leave the row out then too
-        const known = pairsIn && Math.round(inter.all) > 0;
+        const iw = inter.everyday[2];
+        const interBar = inter.solved ? modeBar(inter.rail, iw, Math.max(0, inter.all - inter.rail - iw - inter.air), 0, 1, zoneTransit(demandView.peek(), c.id, true), inter.air) : "";
+        const between = shownCount(inter.all) ? [interLine, interBar] : [];
         return !own
-          ? [localLine, localBar, ...(known ? [interLine, interBar] : []), ...(tier ? [tr("intercityView.startTier", { tier })] : [])]
-          : known ? [interLine, interBar, `(${localLine})`] : [localLine, localBar];
+          ? [localLine, localBar, ...between, ...(tier ? [tr("intercityView.startTier", { tier })] : [])]
+          : between.length ? [...between, `(${localLine})`] : [localLine, localBar];
       };
       return [{ ...t, city: c, isOwn, tag, unbuilt, tier }];
     }).sort((a, b) => b.all - a.all), zq: NaN, spaced: [] };
@@ -598,6 +590,8 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   effect(() => {
     display.value.bubbleSize;
     display.value.commuters;
+    display.value.intercityTrips; // (with `marketRun`, what `marketOff` reads)
+    marketRun.value;
     mapShade.value;
     openedZones.value; // T-976: a zone opening turns its dot into a bubble
     inactiveCities();

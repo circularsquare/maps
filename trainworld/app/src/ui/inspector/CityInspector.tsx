@@ -5,9 +5,9 @@
 // Cities tab opens it too, the city view (T-1438), with CityDetails.tsx's rows around these.
 
 import { cityById, type CityId } from "../../game/cities";
-import { cityDemandViews, demandView, intercityDemand, INTERCITY_PLACES } from "../../game/demand";
+import { cityDemandViews, demandView, INTERCITY_PLACES } from "../../game/demand";
 import { transitParts, zoneTransit, type TransitShares } from "../../game/transitModes";
-import { placeFigures } from "../../game/corridorFigures";
+import { outsideTrips, placeFigures, shownMarket } from "../../game/corridorFigures";
 import { count, exact } from "../../game/format";
 import { zoneLoads } from "../../game/loading";
 import { t, tSeries } from "../../i18n";
@@ -51,13 +51,6 @@ function TripsBar({ label, tip, kind, city, parts, goals }: { label: string; tip
   );
 }
 
-/** T-3503: a place's everyday outings across its zone lines (`IntercityDemand.everyday`): legs, rail, walking, and
- * (T-2216) those between two lands that no rail takes, which have no way. */
-function everydayOf(e: number[] | undefined, place: number): [number, number, number, number] {
-  for (let i = 0; e && i + 4 < e.length; i += 5) if (e[i] === place) return [e[i + 1], e[i + 2], e[i + 3], e[i + 4]];
-  return [0, 0, 0, 0];
-}
-
 export function CityInspector({ id }: { id: string }) {
   const city = cityById(id);
   // T-421: a zone still loading (its bar on the map) has no figures to state yet
@@ -67,7 +60,8 @@ export function CityInspector({ id }: { id: string }) {
   const market = loading ? null : placeFigures(city.place);
   const places = market ?? [];
   // T-3503: with the everyday outings across the zone's lines (walking some of them)
-  const ev = everydayOf(market ? intercityDemand.value?.everyday : undefined, city.place);
+  const view = cityDemandViews.value.get(id as CityId);
+  const ev = market ? outsideTrips(city, shownMarket.value, !!view).everyday : [0, 0, 0, 0];
   const interAll = places.reduce((s, [, p]) => s + p.all, 0) + ev[0];
   const interRail = places.reduce((s, [, p]) => s + p.rail, 0) + ev[1];
   const interWalk = ev[2];
@@ -75,7 +69,6 @@ export function CityInspector({ id }: { id: string }) {
   // T-2216: trips with no road and no flight that no line carries (islands)
   const interNone = places.reduce((s, [, p]) => s + p.none, 0) + ev[3];
   // within the zone: the open zone's modelled split, or only a count for a zone not opened
-  const view = cityDemandViews.value.get(id as CityId);
   const lm = localModes(view);
   const localAll = view ? view.tripsPerDay : city.localTrips ?? 0;
   // the title mark is the zone's bubble colour (map/intercityView.ts): local and inter-region together

@@ -698,6 +698,15 @@ totals come from a small summary written by the pipeline (`data/packs/zones.json
 trips a day by purpose with no rail). A click on one selects the zone and draws one bubble per
 other zone for the commutes and longer trips between them, as T-186 does for cities.
 
+**A zone's trips with other places before a solve** (T-3077): a zone nobody has opened shows the same trips to other
+places before and after a solve, on the map and in the city view (`outsideTrips` in `game/corridorFigures.ts`). The
+registry's `interTrips` holds two figures a zone, for the average day with no rail: its longer trips and commutes, and its
+everyday outings across its lines at both ends (`pipeline/zones.py --inter`, `tools/inter_trips.mjs`). The first stands in
+until the market has a result, which then gives every zone's. The second stands in until the zone is open and solved,
+since a result counts the everyday outings of open zones' packs only. So opening a zone can lower its figure until its
+neighbours are open too. The stored figures stay the average day's on any day shown, leave walkers in the driving part,
+and ignore a sandbox's own border multipliers. With intercity trips switched off none is shown.
+
 **Selection, the inspector and loading.** A non-city zone's city inspector is a city's. Search finds
 zones by name or alias (section 2, "Names"). Loading treats a zone as a city: opened when viewed or reached, its files fetched on
 demand. **Startup must not fetch every zone's files.** Each registry entry carries a `box` (west,

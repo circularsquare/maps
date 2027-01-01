@@ -3,7 +3,7 @@
 // asked; a computed or component that calls it works out again when they land.
 
 import { computed } from "@preact/signals";
-import { CITIES } from "./cities";
+import { CITIES, type City } from "./cities";
 import { shareCode, shareOf } from "./corridorShares";
 import { askEverydayPartners, demandByDay, eachCorridor, intercityDemand, INTERCITY_PLACES, marketComing, marketIn, NO_CORRIDORS, rowsLanded, rowsOf, type CorridorRows, type Corridors } from "./demand";
 import { borderRatios } from "./borderTable";
@@ -28,12 +28,12 @@ const ends = (from: number, to: number): [number, number] =>
   from === to || from >= PLACES || to >= PLACES ? [-1, -1] : [zoneOf(from), zoneOf(to)];
 
 /** The market's trips a day for the city view: each zone place's with every other place of the
- * market (`totals`, [trips, rail, air] at `zoneOf` index * 3), all modes, by train and (T-378) by
- * plane; and a zone place's with each other zone place (`zoneRow`). T-3503: `totals` take each zone
- * place's everyday outings across its lines too (`everyday`), and `walk` their walking. */
+ * market but its everyday outings (`totals`, [trips, rail, air] at `zoneOf` index * 3), all modes, by train and (T-378) by
+ * plane; and a zone place's with each other zone place (`zoneRow`). `outsideTrips` adds the two up. */
 export interface MarketPairs {
-  c: Corridors; totals: Float64Array; walk: Float64Array;
-  /** each zone place's everyday outings across its lines, [legs, rail, walking] at `zoneOf` index * 3 (what `totals` and `walk` took) */
+  c: Corridors; totals: Float64Array;
+  /** T-3503: each zone place's everyday outings across its lines, `EVE` numbers at `zoneOf` index * EVE: legs, rail,
+   * walking, and (T-2216) those between two lands that no rail takes, which have no way */
   everyday: Float64Array;
   rows: Map<number, Float64Array>;
   /** a selected zone place's everyday outings by partner place (`askEverydayPartners`), `undefined` once asked, null if unanswered */
@@ -42,21 +42,16 @@ export interface MarketPairs {
 /** the width of a `zoneRowOf` row's entry for a zone place: trips, rail, air, walking, and of the trips the
  * commutes and the everyday outings */
 export const ROW = 6;
+const EVE = 4;
 export function marketPairs(c: Corridors, everyday: number[] = []): MarketPairs {
-  const b = c.book.totals, totals = new Float64Array(Z * 3), walk = new Float64Array(Z), eve = new Float64Array(Z * 3);
+  const b = c.book.totals, totals = new Float64Array(Z * 3), eve = new Float64Array(Z * EVE);
   for (let i = 0; i + 4 < everyday.length; i += 5) {
     const z = zoneOf(everyday[i]);
-    if (z < 0) continue;
-    totals[3 * z] += everyday[i + 1];
-    totals[3 * z + 1] += everyday[i + 2];
-    walk[z] += everyday[i + 3];
-    eve[3 * z] += everyday[i + 1];
-    eve[3 * z + 1] += everyday[i + 2];
-    eve[3 * z + 2] += everyday[i + 3];
+    if (z >= 0) for (let k = 0; k < EVE; k++) eve[EVE * z + k] += everyday[i + 1 + k];
   }
   if (b.length) for (let z = 0; z < Z; z++) {
     const o = 3 * ZONE_PLACES[z];
-    totals[3 * z] += b[o] * c.longerScale + b[o + 1] * c.commuteScale;
+    totals[3 * z] = b[o] * c.longerScale + b[o + 1] * c.commuteScale;
     totals[3 * z + 2] = b[o + 2] * c.longerScale;
   }
   // the pairs with rail: their rail, and their longer trips by rail no longer by plane
@@ -64,13 +59,30 @@ export function marketPairs(c: Corridors, everyday: number[] = []): MarketPairs 
     const r = c.longerRail[k] + c.commuteRail[k], f = c.longerRail[k] * shareOf(c.railAir[k]);
     for (const z of ends(c.railFrom[k], c.railTo[k])) if (z >= 0) { totals[3 * z + 1] += r; totals[3 * z + 2] -= f; }
   }
-  return { c, totals, walk, everyday: eve, rows: new Map(), partners: new Map() };
+  return { c, totals, everyday: eve, rows: new Map(), partners: new Map() };
 }
 /** the shown day's, null before a result */
 export const shownMarket = computed(() => {
   const r = intercityDemand.value;
   return r ? marketPairs(r.corridors, r.everyday) : null;
 });
+/** A city's trips a day with other places: every kind and mode (`all`), by train and by plane, and the everyday outings
+ * among them as `MarketPairs.everyday` has them. `solved`: how they travel is known, from the market's result. */
+export interface OutsideTrips { all: number; rail: number; air: number; everyday: ArrayLike<number>; solved: boolean }
+const NO_EVERYDAY = [0, 0, 0, 0];
+/**
+ * `city`'s trips with other places, for the map and the city view alike, from the market's result `p` and the registry's
+ * stored figures. A city nobody has opened has the same trips before and after a solve: a result holds every city's longer
+ * trips and commutes, but the everyday outings of `opened` cities' packs only, so the rest keep their stored ones (no
+ * rail, no walking split). A registry without the figures leaves the result's own.
+ */
+export function outsideTrips(city: City, p: MarketPairs | null, opened: boolean): OutsideTrips {
+  const z = zoneOf(city.place), stored = marketOff() ? undefined : city.interTrips;
+  const got = p && z >= 0 && p.c.book.n > 0 ? p : null;
+  const everyday = stored && !(got && opened) ? [stored[1], 0, 0, 0] : got ? got.everyday.subarray(EVE * z, EVE * (z + 1)) : NO_EVERYDAY;
+  const [all, rail, air] = got ? got.totals.subarray(3 * z, 3 * z + 3) : [stored?.[0] ?? 0, 0, 0];
+  return { all: all + everyday[0], rail: rail + everyday[1], air, everyday, solved: !!got };
+}
 /** the last answer for each zone place's everyday partners, shown while a newer result's is asked */
 const lastPartners = new Map<number, Float64Array>();
 /**
@@ -103,7 +115,7 @@ export function zoneRowOf(p: MarketPairs, za: number): Float64Array | null {
   if (partners) {
     let all = 0, rail = 0, walk = 0;
     for (let i = 0; i + 3 < partners.length; i += 4) { all += partners[i + 1]; rail += partners[i + 2]; walk += partners[i + 3]; }
-    const [fa, fr, fw] = [all, rail, walk].map((s, k) => (s > 0 ? p.everyday[3 * za + k] / s : 0));
+    const [fa, fr, fw] = [all, rail, walk].map((s, k) => (s > 0 ? p.everyday[EVE * za + k] / s : 0));
     for (let i = 0; i + 3 < partners.length; i += 4) {
       const z = zoneOf(partners[i]);
       if (z < 0 || z === za) continue;

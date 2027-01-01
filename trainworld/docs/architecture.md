@@ -715,7 +715,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
 - **The registry is split**: `game/registry.json`,
   bundled with `zone-aliases.json` in one module shared by the page and workers,
   is the index of what is needed before a zone opens (each zone's id, name, kind, country, origin,
-  centre, zoom, box, place, UTC offset and `localTrips`; the market's frame, rule and place names);
+  centre, zoom, box, place, UTC offset, `localTrips` and `interTrips` ([zones.md](zones.md) 6); the market's frame, rule and place names);
   the world market's rows, the only per-zone detail, are `game/market-rows.json` (a hashed file in
   a build, with each nearby pair kept once in its last row in registry order), downloaded once by the page beside the
   first market pack and sent with it to the
