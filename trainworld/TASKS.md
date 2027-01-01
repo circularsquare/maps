@@ -230,7 +230,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
+- T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6, and Anita's answer a-2027-01-01-21} Visitors to an attraction near a zone border count once
   - Context: Step 1 (islands and 3 km reach) lands for 0.6. Left: 4,291 sights near a zone border send full visitors from every open zone near. notes/T-8614-3-plan.md shares them by the people near, with the game's border factors, one file made with each freeze. After T-8642's data run and Anita's answer on West Jerusalem and Ramallah.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
@@ -436,6 +436,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel
   - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
   - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
+- T-8659 [P3] {L:accounts-server} Who builds on a shared map, decided by one rule (taking, 2027-01-01, agent turnrule)
+  - Context: Second of four landings of T-5138's taking turns, notes/T-5138-A5-plan.md (landing 2), checked. The rule of its section 1 as one pure function, the shared record with its write id and own copy, and the four server calls. Switched off: nothing calls it yet.
+  - Goal: Played against random orders of two players and lost answers, every edit ends in the newest version or in an own copy.
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
