@@ -216,7 +216,7 @@ date moves nothing.
   status only outside this wait. With no calculation, missing map tiles show "Loading map…" after 3 s. Last of all, when
   zoomed in on a deactivated city with trip bubbles on (never at overview zoom, even with a trip purpose or bubble
   selected, nor in the city picker, "Isochrone map", or games with trips off), the tag names the city ("Osaka is
-  deactivated"), and its hover says to activate it in the Cities panel.
+  deactivated"), and its hover says to activate it in the Cities tab.
 
   The hover gives the time left for the entire wait in the loading card's words ("About 5 min left", "About 40 s left",
   "A few seconds left") once there is an estimate. While capped it adds "Time capped at 4x while calculating trips".

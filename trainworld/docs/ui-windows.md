@@ -516,7 +516,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - **Friends** [T-3850, `game/friends.ts`, `ui/Friends.tsx`, server `trainworld_friends.go`] is the last tab
   when Community and `trainworldFriends` are on. Off by default. Turning it on takes a display name and 60 minutes
   played with an account. Players who opt in can find one another by whole name (case and accents ignored).
-  Enter or a 600 ms pause searches. A request lasts 30 days. Declining quietly leaves Asked on the other side.
+  Enter or a 600 ms pause searches. A request lasts 30 days. Declining quietly leaves Request sent on the other side.
   Accepting shows each other's public networks, newest first, 12 per page. Turning off removes friends and requests,
   preserving blocks and declines. Blocking ends the friendship and prevents discovery and requests.
   Reports on an incoming request or friend go privately to the Community inbox for review and expire after 90 days.
@@ -531,7 +531,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   today (from the server's count), a name field when the
   account has no display name, a title field (starts as the game's name, 40 characters at most; blank sends the game's
   name; the server refuses a title or display name its word filter blocks), the **Let others open a copy** tick (on by default; a share
-  again keeps the tick as it was last sent), the **Update once a day while you play** tick, Share network or Share again, Stop sharing,
+  again keeps the tick as it was last sent), the **Update once a day while the game is open** tick, Share network or Share again, Stop sharing,
   Copy link once shared, and the people icon to
   Community. The window can be closed while a share or Stop sharing runs (`shareJob`): opened again it shows it still running or how
   it ended, and one that ends with the window closed is told by a notice at the map's bottom left, once no panel covers it.

@@ -14,7 +14,7 @@ import { modeColours } from "../../game/palette";
 import { PERIODS } from "../../game/periods";
 import { LONG_LEGS, longKind, purposeName } from "../../game/purposes";
 import { intercityPlaceName } from "../../game/demand";
-import { baseFareOf, fromCentres, marketDay,marketKinds, ownRoad, plannedFirstWait, routeTerms, tripPeriod, type MarketEnd, type MarketPeriod, type MarketShown, type TripRoute } from "../../game/trip";
+import { baseFareOf, fromCentres, marketDay,marketKinds, ownRoad, plannedFirstWait, routeTerms, type MarketEnd, type MarketPeriod, type MarketShown, type TripRoute } from "../../game/trip";
 import { peopleOf, wholePeople } from "../../game/ridden";
 import { shownDayPhrase } from "../../game/ui";
 import { linesById, stationNames, world } from "../../game/world";
@@ -436,7 +436,7 @@ export function MarketTrip({ m, apartM }: { m: MarketShown; apartM: number }) {
   // T-3374: the routes are the longer trips' while any ride, else every kind's (the sim's
   // `market_trip`); with commutes or outings beside them the period is the one with most trips of all
   const pooled = others && !(t.rail > 0);
-  const repTip = tr(words.repTip,{ period: periodLow, picked: tripPeriod.value !== null || others });
+  const repTip = tr(words.repTip, { period: periodLow });
   // T-991: an end that is not open has no trips worked out, but the car is known from the places'
   // centres; with no distance between them (`km`), it isn't
   const known = t.km > 0;
@@ -478,7 +478,7 @@ export function MarketTrip({ m, apartM }: { m: MarketShown; apartM: number }) {
           </ul>
         </div>
       )}
-      <div class="h">{tr("tripText.byTrain")}<span class="right muted small" data-tip={pooled ? tr("marketTrip.trainOthersTip", { period: periodLow, picked: tripPeriod.value !== null }) : repTip}>{pooled ? period : words.caption(periodLow)}</span></div>
+      <div class="h">{tr("tripText.byTrain")}<span class="right muted small" data-tip={pooled ? tr("marketTrip.trainOthersTip", { period: periodLow }) : repTip}>{pooled ? period : words.caption(periodLow)}</span></div>
       {!main || !tm ? <p class="muted">{noStation || noRailText(t.why)}</p> : (
         <>
           <Legs t={t} r={main} />

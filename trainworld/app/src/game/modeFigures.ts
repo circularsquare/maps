@@ -50,7 +50,7 @@ function trainRow(m: MoneyState, line: LineTypeSpec, type: TrainType) {
     mode, line, name, runs, type, track, tram, cars: n, room: vehicleRoom({ type, cars: 1 }),
     top: [s.topKmh], accel: s.accel, dwell: s.dwellS, adds: s.stopAddsS, turn: s.turnaroundS,
     averages: [s.averageKmh], hourly: s.perHour,
-    longest: ferry ? boatsText(1) : t(tram ? "modesSheet.sections" : "inspector.cars", { count: s.maxCars }),
+    longest: ferry ? boatsText(1) : mode.id === "cable" ? t("schedule.vehicles", { vehicle: "cabin", count: s.maxCars }) : t(tram ? "modesSheet.sections" : "inspector.cars", { count: s.maxCars }),
     routeM: 0, station: track, stationM: m.portPrice, vehicle: fleetStock(m, trainFleet(type)).price,
     running: s.runTrainKm + n * s.runCarKm, runFixed: s.runFixed,routeRate: 0, wear: wearRate(type, m),
     stationRate: nodeUpkeepOf(m, station), rider: riderRate(m, station, false),
