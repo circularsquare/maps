@@ -377,7 +377,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8571 [P3] {L:real-networks} {waits:0.6 released, then T-8572's rebuild} Tokyo's Yamanote line runs as a full ring
   - Context: Yamanote, Madrid ML4, Wuhan 12, Singapore's loop, Hiroshima L, Istanbul T3, Lisbon 12E and Melbourne's City Circle are open though their track is a closed ring. Plan notes/T-8571-plan.md, needs its check. Rebuild the eight with T-8572's.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
-- T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them (taking, 2027-01-01, agent t8572)
+- T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
 - T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows (taking, 2027-01-01, agent t8573)
@@ -485,15 +485,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
-- T-8647 [P3] {L:checks} Repair standing check t7482-beta-merge.mjs
-  - Context: t7482-beta-merge.mjs failed on d834bfd34f42bb23af96f91b0b4eaa8a8f449689, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2027-01-01T07-45-33-259Z/t7482-beta-merge.mjs.retry.log at async once (C:\Users\anita\projects\maps\.tw-trees\standing\trainworld\checks\t7482-beta-merge.mjs:108:49) at async file:///C:/Users/anita/projects/maps/.tw-trees/standing/trainworld/checks/t7482-beta-merge.mjs:164:16 chrome at close: 10 processes, affinity 0xFFFC
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-8648 [P3] {L:checks} Repair standing check t3196-download-stall.mjs
-  - Context: t3196-download-stall.mjs failed on d834bfd34f42bb23af96f91b0b4eaa8a8f449689, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2027-01-01T07-45-33-259Z/t3196-download-stall.mjs.retry.log ok no page errors chrome at close: 9 processes, affinity 0xFFFC 1 failed
-  - Goal: The check passes on master or is deleted if nothing needs it.
-- T-8649 [P3] {L:checks} Repair standing check t1177-cross-everyday.mjs
-  - Context: t1177-cross-everyday.mjs failed on d834bfd34f42bb23af96f91b0b4eaa8a8f449689, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2027-01-01T07-45-33-259Z/t1177-cross-everyday.mjs.retry.log } Node.js v22.23.2
-  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-8647 [P3] {L:checks} Beta saves check waits out a full computer
+  - Context: t7482-beta-merge.mjs timed out at two different places while the computer was full; no change touches what it tests. Run it once on a quiet computer: if it passes, close this. notes/T-8647-diagnosis.md, point 3.
+  - Goal: It passes on a quiet computer, or its real cause is known
+- T-8648 [P3] {L:checks} Retry on roads that didn't load asks for them again
+  - Context: From a nightly check. Retry, pressed while a street tile is stuck, joins the stuck download, so the price keeps its estimate mark until another Retry or Construct. ensure() in roadFeed.ts tries once more when a shared download ends without the tile. Older than 0.6, rare. notes/T-8647-diagnosis.md, point 1.
+  - Goal: One Retry loads the streets and clears the estimate; t3196-download-stall.mjs passes
+- T-8649 [P3] {L:checks} The everyday cross check allows rounding in its totals
+  - Context: t1177-cross-everyday.mjs compares a walking total bit for bit, and it differs by 2e-11 of 45,626 trips since the attractions change. Compare those figures within 1e-12 relative. notes/T-8647-diagnosis.md, point 2.
+  - Goal: The check passes, and still fails on a real difference
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
