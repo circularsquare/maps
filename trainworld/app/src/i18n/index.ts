@@ -1,6 +1,8 @@
 // The player-facing text by language (T-2583; conventions in docs/localization.md). Messages are ICU
 // MessageFormat strings in ./messages/<lang>.json, English bundled and the others fetched when chosen.
-// Read through `t` while rendering, so a panel redraws when the language or its messages arrive.
+// Read through `t` while rendering, so a panel redraws when the language or its messages arrive. Text kept past a
+// render stays in the old language: a memo that words some lists `language.value` in its deps, and a kept answer is
+// worded when read (a getter) or parsed again (ui/useClockQuery.ts).
 
 import { signal } from "@preact/signals";
 import type { ComponentChild, ComponentChildren } from "preact";

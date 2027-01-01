@@ -10,7 +10,7 @@ import type { City } from "../../game/cities";
 import { placeCorridors } from "../../game/corridorFigures";
 import { demandAskTurn, demandView } from "../../game/demand";
 import { count } from "../../game/format";
-import { t, tNumber, type MessageKey } from "../../i18n";
+import { language, t, tNumber, type MessageKey } from "../../i18n";
 import { purposeColour, purposeName, type PurposeKey } from "../../game/purposes";
 import { axisSpan, bandAt, binSums, LAYERS, layerCurves, lengthLayers, purposeLayers, type Layer, type LengthLayers } from "../../game/tripLengths";
 import { shownDay } from "../../game/ui";
@@ -173,7 +173,7 @@ export function TripGraph({ city }: { city: City }) {
     }
     const Ls = lengthLayers(local, far);
     return drawGraph(Ls, modeColour, (km) => modeTip(Ls, km));
-  }, [local, market?.c, market?.r, placeRows, city.place, by]);
+  }, [local, market?.c, market?.r, placeRows, city.place, by, language.value]);
   if (!g) return null;
   const { edges, u0, u1, hx, drawn, tip } = g;
   const hb = hoverKm === null ? null : bandAt(edges, hoverKm);

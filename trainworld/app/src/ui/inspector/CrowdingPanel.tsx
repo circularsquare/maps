@@ -24,7 +24,7 @@ import { sortLines } from "../../game/placeLineOrder";
 import { onRails, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
 import { busStopName } from "../../game/stops";
-import { t, tNumber } from "../../i18n";
+import { language, t, tNumber } from "../../i18n";
 import { live } from "../../map/live";
 import { Modal } from "../Modal";
 import { locateStation } from "../locate";
@@ -446,7 +446,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
         others,
       };
     });
-  }, [stopOrder, w, l, bus, ferry, isLoop, n, display.value.placeLineOrder]);
+  }, [stopOrder, w, l, bus, ferry, isLoop, n, display.value.placeLineOrder, language.value]);
 
   // Horizontal related-lines layout (same algorithm as RelatedStops, transposed to horizontal).
   // Station columns shrink toward their readable minimum to fit the modal before scrolling, and expand for wide multi-line pills.

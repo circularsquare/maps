@@ -35,8 +35,9 @@ export function useAddTrack(pieces: number[], side: -1 | 1, station?: number): {
     const d = await queryClock({ what: "addTrack", edges: pieces, side, ...(station !== undefined ? { station } : {}), asker }, false, live);
     if (!d) return null;
     const n = d.length > 3 ? d[3] : 0;
-    const why = d.length > 4 + n ? describeIssues(String.fromCharCode(...d.subarray(4 + n)).split("\n").filter(Boolean)) : "";
-    return { price: d[0], done: d[1], total: d[2], why };
+    const kinds = d.length > 4 + n ? String.fromCharCode(...d.subarray(4 + n)).split("\n").filter(Boolean) : [];
+    // worded when read, so the kept answer follows the language
+    return { price: d[0], done: d[1], total: d[2], get why() { return kinds.length ? describeIssues(kinds) : ""; } };
   } : null, [key, side, station, w?.version]);
   if (!pieces.length || !answer) return { tip: null, ok: false, counts: null };
   const ok = answer.price >= 0 && answer.done > 0;
@@ -47,7 +48,7 @@ export function useAddTrack(pieces: number[], side: -1 | 1, station?: number): {
         ...(station !== undefined ? [t("trackPicture.addShift")] : []),
       ].join("\n")
     : [t("blueprint.addTrack"), answer.why || t("blueprintPick.addNone")].join("\n");
-  return { tip, ok, counts: { done: answer.done, total: answer.total, why: answer.why } };
+  return { tip, ok, counts: answer };
 }
 
 export function directionRow(key: string, bound: Bound | "both", num: number | null, target: DirectionTarget): TrackArrowRow {

@@ -209,7 +209,7 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
   usePinnedTop(root);
   useEffect(() => first.current?.focus(), []);
   useEffect(() => () => { asked.current++; download.current?.abort(); }, []);
-  const hits = useMemo(() => (start && isCity(start) && text === shown(cityById(start)) ? [] : findStart(text)), [text, start]);
+  const hits = useMemo(() => (start && isCity(start) && text === shown(cityById(start)) ? [] : findStart(text)), [text, start, language.value]);
   const startId = located ? located.zone : start;
   const city = startId ? cityById(startId) : null;
   const country = mode === "sandbox" ? countryAlone(regions) : undefined;

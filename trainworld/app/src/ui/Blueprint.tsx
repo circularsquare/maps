@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
+import { language, lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
 import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepHereLines } from "../game/format";
@@ -447,7 +447,7 @@ function BlueprintBreakdown({ items }: { items: BlueprintItem[] }) {
   const pieces = useBlueprintPieces(open);
   const moveGroups = useMovePlanGroups(open);
   const w = world.value;
-  const parts = useMemo(() => (open && w && pieces ? blueprintParts(w, pieces) : []), [open, w, pieces]);
+  const parts = useMemo(() => (open && w && pieces ? blueprintParts(w, pieces) : []), [open, w, pieces, language.value]);
   // T-2339: each part one line until its chevron opens it, kept by its first piece across edits
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const partKey = (p: BpPart) => (p.edges.length ? `e${Math.min(...p.edges)}` : `s${p.stations[0]}`);

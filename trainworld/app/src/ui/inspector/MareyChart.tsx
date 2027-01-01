@@ -11,7 +11,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock } from "../../game/clock";
 import { clockTime } from "../../game/format";
-import { t as tr } from "../../i18n";
+import { language, t as tr } from "../../i18n";
 import { drawnReversed } from "../../game/northUp";
 import { marksFrom, markTip, type RouteMark } from "./lineMarks";
 import { display, shade as uiShade } from "../../game/ui";
@@ -279,7 +279,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     });
     if (DEBUG) (window as unknown as { __mareyMs?: number }).__mareyMs = performance.now() - t0;
     return { stands, runs, pathsOf };
-  }, [answer, net, w.version, flip, H, dir, toRun0]);
+  }, [answer, net, w.version, flip, H, dir, toRun0, language.value]);
 
   // T-7791: an exact line's trains on single track, against those coming the other way, other lines' too whether or not shown
   // (asked once the network drawn is this world's, as the lines on its single track and their run times are read from it)
@@ -394,7 +394,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       });
     }
     return { runs, marks };
-  }, [otherAnswer, answer, net, links, w.version, flip, H, group, dir]);
+  }, [otherAnswer, answer, net, links, w.version, flip, H, group, dir, language.value]);
 
   const height = TOP + H + AXIS;
   const dark = uiShade.value === "dark";

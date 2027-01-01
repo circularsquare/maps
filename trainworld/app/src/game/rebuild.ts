@@ -89,12 +89,14 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice, live
   const refused = Array.from(d.subarray(4, changedAt), Number);
   const beyond: RebuildQuote["beyond"] = [];
   for (let k = end; k + 2 < d.length; k += 3) beyond.push({ edge: d[k], from: d[k + 1], m: d[k + 2] });
+  const spec = refusalSpec({ op: "rebuild", ...op });
   return {
     price: d[0],
     changed: Array.from(d.subarray(changedAt, end), Number),
     stations: d[2],
     refused,
-    why: kinds.length ? describeIssues(kinds, undefined, false, refusalSpec({ op: "rebuild", ...op })) : "",
+    // worded when read, so the kept quote follows the language
+    get why() { return kinds.length ? describeIssues(kinds, undefined, false, spec) : ""; },
     beyond,
     looks,
     v,

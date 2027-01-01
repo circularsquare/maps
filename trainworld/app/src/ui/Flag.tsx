@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { boardSetting, renameOn, setDisplayName } from "../game/account";
 import { flagCountry, flagGroups, flagName, flagUrl, flagsOn, homeCountry, isFlag, setFlag } from "../game/flags";
 import { normalise } from "../game/search";
-import { t } from "../i18n";
+import { language, t } from "../i18n";
 import { Icon } from "./widgets";
 import "./flag.css";
 import { composing } from "../game/keys";
@@ -134,7 +134,7 @@ function FlagPicker({ anchor, current, onPick, onClose }: { anchor: { current: H
     }
     const top = [...(current ? [""] : []), ...(home ? [home] : [])];
     return [top, ...groups].filter((f) => f.length).flatMap((f, i) => f.map((code, j) => ({ code, gap: i > 0 && j === 0 })));
-  }, [text, home, current]);
+  }, [text, home, current, language.value]);
 
   const move = (to: number) => {
     setCursor(to);

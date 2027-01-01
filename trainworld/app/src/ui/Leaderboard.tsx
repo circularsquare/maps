@@ -16,7 +16,7 @@ import { CONTINENT_IDS, continentEnglishName, continentId, continentIdLabel, con
 import { accountConfig, accountOpen, accountState, boardSetting, boards, boardsOpen, fetchBoards, scoresRefused, session, setBoard, type BoardRow } from "../game/account";
 import { BETA_BUILD } from "../game/trackBuild";
 import { exact, money, moneyExact } from "../game/format";
-import { t, tCountry } from "../i18n";
+import { language, t, tCountry } from "../i18n";
 import { countryName } from "../i18n/intl";
 import { moneyState } from "../game/money";
 import { POINTS_PER_KM, POINTS_PER_TRIP, pointsScore, pointsShort } from "../game/points";
@@ -135,7 +135,7 @@ export function CityPick({ boardKey, mine, all, countries, more, onPick }: { boa
     const lands = [...new Set([...(countries ?? []), ...(more?.findCountries ?? [])])].filter((cc) => countryHit(cc, q)).sort((a, b) => collate(countryLabel(a), countryLabel(b))).map(country);
     const areas = [...new Set([...(more?.regions ?? []), ...(more?.findRegions ?? [])])].filter((id) => wordHit([regionName(id)], q)).sort((a, b) => collate(regionName(a), regionName(b))).map(region);
     return (normalise(t("leaderboard.world")).startsWith(normalise(q)) ? [world] : []).concat(conts, lands, areas, hits).slice(0, MAX_SHOWN);
-  }, [text, mine, all, countries, more]);
+  }, [text, mine, all, countries, more, language.value]);
   const pick = (key: string) => { setText(null); if (onPick) onPick(key); else void fetchBoards(key); (document.activeElement as HTMLElement | null)?.blur(); };
   return <div class="lb-find">
     <FindInput type="text" class="new-game-find lb-pick" showClear={!!text} onClear={() => { setText(""); setCursor(0); }} aria-label={t("leaderboard.pick")} placeholder={t("newGame.findCity")} maxLength={60}

@@ -29,7 +29,7 @@ import { vehicleOf } from "./inspector/schedule";
 import { crowdingShown } from "./inspector/CrowdingPanel";
 import { scheduleShown } from "./inspector/SchedulePanel";
 import { Chip, Icon } from "./widgets";
-import { t, tNumber } from "../i18n";
+import { language, t, tNumber } from "../i18n";
 
 const STORE = "anitabuilder-trouble-open";
 
@@ -178,7 +178,7 @@ function Trouble({ w }: { w: WorldView }) {
   // four times a second
   const day = useClockQuery({ what: "today" }, [hour, acct], readToday);
   const open = troubleOpen.value, faults = open ? routeFaults.value : undefined;
-  const items = useMemo(() => itemsOf(w, level, day, faults), [w, level, day, faults, display.value.placeLineOrder]);
+  const items = useMemo(() => itemsOf(w, level, day, faults), [w, level, day, faults, display.value.placeLineOrder, language.value]);
   // the map's attribution sits left of the button, whatever its width (a count of 10+ is wider)
   const btn = useRef<HTMLButtonElement>(null);
   const shown = items.length > 0;

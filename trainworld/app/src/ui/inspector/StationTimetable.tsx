@@ -24,7 +24,7 @@ import { natural, sortByLine } from "../../game/placeLineOrder";
 import { lineTypeOf } from "../../game/vehicle";
 import { LINE_TYPE_OF, trainTypeOf } from "../../game/trainTypes";
 import { linesAtMap, linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
-import { t, tNumber } from "../../i18n";
+import { language, t, tNumber } from "../../i18n";
 import { tipBullet } from "../tip";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Icon, Row, Segmented } from "../widgets";
@@ -252,7 +252,7 @@ export function StationTimetableBody({
     if (!complex) return null;
     const out = [...new Set(nodes.map(placeOf))];
     return out.length > 1 ? out : null;
-  }, [complex, nodes, w]);
+  }, [complex, nodes, w, language.value]);
 
   // Type and per-line counts from the fetched timetable (exact match with board departures).
   const { counts, lineList, filtered } = useMemo(() => {
@@ -275,7 +275,7 @@ export function StationTimetableBody({
       (a, b) => LINE_TYPE_RANK[a.type] - LINE_TYPE_RANK[b.type] || natural(a.l.name, b.l.name),
     ), (x) => x.l);
     return { counts, lineList, filtered };
-  }, [data, byNum, w, hiddenLines, places, display.value.placeLineOrder]);
+  }, [data, byNum, w, hiddenLines, places, display.value.placeLineOrder, language.value]);
 
   const presentTypes = LINE_TYPES.filter((x) => (counts.get(x.id) ?? 0) > 0);
   const multiType = presentTypes.length > 1;
@@ -353,7 +353,7 @@ export function StationTimetableBody({
     const a = used.indexOf(true), b = used.lastIndexOf(true);
     const rows = a < 0 ? [] : grid.slice(a, b + 1);
     return { cols, boards, rows };
-  }, [filtered, shift, data?.axis, complex, w, split, lineList, places]);
+  }, [filtered, shift, data?.axis, complex, w, split, lineList, places, language.value]);
 
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;

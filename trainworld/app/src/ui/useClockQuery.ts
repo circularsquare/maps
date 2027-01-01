@@ -1,6 +1,8 @@
 // Asking the clock worker an inspector question and keeping the last answer in a panel.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { untracked } from "@preact/signals";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { language } from "../i18n";
 import { POLL_LOST_MS, queryClock } from "../workers/clockClient";
 
 export type ClockQuery = Parameters<typeof queryClock>[0];
@@ -24,9 +26,12 @@ export function useFirstAsk(): (target?: unknown) => boolean {
  * asked again. The last answer stays while the next is awaited, unless `reset`: then only the answer to these `deps`
  * is given, and null in between. */
 export function useClockQuery<T>(req: ClockQuery | null, deps: unknown[], parse: (d: Float64Array) => T, reset = false): T | null {
-  const [got, set] = useState<{ deps: unknown[]; value: T } | null>(null);
-  useClockRead(req, deps, (d) => set({ deps, value: parse(d) }));
-  return got && (!reset || deps.every((d, i) => d === got.deps[i])) ? got.value : null;
+  const [got, set] = useState<{ deps: unknown[]; data: Float64Array; parse: (d: Float64Array) => T } | null>(null);
+  useClockRead(req, deps, (data) => set({ deps, data, parse }));
+  // `parse` may word text, so a kept answer is parsed again in a new language. Untracked: only a new answer or
+  // language reparses, so the signals `parse` reads have nothing to redraw
+  const value = useMemo(() => got && untracked(() => got.parse(got.data)), [got, language.value]);
+  return got && (!reset || deps.every((d, i) => d === got.deps[i])) ? value : null;
 }
 
 export function useClockRead(req: ClockQuery | null, deps: unknown[], take?: (data: Float64Array) => void) {
