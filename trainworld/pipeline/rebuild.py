@@ -25,6 +25,12 @@ def build_rows(doc):
     return rows
 
 
+def live_claim(row, root):
+    """The batch that has claimed this plan row, if that run is still live (T-786), else None."""
+    b = (row.get("run") or {}).get("claim")
+    return b if b and shared_lock.is_held(f"batch-{b}", root) else None
+
+
 def parse_kind(kind, argv):
     parser = argparse.ArgumentParser(prog=f"world_run.py {kind}", allow_abbrev=False, add_help=False)
     parser.add_argument("task")

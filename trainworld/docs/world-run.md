@@ -502,11 +502,12 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   by default and marks `frozen.json` with `"check": true`. Deploy refuses every such build.
 - **Clean up** (T-5888): a run's downloads stay until its rows are done, so a run stopped or faulted, and the next
   run, read them again instead of downloading (Russia's extracts take about 25 minutes). At the end of
-  a batch, the `.osm.pbf` files and the OSM caches runs made (`made.json`) of each extract whose rows asked
-  of it all ended shipped or parked with `built_sha` (no longer needing a build, T-5931) go (`osm_sweep.finished`), unless a rebuild-queue job yet to end clean names a row
-  using it, a row using it is claimed by another live run, or a run holds it; each is judged again holding its extract
+  a batch, the `.osm.pbf` files and the OSM caches runs made (`made.json`) of each extract no row asked of it may still
+  build from go (`osm_sweep.finished`), unless a rebuild-queue job yet to end clean (not a solve, which
+  reads no extract) names a row using it, a row using it is claimed by another live run, or a run holds it; each is judged again holding its extract
   lock, so no run starts reading it meanwhile. A `--root` scratch run never deletes an extract a row of the real plan
-  uses. Caches on disk before any run, and the small `.admin.fgb`, stay.
+  uses. The small `.admin.fgb` stays. A row may still build when it is planned, its pack is missing, or its build inputs changed
+  since it was built (`gate_record.needs_build`); a gated row waiting for the solve, a held and a shipped one may not.
 - **The 15 GB cap** (Anita 12-08 at 10 GB, raised 12-10): the OSM downloads kept in `data/raw/osm` (every extract's
   `.osm.pbf` and caches together) never come to more than `osm_sweep.KEEP_MAX`, 15 GB; there is no flag past it. Before anything is
   downloaded, reset or backed up, a run adds up what is on disk now and, for each extract it reads (its rows to build)
@@ -516,9 +517,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   exits `refused, nothing changed`, naming each extract and its size and the other extracts' total, and says to split
   the run into regions with fewer extracts. Russia's ten extracts come to 9.3 GB,
   so a whole Russia run fits only with under 5.7 GB of other extracts on disk.
-  Then `python -I pipeline/osm_sweep.py` (add `--dry-run` to preview) deletes the downloads
-  that were there before too (`.osm.pbf` and every cache) of each extract whose plan rows are all shipped, unless a
-  queued job still needs the extract or a run holds it. An unresolved selection keeps all downloads.
+  At a batch's end `pipeline/osm_sweep.py` (by hand `python -I`, with `--dry-run` to preview) also deletes the downloads
+  that were there before (`.osm.pbf` and every cache) of each extract no plan row may still build from, one no row uses
+  included, unless a queued job other than a solve names a row using it, a live run claims one, or a run holds it. An unresolved selection
+  keeps all downloads. It judges each again holding its extract lock, as the clean-up does (`osm_sweep.take`).
   The current `REBUILDQ_JOB` does not count. `.admin.fgb` stays.
   A later rebuild downloads the extract again (`downloads()`).
 

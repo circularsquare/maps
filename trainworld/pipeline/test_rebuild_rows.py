@@ -275,10 +275,10 @@ class Cap(unittest.TestCase):
         import osm_sweep
         rows = [{"id": "a", "status": "shipped", "extracts": ["e1"]}, {"id": "b", "status": "planned", "extracts": ["e1"]},
                 {"id": "c", "status": "shipped", "extracts": ["e2"]}]
-        with mock.patch.object(osm_sweep, "queue", return_value=([], {})):
-            self.assertEqual(osm_sweep.finished([rows[0], rows[2]], rows, None), ["e1", "e2"])
-            self.assertEqual(osm_sweep.finished([rows[0], rows[2]], rows, None, busy=lambda r: r["id"] == "b"), ["e2"])
-            self.assertEqual(osm_sweep.finished(rows, rows, None), ["e2"])  # b asked of this run, unfinished
+        with tempfile.TemporaryDirectory() as packs, mock.patch.object(osm_sweep, "queue", return_value=([], {})):
+            self.assertEqual(osm_sweep.finished([rows[0], rows[2]], rows, None, packs), ["e1", "e2"])
+            self.assertEqual(osm_sweep.finished([rows[0], rows[2]], rows, None, packs, busy=lambda r: r["id"] == "b"), ["e2"])
+            self.assertEqual(osm_sweep.finished(rows, rows, None, packs), ["e2"])  # b asked of this run, unfinished
 
 
 class UnchangedParks(unittest.TestCase):

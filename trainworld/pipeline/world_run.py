@@ -43,7 +43,7 @@ import simbin  # noqa: E402
 import solve_stage  # noqa: E402
 import work_from_home  # noqa: E402
 from gate_record import pack_sha  # noqa: E402
-from rebuild import KINDS, Rebuild, build_rows, parse_kind, places  # noqa: E402
+from rebuild import KINDS, Rebuild, build_rows, live_claim, parse_kind, places  # noqa: E402
 from run_redirect import Redirect, run_main  # noqa: E402
 from run_report import STOPPED  # noqa: E402
 
@@ -237,7 +237,6 @@ class Run(Rebuild):
     def __init__(self, opts):
         self.o = opts
         self.root = Path(opts["root"]).resolve() if opts.get("root") else REAL
-        built_dirs.res9(self.root)
         self.scratch = self.root != REAL
         self.plan_path, self.reg_path = self.root / "pipeline/world_plan.json", self.root / "app/src/game/registry.json"
         self.packs, self.work = self.root / "data/packs", self.root / "data/work"
@@ -511,8 +510,8 @@ class Run(Rebuild):
 
     def claimed(self, r):
         """The batch of another run that is live and has claimed this row, else None (T-786)."""
-        b = (r.get("run") or {}).get("claim")
-        return b if b and b != self.batch and shared().is_held(f"batch-{b}", self.root) else None
+        b = live_claim(r, self.root)
+        return b if b != self.batch else None
 
     def claim(self, rows):
         """Mark the rows as this run's, under the plan lock; rows another live run claimed in the
@@ -654,11 +653,11 @@ class Run(Rebuild):
             solve_stage.drop(self.root, asked, job=self.job)
 
     def clean_up(self, asked):
-        """A batch's end (T-5888): its finished extracts' downloads, then the sweep of fully shipped ones."""
+        """A batch's end (T-5888): its finished extracts' downloads, then the sweep of every extract nothing may still build from."""
         if not self.report.get("stopped_by"):
             self.clean_finished(asked)
             if "fault" not in self.report and not self.scratch:
-                osm_sweep.run(self.rows(), REAL, OSM, go=True)
+                osm_sweep.sweep(self.rows, REAL, OSM, go=True)
 
     def run_rows(self, rows):
         signal.signal(signal.SIGINT, self.on_ctrl_c)
@@ -1689,23 +1688,22 @@ class Run(Rebuild):
 
     def clean_finished(self, asked):
         """T-5888: at the end, the .osm.pbf files and the OSM caches runs made (those there before stay, and the small
-        .admin.fgb) of each extract whose rows asked of this run all ended shipped or parked (osm_sweep.finished): a run
+        .admin.fgb) of each extract no row asked of this run may still build from (osm_sweep.finished): a run
         stopped or faulted keeps them for the next, as does an extract a run holds, a live run's row or a queued job
         uses, and in a scratch tree one any row of the real plan uses (data/raw is the real tree's). Each is judged
         again holding its extract lock, so no run starts reading it while it goes."""
-        def finished():
-            now = {r["id"]: r for r in self.rows()}
-            return osm_sweep.finished([now[i] for i in asked if i in now], list(now.values()), osm_sweep.main_tree(REAL), self.claimed, self.packs)
         real = {e for r in shared().read_json(REAL / "pipeline/world_plan.json")["metros"] for e in r.get("extracts", [])} if self.scratch else set()
         gone = []
-        for e in [e for e in finished() if e not in real]:
-            lock = "extract-" + e.replace("/", "_")
-            if shared().is_held(lock, REAL):
-                continue
-            with self.held(lock, "clean up", root=REAL):
-                if e in finished():
-                    gone += osm_sweep.remove(OSM, [e], self.made())
-                    self.made(drop=[e])
+
+        def finished():
+            now = {r["id"]: r for r in self.rows()}
+            done = osm_sweep.finished([now[i] for i in asked if i in now], list(now.values()), osm_sweep.main_tree(REAL), self.packs, self.claimed)
+            return [e for e in done if e not in real]
+
+        def delete(e):
+            gone.extend(osm_sweep.remove(OSM, [e], self.made()))
+            self.made(drop=[e])
+        osm_sweep.take(finished, delete, REAL, f"world_run {self.batch}: clean up")
         if gone:
             print(f"  downloads of the run's finished extracts deleted: {', '.join(gone)}", flush=True)
 

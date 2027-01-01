@@ -115,7 +115,12 @@ def fetch(e, tries=3):
 
 
 def load_ways(e, path):
-    """The extract's ways from `path` (fetch's); a download is deleted once read."""
+    """The extract's ways from `path` (fetch's); a download is deleted once read. A kept copy waits here without the
+    extract's lock, which a run holds for hours, so a sweep may take it: it is looked for after each wait, and fetched
+    again when gone."""
+    def there():
+        return path if os.path.exists(path) else fetch(e)
+    path = there()
     if path.endswith(".npz"):
         return dict(np.load(path)), "kept ways"
     size = os.path.getsize(path)
@@ -123,6 +128,7 @@ def load_ways(e, path):
     if big:
         _big.acquire()
     try:
+        path = there()
         routes.OSM = os.path.dirname(path)
         w = routes.read_ways(e, keep_pbf=os.path.dirname(path) != DL, cache=False)
     finally:

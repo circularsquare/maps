@@ -1,13 +1,13 @@
-"""Deletes the OSM build downloads (the .osm.pbf and the caches read from it) of every Geofabrik extract whose
-world plan rows are all shipped. The country outline (.admin.fgb) stays. Runs automatically after a batch
-or separately as python -I pipeline/osm_sweep.py [--dry-run].
+"""Deletes the OSM build downloads (the .osm.pbf and the caches read from it) of every Geofabrik extract nothing may
+still build from. The country outline (.admin.fgb) stays. Runs automatically after a batch or separately as
+python -I pipeline/osm_sweep.py [--dry-run].
 
-An extract is kept while any of these holds:
-  - a plan row using it is not shipped (planned, parked, held, built, gated, claimed),
-  - an unfinished job names that row or its selection cannot be resolved,
-  - a run holds the extract's lock now.
-A download that is missing is fetched again by world_run.py's downloads() (and routes.py's download()), so a
-later rebuild of a row costs a download, nothing else."""
+An extract's downloads stay while any of these holds (a run's own clean-up asks the same, through `free` and `take`):
+  - a plan row using it may still build (gate_record.needs_build),
+  - an unfinished job other than a solve (which reads no extract) names such a row, or its selection cannot be resolved,
+  - a live run claims such a row, or holds the extract's lock now.
+So downloads on disk that no plan row uses go. One that is missing is fetched again by world_run.py's downloads() (and
+routes.py's download()), so a later rebuild of a row costs a download, nothing else."""
 import argparse
 import json
 import os
@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gate_record  # noqa: E402
 import rebuild  # noqa: E402
 import shared_lock  # noqa: E402
 
@@ -26,12 +27,12 @@ CACHE_RATIO = 1.2  # an extract's caches against its .osm.pbf (Russia's ten: 1.1
 
 
 def on_disk(osm):
-    """{file stem (extract with / as _): bytes of its downloads on disk}."""
+    """{file stem (`slug` of the extract): [(file name, bytes)] of its downloads on disk}."""
     out = {}
-    for p in Path(osm).glob("*"):
+    for p in sorted(Path(osm).glob("*")):
         suf = next((d for d in DOWNLOADS if p.name.endswith(d)), None)
         if suf and p.is_file():
-            out[p.name[:-len(suf)]] = out.get(p.name[:-len(suf)], 0) + p.stat().st_size
+            out.setdefault(p.name[:-len(suf)], []).append((p.name, p.stat().st_size))
     return out
 
 
@@ -40,7 +41,7 @@ def over_cap(osm, mine, theirs, pbf_size):
     KEEP_MAX, with `theirs` (other live runs' still to read) counted too. An extract with every cache on disk is as it
     is; one without is counted at its .osm.pbf (on disk, else `pbf_size(extract)`, None when unknown) times 1 +
     CACHE_RATIO, or what it has on disk when that is more."""
-    disk, est = on_disk(osm), {}
+    disk, est = {s: sum(b for _, b in files) for s, files in on_disk(osm).items()}, {}
     for e in sorted(set(mine) | set(theirs)):
         s = stem(osm, e)
         if all(Path(s + c).exists() for c in CACHES):
@@ -58,16 +59,20 @@ def over_cap(osm, mine, theirs, pbf_size):
     return (f"the OSM downloads kept on disk would come to {total / 1e9:.1f} GB, over the {KEEP_MAX / 1e9:.0f} GB cap: "
             f"this run's extracts {', '.join(f'{e} {gb(est[e])}' for e in sorted(mine))}"
             + (f"; other live runs' {', '.join(f'{e} {gb(est[e])}' for e in sorted(set(theirs) - set(mine)))}" if set(theirs) - set(mine) else "")
-            + f"; other extracts already on disk {rest / 1e9:.2f} GB (osm_sweep.py deletes fully shipped ones). "
+            + f"; other extracts already on disk {rest / 1e9:.2f} GB (osm_sweep.py deletes those nothing may still build from). "
             "Split the run by region to use fewer extracts.")
 
 
+def slug(extract):
+    return extract.replace("/", "_")
+
+
 def stem(osm, extract):
-    return str(Path(osm) / extract.replace("/", "_"))
+    return str(Path(osm) / slug(extract))
 
 
 def queued_rows(rows, jobs, state):
-    """(row ids that jobs yet to end clean may build, True when some job might build any row)."""
+    """(row ids that jobs yet to end clean may build, True when some job might build any row). A solve builds none."""
     ids = {r["id"] for r in rows}
     iso = {}
     for r in rows:
@@ -76,9 +81,11 @@ def queued_rows(rows, jobs, state):
     for j in jobs:
         if (state.get(j["id"]) or {}).get("status") == "done" or j.get("folded_into"):
             continue
-        named |= {r for r in j.get("rows", []) if r in ids}
         cmd = [str(c) for c in j.get("cmd", [])]
         args = next((cmd[i + 1:] for i, c in enumerate(cmd) if c.endswith("world_run.py")), [])
+        if args[:1] == ["solve"]:
+            continue
+        named |= {r for r in j.get("rows", []) if r in ids}
         if args and args[0] in rebuild.KINDS:
             try:
                 opts = rebuild.parse_kind(args[0], args[1:])
@@ -94,23 +101,29 @@ def queued_rows(rows, jobs, state):
     return named, anything
 
 
-def deletable(rows, jobs, state, osm, held=lambda e: False):
-    """{extract: [(file name, bytes)]} for each extract with downloads on disk that the rules above let go."""
-    named, anything = queued_rows(rows, jobs, state)
-    by_ex = {}
+def users(rows):
+    """{file stem: the rows using its extract}."""
+    out = {}
     for r in rows:
         for e in r.get("extracts", []):
-            by_ex.setdefault(e, []).append(r)
-    out = {}
-    for e, rs in sorted(by_ex.items()):
-        files = [(Path(stem(osm, e) + c).name, Path(stem(osm, e) + c).stat().st_size)
-                 for c in DOWNLOADS if Path(stem(osm, e) + c).exists()]
-        if not files or anything:
-            continue
-        if any(r["status"] != "shipped" or r["id"] in named for r in rs) or held(e):
-            continue
-        out[e] = files
+            out.setdefault(slug(e), []).append(r)
     return out
+
+
+def free(building, using, named, packs, busy):
+    """Whether an extract's downloads may go: no row of `building` may still build from it, and no row of `using` is
+    named by a queued job (`named`) or claimed by a live run (`busy(row)`)."""
+    return not any(gate_record.needs_build(r, packs) for r in building) and not any(r["id"] in named or busy(r) for r in using)
+
+
+def deletable(rows, jobs, state, osm, packs, busy=lambda r: False):
+    """{file stem: [(file name, bytes)]} for each extract with downloads on disk that is `free`."""
+    named, anything = queued_rows(rows, jobs, state)
+    if anything:
+        return {}
+    by = users(rows)
+    return {s: files for s, files in on_disk(osm).items()
+            if free(by.get(s, []), by.get(s, []), named, packs, busy)}
 
 
 def read(path):
@@ -129,37 +142,16 @@ def queue(main_tw):
     return jobs, read(Path(main_tw) / "data/work/rebuildq/state.json").get("jobs", {})
 
 
-def _done_building(r, packs=None):
-    """Whether `r` no longer needs its extract's downloads to finish: shipped, or parked and not needing a build
-    (gate_record.needs_build when `packs` is given, T-5931)."""
-    if r["status"] == "shipped":
-        return True
-    if r["status"] != "parked":
-        return False
-    if packs is not None:
-        import gate_record
-        return not gate_record.needs_build(r, packs)
-    return bool((r.get("run") or {}).get("built_sha"))
-
-
-def finished(run_rows, rows, main_tw, busy=lambda r: False, packs=None):
+def finished(run_rows, rows, main_tw, packs, busy=lambda r: False):
     """T-5888, T-5931: the extracts of a run's rows (`run_rows`: every row it was asked for, as the plan has them now)
-    whose rows of the run all no longer need to build (shipped, or parked with pack and inputs intact), unless a queue
-    job yet to end clean may build a row using the extract or a row using it is claimed by another live run
-    (`busy(row)`). A run's downloads stay on disk until then, so a run stopped or faulted, and the next one, read them
-    again instead of downloading."""
+    that are `free`, of the rows that may still build counting only the run's own. A run's downloads stay on disk until
+    then, so a run stopped or faulted, and the next one, read them again instead of downloading."""
     named, anything = queued_rows(rows, *queue(main_tw))
     if anything:
         return []
-    mine, users = {}, {}
-    for r in run_rows:
-        for e in r.get("extracts", []):
-            mine.setdefault(e, []).append(r)
-    for r in rows:
-        for e in r.get("extracts", []):
-            users.setdefault(e, []).append(r)
-    return sorted(e for e, rs in mine.items() if all(_done_building(r, packs) for r in rs)
-                  and not any(u["id"] in named or busy(u) for u in users.get(e, [])))
+    mine, by = users(run_rows), users(rows)
+    return sorted(e for e in {e for r in run_rows for e in r.get("extracts", [])}
+                  if free(mine[slug(e)], by.get(slug(e), []), named, packs, busy))
 
 
 def main_tree(tw):
@@ -167,23 +159,53 @@ def main_tree(tw):
     return tw.parents[2] / "trainworld" if tw.parent.parent.name == ".tw-trees" else tw
 
 
-def sweep(rows, main_tw, osm, held=lambda e: False, go=False, say=print):
-    """List (go False) or delete what `deletable` allows; `main_tw` is the main tree's trainworld folder, which
-    holds the queue (notes/rebuildq.json) and its state. Returns the total bytes."""
-    jobs, state = queue(main_tw)
-    total = 0
-    for e, files in deletable(rows, jobs, state, osm, held).items():
-        size = sum(b for _, b in files)
-        total += size
-        say(f"  {'deleted' if go else 'would delete'} {e}: {', '.join(f'{n} {b / 1e6:.0f} MB' for n, b in files)}")
-        if go:
-            for n, _ in files:
-                try:
-                    os.unlink(Path(osm) / n)
-                except OSError as x:
-                    say(f"    {n}: {x}")
-    say(f"  {'deleted' if go else 'would delete'} {total / 1e9:.2f} GB in all")
-    return total
+def lock_name(extract):
+    return "extract-" + slug(extract)
+
+
+def take(judge, delete, root, what):
+    """`delete(e)` each extract `judge()` lets go, holding its lock in the tree `root`; one a run holds is passed over.
+    `judge` reads the plan and the queue afresh and is asked again under the lock, so a run that started meanwhile
+    keeps its files."""
+    for e in list(judge()):
+        if shared_lock.is_held(lock_name(e), root):
+            continue
+        with shared_lock.held(lock_name(e), what, root=root):
+            if e in judge():
+                delete(e)
+
+
+def sweep(rows, tw, osm, go, say=print):
+    """List (go False) or delete what `deletable` allows and no run holds, for the trainworld folder `tw`; `rows()` reads
+    its plan rows. Returns the total bytes."""
+    did, sizes = "deleted" if go else "would delete", []
+
+    def judge():
+        return deletable(rows(), *queue(main_tree(tw)), osm, tw / "data/packs", lambda r: rebuild.live_claim(r, tw))
+
+    def tell(s, files):
+        sizes.extend(b for _, b in files)
+        say(f"  {did} {s}: {', '.join(f'{n} {b / 1e6:.0f} MB' for n, b in files)}")
+
+    def delete(s):
+        gone = []
+        for n, b in on_disk(osm)[s]:
+            try:
+                os.unlink(Path(osm) / n)
+                gone.append((n, b))
+            except OSError as x:
+                say(f"    {n}: {x}")
+        tell(s, gone)
+
+    say(f"OSM downloads nothing may still build from{'' if go else ' (dry run)'}:")
+    if go:
+        take(judge, delete, tw, "the OSM sweep")
+    else:
+        for s, files in judge().items():
+            if not shared_lock.is_held(lock_name(s), tw):
+                tell(s, files)
+    say(f"  {did} {sum(sizes) / 1e9:.2f} GB in all")
+    return sum(sizes)
 
 
 def remove(osm, extracts, made):
@@ -200,17 +222,10 @@ def remove(osm, extracts, made):
     return gone
 
 
-def run(rows, tw, osm, go):
-    """`sweep` for the trainworld folder `tw` (a worktree's queue is the main tree's), skipping extracts a run holds."""
-    main = main_tree(tw)
-    print(f"OSM downloads of fully shipped extracts{'' if go else ' (dry run)'}:", flush=True)
-    return sweep(rows, main, osm, lambda e: shared_lock.is_held("extract-" + e.replace("/", "_"), root=tw), go)
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     tw = rebuild.REAL
-    rows = rebuild.build_rows(shared_lock.read_json(tw / "pipeline/world_plan.json"))
-    run(rows, tw, tw / "data/raw/osm", go=not args.dry_run)
+    sweep(lambda: rebuild.build_rows(shared_lock.read_json(tw / "pipeline/world_plan.json")), tw, tw / "data/raw/osm",
+          go=not args.dry_run)
