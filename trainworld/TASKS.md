@@ -228,7 +228,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8719 [P1] {L:community} {waits:T-5138: taking turns works end to end} Friends comes back together with shared maps
   - Context: Anita 01-01: hold friends back, turn it on once there is a useful feature with it (shared maps, T-5138, next update). Server has SHONEI_FRIENDS=0 since 13:19. Changelog item c120 is hidden; it goes in that update's list.
   - Goal: The update that has shared maps turns friends on, with its changelog line and the dots menu (T-8718).
-- T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over
+- T-8720 [P1] {L:community} {waits:built and reviewed, its last checks are running} Shared maps check in, open, upload and hand over
   - Context: Landing 3 of part A5 of T-5138 (notes/T-5138-A5-plan.md, sections 1 to 6 and the calls below its file list). Landings 1 and 2 are on master. Anita 01-01: next update, and friends comes back with it.
   - Goal: With two browsers and a local server, one friend builds while the other watches, hands over, and no edit is lost; players see nothing until the switch.
 - T-8721 [P3] {L:community} {waits:T-8719: one server change for both, when friends comes back} Take back a sent friend request
@@ -253,7 +253,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
 - T-8733 [P1] {L:map-look} {waits:diagnosis and a plan, being written (notes/stray-lines-plan.md)} The game notices stray lines and reports them
   - Context: Anita 01-01: straight lines all over the map still happen to players, we can't reproduce it and have no diagnosis. T-7408 tried one fix, cause unproven. She suggests the game catches it and sends it.
-  - Goal: A browser that draws stray lines notices, tries to mend itself, and we learn the chip and which test failed
+  - Goal: A browser that draws stray lines notices, mends the map itself, and we learn which step failed
 - T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
   - Context: Landing 2 of notes/stray-lines-plan.md: spikes and broken track on Adreno 650 and 830 phones, the second on 0.5.2.1, after T-7408's first try. invariant gl_Position in the line shaders; unproven, can't be tested here.
   - Goal: No new report of spikes from an Adreno phone in the two weeks after the update
@@ -461,7 +461,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8682 [P3] {L:track-rework} {waits:T-8607 on master, same test file edit_table_tests.rs} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
-- T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal
+- T-8716 [P3] {L:track-rework} {waits:built and reviewed, its last checks are running} Turn back signs where trains turn past a Terminal
   - Context: Release review 0.6, can wait 4; notes/T-8714-plan.md, Number 4: trains that stop on the way out and turn beyond a Terminal get no signs.
   - Goal: The signs show there, the platform the trains stop at stays recognisable, and a click on a sign turns them there.
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
