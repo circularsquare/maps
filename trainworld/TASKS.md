@@ -67,9 +67,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7973 [P2] {L:edit-speed} {waits:T-8655 on master, same files} Pointing at a platform trains can reach is quick
-  - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
-  - Goal: These answer in under about 2 seconds, with the same answer
+- T-7973 [P2] {L:edit-speed} {waits:T-8655 on master, same files} A platform click uses what its hover worked out
+  - Context: Hovers of busy platforms take 130 to 455 billion instructions, in the background; the click repeats that work (93 to 460). Landing 2 of notes/T-8655-plan.md keeps what a hover worked out, clicks then take 9 to 22. After T-8655 and T-8438.
+  - Goal: Clicking a platform that was pointed at takes under 2 s on the Boston save: line 60 at 5515, line 182 at 10293.
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
@@ -458,7 +458,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
   - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
 - T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait
-  - Context: New plan January 1: the train type of a line being drawn is worked out as its route is stored, in the click's own edit, where trams already are. withAutoFast goes, and T-8639 is folded in. After T-8637 and T-8294. Estimated on the big save: third quick stop 0.5 to 1 s (4 to 5 now).
+  - Context: Nothing left, close it and T-8639 if the orchestrator agrees: the close check asks about a line being drawn never being refused for money, which the Opus review asked for after the plan.
   - Goal: A stop clicked right after another answers at once, no trains of the wrong type are bought, and an undo keeps the line's own choice of trains
 - T-8645 [P4] {L:edit-speed} {waits:T-8614 on master, the same lines} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
