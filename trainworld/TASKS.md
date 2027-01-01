@@ -94,7 +94,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:Anita: keep picks when Exact stops goes off (asked); T-8689 on master} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review
+- T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review (taking, 2027-01-01, agent smallfix)
   - Context: notes/release-review-0.6.md, second half, can wait 4, 5, 7, 8, 9, 10, 11, each with its place and smallest fix.
   - Goal: Each is mended or closed with a reason.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains

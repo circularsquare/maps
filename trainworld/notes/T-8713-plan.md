@@ -20,9 +20,9 @@ So yes, the pick is kept in one place, the stop's own `pin`, and nothing is save
 - `RunStop::hold`: an Auto stop becomes Held (the game's list of one goes, as now); any other stays as it is.
 - `RunStop::prefer_pinned`: a Pinned stop goes before a Held one where two copies become one. Otherwise the order is today's.
 - `set_line_exact`: off turns only Held into Auto. The step that lights a second platform takes only ends that are Auto after that, the same test `second_platforms` uses.
-- `wasm/passed_end.rs` `passed_as` and the two moves in `turn_back`: the game moves these stops, so they keep the pin of the stop they come from, where `pin_to` would make a Held one the player's.
+- `wasm/passed_end.rs` `passed_as` and the two moves in `turn_back`: the game moves these stops, so they keep the pin of the stop they come from, where `pin_to` would make a Held one the player's. The same holds for `send_past` there and `end_turned` in `wasm/stop_places.rs`, which move a stop through `move_visit` and its `pin_to`: both give the moved stop its own pin again. One exception in `send_past`: where the end lands on the very platform clicked (it returns true), the click picked it and it is Pinned. `move_visit` itself stays as it is, since its other callers are the player's clicks.
 - `line_visits`: the app still gets 0 or 1 (`is_pinned`), so no app code changes.
-- Saves: `LRS1` flag 128 for Held (the reader refuses it today, so a new save level). Old saves, once on load: a pinned stop of an Exact line becomes Held, except one with a list of exactly one platform, which only a player's click makes. Turning Exact off there does what it does today. `LXS2` and `migrate_runs` give Held to Exact lines too.
+- Saves: `LRS1` flag 128 for Held, beside flag 4, which stays set for both (the reader refuses it today, so a new save level). Old saves, once on load: a pinned stop of an Exact line becomes Held, except one with a list of exactly one platform, which only a player's click makes. Turning Exact off there does what it does today. `LXS2` and `migrate_runs` give Held to Exact lines too.
 
 ## What the player will see
 Pick a platform at a Terminal, or at any stop, turn Exact stops on and off: the platform is still picked and trains still turn there after later edits. A second on and off lights nothing new. Stops nobody picked go back to automatic, as now.
@@ -43,6 +43,8 @@ Writers of `pin` (`grep "Pin::\|\.hold()\|pin_to(\|RunStop::pinned("`, no tests)
 | `passing.rs:446` | a trial, put back at `:455`; unchanged |
 | `wasm/platforms.rs:1042` | a trial, never stored; unchanged |
 | `wasm/passed_end.rs:35, 182, 213` | keep the pin |
+| `move_visit` (`wasm/platforms.rs:728`), called by the game at `wasm/passed_end.rs:55` and `wasm/stop_places.rs:764` | keep the pin |
+| `move_visit`, called for a click at `wasm/lines.rs:1018`, `wasm/platforms.rs:225, 1694, 1747`, `wasm/stop_places.rs:793` | Pinned, unchanged |
 | `wasm/lines.rs:157` | Held to Auto when off; a stop without platform stays Auto when on |
 | `circuit.rs:121, 130`, `ring.rs:94`, `runs.rs:45, 1101, 1227` | Auto, unchanged |
 | `save/blocks/late.rs:165, 255, 286`, `save/migrate_runs.rs:499` | as under Saves |
@@ -60,6 +62,8 @@ Expected results that change, approved here (the builder lists any other and sto
 - `an_arrow_at_a_terminal_is_a_stop_like_any`, two clicks, then the arrow clicked and taken off: Exact off keeps the one sign lit that was lit with Exact on. Today it lights both.
 - `t7908`: the open end's pin reads Held, not Pinned.
 - `capacity/tests.rs` `t6542_terminal_platforms_turn_separately`, step 3 "One picked (L1) and one unpicked (L2)": L2's platform was clicked, so turning Exact off no longer unpicks it. Free it by taking the stop off and adding the station again; the expected figures stay.
+- `exact_tests.rs` `t7152_exact_toggle_unrouted_and_stop_passed`, two assertions: the stops of a routed Exact line nobody clicked, and the station put in by `stop_passed`, read Held, not Pinned. Their sides and platforms stay.
+- `plats_tests` `older_saves_keep_the_platforms_ends_used`, "a picked end stays": that save holds no list of one, so the end loads Held, not Pinned. Its platform, route and trains stay; compare those as now and the pin as Held.
 
 Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` passes. Later routes of a line switched off can differ, so the landing's figure run applies. No game run: no app code changes.
 
@@ -77,11 +81,13 @@ Docs: `docs/track-and-service.md` "Exact stops" (switching back) and the sentenc
 trainworld/sim/save-levels/T-8713.level (new)
 trainworld/sim/src/track/runs.rs#Pin#RunStop#settle_auto
 trainworld/sim/src/track/wasm/lines.rs#set_line_exact#line_visits
-trainworld/sim/src/track/wasm/passed_end.rs#passed_as#turn_back
+trainworld/sim/src/track/wasm/passed_end.rs#passed_as#turn_back#send_past
+trainworld/sim/src/track/wasm/stop_places.rs#end_turned
 trainworld/sim/src/track/save.rs#HELD_LEVEL (new)
 trainworld/sim/src/track/save/blocks/late.rs#write_lrs1#read_lrs1#read_lxs2
 trainworld/sim/src/track/save/migrate_runs.rs#migrate_runs
 trainworld/sim/src/track/wasm/plats_tests.rs#an_arrow_at_a_terminal_is_a_stop_like_any#t7908_a_switch_leaves_ends_open#older_saves_keep_the_platforms_ends_used
+trainworld/sim/src/track/wasm/exact_tests.rs#t7152_exact_toggle_unrouted_and_stop_passed
 trainworld/sim/src/track/capacity/tests.rs#t6542_terminal_platforms_turn_separately
 trainworld/docs/track-and-service.md
 trainworld/docs/ui-building.md
