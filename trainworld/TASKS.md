@@ -384,7 +384,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8638 [P3] {L:real-networks} {waits:Anita, who sees the counts first} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
-- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
+- T-8641 [P4] {L:real-networks} {waits:T-8573 on master, same file} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way

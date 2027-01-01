@@ -58,3 +58,8 @@ In a New York started after the rebuild, PATH has its own two tracks from 33 St 
 - trainworld/docs/architecture.md
 ## Estimate
 30 minutes for Sonnet; New York's build about 10 more.
+
+## From the check (wins over the text above)
+- Read a line's feed with `l.get("feed")`: lines in the tests carry none.
+- The case "the same agency may take the spare track" needs a different operator on the same feed, or it tests nothing new.
+- After T-8573: it changes lines beside this one's in `architecture.md`.
