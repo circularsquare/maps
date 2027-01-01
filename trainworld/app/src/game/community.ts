@@ -232,9 +232,10 @@ export function plain(e: unknown, act: "share" | "like" | "report" | "friends"):
   return new Error(err.message);
 }
 
-// the shares, the viewed share's like, and the Share job with what its dialog's fields held are one account's
+// the shares, the viewed share's like, and the Share job with what its dialog's fields held are one account's, and the
+// dialog needs one
 effect(() => {
-  void accountId.value;
+  if (!accountId.value) shareAsk.value = false;
   myShares.value = [];
   sharesLeft.value = null;
   viewedRow.value = null;

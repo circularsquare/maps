@@ -149,13 +149,13 @@ export const boardsOpen = signal(false);
 
 export class ApiError extends Error { constructor(msg: string, readonly status: number, readonly code = "", /** the rest of an error answer, e.g. `played` seconds on a "too-new" */ readonly extra: Record<string, unknown> | null = null) { super(msg); } }
 
-/** A signed-in request answered after `accountId` moved is refused with code "moved" and no message, so nothing asked
- * for one account reaches the next one's page and no error shows for it. `anyAccount`: the answer only says the
- * server did something, which stands whoever is signed in by now. */
+/** A request answered after `accountId` moved (nobody counts as one) is refused with code "moved" and no message, so
+ * nothing asked for one account reaches the next one's page and no error shows for it. `anyAccount`: the answer only
+ * says the server did something, which stands whoever is signed in by now. */
 export async function api<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; keep401?: boolean; anyAccount?: boolean; headers?: Record<string, string>; form?: FormData } = {}): Promise<T> {
   const headers: Record<string, string> = { ...opts.headers };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const s = session.peek();
+  const s = session.peek(), who = accountId.peek();
   if (opts.auth !== false && s) headers.Authorization = "Bearer " + s.token; // i18n-ignore
   let r: Response | null = null;
   try {
@@ -163,7 +163,7 @@ export async function api<T>(method: string, path: string, body?: unknown, opts:
   } catch { /* unreachable */ }
   let j: any = null;
   if (r && r.status !== 204) { try { j = await r.json(); } catch { /* no body */ } }
-  if (opts.auth !== false && !opts.anyAccount && s && s.account.id !== accountId.peek()) throw new ApiError("", 0, "moved");
+  if (opts.auth !== false && !opts.anyAccount && who !== accountId.peek()) throw new ApiError("", 0, "moved");
   if (!r) throw new ApiError(t("account.unreachable"), 0);
   if (!r.ok) {
     // a dead token means signed out; a wrong current password (keep401) does not

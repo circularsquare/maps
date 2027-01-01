@@ -1576,8 +1576,8 @@ fn t7883_what_a_cable_refuses() {
         assert_eq!(go(&mut a), 0, "{name}: {}", a.issue_kinds());
     }
     let upper = piece_near(&a, 2600.0, 400.0) as usize;
-    let ends = [a.w.net.edge_a[upper], a.w.net.edge_b[upper]];
-    let upper_stops = [tool_station(&mut a, ends[0], 20, "Upper Mid"), tool_station(&mut a, ends[1], 20, "Hill")];
+    let upper_ends = [a.w.net.edge_a[upper], a.w.net.edge_b[upper]];
+    let upper_stops = [tool_station(&mut a, upper_ends[0], 20, "Upper Mid"), tool_station(&mut a, upper_ends[1], 20, "Hill")];
     let id = a.new_line_id();
     let set = |a: &mut TrackApi, stops: &[u32]| a.set_line_with_trains(id, stops, 2, 2, 2, 0, 0xff0000, "Hill".into());
     assert_eq!(set(&mut a, &upper_stops[1..]), 0, "{}", a.issue_kinds());
@@ -1591,6 +1591,19 @@ fn t7883_what_a_cable_refuses() {
     assert_ne!(a.set_edges_level(&[over], 1.0), 0);
     assert!(!a.issues.is_empty() && a.issues.iter().all(is_flat), "{:?}", a.issues);
     assert_eq!(a.save(), before);
+    // from a station on open ground with one end taken, a cable to a point behind it is laid from the open end
+    a.set_route_kind(TrackKind::Cable as u8);
+    assert_eq!(a.add_free_station(&ends(at(0.0, 9000.0, 1.0), at(40.0, 9000.0, 1.0)), 2, 20, "Lone".into()), 0, "{}", a.issue_kinds());
+    let lone = a.last_stations()[0];
+    let [west, east] = [0.0, 40.0].map(|x| node_near(&a, x, 9000.0));
+    let from = at_node(&a, east);
+    assert_eq!(draw(&mut a, TrackKind::Cable, from, at(1000.0, 9000.0, 1.0), 2), 0, "{}", a.issue_kinds());
+    let behind = at(800.0, 9600.0, 1.0);
+    for start in [west, lone] {
+        let from = at_node(&a, start);
+        assert_eq!(draw(&mut a, TrackKind::Cable, from, behind, 2), 0, "from {start}: {}", a.issue_kinds());
+        assert_eq!(a.undo(), 0);
+    }
 }
 
 fn narrow_island_layout() -> Layout {

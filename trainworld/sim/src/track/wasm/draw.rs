@@ -1515,7 +1515,13 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             let owner = net.spread_node(n);
             let (sx, sy) = (net.node_x[n as usize], net.node_y[n as usize]);
             let th = geom::pos_at(net.edge_pieces(e), mid).2;
-            let dir_fwd = (toward.0 - sx) * th.cos() + (toward.1 - sy) * th.sin() >= 0.0;
+            // A cable takes no branch, so it goes on from its one loose end wherever the next point lies.
+            let loose = [0, 1].map(|w| net.port_count(net.end_node(e, w)) == 1);
+            let dir_fwd = if net.edge_kind[e as usize] == TrackKind::Cable && loose[0] != loose[1] {
+                loose[1]
+            } else {
+                (toward.0 - sx) * th.cos() + (toward.1 - sy) * th.sin() >= 0.0
+            };
             let d_plat = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
             let (lo, hi) = owner_reach_on(e, mid, owner, pick).unwrap_or((mid - d_plat, mid + d_plat));
             let target = if dir_fwd { hi.max(mid + d_plat) } else { lo.min(mid - d_plat) };

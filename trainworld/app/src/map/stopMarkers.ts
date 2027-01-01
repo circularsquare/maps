@@ -297,9 +297,9 @@ export class StopMarkers {
   private platMarks = new Map<string, Mark & { id: string; side: number; place: number }>();
   /** T-5122: stations that currently show individual platform circles */
   private platStations = new Set<string>();
-  /** T-4749: a clicked platform drawn as the click leaves it, by line, station, side and place: `n` clicks out, and once none
-   * is, the platforms asked after (`asked`), whose answer ends it */
-  private platGuess = new Map<string, { on: boolean; n: number; asked: number }>();
+  /** T-4749: platforms drawn as clicks leave them (`on`, by `${side}/${place}`), by `${line}:${station}`: `n` clicks out
+   * there, and once none is, the platforms asked after (`asked`), whose answer ends it */
+  private platGuess = new Map<string, { on: Map<string, boolean>; n: number; asked: number }>();
   private platAsked = 0;
   /** T-5195: per-platform reachability (`TrackApi::platform_reach_at`), keyed by `${station}/${side}/${place}`, for the
    * current `(game, after, line)` so hover never promises an unreachable add/move. T-5237: `[why, from, to, moves]`, why 1
@@ -543,12 +543,16 @@ export class StopMarkers {
   private platOn(id: string, p: Plat): boolean {
     if (p.against) return false;
     if (this.exact) return p.on;
-    return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}/${p.place}`)?.on ?? p.on : p.on;
+    return this.guessed(id, p) ?? p.on;
+  }
+
+  private guessed(id: string, p: Plat): boolean | undefined {
+    return this.line ? this.platGuess.get(`${this.line.num}:${id}`)?.on.get(`${p.side}/${p.place}`) : undefined;
   }
 
   /** T-7764: a train stops here in place of another station: the click adds a stop, and the circle stays on */
   private platStandsIn(id: string, p: Plat): boolean {
-    return !!p.standIn && !this.platGuess.has(`${this.line?.num}:${id}/${p.side}/${p.place}`);
+    return !!p.standIn && this.guessed(id, p) === undefined;
   }
 
   /** Clear hovered circle/station highlight (e.g. after a rejected stop click). */
@@ -746,32 +750,31 @@ export class StopMarkers {
     if (!p || !rows || !this.line) return;
     const on = !this.platOn(id, p) || this.platStandsIn(id, p);
     const moves = on && this.platMoves(id, side, place);
+    const key = `${this.line.num}:${id}`, g = this.platGuess.get(key) ?? { on: new Map<string, boolean>(), n: 0, asked: 0 };
     for (const q of rows) {
       // (trains turn back here or go on past, so a sign puts the arrows out and an arrow the signs)
       const goesOut = q.side === side ? moves : on && !!q.turn !== !!p.turn;
       if (q !== p && !(goesOut && this.platOn(id, q))) continue;
-      const key = `${this.line.num}:${id}/${q.side}/${q.place}`, g = this.platGuess.get(key);
-      this.platGuess.set(key, { on: q === p ? on : false, n: (g?.n ?? 0) + 1, asked: 0 });
+      g.on.set(`${q.side}/${q.place}`, q === p && on);
     }
+    g.n++;
+    this.platGuess.set(key, g);
     this.place();
   }
 
-  /** T-4749: the edit of a platform click is answered: the guess stands until the platforms asked now are in */
+  /** T-4749: the edit of a platform click is answered: once none at the station is out, its guesses stand until the
+   * platforms asked now are in */
   settlePlatform(line: number, id: number) {
-    // (every platform of the station: a click can put out those of the other side too)
-    const head = `${line}:${id}/`;
-    for (const [k, g] of this.platGuess) {
-      if (!k.startsWith(head)) continue;
-      // (one the click left alone has nothing to wait for)
-      g.n = Math.max(0, g.n - 1);
-      if (g.n > 0) continue;
-      if (this.line?.num !== line) {
-        this.platGuess.delete(k);
-        continue;
-      }
-      this.askPlats();
-      g.asked = this.platAsked;
+    const key = `${line}:${id}`, g = this.platGuess.get(key);
+    if (!g) return;
+    g.n = Math.max(0, g.n - 1);
+    if (g.n > 0) return;
+    if (this.line?.num !== line) {
+      this.platGuess.delete(key);
+      return;
     }
+    this.askPlats();
+    g.asked = this.platAsked;
   }
 
   private planned(id: string, node?: TrackNode, edge?: TrackEdge, slot?: number): boolean {

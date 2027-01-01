@@ -175,6 +175,13 @@ const refusal = (asked: Promise<unknown>) => asked.then(() => "answered", (e) =>
     equal(await asked, ["moved", ""]);
     await told;
   }
+  // nobody is an account too
+  p.api.signOut();
+  const early = refusal(p.api.api("GET", "x")), kept = p.api.api("GET", "x", undefined, { anyAccount: true });
+  p.signIn("first");
+  equal(await early, ["moved", ""]);
+  await kept;
+
   // a renewed session is the same account
   p.signIn("first");
   const asked = refusal(p.api.api("GET", "x"));
@@ -258,7 +265,7 @@ function communityPage(during: () => void) {
       const who = accountId.peek();
       during();
       during = () => {};
-      if (who && who !== accountId.peek() && !opts.anyAccount) throw Object.assign(new Error(""), { code: "moved", status: 0 });
+      if (who !== accountId.peek() && !opts.anyAccount) throw Object.assign(new Error(""), { code: "moved", status: 0 });
       return { id: "share" };
     },
     t: (key: string) => key, saveSlotsState: signal({ slots: [], active: "" }), gameForShare: async () => "game",
@@ -268,6 +275,14 @@ function communityPage(during: () => void) {
   const exports = {};
   community(() => mocks, exports, { exports }, { getItem: () => null }, { search: "" }, Date, setTimeout);
   return { api: exports as typeof import("./community"), session, ticked };
+}
+
+// the Share dialog closes when nobody is signed in, and stays for another account
+for (const next of ["second", ""]) {
+  const p = communityPage(() => {});
+  p.api.shareAsk.value = true;
+  p.session.value = next ? { account: { id: next } } : null;
+  equal(p.api.shareAsk.value, !!next);
 }
 
 // a share the server took keeps its daily tick, though the account moved during the upload
