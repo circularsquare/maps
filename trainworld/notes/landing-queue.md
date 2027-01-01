@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 01-01 07:30)
+# Trees waiting to land (landing agent, 01-01 09:00)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,21 +16,22 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in (01-01, newest first): T-8463 (1d60ab8bd), T-8294 (249459fad), T-8308 (57c1ff865), T-8636 (efa408065), T-8292 (a8141a84d, open: part 2 after 0.6), T-8626 (46adfa2be), T-8643 (1d10ac5fe), T-8637 (472db8a87), T-8366 (26d0fca89), T-8620 (7f58b5761), T-8634 step 1 (6e5229d71, open for the data run), T-8246 with T-8228 (1aace2a80), T-8625 (420ba8fa4), T-8631 (2c2acb981), T-7201 step 1 (1af347bd0, open for the data run), T-8576 (fdae92c47), T-8614 landing 1 (54fd39f6e).
-Running: one `finish` of T-8649, T-8648, T-8574 and T-8571.
-**Riders bases**: `figures --player` gives a sight to every open zone within reach, the game only to the zone whose boundary it is. From T-8614's landing 2 on, riders of `figures` can't be compared with earlier ones; compare old and new on the sights both give to the same zones, and the built game for the rest.
+Last in (01-01, newest first): T-8642 (1b24dc606, open for the data run), T-8614 landing 2 (9e1e21a3d, open: share visits near zone borders, after 0.6), T-8571 (25e67ef9a), T-8574 (781a24491), T-8648 (5b88b018b), T-8649 (2c3eb1e91), T-8640 with T-8639 (cd27e9fc9, the orchestrator closes both), T-8463 (1d60ab8bd), T-8294 (249459fad), T-8308 (57c1ff865), T-8636 (efa408065), T-8292 (a8141a84d, open: part 2 after 0.6), T-8626 (46adfa2be), T-8643 (1d10ac5fe), T-8637 (472db8a87), T-8366 (26d0fca89), T-8620 (7f58b5761), T-8634 step 1 (6e5229d71, open for the data run), T-8246 with T-8228 (1aace2a80), T-8625 (420ba8fa4), T-8631 (2c2acb981), T-7201 step 1 (1af347bd0, open for the data run), T-8576 (fdae92c47), T-8614 landing 1 (54fd39f6e).
+Running: nothing.
+**Riders bases**: T-8614's landing 2 (9e1e21a3d) counts sights up to 3 km from a zone's cells, where it was 2. Riders of `figures` from before it can't be compared with later ones. A change to which zone counts a sight shows only in the built game (`perf_bench run`, field `riders` of perfbench/runs/<label>-<save>-1.json): compare every line there. In the game at 9e1e21a3d: 7,156,304 by transit on the typical save, 50,625,723 on the big one (perfbench/dist/landing-8614).
 **Memory of the trip workers' WASM** (MB a worker, `perf_bench run`, 01-01; the sizes seem to grow in steps of about 32):
 
 | | Typical | Sum | Big | Sum |
 |---|---|---|---|---|
 | 0.5.2 | 161, 129, 161, 33 | 484 | 673, 801, 769, 33 | 2,276 |
 | master 249459fad | 161, 129, 193, 65 | 548 | 705, 865, 801, 33 | 2,404 |
-| with T-8463, T-8614 landing 2, T-8648 | 161, 129, 193, 65 | 548 | 705, 865, 801, 33 | 2,404 |
+| with T-8614 landing 2 | 161, 129, 193, 65 | 548 | 705, 865, 801, 33 | 2,404 |
 
-Settled in all: typical 1,803 in 0.5.2, 1,786 on master; big 5,114 and 5,136.
+Settled in all: typical 1,803 in 0.5.2, 1,798 on master (two runs), 1,816 with T-8614; big 5,114, 5,083 and 5,048.
 **Held saves:** ten running lines that had no entry were pinned on 01-01 (T-8576). On master's WASM of 9b58e0ef2: 42 saves, 1,899 running lines, no other failure. Compare with zero.
 **World data:** the real networks are at save level 138. A fix for the networks held back for too few trains may still come as its own landing.
 
+- A close check that refuses both tasks of one tree: `--left` takes one task, no list. Leave the other out and ask the orchestrator to close it.
 - One finish item closes several tasks with `--task T-1,T-2`; a second `--task` replaces the first.
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
 - A `--left` text has at most 60 words. `--task` is refused while the task's newest report says "left", also when that is done since: use `--left T-n "Nothing left, close it."` and close it by hand.
@@ -48,8 +49,6 @@ Settled in all: typical 1,803 in 0.5.2, 1,786 on master; big 5,114 and 5,136.
 
 ## Next, in this order
 
-- **T-8614** landing 2 (tree t8614): held. All checks pass, but in the game 188 of the big save's 331 lines move, 15 over 1%, X1 Tel Aviv-Ramla-Jerusalem by -18%: sights near a zone border now count for one zone. Its builder looks whether visitors still reach them. Keep stack166 and perfbench/dist/landing-base and landing-166 for it.
-- **T-8642** (tree t8642): read, no findings. Right after T-8614's landing 2; both change M36 in demand-rules.md, keep t8614's. Stays open for the data run.
 - After the release branch is made: t8646, t8650, t3077 (shared maps, switched off). Later: t8573.
 - **T-8595** (tree tbus): held. Anita, 12-31: all the bus changes go out together. Reviewed, no findings; keep the tree.
 - T-8438 goes after 0.6.
