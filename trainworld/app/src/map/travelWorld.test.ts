@@ -37,7 +37,7 @@ check([...stops.values()].flat().length > 15, "Cities with flights are ways to t
 let kept = 0, all = 0;
 for (const row of rows) {
   const mid = unit(row.lon, row.lat), lands = stops.get(row.road)!, reach = 60;
-  const near = waysNear(row, mid, reach, lands);
+  const near = waysNear(row, mid, reach, lands), parking = waysNear(row, mid, reach, lands, 30);
   const own = lands.some(s => s.flies && s.row === row);
   const every = lands.filter(s => !own || !s.flies || s.row === row).flatMap(s => waysNear(row, mid, reach, [s]));
   kept += near.length;
@@ -46,6 +46,7 @@ for (const row of rows) {
     const angle = 2 * Math.PI * random(), d = reach / 111.3 * random();
     const at = unit(row.lon + d * Math.cos(angle) / Math.cos(row.lat * Math.PI / 180) * 0.99, row.lat + d * Math.sin(angle) * 0.99);
     check(minutesBy(near, at) === minutesBy(every, at), "The short list has the quickest way from anywhere in the city");
+    check(minutesBy(parking, at, 30) === minutesBy(every, at, 30), "And with parking at the pin");
   }
 }
 check(kept < all / 2, "The short lists are short");

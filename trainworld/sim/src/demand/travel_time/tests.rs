@@ -154,6 +154,51 @@ fn travel_time_cross_city_walk_without_market() {
     assert_eq!(api.travel_cells(&[0, 1], &[], None, 500., 0., &flags), [api.base.walk_min(500.), f32::INFINITY]);
 }
 
+// docs/ui-demand-views.md "Isochrone map"
+#[test]
+fn travel_drives_are_the_trip_explorers() {
+    let mut api = city();
+    api.params_mut().home_dens = Some(std::sync::Arc::new(vec![40_000., 0., 15_000., 0.]));
+    api.set_network(&[], &[], &[], &[], &[], &[], NetIn::default()).unwrap();
+    api.solve(0);
+    let t = api.travel_drives(&[2, 1, 0], 0);
+    assert_eq!(t.len(), 3);
+    let mut parking = vec![];
+    for (i, x) in [12000., 1000., 0.].into_iter().enumerate() {
+        let trip = api.trip(0, x, 0., 0., 0.);
+        assert!((t[i] - (trip[9] + trip[11]) as f32).abs() < 1e-3, "the drive and parking from {x}");
+        parking.push(trip[11] as f32);
+    }
+    assert!(parking[0] > parking[1], "a dense home pays for its space too");
+    assert!((parking[1] - api.travel_park(0)).abs() < 1e-3);
+    assert!(api.travel_drives(&[4], 0).is_empty() && api.travel_drives(&[0], 4).is_empty());
+}
+
+// docs/ui-demand-views.md "Isochrone map"
+#[test]
+fn travel_drives_charge_no_home_parking_where_nobody_lives() {
+    let city = pack::City {
+        name: "Jobs".into(), h3: vec![1, 2, 3], x: vec![0., 1000., 12000.], y: vec![0.; 3],
+        pop: vec![100., 0., 100.], jobs: vec![100.; 3], region: vec![], gravity: None, attractions: vec![],
+    };
+    let (h, b) = pack::write(&city);
+    let mut api = DemandApi::new(&h, &b).unwrap();
+    // a cell has its whole zone's density, people or not
+    api.params_mut().home_dens = Some(std::sync::Arc::new(vec![40_000.; 3]));
+    api.set_network(&XY, &[2], &[0, 1], &TIMES, &[12.; 3], &[4.], NetIn::default()).unwrap();
+    api.solve(0);
+    let t = api.travel_drives(&[1, 0], 2);
+    let parking = [1000., 0.].map(|x| {
+        let trip = api.trip(0, x, 0., 12000., 0.);
+        assert!(trip[4] >= 0. && trip[5] >= 0., "both ends have a station");
+        ((trip[9] + trip[11]) as f32, trip[11] as f32)
+    });
+    for (drive, (panel, _)) in t.iter().zip(parking) {
+        assert!((drive - panel).abs() < 1e-3);
+    }
+    assert!((parking[0].1 - api.travel_park(2)).abs() < 1e-3 && parking[1].1 > parking[0].1);
+}
+
 // docs/ui-demand-views.md "Travel time to here"
 #[test]
 fn travel_time_mismatch_answers_empty() {

@@ -22,6 +22,7 @@ function check(ok: unknown, why: string) { if (!ok) failed.push(why); }
 const api = {
   travel_pin: () => Float64Array.of(0, 0, 0, 5, 6),
   real_cells: () => 1, cell_h3: () => BigUint64Array.of(9n << 52n), cell_xy: () => Float32Array.of(0, 0),
+  travel_park: () => 3, travel_drives: () => Float32Array.of(27),
   travel_cells: (_cells: Uint32Array, times: Float32Array, cell: number) => Float32Array.of(times.length ? 99 : 4 + cell),
 } as unknown as DemandApi;
 cities.set(city, api);
@@ -60,7 +61,7 @@ const walk = (answer: unknown) => (answer as TravelPin | null)?.times?.length ==
 packs.opened.add(city);
 check(walk(await queries.travel(city, -1, point)), "Deleting all lines leaves walks in a previously solved city");
 check(walk(await queries.travel(city, 7, point)), "A prefetched city outside the solve answers walks");
-const area = { pin: { ...point, cell: 0, times: Float32Array.of(10) }, res: 9,
+const area = { pin: { ...point, cell: 0, times: Float32Array.of(10), park: 3 }, res: 9,
   west: -180, east: 180, south: -90, north: 90, road: 1, pinRoad: 1 };
 for (const version of [-1, 7]) {
   const cells = await queries.travel(city, version, area);
@@ -69,6 +70,10 @@ for (const version of [-1, 7]) {
 
 const moved = await queries.travel(city, 7, { ...area, pin: { ...area.pin, cell: 1 } });
 check(moved instanceof Float64Array && moved[2] === 5, "Moving the pin replaces times without a clear");
+const drive = await queries.travel(city, 7, { ...area, byCar: true });
+check(drive instanceof Float64Array && drive[2] === 27 && drive[3] === moved![3 as never], "A drive comes in the same rows");
+const again = await queries.travel(city, 7, area);
+check(again instanceof Float64Array && again[2] === 4, "And leaves the network's times as they were");
 
 // T-8614: a trip opened from bubbles is asked about by their cells, for a commute and another purpose, and a map click's by its points.
 const asks: string[] = [];

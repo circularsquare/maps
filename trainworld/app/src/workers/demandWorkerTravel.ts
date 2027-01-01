@@ -10,7 +10,7 @@ export function destination(a: DemandApi, c: JobCluster | undefined, point: Trav
   const { city } = point, p = worldToCity(point.x, point.y, city);
   const raw = a.travel_pin(p.x, p.y);
   if (!raw.length) return "noCell";
-  const pin = { city, cell: raw[0], ...cityToWorld(raw[1], raw[2], city) };
+  const pin = { city, cell: raw[0], park: a.travel_park(raw[0]), ...cityToWorld(raw[1], raw[2], city) };
   if (!c || raw.length === 3) return { ...pin, times: new Float32Array() };
   const view = c.views.get(a);
   if (!view) return null;
@@ -75,6 +75,22 @@ function groups(city: CityId, { h3, xy }: Pick<CityGeometry, "h3" | "xy">, res: 
   return { values, groupOf, ready: false };
 }
 
+/** Puts each group's quickest time in `rows`. */
+function merge(rows: Float64Array, groupOf: ArrayLike<number>, minutes: Float32Array) {
+  for (let i = 2; i < rows.length; i += 4) rows[i] = Infinity;
+  for (let i = 0; i < groupOf.length; i++) {
+    const k = groupOf[i] * 4 + 2;
+    rows[k] = Math.min(rows[k], minutes[i]);
+  }
+  return rows;
+}
+
+/** In a copy of the rows, since the level keeps the network's times. */
+function byCar(a: DemandApi, { cells }: CityGeometry, { values, groupOf }: ReturnType<typeof groups>, pin: TravelPin) {
+  const minutes = a.travel_drives(cells, pin.cell);
+  return minutes.length === cells.length ? merge(values.slice(), groupOf, minutes) : null;
+}
+
 export function travelArea(a: DemandApi, c: JobCluster | undefined, city: CityId, version: number, q: TravelArea) {
   let data = cache.get(a);
   if (!data) {
@@ -83,25 +99,10 @@ export function travelArea(a: DemandApi, c: JobCluster | undefined, city: CityId
     data = { h3, xy: a.cell_xy().slice(0, 2 * real), cells: Uint32Array.from(h3, (_, i) => i), levels: new Map() };
     cache.set(a, data);
   }
-  const { pin } = q, old = data.times;
-  if (!old || old.city !== pin.city || old.cell !== pin.cell || old.version !== version) {
-    const minutes = project(a, c, city, q, data.cells);
-    if (!minutes) return null;
-    for (const level of data.levels.values()) level.ready = false;
-    data.times = { city: pin.city, cell: pin.cell, version, minutes };
-  }
   const level = data.levels.get(q.res) ?? groups(city, data, q.res);
   data.levels.set(q.res, level);
-  const { values: v, groupOf } = level;
-  if (!level.ready) {
-    const { minutes } = data.times!;
-    for (let i = 2; i < v.length; i += 4) v[i] = Infinity;
-    for (let i = 0; i < groupOf.length; i++) {
-      const k = groupOf[i] * 4 + 2;
-      v[k] = Math.min(v[k], minutes[i]);
-    }
-    level.ready = true;
-  }
+  const v = q.byCar ? byCar(a, data, level, q.pin) : byNetwork(a, c, city, version, q, data, level);
+  if (!v) return null;
   const out: number[] = [];
   // the box can run past 180 degrees: each cell is taken in the turn of the world nearest the box's middle
   const mid = (q.west + q.east) / 2;
@@ -110,4 +111,17 @@ export function travelArea(a: DemandApi, c: JobCluster | undefined, city: CityId
     if (x >= q.west && x <= q.east && y >= q.south && y <= q.north) out.push(x, y, v[i + 2], v[i + 3]);
   }
   return Float64Array.from(out);
+}
+
+function byNetwork(a: DemandApi, c: JobCluster | undefined, city: CityId, version: number, q: TravelArea, data: CityGeometry, level: ReturnType<typeof groups>) {
+  const { pin } = q, old = data.times;
+  if (!old || old.city !== pin.city || old.cell !== pin.cell || old.version !== version) {
+    const minutes = project(a, c, city, q, data.cells);
+    if (!minutes) return null;
+    for (const level of data.levels.values()) level.ready = false;
+    data.times = { city: pin.city, cell: pin.cell, version, minutes };
+  }
+  if (!level.ready) merge(level.values, level.groupOf, data.times!.minutes);
+  level.ready = true;
+  return level.values;
 }

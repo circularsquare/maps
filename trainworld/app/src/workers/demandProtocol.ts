@@ -223,8 +223,12 @@ export interface TravelPin extends TravelPoint {
   cell: number;
   /** Whole-network snapshot order, or empty for walks alone. */
   times: Float32Array;
+  /** perceived minutes to park there, as the trip explorer's */
+  park: number;
 }
 export interface TravelArea {
+  /** minutes by car with the trip explorer's Parking, in place of the network's and a walk's: for the pin's own city */
+  byCar?: true;
   pin: TravelPin;
   res: number;
   west: number; south: number; east: number; north: number;

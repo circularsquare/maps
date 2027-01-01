@@ -4,6 +4,7 @@
 use super::api::{DemandApi, FareIn, FareInputs, NetIn, Service};
 use super::intercity::MIDDAY;
 use super::kernel::*;
+use super::trip::zone_density;
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
@@ -121,6 +122,32 @@ impl DemandApi {
             }
             best
         }).collect()
+    }
+
+    /// Minutes by car from each of `cells` to cell `pin`: the trip explorer's drive and its Parking together, infinite on another
+    /// land part. Empty outside the pack.
+    pub fn travel_drives(&self, cells: &[u32], pin: u32) -> Vec<f32> {
+        let (n, d, p) = (self.city.len(), pin as usize, &self.base);
+        if d >= n || cells.iter().any(|&c| c as usize >= n) {
+            return vec![];
+        }
+        let j = self.z.cell_zone[d] as usize;
+        let (there, park) = (p.place_min_per_km(zone_density(&self.z, j)), self.travel_park(pin));
+        cells.iter().map(|&cell| {
+            let (distance, _, apart) = self.cell_walk(p, cell as usize, d);
+            if apart {
+                return f32::INFINITY;
+            }
+            let i = self.z.cell_zone[cell as usize] as usize;
+            let here = p.place_min_per_km(zone_density(&self.z, i));
+            p.drive_min_f(distance, p.drive_factor(i, j), here, there) + park + self.cell_home_park(p, cell as usize)
+        }).collect()
+    }
+
+    /// The part of that Parking paid at cell `pin`, whatever the trip's start, in perceived minutes. 0 outside the pack.
+    pub fn travel_park(&self, pin: u32) -> f32 {
+        let zone = self.z.cell_zone.get(pin as usize);
+        zone.map_or(0.0, |&j| self.base.park_mean(&self.z, j as usize) - self.base.car_own_min())
     }
 }
 

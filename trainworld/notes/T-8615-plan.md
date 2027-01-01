@@ -54,17 +54,18 @@ Parents when zoomed out, children when zoomed in, down to 6 px. Outside `freeze.
 - A click in an unopened country already opens it today and clears the pin. Now it opens it (`showZoneRealm`) and puts the pin there. Country circles and opening by zooming in stay as they are.
 
 ## Landing 2: the darker line, right after, on its own (it needs Rust and the long tests)
-- **Driving time near the pin** comes from the trip explorer's own rule, not 85 km/h. New `travel_drives(cells, pin)` beside `travel_cells` in `travel_time.rs`, about 20 lines calling what `trip.rs` `explain` calls (`drive_min_f`, `place_min_per_km`,
-  `park_mean`, `home_park_cell`): drive minutes, and the explorer's Parking. `TravelArea` gets `by?: "car" | "carParked"`, answered in the same rows as today, so the same pixels serve. Asked only when pinned, of the pin's city alone: two passes over at most about 60,000 cells, a few ms [guess], one pack that is already open.
-- Cells of the pin's city off the network then take these times for color and hover too, in place of landing 1's long-trip rule.
+- **Driving time near the pin**, for the line alone, comes from the trip explorer's own rule, not 85 km/h. New `travel_drives(cells, pin)` beside `travel_cells` in `travel_time.rs`, about 20 lines calling what `trip.rs` `explain` calls (`drive_min_f`, `place_min_per_km`,
+  `park_mean`, `home_park_cell`): the drive and the explorer's Parking together. `TravelArea` gets `byCar`, answered in the same rows as today. Asked once per pin and resolution, of the pin's city alone: about 32,000 cells round Nagoya, 4 to 11 ms [ran], one pack that is already open.
+- **Colors and hover keep landing 1's long-trip rule everywhere** (orchestrator, after the first build). With the explorer's drives in them, the pin's city was mottled: cells in its pack beside cells that only `world-cells.bin` has.
 - **The line counts parking** (finding a space, and its price in minutes, as the explorer shows). Driving alone beats transit in 96% of the places the network reaches round Nagoya and 80% round Tokyo, so the line is a few specks (right half). With parking it is 17% and 9%,
-  close to what the game's riders weigh (37% and 9%) [ran], and the line is one clean outline (left half). (Where my run stopped short, about a seventh of Nagoya's places, the picture uses the pin's parking alone.) Elsewhere: long-trip car + the pin's parking, or the plane as it is.
+  close to what the game's riders weigh (37% and 9%) [ran], and the line is one clean outline (left half). (Where my run stopped short, about a seventh of Nagoya's places, the picture uses the pin's parking alone.) Elsewhere: long-trip car + half the pin's parking, as the Trip panel splits a long trip's between two (`CAR_SHARED_BY`; changed after the review), or the plane as it is.
 - Drawing: soften ln(other / transit), held to ±0.4, with every land pixel off the network counted as a win for the car. So the line closes round the part where transit wins instead of breaking into dashes at the network's edge.
-  Black at 60%, 2 px, blur 1.5 cells, which also swallows loops under about 3 cells. Drawn into today's raster once the world is whole; an edit redraws it with the new times.
+  Black at 54% (90% of the picture's 60%), 2 px, blur 1.5 cells. The sea has no value, so the line stops there. That left short bits between the channels of a harbor: stretches and rings shorter than 6 cells are left out (orchestrator), unless the picture's edge cuts them (review).
+  Drawn as a raster of its own, `travel-edge`, over today's once the world is whole; an edit redraws it with the new times.
 - What the player sees in a city where the car wins almost everywhere (a pin in a suburb without a station): no line, or a small ring round a station. That is the true answer, so nothing more is added.
-- **Where the two driving rules meet**, at the edge of the pin's city: about 53 against 57 min at 50 km from Nagoya, 70 against 77 at 75 km, not visible in the picture. Worst from a rural or suburban pin: 30 against 44 min at 30 km [ran]. Left as it is.
+- **Where the two driving rules meet**, at the edge of the pin's city, only the line can jump: about 53 against 57 min at 50 km from Nagoya, 70 against 77 at 75 km. Worst from a rural or suburban pin: 30 against 44 min at 30 km [ran]. Left as it is.
 
-**Settled (orchestrator, 12-31 22:20):** the darker line counts parking, as the trip explorer shows a drive (left in b-contours.png). Anita, 22:30: "yeha we can go with left and count parking. i liek the light lines. the dark contour line is a bit strong and we can maybe 60% its opacity". So the darker line is drawn at 60% of the opacity it has in the picture, and the light lines stay as pictured.
+**Settled (orchestrator, 12-31 22:20):** the darker line counts parking, as the trip explorer shows a drive (left in b-contours.png). Anita, 22:30: "yeha we can go with left and count parking. i liek the light lines. the dark contour line is a bit strong and we can maybe 60% its opacity". So the darker line was drawn at 60% of the opacity it has in the picture, and the light lines stay as pictured. Having seen Tokyo in the game, Anita, 01-01: "lets not do 60% and revert to 90%". It is at 90% of the picture's.
 
 ## Costs
 | | Counted or measured | |
@@ -91,7 +92,8 @@ Docs: "Isochrone map" in `ui-demand-views.md` (scope, gaps, "without smoothing",
 ## Tests
 - `travelWorld.test.ts` (new): whole pairs against the Trip panel's figures, Inverness and Kyiv among them; on 50 made-up cities the short lists give the same times as trying every source; other land gets none; the file's cells read back.
 - `travelContours.test.ts` (new): a level through a plain slope comes out 1 px wide where it should; none across a gap. `travelState.test.ts`: the tag takes the world's time on NaN and on Infinity. No expected result changes.
-- Landing 2: `travel_time/tests.rs`: `travel_drives` equals `trip`'s drive and parking for a few cells; `travelQueries.test.ts`: only the pin's city is asked.
+- Landing 2: `travel_time/tests.rs`: `travel_drives` equals `trip`'s drive and parking for a few cells; `travelQueries.test.ts`: the drives come in the same rows and leave the network's times alone;
+  `travelContours.test.ts`: the line closes where the times meet, and a small ring is left out; `travelWorld.test.ts`: the short lists hold with parking.
 - One game check each (`play.mjs`, typical save): pin, zoom to the world, wait, screenshot; log time to full and the longest slice; hover and click an unopened country; lay one track while it fills. Commands: `node trainworld/checks/ts-test.mjs <file>`, typecheck; landing 2 also `agent_cargo.py wasm` and `test --full`.
 
 ## Order and time [guess]
@@ -115,9 +117,8 @@ Later, not in either: the player's stations as sources (drive to a station, then
 - `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-demand-views.md`
 - `trainworld/docs/code-map.md`
-
-## Files of landing 2 (when it starts, move them up; landing 1 needs none of them)
-Beside `travelTime.ts`, `travelContours.ts`, `travelWorld.ts`, `travelState.ts` and the doc again:
+- `trainworld/app/src/map/regionWater.ts`
+- `trainworld/sim/src/demand/trip.rs`
 - `trainworld/sim/src/demand/travel_time.rs`
 - `trainworld/sim/src/demand/travel_time/tests.rs`
 - `trainworld/app/src/workers/demandProtocol.ts`

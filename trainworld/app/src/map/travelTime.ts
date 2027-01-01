@@ -56,13 +56,13 @@ function picture(box: RasterBox, res: number, cell: number, cities: string[], pa
   const { pixels, times } = timed("travelTime.paint", () => paint(geometry, parts, travelColour));
   timed("travelTime.lines", () => drawContours(pixels, areas, times, W, H, cell, travelLineOpacity.reached));
   const area = (p: TravelPoint) => areas[frame.index(...worldToLonLat(p.x, p.y))] ?? 0;
-  return { geometry, pixels, area, minutes: (p: TravelPoint) => times[area(p)] };
+  return { pixels, drawn: { geometry, box, cell, times }, area, minutes: (p: TravelPoint) => times[area(p)] };
 }
 
 type Request = NonNullable<ReturnType<typeof travelQuestion>>;
 
 export function startTravelTime(map: MlMap) {
-  const raster = mapRaster(map, "travel-time", "nearest");
+  const raster = mapRaster(map, "travel-time", "nearest", "travel-edge");
   const element = document.createElement("div");
   element.className = "pi-mark travel-point";
   const marker = new Marker({ element });
@@ -158,10 +158,10 @@ export function startTravelTime(map: MlMap) {
         visible.clear();
         parts.forEach((cells, i) => { if (cells) visible.set(cities[i].id, { res, cells }); });
         const frame = picture(box, res, width / metres, ids, parts, geometry);
-        geometry = frame.geometry;
-        const { pixels, area, minutes } = frame;
+        geometry = frame.drawn.geometry;
+        const { pixels, drawn, area, minutes } = frame;
         raster.draw(box, pixels);
-        travelPicture.value = { point, pinned: job.pinned, area, minutes, completeAt };
+        travelPicture.value = { point, pinned: job.pinned, area, minutes, completeAt, pin, drawn };
         return undefined;
       };
       const coarser = draw();

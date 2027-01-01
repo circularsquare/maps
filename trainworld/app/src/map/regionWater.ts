@@ -47,6 +47,18 @@ export function regionWater() {
   });
 }
 
+/** Whether the mask, about 2 km coarse, has water at a place. */
+export function waterAt({ rows, edges, per, w }: Awaited<ReturnType<typeof readWater>>, lng: number, lat: number) {
+  const r = Math.floor((lat + 90) * per), col = (((lng + 180) * per) % w + w) % w;
+  let lo = rows[r], hi = rows[r + 1];
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (edges[mid] <= col) lo = mid + 1;
+    else hi = mid;
+  }
+  return (lo - rows[r]) % 2 === 1;
+}
+
 export function drawRegionWater(ctx: CanvasRenderingContext2D, mask: Awaited<ReturnType<typeof readWater>>,
   view: { x: number; y: number; scale: number }, ratio: number) {
   const { rows, edges, per, w } = mask;

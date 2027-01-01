@@ -59,7 +59,8 @@ check(note() === "Calculating travel times", "The first picture is pending");
 demandUpdating.value = true;
 sentNetwork.value = null;
 check(note() === "Calculating trips", "Wait for trips before the first picture");
-const frame = { point, pinned: false, completeAt: { epoch: 1, askTurn: demandAskTurn.peek(), svc: idle.svc }, minutes: () => 38, area: () => 1 };
+const frame = { point, pinned: false, completeAt: { epoch: 1, askTurn: demandAskTurn.peek(), svc: idle.svc }, minutes: () => 38, area: () => 1,
+  pin: undefined as never, drawn: undefined as never };
 travelPicture.value = frame;
 check(note() === "Updating travel times", "A network edit marks the last picture immediately");
 demandHeld.value = true;
@@ -131,7 +132,7 @@ travelPicture.value = { ...frame, point: other, pinned: true, completeAt: retry!
 check(!travelQuestion(1), "The refreshed picture skips further questions on the same turn");
 submittedNetwork.value = initial;
 networkSent(initial.svc, 7);
-const pin = { ...other, cell: 0, times: Float32Array.of(10) };
+const pin = { ...other, cell: 0, times: Float32Array.of(10), park: 0 };
 const oldJob = { ...travelQuestion(2)!, pin };
 travelPicture.value = { ...frame, point: other, pinned: true, completeAt: oldJob.view };
 networkSent(initial.svc, 8);

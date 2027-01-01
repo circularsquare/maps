@@ -341,7 +341,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
 - `demFlat.ts`: flattened hillshade
 - `travelTime.ts` draws the travel times from `travelState.ts` using `h3Outline.ts` for H3 boundaries and `travelPicture.ts` for pixel ownership and colors.
-- `travelWorld.ts` fills the world behind its pin with trips by car and plane from `game/world-cells.bin`. `travelContours.ts` draws both pictures' light lines.
+- `travelWorld.ts` fills the world behind its pin with trips by car and plane from `game/world-cells.bin`. `travelContours.ts` draws both pictures' light lines and the darker one.
 - `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse
 
 ### src/ferry/

@@ -93,7 +93,7 @@ pub(crate) struct PairChoice {
 }
 
 /// Homes and jobs per km² of land in zone `i`, as `Zones::density`.
-fn zone_density(z: &Zones, i: usize) -> f32 {
+pub(super) fn zone_density(z: &Zones, i: usize) -> f32 {
     ((z.pop[i] + z.jobs[i]) / (z.ncell[i].max(1) as f64 * CELL_KM2 as f64)) as f32
 }
 
@@ -600,21 +600,25 @@ impl DemandApi {
         w
     }
 
+    /// Parking at the home end of a car trip from cell `c`: none where nobody lives.
+    pub(super) fn cell_home_park(&self, p: &Params, c: usize) -> f32 {
+        if self.pop()[c] > 0.0 { p.home_park_cell(c) } else { 0.0 }
+    }
+
     /// T-720: cells `o` (home, in subzone `u`) and `d` (in `v`) as subzones 0 and 1 of their own,
     /// as one subzone per cell (`Params::band_min` -1) builds them: each cell's own walk to its
     /// `K` nearest stations, and the home's rides those of `u`. Drives go between the cells.
     fn cell_subzones(&self, p: &Params, o: usize, u: usize, d: usize, v: usize) -> Subzones {
         let (sz, city) = (self.sz.as_ref().unwrap(), &self.city);
         let svc = self.svc.as_ref().unwrap();
-        let home = self.pop()[o];
         let mut cz = Subzones {
             n: 2,
             zone: vec![sz.zone[u], sz.zone[v]],
-            pop: vec![home, 0.0],
+            pop: vec![self.pop()[o], 0.0],
             jobs: vec![0.0, self.jobs()[d]],
             cx: vec![city.x[o], city.x[d]],
             cy: vec![city.y[o], city.y[d]],
-            home_park: vec![if home > 0.0 { p.home_park_cell(o) } else { 0.0 }, 0.0],
+            home_park: vec![self.cell_home_park(p, o), 0.0],
             acc_off: vec![0],
             acc_mid: vec![],
             acc_st: vec![],

@@ -89,6 +89,14 @@ merged or split to the finest 5 pixels or more across, at most resolution 9. Cit
 show its quicker time. The work is done in slices of 4 ms, for the view alone. A pan or zoom keeps the old picture until
 the new one is whole. Edits start none of it.
 
+**The darker line** [T-8615, `drawEdge` in `map/travelContours.ts`] goes round the places the network or a walk reaches quicker than a car or plane does.
+Here the car's time counts parking and the colors' and the hover's don't: within the pin's city it is the trip explorer's drive
+and Parking (`travel_drives` in `travel_time.rs`), elsewhere the long trip's drive with half the parking at the pin, since two share the car (`CAR_SHARED_BY`), or the plane as it is. So a place just inside
+the line can have a quicker drive. Land the network doesn't reach counts as the car's, which closes the line at the network's
+edge; it stops at the sea, by the world's coarse water mask. It follows ln(car or plane / network), held to 0.4 either way and softened by 1.5 cells. Stretches
+and rings shorter than 6 cells are left out, unless the picture's edge cuts them. Black at 54%, 2 pixels wide, drawn when the world is whole, and again after an edit. A pin that
+is quicker to drive to from everywhere has no line.
+
 Finish the helper's part of one picture before asking for the latest hover. Skip moves within
 the same displayed area, except clicks. Wait 250 ms before downloading a
 missing city on hover. A click asks at once. Leaving a city releases the

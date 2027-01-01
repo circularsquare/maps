@@ -9,7 +9,9 @@ import { demandAskTurn, demandEdit, demandHeld, sentNetwork, submittedNetwork } 
 import type { Service } from "../workers/demandClientCores";
 import type { TravelAnswer, TravelPin, TravelPoint } from "../workers/demandProtocol";
 import { t, tDurationMin } from "../i18n";
+import type { RasterBox } from "./terrainTint";
 import { touchInput } from "./touch";
+import type { Geometry } from "./travelPicture";
 
 export const travelOpen = signal(false);
 export const travelPinned = signal<TravelPoint | null>(null);
@@ -19,7 +21,9 @@ type Blocked = { inactive?: CityId };
 const blocked = signal<Blocked | null>(null);
 type TravelView = { epoch: number; askTurn: number; svc: Service };
 export const travelPicture = signal<{ point: TravelPoint; pinned: boolean; completeAt: TravelView | null;
-  minutes: (p: TravelPoint) => number; area: (p: TravelPoint) => number } | null>(null);
+  minutes: (p: TravelPoint) => number; area: (p: TravelPoint) => number; pin: TravelPin;
+  /** `cell`: a cell's width in pixels. `times`: minutes by area */
+  drawn: { geometry: Geometry; box: RasterBox; cell: number; times: number[] } } | null>(null);
 export const travelTarget = computed(() => travelPinned.value ?? travelHover.value ?? travelPicture.value?.point ?? null);
 
 export function travelQuestion(epoch: number, previous?: { point: TravelPoint; view: TravelView; pin?: TravelPin }) {
@@ -163,3 +167,5 @@ export const travelWorldColour = (time: number) => mix(travelLand, travelColour(
 
 /** The light lines' white, on places the network reaches and on the darker ones. */
 export const travelLineOpacity = { reached: 0.3, world: 0.18 };
+/** The black of the line round the places the network or a walk reaches quicker than a car or plane does. */
+export const travelEdgeOpacity = 0.54;
