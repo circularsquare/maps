@@ -475,7 +475,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8649 [P3] {L:checks} The everyday cross check allows rounding in its totals
   - Context: t1177-cross-everyday.mjs compares a walking total bit for bit, and it differs by 2e-11 of 45,626 trips since the attractions change. Compare those figures within 1e-12 relative. notes/T-8647-diagnosis.md, point 2.
   - Goal: The check passes, and still fails on a real difference
-- T-8654 [P3] {L:checks} The riders tool gives each sight to one zone
+- T-8654 [P3] {L:checks} {waits:T-8614's shares, which close it} The riders tool gives each sight to one zone
   - Context: demand_mem gives an attraction to every open zone within reach, the game only to the zone whose boundary it is in. With the reach now 3 km, 20 sights count twice on the typical save, and riders differ from the game's by 376 of 10.2 million. Found by the landing agent in T-8614's checks.
   - Goal: demand_mem's riders equal the game's on both players' saves
 - T-8658 [P2] {L:memory} {waits:Anita: two additions to the privacy page, ask a-2027-01-01-20} The phone crash count says when a game died
