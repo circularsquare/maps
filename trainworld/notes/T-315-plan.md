@@ -1,6 +1,6 @@
 # T-315 plan: official student counts in France and Germany
 
-2027-01-01, read at master ebe7e9721. Nothing in the game was changed. This replaces the US plan, which is done (git 04869cc75 has it). Scripts and tables: `../artifacts/trainworld/scratch/plan-t315/`. "Measured" = from the files and today's packs; "estimate" says so.
+2027-01-01, read at master ebe7e9721. Nothing in the game was changed. This replaces the US plan, which is done (git 04869cc75 has it). Scripts and tables: `../artifacts/trainworld/scratch/plan-t315/`. "Measured" = from the files and today's packs; "estimate" says so. Reworked the same day with the check's four gaps. **Two tasks: T-315 is France and the shared code (section 4), T-8734 is Germany (section 5), after it.**
 
 **Worth doing.** Today 45% of France's students (1.17M of 2.58M) and 32% of Germany's (1.00M of 3.15M) are in a town that officially has fewer. Paris has 111,000 and should have 405,000. Both files are good enough, and no further download is needed.
 
@@ -39,40 +39,81 @@ Ten largest differences by town (measured; France by commune, Paris and Lyon who
 | Angers | 9,074 | 46,403 | | Aachen | 39,184 | 57,110 |
 | Jouy-en-Josas | 38,486 | 4,641 | | Goettingen | 17,105 | 33,562 |
 
-German official figures are without the distance universities (section 4). For the US the run of 12-29 removed the differences (largest then: Miami 351,317 to 188,127, Dallas 439,734 to 252,403, Seattle 249,838 to 111,676). All towns: `fr_towns.csv`, `de_towns.csv`; all zones: `fr_packs.csv`, `de_packs.csv`.
+German official figures are without the distance universities (section 5). For the US the run of 12-29 removed the differences (largest then: Miami 351,317 to 188,127, Dallas 439,734 to 252,403, Seattle 249,838 to 111,676). All towns: `fr_towns.csv`, `de_towns.csv`; all zones: `fr_packs.csv`, `de_packs.csv`.
 
-## 3. Simplest model
+## 3. Simplest model (both tasks)
 
-**Invariant: every student in a country's official file is at exactly one place row, or belongs to a named school that is left out; the two add up to the published total.**
+**Invariant: every student in a country's official file is at exactly one place, or in a named group that is left out; the two add up to the published total.**
 
-- A country supplies records: school, students, lat, lon. Everything after that is the US code: outline, nearest cell within 500 m, the 95% stop, the limit, the audit.
-- One small committed table, `pipeline/university_places.csv`, holds what the files don't: `country, site, lat, lon, share, left_out, source`. The key is the file's own component code (France) or state + site name (Germany). Shares of a site add up to 1. Counts stay in the raw files, never in the table.
+- A country supplies records: id, name, lat, lon, students. Everything after that is the US code: outline, nearest cell within 500 m, the 95% stop, the limit, the audit.
+- One small committed table, `pipeline/university_places.csv`, holds what the files don't: `country, site, lat, lon, share, left_out, source`. `country` is FRA or DEU; `site` is the file's component code (France) or state + site name (Germany). Shares of a site add up to 1. A row without lat and lon says only that the file's point is wrong. Counts stay in the raw files, never in the table.
 - Nothing simpler works: official counts used only as weights would still be scaled to the national share, and Germany has no points at all.
-- Track rules: 0 added, 0 removed. No goal touched, no save conversion. Stops and waypoints: not concerned.
+- Track rules: 0 added, 0 removed. No goal touched, no save conversion, no edit-time work, no derived state. Stops and waypoints: not concerned.
 
-## 4. The join
+## 4. T-315: France and the shared code
 
-**France, in this order:**
-1. A row in `university_places.csv` wins.
-2. The file's point, when it is in its commune or within 500 m of it: 2,832,072 students.
-3. Otherwise the commune code wins. A point over 500 m outside its commune (132 components, 48,448 students) is taken as an old address: emlyon, 10,682, is coded Lyon 7e and its point is 6.6 km away. Together with the missing points that is 220,616 students:
-   - 45,224: over the same school's other components in that commune, by students;
-   - 150,517: over the commune's other components, by students;
-   - 24,875 (271 components): the commune's largest OSM campus, else its centre.
-4. The 26 such components of 1,000 students or more (57,843) get a hand row from OSM campuses on disk: Toulouse law 9,068, Rennes science 4,984, Avignon ICPSN 4,039, emlyon, the two in Champs-sur-Marne whose points are 26 km off.
+**Who is placed.** Check the whole file's total first (3,059,745), then take out, in this order:
+- abroad, `dep_id` = `D999`: 7,057;
+- overseas, `com_code` starting 97 or 98: 64,941 in 304 components. 25,587 of them are in Cayenne, Saint-Laurent, Les Abymes and Fort-de-France, which have no country module and keep the estimate; the rest are in no zone. They must go before any place is looked up: many have no point, and one would stop every French build;
+- the two distance institutes, `left_out` rows of the table: Paris 1's `0755443J` (4,464) and Paris 8's `0932292L` (3,626). The file marks no other distance learners.
 
-- **Schools that teach in several towns:** the file already splits most (Arts et Metiers has nine rows). Sciences Po (12,540, all Paris 7e) and ESCP (11,228, Paris 11e) are whole at the head address. I know they have other campuses, but neither file has the split, so they stay until someone gives a sourced share.
-- **Medical faculties** sit at one address though students are in hospitals (Paris Cite 18,023 in Paris 6e). Kept as the file has it.
-- **Distance learners:** leave out the two named institutes, Paris 1's (4,464) and Paris 8's (3,626). The file has no column for the rest.
-- **Lycees are kept and not counted twice.** School pupils are people aged 0-14 x 0.9 shared over school sites, so no lycee enrolment is in them. If T-385 ever brings real pupil counts, it must leave out students after the baccalaureat.
-- **Communes:** `france.communes(deps)`. Not every departement's file is on disk (14, and the arrondissements of Paris, Lyon and Marseille), and the light pass never downloads. So the landing works out the rows that need a commune's shape once (the 132 wrong points and the 271 alone in their commune), from the OSM outlines on disk, into the table. A build reads only the CSV and the table: row, else point, else the commune's other components, else it stops and names the component.
+**Placed: 2,979,657 students in metropolitan France.** Each component takes the first that fits:
+1. its row in the table, when the row has a point;
+2. the file's point, when the table has no row for it;
+3. otherwise its students are added to the same school's (`id_etablissement`) other components in that commune, by their students; if it has none there, to all the commune's other components, by their students. Only components placed by 1 or 2 receive. With none of those either, stop and name the component.
 
-**Germany:** all 689 sites get rows in the table.
-- Town: my script finds it for all of them from the name, with about 50 corrected by hand (`de_town2.csv`). Gemeinde shapes are on disk (VG250).
-- Point: the OSM campus of that name in that Gemeinde, several rows with `campus_pools.allot` shares when it has several. A name match finds 78% of students today. By hand: the rest of the 264 largest sites (90% of students), Aachen, Mainz, Giessen, Kiel, Freiburg, Bielefeld and Karlsruhe first. Smaller unmatched sites: the town's largest campus, else its centre. 11 sites (6,654) have no campus in their town.
-- **Left out, 240,892 students in 12 institutions:** FernUni Hagen 68,447, IU Erfurt 108,463, HFH 13,577, Euro-FH 11,320, SRH Fernhochschule 9,679, AKAD 6,813, DIPLOMA 6,486, DHfPG Saarbruecken 5,886, APOLLON 5,076, Wilhelm Buechner 3,892, Allensbach 668, Tomorrow 585. Each state's sum stays under its distance total in `csv-21311-11`, except Thuringia: 87,676 distance students, so about 20,800 of IU Erfurt's are booked as in person. I leave them out too: IU has 3,385 in Berlin, and 20,800 would triple Erfurt. Another 55,000 distance students (estimate) stay in, unnamed.
+**The French rows are made: copy `../artifacts/trainworld/scratch/plan-t315/fr_places_draft.csv` as it is** (338 rows, made by `fr_places.py`). Run against the file, they leave no component unplaced; rule 3 takes 157,621 students.
+- 225 components (14,601 students) have no usable point and are alone in their commune: the commune's largest OSM campus, else a point inside it.
+- 100 have a point over 500 m outside their commune and others to join there: a row without a point. With the 18 of the first group and 7 of the next, that is all 125 such points (47,771 students).
+- 11 are large schools (34,708) put by hand on their own OSM campus: emlyon 10,682, Toulouse law 9,068, Rennes science 5,108, NEOMA, Burgundy School of Business in Lyon, INSEEC's group at Campus Eiffel, Tarbes engineering, two Gustave Eiffel faculties whose point is 26 km off, Ecole de Communication Visuelle, and Grenoble's management institute, where the file's point is right and its commune is wrong.
+- 2 are the distance institutes.
 
-## 5. Zones and trips
+**Settled, nothing to look up:**
+- Paris, Lyon and Marseille are by arrondissement in the file, as in `france.communes`. A build needs no commune shapes: they were used only to make the table. The 18 metropolitan communes that my first pass had no shape for are resolved, and the 5 points in them are good.
+- Sciences Po (12,540, Paris 7e), ESCP (11,228, Paris 11e) and the medical faculties (Paris Cite 18,023 in Paris 6e) stay whole at the file's address. It splits most other schools itself.
+- Lycees are kept and not counted twice: school pupils are people aged 0-14 x 0.9. If T-385 ever brings real pupil counts, it must leave out students after the baccalaureat.
+
+**Code:**
+- `enrich_universities.py`, new `place_records(records, excluded, about, index, cell_count, spread_at=None, *, groups=None, nres_of=None)`: the loop, 95% stop, metadata and audit of `university_inputs`, returning the same four values. It reads only `id`, `name`, `lat`, `lon`, `enrollment`; other fields pass through to the audit. Snaps are keyed by `id`. `about` is the country's own `label` ("IPEDS"), `coverage`, `year`, `limitations`, `sources`, `source_sha256`. `groups` (several campuses of one college) is passed only by the US.
+- `university_inputs` stays the US reader: it sets `id` to the `unitid`, calls `place_records`, and adds `merged_campus_sites` and `exclusively_online_excluded` to the metadata itself.
+- New `official_places(country)`: the table's rows by site; stops on a site listed twice or shares that don't add up to 1.
+- New `official_inputs(sites, boundary, index, cell_count, spread_at=None, **_)`: calls `sites()` for records, left-out groups and `about`, keeps the records the boundary covers, and calls `place_records`.
+- `france.py`: new `university_sites()` (the rules above), `UNIVERSITY_FILES` (`students-fr-2025/effectifs-2025.csv` under `b.RAW`; `;` separated, utf-8-sig, all text; students in `effectifhdccpge`, one row per year of study, point in `geo` as "lat, lon") and `university_inputs(*a, **k)`, which calls `official_inputs(university_sites, ...)`. Import `enrich_universities` inside the function, as `usa.plan_hooks` does.
+- **Two config keys**, in `france.plan_hooks` and in `build_city.CITIES["par"]` (there through `__import__("france")`, as its other keys): `universities`, and `university_files`, a callable giving the input paths. `usa.plan_hooks` gets `university_files` for its three IPEDS zips.
+- `light_pass.py` `Run.preflight`: reports every path of `university_files` that is missing, in place of its own IPEDS list. Without this a French zone is checked for the American files only.
+- `tier0.py` `university_destinations`: the pack's text says campuses are spread half by built volume even when the zone has no signals file, and 1 of 237 US packs has one. Say "by area" when `nres_of` is empty.
+- **`relax_university_rate` stays where it is, in `usa.plan_hooks`.** The first version moved it to `plan_config.py`, which would have broken `test_official_rate_limit`. No French or German zone needs it, so nothing moves. `docs/country-data.md` says "a US zone's plan row" there.
+- Docs: `country-data.md` Universities and France; `data-register.md` France's row in the Destinations table and the Universities paragraph. Credit: France's line of section 9 in `NOTICE.md`.
+
+**Tests** in `test_university_sources.py`, the class headed `# docs/country-data.md, Universities`, fixtures as there: a row without a point overrides the file's point; a component with nothing in its commune stops by name, and an overseas one doesn't; shares that don't add up stop; a left-out school is in the audit and not in the pack; a wrong total stops. The existing US tests pass unchanged.
+
+**Pass marks:** placed 2,979,657 + left out 8,090 + overseas 64,941 + abroad 7,057 = 3,059,745, exact. Paris, Lyon within 1% of section 6. On `mia`, `university_inputs` before and after the split gives the same array. **Every placed component is in exactly one French zone** (`tier0.pack_outline`, a one-off script in your scratch folder): `boundary.covers` drops a point outside every zone without a word, so this is the only place it would show. I found 7,637 of the 7,657 in exactly one; the other 20 had no place yet and have rows now. Name any that isn't.
+
+**Readers** (grep): `university_inputs` enrich_universities.py:245,310, usa.py:304,306, test_university_sources.py:68,101,105,112,124,134,189; `cfg["universities"]` tier0.py:1807-1808, light_pass.py:173, test_light_pass_airports.py:111 (sets no `university_files`, so read it with `.get`); `FILES` light_pass.py:174. The array's readers (cross.rs:183, everyday.rs:1214, merge_cells.py:95, pack_gate.py:602, read_pack.py:467) don't change, and no other trip or fitted figure uses it.
+
+**Deletes:** the IPEDS list in `light_pass.preflight`. The worldwide estimate stays for other countries; a French or German read that fails never falls back to it.
+
+## Production files
+T-315 only. T-8734's are in section 5, as a list without a heading, because the launch tool refuses a plan with two blocks.
+- `trainworld/pipeline/enrich_universities.py#university_inputs#place_records#official_places#official_inputs` (last three new)
+- `trainworld/pipeline/france.py#university_sites#university_inputs#plan_hooks` (first two new), `trainworld/pipeline/build_city.py#CITIES`
+- `trainworld/pipeline/usa.py#plan_hooks`, `trainworld/pipeline/light_pass.py#Run.preflight`, `trainworld/pipeline/tier0.py#university_destinations`
+- `trainworld/pipeline/university_places.csv` (new), `trainworld/pipeline/test_university_sources.py#PlannedUniversities`
+- `trainworld/docs/country-data.md`, `trainworld/docs/data-register.md`, `trainworld/tools/opensource/files/NOTICE.md`
+
+## 5. T-8734: Germany (after T-315)
+
+All 689 sites get rows in the table; the reader only matches them to the sheet.
+- **Town:** `de_town2.csv` has one for all, from the name, about 50 corrected by hand. Gemeinde shapes are on disk (VG250). **The check found two in the wrong town of the same name, now corrected there:** Biberach (2,228) is Biberach an der Riss, and Geislingen (2,141) is Geislingen an der Steige. The cause: a short town name that fits exactly beat the longer real one.
+- **Audit the towns before placing anything:** every site whose town shares its first word with another Gemeinde in that state (I find 10: these two were wrong, the other 8 are right), every site whose name holds several towns (11, all right), and every site with no OSM campus in its town (now 9, 2,285 students; a missing campus is how both errors showed).
+- **Point:** the OSM campus of that name in that Gemeinde, several rows with `campus_pools.allot` shares when it has several. A name match finds 78% of students today. By hand: the rest of the 264 largest sites (90% of students), Aachen, Mainz, Giessen, Kiel, Freiburg, Bielefeld and Karlsruhe first. Smaller unmatched sites: the town's largest campus, else a point inside the town.
+- **Left out, 240,892 students in 12 institutions** (`left_out` rows): FernUni Hagen 68,447, IU Erfurt 108,463, HFH 13,577, Euro-FH 11,320, SRH Fernhochschule 9,679, AKAD 6,813, DIPLOMA 6,486, DHfPG Saarbruecken 5,886, APOLLON 5,076, Wilhelm Buechner 3,892, Allensbach 668, Tomorrow 585. Each state's sum stays under its distance total in `csv-21311-11`, except Thuringia: 87,676 distance students, so about 20,800 of IU Erfurt's are booked as in person. I leave them out too: IU has 3,385 in Berlin, and 20,800 would triple Erfurt. Another 55,000 distance students (estimate) stay in, unnamed.
+- **Code:** `germany.py` gets `university_sites`, `UNIVERSITY_FILES`, `university_inputs` and the two keys, as France; `ber` in `CITIES` the same. Docs, credit and a test of the sheet reader (split institutions counted once) as in section 4.
+- **Pass marks:** placed 2,623,268 + left out 240,892 = 2,864,160, exact. Every site in the sheet has rows and every row a site; every point is in its own Gemeinde or within 500 m. Every site is in exactly one German zone (true of all 689 town centres today; test the points). Berlin and Munich within 1% of section 6.
+
+**Files of T-8734**, for `brief.py --files`: `trainworld/pipeline/germany.py#university_sites#university_inputs#plan_hooks,trainworld/pipeline/build_city.py#CITIES,trainworld/pipeline/university_places.csv,trainworld/pipeline/test_university_sources.py,trainworld/docs/country-data.md,trainworld/docs/data-register.md,trainworld/tools/opensource/files/NOTICE.md`
+
+## 6. Zones and trips
 
 - **129 zones:** France 55 (54 plan rows and `par`), Germany 74 (73 and `ber`). Cayenne, Saint-Laurent, Les Abymes and Fort-de-France have no country module and stay as they are (25,587 official students). Reunion is not in the game. Monaco's own students are in no file, so Nice's zone counts only France's.
 - Students in these zones: France 2.55M to 2.98M, Germany 3.15M to 2.62M.
@@ -87,53 +128,23 @@ German official figures are without the distance universities (section 4). For t
 Estimates: 0.8 trips a student, places compared in hexagons about 2.5 km across; Berlin and Munich with the automatic name match. The last column counts the way home too.
 
 - **The limit** holds only Lyon, by 0.9%. No relaxation needed.
-- **The gate's lower limit** (0.001 outings a resident) would fail Weilheim-Schongau (525 students) and Westerwaldkreis (453). Both really have few. Set `university_rate` on the two rows with `tools/country/setbuilt.py` before the run.
-
-## 6. Places that change
-
-- `enrich_universities.py`: split `university_inputs` into the IPEDS reading and a shared `place_records` (cells, outlines, 95% stop, metadata, audit). New `official_places(country)` reads the table. New `missing_files(cfg)` says which input files a zone's source lacks.
-- `france.py`: new `university_sites`. `germany.py`: new `university_sites`. Each returns records and left-out schools, and stops when the sum is not the published total. Both `plan_hooks` gain `universities`.
-- `build_city.py` `CITIES`: the same key for `par` and `ber`, which are not built from plan hooks.
-- `plan_config.py` `global_config`: `relax_university_rate` once for every row; its line in `usa.plan_hooks` goes.
-- `light_pass.py` `Run.preflight`: asks `missing_files` in place of its own IPEDS list. Otherwise every French zone is checked for the American files only.
-- `tier0.py` `university_destinations`: the pack's text says campuses are spread half by built volume even when the zone has no signals file, and 1 of 237 US packs has one. Say what was done.
-
-**Readers** (grep): `university_inputs` enrich_universities.py:245,310, usa.py:304,306, test_university_sources.py:68,101,105,112,124,134,189; `cfg["universities"]` tier0.py:1807-1808, light_pass.py:173, test_light_pass_airports.py:111; `FILES` light_pass.py:174; `relax_university_rate` tier0.py:1814, usa.py:307. Owner of each: `enrich_universities.py`, the flag's: `plan_config.py`. The array's readers (cross.rs:183, everyday.rs:1214, merge_cells.py:95, pack_gate.py:602, read_pack.py:467) don't change.
-
-## Deletes
-- The relax line in `usa.plan_hooks` and the IPEDS list in `light_pass.preflight`.
-- The worldwide estimate stays for other countries, and a French or German read that fails never falls back to it.
+- **The gate's lower limit** (0.001 outings a resident) would fail Weilheim-Schongau (525 students) and Westerwaldkreis (453). Both really have few. Set `university_rate` on the two rows with `tools/country/setbuilt.py` before the run. World data does this as part of C.
 
 ## 7. Landings
 
 | | What | Builder | Minutes (estimate) |
 |---|---|---|---|
-| A, T-315 | Shared placing, France, its table rows, preflight, docs, credits | Sonnet | 80-90 |
-| B, new task | Germany: reader and 689 places | Opus: a wrong town survives quietly | 90 |
+| A, T-315 | Shared placing, France, its table rows, preflight, docs, credit | Sonnet | 70-80 |
+| B, T-8734 | Germany: reader and 689 places | Opus: a wrong town survives quietly | 90 |
 | C, world data | Data run for 129 zones | world data | about 60 of computer time at 4 cores |
 
-- **When:** A and B can be built and reviewed in trees now. Both touch `pipeline/`, so they land after world data's batch 8. C then joins the one light pass world data already plans after batch 8 and 0.6.
-- **C** is the US recipe (`next-data-run.md` section 7): `light_pass.py run --ids <127 ids> --with par,ber --through "tier0 {id} --universities"`, then cross, market, trips, start tiers, gate, freeze. World data checks that `--with` reaches `par` and `ber` in every step; I read only the preflight. No map files, no commute solve, no download. Two regions are redrawn (`par-fr` 55 zones, `ber-de` 74). First on copies: lyo, mie, mun, wei.
-- No edit-time work and no derived state: the pack array, header and audit come from one allocation.
+- **When:** A, then B, can be built and reviewed in trees now. Both touch `pipeline/`, so they land after world data's batch 8. C then joins the one light pass world data already plans after batch 8 and 0.6. C can run for France alone if B is late.
+- **C** is the US recipe (`next-data-run.md` section 7): `light_pass.py run --ids <127 ids> --with par,ber --through "tier0 {id} --universities"`, then cross, market, trips, start tiers, gate, freeze. `--with` reaches `par` and `ber` in all of these. No map files, no commute solve, no download. Two regions are redrawn (`par-fr` 55 zones, `ber-de` 74). First on copies: lyo, mie, mun, wei.
 
-## Production files
-- `trainworld/pipeline/enrich_universities.py#university_inputs#place_records#official_places#missing_files` (last three new)
-- `trainworld/pipeline/france.py#university_sites#plan_hooks` (first new), `trainworld/pipeline/build_city.py#CITIES`
-- `trainworld/pipeline/plan_config.py#global_config`, `trainworld/pipeline/usa.py#plan_hooks`
-- `trainworld/pipeline/light_pass.py#Run.preflight`, `trainworld/pipeline/tier0.py#university_destinations`
-- `trainworld/pipeline/university_places.csv` (new), `trainworld/pipeline/test_university_sources.py#UniversitySources`
-- `trainworld/docs/country-data.md`, `trainworld/docs/data-register.md`, `trainworld/tools/opensource/files/NOTICE.md`
-- Landing B: `trainworld/pipeline/germany.py#university_sites#plan_hooks` (first new), and the CSV, build_city, tests, docs and NOTICE again
+## 8. Checks
 
-## 8. Checks and pass marks
-
-Tests (copy the fixtures in `test_university_sources.py`): a point far outside its commune loses to the table; a component with no point and no row stops by name; shares add up to 1; a left-out school is in the audit and not in the pack; a wrong total stops; the US result is the same array as before the split.
-
-- **Reader, whole country:** France placed + left out = 3,052,688 (left out 8,090). Germany = 2,864,160 (left out 240,892). Exact.
-- **Table:** every key is in the file, none twice; every German site has rows; every point is in its own commune or Gemeinde, or within 500 m.
-- **Zones:** Paris, Lyon, Berlin and Munich within 1% of section 5.
-- **After the run:** in at least 45 of the 50 largest student towns the pack is within 5% of the file (Paris, Lyon and Marseille whole), and each of the others is explained; only `university_enrollment` and the trips drawn from it differ; no new gate FAIL. Students in towns that officially have fewer: under 3% (45% and 32% today).
-- **Stop** and report if a total is off or the US array changes. Done command: `C:/Users/anita/projects/maps/venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline`, then `node trainworld/checks/gates.mjs`.
+- **A and B:** the pass marks in their sections. **Stop** and report if a total is off or the US array changes. Done command: `C:/Users/anita/projects/maps/venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline`, then `node trainworld/checks/gates.mjs`.
+- **C, after the run:** the audits of the 55 French zones add up to 2,979,657 students before the limit, those of the 74 German to 2,623,268, and no site is in two zones. In at least 45 of the 50 largest student towns the pack is within 5% of the file (Paris, Lyon and Marseille whole), and each of the others is explained. Only `university_enrollment` and the trips drawn from it differ; no new gate FAIL. Students in towns that officially have fewer: under 3% (45% and 32% today).
 
 ## 9. Credits
 
