@@ -20,7 +20,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Every download is approved and the map reading tool is installed. Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
-- T-7723 [P3] {L:world-tooling} {waits:the bus update, with a softer figure than planned} Driving in the hills inside a zone is too fast
+- T-7723 [P3] {L:world-tooling} {waits:the bus update (notes/bus-update-plan.md), 1.5 and 2.5 as settled} Driving in the hills inside a zone is too fast
   - Context: Settled by Anita 01-01: main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, by the map's classes round both ends, buses too. Goes with the bus update after 0.6, its data as the last data pass. Plan checked: notes/T-7723-plan.md. Pipeline part world data's, sim halves the trainworld orchestrator's.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
@@ -30,7 +30,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
   - Context: The data run with T-7201's, after 0.6's release branch, then attractions.json, the wiki text and the changelog item.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
-- T-8722 [P2] {L:world-tooling} Attractions list gets what its first run showed wrong
+- T-8722 [P2] {L:world-tooling} Attractions list gets what its first run showed wrong (taking, 2027-01-01, agent t8722)
   - Context: Found 01-01 by the trial run (scratch/attrrun/report.md). English counties are listed as nature, a closing date often only means the state shut a church, and seven Thai temples are lost. 19 published counts to add. The list is made once, after this.
   - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
   - Other: notes/T-7201.md, notes/T-8634.md
@@ -180,7 +180,7 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
 - T-2511 [P3] {L:schematic-rivers} {after:v0.6} {waits:Anita taking up rivers on the diagram again (paused by her)} Diagram sea fallbacks
   - Context: Seen 2026-12-06: sea still ends in straight cuts at drawn grid edge (sheetMap rings along border). Jamaica Bay and Boso side not retried. Plan in notes/T-2511.md.
   - Other: notes/T-2497.md
-- T-8299 [P4] {L:schematic-rivers} {after:v0.6} Diagram water time
+- T-8299 [P4] {L:schematic-rivers} {after:v0.6} {waits:Anita taking up rivers on the diagram again (paused by her)} Diagram water time
   - Context: Was T-2498, closed 12-24 as speed of an experimental, off-by-default diagram. Water took 4.9 s for all Japan, redone after every rebuild that moves a station. Remeasure first.
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles
   - Other: notes/T-2169.md
@@ -212,7 +212,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
 - T-3850 [P3] {L:community} {waits:friends comes on with shared maps, T-8719} Friend requests and messages
   - Context: The game side and the server part are in, and stay hidden until the server switches friends on. Left: the server switch at release (Anita's yes), the translations, and private messages later.
-- T-5138 [P3] {L:community} Shared maps with friends, taking turns
+- T-5138 [P3] {L:community} {waits:T-8720, then its landings A5 part 4, A6 and A7 (all planned and checked)} Shared maps with friends, taking turns
   - Context: Anita 12-30: 'maybe work on collaborative maps with friends … one of the msot requested forms of multiplayer'; 'taking turns fine for first version'. Design notes/T-5138-design.md: 8 tasks, on top of Friends (switched off, goes out with 0.6). Her 12-30: the score is the owner's only, and whoever has the turn may do everything. Next: A5 landings 3 and 4, then A6, A7.
   - Goal: An owner shares a map with friends; one builds at a time, the others watch, and nobody loses work
 - T-8717 [P3] {L:community} {waits:T-8718, whose tree has both} Small fixes in Friends after its first pictures
@@ -257,7 +257,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.
   - Other: notes/T-263.md
-- T-8642 [P4] {L:attractions} Jinji Lake's point stands in the lake
+- T-8642 [P4] {L:attractions} {waits:world data's data run, the code is in} Jinji Lake's point stands in the lake
   - Context: The code landed; left is the data run after 0.6.
   - Goal: Those sights stand on their shore and get drivers
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
@@ -337,13 +337,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
   - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
   - Goal: A player can see why a bus line is as fast as it is and what would make it faster
-- T-8318 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Double decker buses
+- T-8318 [P3] {L:buses} Double decker buses
   - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
 - T-8319 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
-- T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
+- T-8320 [P3] {L:buses} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
 - T-8595 [P2] {L:buses} {waits:the bus update: Anita 12-31, all bus changes at once} Buses don't reach 94 km/h on ordinary streets
@@ -589,10 +589,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} {waits:the French and German source files: name and size first, then Anita's yes to the download} Official student counts per institution in France and Germany
+- T-315 [P3] {L:jobs-places} {waits:Anita: may the French and German student count files be downloaded (asked 01-01)} Official student counts per institution in France and Germany
   - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
   - Goal: Students in French and German zones are on the right campuses, by official counts.
-  - Other: notes/T-315.md
+  - Other: notes/T-315.md; sources found 01-01: artifacts/trainworld/scratch/studentsrc/sources.md
 - T-508 [P4] {L:jobs-places} Overture Places where OSM is thin
   - Context: OSM's completeness is under 0.3 in some places.
   - Goal: Overture Places fill those gaps.

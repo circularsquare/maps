@@ -22,5 +22,21 @@
     "since": "2027-01-01",
     "by": "Plan mods, first step (T-3377)",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-47",
+    "title": "Download one Wikipedia file for the new attractions list (4.0 GB)",
+    "text": "Wikipedia's download site refused our script (error 403), so could you download this file in your browser? It is September 2026's page views, 4.0 GB, and it decides how many visitors each sight without a published count gets. Leave it in Downloads and say when it is done; I delete it after reading it. No rush: until then the game keeps today's attractions list. https://dumps.wikimedia.org/other/pageview_complete/monthly/2026/2026-09/pageviews-202609-user.bz2",
+    "since": "2027-01-01",
+    "by": "world",
+    "role": "world"
+  },
+  {
+    "id": "a-2027-01-01-48",
+    "title": "Download two official student count files, France and Germany?",
+    "text": "Students in French and German zones would then be on the right campuses, by official counts, as in the US. France: the higher education ministry's list of students per school for 2025-26, a CSV of about 6 MB (43 MB with all years), from data.enseignementsup-recherche.gouv.fr, free to use with credit. Germany: Destatis's report on students at universities, winter 2025/26, an Excel file of about 2 MB from destatis.de, free to use with credit. We don't know yet if the German one has counts per town; opening it tells us.",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
   }
 ]
