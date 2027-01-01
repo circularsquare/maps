@@ -34,14 +34,14 @@ so in the second drawing it stands for the spot past the station.
 Two stations joined by a long way round and a short way where trains must reverse at a track end. The line is drawn on the long way, the short one is bare
 track. Labels "Long way", "Short way", "Trains reverse here". Beside it two bars as in the Effective time window, under "Round trip":
 "Long way" ride 12 min, turn back 6, **18 min**; "Short way" ride 8 min, turn back 6, reverse 6, 20 min.
-**"Reversing partway takes about 3 minutes each time, so a longer way can be quicker. Waiting for other trains doesn't count."**
+**"Reversing partway takes 2 to 3 minutes each time, so a longer way can be quicker. Waiting for other trains doesn't count."**
 - 3 minutes: `DEFAULT_TURNAROUND_S` 180 (trams 120; a player can change it), charged for every reversal: `cycle.rs` top comment, "Reversals and loops".
 - Each way reverses once, so twice a round trip. The ride minutes are made up for the example.
 - No waiting: `cycle_cost` and `run_price` add running, turns and stands only.
 
 ### 4. "Platforms"
 A double with a passing track each side. "Local" (green) stands at the outer platforms, "Express" (orange) runs through the middle.
-**"Trains that stop take the passing tracks, so faster trains can pass. Where platforms are equally quick, a new stop goes to the one the fewest lines use."**
+**"Trains that stop take the passing tracks, so faster trains can pass. Where platforms are equally quick, a new stop goes to the one the fewest lines run through."**
 - R117 (not for platforms the player picked). Second sentence: principle 3 under "What the player set stays", `platgoal.rs` `aimed_platform`: fewest lines running through first, then
   fewest stopping. "Equally quick" means within 1.5 s (`UNAIMED_S`), or 60 s for a new end.
 
@@ -53,9 +53,18 @@ Two stations, a straight track ("Quicker") and a bow. The line takes the bow, th
 
 ### 6. "Trains per hour each way"
 Four bars: "Double track, 80 km/h" 34, "Double track, 160 km/h" 25, "Single track, 1 km" 10, "Single track, 5 km" 6. Speeds and lengths through `format.ts`.
-**"All lines on the same track share this number. The lines already there keep their trains, and a new one gets what's left. On single track, trains pass each other at stations with two tracks."**
+**"All lines on the same track share this number. The lines already there keep their trains, and a new one gets what's left. On single track, trains pass each other at stations or short stretches with two tracks."**
 - Double: 3600 / (70 + v / 0.6), `SECTION_BASE_S`, `SIGNAL_BRAKE` (worked out: 33.6, 25.0). Single: a train every 6 and every 10 minutes, track-and-service.md
   "Resources and utilisation" ("about"). First come, first served: "Capacity limits in the clock worker".
+
+## Settled after the checks (orchestrator, 12-31 22:05)
+Anita: "track window looks ok". Fact check `T-8618-check.md` PASS WITH FIXES, text pass `T-8618-text-check.md` no changes. In, beside the three sentences reworded above:
+- Panels 2 and 4 follow the driving side as panel 1 does, in a keep-left game.
+- "Past the station": no turn back sign on bare track; a plain reversal arrow as in panel 3.
+- "{Waypoint}" and "{exact stops}" in panel 5 take the buttons' own names from their keys, as Auto-build crossovers does in panel 2, in the case the sentence needs.
+- Panel 3's bars use lowercase words like the Effective time window's bars.
+- Panel 6 stays as regular track's figures; nothing about trams.
+- The name is Navigation.
 
 ## Left out, and why
 - Branches, spacing, ramps, levels, curves, track kinds and prices: what you see while drawing, and they don't answer "why that way?".

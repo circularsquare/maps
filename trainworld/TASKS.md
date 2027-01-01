@@ -233,7 +233,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8596 [P3] {L:translations} Table headings fit in every language
-  - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
+  - Context: The Modes window's money table still scrolls sideways at 1400 px in nine languages (Russian 155 px, German 133, Polish 111, Portuguese, Spanish and Italian about 80, Catalan, Arabic and Chinese under 30). List headings no longer cross. Decide whether that is worth more work.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
 - T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself (taking, 2026-12-31, agent t8614)
   - Context: Anita 12-31: 'could we make them distinct? this will also help for like when we add POI placement'. Today visits go to the nearest spot with homes or jobs, at most 2 km away; Alcatraz has no bubble. Also serves T-8096.
