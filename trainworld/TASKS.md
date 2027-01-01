@@ -560,16 +560,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Visitors from far away already arrive at hotels (T-7840); their trip to the sight is left: Mount Rushmore draws 0.3M a year of 2.4M, also Jiuzhaigou, Chichen Itza. Locals' half: a shorter decay, by tourist share. Not urgent, her 12-25. Sim change plus one data column.
   - Goal: Tourists come from hotels near the sights, locals from across town, and remote sights like Mount Rushmore and Jiuzhaigou come near their real visitor numbers.
-- T-8246 [P3] {L:world-rebuild} Drives with no road path come out 7% too long (taking, 2027-01-01, agent t8246)
-  - Context: pipeline/routes.py stores 1.3 for a pair with no road path and the sim multiplies again, so about 1.40. Few pairs: 0.1% of near ones, 1.1% of far. Storing 1.210 mends each zone at its next route build. No light pass can: on disk it looks like a real 1.30 (notes/T-7723-plan.md).
-  - Goal: A pair without a road path is driven at 1.3 times the straight line.
 - T-6742 [P4] {L:world-rebuild} {waits:Anita: design OK first} Fewer long trips from isolated places
   - Context: Her 12-16: someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets how many trips of 25-300 km people make: Yakutsk's make 2.3 times Russia's average. Long trips by purpose is dropped (Anita 12-27); holidays are a purpose of their own already. notes/T-6742.md, notes/T-6754.md
   - Goal: Isolated places make a believable number of long trips, by a design she agrees with before any fit or build.
   - Other: notes/T-6742.md
-- T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
-  - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
-  - Goal: No zone is parked for water its mask can't hold.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
