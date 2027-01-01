@@ -1043,6 +1043,7 @@ mod fans;
 mod shared;
 pub use gravity::*;
 pub use access::*;
+pub(crate) use access::ring_buckets;
 pub use subzones::*;
 pub use places::*;
 pub use search::*;

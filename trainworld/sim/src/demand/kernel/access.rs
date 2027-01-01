@@ -81,6 +81,17 @@ impl Access {
     }
 }
 
+/// Ring `r` round bucket (bx, by), itself on the `w` by `h` grid: the ids (`gx * h + gy`) of its
+/// buckets on the grid, by `gx` then `gy` (a search's ties go to the first). It walks the ring's
+/// edge only: walking the square it bounds would make a far station's search cost its distance cubed.
+pub(crate) fn ring_buckets(bx: i32, by: i32, r: i32, w: i32, h: i32) -> impl Iterator<Item = usize> {
+    ((bx - r).max(0)..=(bx + r).min(w - 1)).flat_map(move |gx| {
+        // the two side columns whole, those between at their top and bottom only
+        let (from, to, step) = if (gx - bx).abs() == r { ((by - r).max(0), (by + r).min(h - 1), 1) } else { (by - r, by + r, 2 * r) };
+        (from..=to).step_by(step as usize).filter(move |gy| (0..h).contains(gy)).map(move |gy| (gx * h + gy) as usize)
+    })
+}
+
 /// Bucket size of the cell grid the access search scatters stations over.
 pub(super) const ACCESS_BUCKET_M: f32 = 1000.0;
 /// T-1464: a home this near a bus route (ground m) may walk to it and ride; 300 until T-3856 (Anita).
@@ -184,17 +195,11 @@ pub fn build_access(city: &City, net: &Network, p: &Params) -> Access {
                 // in the next ring)
                 let mut found = None;
                 for r in 0..(w.max(h) + 1) {
-                    for gx in (bx - r).max(0)..=(bx + r).min(w - 1) {
-                        for gy in (by - r).max(0)..=(by + r).min(h - 1) {
-                            if (gx - bx).abs() != r && (gy - by).abs() != r {
-                                continue;
-                            }
-                            let k = (gx * h + gy) as usize;
-                            for &c in &cells[off[k] as usize..off[k + 1] as usize] {
-                                let d2 = (city.x[c as usize] - sx).powi(2) + (city.y[c as usize] - sy).powi(2);
-                                if d2 < best.0 && (c as usize) < real {
-                                    best = (d2, pp.cell[c as usize]);
-                                }
+                    for k in ring_buckets(bx, by, r, w, h) {
+                        for &c in &cells[off[k] as usize..off[k + 1] as usize] {
+                            let d2 = (city.x[c as usize] - sx).powi(2) + (city.y[c as usize] - sy).powi(2);
+                            if d2 < best.0 && (c as usize) < real {
+                                best = (d2, pp.cell[c as usize]);
                             }
                         }
                     }

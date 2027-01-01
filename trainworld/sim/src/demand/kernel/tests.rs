@@ -3021,6 +3021,27 @@ fn mixed_zones_ride_like_squares() {
     assert!(r0 > 0.0 && (r / r0 - 1.0).abs() < 0.05 && (a / a0 - 1.0).abs() < 0.05 && (w / w0 - 1.0).abs() < 0.05, "rail {r} vs {r0}, offered {a} vs {a0}, walk {w} vs {w0}");
 }
 
+/// `ring_buckets` gives the buckets of a walk over the ring's whole square, in its order.
+// docs/demand-runtime.md "Routed walking and driving"
+#[test]
+fn ring_buckets_match_the_square_walk() {
+    for (w, h) in (1..=6i32).flat_map(|w| (1..=6i32).map(move |h| (w, h))) {
+        for (bx, by) in (0..w).flat_map(|x| (0..h).map(move |y| (x, y))) {
+            for r in 0..=w.max(h) {
+                let mut square = vec![];
+                for gx in (bx - r).max(0)..=(bx + r).min(w - 1) {
+                    for gy in (by - r).max(0)..=(by + r).min(h - 1) {
+                        if (gx - bx).abs() == r || (gy - by).abs() == r {
+                            square.push((gx * h + gy) as usize);
+                        }
+                    }
+                }
+                assert_eq!(ring_buckets(bx, by, r, w, h).collect::<Vec<_>>(), square, "{w}x{h} at {bx},{by} ring {r}");
+            }
+        }
+    }
+}
+
 /// The ring search finds the same K nearest stations within the bound as a full scan.
 #[test]
 fn access_matches_a_full_scan() {

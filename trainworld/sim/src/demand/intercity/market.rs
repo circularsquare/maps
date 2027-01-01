@@ -329,17 +329,11 @@ impl Market {
                     if near * near + dx * dx + dy * dy >= best[s].0 {
                         break;
                     }
-                    for gx in (bx - r).max(0)..=(bx + r).min(w - 1) {
-                        for gy in (by - r).max(0)..=(by + r).min(h - 1) {
-                            if (gx - bx).abs() != r && (gy - by).abs() != r {
-                                continue;
-                            }
-                            let k = (gx * h + gy) as usize;
-                            for &i in &cells[off[k] as usize..off[k + 1] as usize] {
-                                let d2 = (c.x[i as usize] - sx).powi(2) + (c.y[i as usize] - sy).powi(2);
-                                if d2 < best[s].0 {
-                                    best[s] = (d2, g.lo + i as usize);
-                                }
+                    for k in ring_buckets(bx, by, r, w, h) {
+                        for &i in &cells[off[k] as usize..off[k + 1] as usize] {
+                            let d2 = (c.x[i as usize] - sx).powi(2) + (c.y[i as usize] - sy).powi(2);
+                            if d2 < best[s].0 {
+                                best[s] = (d2, g.lo + i as usize);
                             }
                         }
                     }
