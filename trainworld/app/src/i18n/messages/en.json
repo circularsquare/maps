@@ -2130,6 +2130,7 @@
   "newGame.startInCity": "Start in {city}",
   "newGame.tier": "{tier, select, easy {easy} medium {medium} other {hard}}",
   "newGame.title": "New game",
+  "newVersion.lost": "Part of the game didn't download. The connection to anita.garden failed. You can keep playing.",
   "newVersion.note": "There's a new version of the game.",
   "newVersion.reload": "Save and reload",
   "nodeDrag.cannotMoveThis": "This cannot be moved there.",

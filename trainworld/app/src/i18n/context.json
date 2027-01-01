@@ -2122,6 +2122,7 @@
   "newGame.startInCity": "Button that starts the new game. city: a city name, e.g. \"Tokyo\".",
   "newGame.tier": "Short light word after a city's name in the new game sheet's search results: how hard a game started there is. Lowercase in English. tier: easy, medium or hard. Use the words games use for difficulty levels; short.",
   "newGame.title": "Heading of the new game sheet.",
+  "newVersion.lost": "Notice at the top centre of the map when part of the page could not be downloaded, with a close button beside it. anita.garden is the website the game is on; do not translate it.",
   "newVersion.note": "Notice at the top centre of the map when part of the page could not be loaded because the game was updated while this tab was open. The Reload button sits beside it.",
   "newVersion.reload": "Button in the new version notice. Saves the game, then reloads the web page. Short.",
   "nodeDrag.cannotMoveThis": "Notice after dropping a dragged node on a spot that is refused with no reason given.",

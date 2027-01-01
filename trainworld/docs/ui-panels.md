@@ -1480,3 +1480,8 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   step, for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes when the wait
   ends. Not shown while the demand-stopped or new-version notice is.
   `window.tw.figures` (`?debug=1`) has the longest quiets seen.
+- A file of the page that doesn't arrive during play (`game/staleBuild.ts`) shows "There's a new version of the game." with
+  Save and reload only when the server really has another version. Otherwise it is a failed connection
+  (`ui/NewVersion.tsx`; also after 10 s with no answer): "Part of the game didn't download. The connection to anita.garden
+  failed. You can keep playing.", with a close button and no reload.
+  It stays until closed.

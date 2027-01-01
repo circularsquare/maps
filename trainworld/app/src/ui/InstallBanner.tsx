@@ -14,6 +14,7 @@ import { staleBuild } from "../game/staleBuild";
 import { ask } from "../game/ui";
 import { retryNoteShown } from "./RetryNote";
 import { basemapNoteShown } from "./BasemapNote";
+import { fileNotice } from "./NewVersion";
 import { Icon } from "./widgets";
 
 const AFTER_S = 2 * 3600;
@@ -68,7 +69,7 @@ export const installBannerApplies = () => !!where && !installed();
 
 export function InstallBanner() {
   if (!due.value || timedOut.value) return null;
-  if (ask.value || demandStopped.value || graphicsLost.value || loadFailure.value || staleBuild.value || figuresStopped.value || modelStopped.value) return null;
+  if (ask.value || demandStopped.value || graphicsLost.value || loadFailure.value || staleBuild.value || fileNotice.value || figuresStopped.value || modelStopped.value) return null;
   if (retryNoteShown.value || basemapNoteShown.value) return null;
   const android = where === "android", p = android && prompt.value;
   const how = android ? (p ? t("installBanner.android") : t("installBanner.androidMenu"))
