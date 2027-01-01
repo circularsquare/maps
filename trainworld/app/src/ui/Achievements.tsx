@@ -8,11 +8,13 @@ import { accountOpen, boardsOpen } from "../game/account";
 import { cityById } from "../game/cities";
 import { setGoalShower } from "../game/demandFeed";
 import { playBuild } from "../map/buildSound";
-import { choosing } from "../game/loading";
+import { choosing, noTrips } from "../game/loading";
 import { setHintShower } from "../game/deleteHint";
 import { moneyState } from "../game/money";
 import { touchInput } from "../map/touch";
-import { TOOLS } from "./toolKeys";
+import { travelOpen } from "../map/travelState";
+import { diagramShown } from "../diagram/view";
+import { pickTool, TOOLS } from "./toolKeys";
 import { startPickingCities } from "../game/pickCities";
 import { ask, selection, showCountries, tab, tool } from "../game/ui";
 import { builtCities } from "../game/worldTotals";
@@ -33,15 +35,32 @@ export function openAchievements() {
   selection.value = { kind: "achievements" };
 }
 
-/** T-4631: the network diagram's button, the toggle between the cities and countries lists, and T-7505's inactive cities. */
+/** T-4631: the network diagram's button, the isochrone map's, the toggle between the cities and countries lists, and
+ * T-7505's inactive cities. */
 function LeftButtons() {
   const on = showCountries.value, tip = t("cities.showCountries");
   return (
     <span class="ach-btns">
       <DiagramButton />
+      {!noTrips.value && <TravelButton />}
       <button type="button" class={"btn icon" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on} onClick={() => (showCountries.value = !on)}><Icon.flag /></button>
       <DeactivateButton />
     </span>
+  );
+}
+
+function TravelButton() {
+  const on = travelOpen.value, title = t("travel.title");
+  return (
+    <button type="button" class={"btn icon travel-clock" + (on ? " on" : "")} data-tip={title} aria-label={title} aria-pressed={on}
+      onClick={() => {
+        if (!on) {
+          // the times are drawn on the map, which the diagram stands in for
+          diagramShown.value = false;
+          pickTool("select");
+        }
+        travelOpen.value = !on;
+      }}><Icon.travel /></button>
   );
 }
 

@@ -1,6 +1,6 @@
 import { activeCity, cityById, viewedZone } from "../game/cities";
 import { zoomedOut } from "../map/intercityView";
-import { loadProgress, mapBlank, noTrips, tripsOff } from "../game/loading";
+import { loadProgress, mapBlank, tripsOff } from "../game/loading";
 import { asFilter, PURPOSES, purposeColour } from "../game/purposes";
 import { useState } from "preact/hooks";
 import { display, inClickOrder, purposeFilter, setDisplay, type MapRow } from "../game/ui";
@@ -17,7 +17,6 @@ import { diagramShown } from "../diagram/view";
 import { DiagramTopLeft } from "./DiagramButton";
 import { live, mapBearing } from "../map/live";
 import { reachOn, toggleReach } from "../map/trackReach";
-import { travelOpen } from "../map/travelState";
 import { showDrawings } from "../map/pencilTool";
 import { tool } from "../game/ui";
 import { pickTool, DEMAND_KEY } from "./toolKeys";
@@ -50,7 +49,6 @@ export function MapTopLeft() {
     {showDrawings.value && <button class={"btn icon map-pencil" + (tool.value === "draw" ? " on" : "")}
       aria-pressed={tool.value === "draw"} aria-label={t("draw.title")} data-tip={t("draw.title")}
       onClick={() => pickTool("draw")}><Icon.pencil /></button>}
-    {!noTrips.value && <TravelButton />}
     <EditNote />
     <PassingNote />
   </div>;
@@ -67,15 +65,6 @@ function NorthButton() {
       <path d="M7 13.5 L9.3 7 L4.7 7 Z" fill="currentColor" opacity="0.4" />
     </svg>
   </button>;
-}
-
-function TravelButton() {
-  const on = travelOpen.value, title = t("travel.title");
-  return <button type="button" class={"btn icon travel-clock" + (on ? " on" : "")}
-      aria-pressed={on} aria-label={title} data-tip={title} onClick={() => {
-        if (!on) pickTool("select");
-        travelOpen.value = !on;
-      }}><Icon.travel /></button>;
 }
 
 const KEY = DEMAND_KEY.toUpperCase();

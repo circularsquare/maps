@@ -10,7 +10,8 @@ the water. The old layout's first stage and block placing are still in `layout.t
 ## The button and key M
 
 A button at the top left of the Cities tab, on the row with the leaderboards' trophy and the
-achievements' medal at its right (`ui/DiagramButton.tsx`, placed by `AchievementsButton`; Anita,
+achievements' medal at its right and the [isochrone map](ui-demand-views.md#isochrone-map)'s button beside it
+(`ui/DiagramButton.tsx`, placed by `AchievementsButton`; Anita,
 2026-11-03) swaps the map for the diagram, and back; so does **M** (`DIAGRAM_KEY`, `diagram/view.ts`).
 Its icon is a map folded in three panels (T-2615). Hover: "Show network diagram (M)", and while the diagram is up
 "Show map (M)". **Esc** goes back to the map too, once

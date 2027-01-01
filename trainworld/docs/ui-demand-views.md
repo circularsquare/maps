@@ -55,8 +55,9 @@ closest pair, airport and Holidays), the same in the pie, bars, filter swatch an
 
 ## Isochrone map
 
-With trips enabled, the clock below Search and the pencil hides
-demand bubbles and their picks. Hover to see travel
+With trips enabled, the clock beside the network diagram button in the Cities
+tab hides demand bubbles and their picks. It picks the Select tool, and from the
+diagram it goes back to the map. Hover the map to see travel
 times to a point. A dot moves with each new picture. Click or tap to pin
 or move the destination. With a pin, hovering shows the time to it and
 marks that time on the bottom-left scale. Escape, the cross or another
