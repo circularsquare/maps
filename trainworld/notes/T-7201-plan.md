@@ -15,6 +15,15 @@ closing half below is a real dry run. **The "in" half needs new Wikidata answers
 - **The Grand Canyon (Q118841) comes in** as a canyon. Uluru (inselberg) and Ha Long Bay (bay) stay out; that question is with Anita and doesn't hold the build. Jiuzhaigou is in already.
 - Jurong Bird Park has an official closing date (P3999 = 2023-01-03), so the rule drops it. Syonan Jinja has no sign: it gets its `LEFT_OUT` line. The Istana goes by OSM's office tag.
 - The script's `UA` names this project to an outside service: make it `python-requests (data script)`.
+- **From the plan check** (T-7201-check.md), all taken:
+  - What spares a place depends on its sign. Destroyed, dissolved or closed: a ruin, a heritage listing, a visitor figure or `STILL_STANDING` spares it. Government office: only a museum class does (the Istana is a listed monument and must
+    go). Proposed: nothing does.
+  - The business kinds include theme park (Q2416723).
+  - Shoals, spits and tombolos are kept only within `REACH_M` of a pack's cells, with `pack_cells()` and `nearest()` from attractions_osm.py. That is settled; the "if the script can tell" above falls away.
+  - Say what `--no-osm` does once the OSM places are read before `gone_ids`.
+  - `PV_UA` becomes neutral too: one `UA` for the whole script.
+  - The new test cites `docs/data-register.md` "Which places are attractions".
+- **The build now is step 1 only.** Step 2's files (attractions.json, the changelog item) are not touched.
 - Step 2's two small map files and the 6 GB page view stream need Anita's yes first; world data asks when the time comes.
 
 ## The rule
@@ -132,7 +141,5 @@ Deletes: none (nothing is replaced). Edit time: no change, the file is only long
 - `trainworld/pipeline/attractions_osm.py#read_places#osm_places`
 - `trainworld/pipeline/test_attractions.py` (new)
 - `trainworld/docs/data-register.md` ("Which places are attractions": kinds, closing signs; step 2 the counts)
-- `trainworld/app/src/game/attractions.json` (step 2)
-- `trainworld/changelog/next.json` (step 2, through `tools/changelog.py add`)
 
 VERDICT: simplest
