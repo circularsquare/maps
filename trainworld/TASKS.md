@@ -89,6 +89,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
+- T-8609 [P2] {L:small-fixes} Buttons at the top of every tab are equally tall (taking, 2026-12-31, agent t8609)
+  - Context: Anita 12-31, pictures: the Cities tab's top buttons are shorter than the Stations tab's, the Cash tab's two are taller. The trophy and the achievements medal a tad bigger; the other three Cities icons stay.
+  - Goal: The top buttons of all tabs have one height
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -220,10 +223,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8529 [P3] {L:map-look} {waits:Anita having seen T-8522 on the map} Schematic marks rubber-tired and monorail lines like the map
   - Context: Step 7 of notes/T-8522-plan.md: high speed, maglev and tram lines are marked in the schematic today, these two are plain. Waits until Anita has judged the black middle and the dots on the map.
   - Goal: The schematic shows the same black middle and white dots
-- T-8602 [P2] {L:map-look} The title moves up once the start screen has loaded
+- T-8602 [P2] {L:map-look} The title moves up once the start screen has loaded (taking, 2026-12-31, agent t8602)
   - Context: Anita 12-31, picture: since the new loading screen the top of the start screen is empty and the saves list is short. Shift the title up once loaded.
   - Goal: More saves fit on the start screen than now, and nothing jumps while loading
-- T-8603 [P2] {L:map-look} The isochrone map's colors go on past red
+- T-8603 [P2] {L:map-look} The isochrone map's colors go on past red (taking, 2026-12-31, agent t8603)
   - Context: Anita 12-31, legend picture: after red at 4h continue to medium orange, yellow, green, blue, dark blue and dark purple; 'currently it just looks like a lot of red', the red part not very wide.
   - Goal: Trips of 4 to 24 hours show in clearly different colors, with a narrow red
 - T-8511 [P2] {L:help-tutorial} Help panel opens infographics, with a demand explainer among them
@@ -238,7 +241,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8596 [P3] {L:translations} Table headings fit in every language (taking, 2026-12-31, agent t8596b)
   - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
-- T-8604 [P2] {L:schematic} The schematic marks rubber tires, monorails and cable cars
+- T-8604 [P2] {L:schematic} The schematic marks rubber tires, monorails and cable cars (taking, 2026-12-31, agent t8604)
   - Context: Anita 12-31: the black stripe and white dots 'look ok and we should draw them on the schematic map too. also cable car towers i guess and cable car lines can be a bit thinner'. On the map since T-8522.
   - Goal: The schematic shows a line's kind the way the map does, and cable car lines are thinner
 
@@ -318,7 +321,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
   - Goal: A player can see why a bus line is as fast as it is and what would make it faster
 - T-8318 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Double decker buses
-  - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Prices, sizes and where they pay are hers to see first.
+  - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
 - T-8319 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
@@ -326,7 +329,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8595 [P2] {L:buses} Buses don't reach 94 km/h on ordinary streets
+- T-8595 [P2] {L:buses} {waits:the bus update: Anita 12-31, all bus changes at once} Buses don't reach 94 km/h on ordinary streets
   - Context: Landing 1 of notes/T-8317-plan.md (model and tests there). Anita 12-31: 'a bus in a town can reach 94 km/h on a normal street if the stops are really far apart? that does seem a bit buggy. maybe we should do this change even earlier?' For 0.6.
   - Goal: A bus on a street drives at the street's speed, however far its stops are
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
@@ -418,9 +421,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number
-  - Context: Landing 4 is next: the Issues rows for lines full track cut. The clock button and its memory are in.
-  - Goal: Nobody's number changes without saying so, and one click sets it back
 - T-8599 [P2] {L:timetables} Exact's shift moves the train that is marked
   - Context: Anita 12-31, on 8800: plus and minus shift the next train (7:39), not the thick one under the time line; then nothing moves. It seems to shift trains still to leave, not running ones. Her diagnostics (77), (78) of 20:14 in Downloads.
   - Goal: Plus and minus move the marked train, or say why it can't move
@@ -431,7 +431,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-31: with the first or last stop selected it isn't clear why the time can't be changed. Show the time anyway and say it can't be set and follows from the other stop times.
   - Goal: Selecting an end stop shows how long trains stand there and why it can't be set
 - T-8605 [P2] {L:fares} The Modes window's break-even load follows your fares
-  - Context: Anita 12-31: why over 100 km differs from 10 km (the base fare), and whether the hover should say default fares or follow the fares set now. Chosen: follow them and say so.
+  - Context: Anita 12-31: why over 100 km differs from 10 km (the base fare), and whether the hover should say default fares or follow the fares set now. Chosen: follow them and say so. Also hers: the hover names the country it's for and says it changes by country.
   - Goal: The break-even loads change with the fares you set, and the hover says they use them
 - T-8608 [P2] {L:fares} Maglev starts at 1.5x fares, and the chart says so
   - Context: Anita 12-31: 'we should maybe revert the default maglev to 1.5. thats probably where people want it... we can maybe just explain that its at 1.5x fare'. Undoes T-8567 (f735a41db).
