@@ -1461,14 +1461,15 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   steps. A stop is a tab that vanished while loading or playing, the map lost and not back after 6 s (or a visible page left
   before them), or the last solving worker out of memory, loading or in play; a load that runs out in the page's sight is saved
   and opened again at once. One page counts one stop. Past step 3 the page shows the memory sentence with Try again. No stop: a
-  tab closed or a map lost in the background, a map that comes back in time, workers halved while the game goes on (that page
+  tab closed or a map lost in the background, a map that comes back in time, graphics lost
+  while the page starts (it reloads by itself), workers halved while the game goes on (that page
   only), the track model running out of memory, a duplicated tab (another tab holds the save's lock). A game in no slot has no
   steps. The step is kept with the slot in this browser (`game/lighter.ts`), through good sessions and new versions, and each
   save has its own. A notice under the top bar says it at every opening ("This game stopped unexpectedly, so it now loads with
   ..."), with Reload with my settings, which saves and reloads the game with nothing lowered.
   Step 3 has Calculate trips, which goes back one step. Save and reload under the intercity box ticked, or
-  under more cores than the step gives, clears it too. A save on a step picked in the start menu reloads the page, whose map is
-  already drawn as usual.
+  under more cores than the step gives, clears it too. A save on a step picked in the start menu reloads the page, which is
+  set up for the player's own settings.
 - A card that sees nothing move (no demand worker message other than a query's answer, no pack bytes, no game or network from
   the clock worker) for 3 minutes, or 10 with a bar up, gives way to that screen; a hidden or frozen page counts no quiet.
 - If demand stops later (a worker out of memory on a very big network, or an error), the clock is paused once (the player may

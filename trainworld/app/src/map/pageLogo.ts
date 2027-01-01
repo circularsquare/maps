@@ -1,4 +1,4 @@
-import { NET_INK } from "../game/palette";
+import { SHADES } from "../game/shadeTable";
 import { simplifyLine, unitPerPxAt } from "./geo";
 import { LOGO_BOX_TRIM_PX, LOGO_START, LOGO_ZOOM, logoNetwork, logoWidth } from "./logoNetwork";
 import { boxHalfPxAtBoxZoom, PLATFORM_POINTS, stationRing } from "./stationGeometry";
@@ -29,6 +29,8 @@ export function pageLogo() {
     const offsets = stationLine!.subarray(i * PLATFORM_POINTS * 2, (i + 1) * PLATFORM_POINTS * 2);
     stops += path(Array.from(offsets, (n, j) => n + stations[i * 3 + j % 2]));
   }
+  // a browser without light-dark() keeps the plain stroke
+  const light = SHADES.light.stationInk, dark = SHADES.dark.stationInk;
   let trains = "", cores = "";
   for (let i = 0; i < ends.length; i++) {
     const profile = trips[2 * i], elapsed = LOGO_START - trips[2 * i + 1];
@@ -42,7 +44,7 @@ export function pageLogo() {
   return `<svg aria-hidden="true" viewBox="0 0 ${w} ${h}" style="width:${logoWidth(w)}" fill="none" stroke-linejoin="round">
     <g stroke-width="${linePx(LOGO_ZOOM, 1, 1)}" stroke-linecap="round">${tracks}</g>
     <defs><path id="logo-stops" d="${stops}"/></defs>
-    <use href="#logo-stops" stroke="${NET_INK}" stroke-width="${2 * half}"/>
+    <use href="#logo-stops" stroke="${light}" style="stroke:light-dark(${light},${dark})" stroke-width="${2 * half}"/>
     <use href="#logo-stops" stroke="white" stroke-width="${2 * (half - ring)}"/>
     <g stroke-width="9" stroke-linecap="round">${trains}<path stroke="white" stroke-width="5" d="${cores}"/></g>
   </svg>`;

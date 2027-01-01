@@ -19,19 +19,19 @@ import { shadeColours } from "../game/shades";
 import type { BoardHour, CrowdedStretch } from "../game/boarding";
 import { stepSince, timed } from "../game/stepTimes";
 import { PlatformCrowds } from "./platformCrowds";
-import { TransferBubbles } from "./transferBubbles";
-import { BusLayer } from "./busLayer";
+import { PROGRAMS as BUBBLES, TransferBubbles } from "./transferBubbles";
+import { BusLayer, PROGRAMS as BUSES } from "./busLayer";
 import { kAtY, pxPerUnitAt } from "./geo";
-import { compile, GpuTimer, interp, PROJECT_UNIFORMS, startPrograms, uniforms, type Camera } from "./gl";
-import { GradeMarks } from "./gradeMarks";
-import { OneWayChevrons } from "./oneWayMarks";
+import { compile, GpuTimer, interp, programsReady, PROJECT_UNIFORMS, startPrograms, uniforms, type Camera } from "./gl";
+import { GradeMarks, PROGRAMS as MARKS } from "./gradeMarks";
+import { OneWayChevrons, PROGRAMS as CHEVRONS } from "./oneWayMarks";
 import { StrokeCache } from "./strokeCache";
 import { StrokeCheck, type StrokeSet } from "./strokeCheck";
 import { StrokeGather } from "./strokeGather";
 import { TrainGather, TrainIndex } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather, StationIndex } from "./stationCull";
-import { ParkingLots } from "./parkingLots";
-import { BuildingFloors } from "./buildingFloors";
+import { ParkingLots, PROGRAMS as LOTS } from "./parkingLots";
+import { BuildingFloors, PROGRAMS as FLOORS } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
 import { netIn, platformShapeAt, type PlaceLook } from "./networkEval";
 import { placeReach } from "./linePlace";
@@ -56,6 +56,25 @@ import { checkTrains, flushStaged, probe, putTrain, setService, setTrips, stage,
 
 /** Every WebGL2 graphics card takes a texture this many texels a side. */
 const WEBGL2_TEXTURE_MIN = 2048;
+
+/** Every program `init` compiles, the slowest to prepare first; `checks/shader-varyings.mjs` compares the lists. */
+const PROGRAMS = [
+  [STROKE_VS, STROKE_FS], [TRAIN_VS, TRAIN_FS], [STATION_VS, STATION_FS], [BRIDGE_VS, STATION_FS], [PLATFORM_VS, PLATFORM_FS], [SEL_VS, SEL_FS],
+  [WEDGE_FILL_VS, WEDGE_FILL_FS], [WEDGE_RIM_VS, WEDGE_RIM_FS],
+  ...MARKS, ...CHEVRONS, ...LOTS, ...FLOORS, ...BUBBLES, ...BUSES,
+] as const;
+
+let allIn: () => void;
+/** Once the browser has the programs ready: another context's copies then come from its cache, in a moment. Never on a
+ * lost context, which ends the page's start. */
+export const programsIn = new Promise<void>((done) => { allIn = done; });
+/** Have the browser prepare the programs on `gl`, the page free meanwhile. A renderer set up before this is over
+ * holds the page for seconds on a first visit. */
+export async function prepareRenderer(gl: WebGL2RenderingContext) {
+  startPrograms(gl, PROGRAMS);
+  await programsReady(gl);
+  if (!gl.isContextLost()) allIn();
+}
 
 export class NetworkRenderer {
   gl!: WebGL2RenderingContext;
@@ -410,8 +429,6 @@ export class NetworkRenderer {
 
   init(gl: WebGL2RenderingContext) {
     this.gl = gl;
-    // the slowest to prepare
-    startPrograms(gl, [[STROKE_VS, STROKE_FS], [TRAIN_VS, TRAIN_FS], [STATION_VS, STATION_FS], [BRIDGE_VS, STATION_FS], [PLATFORM_VS, PLATFORM_FS], [SEL_VS, SEL_FS]]);
     this.mainCache = this.snapCache = null;
     this.strokeCheck = new StrokeCheck(gl, this.strokeCheck?.wholeOnly);
     this.trainGather = null;
@@ -1324,6 +1341,7 @@ export class NetworkRenderer {
     this.selBufStale = this.crowdBufStale = false;
     this.tripEpoch = NaN;
     this.tripVersion = -1;
+    startPrograms(this.gl, PROGRAMS);
     this.init(this.gl);
     const n = this.net, layers = this.layersSrc;
     if (n) {

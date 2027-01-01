@@ -1,6 +1,6 @@
 // T-677: the start menu. Every page load opens on it, unless a URL switch already says which game
 // (`choiceFromUrl`): New game (the new game sheet, T-728), then the saved games in this browser, the
-// most recent first, each a card as in the saves panel. Nothing heavy has started under it: main.ts
+// most recent first, each a card as in the saves panel. It comes before the map, which is set up under it: main.ts
 // starts the clock and demand workers with the pick. It covers the page and takes every key until then.
 // With no saved game it opens on the new game sheet (T-1441).
 
@@ -315,11 +315,12 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   </div>;
 }
 
-/** Put up the menu; `onPick` gets the player's choice once, after the menu has gone. */
 /** T-3478: the new game the saves panel picked, which the menu starts as soon as it is up (`?next=new`) */
 let nextNew: { choice: GameChoice; at: { center: [number, number]; zoom: number } | null } | null = null;
 
-export function showStartMenu(onPick: (c: GameChoice) => void) {
+/** Put up the menu; `onPick` gets the player's choice once, after the menu has gone. Resolves once the menu is up, or its
+ * pick was made without it. */
+export async function showStartMenu(onPick: (c: GameChoice) => void): Promise<void> {
   choosing.value = true;
   document.documentElement.classList.add("choosing");
   startAccountUi();
@@ -357,7 +358,7 @@ export function showStartMenu(onPick: (c: GameChoice) => void) {
     render(h(Menu, { initial, listing, pick, settling }), root);
     finishPageStart();
   };
-  void Promise.race([listing, new Promise<undefined>((resolve) => setTimeout(resolve, 3000))]).then(show);
+  show(await Promise.race([listing, new Promise<undefined>((resolve) => setTimeout(resolve, 3000))]));
 }
 
 function listSaves(): Promise<Listing> {

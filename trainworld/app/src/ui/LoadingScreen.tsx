@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { countGraphicsFailure } from "../game/account";
 import { world } from "../game/world";
-import { cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingCardShown, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, ownError, quietText, unitQuietMs } from "../game/loading";
+import { cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, failureScreenUp, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingCardShown, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, ownError, quietText, unitQuietMs, startGraphicsLost } from "../game/loading";
 import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
@@ -222,6 +222,7 @@ const GL_RELOAD_KEY = "tw-gl-reload";
  * graphics screen says what to do (T-3582). Nothing was loaded yet, so nothing is lost by the reload. */
 function graphicsLostAtStart(reason: string) {
   console.warn("graphics lost while the page started:", reason); // i18n-ignore
+  startGraphicsLost();
   let reloaded = false;
   try { reloaded = sessionStorage.getItem(GL_RELOAD_KEY) === "1"; } catch { /* storage unavailable */ }
   const giveUp = () => loadGraphicsGone(`lost while the page started: ${reason}`); // i18n-ignore

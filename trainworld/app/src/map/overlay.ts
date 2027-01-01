@@ -20,6 +20,7 @@ import { watchGraphics } from "../game/loading";
 import { lighter } from "../game/lighter";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { anchor, EARTH_C, toLocal, worldsEast } from "./geo";
+import { drawnRatio } from "./graphicsInfo";
 import { cameraFrom, errorsTaken, heldWorlds, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
 import { hidden } from "./visibility";
 import { warmLines } from "./pick";
@@ -43,6 +44,23 @@ export interface Snapshot {
   mx: number;
   my: number;
   zoom: number;
+}
+
+/** The network's canvas and its context, made before the map so that the renderer's programs are prepared on it
+ * (renderer.ts `prepareRenderer`); `Overlay` puts it in the map. */
+export function overlayCanvas(): WebGL2RenderingContext {
+  const canvas = document.createElement("canvas");
+  canvas.className = "overlay";
+  // a stencil for the track drawn through the station boxes (T-236, renderer.ts). MSAA only below dpr 3: the
+  // strokes' side edges rely on it, and at dpr 3 its 4x buffers cost about 80 MB on a phone (T-955). T-3497: by
+  // the screen's own ratio too, so a 3x phone drawn at a capped 2 (T-2794) goes without (about 70 MB less)
+  const gl = canvas.getContext("webgl2", { antialias: msaaHere(drawnRatio()), premultipliedAlpha: true, alpha: true, stencil: true });
+  if (!gl) throw new Error("no WebGL2");
+  // Phones drop WebGL contexts (a tab in the background, memory short, a GPU reset): taking the
+  // loss lets the browser hand the canvas a new context, which the renderer rebuilds into (T-953).
+  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+  watchGraphics(canvas);
+  return gl;
 }
 
 const RING = 120;
@@ -72,7 +90,6 @@ export class Ring {
 
 export class Overlay {
   readonly canvas: HTMLCanvasElement;
-  readonly gl: WebGL2RenderingContext;
   /** The camera MapLibre last drew with (flat or globe, gl.ts). */
   cam: Camera | null = null;
   /** Its flat map's matrix, Mercator 0..1 to clip space, float64: the whole camera while `cam.globe`
@@ -101,26 +118,17 @@ export class Overlay {
   private lastOpt: DrawOptions | null = null;
   lastDrawnTime?: number;
 
+  /** `gl`: `overlayCanvas`'s, its programs prepared. */
   constructor(
     private map: MlMap,
+    readonly gl: WebGL2RenderingContext,
     readonly renderer: NetworkRenderer,
     private options: (time: number) => DrawOptions,
   ) {
-    this.canvas = document.createElement("canvas");
-    this.canvas.className = "overlay";
+    this.canvas = gl.canvas as HTMLCanvasElement;
     map.getContainer().appendChild(this.canvas);
-    // a stencil for the track drawn through the station boxes (T-236, renderer.ts). MSAA only below dpr 3: the
-    // strokes' side edges rely on it, and at dpr 3 its 4x buffers cost about 80 MB on a phone (T-955). T-3497: by
-    // the screen's own ratio too, so a 3x phone drawn at a capped 2 (T-2794) goes without (about 70 MB less)
-    const gl = this.canvas.getContext("webgl2", { antialias: msaaHere(map.getPixelRatio()), premultipliedAlpha: true, alpha: true, stencil: true });
-    if (!gl) throw new Error("no WebGL2");
-    this.gl = gl;
     renderer.init(gl);
     renderer.onDirty = () => this.invalidate();
-    // Phones drop WebGL contexts (a tab in the background, memory short, a GPU reset): taking the
-    // loss lets the browser hand the canvas a new context, which the renderer rebuilds into (T-953).
-    this.canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
-    watchGraphics(this.canvas);
     this.canvas.addEventListener("webglcontextrestored", () => {
       renderer.restore();
       this.invalidate();

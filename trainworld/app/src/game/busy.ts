@@ -51,3 +51,4 @@ export function afterPaint(f: () => void) {
   requestAnimationFrame(() => { const ch = new MessageChannel(); ch.port1.onmessage = go; ch.port2.postMessage(0); });
   setTimeout(go, 500);
 }
+export const painted = () => new Promise<void>((done) => afterPaint(done));

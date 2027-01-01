@@ -709,12 +709,13 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   estimate are too, without releasing it ([The zone in view first](demand-runtime.md#the-zone-in-view-first)). A city opened later (a pan,
   construction) is a load without a hold and counts as done at its first estimate (`READY_ROUND`).
 
-- **Startup order** (main.ts): the page sets up the map, overlay and UI, then waits on the
-  [start menu](ui-windows.md#start-menu); the pick starts the load, with the worker files already
-  downloading under the menu. A URL switch that
-  chooses the game (`?new=1`, `?paused=1`, `?continue=1`;
-  `choiceFromUrl` in ui/StartMenu.tsx) skips the menu, and the load then starts before the map is
-  set up. `startDemand` gets `newGame` for a fresh start without a real network.
+- **Startup order** (main.ts): first the [start menu](ui-windows.md#start-menu), or the loading card when a URL switch
+  chooses the game (`?new=1`, `?paused=1`, `?continue=1`; `choiceFromUrl` in ui/StartMenu.tsx), with the worker files
+  downloading meanwhile. Once that is painted the browser prepares the network's programs on the overlay's canvas (`prepareRenderer`), seconds on a
+  first visit or after an update, with the page answering. **No `NetworkRenderer` is set up before `programsReady`**; the
+  map, the overlay, the UI and the menu's moving logo wait for it. A pick made by then is taken at once (the loading card, and a saved game or a
+  file is remembered for a reload after lost graphics; a New game isn't), and its load starts when the page is set up. With a URL
+  switch the load starts before the map is set up. `startDemand` gets `newGame` for a fresh start without a real network.
 - **A save's packs open while its network is worked out**: the clock worker reads the save's built stations (`TrackApi.save_stations`) before it
   derives the track and sends them (`stationsAhead`), with the stations each line stops at
   (`save_line_stops`), which size the time left until the network is in; the pool

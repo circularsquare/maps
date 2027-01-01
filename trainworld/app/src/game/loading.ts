@@ -393,8 +393,15 @@ function writeMark() {
     sessionStorage.setItem(LOAD_FLAG, JSON.stringify(out));
   } catch { /* storage unavailable */ }
 }
+let startLost = false;
+/** The page's start stopped on lost graphics and reloads by itself (ui/LoadingScreen.tsx): from here no game is in hand, one
+ * picked while it waits included, so the save is not counted as stopped. */
+export function startGraphicsLost() {
+  startLost = true;
+  setLoadFlag(false);
+}
 function setLoadFlag(on: boolean, kind = "unknown") {
-  if (on) {
+  if (on && !startLost) {
     const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
     mark = { kind, step: "picked", ms: 0, t0: Date.now(), light: lighter().step, ...(hidden ? { hidden: true as const } : {}) };
   } else mark = null;

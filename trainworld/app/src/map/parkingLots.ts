@@ -70,6 +70,9 @@ void main() {
   o = vec4(col * a, a);
 }`;
 
+/** What `init` compiles, which the renderer begins beforehand (renderer.ts `PROGRAMS`). */
+export const PROGRAMS = [[VS, FS]] as const;
+
 export class ParkingLots {
   private gl!: WebGL2RenderingContext;
   private prog: WebGLProgram | null = null;

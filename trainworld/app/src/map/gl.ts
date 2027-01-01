@@ -1,6 +1,7 @@
 // WebGL and canvas helpers the map's layers share: shader programs, uniform lookup, the GPU timer,
 // canvas sizing, and the camera: MapLibre's flat map or globe, to clip space or CSS px (T-033).
 
+import { painted } from "../game/busy";
 import { EARTH_C, localToMercMatrix, middleOver180, mul4, worldsEast, type Anchor } from "./geo";
 
 /** T-4073: the error a program compiled on a lost context throws (every WebGL answer is then null, so a shader would
@@ -39,6 +40,25 @@ export function startPrograms(gl: WebGL2RenderingContext, pairs: readonly (reado
   for (const p of started.get(gl)?.values() ?? []) if (gl.isProgram(p)) gl.deleteProgram(p);
   started.delete(gl);
   if (!gl.isContextLost()) started.set(gl, new Map(pairs.map(([vs, fs]) => [vs + fs, begin(gl, vs, fs)])));
+}
+
+/** How often the browser is asked whether a program is ready, ms. */
+const READY_ASK_MS = 30;
+
+/** Once the browser has prepared the programs begun, or lost the context, with the page drawn and answering meanwhile.
+ * Never throws: `compile` takes each program afterwards and says what is wrong with it. */
+export async function programsReady(gl: WebGL2RenderingContext): Promise<void> {
+  const ext = gl.getExtension("KHR_parallel_shader_compile");
+  for (const p of started.get(gl)?.values() ?? []) {
+    if (gl.isContextLost()) return;
+    // (true on a lost context, null for a program from before one that came back)
+    while (ext && gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR) === false) await new Promise((r) => setTimeout(r, READY_ASK_MS));
+    // Asked of a ready one too: until then Chrome keeps no copy for another context, which would prepare its own from the start.
+    gl.getProgramParameter(p, gl.LINK_STATUS);
+    // Without the extension that answer waited for the program, so the page gets a frame before the next one's; a hidden
+    // page has none to draw, and its timers are slow
+    if (!ext && document.visibilityState !== "hidden") await painted();
+  }
 }
 
 export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feedback?: string[]): WebGLProgram {

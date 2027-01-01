@@ -68,14 +68,14 @@ import { stationIndexOf } from "./map/networkEval";
 import { startDotZooms } from "./map/dotZooms";
 import { DOT_LEVELS_MS } from "./map/stationGeometry";
 import { cityOverview } from "./map/intercityView";
-import { msaaHere, Overlay } from "./map/overlay";
+import { msaaHere, Overlay, overlayCanvas } from "./map/overlay";
 import { badgeAt, carryGrids, hoverOnly, pick } from "./map/pick";
 import { directionClick, directionTargetAt } from "./map/directionClicks";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
 import { timed } from "./game/stepTimes";
 import { clickPatched } from "./map/clickMap";
-import { NetworkRenderer } from "./map/renderer";
+import { NetworkRenderer, prepareRenderer } from "./map/renderer";
 import { dropOldLoads } from "./map/rendererTrains";
 import { followTrain } from "./map/trainFollow";
 import { rebaseFollow, startFollow } from "./map/cameraFollow";
@@ -147,8 +147,8 @@ import { mountKeepDot } from "./ui/KeepDot";
 import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
 import { finishPageStart, setupDone, startLoadingGate } from "./ui/LoadingScreen";
-import { afterPaint } from "./game/busy";
-import { choosing, diedLine, lastLoadDied,loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
+import { painted } from "./game/busy";
+import { choosing, diedLine, lastLoadDied, loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
 import { outOfMemoryText, refusedWhy } from "./game/loadText";
@@ -158,7 +158,7 @@ import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
 import { ClockClient, manageSaveSlot, onLinesNumbered, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
-import { openingFrom, switchNow, type GameChoice } from "./workers/clockSaves";
+import { openingFrom, reloadIntoGame, type GameChoice } from "./workers/clockSaves";
 import { setStartFiles } from "./workers/startFiles";
 import { askWorkerFiles, clockTookMs, scriptAgain } from "./workers/workerWarm";
 import type { FileFailed } from "./workers/wholeFiles";
@@ -208,9 +208,8 @@ if (!hasWasmSimd()) {
   loadNoSimd();
   throw new Error("WebAssembly SIMD is not available"); // i18n-ignore: stops the page's setup; the player reads the failure screen
 }
-// T-677: which game opens. A URL switch may say (ui/StartMenu.tsx); otherwise the start menu goes up
-// once the page is set up, and the workers start with the pick (`startWorkers` below), the map
-// already drawn under it.
+// T-677: which game opens. A URL switch may say (ui/StartMenu.tsx); otherwise the start menu goes up, and the workers
+// start with the pick, once the page is set up.
 // T-2545: the last game in this tab never ended (iOS reloads a page that ran out of memory): T-3933: it opens again one
 // step lighter, or with none left the page says so and starts no game, which would load and die again
 const lastDied = await lastLoadDied();
@@ -249,17 +248,10 @@ const filesThenPool = async (startPool: (() => void) | null): Promise<string | n
   }
   return null;
 };
-// T-5327: a game named by the address shows its loading card, the bunny moving, before the rest of the setup (the map,
-// the overlay and the panels hold the page another half second); waited for before the demand pool and the clock
-// worker start, so they still find the page set up as they always have
 const startLoad = (choice: GameChoice) => {
   startGameWait(waitKey(choice), choice);
   finishPageStart();
 };
-if (urlChoice) {
-  startLoad(urlChoice);
-  await new Promise<void>((done) => afterPaint(done));
-}
 const startFiles = (choice: GameChoice) => {
   startMarket(choice.slot);
   // T-3851: a game opened without calculating trips starts no demand pool at all
@@ -276,13 +268,37 @@ const startFiles = (choice: GameChoice) => {
     clockTookMs,
   });
 };
+
+// ---- the menu or the loading card, then the map's programs, which the browser takes seconds to prepare on a first visit ----
+// A pick is taken at once (remembered, its loading card up); its game starts at the bottom of this file, once the page is
+// set up, as the workers' answers need it to be.
+let picked: (choice: GameChoice) => void;
+const menuChoice = new Promise<GameChoice>((done) => { picked = done; });
+if (urlChoice || !lastDied) askWorkerFiles(!urlChoice?.noTrips); // T-4725: they download meanwhile; `startFiles` asks for their outcome
+if (urlChoice) startLoad(urlChoice);
+// T-3643: after a died load the failure screen is the page, and Try again reloads to the menu
+else if (lastDied) document.documentElement.classList.add("choosing");
+else await showStartMenu((pick) => {
+  try {
+    const choice = openLighter(pick);
+    openingFrom(choice);
+    startLoad(choice);
+    // the page is set up for the player's own settings, so a save on a step gets a page of its own
+    if (lighter().step) reloadIntoGame({ save: false });
+    else picked(choice);
+  } catch (err) {
+    startFailed(err);
+  }
+});
+await painted();
+const overlayGl = overlayCanvas();
+await prepareRenderer(overlayGl);
+await painted();
 if (urlChoice) startFiles(urlChoice);
 
 // ---- map and overlay ----
-// T-927: the menu's class goes on before the map is made, so the map is sized without the dock
-if (!urlChoice) document.documentElement.classList.add("choosing");
 const map = createMap(document.getElementById("map")!);
-if (!urlChoice) map.jumpTo(worldCover(map.getContainer()));
+if (document.documentElement.classList.contains("choosing")) map.jumpTo(worldCover(map.getContainer()));
 // T-2774: the launch video's view (`?video=1`, video.tsx) has no boundaries and nothing darkened
 if (!VIDEO) {
   const shadeLayer = startShade(map); // first, so it lies under the layers the others add
@@ -363,7 +379,7 @@ const keptStops = computed(() => {
     return kept.size ? kept : undefined;
   };
 });
-const overlay = new Overlay(map, renderer, (time) => {
+const overlay = new Overlay(map, overlayGl, renderer, (time) => {
   let sel = selection.peek();
   // a selected train that has turned at its terminal is followed onto its next trip (T-245)
   const followed = followTrain(renderer, sel, time);
@@ -1162,29 +1178,17 @@ onStationsAhead((xy, lines, fine, built, home, costs) => {
 });
 onNetAhead(netAhead);
 
-// ---- T-677: the start menu; the pick starts demand, then the clock worker, in startup's order ----
-// T-3643: after a died load the failure screen is the page, and Try again reloads to the menu
-if (!urlChoice && !lastDied) {
-  askWorkerFiles(); // T-4725: the worker files download while the menu is up; the pick asks for their outcome
-  showStartMenu((picked) => {
-    try {
-      const choice = openLighter(picked);
-      // the menu's map is drawn as usual already, so a save on a step gets a page of its own
-      if (lighter().step) return switchNow({ slot: picked.slot! });
-      // T-728: a new game opens on its start city, or the world map; a real network (T-731) has stations, so it does not open bare
-      enterGame(); // T-2477: a pan before the pick does not count
-      if (choice.game) viewStart(choice.game.start, !choice.game.real);
-      else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
-      startLoad(choice);
-      startFiles(choice);
-      pauseNewGame(choice.newGame);
-      guideNewGame(!!choice.newGame);
-      client.start(choice);
-    } catch (err) {
-      startFailed(err);
-    }
-  });
-}
+// ---- T-677: the menu's pick starts demand, then the clock worker, in startup's order ----
+void menuChoice.then((choice) => {
+  // T-728: a new game opens on its start city, or the world map; a real network (T-731) has stations, so it does not open bare
+  enterGame(); // T-2477: a pan before the pick does not count
+  if (choice.game) viewStart(choice.game.start, !choice.game.real);
+  else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
+  startFiles(choice);
+  pauseNewGame(choice.newGame);
+  guideNewGame(!!choice.newGame);
+  client.start(choice);
+}).catch(startFailed);
 
 if (DEBUG) {
   const { installDebugProbes } = await import("./debugProbes");

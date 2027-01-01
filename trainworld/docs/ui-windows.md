@@ -839,14 +839,16 @@ notes/T-3817.md]
   the cards, never on the sheet as for a first visit. The dock and top bar are taken out of the page and the
   map controls hidden, so the map fills the page; it is centred around 10° E, 20° N one zoom closer
   than the zoom at which the world from 60° S to 75° N covers the page (`worldCover`), with the zone outlines, outside shade and every
-  basemap name hidden until the pick. The menu takes every key outside itself, and nothing loads behind it but the map.
+  basemap name hidden until the pick. The menu takes every key outside itself, and nothing loads behind it but the map, which comes some
+  seconds after the menu on a first visit.
 - Over the card (and the new game sheet) the logo (`ui/StartLogo.tsx`,
   `map/logoNetwork.ts`), after Anita's sketch: "trains" over "world!" in joined-up script slanted
   forward, each stroke a line with stations at its ends and joins (boxes overlapping where lines join or
   cross, as a complex's do), and one train a line, a white pill, running with stops (the two dots and
   the t's bar are bare lines, no stations or train), drawn by the game's own
   network renderer at zoom 15 in a canvas of its own straight over the map, scaled to the screen; the
-  menu's dialog is named "trainsworld". The trains are the only motion.
+  menu's dialog is named "trainsworld". The trains are the only motion. Until the network renderer is ready the loading
+  page's picture of its first frame stands there, the same size.
 - **Foot**: one line at the bottom left, on the menu and
   the new game sheet alike, muted: the build, About this game, Submit feedback (opens the feedback form, as
   in Settings), the language picker (the Settings row's globe and select; here only, so a new player who lands on

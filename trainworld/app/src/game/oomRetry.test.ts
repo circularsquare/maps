@@ -244,4 +244,14 @@ nextPage();
 start("slot-d", true);
 assert(!ui.marketOff(), "and drops the mark");
 
-console.log("oomRetry.test.ts ok (11 cases)");
+// 12. Graphics lost while the page starts: it reloads by itself, which is no stop, for a save picked while it waits either.
+nextPage();
+start("slot-s", false);
+canvas.webglcontextlost();
+loading.startGraphicsLost();
+leave();
+start("slot-s", false);
+leave();
+assert(kept("slot-s") === 0 && session.getItem("tw-load-started") === null, "a start that reloads by itself is no stop");
+
+console.log("oomRetry.test.ts ok (12 cases)");

@@ -502,6 +502,9 @@ export interface ChevronStyle {
   track?: TrackChevronStyle;
 }
 
+/** What `init` compiles, which the renderer begins beforehand (renderer.ts `PROGRAMS`). */
+export const PROGRAMS = [[VS, FS]] as const;
+
 /** The train lines' chevrons, drawn by the renderer over the line strokes. */
 export class OneWayChevrons {
   private gl: WebGL2RenderingContext | null = null;

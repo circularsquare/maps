@@ -59,6 +59,9 @@ void main() {
   o = vec4(c * a, a);
 }`;
 
+/** What `init` compiles, which the renderer begins beforehand (renderer.ts `PROGRAMS`). */
+export const PROGRAMS = [[VS, FS]] as const;
+
 export class TransferBubbles implements GameTimeLayer {
   private gl!: WebGL2RenderingContext;
   /** the hour's fastest bubble, local units per game second */

@@ -293,7 +293,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
   In a shader, call a function with a search or many texture reads from one place, in a loop when several points need it:
   Windows' shader compiler copies it in at each call, which a player waits through at first start.
   A shader's `main` has few early returns, for the same reason.
-  A slow new program also goes in `init`'s `startPrograms` list, with the same sources as its `compile` call, so it is prepared beside the others (`checks/shader-varyings.mjs` compares the two).
+  A program a layer's `init` compiles also goes in that file's `PROGRAMS` list, and the renderer's has them all: they are prepared together before the map is set up (`checks/shader-varyings.mjs` compares the lists with the `compile` calls).
 - `linePlace.ts` reads the lines' stored places. Each rail stroke end references its point's Line row and then Traffic's if it has one.
   CPU and shader must interpolate the same map-axis move and width share between zoom keys, independent of travel direction.
   Further out than the first key they move towards the line's slot alone. A one-way arrow belongs on the drawn stroke (`oneWayMarks.test.ts`).

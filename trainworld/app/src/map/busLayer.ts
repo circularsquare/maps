@@ -544,6 +544,9 @@ function busSource(l: LineInput, st: LineStats, b: NonNullable<LineStats["bus"]>
   return { id: l.num, colour: l.colour, built: busBuilt(st, b), faded: st.status === "inactive", route: b.routeLL, street: b.streetLL, stops, stopIds, transfers, ferry: !!b.ferry, brt: !!b.brt, lanes: b.lanes ?? [], spurs, marks, stopS: runs ? st.stopS : null, oneWay: !!st.loop && st.oneWay, ways: st.oneWayAt ?? {} };
 }
 
+/** What `init` compiles, which the renderer begins beforehand (renderer.ts `PROGRAMS`). */
+export const PROGRAMS = [[SEG_VS, SEG_FS], [STOP_VS, STOP_FS], [ARROW_VS, ARROW_FS]] as const;
+
 export class BusLayer {
   private gl: WebGL2RenderingContext | null = null;
   private segProg: WebGLProgram | null = null;

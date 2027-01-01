@@ -329,6 +329,9 @@ interface Instances {
   count: number;
 }
 
+/** What `init` compiles, which the renderer begins beforehand (renderer.ts `PROGRAMS`). */
+export const PROGRAMS = [[GRADE_MARKS_VS, GRADE_MARKS_FS]] as const;
+
 export class GradeMarks {
   private gl!: WebGL2RenderingContext;
   private prog: WebGLProgram | null = null;

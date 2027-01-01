@@ -105,7 +105,7 @@ Lines are lines in files git tracks, blank lines and comments included. The Rust
 
 ### Opening a save
 
-1. The page draws the map and the start menu, and nothing else loads yet.
+1. The page shows the start menu, then sets up the map under it. No game loads yet.
 2. The player picks a save. The page starts the demand workers first (their downloads and pack opening take longest), then the clock worker.
 3. The clock worker reads the save from the browser's storage; when the player is signed in, the copy on the account is checked too. A save holds only what the player built and chose: track, stations, lines, timetables, fares, money and the clock. Population, trips and riders are never saved; they are worked out again from the packs.
 4. The Rust track model rebuilds the network from those bytes. Line rates were saved too, so it does not have to settle them again.

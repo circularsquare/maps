@@ -253,6 +253,9 @@ void main() {
   o = vec4(u_ink * s, s);
 }`;
 
+/** What `init` compiles, which the renderer begins beforehand (renderer.ts `PROGRAMS`). */
+export const PROGRAMS = [[FILL_VS, FILL_FS], [EDGE_VS, EDGE_FS], [QUAD_VS, SHOP_FS], [QUAD_VS, CELL_FS], [SEL_VS, SEL_FS]] as const;
+
 /** Keep the renderer told which building is being reshaped (its tool draws it). */
 export function startBuildingFloors(ov: Overlay) {
   effect(() => {

@@ -2,8 +2,8 @@
 // algorithm does it (ANGLE's VariablePacker, which Firefox runs at link time). 8 because Firefox with
 // fingerprinting resistance (privacy.resistFingerprinting: LibreWolf, Mullvad, Tor; also
 // webgl.min_capability_mode) reports MAX_VARYING_VECTORS 8 for WebGL2 too, and refuses a program that
-// needs more: a player's game stopped at startup there. Prints one row per program; exits 1 if any is over, or if
-// `startPrograms` begins a program its function doesn't compile.
+// needs more: a player's game stopped at startup there. Prints one row per program; exits 1 if any is over, or if the
+// programs the renderer begins before it is set up (renderer.ts `PROGRAMS`) are not the ones its setup compiles.
 //   node trainworld/checks/shader-varyings.mjs [--budget N]
 // The programs are the app's `compile(gl, VS, FS)` calls; their sources are the real strings, the
 // shader modules bundled by Vite with their top-level shader consts exported.
@@ -48,17 +48,28 @@ for (const f of files) {
 }
 if (programs.length < 10) throw new Error(`only ${programs.length} programs found`);
 
-// ---- each pair `startPrograms` begins is one the same function compiles after it: another would be prepared for nothing,
-// and the one it stood for would wait its turn again
+// ---- the renderer's `PROGRAMS`, its own and its layers', are what their `init`s compile: one left out holds the page while
+// it is prepared, one too many is prepared for nothing
 const unmatched = [];
+const renderer = files.find((f) => /[\\/]map[\\/]renderer\.ts$/.test(f.p));
+const begun = (f) => f.text.match(/^(?:export )?const PROGRAMS = (\[[\s\S]*?\]) as const;/m)?.[1] ?? '';
+let layers = 0;
 for (const f of files) {
-  for (const m of f.text.matchAll(/(?<!function )\bstartPrograms\(gl, ([\s\S]*?)\);/g)) {
-    const rest = f.text.slice(m.index, f.text.indexOf('\n  }\n', m.index));
-    const pairs = [...m[1].matchAll(/\[(\w+), (\w+)\]/g)].map((p) => `${p[1]}, ${p[2]}`);
-    if (!pairs.length) throw new Error(`${relative(SRC, f.p)}: no [VS, FS] pairs read in its startPrograms call`);
-    unmatched.push(...pairs.filter((p) => !rest.includes(`compile(gl, ${p})`)).map((p) => `${relative(SRC, f.p)}: startPrograms begins [${p}], which no compile(gl, ${p}) takes`));
-  }
+  const name = relative(dirname(renderer.p), f.p).replace(/\\/g, '/').replace(/\.ts$/, '');
+  const from = renderer.text.match(new RegExp(`import \\{([^}]*)\\} from "\\./${name}"`))?.[1];
+  if (f !== renderer && from === undefined) continue;
+  const at = f.text.search(/^  init\(gl: WebGL2RenderingContext/m);
+  const init = at < 0 ? '' : f.text.slice(at, f.text.indexOf('\n  }\n', at));
+  const compiled = new Set([...init.matchAll(/\bcompile(?:Optional)?\(gl, (\w+, \w+)/g)].map((m) => m[1]));
+  const listed = new Set([...begun(f).matchAll(/\[(\w+, \w+)\]/g)].map((m) => m[1]));
+  for (const c of compiled) if (!listed.has(c)) unmatched.push(`map/${name}.ts: init compiles [${c}], which its PROGRAMS leaves out`);
+  for (const l of listed) if (!compiled.has(l)) unmatched.push(`map/${name}.ts: PROGRAMS has [${l}], which its init doesn't compile`);
+  if (f === renderer || !compiled.size) continue;
+  layers++;
+  const as = from.match(/\bPROGRAMS as (\w+)/)?.[1];
+  if (!as || !begun(renderer).includes(`...${as}`)) unmatched.push(`map/renderer.ts: PROGRAMS leaves out map/${name}.ts's`);
 }
+if (layers < 6) throw new Error(`only ${layers} layers with programs found`);
 
 // ---- their sources, bundled: each shader file also exports its shader consts as __glsl
 const modules = [...shaderConsts.keys()];
@@ -205,5 +216,5 @@ const w = Math.max(...rows.map((r) => r[0].length));
 for (const [name, n, count] of rows.sort((a, b) => b[1] - a[1])) console.log(`${n > BUDGET ? 'OVER' : '    '}  ${name.padEnd(w)}  ${String(n).padStart(2)} vectors  (${count} varyings)`);
 for (const u of unmatched) console.log(u);
 const failed = bad || unmatched.length;
-console.log(`${failed ? 'FAIL' : 'PASS'}  shader-varyings: ${programs.length} programs, ${bad} over ${BUDGET} vectors, ${unmatched.length} started and not compiled`);
+console.log(`${failed ? 'FAIL' : 'PASS'}  shader-varyings: ${programs.length} programs, ${bad} over ${BUDGET} vectors, ${unmatched.length} begun and compiled differently`);
 process.exit(failed ? 1 : 0);
