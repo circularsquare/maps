@@ -127,3 +127,5 @@ VERDICT: simplest
 - 2: `app/src/workers/turn.ts` and `turn.test.ts` (new), `saveFile.ts` (`SyncRecord`, `StoredSave`, `writeSlot`, own copy), `cloud.ts` (the calls, guards, `editedThere`), `cloud.test.ts`
 - 3: `app/src/game/turnCheck.ts` (new), `workers/slots.ts`, `clock.worker.ts`, `clockClient.ts`, `protocolEdits.ts`, `protocolState.ts`, `clockFollowUpOrder.ts`, `game/accountGames.ts`, `game/withFriends.ts`, `ui/SavesPanel.tsx`, `ui/StartMenu.tsx`, `en.json`, `docs/architecture.md`, `docs/code-map.md`
 - 4: `workers/cloud.ts`, `slots.ts`, `game/accountGames.ts`, `game/account.ts`, `game/turnCheck.ts`, `ui/SavesPanel.tsx`, `en.json`, `docs/architecture.md`
+
+**From T-8650's second review:** when A5 touches `changeShared` (accountGames.ts), run the changes one after another on a chain, as `queuePictures` does, in place of the request count: then an older answer is never dropped while a newer request fails.

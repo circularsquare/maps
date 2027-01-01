@@ -351,7 +351,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7655, closed 12-24 as not worth about 4% of those lines' trains (24% at worst). 49 of 90 such lines need an end wait to let expresses pass and get none. Plan written.
   - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
   - Other: notes/T-7655-plan.md, T-7653.md
-- T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station
+- T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station (taking, 2027-01-01, agent t8651)
   - Context: From T-2241's counts (notes/T-2241.md): in 6 of 35 saves with two or more faster lines, one faster line's waits count 3 to 5 times at a station, where two is the most. Korea save, Line 1 express: 17.5 min of waits one way in the figures, about 4.4 on the trains. Likely overlapping stretches from capacity::stretches.
   - Goal: A slow line's figures count each wait behind a faster train once
 - T-8652 [P3] {L:passing-tracks} {waits:T-8651, which is built first} Busy slow lines show longer waits than their trains make
@@ -363,7 +363,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring (taking, 2027-01-01, agent t8571)
+- T-8571 [P3] {L:real-networks} Tokyo's Yamanote line runs as a full ring
   - Context: Yamanote, Madrid ML4, Wuhan 12, Singapore's loop, Hiroshima L, Istanbul T3, Lisbon 12E and Melbourne's City Circle are open though their track is a closed ring. Plan notes/T-8571-plan.md, needs its check. Rebuild the eight with T-8572's.
   - Goal: Real ring lines whose feed starts and ends one stop apart run all the way round in the real networks
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them
