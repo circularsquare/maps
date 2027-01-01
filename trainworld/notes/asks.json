@@ -96,14 +96,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-31-50",
-    "title": "when a station with a bus line is",
-    "text": "Ask Anita: when a station with a bus line is removed, the question says \"Bus 1 will stop on the street at E 51st St.\" The new stop can be up to about 200 m away. Should it say \"near E 51st St.\" instead? I'd say near. (from r-a8984374 T-8579, report)",
-    "since": "2026-12-31",
-    "by": "t8579b",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-31-51",
     "title": "Deleting a station that a bus line uses: near, not at",
     "text": "Deleting a station that a bus line stops at adds a sentence to the question: 'Bus 1 will stop on the street near Central.' It says near because the new stop can be up to about 200 m away. OK?",

@@ -3110,3 +3110,14 @@
 {"t": "2026-12-31T19:59:06Z", "name": "t8577", "tasks": ["T-8577"], "tree": "t8577", "trivial": "one naming rule and one refusal, every case settled in the brief"}
 {"t": "2026-12-31T20:00:09Z", "name": "fix06", "tasks": ["T-8578"], "tree": "fix06", "trivial": "Six separate fixes of 5 to 15 minutes each, every one with its place and fix named by the release review, which checked them against the code; no new rule or string"}
 {"t": "2026-12-31T21:14:31Z", "name": "t8581", "tasks": ["T-8581"], "tree": "t8581"}
+{"t": "2026-12-31T22:36:07Z", "name": "t8584", "tasks": ["T-8584"], "tree": "t8584"}
+{"t": "2026-12-31T22:37:17Z", "name": "t8583", "tasks": ["T-8583"], "tree": "t8583"}
+{"t": "2026-12-31T22:41:26Z", "name": "t8587", "tasks": ["T-8587"], "tree": "t8587", "trivial": "three texts Anita approved word for word, shown on touch only"}
+{"t": "2026-12-31T22:43:52Z", "name": "t8585", "tasks": ["T-8585"], "tree": "t8585"}
+{"t": "2026-12-31T22:45:15Z", "name": "t8581b", "tasks": ["T-8581"], "tree": "t8581b"}
+{"t": "2026-12-31T22:52:04Z", "name": "t8582", "tasks": ["T-8582"], "tree": "t8582"}
+{"t": "2026-12-31T22:52:10Z", "name": "t8579a", "tasks": ["T-8579"], "tree": "t8579a"}
+{"t": "2026-12-31T22:53:28Z", "name": "t8586", "tasks": ["T-8586"], "tree": "t8586"}
+{"t": "2026-12-31T23:29:22Z", "name": "t8579b", "tasks": ["T-8579"], "tree": "t8579b"}
+{"t": "2026-12-31T23:36:39Z", "name": "t8590", "tasks": ["T-8590"], "tree": "t8590", "trivial": "Translation only: docs/localization.md 'Translating' is the plan, no code and no rule changes"}
+{"t": "2026-12-31T23:57:24Z", "name": "t8580", "tasks": ["T-8580"], "tree": "t8580"}

@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c365",
+      "text": "fixed a finger scroll on the schedule chart sometimes moving a train",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8579",
+      "by": "t8579a",
+      "at": "2026-12-31T23:34:16Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
+      "id": "c364",
+      "text": "on a phone, the real world network map opens zoomed in, so its cities are easier to tap",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8582",
+      "by": "t8582",
+      "at": "2026-12-31T23:33:26Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
+      "id": "c363",
+      "text": "region goals give double the achievement points in regions with over 10M trips/day and triple over 30M. hover a region on the region achievements map to see how many it has given",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8558",
+      "by": "t8558",
+      "at": "2026-12-31T23:20:55Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
       "id": "c362",
       "text": "on Windows the game opens faster the first time, and the first time after an update",
       "edited": null,

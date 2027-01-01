@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8586 [P1] {L:other-modes} Half of maglev's running cost follows local income (2026-12-31): run_fixed in track/params.rs, read by lineRunFactorOf in game/income.ts; the hover's wording is ask a-2026-12-31-46. Close check (Neon): done.
+- T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off (2026-12-31): second_platform in wasm/platforms.rs, called by set_line_exact in wasm/lines.rs; lineExact is LINE_STOPS in workers/editTraits.ts. Close check (Neon): done.
+- T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped (2026-12-31): ranAtSave in workers/ranAtSave.ts reads what ran from the save's day record; loadFrom04 picks the card's first sentence. Close check (Neon): done.
+- T-8587 [P1] {L:small-fixes} Phone texts say hold and tap (2026-12-31): selectTipTouch, guide.splitTouch and guide.crowdTouch in i18n/messages/en.json, chosen by mobileDevice() in game/guide.ts and ui/toolKeys.ts. Close check (Neon): done.
+- T-8558 [P2] {L:achievements} Region achievement stars in the hover, more for big regions (2026-12-31): goalStars and regionStars in game/goalRules.ts, the list in game/big-regions.json, refreshed by pipeline/big_regions.py before a release with new world data. Close check (Neon): done.
 - T-8371 [P2] {L:track-rework} Turn back signs and arrows show together (2026-12-31): TurnEnd::past and TurnEnd::kind in wasm/platforms.rs, buttonsFor in map/stopMarkers.ts; Exact stops past a Terminal is T-8580. Rest: T-8580. Close check (Neon): done.
 - T-8578 [P1] {L:small-fixes} Fix what the 0.6 release review found in the app (2026-12-31): pointedTip in ui/tip.ts, quoteTick in game/quotes.ts, ShareAsk in ui/Community.tsx, the type question in ui/ToolNotes.tsx. Close check (Neon): done.
 - T-8577 [P2] {L:real-networks} No real network line is named by an id (2026-12-31): Names come from the route master, its relations, then the two ends; ship refuses an id or an empty name. Close check (Neon): done.
