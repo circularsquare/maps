@@ -91,6 +91,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end (taking, 2027-01-01, agent chainstation)
   - Context: Shift+click on a station, then on past it: the next leg starts at the near end and lies over the platforms. The station is lost in route_op_as (wasm/route.rs), which keeps only the near junction. In 0.5.2.1 too, by the code. Cause and fix: notes/diag-track-chain-2027-01-01.md. For 0.6 if it is clean by the cut.
   - Goal: A leg that goes on from a station starts as a click on that station does, in both directions.
+- T-8669 [P4] {L:small-fixes} Cable continued through a station starts at its far end
+  - Context: T-8668 mended this for all track but cable. For a cable station near a loose end the page sends the cable's end node in place of the station's (app/src/map/trackSnap.ts 162-172, openEnd), so the next piece starts on the near side. Two separate drags work. Found in T-8668's Opus review, finding 1.
+  - Goal: A cable drawn on from a station with Shift+click leaves it on the side it goes to.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -370,9 +373,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
-  - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
-  - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
 - T-750 [P4] {L:real-networks} {waits:Anita: an idea, not asked for} Add a real network to a running sandbox
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
@@ -383,7 +383,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8638 [P3] {L:real-networks} {waits:Anita, who sees the counts first} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
-- T-8641 [P4] {L:real-networks} {waits:T-8573 on master, same file} PATH trains don't run on subway track in Manhattan
+- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
@@ -398,6 +398,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8662 [P4] {L:real-networks} Cross-platform changes in the starting networks cost only the walk
   - Context: From T-3985's count (artifacts/trainworld/scratch/t3985/result.json). Starting networks lay each pair of tracks side by side, 8 m apart, so no island platform forms, and a change that is cross-platform in reality costs the 2 minute penalty: Union Square 4,5/6, Times Square N,Q/R,W, Tokyo and Ueno Yamanote/Keihin-Tohoku. Needs the map's platforms and track order.
   - Goal: Where the real platform is shared, the starting network has an island platform, and the change costs its walk.
+- T-8670 [P2] {L:real-networks} {waits:T-8638, T-8657, T-8661 on master, then the rebuild} Osaka and Moscow judged again before the networks are rebuilt
+  - Context: From T-8573's six builds (notes/T-8573-proof.md, scratch/t8573/build): Osaka - Takatsuki falls from 7.9 to 5.4 trains an hour, Kansai Airport - Tennoji takes 128 minutes (was 91), 18 of 92 Osaka lines lie off their planned track, and Moscow's Paveletsky lines get 53 trains an hour of 59. Too many trains asked may be the cause (T-8638).
+  - Goal: Both networks ship with no line more than 20 percent below what players have, or with the reason written down.
 - T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included

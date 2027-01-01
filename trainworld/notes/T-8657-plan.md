@@ -31,6 +31,8 @@ and a spare train that only one of them could have stays unused. That is fairer 
    - Loop: `fill`; stop when it cuts no line that isn't rounded; else round the next line by the rule and give its whole-train rate
      **over `TARGET`** as both its `want` and its `base`, the others having a `base` of 0. `fill` serves `base` first and shares only
      what is left, so rounded lines hold their room, all rates are on one scale, and neither `fill` nor the network's own rates change.
+     **Lines the one-train floor lifts (more whole trains than `fill` gave) are rounded first, in a turn of their own, never tied with a line
+     that loses little or nothing:** they take room, and the others are then filled around them.
 3. Keep `fit_trains` as it is: up to 5 passes, trains only going down.
 4. `docs/architecture.md`, "Real networks": the sentence on rounding down.
 

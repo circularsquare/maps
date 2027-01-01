@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows (2027-01-01): on master (f18a7af9e): one operator's main lines count as one set of lines, more double tracks only when one is really full. Six cities built (notes/T-8573-proof.md): suburban trains an hour up 1 to 40 percent on what players have; for the next rebuild. Rest: T-8670.
+- T-8663 [P2] {L:small-fixes} The real network picker opens on the city picked (2027-01-01): Done: it opens round the start city, or round the middle marker if none is picked. Wide windows are as before. Close check (Neon): done.
 - T-8656 [P3] {L:real-networks} A track graph older than its map is refused (2027-01-01): Done: the build stops and names the command that cuts the region's graph again. Close check (Neon): done.
 - T-8593 [P2] {L:real-networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa (2027-01-01): Done: junctions stand on the track they join and hops run from the last pass of a stop to the first reach of the next. Networks get it at their next rebuild. Close check (Neon): done.
 - T-8647 [P3] {L:checks} Beta saves check waits out a full computer (2027-01-01): closed without code: t7482-beta-merge.mjs passes every line on a quieter computer (01-01, run on today's master); the two time-outs were the full computer.
