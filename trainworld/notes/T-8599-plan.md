@@ -1,6 +1,6 @@
 # T-8599, T-8600, T-8601: the schedule window moves the marked train, keeps its height, and shows the time at the ends
 
-**Checked:** pass with fixes (`T-8599-check.md`), both part of the build: `mareyMeet.test.ts` builds nine elements once `TRIP_STRIDE` is 9, and the heading "Set stop time for" also shows on a 2-stop Exact line, where `calls` is empty. Settled (orchestrator, 2026-12-31 20:58): all three tasks in one tree; T-8600 and T-8601 first, each working on its own, so they can land without T-8599 if its step 0 finds another cause.
+**Checked:** pass with fixes (`T-8599-check.md`), both part of the build: `mareyMeet.test.ts` builds nine elements once `TRIP_STRIDE` is 9, and the heading "Set stop time for" also shows on a 2-stop Exact line, where `calls` is empty. Settled (orchestrator, 2026-12-31 20:53): all three tasks in one tree; T-8600 and T-8601 first, each working on its own, so they can land without T-8599 if its step 0 finds another cause.
 
 **What changes for a player**
 - The train marked thick in the chart is the one that moves when you click plus or minus, at once, also when it has already left. The train on the map finishes its trip as it was; it leaves at the new time from its next day.
