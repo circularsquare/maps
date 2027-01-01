@@ -373,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8651 [P3] {L:passing-tracks} Waits behind one faster line are counted once per station
   - Context: From T-2241's counts (notes/T-2241.md): in 6 of 35 saves with two or more faster lines, one faster line's waits count 3 to 5 times at a station, where two is the most. Korea save, Line 1 express: 17.5 min of waits one way in the figures, about 4.4 on the trains. Likely overlapping stretches from capacity::stretches.
   - Goal: A slow line's figures count each wait behind a faster train once
-- T-8652 [P3] {L:passing-tracks} {waits:tree t8651, built together with T-8651} Busy slow lines show longer waits than their trains make
+- T-8652 [P3] {L:passing-tracks} {waits:one plan with T-8704 and T-8699 by the track lead: as built, many lines run fewer trips} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
 - T-8665 [P3] {L:passing-tracks} {waits:T-8651 on master, same file (plan and check done)} The slowest of three speeds leaves before the middle one
@@ -391,7 +391,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
   - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
   - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
-- T-8704 [P2] {L:passing-tracks} {waits:T-8651 on master, then the track lead with T-8699 and T-8302 (its plan is in report r-976a0417)} Gaps at line ends lose the fewest trips
+- T-8704 [P2] {L:passing-tracks} {waits:one plan with T-8652 and T-8699 by the track lead} Gaps at line ends lose the fewest trips
   - Context: From T-8683's review, findings 3 and 4: the cap of 1 in 10 lets a line of 20 trains run 18 where 19 ran 19, lines still miss up to 13% of departures, and a new search can jump from two gaps to none.
   - Goal: The game picks the number of empty gaps that loses the fewest trips, counting standing trains and missed departures, and adding a train never lowers the trips.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
@@ -425,6 +425,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8678 [P2] {L:real-networks} {waits:T-8653 on master, same rule} The track planner counts a ring's one-way trains once
   - Context: From T-8653: a ring whose lines each run one way is still counted as running both ways (realcorridors.trim_lines and the track counts). Berlin: S41 gets 14.7 trains an hour and S42 16.0, the map asks 18.25; each way had 24.9 with both lines before. Player: the Ring has about 40 percent fewer trains than on the old build.
   - Goal: Berlin's ring gets the trains the map asks for, and rings get no track they don't need.
+- T-8715 [P2] {L:real-networks} Track planner counts a one-way ring's trains on one track
+  - Context: From T-8653: the planner still counts the trains of a ring that runs one way per line on both tracks. Berlin's S41 runs 14.7 trains an hour and S42 16.0, the map asks 18.25.
+  - Goal: Berlin's ring lines get within one train an hour of the map's figure, before the networks are rebuilt.
 - T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -544,7 +547,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Goal: Each border's multiplier names its source, crossings within 25% of published counts, a neighbour solved alone moves them under 5%, the country view shows commutes and long trips apart.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
 - T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
-  - Context: Code built 01-01, lands after 0.6's release branch: two border line entries for India and Bhutan. Left, world data's, with India's run: one zone gets its missing unit, 45 more zones on the build list (31 of them would otherwise leave land in no zone), then the check. Steps: notes/T-7722-plan.md. Tibet's tnr waits.
+  - Context: The code is in and the line file is proven equal. Left, world data's: bfb's missing unit, the map file links, India's batch 5 run with the added zones, then check.py after (notes/T-7722.md).
   - Goal: Every town in Nepal and Bhutan belongs to its own country
   - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
 Also T-1344's Paris and London items if those metros are rebuilt.
