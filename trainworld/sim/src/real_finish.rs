@@ -1,20 +1,22 @@
 //! docs/architecture.md "Real networks"
 
+use crate::track::circuit::{laps_with, Circuit};
 use crate::track::names::end_names;
-use crate::track::net::{LoopKind, Network};
+use crate::track::net::{path_edge, path_key, CycleInput, Issue, LineData, LoopKind, Network, View};
 use crate::track::params::ROW_SLOT;
+use crate::track::runs::run_visits;
 use crate::track::upgrades::TERMINAL;
-use crate::track::wasm::TrackApi;
-use crate::track::world::TrackWorld;
+use crate::track::vias::TrackSpot;
+use crate::track::wasm::{cycle_new_line, TrackApi};
+use crate::track::world::{Op, TrackWorld};
+use std::collections::BTreeMap;
 
-#[cfg(any(test, not(target_arch = "wasm32")))]
 pub fn reroute(w: TrackWorld) -> TrackWorld {
     let mut api = TrackApi::of_world(w);
     reroute_lines(&mut api);
     api.into_world()
 }
 
-#[cfg(any(test, not(target_arch = "wasm32")))]
 pub fn reroute_lines(api: &mut TrackApi) {
     let lengths: Vec<_> = api.world().svc.lines.iter().map(|s| s.lap_m()).collect();
     api.reroute_on_track();
@@ -25,6 +27,157 @@ pub fn reroute_lines(api: &mut TrackApi) {
             eprintln!("line {l} ({}): {old:.1} m -> {new:.1} m", w.net.line_name[l]);
         }
     }
+}
+
+// The router takes each line's quickest way, so lines planned on tracks side by side would all pile onto one of them. While
+// they are laid, a waypoint on each such piece keeps a line on the track it has. Returns the lines given waypoints, with how
+// often each turns back as planned.
+pub fn hold_ways(w: &mut TrackWorld) -> BTreeMap<u32, Turns> {
+    let mut held = BTreeMap::new();
+    for l in 0..w.net.line_count() as u32 {
+        let net = &w.net;
+        let Some(d) = net.line_data(l).filter(|d| d.bus.is_none() && d.ferry.is_none() && !d.path.is_empty() && !d.circuit.has_vias()) else { continue };
+        let Some(vias) = way_vias(net, l, &d) else {
+            eprintln!("line {l} ({}) not held: its way misses a stop", d.name);
+            continue;
+        };
+        if !vias.is_empty() {
+            held.insert(l, turns_back(net, l));
+            w.net.line_circuit[l as usize] = Circuit::of(laps_with(d.circuit.runs(), vias));
+        }
+    }
+    held
+}
+
+// The waypoints (run, hop, spot) that keep line `l` on its way. None where a run's way misses one of its stops, since its
+// hops can't be told apart then.
+fn way_vias(net: &Network, l: u32, d: &LineData) -> Option<Vec<(usize, usize, TrackSpot)>> {
+    let input = CycleInput::of(net, l, d, View::Planned)?;
+    let runs = input.runs();
+    let back = match &d.back {
+        Some(b) if !b.path.is_empty() => b.path.clone(),
+        _ => d.path.iter().rev().map(|&p| net.reverse_entry(p)).collect(),
+    };
+    let paths = [&d.path[..], &back[..]];
+    // Where trains turn, at a line's ends or partway, they need both tracks.
+    let mut turns: Vec<u32> = if net.line_loop(l) == LoopKind::Circle { vec![] } else {
+        paths.iter().flat_map(|path| [path.first(), path.last()]).flatten().map(|&p| path_edge(p)).collect()
+    };
+    for path in paths {
+        turns.extend(net.path_reversals(path).into_iter().flat_map(|k| [path[k - 1], path[k]]).map(path_edge));
+    }
+    let shunt_m = net.shunt_m(&runs.runs);
+    let mut vias = vec![];
+    for (r, path) in paths.into_iter().enumerate().filter(|&(r, _)| !d.circuit.runs()[r].is_empty()) {
+        let visits = run_visits(net, &runs, r, path);
+        if visits.served.contains(&false) {
+            return None;
+        }
+        for (hop, at) in visits.at.windows(2).enumerate() {
+            for i in at[0] as usize..at[1] as usize {
+                let piece = path_edge(path[i]);
+                if turns.contains(&piece) || net.across(piece).next().is_none() {
+                    continue;
+                }
+                let (a, b) = net.travelled(shunt_m, runs.runs[r], path, i)?;
+                vias.push((r, hop, TrackSpot { piece, key: path_key(path[i]), s: ((a + b) / 2.0) as f32 }));
+            }
+        }
+    }
+    Some(vias)
+}
+
+// Takes the waypoints of `hold_ways` off again, each line's way staying as it is. Returns the lines that miss one.
+pub fn release_ways(w: &mut TrackWorld, held: &BTreeMap<u32, Turns>) -> Vec<u32> {
+    let net = &mut w.net;
+    let held: Vec<u32> = held.keys().copied().collect();
+    let strayed = held.iter().copied().filter(|&l| {
+        let back = net.back_path(l).unwrap_or_default();
+        let paths = [net.line_path(l), &back[..]];
+        net.circuit(l).all_vias().any(|(r, _, v)| !paths[r].iter().any(|&p| (path_edge(p), path_key(p)) == (v.piece, v.key)))
+    }).collect();
+    for &l in &held {
+        net.line_circuit[l as usize].retain_vias(|_, _| false);
+    }
+    net.touch_lines(&held);
+    w.derive_pending();
+    w.rebuild_service();
+    strayed
+}
+
+// What was wrong with a line laid with its waypoints.
+#[derive(Debug)]
+pub enum Trouble {
+    // It was laid again without them.
+    Refused(Vec<Issue>),
+    // It turns back on the way more often than planned. It keeps them unless it turns back less on its quickest way, which
+    // may be refused.
+    Turns { planned: Turns, held: Turns, quickest: Result<Turns, Vec<Issue>>, kept: bool },
+}
+
+// How often a line turns back on its way out and on its way back, without the turns between the two.
+pub type Turns = [usize; 2];
+
+// Lays line `l` with its turnback crossovers and way back as the game's line-add does, without its waypoints where it can't
+// be laid well with them. `planned` is from `hold_ways`: crossovers laid for other lines since may have changed its way.
+// Returns why it was refused, and what was wrong with its waypoints.
+pub fn lay_line(w: &mut TrackWorld, l: u32, d: LineData, planned: Option<Turns>) -> (Vec<Issue>, Option<Trouble>) {
+    let (op, left) = cycle_new_line(w, l, d);
+    let Some(planned) = planned else {
+        return (w.apply(op).map_or_else(|issues| issues, |_| Vec::from_iter(left)), None);
+    };
+    let trouble = match turns_with(w, l, &op, left) {
+        Err(issues) => Trouble::Refused(issues),
+        Ok(held) => {
+            let turns = (0..2).any(|r| held[r] > planned[r]).then(|| {
+                let quickest = turns_unheld(w, l);
+                let kept = !quickest.as_ref().is_ok_and(|q| q[0] + q[1] < held[0] + held[1]);
+                Trouble::Turns { planned, held, quickest, kept }
+            });
+            match turns {
+                Some(trouble @ Trouble::Turns { kept: false, .. }) => trouble,
+                turns => match w.apply(op) {
+                    Ok(_) => return (vec![], turns),
+                    Err(issues) => Trouble::Refused(issues),
+                },
+            }
+        }
+    };
+    let d = unheld(&mut w.net, l);
+    (lay_line(w, l, d, None).0, Some(trouble))
+}
+
+// Line `l` with its waypoints taken off. Without a way back it is routed afresh: its stored way may be a detour it was given
+// when another line's crossovers were laid, and a way that runs is otherwise kept.
+fn unheld(net: &mut Network, l: u32) -> LineData {
+    net.line_circuit[l as usize].retain_vias(|_, _| false);
+    LineData { back: None, ..net.line_data(l).unwrap() }
+}
+
+// How often line `l` would turn back laid without its waypoints, or why it can't be laid so.
+fn turns_unheld(w: &mut TrackWorld, l: u32) -> Result<Turns, Vec<Issue>> {
+    let held = w.net.line_circuit[l as usize].clone();
+    let d = unheld(&mut w.net, l);
+    let (op, left) = cycle_new_line(w, l, d);
+    let turns = turns_with(w, l, &op, left);
+    w.net.line_circuit[l as usize] = held;
+    turns
+}
+
+// How often line `l` turns back once `op` of `cycle_new_line` is applied, or why it is refused.
+fn turns_with(w: &mut TrackWorld, l: u32, op: &Op, left: Option<Issue>) -> Result<Turns, Vec<Issue>> {
+    if let Some(why) = left {
+        return Err(vec![why]);
+    }
+    let sketch = w.sketch(op.clone(), false)?;
+    let turns = turns_back(&w.net, l);
+    w.unsketch(sketch);
+    Ok(turns)
+}
+
+fn turns_back(net: &Network, l: u32) -> Turns {
+    let out = net.path_reversals(net.line_path(l)).len();
+    [out, net.back_path(l).filter(|back| !back.is_empty()).map_or(out, |back| net.path_reversals(&back).len())]
 }
 
 // Which side of its first stop a closed line comes in and leaves by is known only on a derived network, and the lines are
@@ -397,6 +550,181 @@ mod tests {
         assert!(!fits(&w), "more trains than fit");
         fit_trains(&mut w);
         assert!(fits(&w));
+    }
+
+    // docs/architecture.md "Real networks"
+    #[test]
+    fn t8572_lines_keep_the_side_by_side_track_planned_for_them() {
+        use crate::track::wasm::test_util::api_rich;
+
+        // Whether the line's way out and its way back take the north branch, the south one being its mirror image.
+        let norths = |net: &Network, l: u32| [net.line_path(l).to_vec(), net.back_path(l).unwrap()].map(|path| {
+            let ys: Vec<f64> = path.iter().map(|&p| {
+                let piece = path_edge(p);
+                net.via_xy(&TrackSpot { piece, key: path_key(p), s: net.edge_len[piece as usize] as f32 / 2.0 }).1
+            }).filter(|y| y.abs() > 100.0).collect();
+            assert!(!ys.is_empty() && ys.iter().all(|y| (*y > 0.0) == (ys[0] > 0.0)), "one branch: {ys:?}");
+            ys[0] > 0.0
+        });
+        for hold in [true, false] {
+            let scenes::SplitDoubles { a, w: [west, _], south, north, east } = scenes::split_doubles(api_rich());
+            let branches = [400.0, -400.0].map(|y| scenes::piece_near(&a, 3000.0, y));
+            let mut w = a.into_world();
+            crate::track::legacy::lay_bundles(&mut w.net, &[(branches[0], branches[1], 1)]);
+            // (both stored before the first is laid, as realsave does)
+            let ids = [north, south[0]].map(|by| {
+                let id = w.net.alloc_line();
+                let mut d = crate::track::tests::line_data(&w, &[west, by, east], id, None);
+                d.stops = vec![west, east];
+                w.net.set_line(id, Some(d)).unwrap();
+                id
+            });
+            give_terminals(&mut w.net);
+            w.reload();
+            w.store_initial_joins().unwrap();
+
+            let held = if hold { hold_ways(&mut w) } else { BTreeMap::new() };
+            assert_eq!(held, if hold { ids.map(|id| (id, [0, 0])).into() } else { BTreeMap::new() });
+            for id in ids {
+                let d = w.net.line_data(id).unwrap();
+                let (whys, trouble) = lay_line(&mut w, id, d, held.get(&id).copied());
+                assert!(whys.is_empty() && trouble.is_none(), "{whys:?} {trouble:?}");
+            }
+            w = reroute(w);
+            assert!(release_ways(&mut w, &held).is_empty());
+            w.allocate_unallocated();
+            fit_trains(&mut w);
+            if !hold {
+                assert_eq!(norths(&w.net, ids[0]), norths(&w.net, ids[1]), "both take the quickest way");
+                continue;
+            }
+            let on_own = |w: &TrackWorld| {
+                assert_eq!(ids.map(|l| norths(&w.net, l)), [[true; 2], [false; 2]]);
+                assert!(ids.iter().all(|&l| !w.net.circuit(l).has_vias() && w.svc.lines[l as usize].running));
+            };
+            on_own(&w);
+            let mut loaded = api_rich();
+            assert!(loaded.load(&crate::track::save::encode(&w.net)));
+            on_own(loaded.world());
+            let held = hold_ways(loaded.world_mut());
+            assert!(held.keys().eq(&ids));
+            reroute_lines(&mut loaded);
+            assert!(release_ways(loaded.world_mut(), &held).is_empty());
+            on_own(loaded.world());
+        }
+    }
+
+    // Double track through the points `xs`, one piece between each two, with track beside the pieces `beside` and stations at
+    // the points `stations`, and the lines on it: each its stops (points) and its way (piece, whether against it). They are
+    // stored before the first is laid, as realsave does.
+    fn doubles<const N: usize>(xs: &[f64], beside: &[usize], stations: &[usize], lines: [(&[usize], Vec<(usize, bool)>); N]) -> (TrackWorld, [u32; N]) {
+        use crate::track::{geom::Lv, net::{EdgeData, NodeData}, params::TrackKind, tests::{line_data, station_data}, tracks::Tracks};
+
+        let mut net = Network::new(0.0, 0.0, true);
+        let node = |net: &mut Network, x, y| {
+            let n = net.alloc_node();
+            net.set_node(n, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
+            n
+        };
+        let double = |net: &mut Network, a, b| {
+            let e = net.alloc_edge();
+            net.set_edge(e, Some(EdgeData {
+                a, b, tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind: TrackKind::Regular, sep: true,
+                day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default(),
+            })).unwrap();
+            e
+        };
+        let ns: Vec<u32> = xs.iter().map(|&x| node(&mut net, x, 0.0)).collect();
+        let pieces: Vec<u32> = ns.windows(2).map(|n| double(&mut net, n[0], n[1])).collect();
+        let mut across = BTreeMap::new();
+        let links: Vec<_> = beside.iter().map(|&i| {
+            let [a, b] = [i, i + 1].map(|k| *across.entry(k).or_insert_with(|| node(&mut net, xs[k], 8.0)));
+            (pieces[i], double(&mut net, a, b), 1)
+        }).collect();
+        for &k in stations {
+            net.set_station(ns[k], Some(station_data(ns[k], 160))).unwrap();
+        }
+        let mut w = TrackWorld::new(net);
+        crate::track::legacy::lay_bundles(&mut w.net, &links);
+        let ids = lines.map(|(stops, way)| {
+            let l = w.net.alloc_line();
+            let mut d = line_data(&w, &[], l, None);
+            d.stops = stops.iter().map(|&k| ns[k]).collect();
+            d.path = way.iter().map(|&(i, against)| w.net.entry_for(pieces[i], against as u32)).collect();
+            w.net.set_line(l, Some(d)).unwrap();
+            l
+        });
+        give_terminals(&mut w.net);
+        w.reload();
+        w.store_initial_joins().unwrap();
+        (w, ids)
+    }
+
+    // docs/architecture.md "Real networks"
+    #[test]
+    fn t8572_a_line_planned_to_turn_back_partway_turns_at_its_station() {
+        // As at Colleferro in Rome: the piece a line turns back on is short and has track beside it, so a waypoint on it
+        // would leave no room for the crossover, and trains would turn on the long piece past the station.
+        let way = (1..5).map(|i| (i, false)).chain((0..5).rev().map(|i| (i, true))).collect();
+        let (mut w, [l]) = doubles(&[0.0, 1000.0, 2000.0, 4000.0, 4820.0, 5000.0, 9000.0], &[2, 4], &[0, 1, 5], [(&[1, 5, 0], way)]);
+        let held = hold_ways(&mut w);
+        assert_eq!(held, [(l, [1, 1])].into());
+        let d = w.net.line_data(l).unwrap();
+        let (whys, trouble) = lay_line(&mut w, l, d, Some(held[&l]));
+        assert!(whys.is_empty() && trouble.is_none(), "{whys:?} {trouble:?}");
+        for path in [w.net.line_path(l).to_vec(), w.net.back_path(l).unwrap()] {
+            let far = path.iter().map(|&p| w.net.node_x[w.net.path_nodes(p).1 as usize]).fold(0.0, f64::max);
+            assert!((far - 5000.0).abs() < 1.0, "it turns {far} m along, not at its station");
+        }
+        assert!(release_ways(&mut w, &held).is_empty() && w.svc.lines[l as usize].running);
+    }
+
+    // docs/architecture.md "Real networks"
+    #[test]
+    fn t8572_a_line_that_would_turn_back_partway_takes_its_quickest_way() {
+        // As at Jersey Ave. in New York: short pieces with track beside them start where the platform ends, so with a
+        // waypoint on each, no crossover fits before them. Trains could still turn on the track behind the station, at the
+        // crossovers of the line laid first, which runs on to a station there. The third line has the second one's stops: it
+        // finds that one's crossovers, while its own way went over the first line's (tram 96 in Berlin).
+        let way = |from| (from..5).map(|i| (i, false)).collect();
+        let (mut w, [first, second, third]) = doubles(&[-3000.0, 0.0, 90.0, 161.0, 281.0, 5000.0], &[2, 3], &[0, 1, 5],
+            [(&[0, 5], way(0)), (&[1, 5], way(1)), (&[1, 5], way(1))]);
+
+        let held = hold_ways(&mut w);
+        assert_eq!(held, [first, second, third].map(|l| (l, [0, 0])).into());
+        let d = w.net.line_data(first).unwrap();
+        let (whys, trouble) = lay_line(&mut w, first, d, Some(held[&first]));
+        assert!(whys.is_empty() && trouble.is_none(), "{whys:?} {trouble:?}");
+        for l in [second, third] {
+            assert_ne!(turns_back(&w.net, l), [0, 0], "line {l}: the first line's crossovers changed its way");
+            let d = w.net.line_data(l).unwrap();
+            let (whys, trouble) = lay_line(&mut w, l, d, Some(held[&l]));
+            assert!(whys.is_empty() && matches!(trouble, Some(Trouble::Turns { kept: false, .. })), "line {l}: {whys:?} {trouble:?}");
+            assert_eq!(turns_back(&w.net, l), [0, 0]);
+            assert!(!w.net.circuit(l).has_vias() && w.svc.lines[l as usize].running);
+        }
+    }
+
+    // docs/architecture.md "Real networks"
+    #[test]
+    fn t8572_a_line_that_turns_back_partway_either_way_keeps_its_planned_track() {
+        // No piece between the line's two stations has the 20 m a crossover takes past the platforms, so its trains turn on the
+        // track behind them, with or without waypoints.
+        let way = (1..5).map(|i| (i, false)).collect();
+        let (mut w, [l]) = doubles(&[-3000.0, 0.0, 90.0, 108.0, 126.0, 216.0, 3216.0], &[2, 3], &[1, 5], [(&[1, 5], way)]);
+        let held = hold_ways(&mut w);
+        assert_eq!(held, [(l, [0, 0])].into());
+        let d = w.net.line_data(l).unwrap();
+        let (whys, trouble) = lay_line(&mut w, l, d, Some(held[&l]));
+        assert!(whys.is_empty(), "{whys:?}");
+        let Some(Trouble::Turns { held: with, quickest: Ok(without), kept: true, .. }) = trouble else { panic!("{trouble:?}") };
+        assert_eq!(with, without);
+        assert!(w.net.circuit(l).has_vias());
+        let ways = |w: &TrackWorld| [w.net.line_path(l).to_vec(), w.net.back_path(l).unwrap()];
+        let laid = ways(&w);
+        assert!(release_ways(&mut w, &held).is_empty(), "it left its planned track");
+        assert_eq!(ways(&w), laid);
+        assert!(!w.net.circuit(l).has_vias() && w.svc.lines[l as usize].running);
     }
 
     // docs/architecture.md "Real networks"

@@ -99,7 +99,7 @@ pub(super) fn piece_data(a: u32, b: u32, pis: &[(f64, f64)], tracks: Tracks, bui
     EdgeData { a, b, tracks, pis, ramps: vec![], built, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() }
 }
 
-pub(super) fn station_data(n: u32, platform: u16) -> StationData {
+pub(crate) fn station_data(n: u32, platform: u16) -> StationData {
     StationData { platform, name: format!("S{n}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }
 }
 

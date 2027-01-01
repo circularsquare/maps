@@ -37,7 +37,7 @@
 
 use serde_json::{json, Value};
 use trainworld_sim::track::geom::{self, Lv, Pi};
-use trainworld_sim::{joined_names, real_finish};
+use trainworld_sim::{joined_names, real_finish::{self, Trouble}};
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, Issue, LineData, LoopKind, Network, NodeData, PathEntry, StationData};
@@ -614,27 +614,37 @@ fn main() {
     w.store_initial_joins().unwrap_or_else(|issues| panic!("{city}: cannot store initial joins: {issues:?}"));
     let line_kinds: Vec<_> = line_ids.iter().map(|&(li, id)| (id, lines[li]["kind"].as_str().unwrap_or(""))).collect();
     joined_names::name_joined(&mut w.net, &line_kinds);
-    // Lay each line's turnback crossovers and stored return as the game's line-add does.
-    let (mut laid, mut refused) = (0usize, 0usize);
+    let station = |n: u32| node_names.get(n as usize).filter(|s| !s.is_empty()).cloned().unwrap_or(format!("node {n}"));
+    let issue_text = |whys: &[Issue]| whys.iter().map(|why| match *why {
+        Issue::NoRoomForCrossovers { from, to, .. } => format!("{why:?} {} to {}", station(from), station(to)),
+        Issue::PlatformRoom { node, .. } | Issue::OneTrackStop { node, .. } => format!("{why:?} {}", station(node)),
+        _ => format!("{why:?}"),
+    }).collect::<Vec<_>>().join(", ");
+    let held = real_finish::hold_ways(&mut w);
+    let (mut laid, mut refused, mut freed) = (0usize, 0usize, 0usize);
     for &(li, id) in &line_ids {
         let Some(d) = w.net.line_data(id) else { continue };
-        let (op, left) = trainworld_sim::track::wasm::cycle_new_line(&mut w, id, d);
-        let whys = match w.apply(op) {
-            Ok(_) => Vec::from_iter(left),
-            Err(issues) => issues,
-        };
+        let name = lines[li]["name"].as_str().unwrap_or("");
+        let (whys, trouble) = real_finish::lay_line(&mut w, id, d, held.get(&id).copied());
+        if let Some(trouble) = &trouble {
+            let keeps = matches!(trouble, Trouble::Turns { kept: true, .. });
+            let what = match trouble {
+                Trouble::Refused(issues) => format!("can't be laid on its planned track: {}", issue_text(issues)),
+                Trouble::Turns { planned, held, quickest, .. } => {
+                    let quickest = quickest.as_ref().map_or_else(|issues| format!("refused, {}", issue_text(issues)), |q| format!("{q:?}"));
+                    format!("turns back partway more than planned ([out, back]): planned {planned:?}, held {held:?}, quickest {quickest}")
+                }
+            };
+            freed += (!keeps && whys.is_empty()) as usize;
+            let kept = if keeps { "its planned track" } else if whys.is_empty() { "its quickest way" } else { "neither" };
+            eprintln!("line {li} ({name}) {what}; kept: {kept}");
+        }
         if whys.is_empty() {
             laid += 1;
             continue;
         }
         refused += 1;
-        let station = |n: u32| node_names.get(n as usize).filter(|s| !s.is_empty()).cloned().unwrap_or(format!("node {n}"));
-        let whys: Vec<String> = whys.iter().map(|why| match *why {
-            Issue::NoRoomForCrossovers { from, to, .. } => format!("{why:?} {} to {}", station(from), station(to)),
-            Issue::PlatformRoom { node, .. } | Issue::OneTrackStop { node, .. } => format!("{why:?} {}", station(node)),
-            _ => format!("{why:?}"),
-        }).collect();
-        eprintln!("line {li} ({}) turnbacks refused: {}", lines[li]["name"].as_str().unwrap_or(""), whys.join(", "));
+        eprintln!("line {li} ({name}) turnbacks refused: {}", issue_text(&whys));
     }
     eprintln!("turnbacks laid: {laid} lines ({refused} refused)");
     if node_key.len() < w.net.node_count() {
@@ -644,6 +654,8 @@ fn main() {
         node_names.resize(w.net.node_count(), String::new());
     }
     w = real_finish::reroute(w);
+    let strayed = real_finish::release_ways(&mut w, &held);
+    eprintln!("planned track: {} lines held, {freed} of them laid without, {} others left it {strayed:?}", held.len(), strayed.len());
     w.allocate_unallocated();
     real_finish::fit_trains(&mut w);
     let mut palette_names = vec![];
@@ -1005,8 +1017,11 @@ fn resave(from: &str, to: &str, level: u32, finish: bool) {
     let (mut a, old_s) = load(&old, level);
     let converted = progress::converted();
     if finish {
+        let held = real_finish::hold_ways(a.world_mut());
         real_finish::reroute_lines(&mut a);
         let w = a.world_mut();
+        let strayed = real_finish::release_ways(w, &held);
+        eprintln!("track kept: {} lines held, {} left it {strayed:?}", held.len(), strayed.len());
         w.allocate_unallocated();
         real_finish::fit_trains(w);
         real_finish::name_lines(&mut w.net);

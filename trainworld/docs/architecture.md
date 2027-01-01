@@ -1263,8 +1263,10 @@ each running line must still have the train type in the table. Existing games ke
   A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue
   is dropped as a mapper's default only in Japan, and lines still without a colour share one palette
   colour a name.
-  After all turnbacks are in place, each line takes a quicker, shorter valid round trip if one is
-  available on existing track. The detour report compares both runs between stops with the corridor
+  Where tracks lie side by side, a line keeps the one planned for it, both ways, except on the pieces where its plan turns
+  it, at its ends or partway. A line that can't be laid so takes its quickest way. So does one that would turn back partway where its plan doesn't,
+  if its quickest way turns back less. The build log names both kinds. Without a plan (`--resave`), a line keeps the track it has. After all turnbacks are in place, each line takes a quicker, shorter valid round trip if one is
+  available on existing track within that. The detour report compares both runs between stops with the corridor
   model, flagging a hop more than 300 m longer and over 1.5 times as long. A flagged hop
   more than 2 km longer fails the city's build report.
   At each demand level, lines share room at a bottleneck in proportion to their settled rates,
