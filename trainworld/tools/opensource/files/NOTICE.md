@@ -134,6 +134,7 @@ Installed with npm (`trainworld/app/package-lock.json` pins versions):
 | maplibre-gl 6.13 | BSD-3-Clause |
 | pmtiles 3.2 | BSD-3-Clause |
 | preact 11 and @preact/signals 2 | MIT |
+| acorn 8 | MIT |
 | earcut 3 | ISC |
 | intl-messageformat 12 | BSD-3-Clause |
 | pako 3 | MIT and Zlib |
