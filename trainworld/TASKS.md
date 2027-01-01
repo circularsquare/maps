@@ -49,7 +49,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu (taking, 2027-01-01, agent menufirst)
+- T-8581 [P1] {L:loading} {waits:the Opus review of tree menufirst} The first visit no longer freezes before the menu
   - Context: a look on a real phone, and the first start of a built game timed
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -367,6 +367,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8666 [P3] {L:passing-tracks} Trains an hour in the line panel match the map
   - Context: Same review, finding 7. A train that waits long for faster ones misses its next departure, but the panel's trains an hour and headway count it as run; map and timetables don't. Big save on master: 2.6 percent of such trips, worst line 11 of 87. Count again after T-8652. Show only, never fed back into the rate.
   - Goal: Trains an hour and headway in the line panel count only trips that run.
+- T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
+  - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
+  - Goal: No train waits so long over its trip that the next train of its own line catches it.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -383,7 +386,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8638 [P3] {L:real-networks} {waits:Anita, who sees the counts first} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
-- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
+- T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan (taking, 2027-01-01, agent pathtrack)
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
@@ -458,7 +461,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening (taking, 2027-01-01, agent loadmem2)
+- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
   - Context: Part 2, after 0.6: the rest of the memory. Converting game-day-324 takes 1,116 MB, against 608 MB in 0.5.2.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
