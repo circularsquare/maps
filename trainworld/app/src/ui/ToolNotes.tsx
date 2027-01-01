@@ -34,7 +34,8 @@ import { FAILED_QUERY, gameStamp, markLegacyAsked, markTypesAsked, purchaseText,
 import { displayedStopCount } from "../game/exactRows";
 import { t, tDurationMin } from "../i18n";
 import { MapScale } from "./MapScale";
-import { travelGradient, travelMarks, travelMinutes, travelNote, travelOpen, travelPercent, travelPinned } from "../map/travelState";
+import { travelGradient, travelMarks, travelPercent } from "../map/travelColours";
+import { travelMinutes, travelNote, travelOpen, travelPinned } from "../map/travelState";
 
 // The build tools carry no hint (Anita, T-1159); the line and trip tools do (toolNotes.lineHint, tripHint).
 

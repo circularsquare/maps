@@ -1,7 +1,7 @@
 import { travel_walkable, type DemandApi } from "../wasm/demand/sim";
 import { cityToLonLat, cityToWorld, worldToCity, type CityId } from "../game/cities";
-import { cellGroups } from "./commutersProtocol";
-import { travelKey, type TravelArea, type TravelPoint, type TravelPin } from "./demandProtocol";
+import { cellGroups, travelKey } from "./commutersProtocol";
+import type { TravelArea, TravelPoint, TravelPin } from "./demandProtocol";
 import type { JobCluster } from "./demandWorkerState";
 import { cityNetwork, fareIn } from "./demandWorkerTools";
 import { popFares } from "./popFares";

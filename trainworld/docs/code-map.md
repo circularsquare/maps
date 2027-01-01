@@ -340,7 +340,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `regionMap.ts` draws and navigates the world map in `ui/RegionGoals.tsx` and `ui/RealNetworks.tsx`.
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
 - `demFlat.ts`: flattened hillshade
-- `travelTime.ts` draws the travel times from `travelState.ts` using `h3Outline.ts` for H3 boundaries and `travelPicture.ts` for pixel ownership and colors.
+- `travelTime.ts` shows the travel times from `travelState.ts`. `travelPicture.ts` makes the pixels, with `h3Outline.ts` for H3 boundaries and `travelColours.ts` for colors, in a worker through `travelDraw.ts`.
 - `travelWorld.ts` fills the world behind its pin with trips by car and plane from `game/world-cells.bin`. `travelContours.ts` draws both pictures' light lines and the darker one.
 - `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse
 
@@ -439,7 +439,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `commuters.worker.ts`, `commutersProtocol.ts`: commuter bubble sums
 - `realRoute.worker.ts`: real-network A* router and fitter
 - `diagram.worker.ts`, `ferryWater.worker.ts`, `placeSearch.worker.ts`: diagram layout, ferry water, sharded place search
-- `outlineTopo.worker.ts`, `shadeMesh.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
+- `outlineTopo.worker.ts`, `shadeMesh.worker.ts`, `travelDraw.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, the isochrone map's pixels, nearby countries
 - `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace (event limits in `traceRetention.ts`)
 - `gzip.ts`, `gzip.worker.ts`, `gzipCore.ts`, `packZip.ts`, `rangeFetch.ts`, `patientFetch.ts`, `fetchLine.ts`: gzip inflate, multi-member Range fetches, retries, the pack downloads' one line
 - `wasmInit.ts`, `workerWarm.ts`, `startFiles.ts`, `wholeFiles.ts`: shared WASM loader, worker warm-up, what the worker clients ask of it, and the rule for trying a download again

@@ -27,7 +27,8 @@ import { busRoadFilter, fastRoadExpr, railRoadFilter } from "./busRoads";
 import { townGeometry } from "./townArea";
 import { demBytes, flattenDem, onRedraw } from "./demFlat";
 import { canvasReadsTrue } from "./canvasRead";
-import { travelLand, travelOpen } from "./travelState";
+import { travelLand } from "./travelColours";
+import { travelOpen } from "./travelState";
 import { regionalPicture, type Rgb } from "./satTiles";
 import { TILEJSON_PROTOCOL, openMapTiles, routedTileJson } from "./openMapTiles";
 

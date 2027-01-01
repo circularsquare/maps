@@ -1,8 +1,7 @@
 // docs/ui-demand-views.md "Isochrone map"
-import { cellGroups, parentIndex } from "../workers/commutersProtocol";
-import { travelIndex, travelKey } from "../workers/demandProtocol";
+import { cellGroups, parentIndex, travelIndex, travelKey } from "../workers/commutersProtocol";
 import { h3Outline } from "./h3Outline";
-import { ownership, paint, travelGeometry } from "./travelPicture";
+import { ownership, paint, travelGeometry, type Geometry } from "./travelPicture";
 
 function check(ok: boolean, message: string) {
   if (!ok) throw new Error(message);
@@ -103,19 +102,23 @@ check(cellGroups(input, 9).count === 4 && coarse.count === 2 && [...coarse.indic
 const box = { W: 101, H: 101, x0: 0, y0: 0, x1: 1, y1: 1 };
 const ids = ["a", "b"];
 const build = (rows: Float64Array[]) => ownership(box.W, box.H, rows.map(row => cell(row[0], row[3])));
-const first = travelGeometry(box, 9, ids, parts, build);
-const partial = travelGeometry({ ...box }, 9, ids, [undefined, parts[1].slice()], build, first);
-const complete = travelGeometry(box, 9, ids, parts, build, partial);
+function geometry(at: typeof box, res: number, cities: string[], answers: (Float64Array | undefined)[], old?: Geometry): Geometry {
+  const shape = travelGeometry(at, res, cities, answers, old);
+  return shape.areas ? shape as Geometry : { ...shape, areas: build(shape.parts) };
+}
+const first = geometry(box, 9, ids, parts);
+const partial = geometry({ ...box }, 9, ids, [undefined, parts[1].slice()], first);
+const complete = geometry(box, 9, ids, parts, partial);
 check(first.areas === partial.areas && first.areas === complete.areas, "A late city never changes ownership on the next hover");
 const next = Float64Array.of(70, 50, 35, 40);
 const waiting = paint(partial, [undefined, next], m => m);
 const a = 50 * 101 + 30, b = 50 * 101 + 70;
 check(!waiting.pixels[4 * a + 3] && Number.isNaN(waiting.times[partial.areas[a]]), "A missing answer has no color or time");
 check(waiting.pixels[4 * b + 2] === 35 && waiting.times[partial.areas[b]] === 35, "The other city keeps its own area numbers");
-const remaining = travelGeometry(box, 9, ["b"], [undefined], build, complete);
+const remaining = geometry(box, 9, ["b"], [undefined], complete);
 check(remaining.areas[a] === 0 && remaining.areas[b] === 1, "A city leaving preserves the remaining city's centers");
-check(travelGeometry(box, 8, ids, [undefined, parts[1]], build, complete).areas[a] === 0, "Another level drops stale centers");
-check(travelGeometry({ ...box, x0: -1 }, 9, ids, [undefined, parts[1]], build, complete).areas[a] === 0, "A pan drops stale centers");
-check(travelGeometry(box, 9, ids, [parts[0], next], build, first) === first, "Changed minutes only repaint");
+check(geometry(box, 8, ids, [undefined, parts[1]], complete).areas[a] === 0, "Another level drops stale centers");
+check(geometry({ ...box, x0: -1 }, 9, ids, [undefined, parts[1]], complete).areas[a] === 0, "A pan drops stale centers");
+check(geometry(box, 9, ids, [parts[0], next], first) === first, "Changed minutes only repaint");
 const moved = Float64Array.of(80, 50, 35, 40);
-check(travelGeometry(box, 9, ids, [parts[0], moved], build, first).areas !== first.areas, "Changed centers rebuild ownership");
+check(geometry(box, 9, ids, [parts[0], moved], first).areas !== first.areas, "Changed centers rebuild ownership");

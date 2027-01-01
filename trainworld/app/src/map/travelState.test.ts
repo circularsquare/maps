@@ -6,7 +6,8 @@ const { gameStamp } = await import("../workers/clockSaves");
 const { demandAskTurn, demandCovered, demandEdit, demandHeld, demandUpdating, networkWorld, sentNetwork, submittedNetwork, networkSent } = await import("../game/demand");
 const { continueWithoutDemand, gameReady, loadFailed, noTrips, tripsOff } = await import("../game/loading");
 const { travelOpen, travelParts, travelPin, travelStatus, travelTarget, travelPinned, travelSpot, travelNote, travelPicture,
-  travelMinutes, travelWorld, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag, travelMarks, travelPercent, travelColour } = await import("./travelState");
+  travelMinutes, travelWorld, travelVersion, travelBehind, watchTravel, travelQuestion, travelHover, travelTag } = await import("./travelState");
+const { travelMarks, travelPercent, travelColour } = await import("./travelColours");
 
 function check(ok: boolean, message: string) {
   if (!ok) throw new Error(message);

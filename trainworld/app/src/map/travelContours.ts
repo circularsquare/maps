@@ -70,7 +70,7 @@ function lines({ v, q, w, h }: ReturnType<typeof soften>, W: number, H: number, 
 }
 
 /** Draws the light lines into `pixels` in white at `opacity`. `times` are minutes by area and `cell` is a cell's width in pixels. */
-export function drawContours(pixels: Uint8ClampedArray, areas: Uint32Array, times: number[], W: number, H: number, cell: number, opacity: number) {
+export function drawContours(pixels: Uint8ClampedArray, areas: Uint32Array, times: ArrayLike<number>, W: number, H: number, cell: number, opacity: number) {
   const values = Float32Array.from(times, m => Number.isFinite(m) ? scaled(m) : NaN);
   lines(soften(j => values[areas[j]], W, H, cell), W, H, LEVELS, 0.5, (j, part) => {
     const i = 4 * j, light = opacity * part;

@@ -15,12 +15,14 @@ import { patientFetch } from "../workers/patientFetch";
 import { laterTask } from "../workers/yieldNow";
 import { refreshHover } from "./demandHover";
 import { h3Outline, isPentagon } from "./h3Outline";
-import { regionWater, waterAt } from "./regionWater";
+import { regionWater } from "./regionWater";
 import { styleUp } from "./styleReady";
 import { mapRaster, rasterBox, type RasterBox } from "./terrainTint";
-import { drawContours, drawEdge } from "./travelContours";
+import { travelLineOpacity, travelWorldColour } from "./travelColours";
+import { drawContours } from "./travelContours";
+import { drawTravel } from "./travelDraw";
 import { boxFrame, sameBox, scan } from "./travelPicture";
-import { travelEdgeOpacity, travelLineOpacity, travelNetwork, travelPicture, travelPinned, travelWorld, travelWorldColour } from "./travelState";
+import { travelNetwork, travelPicture, travelPinned, travelWorld } from "./travelState";
 
 // ---------------------------------------------------------------- the cells
 
@@ -284,20 +286,15 @@ export function startTravelWorld(map: MlMap) {
     const { geometry: { areas, parts, cities, res }, box, cell, times } = frame.drawn, { areas: under, parked } = world;
     // without the mask the line runs along the coast too
     const [drives, water] = await Promise.all([mine.drives?.res === res ? mine.drives : askDrives(mine.target, res), regionWater().catch(() => undefined)]);
-    if (!drives || frame !== travelPicture.peek() || world !== whole || !styleUp(map)) return;
+    const wanted = () => frame === travelPicture.peek() && world === whole && styleUp(map);
+    if (!drives || !wanted()) return;
     mine.drives = drives;
-    timed("travelWorld.edge", () => {
-      const own = [NaN], { W, H, lonW, lonE, y0, y1 } = box;
-      parts.forEach((part, i) => {
-        for (let k = 3; k < part.length; k += 4) own.push(cities[i] === mine.point.city ? drives.minutes.get(part[k]) ?? NaN : NaN);
-      });
-      const other = (j: number) => {
-        const drive = own[areas[j]];
-        return !Number.isNaN(drive) ? drive : under[j] ? parked[under[j]] : Infinity;
-      };
-      const land = (j: number) => !water || !waterAt(water, lonW + (lonE - lonW) * (j % W + 0.5) / W, mercLat(y0 + (y1 - y0) * (Math.floor(j / W) + 0.5) / H));
-      edge.draw(box, drawEdge(j => times[areas[j]], other, land, W, H, cell, travelEdgeOpacity));
+    const own = [NaN];
+    parts.forEach((part, i) => {
+      for (let k = 3; k < part.length; k += 4) own.push(cities[i] === mine.point.city ? drives.minutes.get(part[k]) ?? NaN : NaN);
     });
+    const drawn = await drawTravel("edge", { box, cell, areas, times, drives: new Float64Array(own), under, parked: new Float64Array(parked), water });
+    if (drawn && wanted()) edge.draw(box, drawn.pixels);
   };
   const show = ({ box, areas, times, pixels }: Picture, point: TravelPoint) => {
     raster.draw(box, pixels);

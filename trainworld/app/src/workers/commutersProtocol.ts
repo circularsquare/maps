@@ -19,6 +19,10 @@ export function parentIndex(res: number) {
   return (id: bigint) => (id & unres) | parent;
 }
 
+// Resolutions through 9 end in at least 18 one bits. Omitting 16 fits the index exactly in a double.
+export const travelKey = (id: bigint) => Number(id >> 16n);
+export const travelIndex = (key: number) => (BigInt(key) << 16n) | 0xffffn;
+
 export function cellGroups(h3: BigUint64Array, res: number) {
   const groupOf = new Uint32Array(h3.length);
   let count = 0;

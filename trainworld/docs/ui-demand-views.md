@@ -147,6 +147,9 @@ clear and without a time.
 Keep every loaded city's outlines for the view and resolution even while its
 times are pending. A new destination only repaints the existing areas. Rebuild
 ownership when the view, resolution, loaded cities or their cell geometry changes.
+A worker makes these pictures and the darker line (`workers/travelDraw.worker.ts`), or the page if the worker can't run.
+The page decides what to draw and shows it only if it is still wanted: a pan, an edit, another pin or closing the map
+drops the one being made, and hovering doesn't. Colors, hover and key change together when it arrives.
 Keep the chosen resolution for the same view and cities, including any coarsening
 needed for a late answer.
 

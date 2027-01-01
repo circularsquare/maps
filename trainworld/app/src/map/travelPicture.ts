@@ -1,4 +1,11 @@
+// The isochrone map's pixels. Pure: workers/travelDraw.worker.ts runs it, so nothing here may load a page signal or a translation.
+import { mercLat } from "../game/terrainBlocks";
+import { BUBBLE_RES, parentIndex, travelIndex } from "../workers/commutersProtocol";
+import { h3Outline } from "./h3Outline";
+import { waterAt } from "./regionWater";
 import { mercator } from "./shadeMesh";
+import { travelColour, travelEdgeOpacity, travelLineOpacity } from "./travelColours";
+import { drawContours, drawEdge } from "./travelContours";
 
 type Point = [number, number];
 type Cell = { x: number; y: number; outline: Point[]; parent?: { id: bigint; outline: () => Point[] } };
@@ -105,21 +112,21 @@ function sameCenters(part: Float64Array, prev: Float64Array) {
   return true;
 }
 
-export function travelGeometry(box: Box, res: number, cities: string[], answers: Answers,
-  build: (parts: Float64Array[]) => Uint32Array, old?: Geometry): Geometry {
+/** Without `areas` when they have to be made. */
+export function travelGeometry(box: Box, res: number, cities: string[], answers: Answers, old?: Geometry): Omit<Geometry, "areas"> & Partial<Geometry> {
   const kept = old?.res === res && sameBox(old.box, box) ? old : undefined;
   // A city's centers are independent of the destination, even while its times are pending.
   if (kept && sameView(kept, box, cities) && answers.every((p, i) => !p || sameCenters(p, kept.parts[i]))) return kept;
   const parts = answers.map((answer, i) => answer ?? kept?.parts[kept.cities.indexOf(cities[i])] ?? new Float64Array());
-  return { box, res, cities, parts, areas: build(parts) };
+  return { box, res, cities, parts };
 }
 
 export function paint({ areas, parts }: Pick<Geometry, "areas" | "parts">, answers: Answers, colour: (time: number) => number) {
-  const times = [NaN], colours = [0];
+  const times = new Float64Array(1 + parts.reduce((n, part) => n + part.length / 4, 0)).fill(NaN), colours = [0];
   parts.forEach((part, city) => {
     const answer = answers[city];
     for (let i = 2; i < part.length; i += 4) {
-      times.push(answer?.[i] ?? NaN);
+      if (answer) times[colours.length] = answer[i];
       colours.push(answer ? colour(answer[i]) : 0);
     }
   });
@@ -135,3 +142,44 @@ export function paint({ areas, parts }: Pick<Geometry, "areas" | "parts">, answe
   }
   return { pixels, times };
 }
+
+/** `cell`: a cell's width in pixels. `areas`: when the view has them already. */
+type PictureJob = Pick<Geometry, "box" | "res" | "parts"> & { cell: number; answers: Answers; areas?: Uint32Array };
+
+function drawPicture({ box, res, cell, parts, answers, areas }: PictureJob) {
+  const { W, H } = box, frame = boxFrame(box), parentOf = parentIndex(BUBBLE_RES[1]);
+  function* cells() {
+    for (const part of parts) for (let i = 0; i < part.length; i += 4) {
+      const [x, y] = frame.at(part[i], part[i + 1]);
+      const id = travelIndex(part[i + 3]);
+      const key = res === BUBBLE_RES[0] ? parentOf(id) : id;
+      const parent = key === id ? undefined : { id: key, outline: () => frame.outline(h3Outline(key), x) };
+      yield { x, y, outline: frame.outline(h3Outline(id), x), parent };
+    }
+  }
+  areas ??= ownership(W, H, cells());
+  const { pixels, times } = paint({ areas, parts }, answers, travelColour);
+  drawContours(pixels, areas, times, W, H, cell, travelLineOpacity.reached);
+  return { pixels, times, areas };
+}
+
+/** The network's picture (`areas`, `times`, and `drives` within the pin's city, all by area) and the world's under it. */
+interface EdgeJob {
+  box: Box & { lonW: number; lonE: number }; cell: number;
+  areas: Uint32Array; times: Float64Array; drives: Float64Array;
+  under: Uint32Array; parked: Float64Array;
+  water?: Parameters<typeof waterAt>[0];
+}
+
+function drawDarkerLine({ box, cell, areas, times, drives, under, parked, water }: EdgeJob) {
+  const { W, H, lonW, lonE, y0, y1 } = box;
+  const other = (j: number) => {
+    const drive = drives[areas[j]];
+    return !Number.isNaN(drive) ? drive : under[j] ? parked[under[j]] : Infinity;
+  };
+  const land = (j: number) => !water || !waterAt(water, lonW + (lonE - lonW) * (j % W + 0.5) / W, mercLat(y0 + (y1 - y0) * (Math.floor(j / W) + 0.5) / H));
+  return { pixels: drawEdge(j => times[areas[j]], other, land, W, H, cell, travelEdgeOpacity) };
+}
+
+export const travelDrawings = { picture: drawPicture, edge: drawDarkerLine };
+export type TravelDrawing = keyof typeof travelDrawings;

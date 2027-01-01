@@ -5,21 +5,19 @@ import { demandAskTurn } from "../game/demand";
 import { inactiveAt, isActive } from "../game/inactiveCities";
 import { loadMarketRows, marketRow } from "../game/marketRule";
 import { showZoneRealm, zoneShown } from "../game/realms";
-import { timed } from "../game/stepTimes";
 import { mercLat } from "../game/terrain";
 import { placeAt } from "../game/zones";
 import { REST_MS } from "./hoverRest";
-import { BUBBLE_RES, cellWidthM, parentIndex } from "../workers/commutersProtocol";
+import { BUBBLE_RES, cellWidthM } from "../workers/commutersProtocol";
 import { travelQueries } from "../workers/demandClient";
-import { travelIndex, type TravelPoint } from "../workers/demandProtocol";
+import type { TravelPoint } from "../workers/demandProtocol";
 import { refreshHover } from "./demandHover";
 import { styleUp } from "./styleReady";
-import { mapRaster, rasterBox, type RasterBox } from "./terrainTint";
-import { h3Outline } from "./h3Outline";
-import { drawContours } from "./travelContours";
-import { boxFrame, ownership, paint, sameView, travelGeometry, type Geometry } from "./travelPicture";
+import { mapRaster, rasterBox } from "./terrainTint";
+import { drawTravel, endTravelDraw } from "./travelDraw";
+import { boxFrame, sameView, travelGeometry, type Geometry } from "./travelPicture";
 import { startTravelWorld } from "./travelWorld";
-import { travelColour, travelLineOpacity, travelOpen, travelParts, travelPending, travelPicture, travelPin, travelPinned, travelSpot,
+import { travelOpen, travelParts, travelPending, travelPicture, travelPin, travelPinned, travelSpot,
   travelNetwork, travelQuestion, travelStatus, travelTarget, watchTravel, type TravelCells } from "./travelState";
 
 const water = (map: MlMap, lng: number, lat: number) =>
@@ -36,27 +34,6 @@ export function travelPointer(map: MlMap, place: { lng: number; lat: number } | 
   if (click) showZoneRealm(city);
   const [x, y] = getWorldFrame().fromLonLat(lng, lat);
   travelSpot({ x, y, city }, click);
-}
-
-/** `cell`: a cell's width in pixels */
-function picture(box: RasterBox, res: number, cell: number, cities: string[], parts: (Float64Array | undefined)[], old?: Geometry) {
-  const { W, H } = box, frame = boxFrame(box);
-  const parentOf = parentIndex(BUBBLE_RES[1]);
-  function* cells(rows: Float64Array[]) {
-    for (const part of rows) for (let i = 0; i < part.length; i += 4) {
-      const [x, y] = frame.at(part[i], part[i + 1]);
-      const id = travelIndex(part[i + 3]);
-      const key = res === BUBBLE_RES[0] ? parentOf(id) : id;
-      const parent = key === id ? undefined : { id: key, outline: () => frame.outline(h3Outline(key), x) };
-      yield { x, y, outline: frame.outline(h3Outline(id), x), parent };
-    }
-  }
-  const geometry = travelGeometry(box, res, cities, parts, rows => ownership(W, H, cells(rows)), old);
-  const { areas } = geometry;
-  const { pixels, times } = timed("travelTime.paint", () => paint(geometry, parts, travelColour));
-  timed("travelTime.lines", () => drawContours(pixels, areas, times, W, H, cell, travelLineOpacity.reached));
-  const area = (p: TravelPoint) => areas[frame.index(...worldToLonLat(p.x, p.y))] ?? 0;
-  return { pixels, drawn: { geometry, box, cell, times }, area, minutes: (p: TravelPoint) => times[area(p)] };
 }
 
 type Request = NonNullable<ReturnType<typeof travelQuestion>>;
@@ -142,11 +119,13 @@ export function startTravelTime(map: MlMap) {
         later.push(i);
         return null;
       }));
-      let retired = false, drawing = false;
+      // `drawing`: a picture with every answer so far is yet to start
+      let retired = false, drawing = false, last = Promise.resolve();
       const active = () => !retired && live();
-      const draw = () => {
+      const picture = async () => {
         drawing = false;
         if (!active()) return;
+        const whole = !replies.includes(null);
         const previous = travelPicture.peek();
         const parts = travelParts(replies, !!previous, i => previous?.point === point ? visible.get(cities[i].id) : undefined, res, limit);
         if (!parts) return;
@@ -154,31 +133,36 @@ export function startTravelTime(map: MlMap) {
           retired = true;
           return level(res - 1);
         }
-        const completeAt = travelStatus.peek() === null ? job.view : null;
+        const shape = travelGeometry(box, res, ids, parts, geometry), cell = width / metres;
+        const drawn = await drawTravel("picture", { box, res, cell, parts: shape.parts, answers: parts, areas: shape.areas });
+        if (!drawn || !active()) return;
+        // Colors, hover and note change together, here.
+        const { pixels, times, areas } = drawn, frame = boxFrame(box);
         visible.clear();
         parts.forEach((cells, i) => { if (cells) visible.set(cities[i].id, { res, cells }); });
-        const frame = picture(box, res, width / metres, ids, parts, geometry);
-        geometry = frame.drawn.geometry;
-        const { pixels, drawn, area, minutes } = frame;
+        geometry = { ...shape, areas };
         raster.draw(box, pixels);
-        travelPicture.value = { point, pinned: job.pinned, area, minutes, completeAt, pin, drawn };
-        return undefined;
+        const area = (p: TravelPoint) => areas[frame.index(...worldToLonLat(p.x, p.y))] ?? 0;
+        travelPicture.value = { point, pinned: job.pinned, area, minutes: p => times[area(p)], completeAt: whole ? job.view : null, pin,
+          drawn: { geometry, box, cell, times } };
+        if (whole) travelStatus.value = null;
       };
-      const coarser = draw();
-      if (!active()) return coarser;
+      const draw = () => last = last.then(picture);
+      await draw();
+      if (!active()) return;
       for (const i of later) void askSlow(cities[i].id, async () => {
         if (!active()) return;
         replies[i] = await request(cities[i]);
         if (!replies[i] || !active() || drawing) return;
         drawing = true;
-        requestAnimationFrame(draw);
+        requestAnimationFrame(() => void draw());
       });
     };
     // A late city may already have forced this view to coarsen.
     return level(geometry && sameView(geometry, box, ids) ? geometry.res : BUBBLE_RES[0]);
   };
 
-  // Only a view or network change invalidates work in flight. Mouse moves replace the next job.
+  // Only another view, network or pin invalidates work in flight. Mouse moves replace the next job.
   const run = async () => {
     if (busy) return;
     busy = true;
@@ -216,6 +200,8 @@ export function startTravelTime(map: MlMap) {
         pool?.clearTravel(point?.city);
         if (frame) travelPending(true);
       }
+      // A hover must not, or a moving mouse would never get a picture.
+      if (pinned && current && current.point !== point) epoch++;
       pool?.travelDestination(point?.city);
       if (!point || !network) {
         if (busy && current && current.point !== frame?.point) epoch++;
@@ -251,6 +237,7 @@ export function startTravelTime(map: MlMap) {
       queued = false;
       clearTimeout(rest);
       travelQueries()?.clearTravel(undefined);
+      endTravelDraw();
     };
   });
   effect(() => {
