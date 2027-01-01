@@ -124,19 +124,26 @@ export function travelParts(replies: (TravelAnswer | null)[], hasPicture: boolea
 export const travelMarks = [0, 30, 60, 120, 240, 480, 1440];
 const scaleEnd = Math.log1p(travelMarks[travelMarks.length - 1] / 60);
 export const travelLand = 0x14141c;
-// Equal steps in perceptual lightness from pink to dark red along the logarithmic scale.
-const colours = [0xfff6b0, 0xa8e37d, 0x8ac6fa, 0xb893f7, 0xf0609a, 0xdb4e21, 0xbe3713, 0xa21e16, 0x7e1317, 0x5c0a12];
 function travelFraction(time: number) {
   return Math.min(1, Math.log1p(Math.max(0, time) / 60) / scaleEnd);
 }
 
 export const travelPercent = (time: number) => travelFraction(time) * 100 + "%";
-export const travelGradient = "linear-gradient(to right, " + colours.map(c => "#" + c.toString(16)).join(",") + ")";
+// [minutes, colour]: the map and the scale both run evenly between neighbours along the logarithmic scale.
+// Red sits close to pink and orange so it stays narrow, and the tones past it are deeper than the early ones
+// so that long and short trips can't be confused.
+const ramp = ([[0, 0xfff6b0], [26, 0xa8e37d], [63, 0x8ac6fa], [115, 0xb893f7], [190, 0xf0609a], [240, 0xd7262b],
+  [300, 0xee7b18], [390, 0xd9ac00], [480, 0x2e8b3c], [720, 0x1f66c7], [1020, 0x2746b0], [1440, 0x6a2496]] as const)
+  .map(([minutes, colour]) => ({ minutes, colour, at: travelFraction(minutes) }));
+export const travelGradient = "linear-gradient(to right, "
+  + ramp.map(s => "#" + s.colour.toString(16) + " " + travelPercent(s.minutes)).join(",") + ")";
 
 export function travelColour(time: number) {
   if (!Number.isFinite(time)) return travelLand;
-  const pos = travelFraction(time) * (colours.length - 1), lo = Math.floor(pos), hi = lo + 1, f = pos - lo;
-  if (!f) return colours[lo];
-  const channel = (shift: number) => Math.round(((colours[lo] >> shift) & 255) * (1 - f) + ((colours[hi] >> shift) & 255) * f);
+  const at = travelFraction(time);
+  let next = 1;
+  while (ramp[next].at < at) next++;
+  const lo = ramp[next - 1], hi = ramp[next], f = (at - lo.at) / (hi.at - lo.at);
+  const channel = (shift: number) => Math.round(((lo.colour >> shift) & 255) * (1 - f) + ((hi.colour >> shift) & 255) * f);
   return channel(16) << 16 | channel(8) << 8 | channel(0);
 }

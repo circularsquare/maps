@@ -122,9 +122,10 @@ needed for a late answer.
 
 The key marks 0 and 30 minutes and 1, 2, 4, 8 and 24 hours. The fraction
 along the scale is ln(1 + hours) / ln(25), capped at one. Light yellow
-turns green, then blue at about an hour and violet at about two hours.
-From violet the colors darken evenly through pink and orange to dark red
-at 24 hours. Longer trips stay dark red. The hover still shows the full time in
+turns green, then blue at about an hour, violet at about two, pink at about
+three and red at 4. A second round in deeper tones follows: orange at 5
+hours, yellow at 6.5, green at 8, blue at 12, dark blue at 17 and dark purple
+at 24. Longer trips stay dark purple. The hover still shows the full time in
 hours and minutes. Unreachable land, gaps and pending areas share a darker
 gray. Water is deep teal. Water and gaps have no time. In both themes the
 view dims roads and hides satellite imagery and relief until it closes.

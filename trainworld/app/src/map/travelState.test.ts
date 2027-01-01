@@ -17,7 +17,7 @@ check(percent(0) === 0 && percent(1440) === 100 && percent(1441) === 100, "Scale
 for (let m = 1; m <= 1440; m++) check(percent(m) > percent(m - 1), "Each minute advances the marker");
 check(travelMarks.join() === "0,30,60,120,240,480,1440", "Scale labels through 24 hours");
 check(percent(120) > 34 && percent(120) < 35 && percent(240) === 50, "Violet near two hours, four hours halfway");
-check(travelColour(240) === 0xe6575e && travelColour(1441) === 0x5c0a12, "Halfway between pink and orange at four hours, dark red beyond 24");
+check(travelColour(240) === 0xd7262b && travelColour(1441) === 0x6a2496, "Red at four hours, dark purple beyond 24");
 
 const service = (base: number) => ({ fare: { base, perKm: 0.1 }, stations: [], lines: [] });
 const game = gameStamp.peek();
