@@ -67,3 +67,8 @@ trainworld/sim/src/track/capacity/tests.rs#t8651_one_stretch_per_pair_over_share
 
 ## Estimate
 90 minutes for a Gemini Neon builder, most of it the test world. Similar landings: T-7185 (7 lines added, 18 removed) took about 3 hours from launch to landing. Land it before T-8652.
+
+## From the check (wins over the text above)
+- A stop at the very piece where the two meet again counts as a stop before it: today `stopped` is set after the look for a rejoin, so a real passing station there would be lost. Set it first, and give it a case in the test.
+- A run that uses the same piece twice (loop, figure of eight) can still start two stretches. Count how many of the saves' lines that is; if none shows a wait twice, leave it and say so.
+- The test: give the express a waypoint on the side track, since both lines take the straight main line by themselves. One passing siding is enough (the one at 28-32 km of `t4858`'s scene); the second is not needed.
