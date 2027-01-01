@@ -72,8 +72,9 @@ for (let q = 0; q < 5; q++) {
     const actual = r.citySummary[id], what = `period ${q} ${id}: city figures do not move`;
     // Peak load is an f32 ratio. Allow four rounding units relative to its size, even below 1.
     assert(Math.abs(actual[7] - expected[7]) <= 4 * 2 ** -23 * Math.abs(expected[7]), `${what}: peak load ${actual[7]} vs ${expected[7]}`);
-    const exact = v => v.filter((_, i) => i !== 4 && i !== 7);
-    assert.deepEqual(exact(actual), exact(expected), what);
+    assert.equal(actual.length, expected.length, what);
+    // f64 totals can round differently between the two solves; a count off by one is still far outside 1e-12
+    expected.forEach((v, i) => { if (i !== 4 && i !== 7) close(actual[i], v, 1e-12, `${what} (${i})`); });
   }
 }
 if (!real) {
