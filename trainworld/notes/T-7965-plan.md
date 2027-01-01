@@ -82,11 +82,11 @@ Edit time unchanged. The offline count walks existing nearby entries once. No wo
 
 Derived state none in the game. The report records the market revision used.
 
+Temporary calculation only, outside production, in `artifacts/trainworld/scratch/t7965/count.py`.
+
 ## Production files
 
 - `trainworld/notes/T-7965.md` — new investigation report.
-
-Temporary calculation only, outside production, in `artifacts/trainworld/scratch/t7965/count.py`.
 
 ## Done command, fixtures and budget
 

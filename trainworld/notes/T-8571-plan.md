@@ -2,7 +2,7 @@
 Rewritten 2027-01-01 after the check (`T-8571-check.md`) found the first version wrong. The new rule was run over the stop lists of all 56 networks built from OSM, and five of the rings were laid whole in scratch
 (`artifacts/trainworld/scratch/planrings2/`: `rings.py`, `all.txt`, `guard.py`, `build.py`; the Yamanote: `../plan-rings/yam.py`). Paths start at `trainworld/`.
 
-**Settled (orchestrator, 2026-12-31):** two lines round one ring become one if it stays small: **it does, in here**. A ring that runs one way in reality runs one way in the game: **split off**, see "Split off". Melbourne's City Circle stays at its frequency.
+**Settled (orchestrator, 2026-12-31):** two lines round one ring become one if it stays small: **it does, in here**. A ring that runs one way in reality runs one way here too: **split off**, see "Split off". Melbourne's City Circle stays at its frequency.
 Not for 0.6: the code can be built now, players get it with the next rebuild of the real networks, after T-8572.
 
 ## Where the gap comes from

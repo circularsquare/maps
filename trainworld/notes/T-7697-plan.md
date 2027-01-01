@@ -50,6 +50,6 @@ The last part: `trainworld/notes/T-7697-track-plan.md`, sittings 1 to 3 in this 
 
 - Every heading that code comments, docs, notes or tools cite still resolves: `git grep "<file>"` before and
   after (the bare name: many links leave out docs/). The list for demand-worldwide.md is at the end of notes/T-7697-check.md.
-- `node trainworld/checks/gates.mjs`. No builds, tests or game runs.
+- `node trainworld/checks/gates.mjs`. No builds or tests.
 - The report gives characters before and after, each corrected statement (old, new, the code that shows it), and what was cut that someone
   might miss.
