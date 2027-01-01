@@ -89,9 +89,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8617 [P2] {L:small-fixes} Riders at stations say many more things
-  - Context: Anita 12-31: more random phrases 'so theres a bit more variety / it feels less preetitive'. About 7 per language today (map/facePhrases.ts).
-  - Goal: About 30 phrases in English and 20 or more in each other language, no quick repeats
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -229,6 +226,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8618 [P2] {L:help-tutorial} Help has a Track window, and Effective time becomes Navigation (taking, 2026-12-31, agent t8618)
   - Context: Anita 12-31: 'maybe we should make an explainer for train pathfinding. and rename effective time explainer to like passenger pathfinding'.
   - Goal: Help has a window on how trains pick their tracks, and the effective time one is renamed
+- T-8619 [P2] {L:help-tutorial} Plainer names and minute list in the Effective time window
+  - Context: Anita 12-31 22:15, 4 pictures: names, the four captions, Canada, the Lowest key and the minute list
+  - Goal: The window reads as she listed, and the minute list goes waiting, walking, riding, driving
+- T-8621 [P2] {L:help-tutorial} Demand window has one row for long trips, shorter captions
+  - Context: Anita 12-31 22:20: her captions for every row; nearby and faraway merged, abroad too
+  - Goal: The window reads as she wrote it, and the merged rows add up to the old four
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
@@ -409,7 +412,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8599 [P2] {L:timetables} Exact's shift moves the train that is marked (taking, 2026-12-31, agent t8599)
+- T-8599 [P2] {L:timetables} Exact's shift moves the train that is marked
   - Context: Anita 12-31, on 8800: plus and minus shift the next train (7:39), not the thick one under the time line; then nothing moves. It seems to shift trains still to leave, not running ones. Her diagnostics (77), (78) of 20:14 in Downloads.
   - Goal: Plus and minus move the marked train, or say why it can't move
 - T-8600 [P2] {L:timetables} Exact's panel keeps its height when a time changes
@@ -651,3 +654,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8612 [P4] {L:schematic} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
+- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
+  - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
+  - Goal: A train picked in those panels is the same one the schedule window shows after a change
