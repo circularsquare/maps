@@ -99,11 +99,11 @@ fn every_local_waits_for_its_express() {
 /// after their express): their trains drift against each other's, so a run has many different
 /// waits to fit in its `MAX_VARS` timetables, and merged by sort order they added enough waiting
 /// to put whole runs back on the slot's (`floor`) or waited longer at one station than a train
-/// needed, just in front of the next express. Each of these counts (local/express trains) had bad
-/// passes before (12/9 2, 12/7 25, 13/9 58, 9/6 31, 10/12 52 in 4 h).
+/// needed, just in front of the next express. The counts (local/express trains) are ones whose local
+/// may stand the gaps its waits need; the rest leave closer behind (`end_gaps_take_at_most_a_tenth_of_the_trains`).
 #[test]
 fn counted_expresses_never_run_through_locals() {
-    for counts in [None, Some((12u32, 9u32)), Some((12, 10)), Some((12, 7)), Some((13, 9)), Some((9, 6)), Some((10, 12)), Some((11, 12)), Some((10, 10))] {
+    for counts in [None, Some((20u32, 15u32)), Some((12, 10)), Some((24, 14)), Some((26, 18)), Some((30, 20)), Some((20, 24)), Some((22, 24)), Some((10, 10))] {
         let (mut w, n, local, express) = shinkansen();
         for id in [local, express] {
             match counts {
@@ -312,12 +312,14 @@ fn headway_pairs_wait_both_ways_at_every_phase() {
 /// in both directions and stand whole headways more at each end (`Network::line_end_k`), searched
 /// when an edit owes the line: at every express phase both local runs keep variants, every express
 /// passes at passing stations with no bad pass, every steady-service local makes its next
-/// departure, and a second `retime` with nothing owed moves nothing. The same pairs at a merge after.
+/// departure, and a second `retime` with nothing owed moves nothing. Each local needs two gaps, all that
+/// `TRAINS_PER_END_GAP` lets it stand. Pairs at a merge and shorter lines first.
 #[test]
 fn t7192_count_pairs_wait_both_ways_at_every_phase() {
     late_locals_at_a_merge_leave_right_behind();
     a_moved_express_costs_its_local_no_trip();
-    for (kl, kx) in [(11u32, 12u32), (10, 10), (12, 9)] {
+    end_gaps_take_at_most_a_tenth_of_the_trains();
+    for (kl, kx) in [(20u32, 20u32), (22, 24), (20, 15)] {
         let (mut w, n, local, express) = shinkansen();
         for (id, k) in [(local, kl), (express, kx)] {
             w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
@@ -334,6 +336,7 @@ fn t7192_count_pairs_wait_both_ways_at_every_phase() {
             let ls = &w.svc.lines[local as usize];
             let vars = [ls.runs[0].vars[0].len(), ls.runs[1].vars[0].len()];
             let ek = w.net.end_k_of(local as usize);
+            assert_eq!(ek[0], Some([1, 1]), "{kl}/{kx} phase {k}/24: a gap at each end");
             let rt_before = ls.round_trip;
             let tph_before = w.net.line_tph[local as usize];
             seen.insert((ek[0], rt_before[0].round() as u32, (tph_before[0] * 100.0).round() as u32));
@@ -353,6 +356,47 @@ fn t7192_count_pairs_wait_both_ways_at_every_phase() {
     }
 }
 
+/// T-8683: a count line stands whole gaps on at most 1 in `TRAINS_PER_END_GAP` of its trains, so waits never cost it more
+/// of its trains an hour than that. The locals of 3 trains are late at both ends at every phase (a gap at each left one
+/// running); past the cap they leave right behind their expresses, and none is run through. One late even so misses its
+/// next departure: at most `most`% of the local's trips, a little over what the pair's worst phase gives.
+fn end_gaps_take_at_most_a_tenth_of_the_trains() {
+    // (3/3 misses 9 of 58 at its worst, still three times the trains a gap at each end left it: T-8704 should bring its 18 down)
+    for (kl, kx, most) in [(3u32, 6u32, 8), (9, 6, 5), (10, 10, 2), (10, 12, 2), (11, 12, 8), (12, 7, 2), (12, 9, 2), (13, 9, 2), (3, 3, 18)] {
+        let (mut w, n, local, express) = shinkansen();
+        for (id, k) in [(local, kl), (express, kx)] {
+            w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
+        }
+        set_passing(&mut w, &n[1..6], true);
+        let t0 = 86400.0 + 8.0 * 3600.0;
+        let h = 3600.0 / w.net.line_tph[express as usize][0] as f64;
+        let mut worst = 0;
+        for k in 0..24 {
+            w.net.line_phase[express as usize][0] = (h * k as f64 / 24.0) as f32;
+            w.svc.forget_timing();
+            w.end_k_owed = vec![local, express];
+            w.retime();
+            let (ls, ek) = (&w.svc.lines[local as usize], w.net.end_k_of(local as usize)[0]);
+            let base = ls.round_trip_of(ls.runs[0].prof[0].duration, ls.runs[1].prof[0].duration, ls.close_stands());
+            let (tph, all) = (w.net.line_tph[local as usize][0] as f64, kl as f64 * 3600.0 / base);
+            if kl == 3 {
+                assert_eq!(ek, None, "{kl}/{kx} phase {k}/24: late at its ends, and no gap");
+                assert!((tph / all - 1.0).abs() < 0.01, "{kl}/{kx} phase {k}/24: {tph:.3} trains an hour of {all:.3}");
+            }
+            assert!(ek.map_or(0, |[a, b]| a + b) <= kl / TRAINS_PER_END_GAP, "{kl}/{kx} phase {k}/24: {ek:?}");
+            assert!(tph > 0.89 * all, "{kl}/{kx} phase {k}/24: {tph:.3} trains an hour of {all:.3}");
+            let (short, _) = bad_passes(&w, local, express, &n, &n[1..6], t0, t0 + 4.0 * 3600.0, false);
+            assert!(!short.iter().any(|b| b.contains("through")), "{kl}/{kx} phase {k}/24: {:?}", &short[..short.len().min(4)]);
+            let missed = missed_trips(&mut w, local).len();
+            let day = DAY_REF as f64 * DAY;
+            let ran = w.svc.line_trips(&w.net, local as usize, day, day + DAY).len();
+            worst = worst.max((missed * 100).div_ceil(ran + missed));
+            assert!(missed * 100 <= most * (ran + missed), "{kl}/{kx} phase {k}/24: {missed} trips missed, {ran} run");
+        }
+        eprintln!("{kl}/{kx}: at most {worst}% of the local's trips missed");
+    }
+}
+
 /// T-7192: `Network::line_end_k` survives save/load (`LEK1`), an old save without `LEK1` works it
 /// out once on load and keeps it from then on, a `trial_with` edit leaves `line_end_k` and `round_trip`
 /// untouched, and undoing an edit that moved `k` puts both back.
@@ -362,7 +406,7 @@ fn t7192_end_k_survives_a_reload() {
     // that lays them then searches with no k stored, as an old save's load does.
     let laid = |step: u32, own_weekend: bool| {
         let (mut w, n, local, express) = shinkansen();
-        for (id, k) in [(local, 11u32), (express, 12)] {
+        for (id, k) in [(local, 22u32), (express, 24)] {
             w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
         }
         if step > 0 {
@@ -376,7 +420,7 @@ fn t7192_end_k_survives_a_reload() {
         (w, local, express)
     };
     let has_k = |w: &TrackWorld, l: u32| w.net.end_k_of(l as usize)[0].is_some_and(|[a, b]| a + b > 0);
-    let (step, (mut w, local, express)) = (0..24).map(|step| (step, laid(step, false))).find(|(_, (w, l, _))| has_k(w, *l)).expect("11/12 pair should need k > 0 at some phase");
+    let (step, (mut w, local, express)) = (0..24).map(|step| (step, laid(step, false))).find(|(_, (w, l, _))| has_k(w, *l)).expect("22/24 pair should need k > 0 at some phase");
     let li = local as usize;
     let ek = w.net.end_k_of(li);
     let rt = w.svc.lines[li].round_trip;
@@ -586,7 +630,7 @@ fn moved_morning_hour(counts: bool) {
     for (id, medium) in [(local, 1800), (express, 600)] {
         let k = w.net.line_trains[id as usize].unwrap();
         let op = if counts {
-            Op::AutoTrains { id, auto: None, trains: Some(if id == local { [12, 4, 2] } else { [9, 9, 2] }) }
+            Op::AutoTrains { id, auto: None, trains: Some(if id == local { [20, 4, 2] } else { [15, 9, 2] }) }
         } else {
             Op::AutoTrains { id, auto: Some([600, medium, 3600]), trains: Some([k[0], k[1], k[0]]) }
         };
@@ -859,7 +903,7 @@ fn t7200_line_rows_carry_each_ends_wait() {
     check(w, local, express, Some(600.0));
 
     let (mut w, n, local, express) = shinkansen();
-    for (id, k) in [(local, 11u32), (express, 12)] {
+    for (id, k) in [(local, 22u32), (express, 24)] {
         w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
     }
     set_passing(&mut w, &n[1..6], true);
@@ -872,7 +916,7 @@ fn t7200_line_rows_carry_each_ends_wait() {
         let off = (h * step as f64 / 24.0) as f32;
         w.apply(Op::Nudge(vec![crate::track::nudge::NudgeSet { line: express, weekend: false, slot: 0, offset: Some(Some(off)), phase: Some(off) }])).unwrap();
     }
-    assert!(has_k(&w), "11/12 pair should need k > 0 at some phase");
+    assert!(has_k(&w), "22/24 pair should need k > 0 at some phase");
     check(w, local, express, None);
 }
 

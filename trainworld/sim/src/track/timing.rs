@@ -44,6 +44,9 @@ const LEAD_IN_CLEAR_S: f64 = 10.0;
 /// T-3931: how late at an end a train may be before its line stands a headway more there (s): under
 /// the 1 s a train ready after a departure still takes it (`service::HANDOVER_TOL_S`).
 const END_TOL_S: f64 = 0.5;
+/// T-8683: a count line stands at most one whole gap at its ends for every this many of its trains. Each gap takes a
+/// train out of running, so a short line would run far less often for one late train.
+const TRAINS_PER_END_GAP: u32 = 10;
 /// T-8089: how long after a faster train passes a slower one leaves where its line is short of time (s). Above the half
 /// second `step` rounds down to no wait, so the slower one always leaves behind it.
 const LATE_LEAD_S: f64 = 1.0;
@@ -707,9 +710,9 @@ fn search_headway_end_k(
 
 /// T-7192: for an eligible count line `l` in slot `lev`, search `k = [k0, k1]` from `[0, 0]`
 /// upward (smallest total `s = k0 + k1` first, then balanced with run 0 first) and return the
-/// first `k` with `s < N` at whose headway `base_rt / (N - s)` no unmoved train on either run
-/// misses its next departure. Returns `None` if there are no passing waits or no `k < N` passes
-/// (caller uses `floor`).
+/// first `k` with `s <= N / TRAINS_PER_END_GAP` at whose headway `base_rt / (N - s)` no unmoved train on
+/// either run misses its next departure. Returns `None` if there are no passing waits or no such `k`
+/// passes (caller uses `floor`).
 fn count_end_wait_k(
     net: &Network,
     svc: &Service,
@@ -746,7 +749,7 @@ fn count_end_wait_k(
         return None;
     }
     let phase_raw = net.line_phase_of(l as u32)[lev] as f64;
-    for s in 0..n {
+    for s in 0..=n / TRAINS_PER_END_GAP {
         let hw_k = base_rt / (n - s) as f64;
         let tph_k = (3600.0 / hw_k) as f32;
         if !(tph_k > 0.0) {

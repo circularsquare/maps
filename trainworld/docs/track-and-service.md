@@ -1638,7 +1638,7 @@ were worked out against weekday trains). A train whose own version runs longer t
 less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure.
 **Round trips on the trains' own waits** (Anita 2026-11-21; count lines T-7192, Anita 2026-12-20; unified T-7202): on a headway
 line or an eligible count line (sharing no merge with another line, not on a daily timetable, not mixed across period
-counts, and with enough trains for the whole gaps needed, `k0 + k1 < N`), where some
+counts, and with the whole gaps needed at most 1 in 10 of its trains, `k0 + k1 <= N / 10`, `timing::TRAINS_PER_END_GAP`), where some
 train's own version still reaches an end too late for the departure the slot's train takes there (at
 10/30 one local in three waits about 6 min for its express, more than any split of the spare time
 covers), every train of that run and slot stands whole gaps more at that end, as many as the latest
@@ -1659,7 +1659,7 @@ load (a save below `save::END_GAPS_LEVEL` searches once on its first load). When
 `TrackWorld::retime` resolves those lines, settles their `sharing_closure` and weekends once, and times once more; weekend
 trains stand the same seconds as weekday trains (`Network::weekday_tph`). A count line's search starts from the round trip and
 rate its stored wait made, so searching again can give another wait. Letting count lines that share a merge have this wait would
-need the search to start with none stored first (clear it, settle, then search, in `retime_with`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed
+need the search to start with none stored first (clear it, settle, then search, in `retime_with`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or needing whole gaps for more than 1 in 10 of its trains
 (`timing::has_end_wait` false), where the waits would make one slower train miss its next departure, all the line's trains of that
 direction and slot give up the gap behind each faster train, never the pass: they leave 1 s after the last of them (`LATE_LEAD_S`),
 closer than the spacing further on, and one misses its trip only if it is late even so. All of them, since a late one alone would overtake
