@@ -1,6 +1,6 @@
 # T-8737 plan: players adjust their schematic map by hand
 
-Written 2027-01-01, revised the same day after the check (notes/T-8737-check.md). Paths are under `trainworld/`. No code was changed. Nothing here differs from what Anita asked for,
+Written 2027-01-01, revised the same day after the check (notes/T-8737-check.md) and after Anita's answers (see "Anita's answers"). Paths are under `trainworld/`. No code was changed. Nothing here differs from what Anita asked for,
 except that nudging water comes after the first version (Questions). Picture: `../artifacts/trainworld/review/schematic-edit.png`.
 
 ## What players do and ask for
@@ -136,14 +136,14 @@ Laying the rest out at every change is rejected: a map the player has worked on 
 
 | | What the player gets | Minutes |
 |---|---|---|
-| L1 | Adjust mode; drag a name to any of 8 sides; undo, redo, reset; in the save and the pictures | 80 |
+| L1 | Adjust mode; drag a name to any of 8 sides; hide a name and bring it back; undo, redo, reset; in the save and the pictures | 100 |
 | Key | A key on the saved picture: each line's symbol, name and ends | 75 |
 | L2 | Kept places in the worker and the save, rules 1 and 2, merged regions (no control yet) | 90 |
 | L3 | Drag a station with guide lines; reset one or all | 75 |
 | L3b | "Tidy up the rest"; a new choice of cities starts from the last one's moved stations | 50 |
 | L4 | Drag a stretch of line; flip a bend; move several at once; arrow keys; phone | 80 |
 
-All six are the first version, about 7.5 hours of builder time. L3 and L3b go out in the same update. The key needs its own short design and picture first.
+All six are the first version, about 8 hours of builder time. L3 and L3b go out in the same update. The key needs its own short design and picture first.
 Similar tasks: T-3654 (drawing on the map, 515 lines) and T-8627 (SVG, 344 lines, 40 minutes of agent time before landing).
 
 **Before L2 is planned in detail, measure two numbers on the big save** (`checks/player-saves.json`), one core, its largest region:
@@ -153,7 +153,7 @@ Similar tasks: T-3654 (drawing on the map, 515 lines) and T-8627 (SVG, 344 lines
    stations came to 122 KB, 53 KB packed (random places, so near the worst case).
 
 Later, each on its own: nudging water (a kept ground point given to `sheetMap` beside the stations, 60); a title on
-the picture (30); order of lines side by side (30); rewording or hiding a name on the map only; a line's color or
+the picture (30); order of lines side by side (30); rewording a name on the map only; a line's color or
 width on the schematic only; free angles; ticks for stations.
 
 ### How the tools work (L1 to L4)
@@ -170,21 +170,24 @@ width on the schematic only; free angles; ticks for stations.
 - **When an adjustment can't be kept**: only when its station is gone. No notice is shown.
 - **Water** follows the stations as now. It is redrawn in the background when the player leaves the mode (the carry takes seconds).
 
-## Landing 1: move names
+## Landing 1: move and hide names
 
-One record per moved name: ground place and one of `names.ts`'s 8 directions. It is shared by every choice of cities, since a side is
+Build it in two steps: moving, then hiding. Moving is complete by itself, so if the run gets long, stop after it and report.
+
+One record per moved or hidden name: ground place and one number for its side and whether it is hidden. It is shared by every choice of cities, since a side is
 relative to the station. (Places in L2 are per choice: each choice has its own layout.)
 
 **Undo and mode** (page)
 - `app/src/game/undoStack.ts` (new) `#undoStack`: past and future of one value, 50 steps, as `drawings.ts` has now: change, undo, redo, clear,
   and signals for whether undo and redo are possible. `drawings.ts` moves onto it, so there is one copy.
-- `app/src/game/schematicNames.ts` (new) `#schematicNames #takeSchematicNames #moveName #resetNames #undoNames #redoNames #adjusting`: the records
-  as one flat list (lng and lat in 1e-5 degrees, direction 0 to 7), the mode signal, the stack. `moveName` replaces the record matched to that station,
+- `app/src/game/schematicNames.ts` (new) `#schematicNames #takeSchematicNames #moveName #resetNames #undoNames #redoNames #adjusting #pickedName #hideName`: the records
+  as one flat list of threes: lng and lat in 1e-5 degrees, then the **side code**: 0 to 7 the direction, 8 the automatic side, plus 16 when hidden.
+  Also the mode signal and the stack. `moveName` replaces the record matched to that station,
   else adds one at the end. The stack keeps its steps when the mode is left and empties on a load.
 - **`adjusting` turns off** in `takeSchematicNames` (every load, and a refusal) and whenever `diagramShown` turns off.
 - **Keys** (`main.ts`): only while `diagramShown.peek() && adjusting.peek()`. Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z first call `view.ts#cancelNameDrag`, then
-  undo or redo names. They never reach the network's undo, even with nothing left to undo. Esc cancels a drag if there is one, else leaves
-  the mode. The next Esc does what it does today. The branch goes before the chain of Esc handlers.
+  undo or redo names. They never reach the network's undo, even with nothing left to undo. Esc cancels a drag if there is one, else drops the
+  picked name, else leaves the mode. The next Esc does what it does today. The branch goes before the chain of Esc handlers.
 
 **Matching** (page)
 - `app/src/diagram/keptPlaces.ts` (new) `#matchGround`: records and one region's graph in, the record of each graph node out (-1 for none). Ground places
@@ -192,13 +195,27 @@ relative to the station. (Places in L2 are per choice: each choice has its own l
 - **Grid**: records go in square cells 150 m wide (longitude scaled by the cosine of the latitude, wrapped at 180), and each station looks in its cell and the 8 around
   it. The pairs found are sorted by distance, then record, then node, and taken in that order while both are free. Work grows with stations plus
   records, never their product.
-- The worker gets directions per node and never sees records.
+- The worker gets one side code per node, 8 where there is no record, and never sees records. "Directions" below means these codes.
 
 **Placing** (`names.ts`)
 - `#nameAnchor` (new, taken out of `placeNames`' candidate loop): the anchor on a pill for a direction. `placeNames` and the drag both use it.
-- `#placeNames` takes an optional direction per node. Such a node's candidates are only those of that direction, on its first pill. At the levels above `faint`
+- `#placeNames` takes an optional side code per node. With a side of 0 to 7, a node's candidates are only those of that direction, on its first pill; with 8 they are what they are now. At the levels above `faint`
   these nodes are placed before all others, each at its cheapest candidate that passes the tests, else its cheapest one regardless, so a
   moved name is always drawn there. At faint levels it takes its usual turn. With no directions the result is what it is now.
+
+**Hiding** (the second step)
+- **Where it is clicked**: in the mode, a click on a name picks it (`pickedName`, the station's graph key), and an outline is drawn round it. The bar then has a fourth button,
+  "Hide name", or "Show name" when the picked name is hidden. Dragging a name picks it too. A click anywhere else drops the pick and does what it does today. The pick also
+  goes when the mode ends, on a load, and when its station is no longer drawn.
+- `#hideName` turns the hidden mark of the picked station's record on or off, adding a record with side 8 if it has none. A record left at a plain 8 says nothing and is removed.
+  A hidden name keeps its side, so showing it puts it back where it was. Each click is one undo step. Undo, redo and Reset need nothing more, since it is the same list.
+- **Placing**: `placeNames` leaves hidden names out of each level's names, so their room goes to the others. After all others are placed, at levels above `faint`, each
+  hidden name gets a place by the same rules into a second list for the level (`NamePlan#off`, new and optional: a shared drawing read back by `decodeShared` has none), at its cheapest candidate if none is free. At faint levels it gets none.
+- **Everything else follows because it reads only the first list**: the saved PNG and SVG, Community pictures (`shared.ts#encodeShared`), city names, line symbols at the ends, and hovers.
+  Thin bus and ferry lines are fitted after the names and don't depend on them. None of these needs a change.
+- **Only while adjusting**, `view.ts` paints the second list faint (`FAINT_ALPHA`), and `nameAt` looks in it after the first. `paintNames` and `nameAt` take the list to use, so there is one copy
+  of each. `regions.ts#mergeParts` carries the second list like the first.
+- The station itself, its panel and its hover on the map still have the name.
 
 **Keeping drawn regions current** (`view.ts`, `diagram.worker.ts`)
 - One rule, copied from `askThin`: **every laid-out region remembers the directions its names were placed with, and is asked again when they differ.**
@@ -214,10 +231,10 @@ relative to the station. (Places in L2 are per choice: each choice has its own l
   `shareReady`. `saver` uses what is on screen, as now.
 
 **Dragging** (`view.ts#startDiagramView`, `canvasGesture.ts#canvasGesture`)
-- In the mode, a press on a name (`nameAt`) starts a drag once the pointer has moved `CLICK_PX`. The name is drawn at whichever of the 8 places has its
+- In the mode, `nameAt` is asked before stations and lines (`hitAt` asks it last). A press on a name starts a drag once the pointer has moved `CLICK_PX`. The name is drawn at whichever of the 8 places has its
   middle nearest the pointer. The node's region is `partOf` and its index in it is counted from `base`.
 - `canvasGesture` gets two optional handlers: `end` (the last pointer lifted after a move) and `cancel` (pointer lost, or a second finger down). `regionMap.ts` passes neither.
-- On drop, `moveName`. Dropped where it started: no record, no undo step. A press elsewhere pans. Clicks on lines and stations do what they do today.
+- On drop, `moveName`. Dropped where it started: no record, no undo step. A press elsewhere pans. Clicks on lines and stations do what they do today. A faint hidden name can be dragged too and stays hidden.
 
 **Controls**: `DiagramButton.tsx#DiagramTopLeft` gets the toggle before the save button, in the style of `diagram-water`. `ToolBar.tsx#MapToolBar` returns `AdjustBar` while
 `adjusting`, built like `DrawBar`: Undo, Redo, Reset. Each is greyed when it has nothing to do. Reset is one undo step.
@@ -225,7 +242,7 @@ relative to the station. (Places in L2 are per choice: each choice has its own l
 **Save and shared maps**
 - Header field `schematicNames`, message `schematicNames` both ways, class "flush" and "change" as `drawings` has. Unlike drawings it goes with a shared copy.
 - `saveFile.ts#cleanSchematicNames` (new), used on load: not a list, none. It reads threes and skips any that isn't three whole numbers with lng within
-  180 degrees, lat within 90 and direction 0 to 7. Over `MAX_MOVED_NAMES`, 20,000 (a guard against a broken or made-up file), it drops the oldest. `moveName` keeps the same cap.
+  180 degrees, lat within 90 and a side code of 0 to 7 or 16 to 24. Over `MAX_MOVED_NAMES`, 20,000 (a guard against a broken or made-up file), it drops the oldest. `moveName` keeps the same cap.
 - **Someone else's turn**: `clock.worker.ts#refuse` sends `cs.schematicNames` back, as it does for `drawings`, so the page returns to what is saved.
   `editGate.test.ts` gets the message in `others` and a line that the names come back.
 
@@ -238,6 +255,7 @@ or if a name can't be placed again without running the layout.
 |---|---|---|
 | `placeNames` | `diagram.worker.ts:178` (screen, `onSheet`), `:202` (share, `liteLayout`) | `names.ts` |
 | `nameAt` | `view.ts:1314` | `names.ts` |
+| Placed names of a level (`NamePlan.at`) | `names.ts` (`placedBox`, `paintNames`, `nameAt`), `cityNames.ts:203`, `terminalBullets.ts:383`, `shared.ts:82`, `view.ts:1478`, `regions.ts` (`mergeParts`): hidden names are never in it | `names.ts` |
 | `NamePlan` of a region | `view.ts` `parts` (kept by `regionSig`, `keepSigs`), `compose`, `shareReady`, `sharer`, `saver` | `view.ts` (`askNames`) |
 | Ground place of a node | `regions.ts#nodeLngLat` | `regions.ts` |
 | `canvasGesture` | `view.ts:1385`, `map/regionMap.ts:266` (passes no new handler) | `canvasGesture.ts` |
@@ -255,11 +273,12 @@ or if a name can't be placed again without running the layout.
 ## What the player will see
 
 A pencil button joins the schematic's top row. With it on, names can be dragged to any side of their station, and other
-names make room. Ctrl+Z takes back the last move and Reset puts every name back. The names stay put after
+names make room. Click a name and press Hide name to hide it. While adjusting, hidden names stay as faint text, so they can be picked
+and shown again. Ctrl+Z takes back the last move and Reset puts every name back. Names stay where they were put, or hidden, after
 saving, after building more, and in saved pictures and Community.
 
-Strings, all new unless marked: "Adjust map" (button hover), "Undo" and "Redo" (reused), "Reset". Changelog: area `schematic`,
-"Move station names on the schematic."
+Strings, all new unless marked: "Adjust map" (button hover), "Undo" and "Redo" (reused), "Reset", "Hide name", "Show name". Changelog: area `schematic`,
+"Move or hide station names on the schematic."
 
 ## Edit time
 
@@ -283,26 +302,26 @@ No rule row in docs/track-rules.md is added or removed. Stops and waypoints are 
 A real player's New York from the typical save. The moved lines, pills and names were drawn by the game's own `drawing` and `placeNames`
 from places moved by the rule in this plan. The guides, pointer, name boxes, pencil button and bar are mock-up.
 
-## Questions
+## Anita's answers (2027-01-01, on the board)
 
-- Keep the other stations still while you keep building? (yes, with a "Tidy up the rest" button for everything you haven't moved)
-- Names first, then stations and lines? (yes: about 80 minutes, and useful alone)
-- Separate adjustments for each choice of cities? (yes for stations and lines, since each choice has its own layout, starting from the last choice's moved stations; names are shared)
-- Nudging water: first version or later? (later: it already follows the stations)
-- A key on the saved picture: first version too? (yes, right after names)
+- The whole map holds still once something is moved: "yeah hold still. also maybe be able to hide/show individual name labels". Hiding is in L1.
+- Names first, then stations and lines, water later: "ok".
+- Each choice of cities has its own station and line adjustments, moved names are shared: "yea". Hidden names are shared the same way.
+- Community pictures show the adjusted map: "yeah sure".
+- "Tidy up the rest" (L3b) was described to her in chat and she had nothing against it. It is planned. Its wording goes in L3b's string list.
 
 ## Not asked for
 
-- "Tidy up the rest" (L3b): a new button and string. Nothing of it is in L1.
-- Should Community pictures use the adjusted map? (yes, it is the map the player made)
+Nothing in L1. The key on the saved picture gets its own design first.
 
 ## Production files
 
 - `trainworld/app/src/game/undoStack.ts#undoStack` (new)
-- `trainworld/app/src/game/schematicNames.ts#schematicNames#takeSchematicNames#moveName#resetNames#undoNames#redoNames#adjusting` (new)
+- `trainworld/app/src/game/schematicNames.ts#schematicNames#takeSchematicNames#moveName#resetNames#undoNames#redoNames#adjusting#pickedName#hideName` (new)
 - `trainworld/app/src/diagram/keptPlaces.ts#matchGround` (new)
 - `trainworld/app/src/game/drawings.ts#takeDrawings#change#undoDrawing#redoDrawing#canUndoDrawing`
-- `trainworld/app/src/diagram/names.ts#placeNames#nameAnchor` (the second is new)
+- `trainworld/app/src/diagram/names.ts#placeNames#paintNames#nameAt#placedBox#NamePlan#nameAnchor` (the last is new)
+- `trainworld/app/src/diagram/regions.ts#mergeParts`
 - `trainworld/app/src/diagram/view.ts#startDiagramView#askNames#cancelNameDrag` (the last two are new)
 - `trainworld/app/src/map/canvasGesture.ts#canvasGesture`
 - `trainworld/app/src/workers/diagram.worker.ts#onSheet#liteLayout#ToDiagram#FromDiagram` (and the message handler, top-level code)
@@ -333,19 +352,20 @@ from places moved by the rule in this plan. The guides, pointer, name boxes, pen
 - `node trainworld/checks/ts-test.mjs trainworld/app/src/diagram/names.test.ts` (new; its comment cites ui-diagram.md "Names"). It must
   show: a kept direction is used at every level above `faint` even where it overlaps; no records gives the same plan as before; a
   record follows its station when the ids change and is not given to a station more than 150 m away; of two
-  stations in reach the nearer one gets it. Small graph as in `graph.test.ts`.
+  stations in reach the nearer one gets it; a hidden name is in no level's names, is in `off` above `faint`, and a name that had no room beside it now gets a place. Small graph as in `graph.test.ts`.
 - `node trainworld/checks/ts-test.mjs trainworld/app/src/game/sharedSave.test.ts`: names go with a shared copy, drawings still don't.
 - `node trainworld/checks/ts-test.mjs trainworld/app/src/workers/editGate.test.ts`: a refused move sends the saved names back.
 - One `play.mjs` run on the typical save (`checks/player-saves.json`): open the schematic, drag one name to the other side,
   Ctrl+Z, Ctrl+Y, choose one city and go back to all (the name is still moved). `play.mjs`
   test pages don't autosave, so for the save: catch the page's download from "Download as a file" (`clockSaves.ts#exportGame`) with `page.waitForEvent`, save it in
-  the scratch folder and open it with `play.mjs reload <file.save>`. One screenshot with the name where it was dropped. No benchmark (budget row: App logic).
+  the scratch folder and open it with `play.mjs reload <file.save>`. Then hide another name and check
+  that it is faint while adjusting and gone outside the mode. One screenshot, in the mode, with the moved name and the faint one. No benchmark (budget row: App logic).
 
-Estimate 80 minutes. Builder: Sonnet, Opus or Codex Astra for L1; Opus for L2 and L3b; any of them for L3 and L4. Gemini Neon isn't needed: no track work.
+Estimate 100 minutes (moving 80, hiding 20). That is over the usual 90 for one run, hence the two steps. Builder: Sonnet, Opus or Codex Astra for L1; Opus for L2 and L3b; any of them for L3 and L4. Gemini Neon isn't needed: no track work.
 
 VERDICT: simplest
 
 ## The orchestrator's calls (01-01)
-Each set of cities has its own station and line adjustments, moved names are shared; Community pictures show the adjusted map; the key gets its own short design. With Anita: whether the whole map holds still, and water after the first version.
+Each set of cities has its own station and line adjustments, moved names are shared; Community pictures show the adjusted map; the key gets its own short design. Anita has since answered the rest (above).
 
-A new choice of cities starts from the last one's moved stations: confirmed (orchestrator, 01-01). The "Tidy up the rest" button goes to Anita with the next question on this.
+A new choice of cities starts from the last one's moved stations: confirmed (orchestrator, 01-01). The "Tidy up the rest" button was described to Anita in chat (01-01).

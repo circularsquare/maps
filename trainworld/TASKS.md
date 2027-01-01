@@ -264,6 +264,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8751 [P3] {L:map-look} {after:T-8729} Trip explorer and Random rider follow the passages
   - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
   - Goal: The dashed line of a change stays inside the station, along the way riders walk
+- T-8752 [P1] {L:map-look} Edits no longer leave straight lines across the map (taking, 2027-01-01, agent strokefix)
+  - Context: Live since 0.4.7, two players hit it in 0.6 on 01-01. strokeSlots.ts planPatch remembers only the last stretch it laid out again, so a third can cut into the first; the edit throws and stale copies draw straight lines. Repair: top section of notes/stray-lines-plan.md. T-8733 is the guard and the count.
+  - Goal: Stretches laid out again never overlap; the same seeds give no fault, here and in a small 0.6 repair
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
