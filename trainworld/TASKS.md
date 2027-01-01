@@ -175,7 +175,7 @@ Anita's notes 2026-11-04 midday (verbatim in notes/todo-2026-11-04c.md; briefs q
 Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in notes/todo-2026-11-03h.md; briefs quote it word for word):
 Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md):
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
-- T-1876 [P3] {L:jobs-places} Australian jobs from the 2016 census
+- T-1876 [P3] {L:jobs-places} {waits:abs.gov.au opening again January 4, then two files from Anita} Australian jobs from the 2016 census
   - Context: Compare jobs by 2016 census district with the game's. Anita's yes to both ABS files on 12-29; abs.gov.au is closed until 4 January 2027 9:00 Sydney time, and it refuses our downloads, so she fetches them in her browser after that. Plan: notes/T-1876-plan.md.
   - Goal: Commuters in Sydney, Melbourne and the other cities go to the job centres of the 2016 Working Population Profile (ABS, CC BY 4.0).
   - Other: notes/T-1857.md
