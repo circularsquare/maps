@@ -216,7 +216,6 @@ docs/zones.md 2).
 
 ## 8. Tests that list cities
 
-- `checks/t066-worker-check.mjs` reads the registry: nothing to add.
 - The browser check needs no hand row: the gate (below) makes one from OSM stations and the mask.
   It requires the test line to carry work and social, and each of shopping, school and medical
   that the pack has sites for within 1.5 km of a station; a purpose with no sites there is
@@ -249,8 +248,6 @@ Native and Node (`npm run wasm --prefix trainworld/app` only if Rust changed):
 
     python trainworld/checks/pack_gate.py <id>
     npm run check --prefix trainworld/app
-    node trainworld/checks/t066-worker-check.mjs
-    node trainworld/checks/t149-worker-check.mjs
 
 The gate checks weekday outings per resident with `trip_bands`: school about 0.11-0.15, university
 0.02-0.08, errands and social at New York's rates by construction; the gate fails a pack outside

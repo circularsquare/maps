@@ -16,13 +16,14 @@
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { ARTIFACTS, SHOTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, registry } from './lib.mjs';
+import { ARTIFACTS, SHOTS, bundleDemandWorker, startWorker, workerPacks, marketPacks, marketRows, registry } from './lib.mjs';
 import { KINDS, TRIPS, WALK, NAMES, pairData, lineNet } from './t1177-data.mjs';
 import { CROSS_KINDS, PURPOSE_DAYS } from '../app/src/game/purposeTable.ts';
 const wrapper = await bundleDemandWorker(relative(ARTIFACTS, join(SHOTS, 't1177')));
 const ids = (process.env.IDS ?? 'bos,pvd').split(',');
 const real = !!process.env.IDS;
 const [homeId, awayId] = ids;
+const pack = await workerPacks(ids);
 const ROUNDS = 2;
 // Saturday trips per weekday trip by everyday kind
 const SATURDAY = NAMES.map((k) => PURPOSE_DAYS[k].dayRate[0]);

@@ -1,5 +1,5 @@
-// T-409: the market's pairs split by track network. Runs the real demand worker in Node (as
-// t149-worker-check.mjs does) with the market, Boston and Philadelphia open, on three networks: a
+// T-409: the market's pairs split by track network. Runs the real demand worker in Node
+// with the market, Boston and Philadelphia open, on three networks: a
 // Boston line alone, a Philadelphia line alone, and both (no track between them). With both, the
 // two lines must solve as two clusters, and each line's loads, its city's figures and its part of
 // the market must equal those of the network holding that line alone, to the bit; the market's
@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, network as libNetwork } from './lib.mjs';
+import { ARTIFACTS, bundleDemandWorker, startWorker, workerPacks, marketPacks, marketRows, network as libNetwork } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t409');
 const start = () => startWorker(wrapper);
 // T-2527: four packs, so that each test line crosses a zone line. The Boston line runs from South Station
@@ -18,6 +18,7 @@ const start = () => startWorker(wrapper);
 // to Lancaster County. Lines inside the Boston and Philadelphia packs alone carried no outing across a
 // zone line (part 5 was 0 every period) and ~1e-7 of market rail.
 const IDS = ['bos', 'pvd', 'phl', 'lcs'];
+const pack = await workerPacks(IDS);
 const LINES = {
   bos: [[-71.0552, 42.3523], [-71.2410, 42.0090], [-71.3140, 42.0090], [-71.4128, 41.8290]],
   phl: [[-75.1818, 39.9556], [-75.4830, 40.0420], [-75.7040, 40.0060], [-76.1000, 40.0200]],

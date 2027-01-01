@@ -1,5 +1,5 @@
 // T-325: a zone no station reaches, opened bare in the aux worker, against the same zone solved by
-// the solving workers. Runs the real worker module in Node (as t149-worker-check.mjs does): two
+// the solving workers. Runs the real worker module in Node: two
 // solving workers (periods 0, 2, 4 and 1, 3) and one aux worker hold the market and Philadelphia
 // and solve a Midtown line, so Philadelphia is open but unreached; the aux worker also opens
 // Philadelphia bare. Every figure the page builds for the zone must be the same to the bit:
@@ -9,10 +9,11 @@
 // Run from the maps root: node trainworld/checks/t325-bare-check.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, midtownNetwork } from './lib.mjs';
+import { bundleDemandWorker, startWorker, workerPacks, marketPacks, marketRows, midtownNetwork } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t325');
 const start = () => startWorker(wrapper);
 const ZONE = process.env.ZONE ?? 'phl';
+const pack = await workerPacks([ZONE]);
 // T-377: the market packs of New York (the line) and the zone; every registered zone's is more than a worker holds
 const market = marketPacks(['nyc', ZONE]);
 const net = midtownNetwork();

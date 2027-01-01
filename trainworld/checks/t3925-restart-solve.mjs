@@ -13,8 +13,9 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ARTIFACTS, bundleDemandWorker, LINES, startWorker, network, workerPack as pack, marketPacks, marketRows } from './lib.mjs';
+import { ARTIFACTS, bundleDemandWorker, LINES, startWorker, network, workerPacks, marketPacks, marketRows } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t3925');
+const pack = await workerPacks(['bos', 'phl']);
 const ROWS = marketRows(), MARKET = marketPacks(['bos', 'phl']);
 const ROUNDS = 3, PERIODS = 5;
 /** a network and its ids, a station's its place, so it keeps its id whatever leaves the network */

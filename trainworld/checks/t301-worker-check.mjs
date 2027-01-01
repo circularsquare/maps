@@ -12,8 +12,9 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ARTIFACTS, bundleDemandWorker, startWorker, network, workerPack as pack, marketPacks as market, marketRows } from './lib.mjs';
+import { ARTIFACTS, bundleDemandWorker, startWorker, network, workerPacks, marketPacks as market, marketRows } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t301');
+const pack = await workerPacks(['bos', 'phl']);
 const start = () => startWorker(wrapper);
 const ROUNDS = 3;
 const finals = (msgs, version) => [...new Map(msgs.filter((m) => m.kind === 'result' && !m.cluster && m.version === version && m.summary[0] === ROUNDS).map((m) => [m.period, m])).values()].sort((a, b) => a.period - b.period);

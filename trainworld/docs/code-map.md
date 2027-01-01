@@ -489,7 +489,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
   Add a check only for a fault that really happened, could quietly come back and would cost a player something. The run has a 90-minute budget.
 - Outside the nightly list, use `held-saves.mjs` for save loading and `chain.test.mjs` and `landing-commit.test.mjs` for landing changes.
   - Smoke covers New York in `t3225-real-load.mjs` (run all cities before release) and includes `t5495-clock-msg-table.mjs` in its Node checks.
-  - For world data see `t2213_packs_load.py`, for a new city `t066-worker-check.mjs` and `t149-worker-check.mjs`.
+  - For world data see `t2213_packs_load.py`.
   - Account checks `t988-cloud.mjs`, `t2614-cloud-fail.mjs` and `t3395-saves.mjs` need shonei-server.
 - `walk.mjs` compares camera shots and counts I5 drawing breaks by save and cause, including held saves without cameras. After an 8800 build, `tools/ops/snap8800.py` asks whether a walk is due.
   The baseline lives in `artifacts/trainworld/walk/state.json`. Detached Windows launches share `lib/hidden.mjs`.

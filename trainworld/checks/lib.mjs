@@ -427,8 +427,20 @@ function editDistance(a, b) {
   }
   return row[b.length];
 }
-/** a city pack as the page sends it to the worker */
-export const workerPack = (id) => ({ id, header: readFileSync(new URL(`../data/packs/${id}.json`, import.meta.url), 'utf8'), bin: Uint8Array.from(readFileSync(new URL(`../data/packs/${id}.bin`, import.meta.url))).buffer });
+/** `id => ` the zone's city pack as the page sends it to the worker, for the zones `ids`. Its attractions are picked by
+ * the page's own `zoneAttractions`. */
+export async function workerPacks(ids) {
+  // the app's zone registry reads the page's address as it loads
+  globalThis.location ??= new URL('http://localhost/');
+  const app = await loadApp(`
+    export { zoneAttractions } from '@app/src/workers/demandAttractions.ts';
+    export { loadAttractions } from '@app/src/game/attractions.ts';`);
+  // a list that fails to load comes back empty, which would solve with no attractions and pass
+  if (!(await app.loadAttractions()).n) throw new Error('the attractions did not load');
+  const attractions = new Map(await Promise.all(ids.map(async (id) => [id, await app.zoneAttractions(id)])));
+  const file = (id, ext) => readFileSync(new URL(`../data/packs/${id}.${ext}`, import.meta.url));
+  return (id) => ({ id, header: file(id, 'json').toString('utf8'), bin: Uint8Array.from(file(id, 'bin')).buffer, attractions: attractions.get(id) });
+}
 /** the zones' market packs, as the page sends them */
 export const marketPacks = (ids) => ids.map((id) => ({ id, pack: readFileSync(new URL(`../data/packs/${id}.market.json`, import.meta.url), 'utf8') }));
 /** the world market's rows, which the page sends with the first market pack (T-776) */
