@@ -11,10 +11,11 @@ platforms' end, as the drawing tool puts one (nearer, where the next node that s
 A line that runs through a junction leaves it by another side than it came in; it reverses only where the real line
 does. A line whose first and last stop are one station runs through that too, unless it comes back within PARALLEL of the
 track it left by. Where lines run between a junction's ends in a way two sides can't hold (three ends, a line between each two),
-it is built end by end (`arms`, T-8240): a junction node on each end's own track, facing along it, and a track of its
-own between two of them for each pair of ends with a line, with its own platforms halfway where lines stop. Lines that
-end there, or turn back at the stop on one end, get a dead-end track straight on from it. The other groups with a pair
-beside one of its ends are built the same way, so the pairs leave it in the order they lie on their piece.
+or a stop's junction would stand past the other end of a short piece, it is built end by end (`arms`, T-8240): a
+junction node on each end's own track, facing along it, and a track of its own between two of them for each pair of ends
+with a line, with its own platforms halfway where lines stop. Lines that end there, or turn back at the stop on one end,
+get a dead-end track straight on from it. The other groups with a pair beside one of its ends are built the same way, so
+the pairs leave it in the order they lie on their piece.
 A line end with under TURN_CLEAR between its platform and the next node or platform, where trains
 turn, stands farther out by what is missing, its track running on past the stop (T-8135).
 A group with no stops is one
@@ -37,6 +38,7 @@ No node gets more than a game node's 8 edge ends (MAX_PORTS), the limit a player
 A group that needs none of these is built exactly as before."""
 import math
 from collections import Counter, defaultdict
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -384,9 +386,6 @@ def track_model(doc, polys, net, farther=frozenset()):
             return max(platform_s(*m, side, dead, tram=tram), max(sections(li, j), default=SECTION_S))
         mload = {m: sum(max(clines[li]["tph"][:2]) * hold_s(m, li, j) for li, j in v) / 3600 for m, v in moves.items()}
         n = min(max(1, math.ceil(sum(mload.values()) / PLAT_LOAD - 1e-9)), most, len(moves))
-        if n > 1:
-            st["stations with more than one platform track"] += 1
-            st["platform tracks added"] += n - 1
         bins, track = [0.0] * n, {}
         for m in sorted(moves, key=lambda m: -mload[m]):
             k = int(np.argmin(bins))
@@ -397,6 +396,9 @@ def track_model(doc, polys, net, farther=frozenset()):
 
     def lay_platforms(mid, perp, n, plat, s):
         """n platform tracks of a station side by side about mid: their nodes."""
+        if n > 1:
+            st["stations with more than one platform track"] += 1
+            st["platform tracks added"] += n - 1
         first = len(nodes)
         for k in range(n):
             q = mid + perp * PAIR_GAP * (k - (n - 1) / 2)
@@ -473,27 +475,9 @@ def track_model(doc, polys, net, farther=frozenset()):
         by_arms.append(s["name"] if stops else "a junction")
         return True
 
-    by_arms = []
-    coloured = {g: colour(ends) for g, ends in groups.items()}
-    # the groups to build arm by arm: those two sides can't hold, and any with a pair beside one of their arms. A
-    # station at the junction's middle has a heading between its arms', which would swing its pair across the others
-    at_end = defaultdict(set)
-    for g, ends in groups.items():
-        for pid, _, end in ends:
-            at_end[(pid, end)].add(g)
-    armed, todo = set(), [g for g, (_, crosses) in coloured.items() if not crosses]
-    while todo:
-        g = todo.pop()
-        if g not in armed:
-            armed.add(g)
-            todo += [h for pid, _, end in groups[g] for h in at_end[(pid, end)]]
-    for g, ends in groups.items():
-        sets, crosses = coloured[g]
-        if g in armed and arms(g, ends):
-            continue
-        if not crosses:
-            st["through moves that cannot all be on opposite sides"] += 1
-        pts = np.array([pair_poly[e[:2]][0] if e[2] == 0 else pair_poly[e[:2]][-1] for e in ends])
+    def sided(g, ends):
+        """A group laid on two sides of one heading: the heading, each end's side, whether the lines set a side over the
+        geometry, `side_off`, and where it has stops its platforms and how far out its junction on each side stands."""
         us = [out_dir(e) for e in ends]
         h0 = math.atan2(us[0][1], us[0][0])
         v = sum((1 if math.cos(math.atan2(u[1], u[0]) - h0) >= 0 else -1) * u for u in us)
@@ -504,28 +488,18 @@ def track_model(doc, polys, net, farther=frozenset()):
         # end geometry says (a node joining cut points apart can point an end backwards); geometry
         # picks only which way round each connected set lies
         side = {}
-        for comp in sets:
+        for comp in coloured[g][0]:
             agree = sum(1 for e, c in comp.items() if geo[e] == c)
             flip = agree * 2 < len(comp)
             for e, c in comp.items():
                 side[e] = (1 - c) if flip else c
-        if any(side[e] != geo[e] for e in ends):
-            st["groups with a side set by the lines over the geometry"] += 1
-            reoriented.append(g)
+        turned = any(side[e] != geo[e] for e in ends)
+        if turned:
             v = sum((1 if side[e] == 1 else -1) * u for e, u in zip(ends, us))
             if np.hypot(*v) > 1e-9:
                 h = math.atan2(v[1], v[0])
                 hv = np.array([math.cos(h), math.sin(h)])
-        base = pts.mean(0)
-        while any(np.hypot(*(base - q)) < NUDGE for q in placed):
-            base = base + 8.0 * np.array([-hv[1], hv[0]])
-        placed.append(base)
-        stops = gstops.get(g, [])
-        per_side = [sum(1 for e in ends if side[e] == s) for s in (0, 1)]
-        # T-3790: a side with more ends than a junction takes beside one platform edge shares half the
-        # junction's ports through fans (`fan_out`), leaving the other half for platforms
-        per_port = [p if p < MAX_PORTS else MAX_PORTS // 2 for p in per_side]
-        perp = np.array([-hv[1], hv[0]])
+        base = np.array([pair_poly[e[:2]][0] if e[2] == 0 else pair_poly[e[:2]][-1] for e in ends]).mean(0)
 
         def side_off(sd, most):
             """How far along the heading a junction on side sd stands: short of the next node that side
@@ -534,30 +508,74 @@ def track_model(doc, polys, net, farther=frozenset()):
             far = [float((pair_poly[e[:2]][-1 if e[2] == 0 else 0] - base) @ (sgn * hv)) for e in ends if side[e] == sd]
             room = min([f for f in far if f > 1.0], default=math.inf)
             return min(most, max(0.4 * room, JUNCTION_MIN)), room
-        tram = tram_only(g)
+        per_side = [sum(1 for e in ends if side[e] == s) for s in (0, 1)]
+        s = SimpleNamespace(hv=hv, side=side, turned=turned, base=base, side_off=side_off, per_side=per_side, off={})
+        stops = gstops.get(g, [])
         if stops:
-            s, plat = station_of(stops, tram)
+            tram = tram_only(g)
+            s.station, s.plat = station_of(stops, tram)
             # platform tracks: as many as the trains need (a terminus fed by one pair, London
             # Bridge's through lines), each a station node side by side with a junction each side
             dead = min(per_side) == 0
             moves = defaultdict(list)
             for li, j, a, b, stop in visits[g]:
                 moves[(a, b, stop)].append((li, j))
-            n_plat, track = share(moves, side, dead, max(1, MAX_PORTS - max(per_port)), tram)
-            sids = lay_platforms(base, perp, n_plat, plat, s)
-            plat_of.update({v: sids[k] for v, k in track.items()})
+            # T-3790: a side with more ends than a junction takes beside one platform edge shares half the
+            # junction's ports through fans (`fan_out`), leaving the other half for platforms
+            per_port = [p if p < MAX_PORTS else MAX_PORTS // 2 for p in per_side]
+            s.n_plat, s.track = share(moves, side, dead, max(1, MAX_PORTS - max(per_port)), tram)
+            s.reach = platform_reach(s.plat, dead)
+            # past the platform
+            s.off = {sd: side_off(sd, s.reach + TURN_CLEAR)[0] for sd in (0, 1) if per_side[sd] > 1 or (s.n_plat > 1 and per_side[sd] > 0)}
+        return s
+
+    by_arms = []
+    coloured = {g: colour(ends) for g, ends in groups.items()}
+    two_sided = {g: sided(g, ends) for g, ends in groups.items()}
+
+    def past_an_end(g, ends):
+        """Whether a junction of a stop would stand past the other end of a piece it joins: `side_off` measures ahead only,
+        and a short piece can turn aside."""
+        s = two_sided[g]
+        return any(s.side[e] in s.off and LineString(pair_poly[e[:2]]).length < s.off[s.side[e]] for e in ends)
+
+    # the groups to build arm by arm: those two sides can't hold, and any with a pair beside one of their arms. A
+    # station at the junction's middle has a heading between its arms', which would swing its pair across the others
+    at_end = defaultdict(set)
+    for g, ends in groups.items():
+        for pid, _, end in ends:
+            at_end[(pid, end)].add(g)
+    armed, todo = set(), [g for g, ends in groups.items() if not coloured[g][1] or past_an_end(g, ends)]
+    while todo:
+        g = todo.pop()
+        if g not in armed:
+            armed.add(g)
+            todo += [h for pid, _, end in groups[g] for h in at_end[(pid, end)]]
+    for g, ends in groups.items():
+        if g in armed and arms(g, ends):
+            continue
+        if not coloured[g][1]:
+            st["through moves that cannot all be on opposite sides"] += 1
+        two = two_sided[g]
+        hv, side, base, per_side, side_off = two.hv, two.side, two.base, two.per_side, two.side_off
+        if two.turned:
+            st["groups with a side set by the lines over the geometry"] += 1
+            reoriented.append(g)
+        while any(np.hypot(*(base - q)) < NUDGE for q in placed):
+            base = base + 8.0 * np.array([-hv[1], hv[0]])
+        placed.append(base)
+        perp = np.array([-hv[1], hv[0]])
+        if g in gstops:
+            sids = lay_platforms(base, perp, two.n_plat, two.plat, two.station)
+            plat_of.update({v: sids[k] for v, k in two.track.items()})
             sid = sids[0]
             chain = []
-            for sd in (0, 1):
-                if per_side[sd] > 1 or (n_plat > 1 and per_side[sd] > 0):
-                    # past the platform
-                    reach = platform_reach(plat, dead)
-                    off, _ = side_off(sd, reach + TURN_CLEAR)
-                    if off < reach + BRANCH_CLEAR:
-                        st["junctions inside a platform's clearance (no room)"] += 1
-                    q = base + (1 if sd == 1 else -1) * off * hv
-                    chain.append((sd, len(nodes)))
-                    nodes.append({"xy": q.round(3).tolist(), "level": LEVEL, "station": None})
+            for sd, off in two.off.items():
+                if off < two.reach + BRANCH_CLEAR:
+                    st["junctions inside a platform's clearance (no room)"] += 1
+                q = base + (1 if sd == 1 else -1) * off * hv
+                chain.append((sd, len(nodes)))
+                nodes.append({"xy": q.round(3).tolist(), "level": LEVEL, "station": None})
             for e in ends:
                 j = next((n for sd, n in chain if sd == side[e]), sid)
                 node_of[e] = j
@@ -606,7 +624,9 @@ def track_model(doc, polys, net, farther=frozenset()):
             continue
         p, q = (np.array(nodes[n]["xy"]) for n in ends)
         line = LineString(poly)
-        if max(np.hypot(*(q - p)), abs(line.project(Point(q)) - line.project(Point(p)))) >= NUDGE:
+        # farther apart than the piece is long, they are something built beside it and not its two ends, unless there is no
+        # room for two however short it is
+        if np.hypot(*(q - p)) >= max(line.length, NUDGE) or abs(line.project(Point(q)) - line.project(Point(p))) >= NUDGE:
             continue
         a, b = (joined(n) for n in ends)
         if a != b:

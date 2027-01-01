@@ -1315,6 +1315,14 @@ def _one_way(cum, passes):
     return float(best.min()), out[::-1]
 
 
+def last_pass(way):
+    """Where a hop's way last passes the stop it starts at: 0, unless it goes over PASS_M off and comes back."""
+    off = np.hypot(*(way - way[0]).T)
+    near = np.flatnonzero(off <= PASS_M)
+    run = np.split(near, np.flatnonzero(np.diff(near) > 1) + 1)[-1]
+    return int(run[np.argmin(off[run])]) if run[0] else 0
+
+
 def filled(shape):
     """The route with points at most FILL_M apart, so a stop beside a long straight finds the route's nearest place."""
     way = np.diff(shape, axis=0)
@@ -1388,15 +1396,17 @@ def cmd_geom():
         nodes = [(p if i is None else best[i]).tolist() for i, p in zip(idx, xy)]
         for k in range(len(xy) - 1):
             i, j = idx[k], idx[k + 1]
-            seg = best[min(i, j):max(i, j) + 1] if i is not None and j is not None and abs(j - i) >= 2 else None
+            seg = None
+            if i is not None and j is not None:
+                seg = best[i:j + 1] if i <= j else best[j:i + 1][::-1]
+                seg = seg[last_pass(seg):]
+                seg = seg[:len(seg) - last_pass(seg[::-1])]
             slack = RAIL_SLACK if l.get("kind") == "commuter" and not l.get("hsr") else 2.0
             # an OSM relation's ways chained out of order make a hop far longer than it is
             if seg is not None and (l["feed"], l["route"]) in osm_shaped and \
                     np.hypot(*np.diff(seg, axis=0).T).sum() > slack * np.hypot(*(xy[k + 1] - xy[k])) + 1000.0:
                 seg = None
             if seg is not None:
-                if j < i:
-                    seg = seg[::-1]
                 seg = simplify(seg, 15.0)
                 hops.append(seg[1:-1].round(1).tolist())
             else:

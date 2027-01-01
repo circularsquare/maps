@@ -1297,14 +1297,14 @@ each running line must still have the train type in the table. Existing games ke
   A line that runs through a junction leaves it by another side than it came in,
   and reverses only where the real line does. A line whose first and last stop are one station runs through it like
   any other stop, unless it comes back within 25° of the track it left by. Where lines run between all three arms of a junction, each pair of
-  arms has its own track and platforms, and double tracks side by side leave it in the order they lie [T-8240]. Where
-  the junctions at the two ends of one piece of track stand under 6 m apart, both along it and across the map, they are
-  one junction halfway with one heading, unless it would take more than 8 ends. A station has one stop on a track, midway between the places
-  its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
-  next node or platform runs on past its stop by what is missing (the two ends of a line of two stops by half each), so trains have
-  room to turn. If an automatic build still cannot run a line because that end alone lacks room
-  for a crossover, it tries once more with that end another 30 m out before dropping the line.
-  A hop with no real track near (trams, monorails, people
+  arms has its own track and platforms, and double tracks side by side leave it in the order they lie [T-8240]. A junction
+  stands on the track it joins, never past the other end of a piece nor past the next junction along it. So a stop whose
+  junction would stand farther out than a piece beside it is long also gets a junction on each arm, and where the two ends of
+  one piece have junctions under 6 m apart along it, and nearer to each other than the longer of its length and 6 m, they are
+  one halfway with one heading, unless it would take more than 8 ends. A hop runs from where the line's drawing last passes
+  its stop to where it first reaches the next. A station has one stop on a track, midway between the places its lines stop
+  at, and a line end with under 30 m between its platform (all of it on one side there) and the next node or platform runs
+  on past its stop by what is missing (the two ends of a line of two stops by half each), so trains have room to turn. If an automatic build still cannot run a line because that end alone lacks room for a crossover, it tries once more with that end another 30 m out before dropping the line. A hop with no real track near (trams, monorails, people
   movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Trams, monorails and
   maglevs each have separate track and station nodes. Monorails and maglevs stay at +1 throughout
   because nearby mapped track often belongs to another line. Other track lies on its

@@ -180,6 +180,16 @@ class Rates(unittest.TestCase):
         self.assertEqual((ways[3][0], y[3][2:]), (440, [2000, -3]))
         self.assertEqual(y[4], [0, -805])
 
+    def test_a_hop_starts_where_the_line_last_passes_its_stop(self):
+        # trains turn round at the middle stop, and the drawing runs 500 m past it and back, as at Sodertalje hamn
+        tail = [[0, 0], [0.01, 0], [0.0145, 0], [0.01, 0.00003], [0, 0.005]]
+        stations = [(0, 0), (1112, 0), (0, 556)]
+        for shape, stops in ((tail, [0, 1, 2]), (tail[::-1], [0, 1, 2]), (tail, [2, 1, 0])):
+            g, = geometry({"r": shape}, stations, [{"kind": "tram", "route": "r", "stops": stops}])
+            ways = [LineString([g["nodes"][k], *h, g["nodes"][k + 1]]).length for k, h in enumerate(g["hops"])]
+            for way, want in zip(ways, (1112, 1243)[::1 if stops[0] == 0 else -1]):
+                self.assertAlmostEqual(way, want, delta=10)
+
     def test_the_shortest_of_the_drawings_that_pass_the_stops(self):
         # 0.001 degrees is 111 m. Paris 7's drawing past a stop and back lies nearer the stops than the right one, 11 m
         # beside them; the third cuts the corner past the middle stop, and the fourth ends before the last

@@ -162,10 +162,11 @@ class RealTramTests(unittest.TestCase):
     def test_junctions_with_no_room_between_them_are_one(self):
         """docs/architecture.md, "Real networks": a short piece gets one junction for its two ends, and only a piece
         joins junctions."""
-        def model_of(stops, pieces, routes, passed=(), bends={}):
+        def model_of(stops, pieces, routes, passed=(), bends={}, starts={}):
             """`stops` are points, `pieces` the pairs of them they join, `routes` the points each line runs by. No line
-            stops at those in `passed`, and a piece in `bends` runs by way of that point."""
-            polys = [np.array([stops[a], *bends.get((a, b), []), stops[b]], float) for a, b in pieces]
+            stops at those in `passed`, a piece in `bends` runs by way of that point, and one in `starts` is drawn from
+            that point on."""
+            polys = [np.array([starts.get((a, b), stops[a]), *bends.get((a, b), []), stops[b]], float) for a, b in pieces]
             called = [[n for n in r if n not in passed] for r in routes]
             path = [[[pieces.index((a, b)), 1, 0] if (a, b) in pieces else [pieces.index((b, a)), -1, 0]
                      for a, b in zip(r, r[1:])] for r in routes]
@@ -230,6 +231,42 @@ class RealTramTests(unittest.TestCase):
         self.assertEqual(junctions(model), 1)
         check_paths(model, [[0, 1, 3, 4], [0, 1, 5], [4, 3, 6]])
         check_headings(model)
+
+        # the junctions at a piece's two ends have passed each other by 4 m, as at Rome Termini, where the branches are
+        # drawn from beside the piece; farther apart than it is long, they stay two
+        pieces = [(0, 1), (1, 2), (2, 3), (1, 4), (2, 5)]
+        routes = [[0, 1, 2, 3], [0, 1, 4], [3, 2, 5]]
+        for long, apart, want in ((44, 14, 1), (29, 54, 2)):
+            with self.subTest(long=long, apart=apart):
+                stops = [(-500, 0), (0, 0), (long, 0), (500, 0), (500, 150), (-500, 3 * apart + 100)]
+                model = model_of(stops, pieces, routes, passed=(1, 2), starts={(1, 4): (30, 0), (2, 5): (18 - 2 * long, 3 * apart)})
+                self.assertEqual(junctions(model), want)
+                check_headings(model)
+                if want == 1:
+                    check_paths(model, [[0, 3], [0, 4], [3, 5]])
+
+        # a 4 m piece, with lines between all three arms at one end: its junction there and the one at the other end, drawn to
+        # one side, are 4.7 m apart, more than the piece is long but less than two junctions need
+        stops = [(-500, 0), (0, 0), (4, 0), (500, 0), (500, 150), (-500, 150)]
+        model = model_of(stops, pieces, [*routes, [4, 1, 2, 3]], passed=(1, 2), starts={(2, 5): (1, 13.5)})
+        self.assertEqual(junctions(model), 3)
+        check_paths(model, [[0, 3], [0, 4], [3, 5], [4, 3]])
+        check_headings(model)
+
+        # two pieces turn square aside from a stop: short ones, and each arm has its own junction, or the one junction
+        # past the platform stands beyond their ends and trams run there and back
+        pieces = [(0, 1), (1, 2), (1, 3), (1, 4), (3, 5), (4, 6)]
+        routes = [[0, 1, 2], [0, 1, 3, 5], [0, 1, 4, 6]]
+        for long, want in ((30, 4), (200, 1)):
+            with self.subTest(aside=long):
+                stops = [(-500, 0), (0, 0), (500, 0), (0.5, long), (0.5, -long), (0.5, long + 500), (0.5, -long - 500)]
+                model = model_of(stops, pieces, routes)
+                self.assertEqual(junctions(model), want)
+                check_paths(model, routes)
+                if want == 4:
+                    for line in model["lines"][1:]:
+                        laid = sum(length(reallevels.edge_line(model, model["edges"][v >> 1])) for v in line["path"])
+                        self.assertLess(laid, 1000 + long + 20)
 
         # two forks facing each other on separate pieces, their junctions 1 m apart
         stops = [(-500, 0), (0, 0), (500, 0), (500, 150), (600, 1), (100, 1), (-400, 1), (-400, 151)]
