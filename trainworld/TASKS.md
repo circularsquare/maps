@@ -453,7 +453,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8682 [P3] {L:track-rework} {waits:0.6's release branch (layouts and proof in report r-eca6ce07)} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
-- T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal
+- T-8716 [P3] {L:track-rework} {waits:T-8714 on master, same lines} Turn back signs where trains turn past a Terminal
   - Context: Release review 0.6, can wait 4; notes/T-8714-plan.md, Number 4: trains that stop on the way out and turn beyond a Terminal get no signs.
   - Goal: The signs show there, the platform the trains stop at stays recognisable, and a click on a sign turns them there.
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
