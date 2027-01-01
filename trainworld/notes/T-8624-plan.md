@@ -23,3 +23,10 @@ the rows load is counted before and after.
 
 **Checks:** typecheck, gates, the ts-tests that name marketRule, `t1148-market-rule.mjs`, one game look (Trip panel for a pair with a ferry). No change to expected results.
 No strings, no changelog item. Review: Opus (a wrong figure here would be quiet).
+
+## After the plan check (Neon, 12-31; notes/T-8624-check.md)
+
+- The order isn't promised by the pipeline: `write_table` appends in the rows' order, which happens to be sorted, and the sim sorts for itself (`sim/src/demand/intercity/drives.rs`).
+  So the `leastRt` pass checks each zone's list as it goes (each number above the one before and above the zone's own) and sorts that zone's records, 4 bytes each, if it isn't.
+  One test with an unsorted list.
+- Nobody else holds decoded pairs: the workers and the sim read the bytes. `driveOf` runs in no per-frame loop; the most is about 35,000 calls once per place in `placeTable`.
