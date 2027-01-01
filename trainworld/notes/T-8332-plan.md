@@ -41,4 +41,5 @@ No live queue: never run `rebuildq.py run` or touch `notes/rebuildq.json`.
 
 ## Production files
 - `trainworld/tools/rebuildq.py`
-- `cores.py#ahead`
+
+Also, outside trainworld/ (this list takes only paths under it): one line of the root file cores.py, function ahead. Change it in your tree's own root, touch nothing else there, and name it in your report; the landing is told.
