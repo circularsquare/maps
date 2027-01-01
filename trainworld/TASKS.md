@@ -455,7 +455,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
+- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening (taking, 2027-01-01, agent loadmem2)
   - Context: Part 2, after 0.6: the rest of the memory. Converting game-day-324 takes 1,116 MB, against 608 MB in 0.5.2.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md

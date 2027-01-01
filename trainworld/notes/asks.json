@@ -72,14 +72,6 @@
     "role": "main"
   },
   {
-    "id": "a-2027-01-01-13",
-    "title": "nothing now. Six draft texts are in section",
-    "text": "Ask Anita:** nothing now. Six draft texts are in section 8 for her review before the switch; landing 1 adds only \"Someone else is building. You're watching.\" (from r-a2a2aa03 T-5138, report)",
-    "since": "2027-01-01",
-    "by": "Plan: taking turns in the game",
-    "role": "main"
-  },
-  {
     "id": "a-2027-01-01-14",
     "title": "Faster commute recalculation",
     "text": "May a country's commutes be recalculated starting from the last answer, and not from zero each time? It should save about 5 of the 22 to 30 hours of data runs left after 0.6, if it's in before India's run. Accuracy stays within the same half percent. The one catch: recalculating the same country twice can give figures that differ by a fraction of a percent. I'd do it.",
@@ -117,6 +109,38 @@
     "text": "Ask Anita: are the title \"Holiday visitors\" and the color key \"Share of all visitors\" fine as worded? (from r-75565582 T-8563, report)",
     "since": "2027-01-01",
     "by": "Design: one country's regions, visitors ",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-20",
+    "title": "Two additions to the privacy page's paragraph on failure counts",
+    "text": "The privacy page's \"Failure counts\" paragraph needs two small additions, for 0.6. The game already tells the server when it fails. With a small change that waits for this yes, a report also says how much had been turned off to save memory and whether the game was still loading, and it is sent too when the game reopens by itself. No id, account or save goes with it, as before. (Reports of lost graphics have said how much was turned off for a while, so the page is a bit behind already.)\n\nNew paragraph, additions in capitals here only: When the game fails, for example when it can't load or loses its graphics, the page tells the server, ALSO IF THE GAME THEN REOPENS BY ITSELF. It sends the game version, whether you're on a phone or a computer, and one line about the error, with numbers, file paths and anything in quotes taken out. THE LINE CAN ALSO SAY HOW MUCH WAS TURNED OFF TO SAVE MEMORY, AND WHETHER THE GAME WAS STILL LOADING. No id, account or save goes with it. The server keeps a count for each day, for 400 days.\n\nMy pick: yes.",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-21",
+    "title": "West Jerusalem's visitors to the Old City",
+    "text": "For the update after 0.6. Attractions near a zone border get their full visitors from both zones today, so they count twice (4,291 of them, 8% of all visits). The fix shares the visitors by where people live nearby, and follows the game's border rules: for example, West Jerusalem and Ramallah exchange 20% of the trips they would without a border.\n\nShould visits to attractions use that 20% too? The Old City's attractions lie in Ramallah's zone in the game. At 20%, West Jerusalem's people make up 1 in 5 of its visitors, though they can walk in. At 50% it would be 38%, and with no border 55%. The Tel Aviv to Jerusalem line on the big save loses about 9 to 18% of its riders either way, since the Old City stops counting twice.\n\nMy pick: 50% for attractions between these two zones only, commutes stay as they are.",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-22",
+    "title": "Crossovers a later stop made useless",
+    "text": "For the update after 0.6, about the rule you said yes to last night (taking a crossover offer means all its crossovers get built). With automatic crossovers off, you build a line stop by stop. At stop 2 you accept an offer of two crossovers ($82.8M). At stop 3 you accept one more ($42.6M). Trains now turn at stop 3, so one of those at stop 2 has no use any more.\n\nShould Done build all three, or leave out the one that a later stop made useless? 8800 leaves it out today: it built two for $84.1M.\n\nMy pick: leave it out, as you asked on December 30 (\"disappear right when we know we no longer need them\"). Within one offer, everything is still built.",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-24",
+    "title": "A rule for track that goes on from a station",
+    "text": "May I add this to the track rules? New wording: \"Track you continue from a station (Shift+click) leaves it on the side you go on to, as if you had clicked the station.\" Old wording: none, no rule covers it. What changes for a player: holding Shift and drawing through a station goes on from its far end; today the next piece can start at the near end and lie over the platforms. My pick: yes.",
+    "since": "2027-01-01",
+    "by": "orch14",
     "role": "main"
   }
 ]

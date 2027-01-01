@@ -46,9 +46,9 @@ On master since 8800's 53eb28e4a, in 8800 (9b58e0ef2): T-8596, T-8599 to T-8601,
 | T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | on master, on 8800 since 06:59 |
 | T-8658 | The phone crash count says when a game died | built and reviewed, waits for Anita's yes on the privacy page |
 | T-8660 | The picked train stays bold while another is hovered | on master |
-| T-8663 | Phone: the real network picker opens on the city picked | being built |
+| T-8663 | Phone: the real network picker opens on the city picked | on master, in the 08:05 build |
 | T-8664 | A new port on an island takes the island's name | out: the map has no name for Alcatraz, needs our own island names (data run after 0.6) |
-| (small-fixes) | Track continued through a station starts at its far end | old fault, in 0.5.2.1 too; being planned, in if clean by the cut (sim/, needs a full round) |
+| T-8668 | Track continued through a station starts at its far end | written, in review; in if clean |
 | T-8645 | Dakhla's stations again: 2,188 of them searched 204 million map squares, now 12 | finished, reviewed; lands with the next sim round |
 | T-8581 | The first visit stands still about 6 s before the menu | planned for the update after 0.6 (changes the start in every browser, needs a phone and Firefox first) |
 | T-8640 | Quick clicks on a new line answer in 0.2-0.3 s on a big save (was over 3) | on master, on 8800 |
