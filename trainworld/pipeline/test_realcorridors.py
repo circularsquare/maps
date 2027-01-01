@@ -179,6 +179,29 @@ class DoubleTrackTests(unittest.TestCase):
         self.assertEqual(piece["tracks"], 2)
 
 
+class SpareTrackTests(unittest.TestCase):
+    """docs/architecture.md "Real networks": a line keeps off another agency's track where it has its own."""
+
+    def tracks_taken(self, joined):
+        """The chain each line takes: the subway's busiest, another operator's of the subway's feed, and PATH's. All their
+        stops lie nearest the subway's used track (0), then its spare one (1), then PATH's (2), joined to neither."""
+        from realcorridors import route_hops
+
+        graph = _fake_graph([([[0, y], [1000, y], [2000, y]], a, b, 1, 4)
+                             for y, a, b in ((0, 0, 1), (4, *((0, 1) if joined else (2, 3))), (-9, 4, 5))])
+        lines = [dict(kind="metro", feed=feed, operator=operator, tph=[tph])
+                 for feed, operator, tph in (("subway", "A", 10), ("subway", "B", 5), ("path", "PATH", 2))]
+        geo = [{"nodes": [[100, 0], [1900, 0]], "hops": [None]}] * len(lines)
+        hops, _ = route_hops(graph, {"lines": lines}, geo)
+        return [[c for c, _, _ in h["legs"]] for h, in hops]
+
+    def test_only_another_agency_is_kept_off_the_spare_track(self):
+        self.assertEqual(self.tracks_taken(joined=True), [[0], [1], [2]])
+
+    def test_spare_track_joined_to_nothing_is_free(self):
+        self.assertEqual(self.tracks_taken(joined=False), [[0], [1], [1]])
+
+
 class HighSpeedTests(unittest.TestCase):
     def test_long_main_line_bend_must_follow_any_mapped_shape(self):
         from realcorridors import route_hops

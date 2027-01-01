@@ -1294,7 +1294,8 @@ each running line must still have the train type in the table. Existing games ke
   and over 300 m longer than shipped. Smaller moves and gains are only named, and `realauto.py compare` prints the same
   without shipping [`pipeline/realcompare.py`]. Between stations it follows the
   real track: each hop routed over the real-network graph (the track tool's router and fit,
-  run when the saves are built, never in the game); lines on the same real track share double-track
+  run when the saves are built, never in the game), off another agency's track, used or spare, where
+  the line has its own [T-8641]; lines on the same real track share double-track
   pairs, as many as their trains need. One operator's main lines share whatever tracks the map shows there (networks made
   from OSM name no operator, so all their main lines do), and get a pair more only where one would be over full by the
   planner's estimate (`APART_LOAD_RAIL` in `pipeline/realcorridors.py`) [T-8573]. Where track leaves a node, the builder takes the first turn of 45° or less

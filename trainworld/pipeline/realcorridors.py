@@ -58,7 +58,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import realconfig  # noqa: E402
 import realnet  # noqa: E402
-from realroute import length, far_from  # noqa: E402
+from realroute import CELL, length, far_from  # noqa: E402
 from realshared import PARALLEL, along_dir, track_model  # noqa: E402
 from reallevels import assign as assign_levels, edge_line  # noqa: E402
 
@@ -81,7 +81,7 @@ PACK_LOAD, PACK_LOAD_RAIL = 0.9, 0.6
 # busiest shared pair is 1.0): past it, the lines were laid on one chain by the router. Main-line
 # trains fall well short of those asked once a pair is past 1.0 (notes/T-8573.md)
 APART_LOAD, APART_LOAD_RAIL = 1.15, 1.0
-# a chain's cost, second routing, for a line of another class than the one with most trains on it
+# a chain's cost, second routing, for a line that has no claim to it (`route_hops`)
 OTHER_CLASS = 3.0
 # a chain's cost, second build, on a piece the first found over MAX_LOAD with several routes
 AVOID = 3.0
@@ -150,7 +150,10 @@ def route_hops(graph, net, geo, avoid=frozenset()):
     class than the one with most trains on it the first time, so a line the router laid on its
     neighbour's track (the Bakerloo on the Northern's tunnel to Waterloo, the Piccadilly on the
     District's at South Kensington) takes its own where OSM has it, and keeps the shared one where
-    there is none (the Piccadilly on the Metropolitan to Uxbridge)."""
+    there is none (the Piccadilly on the Metropolitan to Uxbridge). A chain no line took the first
+    time costs as much more for a line of another agency (`feed`) than the trunk it is part of: the
+    subway's spare tracks lie nearer PATH's stops in Manhattan than PATH's own. Lines of one agency
+    may take each other's spare track, as the one that took none may be the one it is for."""
     lines = net["lines"]
     fam_of, why = [], Counter()
 
@@ -193,9 +196,13 @@ def route_hops(graph, net, geo, avoid=frozenset()):
         for g in {grp.find(c) for r, _ in hs if r is not None for c, _, _ in r[3]}:
             trains[g][cls[li]] += lines[li]["tph"][0]
     owner = {c: trains[grp.find(c)].most_common(1)[0][0] for c in used}
+    feeds = defaultdict(set)
+    for l, o in zip(lines, cls):
+        feeds[o].add(l.get("feed"))
+    spare = spare_owners(graph, owner) if len(set().union(*feeds.values())) > 1 else {}
     out, rerouted = [], Counter()
     for li, (l, g) in enumerate(zip(lines, geo)):
-        other = {c for c, o in owner.items() if o != cls[li]}
+        other = {c for c, o in owner.items() if o != cls[li]} | {c for c, o in spare.items() if l.get("feed") not in feeds[o]}
         extra = {c: OTHER_CLASS for c in other}
         for c in avoid:
             extra[c] = extra.get(c, 1.0) * AVOID
@@ -273,34 +280,60 @@ def connector(graph):
     return connected
 
 
-def track_groups(graph, chains):
-    """Chains of one trunk whatever lines use them: parallel within NEAR for MIN_RUN, same family,
-    both in tunnel or both not, joined by track within CONNECT_M (a pair's two tracks, mapped as
-    two ways; a four-track trunk). Union over chain ids."""
-    chains = sorted(chains)
-    if not chains:
-        return Union()
-    samp = [chain_samples(graph, c) for c in chains]
+def trunk_pairs(graph, chains, spare=()):
+    """Pairs of chains of one trunk: parallel within NEAR for MIN_RUN, same family, both in tunnel or
+    both not, joined by track within CONNECT_M (a pair's two tracks, mapped as two ways; a four-track
+    trunk). With `spare`, only pairs of one of `chains` and one of `spare`, in that order. Yields
+    (chain, other, the other's samples beside the first)."""
+    ids = sorted(chains) + sorted(spare)
+    if not ids:
+        return
+    samp = [chain_samples(graph, c) for c in ids]
     xy = np.concatenate([p for _, p, _ in samp])
     hd = np.concatenate([h for _, _, h in samp])
     own = np.concatenate([np.full(len(a), i) for i, (a, _, _) in enumerate(samp)])
-    tree = cKDTree(xy)
-    hits = Counter()
-    for i, j in tree.query_pairs(NEAR, output_type="ndarray"):
-        a, b = own[i], own[j]
-        if a != b and parallel(hd[i], hd[j]):
-            hits[(min(a, b), max(a, b))] += 1
+    pairs = np.sort(cKDTree(xy).query_pairs(NEAR, output_type="ndarray"), axis=1)
+    if spare:
+        pairs = pairs[(own[pairs] < len(chains)).sum(1) == 1]
+    hits = defaultdict(list)
+    for i, j in pairs:
+        if own[i] != own[j] and parallel(hd[i], hd[j]):
+            hits[(own[i], own[j])].append(j)
     connected = connector(graph)
-    u = Union()
-    for c in chains:
-        u.find(c)
-    for (a, b), n in hits.items():
-        ca, cb = chains[a], chains[b]
-        if n * STEP < MIN_RUN or graph.fam[ca] != graph.fam[cb] or bool(graph.flags[ca] & 4) != bool(graph.flags[cb] & 4):
+    for (a, b), js in hits.items():
+        ca, cb = ids[a], ids[b]
+        if len(js) * STEP < MIN_RUN or graph.fam[ca] != graph.fam[cb] or bool(graph.flags[ca] & 4) != bool(graph.flags[cb] & 4):
             continue
         if connected(ca, cb):
-            u.join(ca, cb)
+            yield ca, cb, js
+
+
+def track_groups(graph, chains):
+    """Chains of one trunk (trunk_pairs) whatever lines use them. Union over chain ids."""
+    u = Union()
+    for c in sorted(chains):
+        u.find(c)
+    for a, b, _ in trunk_pairs(graph, chains):
+        u.join(a, b)
     return u
+
+
+def spare_owners(graph, owner):
+    """{chain: class} for the chains no line took that are of one trunk with some of `owner`'s
+    ({used chain: class}): the class whose chains run beside it longest."""
+    cells = set()
+    for c in owner:
+        p = chain_samples(graph, c)[1]
+        for dx in (-NEAR, NEAR):
+            for dy in (-NEAR, NEAR):
+                cells.update(map(tuple, ((p + (dx, dy)) // CELL).astype(int).tolist()))
+    spare = {c for cell in cells for c in graph.grid.get(cell, ())} - owner.keys()
+    if not spare:
+        return {}
+    beside = defaultdict(lambda: defaultdict(set))
+    for c, s, js in trunk_pairs(graph, owner, spare):
+        beside[s][owner[c]].update(js)
+    return {s: max(by, key=lambda o: len(by[o])) for s, by in beside.items()}
 
 
 def map_chains(graph, net, hops):
