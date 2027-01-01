@@ -88,6 +88,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8664 [P2] {L:small-fixes} A port on an island takes the island's name (taking, 2027-01-01, agent portname)
   - Context: On 8800 (9e1e21a3d) a new ferry port on Alcatraz is named Fisherman's Wharf: a new port takes the nearest street name within 400 m, then the nearest small neighborhood, here 2 km away. Islands are never looked at. Not for ports beside a named sight: the Ferry Building's would become Vaillancourt Fountain.
   - Goal: A new port within 400 m of an island's label on the map is named after the island, if that name is free.
+- T-8667 [P3] {L:small-fixes} The line drawing program takes less time to prepare
+  - Context: Measured for T-8581 (notes/T-8581-2-plan.md): on a first visit the browser prepares 20 WebGL programs, and the one for lines takes about half of it, 5.2 of 9.3 s on a busy computer. Trains take 3.0. After T-8581's second step the menu no longer waits for them, but the map does, and Firefox still freezes.
+  - Goal: The lines program is prepared in clearly less time on a first visit, with lines drawn exactly as before.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -386,9 +389,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way (taking, 2027-01-01, agent ringway)
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
-- T-8656 [P3] {L:real-networks} A track graph older than its map is refused
-  - Context: Graphs for China, India and Türkiye, cut again, are better: hops off track 335 to 142, one hop in Bengaluru worse (notes/T-8656.md has the commands). Put them in place once T-8641's trials end. No step cuts a graph again after a new extract: realnet.line_graph should refuse an older one, as it does a missing one. After T-8571.
-  - Goal: Routing never uses a track graph older than its region's map
 - T-8657 [P4] {L:real-networks} Real lines get the train that still fits
   - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. Rome's FL7 4.8 to 3.7 an hour on master, 7.3 with T-8572. Likely the same, not traced: Berlin's 93 Bisamkiez 2.1 to 1.1, S46 7.9 to 6.0 (scratch/t8572/proof/ber_compare.txt). First count what is left with T-8572 and T-8593 on master.
   - Goal: No line in the starting networks loses a train its track has room for
