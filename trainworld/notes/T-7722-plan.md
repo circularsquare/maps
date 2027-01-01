@@ -102,6 +102,7 @@ Kalchini to `faa` (227 km2), `tmu` gives Sualkuchi and Bihdia to `guw` and `dlg`
 - `trainworld/docs/data-register.md` (Nepal's row: "Indian packs still hold some Nepali land" goes; India's and Bhutan's rows name the line, OSM, ODbL)
 - `trainworld/notes/T-3764-himalaya.md` (the `held_land` claim), `trainworld/notes/zone-fixes-by-country.md` (Bhutan's line on Samdrup Jongkhar)
 
+## Readers
 Readers of `LINES` (grep): `osm_units.py:587-590` line_cut, `zone_borders.py:48-50` own_side, `world_plan.py:70` re-export. Owner: `country_rules.py:52`.
 Derived state: the line file, made again only when Nepal's or Bhutan's map file is read anew.
 
