@@ -1,57 +1,66 @@
 # T-8657 plan: real lines get the train that still fits
 
-P4, for the next rebuild of the real networks after 0.6. Counts and causes: `notes/T-8657.md`.
+P4, for the next rebuild of the real networks, after T-8653 and T-8661. Counts and causes: `notes/T-8657.md`. Check: `T-8657-check1.md`.
 
 **Rule:** where a place is too full, lines are rounded to whole trains one at a time, and the room each rounding leaves is shared
 among the lines not yet rounded.
 
 ## Why
 `fit_once` cuts all lines at a full place by the same percentage, then rounds each down by itself, so the room from 13 roundings
-goes to nobody. About 186 lines could have some 117 more trains an hour (0.6% of all). Small lines lose most: tram 93 in Berlin runs 1 of its 2 trains.
+goes to nobody. About 186 lines could have some 117 more trains an hour (0.6% of all). Small lines lose most: tram 93 in Berlin
+runs 1 of its 2 trains. A repeat pass has the same fault: a place a hair over 90% can cost every line there a train, where one would do.
 
 ## Who gets the train
-Next to be rounded is the line that loses the smallest share of its trains by it (4.1 trains to 4 before 1.85 to 1). Equal shares: the lower line
-number. So a line that would lose half its service waits longest and has the best chance that the others' leftovers make it whole.
-Fair by share, and the same on every run. No line gets more than it was first given (what it asks, in whole trains).
-Only the last line rounded at a place leaves room unused, less than one train of it.
+Next to be rounded is the line that loses the smallest share of its trains by it (4.1 trains to 4 before 1.85 to 1), so a line that would
+lose half its service waits longest for the others' leftovers. A line rounded up to its one train (two for a two-way ring) loses
+nothing, so it goes first and the rest see the room it takes. No line gets more trains than it had before the pass.
+**Ties:** lines that would lose the same share (within a millionth) are rounded in the same turn. Equal lines then run equal trains,
+and a spare train that only one of them could have stays unused. That is fairer than picking by line number, and leaves
+`assert_eq!(a, b)` in the merge test as it is.
 
 ## Steps
-1. **Find the second cause first** (30 minutes, stop and report if it isn't clear). In a scratch probe, print Tokyo's Tozai
-   Line at each pass: trains, rate, round trip, and its fullest places. It ends at 35 trains where 40 look right. If the cut is measured
-   while too many trains run, set the rates, rebuild, and measure again before rounding. If use really jumps near 27 an
-   hour, leave it and say so. Don't add a step that hands trains out afterwards.
-2. In `fit_once`, per demand row and after the first `fill`, loop over the cut lines: pick the next line by the rule, round it down
-   (at least one train, two for a two-way ring, never more than the row above), store its whole-train rate as the line's rate, leave
-   it out of `want`, and call `fill` again for the rest. `fill` already counts lines outside `want` as taking room at their own rate, so
-   it needs no change. The round trip stays the one from the rebuild at the cut rates, as now.
-3. One line of text in `docs/architecture.md` ("Real networks", the sentence on rounding down).
+1. **Probe the second cause first** (30 minutes; stop and report if it isn't clear). `notes/T-8657.md` rules out the three readings so far. In
+   a scratch probe, print for Tokyo's Tozai and Chiyoda Lines and, as a good case, the Asakusa Line: trains, rate and round trip before
+   and after `allocate_unallocated`, and in each pass the rate `fill` gives, the round trip read, the trains set, and the place that
+   limited the line with every line there (also places under half full, which the files leave out). Either the rate was cut or the round
+   trip was short: Tozai's 35 trains are 23.7-24.4 an hour at its 88.5 minutes, or 27 an hour at 78-80 minutes.
+2. `fit_once`, in this order:
+   - The first `fill`, the rates and the rebuild stay as now. **The round trip is read once per pass, right after that rebuild**, and used for
+     everything below; the next pass catches what the whole trains change.
+   - Per demand row, each line's `want` becomes the trains it had before the pass (never more than the row above now has) at that round trip, over `TARGET`.
+   - Loop: `fill`; stop when it cuts no line that isn't rounded; else round the next line by the rule and give its whole-train rate
+     **over `TARGET`** as both its `want` and its `base`, the others having a `base` of 0. `fill` serves `base` first and shares only
+     what is left, so rounded lines hold their room, all rates are on one scale, and neither `fill` nor the network's own rates change.
+3. Keep `fit_trains` as it is: up to 5 passes, trains only going down.
+4. `docs/architecture.md`, "Real networks": the sentence on rounding down.
 
-Time: one `fill` per cut line per row, at most about 75 lines (London). If that adds over 10% to a city's build, round
-all lines of separate places in the same turn.
+Time: one `fill` per cut line per row, at most about 75 lines (London). If that adds over 10% to a city's build, round the next line of
+every separate place in the same turn.
+
+## Why not start each pass again from what the lines asked
+It doesn't replace the rounding order. How long a train holds a place is fixed, so the same asks give the same rates from `fill` in every
+pass; only the round trips differ, and the rounding still leaves its room to nobody. It can also swing: one line's train back lengthens
+another's trip, which takes a train from a third, and the 5th pass could stop on a state over 90%. Going only down always ends.
 
 ## What may move in cities that are fine
-Nothing where no line is cut: 35 of the 63 cities have no such room and most of them have no short line at all. Elsewhere only the trains of lines at a full place, and the
-waits of lines that share track with them. Routes, stops and platforms are settled before this step. A line can also lose a train
-it has now, where that train goes to a smaller line; the city comparison lists every one.
+Nothing where no line is cut. Elsewhere only the trains of lines at a full place, and the waits of lines that share track with them. A line can
+lose a train it has now, where that train goes to a smaller line; the city comparison lists every one.
 
 ## Proof
-- A unit test: three lines on one track, room for the sum but not for each rounded up; one has two trains. Today it gets one; then it
-  keeps two, the place stays at or under 90%, and a second run gives the same counts.
-- Full Rust tests.
-- City builds before and after with the same binary otherwise: Berlin, Melbourne, London, Tokyo (step 1), and Bucharest (`bue`) as a city that
-  must come out identical. Done when no place is over 90%, no line falls below 60% of what it ran, and `t8657.py` finds room for
-  a whole train on no line that shares its fullest place, other than rings.
-- Ring and doubled lines: build after T-8653 and T-8661 land, so their changes aren't mixed in.
+- A new unit test: three lines on one track with room for the sum but not for each rounded up, one of them with two trains. Today it gets one;
+  then it keeps two, and a second run gives the same counts. No place ends over `TARGET` in any row, unless every line there is at its one-train floor.
+- The existing merge test passes unchanged. Full Rust tests.
+- City builds before and after: Berlin, Melbourne, London, Tokyo, and Bucharest (`bue`), which must come out identical. Done when no place is
+  over 90% (but for that floor), no line falls below 60% of what it ran, and `t8657.py` finds room for a whole train on no line that
+  shares its fullest place, other than rings and ties.
 
 ## Production files
-- `trainworld/sim/src/real_finish.rs#fit_once#fit_trains` and its test (new)
+- `trainworld/sim/src/real_finish.rs#fit_once` and its test (new)
 - `trainworld/docs/architecture.md`
 
 ## Size
-About 40 lines and one test. Claude Opus, 90 minutes: 30 for step 1, 30 for the code and test, 30 for the builds. Similar: T-8551.
+About 50 lines and one test. Claude Opus, 100 minutes: 30 for step 1, 40 for the code and test, 30 for the builds. Similar: T-8551.
 
 ## Unsure
-- Step 1: 28 lines and up to 42 trains an hour (Tokyo mostly) depend on it, and there may be no room there at all.
+- Step 1 covers 28 lines and up to 42 trains an hour, mostly Tokyo. Its fix isn't planned here: report it before building it.
 - The room is estimated from each place's average train, so the true gain can be smaller.
-- Worth it? About 1% more trains in all, and no player has reported it. The case for it is the lines with one or two trains, which
-  could run twice as often, and that it replaces a step instead of adding one. It isn't worth a rebuild of its own.
