@@ -29,6 +29,24 @@ Web research, 31 December 2026. Standard 12 m bus = 1.0.
 | Double decker accelerates slower | Not shown either way. No 0 to 50 km/h figures found. Power to weight is similar or lower than a 12 m, on weak data. |
 | Both are slightly slower than standard | One Montreal study supports it for articulated (about 5% longer trips). Nothing found for double deckers. |
 
+## Mexico City (the game's reference)
+
+Metrobús Line 7 on Paseo de la Reforma: 90 Alexander Dennis Enviro500 double deckers, diesel Euro VI, in service since 2018.
+
+| | Standard 12 m | Articulated 18 m | Double decker | Ratios (articulated / double) |
+|---|---|---|---|---|
+| Total riders | 90 to 100 | 160 | 130 | 1.6 to 1.8 / 1.3 to 1.45 |
+| Seats | not found | 40 (one model) | 86 | double has 2.15 times the articulated |
+| Price per bus | diesel not found | diesel not found | MXN 11 million, 2017 | no same year ratio |
+| Diesel per km | 0.59 L | 0.77 L | not found | 1.3 / none |
+| Maintenance per km | MXN 3.4 | MXN 3.6 | not found | 1.06 / none |
+
+- **Double decker:** 12.93 m long, 4.14 m tall, 130 riders: 57 seats upstairs (no standing there), 29 seats and 44 standing downstairs ([El Universal](https://www.eluniversal.com.mx/metropoli/cdmx/metrobus-de-doble-piso-en-reforma-esta-listo/)). The maker also says 130 riders and 86 seats ([Alexander Dennis](https://www.alexander-dennis.com/alexander-dennis-wins-deal-to-take-high-capacity-transport-to-new-heights-in-mexico-city/)). The study below calls it 12 m.
+- **Other sizes:** Metrobús runs 438 articulated buses of 160 riders, 70 low floor 12 m buses of 100 and 153 double articulated of 240. Running costs above come from the same [ICCT study, about 2021](https://theicct.org/wp-content/uploads/2022/03/hdv-latam-estrategia-despliegue-flota-electrica-sistema-corredores-transporte-publico-ciudad-mexico-metrobus-lineas-3-y-4.pdf), which uses 90 riders for the 12 m bus in its cost comparison. The two fuel figures come from different lines. The 40 seats are for a Mercedes O500 MA ([Mercedes-Benz Mexico](https://autobusesmercedesbenz.com.mx/mercedes-benz-autobuses-da-el-banderazo-de-salida-a-76-autobuses-articulados-para-el-sistema-metrobus/), search summary).
+- **Price:** MXN 11 million each, paid in pounds over 10 years ([Excélsior](https://www.excelsior.com.mx/comunidad/2017/08/01/1179018), [La Silla Rota](https://lasillarota.com/metropoli/2017/8/27/unidades-de-metrobus-reforma-se-pagaran-en-libras-esterlinas-105813.html)). Excélsior says that is up to MXN 4.5 million more than a Euro V **double** articulated bus. No diesel 12 m or 18 m price was found. For battery buses only: articulated about MXN 13 million (Metrobús, 2022 estimate) and 12 m about MXN 8.2 million before tax (the city's other bus operator, RTP, 50 buses for MXN 408 million). That is about 1.6 times, but different buyers and tax treatment. Both are search summaries.
+- **Boarding:** riders get on by the front door only and off by the rear, and tap the card on the bus ([El Universal](https://www.eluniversal.com.mx/metropoli/cdmx/lo-que-debes-saber-para-usar-la-linea-7-del-metrobus/), 2018). A counter by the stairs shows room upstairs. Some end stations were to have turnstiles ([Excélsior](https://www.excelsior.com.mx/comunidad/2018/03/01/1223697)). Newer payment arrangements were not checked. No dwell time figures found.
+- **Speed:** no top speed or limit found, and no acceleration. The ICCT study gives average speeds of 18.8 km/h for articulated (Line 3) and 19.0 km/h for 12 m (Line 4), on different lines.
+
 ## 1. Seats and total riders
 
 | Bus | Seats | Total | Source |
