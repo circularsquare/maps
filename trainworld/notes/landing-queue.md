@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 23:15)
+# Trees waiting to land (landing agent, 01-01 00:50)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,8 +16,8 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in (12-31, newest first): T-8615 landing 1 (de4556766, open for landing 2, the darker line; its tree t8615 stays), T-8591 (814806fb6), T-8599 with T-8600 and T-8601 (2731c5dcc), the Load to break even hover (60c62c08f), the Track window's text cuts (99c42acb4), T-8621 (cbae63a40), T-8618 with T-8619 (8e622467e), T-8606 (9dbf1e5e6), T-8617 (341574a74), T-8596 (a1391a530), T-8616 (3962b2285), T-8605 with T-8608 and T-8613 (47393f438), all closed. Still open from before: T-8590 (its last round), T-8582 (B2), T-8581 (a phone look and a timed start).
-Running: the full set on T-8589 (in its own tree t8589, sim/ f6171328).
+Last in (01-01 and 12-31, newest first): T-8630 (9bb14124f and 952a7552e, open for TASKS.md), T-8597 (b5bddb452), T-8628 (4d32eb2d2), T-8589 (c44739298), T-8624 (4434a0c14), T-8615 landing 1 (de4556766, open for landing 2, the darker line; its tree t8615 stays), T-8591 (814806fb6), T-8599 with T-8600 and T-8601 (2731c5dcc), the Load to break even hover (60c62c08f), the Track window's text cuts (99c42acb4), T-8621 (cbae63a40), T-8618 with T-8619 (8e622467e), T-8606 (9dbf1e5e6), T-8617 (341574a74), T-8596 (a1391a530), T-8616 (3962b2285), T-8605 with T-8608 and T-8613 (47393f438), all closed. Still open from before: T-8590 (its last round), T-8582 (B2), T-8581 (a phone look and a timed start).
+Running: the full set on T-8614 landing 1 (in its own tree, sim/ e7998128), with T-8576's held-saves.mjs on master's build and on the tree.
 For the last translation round: new or changed are trackSheet.*, effectiveTime.*, helpTopic.timeTitle, demandSheet.*, modesSheet.breakEvenTip, schedulePanel.endStop, endStopRange and endStopWhy, travel.byOther, troubleList.below, blueprint.wholeTypeTip and blueprint.someTracksTip; lineInspector.limitSavingTip is stale.
 **Held saves:** the 46 differences are in the reference (12-31 14:55, notes/heldsaves-2026-12-31.md). The whole set on sim/ 31a024bd (814806fb6): 42 saves, 1,899 running lines, 0 failures. Compare with zero again.
 **World data:** the real networks are at save level 138. A fix for the networks held back for too few trains may still come as its own landing.
@@ -37,9 +37,10 @@ For the last translation round: new or changed are trackSheet.*, effectiveTime.*
 
 ## Next, in this order
 
-- **T-8589** (tree t8589, the arrow at a terminal with exact stops): read, no findings. Riders, trains an hour and held saves must be equal.
-- **T-8614** alone, once its builder has reported and rebased.
-- **T-8623** and **T-8624**, if they are ready before the cut on 01-01, and **T-8615's landing 2**.
+- **T-8614** landing 1 (tree t8614): read, no open findings. Riders change; trains an hour, edit work and held saves must be equal. The orchestrator decides on the before/after table. It lands with `--left` and `--keep-tree`.
+- **T-8623** (tree t8623): waits for Anita's OK on rule row R124 (`--rules-ok`). Its round was clean on sim/ ca17a78b: once T-8614 is in, it needs a new one. Joint tree stack162 holds both.
+- **T-8576** (tree t8576, tooling): read, no findings. Lands with the pins the orchestrator approves from T-8614's round.
+- **T-8615's landing 2** (tree t8615).
 - **T-8595** (tree tbus): held. Anita, 12-31: all the bus changes go out together. Reviewed, no findings; keep the tree.
 - T-8438 goes after 0.6.
 - An app tree made before a sim/ landing fails the typecheck on missing TrackApi functions: run its own `agent_cargo.py wasm` first.
