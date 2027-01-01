@@ -1,10 +1,18 @@
 [
   {
-    "id": "a-2027-01-01-25",
-    "title": "A test version online for your iPhone",
-    "text": "May I put 0.6 online as a beta this afternoon, for about five minutes of trying on your iPhone? It needs one website push. Pinching, typing and the trains' new drawing were never tried on a real iPhone, and the faster first visit (menu after 4.2 s, was 8.7) can only go into 0.6 if it starts well there. Without it 0.6 goes out without the faster first visit. My pick: yes.",
+    "id": "a-2027-01-01-26",
+    "title": "A small map reading tool for the attractions list",
+    "text": "Reading the Washington DC and Rhode Island map files needs a small program, osmium 4.4.0: 1.9 MB from pypi.org, the public Python library site. I had it on this computer in December, and a daily cleanup removed it. May I download it again? I'd say yes; the attractions list can't be made without it.",
     "since": "2027-01-01",
-    "by": "orch14",
+    "by": "world",
+    "role": "world"
+  },
+  {
+    "id": "a-2027-01-01-33",
+    "title": "for Poland the suggestions would be Warsaw and",
+    "text": "Ask Anita: for Poland the suggestions would be Warsaw and Katowice (the whole Upper Silesian urban area) instead of Kraków. Is that all right? (from r-3273c44d T-8705, report)",
+    "since": "2027-01-01",
+    "by": "startcities",
     "role": "main"
   }
 ]

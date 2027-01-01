@@ -94,10 +94,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen (taking, 2027-01-01, agent phonetools)
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
-- T-8705 [P1] {L:small-fixes} New game suggests cities in the player's own country (taking, 2027-01-01, agent startcities)
+- T-8705 [P1] {L:small-fixes} New game suggests cities in the player's own country
   - Context: Anita, 01-01: show New York, London, Tokyo, then the two biggest cities of the country the player seems to be in, e.g. Osaka and Nagoya in Japan, Paris and Marseille in France; Paris or Guangzhou fill in when the country has too few.
   - Goal: Every player sees five suggestions, two of them from home where there are two.
-- T-8706 [P1] {L:small-fixes} The first loading screen has the game's own background (taking, 2027-01-01, agent openingbg)
+- T-8706 [P1] {L:small-fixes} The first loading screen has the game's own background
   - Context: Anita, 01-01: the first loading screen is fully white in the light theme; it should have the soft warm off white of the light game, and the dark one should match the dark game.
   - Goal: No change of background color from the first screen to the title screen, in every theme, light and dark.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -252,7 +252,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8590 [P1] {L:translations} {waits:0.6's cut, when the texts are final} 0.6's new texts in 15 languages
+- T-8590 [P1] {L:translations} {waits:the cut: changelog.py publish, then the changelog in 15 languages} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8614 [P2] {L:attractions} {waits:T-8642's data run after 0.6} Visitors to an attraction near a zone border count once
