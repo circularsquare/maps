@@ -71,7 +71,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7973 [P2] {L:edit-speed} A platform click uses what its hover worked out
   - Context: Hovers of busy platforms take 130 to 455 billion instructions, in the background; the click repeats that work (93 to 460). Landing 2 of notes/T-8655-plan.md keeps what a hover worked out, clicks then take 9 to 22. After T-8655 and T-8438.
   - Goal: Clicking a platform that was pointed at takes under 2 s on the Boston save: line 60 at 5515, line 182 at 10293.
-  - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
+  - Other: Plan: notes/T-8655-plan.md, landing 2, rechecked before its builder starts (its first plan is on master); counts: notes/T-7778.md
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -284,7 +284,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
-  - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
+  - Other: Plan: notes/T-3377-mods-plan.md (landing 1, the locked box; mods as a settings file, notes/T-3377-plan.md, is on master)
 - T-8724 [P3] {L:open-source} {waits:T-3377's locked box on master} Mods list in Settings, paste or open a mod
   - Context: Landing 2 of mods, plan notes/T-8724-plan.md. After T-3377's locked box.
   - Goal: A player pastes a mod an AI wrote, switches it on, and sees its panel; a broken one shows its error.
@@ -457,9 +457,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
   - Context: Anita 01-01: in a station complex, people changing stations move as a grey bubble in a straight line. She wants them to go along the passageways and platforms and never leave the white station area.
   - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
-- T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes
+- T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes (taking, 2027-01-01, agent copycrash)
   - Context: Found 01-01 by random edits on the shipped 0.6 model: ops_for in track/wasm/copy.rs keeps the branch point's old id, then edit.rs:75 is out of bounds. Four copies in a minute stop the track model for good. Repeat: scratch/died06/cliprep.mjs with clip-pre.twt.
   - Goal: Copying such a piece works, without the planned branch, and a test covers it
+- T-8738 [P3] {L:track-rework} {after:T-8716} platforms.rs is split in two so new rules fit
+  - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
+  - Goal: No file of the two is over about 1,300 lines and every test gives the same result
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first

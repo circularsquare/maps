@@ -4,7 +4,7 @@
 
 Written 2027-01-01, second version after the check (T-3377-mods-check.md). Step 1 of section 4 of T-3377-design.md, in three landings:
 this one, then the Mods section (T-8724-plan.md), then three examples and the page for an AI (T-8725-plan.md). 0.6 is out, so none of them waits for it.
-This landing shows a player nothing. **It waits for Anita's yes to installing `acorn`.**
+This landing shows a player nothing. `acorn` 8.19.2 is installed (Anita's yes 01-01).
 
 **Model.** A mod is one web page kept as text in the browser. While its switch is on, the page sits in a locked frame and can only
 post messages; the game answers a fixed list of calls. *Invariant: everything a mod gets or changes passes through one function, `answer`.*
@@ -76,7 +76,7 @@ Pages and outputs: `artifacts/trainworld/scratch/modsplan/`. The box to copy is 
 
 **Limits, in `answer`.** One call at a time per mod, the next at least 100 ms after the last answer; over 100 waiting are refused. Names are cut at 80 characters, letters at what the line's own letter box takes (12 if it has no limit). Today the bridge takes a name of any length, and it would stay in the save.
 
-**`acorn`** (MIT, no dependencies, 56 KB compressed): the orchestrator installs it and owns `app/package.json` and `app/package-lock.json`; the builder leaves both alone. If Anita says no, this landing goes without `stopLoops`, and a stuck mod freezes Firefox and probably Safari.
+**`acorn`** (MIT, no dependencies, 56 KB compressed): the orchestrator installs it and owns `app/package.json` and `app/package-lock.json`; the builder leaves both alone.
 
 ## Production files
 
@@ -86,17 +86,16 @@ Pages and outputs: `artifacts/trainworld/scratch/modsplan/`. The box to copy is 
 - `trainworld/app/src/game/modPage.test.ts#*` (new)
 - `trainworld/app/src/game/modBox.ts#openBox#answer#dayPassed` (new)
 - `trainworld/app/src/game/bridge.ts#METHODS`
-- `trainworld/tools/opensource/files/NOTICE.md`
 - `trainworld/docs/modding.md`
 - `trainworld/docs/code-map.md`
 
-`NOTICE.md`: a row for acorn under "Libraries". `modding.md`: a new heading **"Mods that are a web page"** with the rules of 3 above and the limits; the new test's first comment cites it.
+`modding.md`: a new heading **"Mods that are a web page"** with the rules of 3 above and the limits; the new test's first comment cites it.
 
 ## Done when
 
 - `modPage.test.ts` shows: each of the five kinds of loop gets its check, with and without braces and nested; code without loops comes back unchanged; a module with `import` and top-level `await` is read; a JSON block is left alone; a syntax error gives its line; a pasted answer with chat around it gives only the page.
 - One game run on a dev server, boxes opened by importing `modBox.ts`: `listStations` answers; `renameStations` shows on the map and one undo takes it back; an unknown call and `toString` are refused; an endless loop gives an error and the game goes on; `mod-box.html` opened alone runs nothing; the day event comes once at midnight.
-- `ways.mjs` with the built `mod-box.html` in place of `box2.html`, in all three browsers: no way makes a frame or a link. It is a scratch script and stays one.
+- `ways.mjs`, copied with `servers.mjs` into your own scratch folder and run there, with the built `mod-box.html` in place of `box2.html`, in all three browsers: no way makes a frame or a link. It is a scratch script and stays one.
 - The typecheck. No benchmarks.
 
 ## Everything that reads what this changes
