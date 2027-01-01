@@ -6,7 +6,7 @@ use super::addtrack::{best_windows, station_joint, station_run, LaidTracks, Side
 use super::compile::{WAY_AB, WAY_BA};
 use super::loops::snap_window;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use super::net::{line_runs_once, path_edge, stops_loop_kind, CycleInput, LineData, LoopKind, PathEntry, Touch, View, Issue, Network, PlatformAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
+use super::net::{line_runs_once, path_edge, stops_loop_kind, CycleInput, LineData, LoopKind, PathEntry, RouteCost, Touch, View, Issue, Network, PlatformAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
 use super::params::TrainType;
 use super::runs::RunStop;
 use super::tracks::Tracks;
@@ -159,6 +159,23 @@ pub(crate) fn same_way(net: &Network, l: u32, old: &LineData, new: &LineData) ->
         let (a, b) = (before[r], after[r]);
         a == b || stations(net, a).eq(stations(net, b)) && (net.line_run_m(l, r, a) - net.line_run_m(l, r, b)).abs() <= 100.0
     })
+}
+
+/// The real seconds past which a trip of line `l`, stored as `d`, is too far to be the `same_way`: twice its own. `same_way`
+/// bounds lengths and not times, so the factor is a margin for more turns and slower approaches.
+fn move_limit(net: &Network, l: u32, d: &LineData) -> f64 {
+    let paths = [d.path.clone(), d.back.as_ref().map_or(vec![], |b| b.path.clone())];
+    CycleInput::of(net, l, d, View::of_built(true))
+        .and_then(|inp| net.cycle_rank(&inp.runs(), &paths))
+        .map_or(f64::INFINITY, |cost| 2.0 * cost.search_limit())
+}
+
+/// Put line `l` on its cheapest trip of at most `limit` seconds as `d` names its stops. Whether there is one: a trip that
+/// waits on something unbuilt may hide a slower one past the limit that goes before it, so it isn't taken.
+fn route_within(net: &Network, l: u32, d: &mut LineData, limit: f64) -> bool {
+    CycleInput::route_under(net, l, d, View::of_built(true), limit).0
+        .filter(|cy| !RouteCost::may_hide(cy.past, limit))
+        .is_some_and(|cy| CycleInput::put_on(net, d, cy.runs))
 }
 
 impl TrackWorld {
@@ -436,6 +453,7 @@ impl TrackWorld {
                 if let Some(p) = target { s.put(s.node, s.side, Some(p)); }
             });
             if stops.iter().all(|(_, target)| target.is_none()) { continue; }
+            let limit = move_limit(net, l, &before);
             // Auto preferences alone can lose to a faster route. Only relax them if the whole set fails.
             for hold in [true, false] {
                 let mut d = aimed.clone();
@@ -447,7 +465,7 @@ impl TrackWorld {
                     });
                 }
                 d.sync_stops(net);
-                if !CycleInput::on_track(net, l, &mut d, View::of_built(true)) || !same_way(net, l, &before, &d) { continue; }
+                if !route_within(net, l, &mut d, limit) || !same_way(net, l, &before, &d) { continue; }
                 let mut original = stops.iter();
                 let (mut valid, mut landed) = (true, false);
                 d.circuit.each_stop(|s| {
@@ -625,7 +643,7 @@ pub(super) fn rail_lines_at(net: &Network, stations: &[u32]) -> Vec<(u32, Vec<u3
 #[cfg(test)]
 pub(super) fn passing_platform_over_a_slower_approach() {
     use crate::track::wasm::test_util::{api_rich, at_node, ends, scenes, set_ways_here};
-    for (bow, near) in [(160.0, true), (500.0, false)] {
+    for (bow, near, in_reach) in [(160.0, true, true), (500.0, false, true), (40000.0, false, false)] {
         let mut a = api_rich();
         a.set_quad_by_direction(true);
         let chain = scenes::chain_with_tracks(a, [2, 4, 4, 2], None);
@@ -665,7 +683,18 @@ pub(super) fn passing_platform_over_a_slower_approach() {
             s.put(b, stop.side, Some(outer));
             s.hold();
         });
+        // A trip over the limit is not looked for.
+        let search = |limit: f64| {
+            let mut d = picked.clone();
+            Network::take_search_counts();
+            let found = route_within(net, l, &mut d, limit);
+            (found.then_some(d), Network::take_search_counts().0)
+        };
+        let (under, all) = (search(move_limit(net, l, &old)), search(f64::INFINITY));
         assert!(CycleInput::on_track(net, l, &mut picked, View::of_built(true)));
+        assert_eq!(all.0.as_ref(), Some(&picked));
+        assert_eq!(under.0.as_ref(), all.0.as_ref().filter(|_| in_reach));
+        assert!(in_reach || under.1 < all.1, "{} states under the limit, {} without", under.1, all.1);
         assert!(picked.path.iter().any(|&p| path_edge(p) == single));
         let seconds = |d: &LineData| d.path.iter().map(|&p| net.entry_time(p)).sum::<f64>();
         assert!(seconds(&picked) > seconds(&old));
