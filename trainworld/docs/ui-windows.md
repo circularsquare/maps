@@ -448,6 +448,7 @@ then removed from the address bar; other URL parameters are untouched.
   **Load a mod** (the puzzle piece beside Settings on the main menu or after Back in a running game's New game sheet)
   opens New game with a preview of a local [settings file](modding.md). Starting marks just that game
   and its copies. The active card in Saved games lists the reasons, including in a sandbox.
+  The button is off in 0.6 (`MODS_SHOWN` in `ui/NewGame.tsx`).
   The page itself is marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
   game it plays after, the open one and any loaded or started), when the page is served from a site other than
   anita.garden or a local or home-network address, or when the build came from the public repo

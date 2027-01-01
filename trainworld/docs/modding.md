@@ -1,5 +1,7 @@
 # Starting a game with a mod
 
+The **Load a mod** button is off in 0.6 (`MODS_SHOWN` in `app/src/ui/NewGame.tsx`). Games that already carry a mod still open.
+
 Copy one example into a text file such as `night-buses.json`. In **New game**, choose **Load a mod**, select the file and check the name and settings. Start as usual. You can replace the file, choose **Remove mod** or go **Back** before starting. If another file fails to load, you keep the previous selection.
 
 You can change the defaults and fares as you play. You never need the file again. The active game in Saved games shows the mod name, even in a sandbox. This game and its copies stay marked permanently. Modded scores are kept off the leaderboards. Other new games start as usual.

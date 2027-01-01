@@ -356,7 +356,7 @@ can start from the real networks of any mix of the regions in `app/src/game/real
 T-8570; docs/ui-windows.md "A new game"]. A real network starts with station and line names in the game's language where available.
 Changing the language later leaves them alone [T-3836, docs/architecture.md "Real networks"].
 In New game, a local [settings file](docs/modding.md) can set editable timetables for new lines and fare
-multipliers for the game. Its name stays on the game and copies, which never rank [T-3377].
+multipliers for the game. Its name stays on the game and copies, which never rank [T-3377]. The button that loads one is off in 0.6 [T-8635].
 A sandbox's border multipliers are saved in the header [T-4617]. So are the inactive cities: a line with a stop or track in one doesn't run, its people take no trips and what is built there costs no upkeep, until a reload without it on the list [T-7505; docs/track-and-service.md 6.5]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
 one from before the account's copy last replaced it, each restorable as a new slot [T-744,
 T-1826], listed under the copy it goes with and deleted once over 30 days old [T-7596]. A damaged save (cut short, or unreadable) is never uploaded, written over a slot or kept as a

@@ -163,8 +163,12 @@ export function newGameDraft() {
 }
 type Draft = ReturnType<typeof newGameDraft>;
 
+// T-8635: Anita wants no player to meet mods until they can do more; games already modded still open and stay unranked
+const MODS_SHOWN = false;
+
 export function ModButton({ draft, onFile }: { draft: Draft; onFile?: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
+  if (!MODS_SHOWN) return null;
   const loadMod = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
     if (!file || draft.busy.peek()) return;
