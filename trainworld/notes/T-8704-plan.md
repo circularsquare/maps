@@ -49,8 +49,14 @@ The wait was tried on 15 lines, picked as the worst losers, one at a time with t
 - **L17: the game settles it at a rate its trains can't run.** 4.033 trains an hour on a 75.3 minute round trip needs 5.06 trains, and it has 5. The other 45 parts of the day on the 15 lines fit. It misses none by the
   test's count, which compares with the slot's own timetable, and that loses them too. Likely cause [R]: where a wait and a rate chase each other, the settle stops a count line on the side where it is up to 3% short of trains
   (`settle.rs` `Swing`), because the longer round trip held the waits its trains need. The wait at the ends does that now, so step 2 stops it on the side with trains to spare, as it does lines on a headway. That drops an exception.
-- **L75:** its round trip got longer (its rate fell about 3%), and it misses 29 trips. My guess: on master its trains run through an express that left ahead of them, a fault T-8652 mends (`T-8652.md`, mend 3). Then 419 was never
-  real, and about 378 is right. Step 0 checks it. If it isn't that, it comes back to me.
+  Its round trip did not get longer: 77.7 minutes in the 12-31 build, which also runs 124, and 75.3 now. So the new gap is not the cause.
+- **L22** is the same way round: 70.1 minutes then, 69.3 now, and 129 trips planned against 128. It only misses some, and half a minute wins back 2 of the 4 it lost.
+- **L75's round trip did get longer**: 31.5 minutes in the 12-31 build, with no waits at all, and 32.6 now. By my script the new rule makes its trains wait 1.1 minutes, which is the whole difference. So a wait appeared; no wait
+  got a longer gap. Two things could do that, and step 0 tells them apart:
+  1. Its trains come every 4.5 minutes, so they may wait about 3.5 at most. With master's gap (60 s or more) letting an express by takes too long, so they never wait and the express follows. With a 1 s gap it fits. Then the express
+     gains and the local loses, and 419 was real.
+  2. On master its trains run through an express that left ahead of them, which T-8652 mends (`T-8652.md`, mend 3). Then 419 was never real.
+  If it is the first, landing 2 is the likely cure (a wait only where it is worth it; my script has 1.1 down to 0.9, so not all of it), and L75 comes back to me with the express's gain beside its loss.
 
 ## Which lines
 Every line set by number of trains that runs both ways, **also where it shares a junction with another line**. Left out as now: loops, one-way lines, daily timetables, and lines whose parts of the day mix.
@@ -60,8 +66,9 @@ Every line set by number of trains that runs both ways, **also where it shares a
 ## Steps
 **Landing 1 (T-8652 and T-8704 together; neither lands alone).** Start from branch `tw/keep-t8652`, after T-8651 is on master.
 0. **Count first, no new rule built.** Extend `scratch/t8651/tmp_room.rs` to every count line of the five saves that misses a trip or runs fewer than on master: half-minute steps, at most 24. Print each slot's rate times round trip against
-   its trains. Look at L75 on master: does a local leave within an express's gap and run through it? About 10 minutes of run [E]. **Go on if each save's total is at least master's, leaving out trips master only ran by running through
-   an express, and L17's kind is explained.** Else stop; I decide with the table.
+   its trains. Print each slot's round trip and wait on master, with T-8651 alone and with both. For L75, print
+   on master each local that doesn't wait: is the express still to come (cause 1) or has it left (cause 2)? About 10 minutes of run [E]. **Go on if each save's total is at least master's, leaving out trips master only ran by running through
+   an express, and L17's and L75's kinds are explained.** Else stop; I decide with the table.
 1. The stored wait becomes gaps on a headway row or seconds on a count row (`line_end_k`, one enum). `gaps_s` gives seconds for both. `round_trip_at` adds the seconds; `N / (N - k)` goes. `trip_parts` and `busy_trains` count whole trains only
    for gaps.
 2. `settle.rs`: a count line whose rate and round trip circle is settled with trains to spare, as headway lines are.
