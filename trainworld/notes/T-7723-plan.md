@@ -2,15 +2,17 @@
 
 **Worth doing, but only inside a pack run that happens anyway.** It barely touches the big cities and changes a lot in the Himalaya, Colombia
 and southwest China. Rule: (a), the slope at the two ends, as tried. The gap between flat ends isn't worth closing. No commute solve.
-It also slows buses in the hills, which Anita hasn't been asked about ("Not asked for").
+It also slows buses in the hills (Anita's yes, 01-01).
 Scripts and tables: `artifacts/trainworld/scratch/t7723b/` (`fit.txt`, `short.txt`, `gap.txt`, `ctry.txt`, `rich.txt`, `names.txt`; `extract.py`
 then `sample.py` make the two big sample files again in 4 minutes).
 
 ## Settled by world data, 01-01 (this section wins)
-- **Not before Anita's yes** (a-2027-01-01-11).
+- **Anita's yes, 01-01, and the strength: half of what was tried.** Her words: "we can make a slight change to this yeah. not super aggressive". The divisor is **30**, not 15:
+  1 + max(slope - 3, 0) / 30, mean of the two ends. Same rule, same flat highway cells, same first and last 2 km. Parts 1 and 2 below were measured at /15; the figures at /30 are
+  in "The milder factor". It goes with the bus update, buses included, and its data is the last of the data passes.
 - **The two sim landings are apart, not in one release.** Anita asked on 12-31 for all bus changes at once, in one bus update, so people's buses are touched only once. The bus half goes into it, with T-8595, T-8317 and T-8318 to T-8320.
 - **The demand half stands alone**: it changes the car's minutes (and rides to stations), reads the packs' new array, and touches no file under track/ or clockGround.ts. Its test that the bus and car figures agree (streets/tests.rs) is for flat ground until the bus half lands.
-- **Meanwhile, a known effect**: on steep main roads a bus is quicker than a car (Shimla to Solan about 30%, stops aside), so bus lines there draw too many riders until the bus update. Few lines, all in steep country. If the bus update is close behind, landing both together is better.
+- **Meanwhile, a known effect**: on steep main roads a bus is quicker than a car (Shimla to Solan about 10%, stops aside), so bus lines there draw too many riders until the bus update. Few lines, all in steep country. If the bus update is close behind, landing both together is better.
 - T-8246 doesn't share the light pass.
 
 ## For Anita
@@ -20,15 +22,36 @@ counts as flat, and the first and last 2 km stay as they are.
 
 | Drive | Now | After | Real |
 |---|---|---|---|
-| Shimla - Solan | 44 min | 76 | 105 |
-| Darjeeling - Kurseong | 45 | 87 | 74 |
-| Thimphu - Paro | 46 | 76 | 78 |
-| Cusco - Pisac | 41 | 70 | 55 |
-| Dali - Weishan | 62 | 65 | 85 (bus) |
+| Shimla - Solan | 44 min | 60 | 105 |
+| Darjeeling - Kurseong | 45 | 66 | 74 |
+| Thimphu - Paro | 46 | 61 | 78 |
+| Cusco - Pisac | 41 | 56 | 55 |
+| Urubamba - Ollantaytambo | 27 | 39 | 33 |
+| Dali - Weishan | 62 | 63 | 85 (bus) |
 | Innsbruck - Hall, Nagano - Suzaka | 17, 16 | the same | not looked up |
 
 Trains gain most in Nepal, Bhutan, the Indian Himalaya, Colombia, Peru, Guatemala and southwest China. Hong Kong, Chongqing, San Francisco and Pittsburgh barely
-change. Still off: long Himalayan drives stay too fast, and a few valley drives (Urubamba - Ollantaytambo, 51 min against a real 33) become too slow.
+change. Still off: Himalayan drives stay too fast (a typical one takes about 55% of its real time, 36% today).
+
+## The milder factor (/30, 01-01; this section wins over the figures in Parts 1 and 2)
+Scripts: `artifacts/trainworld/scratch/t7723c/` (pairs_mild.py, mild.py, mild.txt). Game / real, median, then the typical miss (natural log):
+
+| Pairs | n | Today | /15 | /20 | **/30** |
+|---|---|---|---|---|---|
+| Published, hills | 36 | 0.52, 0.65 | 0.76, 0.31 | 0.70, 0.36 | **0.62, 0.48** |
+| of them Peru | 10 | 0.71, 0.34 | 1.11, 0.27 | 1.01, 0.20 | **0.90, 0.18** |
+| Published, flat | 21 | 0.77, 0.32 | same | same | same |
+| OSRM, all (flat = 1) | 82 | 0.91, 0.24 | 1.04, 0.17 | 1.00, 0.17 | **0.98, 0.18** |
+| OSRM, slope 16+ | 17 | 0.65, 0.43 | 1.18, 0.48 | 1.05, 0.47 | **0.92, 0.62** |
+| Swiss hill buses (lowland = 1) | 11 | 0.91, 0.16 | 1.39, 0.33 | 1.33, 0.28 | **1.17, 0.17** |
+
+/30 fits Peru, Switzerland and the gentler hills as well as or better than /15, and no published valley drive comes out much too slow. It gives up half the gain in the Himalaya.
+
+**What /30 does** (the same 1.58M sampled commutes; /15 run again gives Part 2's figures exactly). Riders over 5% for 501M people (680M at /15), over 20% for 159M (319M);
+drives over 20% for 107M (249M); world mean +1.6% riders on commutes of 5-60 km. 573 zones over 5%, 116 over 20%. Mean riders: Nepal +18%, Guatemala and Peru +10, Colombia +7,
+Austria +3, China, Italy, Switzerland, Pakistan and Indonesia +2, Japan and Korea +1, US 0. The most: Purchaudi, Nepal +61%, Karub, China +56%, Darjeeling +54%. Shimla's zone +47%
+(drive +36%), Thimphu +48%, Cusco +27%, La Paz +12%, Medellin +9%, Kathmandu, Innsbruck +7%, Bogota, Nagasaki +3%, Nagano +1%; Hong Kong, Chongqing, San Francisco, Pittsburgh 0.
+Trento's drives +13% (+26% at /15), Bolzano +12%, Sondrio +37%.
 ## Part 1: three rules on the same pairs
 158 pairs from notes/T-7723.md, no new ones. All three slow main roads and highways, never the 2 km of local streets, with highway cells (GRIP4 tp1 >= 25) flat.
 (a) mean slope of the 3 x 3 cells round each end, 1 + max(s - 3, 0) / 15. (b) the same on the mean slope along the straight line. (c) market_drives.py's
@@ -104,10 +127,10 @@ Long trips use `routed_car` and don't change.
 ## Part 3: the model
 **Invariant: each zone has one hill factor (1 on flat ground), and every car and bus minute on a main road or highway is the flat minute times the mean of the two ends' factors.**
 Nothing simpler works: the sim has no terrain in demand, and the road length bytes can't carry it (above).
-Track rule rows: 0 added, 0 removed. Demand rows (docs/demand-rules.md): one added after M76, "Main roads and highways slow by (slope - 3) / 15 on ground steeper than 3
+Track rule rows: 0 added, 0 removed. Demand rows (docs/demand-rules.md): one added after M76, "Main roads and highways slow by (slope - 3) / 30 on ground steeper than 3
 degrees, averaged over both ends; ground with a big highway counts as flat." (24 words.)
 ### Pipeline (world data's)
-1. `zone_hill`, one byte a zone (1 + b / 80; the steepest zone is 3.64), from `slope60.npy` and `grip4.npz`, both on disk. Written by every route build, and for finished packs by a `hill` stage that reads no
+1. `zone_hill`, one byte a zone (1 + b / 160; the steepest zone is 2.32), from `slope60.npy` and `grip4.npz`, both on disk. Written by every route build, and for finished packs by a `hill` stage that reads no
    map files. Packs with every factor 1 get no array; 3,780 of 4,950 (3.7 GB) have at least one steep zone
    (the note's 2,630 left out small effects).
 2. The market packs get the same figure per market zone (people-weighted over its sites), by the same stage. It enters no trip total, so no rows pass is needed.
@@ -115,11 +138,21 @@ degrees, averaged over both ends; ground with a big highway counts as flat." (24
 ### Sim (the main orchestrator's), two landings (see the top: the buses' goes with the bus update)
 - **Demand.** `Zones` holds the factor. One function gives a zone's minutes a km (local, main, highway) and replaces the separate density-to-speed copies below.
 - **Buses.** The street grid carries the factor beside its speed; main-road and open-highway running is divided by it. Drawn trunk roads and busways stay flat, as highway cells do.
-  Without this a bus from Shimla to Solan would be about 30% quicker than the car, stops aside.
+  Without this a bus from Shimla to Solan would be about 10% quicker than the car, stops aside.
 ### Readers of the speeds (owner: `Params::place_min_per_km`, `drive_min_f`, kernel.rs:610, 626)
 kernel.rs:909, 938 `NoRail`; kernel/mode.rs:354, 1006 (hot path, written out by hand); kernel/subzones.rs:246, 289 (rides to stations); trip.rs:208, 708; travel_time.rs:135, 142;
 everyday.rs:719, 987, 1419; cross.rs:219, 301; intercity/build.rs:697, 708 `zone_streets`; intercity/costs.rs:112 `local_drive`; kernel/effective_table.rs:59 (flat by design).
 Buses repeat them: track/streets.rs:47, 58; track/bus.rs:1578, 1730; net/store.rs:684; wasm/world_data.rs:178; app/src/workers/clockGround.ts:426-462.
+### The check's gaps, settled (T-7723-check.md, 01-01)
+- **Bus and floor**: the factor divides the bus's own speed, after the floor `bus_kmh_at` gives it (25 or 35 km/h), as the invariant says. Dividing the car's speed before the floor would leave buses faster
+  than cars on steep main roads.
+- **Market zones**: `intercity.rs` (`ZoneRaw`, `ZoneIn`, `Streets`) reads the figure and hands it to `local_drive`. The 2 km zones `ride_zones` makes for rides to stations each take the figure of the market
+  zone their sites are in; nothing finer is stored.
+- **More callers**: `checks/ceiling/t1056_ceiling.rs` (143-187; both functions). `Zones { .. }` literals: gravity.rs, kernel/tests.rs, demand/routes.rs. Bus half only, where `add_pack_streets` or
+  `StreetGrid::from_zones` changes: bin/frontier.rs, track/wasm/bus_tests.rs, track/wasm/streets_rework_tests.rs, track/wasm/tests/util.rs, track/bus/tests.rs, track/streets/tests.rs.
+- **Tests cite** demand-rules.md "Roads, water and parking" (M75, M76 and the new row); the bus test cites docs/track-and-service.md.
+- **`edit-work.mjs` counts the track program only**: it judges the bus half. For the demand half the Rust tests and the one added add and multiply a block are the evidence; the landing's figure diff shows
+  that lines on flat ground don't move.
 ### Data run
 - **With**: the light pass after 0.6 (T-6712, T-6742, T-7075). Alone: about an hour on one core (the figures for all 8.2M zones took under 2 minutes; the rest is rewriting
   files), then freeze, pack gate and upload. About 4 GB more on disk until older freezes rotate (74 GB free).
@@ -129,24 +162,25 @@ Buses repeat them: track/streets.rs:47, 58; track/bus.rs:1578, 1730; net/store.r
 No new scan, cache or per-edit work. On the hot path the two main-road figures already hold the factor (no work added); the highway middle needs one more value per far end, from a spare
 slot in a row already in memory, plus one addition and one multiplication per block of 8 trips. About 4 bytes more a zone. Derived state: none beyond the per-zone speeds built at load.
 ## What the player will see
-In steep country the trip explorer shows longer drives and trains, trams, cable cars and ferries get more riders, up to about double in the Himalaya. Flat places and nearly every big
+In steep country the trip explorer shows longer drives and trains, trams, cable cars and ferries get more riders, up to about half again as many in the Himalaya. Flat places and nearly every big
 city look the same. Bus lines on steep main roads take longer, so they need more buses for the same frequency.
 ## Not asked for
-Buses on steep main roads slow down with the cars, in old saves too. OK? I'd say yes: otherwise buses there beat cars for no reason.
+Nothing: Anita was asked about the buses, old saves included, and said yes with the softer figure.
 ## Deletes
 - The `density().map(place_min_per_km)` copies in kernel.rs, mode.rs, subzones.rs, cross.rs, everyday.rs, trip.rs and travel_time.rs, replaced by the one function.
 - No old model stays: a pack without the array means factor 1.
 ## Production files
-- `trainworld/pipeline/routes.py#zone_hill#hill_stage#main` (first two new), `trainworld/pipeline/market_zones.py#build`, `trainworld/checks/pack_gate.py` (one factor per zone, 1 to 4.19)
+- `trainworld/pipeline/routes.py#zone_hill#hill_stage#main` (first two new), `trainworld/pipeline/market_zones.py#build`, `trainworld/checks/pack_gate.py` (one factor per zone, 1 to 2.6)
 - `trainworld/sim/src/demand/pack.rs#parse`, `trainworld/sim/src/demand/kernel/gravity.rs#Zones`, `trainworld/sim/src/demand/kernel.rs#place_min_per_km#drive_min_f#NoRail`, `trainworld/sim/src/demand/kernel/mode.rs#*`,
   `trainworld/sim/src/demand/kernel/subzones.rs#access_options`, `trainworld/sim/src/demand/trip.rs#*`, `trainworld/sim/src/demand/travel_time.rs#*`, `trainworld/sim/src/demand/everyday.rs#*`, `trainworld/sim/src/demand/cross.rs#*`,
-  `trainworld/sim/src/demand/intercity/build.rs#zone_streets`, `trainworld/sim/src/demand/intercity/api.rs#ride_zones`, `trainworld/sim/src/demand/intercity/costs.rs#local_drive`
+  `trainworld/sim/src/demand/intercity/build.rs#zone_streets`, `trainworld/sim/src/demand/intercity/api.rs#ride_zones`, `trainworld/sim/src/demand/intercity/costs.rs#local_drive`,
+  `trainworld/sim/src/demand/intercity.rs#ZoneRaw#ZoneIn#Streets`, `trainworld/checks/ceiling/t1056_ceiling.rs#*`
 - `trainworld/sim/src/track/streets.rs#StreetGrid#Streets`, `trainworld/sim/src/track/bus.rs#Pace`, `trainworld/sim/src/track/net/store.rs#car_kmh_at`, `trainworld/sim/src/track/wasm/world_data.rs#add_pack_streets`, `trainworld/app/src/workers/clockGround.ts#*`
 - `trainworld/docs/demand-rules.md`, `trainworld/docs/country-data.md`, `trainworld/wiki/driving.md`. One changelog item. (The `#*` files are for the builder to narrow.)
 ## Done when
 - Tests: a factor of 1 gives today's minutes to the bit; a steep end slows main roads and highway but not the first 2 km; the vector path and `drive_min_f` agree with a factor;
   the market's drive across a zone line uses it; the bus and car figures still agree (streets/tests.rs).
-- In the game: Shimla-Solan about 76 min, Darjeeling-Kurseong about 87, Cusco-Pisac about 70; Innsbruck-Hall, Nagano-Suzaka and Hong Kong unchanged. `edit-work.mjs` on both saves no worse than master.
+- In the game: Shimla-Solan about 60 min, Darjeeling-Kurseong about 66, Cusco-Pisac about 56; Innsbruck-Hall, Nagano-Suzaka and Hong Kong unchanged. `edit-work.mjs` on both saves no worse than master (bus half).
 - Stop if a drive on flat ground changes, or the two players' saves move on lines outside steep zones.
 ## Estimate
 Pipeline 60 minutes of work plus the run. Demand half about 100 (T-7840, a similar sim change, took 102 from start to landing). Buses about 90 (T-5565 took 3 hours for three times as much).
