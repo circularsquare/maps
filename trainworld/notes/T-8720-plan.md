@@ -40,3 +40,5 @@ VERDICT: simplest
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/docs/architecture.md`
 - `trainworld/docs/code-map.md`
+
+**After the two reviews (01-01, orchestrator):** the edit a save confirms is captured with its bytes; a slot stores only the really confirmed edit, and the lock says which tab settles it; an edit time never repeats or goes back (max of now and the last known one plus 1), which changes T-5138-A5-plan.md lines 18-20; the notice about an own copy waits until the page is visible and stays until closed. Reviews: artifacts/trainworld/review/takingturns-T-8720-final-20270101152349276907-astra.md and ...152351779212-opus.md.
