@@ -10,7 +10,7 @@ Planned by reading, plus a copy of the speed formulas run on 632 bus lines from 
 - **Two new buses.** Double decker: more riders, longer stops. Coach: up to 100 km/h, a seat for everyone, a minute at each stop. Articulated and standard buses keep their size and price.
 - **Hills slow the roads.** Main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, for cars and buses, so trains, trams and cable cars there get more riders.
 - **Laying stops.** A click while drawing is a stop. Stops can be dragged, added and deleted one by one, and one button deletes all but the ends. Switching to Manual keeps the stops (`T-8320-plan.md`).
-- **Bus depots.** Draw one like a station building. Lines that end within 2 km keep their buses there, and those buses cost 5% less to run (`bus-depots-plan.md`).
+- **Bus depots.** Draw one like a station building. Buses of lines that end within 2 km drive there when they finish and stand inside, and they cost 5% less to run (`bus-depots-plan.md`).
 
 Changelog, draft:
 - changed bus speeds: a bus goes as fast as its road, and each stop costs 28 seconds
@@ -22,15 +22,15 @@ Changelog, draft:
 - drag bus stops to move them, or delete them one by one
 - switching a bus line to Manual keeps its stops
 - delete all of a bus line's stops except the ends with one button
-- added bus depots: buses of lines that end nearby cost a bit less to run
+- added bus depots: buses of lines that end nearby drive there when they finish, and cost a bit less to run
 
 ## 2. The landings
 
 | # | Task | What | Minutes | Needs | Moves existing lines |
 |---|---|---|---|---|---|
-| 1 | T-8318 | Double decker, and one table of bus types. Plan ready: `T-8318-plan.md` | 80-90 | her answer on the figures, before it lands | no |
+| 1 | T-8318 | Double decker, and one table of bus types. Plan ready: `T-8318-plan.md` | 80-90 | - (figures settled 12-31) | no |
 | 2 | T-8320, T-8727 | Laying stops, five landings in this order: Manual keeps its stops and the delete button (45), a click is a stop (90), dragging (90), clicking in Edit route (45), Delete (30). Plan ready: `T-8320-plan.md` | 300 | its plan check | no |
-| 3 | T-8730 | Bus depots: the simulation (90), then placing and panels (90) in the same round, then buses drawn inside (60). Plan ready: `bus-depots-plan.md` | 240 | 1, and her answer on the figures | no, until a player builds one |
+| 3 | T-8730 | Bus depots: the simulation (90), then placing and panels (90) in the same round, then buses driving there and standing inside (90), then wiki and languages (30). All in one update. Plan ready: `bus-depots-plan.md` | 300 | 1, and her answer on the figures | no, until a player builds one |
 | 4 | T-7723 data | Each zone's share of high hills and of mountains, in the packs (world data's) | 60, and a 30 minute run | the last data pass | no, the game ignores it |
 | 5 | T-7723 prep | One function for a drive's minutes in place of the copies in seven files. Same figures to the bit | 50 | `wayback` landed | no |
 | | | **Everything below moves existing lines or their riders** | | | |
@@ -93,10 +93,10 @@ Related: T-7640 ("bus lines that made money don't suddenly lose it") waits for a
 - **The strength is settled at 1.5 and 2.5.** TASKS.md still says "with a softer figure than planned", and the ask log has "a slight change, not super aggressive" (09:06). She took that back at 09:20 ("ok maybe we can do full first version ... itll be tunable anyways") and chose the map's classes at 10:17.
 - Its own open point stands: two flat ends with hills between get nothing. That is a known gap, not a reason to wait.
 
-**The design page (`scratch/busdesign/index.html`).** The double decker's price and size are out of date after research/bus-types.md (question below). The coach's figures stand: 55 seats, 60 s a stop, $0.7M, $6 a km, 100 km/h. bus-types.md didn't cover coaches.
+**The design page (`scratch/busdesign/index.html`).** The double decker's price and size are out of date after research/bus-types.md (settled, section 5). The coach's figures stand: 55 seats, 60 s a stop, $0.7M, $6 a km, 100 km/h. bus-types.md didn't cover coaches.
 
 **T-8320 and the depots.** Both move no existing line by themselves, so they can land before the movers. Two places touch: the bus line panel (`BusInspector.tsx`) and `toolDelete.ts` change in both, so laying stops goes first. Depots and landing 1 both change `wasm/money.rs`, a few lines each.
-If time runs short: T-8320's first landing (45 minutes) helps every player with a bus, drop wide roads first, then the buses drawn inside depots. T-8320 has two notes that look like plans (`-design`, `-plan`), so its task needs `Plan: notes/T-8320-plan.md`, and T-8730 needs `Plan: notes/bus-depots-plan.md`.
+If time runs short: T-8320's first landing (45 minutes) helps every player with a bus, drop wide roads first, then depots as a whole (never depots without the driving buses). T-8320 has two notes that look like plans (`-design`, `-plan`), so its task needs `Plan: notes/T-8320-plan.md`, and T-8730 needs `Plan: notes/bus-depots-plan.md`.
 
 **Files other open work changes too**
 
@@ -113,8 +113,7 @@ If time runs short: T-8320's first landing (45 minutes) helps every player with 
 | app protocolEdits.ts, turn.test.ts, StationInspector.tsx | 2, 3 | takingturns |
 | pipeline/, checks/pack_gate.py | 4 | world data's runs |
 
-## 5. Questions for Anita
-**Double decker figures.** The real ones, looked up: a double decker costs about 1.5 times a normal bus, not less, and nothing says it is slower. So I'd give it Mexico City's 130 riders, the same price as an articulated bus ($0.9M, which holds 120), $7 a km to run
-against $8, and 40 seconds at each stop against 28. It is then the best bus on busy lines with few stops, and articulated stays best where stops are close. OK? I'd say yes, and tune it after you have played with it.
+## 5. Question for Anita
+**Depot figures:** 5% saved, 2 km, $0.2M a bus. Asked with a picture.
 
-Not asked, because she has answered: the speed rule, 70 and 100 km/h, the coach's figures "in general" (12-31), hills and their strength (01-01). Laying stops has her yes (01-01). The depots' own figures are in `bus-depots-plan.md`: 5% saved, 2 km, $0.2M a bus. Her yes is needed again for the release.
+Not asked, because she has answered: the speed rule, 70 and 100 km/h, the double decker's figures (130 riders, $0.9M, $7 a km, 40 s) and the coach's "in general" (12-31), hills and their strength (01-01). Laying stops has her yes (01-01). Her yes is needed again for the release.
