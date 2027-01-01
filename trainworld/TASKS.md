@@ -86,10 +86,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
+- T-8592 [P3] {L:small-fixes} {waits:native players' word} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8630 [P2] {L:small-fixes} The board keeps offering work when P1-P3 run out
+- T-8630 [P2] {L:small-fixes} The board keeps offering work when P1-P3 run out (taking, 2026-12-31, agent t8630)
   - Context: Anita 12-31: Up next was empty for hours with about 40 P4 tasks open. start_candidates (tools/tasks.py) counts only P1 to P3, so the watch said 0 startable. Her words: we should basically always have tasks in up next unless there is a good reason, and a near release is not one.
   - Goal: Up next and the watch offer P4 tasks when nothing higher is ready, and Anita sees a short queue with its reason.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -207,7 +207,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8561 [P2] {L:community} {waits:the server deploy for 0.6 (deploy.ps1 sends the whole folder, so no half-built work in shonei-server before it)} Shared maps, server part one, who may open a map
   - Context: First of T-5138's eight tasks. Plan: notes/T-5138-A1-plan.md (replaces T-8561-plan.md), next notes/T-5138-A2-plan.md. Anita, 12-31: 'shared maps: yes we can start now switched off'. In shonei-server behind its own off switch; nothing deployed without her word.
   - Goal: The server knows a shared map and its people, and nobody else can open it
-- T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share
+- T-8575 [P3] {L:community} {waits:0.6's server deploy} Remove the daily update's delete of a mistaken share
   - Context: From T-8557: dailyShare.ts deletes a share the server made under another id (DailyDeps.remove, its line in lookDaily, its test). Since shonei-server 6c9e89f the server refuses such an update instead. After 0.6's server deploy. Players see no difference.
   - Goal: One rule for which share a daily update replaces, held by the server
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -223,10 +223,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
   - Context: Landing 1 is on master: the world behind a pin by car and plane, and the light contour lines. Left: landing 2, the darker contour line, in tree t8615 (notes/T-8615-plan.md).
   - Goal: With a pin, travel times spread out until the world is covered
-- T-8627 [P2] {L:map-look} Save the network diagram as SVG
+- T-8627 [P2] {L:map-look} Save the network diagram as SVG (taking, 2026-12-31, agent t8627)
   - Context: A player asked, and Anita 12-31: could we export the schematic map as svg and/or pdf. Today Save picture makes a PNG (diagram/view.ts picture).
   - Goal: Save picture offers PNG and SVG. The SVG opens in a browser and in Inkscape, looks like the PNG, and its lines and names stay shapes and text.
-- T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab (taking, 2026-12-31, agent t8628)
+- T-8628 [P2] {L:map-look} The isochrone map button sits in the Cities tab
   - Context: Anita 12-31: move it right next to the Show network diagram button, since it's kind of similar and most people won't click it often.
   - Goal: The button is beside Show network diagram in the Cities tab, on a phone too, and gone from the map's corner.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
@@ -396,7 +396,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
-- T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
+- T-7903 [P2] {L:checks} {waits:2027-01-03, the week's count} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
@@ -645,7 +645,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
-- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
+- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown (taking, 2026-12-31, agent t8620)
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
 - T-8622 [P4] {L:timetables} Page check message after the last waypoint is removed
