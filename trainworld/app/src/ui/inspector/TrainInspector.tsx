@@ -70,8 +70,8 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
       ) : (
         <p class="muted">{t("trainInspector.finished", { vehicle: vehicleOf(st) })}</p>
       )}
-      {/* keyed by the train's departure day, so that midnight changes nothing in it */}
-      {at && <OnBoard key={`${l.id}:${Math.floor((dep + (st.shift ?? 0)) / 86400)}`} line={l} run={run} s={at.gone} stopS={stopS} what={vehicleOf(st)} profile={profile} dep={dep} />}
+      {/* keyed by the train, so that nothing asked or drawn for another shows as its own */}
+      {at && <OnBoard key={`${profile}:${dep}`} line={l} run={run} s={at.gone} stopS={stopS} what={vehicleOf(st)} profile={profile} dep={dep} />}
     </>
   );
 }
@@ -151,7 +151,7 @@ function OnBoard({ line, run, s, stopS, what, profile, dep }: { line: LineInput;
         <Row label={t("trainInspector.fullAt")}>{exact(crush)}</Row>
       </ul>
       {!atEnd && riders && <TrainStops line={line} shares={riders.shares} board={b} drawn={r!.drawn!} trip={i} run={run} seg={seg} stopS={stopS} profile={profile} dep={dep} />}
-      {!atEnd && riders && demandView.value && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} riders={riders} run={run} seg={seg} p={p} vehicle={what} />}
+      {!atEnd && riders && demandView.value && aboard > 0.5 && <OneRider line={line} riders={riders} run={run} seg={seg} p={p} vehicle={what} />}
     </>
   );
 }
