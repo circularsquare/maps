@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 20:45)
+# Trees waiting to land (landing agent, 12-31 21:50)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,9 +16,10 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in (12-31 evening): T-8582 B1 (0374e1960, open for B2), T-8579 B (608cea20e, closed), T-8588 (e2b0b0922, closed), T-8583 (b073b384d, closed), T-8590 (57419fc2c, open for its last round), T-8594 (14dc1db0f, closed). Before: T-8584 (aebc2447b) with T-8586 (73354641a), T-8581 part 2 (190f20d19, open for a phone look and a timed start). Older ones: `git log`.
-Running: the full set on T-8580 alone (tree stack152, sim/ 6009e5d66, the same as tree t8580's); app tests of T-8484 landing 4 (tree t8484d).
-**Held saves:** the 46 differences are in the reference (12-31 14:55, notes/heldsaves-2026-12-31.md). The whole set on sim/ fd5c4484f (b073b384d, master's now): 42 saves, 1,899 running lines, 0 failures. Compare with zero again.
+Last in (12-31, newest first): T-8610 with T-8611 (e4e3dc7bd), T-8580 (53eb28e4a, tonight's 8800 is built from it), T-8604 with T-8529 (437f82e28), T-8602 (0907a849f), T-8603 (3808a8468), T-8609 (e57dbaa8d), T-8484 landing 4 (8a2564b68), T-8594 (14dc1db0f), all closed; T-8590 (57419fc2c, open for its last round). Still open from before: T-8582 (B2), T-8581 (a phone look and a timed start).
+Running: the full set on T-8606 (in its own tree t8606, sim/ fc886555d).
+For the last translation round: troubleList.below, blueprint.wholeTypeTip and blueprint.someTracksTip are missing in the 15 languages; lineInspector.limitSavingTip goes stale with T-8606.
+**Held saves:** the 46 differences are in the reference (12-31 14:55, notes/heldsaves-2026-12-31.md). The whole set on sim/ 6009e5d66 (53eb28e4a, master's now): 42 saves, 1,899 running lines, 0 failures. Compare with zero again.
 **World data:** the real networks are at save level 138. A fix for the networks held back for too few trains may still come as its own landing.
 
 - One finish item closes several tasks with `--task T-1,T-2`; a second `--task` replaces the first.
@@ -35,8 +36,8 @@ Running: the full set on T-8580 alone (tree stack152, sim/ 6009e5d66, the same a
 
 ## Next, in this order
 
-- **T-8580** (tree t8580): lands once the full set is green and the orchestrator passes on its builder's edit-work and game look.
-- **T-8484 landing 4** (tree t8484d, closes the task): after its app tests. i18n then misses one text, troubleList.below, in the 15 languages.
+- **T-8606** (tree t8606, running cost by the speed trains reach): money only, so a changed rider figure or train an hour stops it. Closes the task; t8606-1 supersedes c307.
+- **T-8599 with T-8600 and T-8601** (tree t8599, a little sim/): once reviewed.
 - **T-8595** (tree tbus): held. Anita, 12-31: all the bus changes go out together. Reviewed, no findings; keep the tree.
 - T-8438 goes after 0.6.
 - An app tree made before a sim/ landing fails the typecheck on missing TrackApi functions: run its own `agent_cargo.py wasm` first.
