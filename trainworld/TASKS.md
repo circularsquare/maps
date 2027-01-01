@@ -148,7 +148,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives
   - Context: From T-8615: trip.rs charges home parking for a start nobody lives at when either end has no station in reach, and nowhere else. Up to 20 min in the densest zones. Only the Trip panel's Parking, car total and shares use it; the isochrone map's darker line already leaves it out.
   - Goal: One rule for home parking everywhere in the Trip panel: none where nobody lives.
-- T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover (taking, 2027-01-01, agent t3077)
+- T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
   - Other: Needs a registry rebuild and upload; fold into the next data batch with T-3033. notes/T-3074.md
@@ -436,7 +436,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8565 [P4] {L:accounts-server} A new game shows another game's old versions
   - Context: Cause and a small fix in notes/T-8565-diagnosis.md: account copies of October and November without an origin join any save named the same. Only shown together, nothing lost. Anita, 12-31: "if asianita only works liek that with old saves i dont care that much. its alright." Not for 0.6.
   - Goal: Every save card holds one game, and no new game can replace an old one
-- T-8643 [P2] {L:accounts-server} Signing out clears the list of account games
+- T-8643 [P2] {L:accounts-server} Signing out clears the list of account games (taking, 2027-01-01, agent t8643)
   - Context: Found by reading, in T-5138-A4's check: signing out or changing account doesn't empty accountList, and a list request under way for the old account is used for the new one (account.ts:286, :748; accountGames.ts:105-109). The next person on that browser can see the last one's game names. Fix as friends.ts:28 does.
   - Goal: After signing out or changing account, no game of the last account is listed or asked for
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
