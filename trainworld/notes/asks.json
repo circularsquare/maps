@@ -1,1 +1,34 @@
-[]
+[
+  {
+    "id": "a-2027-01-01-4",
+    "title": "Which mods take a game off the leaderboards?",
+    "text": "Ask Anita: Which mods take a game off the leaderboards? Today it is all of them, for good. I'd keep games ranked when a mod only reads, draws, renames or builds at normal prices, and take them off when it gives cash or changes rules. (from r-a15d9a0a T-3377, report)",
+    "since": "2027-01-01",
+    "by": "How mods could work: design for Anita",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-5",
+    "title": "May a mod use the internet? I'd say",
+    "text": "Ask Anita: May a mod use the internet? I'd say no, since it could send a player's network anywhere. (from r-a15d9a0a T-3377, report)",
+    "since": "2027-01-01",
+    "by": "How mods could work: design for Anita",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-6",
+    "title": "Where do players find mods? I'd start with",
+    "text": "Ask Anita: Where do players find mods? I'd start with paste and files, then a short hand-picked list. Open posting in Community needs someone to watch it. (from r-a15d9a0a T-3377, report)",
+    "since": "2027-01-01",
+    "by": "How mods could work: design for Anita",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-7",
+    "title": "Download the Gulf's map file again, 259 MB",
+    "text": "May world data download one more map file from Geofabrik, the Gulf states, 259 MB (asia/gcc-states)? 17 zones there, such as Dubai, Doha, Kuwait City and Jeddah, get their borders and coast fixed in the third data run after 0.6. The file was on disk, so it wasn't among the 75 you said yes to. World data deleted it on January 1 while clearing unused files, having missed that this run still needs it. World data's pick: yes. Without it those 17 zones keep today's borders until a later rebuild.",
+    "since": "2027-01-01",
+    "by": "world",
+    "role": "world"
+  }
+]
