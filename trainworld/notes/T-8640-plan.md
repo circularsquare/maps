@@ -57,6 +57,8 @@ Cases go into `t6567_line_delete_and_new_are_answered` (R102), so the number of 
 
 Counts on the big save: `edit-work.mjs` on typical, then big: no step above master's. One scratch script counts a third stop with the second's work owed, and a second stop over HSR1, before and after: the new answers hold no `services_begin` and no `settle_counts`. Look: big save, new line over HSR1, three quick stops, one undo, one more stop, then a type picked by hand and a last stop, which keeps it; button, cash and cars each time. **Gain, estimated:** third quick stop from 4 to 5 s to 0.5 to 1 s; second stop on high-speed track from about 4 s to about 0.4 s. Typical save: under 0.1 s. Done: `agent_cargo.py test --full`, typecheck, WASM, gates, the counts and the look. Docs: `ui-building.md` "Markers and clicks" (one edit), `architecture.md` (the `autoFast` exception). Changelog: one line. Strings: none.
 
+**From the last check (01-01, "simplest"):** guard with `!net.is_bus(id) && !net.is_ferry(id)` beside `is_picked()`, as money.rs does; the fourth take-back is crossovers.rs:1071, and it is safe for the same reason as the other three. Moving onto another platform track after line 300 can only flip a share within a hair of one half: leave it.
+
 ## Production files
 - trainworld/sim/src/track/world.rs
 - trainworld/sim/src/track/world/load.rs
@@ -65,7 +67,6 @@ Counts on the big save: `edit-work.mjs` on typical, then big: no step above mast
 - trainworld/sim/src/track/wasm/edits.rs
 - trainworld/sim/src/track/wasm/runrows.rs
 - trainworld/sim/src/track/wasm/runrows_tests.rs
-- trainworld/sim/src/track/wasm/turns_tests.rs
 - trainworld/sim/src/track/wasm/tests/answer_tests.rs
 - trainworld/app/src/workers/clockEdits.ts
 - trainworld/app/src/workers/clockPanic.ts
