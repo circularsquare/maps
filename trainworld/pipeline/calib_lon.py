@@ -105,6 +105,7 @@ def cmd_targets():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import read_pack
     import realnet as rn
+    from netget import UA
     os.makedirs(CALIB, exist_ok=True)
     wb = openpyxl.load_workbook(NUMBAT, read_only=True)
     st = []
@@ -131,7 +132,7 @@ def cmd_targets():
     if not os.path.exists(p):
         parts = []
         for off in range(0, 200000, 25000):
-            t = requests.get(QS701.format(off), headers={"User-Agent": "trainworld-pipeline/1.0"}, timeout=120).text
+            t = requests.get(QS701.format(off), headers=UA, timeout=120).text
             d = pd.read_csv(io.StringIO(t))
             parts.append(d)
             if len(d) < 25000:

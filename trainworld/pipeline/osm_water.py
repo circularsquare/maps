@@ -40,6 +40,7 @@ import zipfile
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from netget import UA  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -49,7 +50,6 @@ SEA_URL = "https://osmdata.openstreetmap.de/download/water-polygons-split-4326.z
 # the zip's polygons with a spatial index, each with its place in the zip (`zip_fid`); see sea_fgb
 SEA_FGB = os.path.join(RAW, "osmdata", "water-polygons-split-4326.fgb")
 OUT = os.path.join(ROOT, "data", "work", "osm_water")
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 
 INLAND_WHERE = ("\"natural\" = 'water' OR landuse = 'reservoir' OR "
                 "waterway IN ('riverbank', 'dock', 'canal')")

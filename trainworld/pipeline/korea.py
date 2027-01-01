@@ -56,6 +56,7 @@ def fetch(city):
                 "genderPer": "genderPer", "generation": "generation", "sltUndefType": "",
                 "searchYearStart": year, "searchMonthStart": month, "searchYearEnd": year, "searchMonthEnd": month,
                 "sltOrderType": "1", "sltOrderValue": "ASC", "category": "month", "state": "1"}
+        # not netget.UA: this host is only known to answer a browser's agent
         r = requests.post(MOIS_URL, data=form, headers={"User-Agent": "Mozilla/5.0"}, timeout=120)
         r.raise_for_status()
         text = r.content.decode("euc-kr")

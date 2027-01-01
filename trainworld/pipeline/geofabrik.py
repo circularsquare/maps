@@ -13,9 +13,10 @@ import time
 
 import requests
 
+from netget import UA
+
 BASE = "https://download.geofabrik.de/"
 INDEX_URL = BASE + "index-v1-nogeom.json"
-UA = {"User-Agent": "python-requests (osm extract download)"}
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "work", "geofabrik-index-urls.json")
 DATED_DAYS = 5
 # extracts Geofabrik has no file for: the URL before "-latest.osm.pbf"

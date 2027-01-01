@@ -30,6 +30,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import realnet as rn  # noqa: E402
+from netget import UA  # noqa: E402
 
 RAW = os.path.join(rn.RAW, "t509", "tor")
 GROUPS = os.path.join(rn.WORK, "tor_ttc_groups.csv")
@@ -81,7 +82,7 @@ def cmd_gtfs():
     import zipfile
     import requests
     for name, (url, keep) in FEEDS.items():
-        z = zipfile.ZipFile(io.BytesIO(requests.get(url, headers={"User-Agent": "trainworld-pipeline/1.0"}, timeout=600).content))
+        z = zipfile.ZipFile(io.BytesIO(requests.get(url, headers=UA, timeout=600).content))
         rd = lambda f: pd.read_csv(z.open(f), dtype=str, keep_default_na=False, encoding="utf-8-sig")  # noqa: E731
         dst = os.path.join(RAW, name)
         os.makedirs(dst, exist_ok=True)

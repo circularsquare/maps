@@ -8,7 +8,6 @@ import netget
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 
 
 def features(name, layer_url, where="1=1", fields="*", geometry=True, bbox=None, page=1000, params=None):
@@ -28,7 +27,7 @@ def features(name, layer_url, where="1=1", fields="*", geometry=True, bbox=None,
                 q.update(geometry=",".join(str(v) for v in bbox), geometryType="esriGeometryEnvelope",
                          inSR=4326, spatialRel="esriSpatialRelIntersects")
             q.update(params or {})
-            data = netget.request(layer_url + "/query", method="post", data=q, headers=UA, timeout=300).json()
+            data = netget.request(layer_url + "/query", method="post", data=q, timeout=300).json()
             if "error" in data:
                 raise RuntimeError(f"{name}: {data['error']}")
             os.makedirs(os.path.dirname(path), exist_ok=True)

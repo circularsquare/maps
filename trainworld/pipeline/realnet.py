@@ -65,6 +65,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # a script run as `python -I` has no script folder on sys.path
 import checkout  # noqa: E402
 import realconfig
+from netget import UA  # noqa: E402
 
 MAPS = str(checkout.MAPS)
 RAW = os.path.join(ROOT, "data", "raw")
@@ -1154,7 +1155,7 @@ def cmd_targets():
     # 4. weekday totals by operator
     import io
     import requests
-    resp = requests.get(MTA_DAILY, headers={"User-Agent": "trainworld-pipeline/1.0"}, timeout=60)
+    resp = requests.get(MTA_DAILY, headers=UA, timeout=60)
     resp.raise_for_status()
     md = pd.read_csv(io.StringIO(resp.text))
     md["date"] = pd.to_datetime(md["date"])

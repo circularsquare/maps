@@ -16,7 +16,7 @@ const OUT = join(ARTIFACTS, 't2192');
 const CACHE = join(OUT, 'tiles');
 const OLD_CACHE = join(ARTIFACTS, 't2177', 'tiles');
 mkdirSync(CACHE, { recursive: true });
-const UA = { 'User-Agent': 'trainworld-check' };
+const UA = { 'User-Agent': 'node (open data download)' };
 
 // ports as a player would click them, on land by the water; `via` waypoints on water; real trips by boat
 // (minutes, from notes/T-2177.md 3.4 and timetables; "stops" where the real boat stops on the way);

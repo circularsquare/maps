@@ -58,7 +58,7 @@ export const HAND_LABELS = {
   lwa: { "zh-Hans": "林梦", "zh-TW": "林夢" }, // Wikidata's simplified Chinese label names the airport
 };
 
-const UA = "trainworld-l10n/1.0 (rail game city names; batch label fetch)";
+const UA = "node (open data download)"; // as pipeline/netget.py: no project, person or contact
 /** Wikidata cuts a query off at 60 s; a request silent for longer is hung (a --zones run sat 13 min with no output, 2026-11-18). */
 const TIMEOUT_MS = 120e3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -46,6 +46,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import realnet as rn  # noqa: E402
+from netget import UA  # noqa: E402
 
 TR = os.path.join(rn.MAPS, "riders", "tokyoriders", "data", "processed")
 S12 = os.path.join(rn.MAPS, "riders", "japanriders", "data", "S12-22", "UTF-8", "S12-22_NumberOfPassengers.geojson")
@@ -297,7 +298,7 @@ def e17():
     if not os.path.exists(E17):
         import requests
         os.makedirs(RAW, exist_ok=True)
-        r = requests.get(E17_URL, headers={"User-Agent": "trainworld-pipeline/1.0"}, timeout=300)
+        r = requests.get(E17_URL, headers=UA, timeout=300)
         r.raise_for_status()
         open(E17, "wb").write(r.content)
     x = pd.read_excel(E17, header=None, dtype=str)

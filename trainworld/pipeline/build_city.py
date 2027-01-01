@@ -40,6 +40,7 @@ import shared_lock
 from country_rules import PACK_COUNTRY, admin_totals_source
 import group_quarters
 import netget
+from netget import UA
 import packio
 import regions
 import simbin
@@ -50,7 +51,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 WORK = os.path.join(ROOT, "data", "work")
 PACKS = os.path.join(ROOT, "data", "packs")
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 R_EARTH = 6371008.8
 FORMAT = 1
 

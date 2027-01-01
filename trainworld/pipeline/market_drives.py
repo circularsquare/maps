@@ -229,10 +229,10 @@ def burn_links(water):
 def fetch_ferries():
     """Fetch QLever's ferry TSV when missing or from another query."""
     import requests
-    ua = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
+    from netget import UA
     if not FERRIES_SRC.exists() or FERRIES_SRC.open(encoding="utf-8").readline().rstrip("\n") != FERRIES_HEAD:
         for attempt in range(3):  # a gateway error (502, 504) is the server's, and passes
-            r = requests.post(FERRIES_URL, data={"query": FERRIES_Q}, headers={**ua, "Accept": "text/tab-separated-values"}, timeout=900)
+            r = requests.post(FERRIES_URL, data={"query": FERRIES_Q}, headers={**UA, "Accept": "text/tab-separated-values"}, timeout=900)
             if r.status_code < 500 or attempt == 2:
                 break
             log(f"car ferries: QLever said {r.status_code}; again in 30 s")

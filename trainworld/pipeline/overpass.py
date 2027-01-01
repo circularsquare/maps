@@ -9,11 +9,10 @@ import time
 import requests
 
 import shared_lock
+from netget import UA
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
-# Overpass answers a bare client with 406 or a false 429; a descriptive agent, no personal details.
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 OVERPASS = "https://overpass-api.de/api/interpreter"
 STATUS = "https://overpass-api.de/api/status"
 

@@ -58,7 +58,8 @@ NOTO = "Noto Sans Regular"
 NOTO_URL = "https://tiles.openfreemap.org/fonts/{stack}/{range}.pbf"
 PROTOMAPS_URL = "https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/{range}.pbf"
 STACK = "Zen Maru Gothic Regular,Noto Sans Regular"
-UA = {"User-Agent": "Mozilla/5.0 (glyph build)"}
+# not netget.UA: these hosts are only known to answer a browser's agent
+UA = {"User-Agent": "Mozilla/5.0"}
 
 # MapLibre GL 6's codePointUsesLocalIdeographFontFamily, the Basic Multilingual Plane part: these
 # are drawn in the browser and never fetched while the map's localIdeographFontFamily is set

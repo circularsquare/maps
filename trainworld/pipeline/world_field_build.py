@@ -18,6 +18,7 @@ from shapely.strtree import STRtree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # a script run as `python -I` has no script folder on sys.path
 from geom import clip, overlay  # noqa: E402
+from netget import UA  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/world_field"
@@ -26,7 +27,6 @@ KONTUR_URL = "https://geodata-eu-central-1-kontur-public.s3.amazonaws.com/kontur
 WORK = ROOT / "data/work"
 BUILT = ROOT / "data/built"  # costly to make again: kept out of data/work (T-5725)
 OUT = BUILT / "world_field.npz"
-UA = {"User-Agent": "trainworld-pipeline/0.1 (open-data build script)"}
 NE = "https://naciscdn.org/naturalearth/10m/{}/{}.zip"
 NE_FILES = [("physical", "ne_10m_land"), ("physical", "ne_10m_minor_islands"), ("cultural", "ne_10m_admin_0_countries")]
 WB = "https://api.worldbank.org/v2/country/all/indicator/{}?format=json&per_page=20000&date=2010:2025"

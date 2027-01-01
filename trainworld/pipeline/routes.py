@@ -44,12 +44,12 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from netget import UA  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 OSM = os.path.join(RAW, "osm")
 PACKS = os.environ.get("TW_PACKS", os.path.join(ROOT, "data", "packs"))  # TW_PACKS: work on copies
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 
 # A pack's first-level region id (header `regions.ids`) -> Geofabrik extract. US: state FIPS.
 EXTRACTS = {

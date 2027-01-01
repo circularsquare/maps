@@ -50,6 +50,7 @@ from country_rules import (  # noqa: E402
 import checkout  # noqa: E402
 import shared_lock  # noqa: E402,F401  (puts tools/ on the path)
 import twpaths  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
+from netget import UA  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/worldplan"
@@ -73,7 +74,6 @@ NE_PLACES = ROOT / "data/raw/world_field/ne_10m_populated_places_simple.zip"
 COUNTIES = ROOT / "data/raw/cb_2020_us_county_500k.zip"
 REGISTRY = ROOT / "app/src/game/registry.json"
 ZONE_NAMES = ROOT / "app/src/game/zone-names.json"  # the names the game shows, set by hand over the plan's
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 
 GHSL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL"
 POP = ("GHS_POP_E2025_GLOBE_R2023A_54009_1000_V1_0",

@@ -43,6 +43,7 @@ import simbin  # noqa: E402
 import solve_stage  # noqa: E402
 import work_from_home  # noqa: E402
 from gate_record import pack_sha  # noqa: E402
+from netget import UA  # noqa: E402
 from rebuild import KINDS, Rebuild, build_rows, live_claim, parse_kind, places  # noqa: E402
 from run_redirect import Redirect, run_main  # noqa: E402
 from run_report import STOPPED  # noqa: E402
@@ -55,7 +56,6 @@ if sys.argv[1:2] != ["step"]:
 REAL = HERE.parent
 MAPS = checkout.MAPS
 OSM = REAL / "data/raw/osm"
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 BUILD_STEPS = ["build", "stations", "places", "routes", "merge", "everyday"]
 VITE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")  # vite.config.ts copies these
 QUIET_S = 1200  # a step whose log has not grown this long dumps its stack into the log (T-764)

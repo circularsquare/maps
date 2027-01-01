@@ -16,7 +16,9 @@ from contextvars import ContextVar
 
 import requests
 
-UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
+# What every script tells an outside site about itself: no project, person or contact. Not requests' bare default,
+# which Overpass answers with 406 or a false 429.
+UA = {"User-Agent": "python-requests (open data download)"}
 WAITS = (5, 20, 60, 120, 240)  # seconds before each further try: about 7.5 minutes in all
 RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
 
