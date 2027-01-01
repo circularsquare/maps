@@ -831,7 +831,7 @@ instead.
   draw follows how it lets people on and off: where the rider got on is a stop at or behind the train, weighted by what boarded
   there in the period and is still aboard (stayed on through each later stop by the line's alighting shares, as Next stops uses
   them); where they get off, a stop ahead weighted by those shares; the purpose, by this stretch's riders by purpose. Rows:
-  **From** and **To** (station names; a station picked in the trip tool stands for the homes and places around it), **Purpose**,
+  **From** and **To** (station names), **Purpose**,
   **By transit** and **By car** (the trip explorer's Effective time in minutes, asked of the demand workers for the two stations'
   points as the explorer would, in the period of the clock; the lower one bold). Between two zones the minutes are the regional
   market's. The rider stays the same until the train passes their stop, then a new one is drawn; a pair with no answer is redrawn

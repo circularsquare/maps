@@ -131,11 +131,11 @@ export function OneRider({ line, riders, run, seg, p, vehicle }: { line: LineInp
       </div>
       <div class="rider-details">
         <ul class="rows one-rider">
-          <li data-tip={t("oneRider.fromTip", { name: from })}>
+          <li>
             <span class="grow">{t("oneRider.from")}</span>
             <span class="val name">{from}</span>
           </li>
-          <li data-tip={t("oneRider.toTip", { name: to })}>
+          <li>
             <span class="grow">{t("oneRider.to")}</span>
             <span class="val name">{to}</span>
           </li>
