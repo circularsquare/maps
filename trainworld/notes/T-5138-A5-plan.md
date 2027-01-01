@@ -125,7 +125,10 @@ VERDICT: simplest
 - `trainworld/docs/architecture.md`
 ## Later landings' files
 - 2: `app/src/workers/turn.ts` and `turn.test.ts` (new), `saveFile.ts` (`SyncRecord`, `StoredSave`, `writeSlot`, own copy), `cloud.ts` (the calls, guards, `editedThere`), `cloud.test.ts`
-- 3: `app/src/game/turnCheck.ts` (new), `workers/slots.ts`, `clock.worker.ts`, `clockClient.ts`, `protocolEdits.ts`, `protocolState.ts`, `clockFollowUpOrder.ts`, `game/accountGames.ts`, `game/withFriends.ts`, `ui/SavesPanel.tsx`, `ui/StartMenu.tsx`, `en.json`, `docs/architecture.md`, `docs/code-map.md`
+- 3: `app/src/game/turnCheck.ts` (new), `workers/slots.ts`, `clock.worker.ts`, `clockClient.ts`, `protocolEdits.ts`, `protocolState.ts`, `clockFollowUpOrder.ts`, `game/accountGames.ts`, `game/withFriends.ts` and `withFriends.test.ts` (new), `ui/SavesPanel.tsx`, `ui/StartMenu.tsx`, `en.json`, `docs/architecture.md`, `docs/code-map.md`
 - 4: `workers/cloud.ts`, `slots.ts`, `game/accountGames.ts`, `game/account.ts`, `game/turnCheck.ts`, `ui/SavesPanel.tsx`, `en.json`, `docs/architecture.md`
 
 **From T-8650's second review:** when A5 touches `changeShared` (accountGames.ts), run the changes one after another on a chain, as `queuePictures` does, in place of the request count: then an older answer is never dropped while a newer request fails.
+
+**Landing 3, found by reading t8650 beside turnrule (01-01): the owner would lose the sharing button.** `gameIds` (`game/withFriends.ts`) asks `tiedTo`, which turnrule makes false for a slot with a `shared` record. Once landing 3 gives the owner's slot one, its card has no game id: the sharing button goes, Stop sharing and the list of friends with it, and the delete question loses its line about friends. It has to ask `tieOf` (`workers/versions.ts`) and compare its `acct` with the account signed in. Right for the others too: a friend's slot has no `acct`, so no button.
+**Test**: `game/withFriends.test.ts` (new, bundled as `accountGames.test.ts` is): `gameIds` gives the game's id for the owner's slot with and without `shared`, and nothing for a friend's slot or another account's. In scene 1 of the two-browser run: after a has built, a's card still says "Shared with" b, and its window has Stop sharing.
