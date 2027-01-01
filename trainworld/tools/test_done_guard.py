@@ -88,20 +88,20 @@ class DoneGuard(unittest.TestCase):
         self.assertEqual(code, 0, message)
         self.assertIn("  - Context: y.\n- T-9 [P3] {L:workflow} Fix gaps\n  - Context: Gap.\n\n## Other", text)
 
-    def test_add_empty_area_uses_last_section_before_someday(self):
+    def test_add_empty_area_uses_last_section(self):
         code, message, text = self.file_task("P3", line="rail")
         self.assertEqual(code, 0, message)
-        self.assertIn("## Last\n- T-9 [P3] {L:rail} Fix gaps\n  - Context: Gap.\n\n## Someday", text)
+        self.assertTrue(text.endswith("Later\n- T-9 [P3] {L:rail} Fix gaps\n  - Context: Gap.\n"))
 
     def test_add_last_neighbour_precedes_area_choice(self):
         code, message, text = self.file_task("P3", line="checks")
         self.assertEqual(code, 0, message)
-        self.assertIn("Another task\n- T-9 [P3]", text)
+        self.assertIn("{L:checks} Later\n- T-9 [P3]", text)
 
-    def test_add_empty_line_p4_ends_someday(self):
+    def test_add_p4_goes_where_any_priority_goes(self):
         code, message, text = self.file_task("P4")
         self.assertEqual(code, 0, message)
-        self.assertTrue(text.endswith("Later\n- T-9 [P4] {L:workflow} Fix gaps\n  - Context: Gap.\n"))
+        self.assertIn("  - Context: y.\n- T-9 [P4] {L:workflow} Fix gaps\n  - Context: Gap.\n\n## Other", text)
 
     def test_add_explicit_p4_uses_first_repeated_heading(self):
         code, message, text = self.file_task("P4", "Interface")
@@ -110,9 +110,9 @@ class DoneGuard(unittest.TestCase):
         self.assertIn("  - Context: y.\n- T-9 [P4]", text)
 
     def test_add_refusal_returns_error_and_ends_with_reason(self):
-        code, message, text = self.file_task("P3", "Someday")
+        code, message, text = self.file_task("P3", "Nowhere")
         self.assertEqual(code, 1)
-        self.assertEqual(message.splitlines()[-1], "T-9: Someday holds P4 tasks only")
+        self.assertIn("matches 0 headings", message.splitlines()[-1])
         self.assertNotIn("T-9", text)
 
     def test_add_checks_goal_ids_before_filing(self):

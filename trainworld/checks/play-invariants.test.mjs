@@ -113,7 +113,7 @@ test('uncoveredBanners covers opening banners only when a task is named', () => 
   assert.deepEqual(reported, [opening]);
 });
 
-test('openTask accepts P1-P3 head lines in TASKS.md and refuses P4 or missing ids', (t) => {
+test('openTask accepts head lines in TASKS.md and refuses missing ids', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'tw-open-task-'));
   const prev = process.env.TW_TEST_ROOT;
   t.after(() => {
@@ -131,7 +131,7 @@ test('openTask accepts P1-P3 head lines in TASKS.md and refuses P4 or missing id
   process.env.TW_TEST_ROOT = root;
   assert.equal(openTask('T-100'), true);
   assert.equal(openTask('T-200'), true);
-  assert.equal(openTask('T-300'), false);
+  assert.equal(openTask('T-300'), true);
   assert.equal(openTask('T-400'), false);
   assert.equal(openTask('T-999'), false);
 });

@@ -7,7 +7,7 @@
   python trainworld/board/history.py show                print the last rows
 
 notes/task-history.jsonl: one row per line {t, n, area{slug: n}, pri{P1..P4, none: n}, opened, closed}. "Open" is what
-the board counts: every task in TASKS.md except a parked one (P4 or under Someday, nobody on it, not waiting). opened/closed are the
+the board counts: every task in TASKS.md. opened/closed are the
 task ids that appeared in TASKS.md / vanished from it into ARCHIVE.md since the previous row. A task that
 vanishes without an ARCHIVE.md entry (dropped, merged, moved elsewhere) is not a close. ARCHIVE.md is add-only, so
 the backfill checks vanished ids against today's file.
@@ -48,14 +48,11 @@ def snapshot(tasks_text, lines_text, fallback=None):
             continue
         seen.add(t["id"])
         ids.add(t["id"])
-        st = build.task_status(t, {})
-        a = slug_area.get(t["lines"][0]) if t["lines"] else None
+        a =slug_area.get(t["lines"][0]) if t["lines"] else None
         if lines_text is not None and a is None:
             a = "ops"                         # the board puts a task with no line in Not sorted, in the ops row
         if a:
             own[t["id"]] = a
-        if (t["pri"] == "P4" or t["someday"]) and st in ("ready", "after"):   # Someday was P3 before 2026-11-16
-            continue
         a = a or (fallback or {}).get(t["id"]) or "none"
         area[a] = area.get(a, 0) + 1
         p = t["pri"] or "none"

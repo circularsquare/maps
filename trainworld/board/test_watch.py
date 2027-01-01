@@ -192,6 +192,24 @@ class IdleTest(unittest.TestCase):
         self.busy = {"t5486"}
         self.assertIsNone(watch.idle_line())
 
+    @mock.patch.object(watch.tasks, "UPNEXT_MIN", 1)
+    def test_p4_is_offered_like_any_priority_and_a_release_wait_holds(self):
+        root = testroot.make(self)
+        (root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-1 [P2] {L:x} Running head (taking, 2026-12-31, agent a)\n"
+            "- T-2 [P4] {L:x} Only ready one. Open.\n"
+            "- T-3 [P3] {L:x} {after:v0.6} After a release. Open.\n"
+            "- T-4 [P3] {L:x} {after:T-1 and v0.6} Task and release. Open.\n",
+            encoding="utf-8",
+        )
+        (root / "notes" / "board-live.json").write_text(json.dumps({"agents": [], "upnext": ["T-2"]}), encoding="utf-8")
+        r = watch.tasks.Root(str(root))
+        _, upnext, others, _ = watch.tasks.start_candidates(r)
+        self.assertEqual((upnext, others), (["T-2"], []))
+        self.assertIsNone(watch.upnext_line())   # the queued P4 counts as startable
+        self.assertEqual(watch.startlist.after_running(watch.tasks.ends_of(r), []), [])
+
     def test_reported_or_landing_task_stays_out_of_start_candidates_and_idle_line(self):
         root = testroot.make(self)
         (root / "TASKS.md").write_text(

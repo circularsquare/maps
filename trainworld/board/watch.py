@@ -120,13 +120,14 @@ def refill_line(r, startable, upnext, others):
     """This orchestrator's ready tasks (no world-data line) that belong in Up next's first UPNEXT_MIN places and are not
     in it, to add when planned (a queued task that can't start holds no place, and goes ahead on a tie), and its top
     UPNEXT_MIN unplanned ready tasks to plan; None when there is neither."""
-    heads = tasks.open_heads(r)
-    mine = [t for t in others if not tasks.world_task(heads[t])]
+    ends = tasks.ends_of(r)
+    heads = ends["heads"]
+    mine =[t for t in others if not tasks.world_task(heads[t])]
     lead = [t for t in tasks.chain_first(startable + mine, heads)[:tasks.UPNEXT_MIN] if t not in upnext]
     if len(startable) >= tasks.UPNEXT_MIN and not lead:
         return None
     rest = [t for t in lead if not tasks.plan_problem(r, t)]
-    unplanned = list(itertools.islice(startlist.unplanned_tasks(r, heads, upnext, mine), tasks.UPNEXT_MIN))
+    unplanned = list(itertools.islice(startlist.unplanned_tasks(r, ends, upnext, mine), tasks.UPNEXT_MIN))
     if not rest and not unplanned:
         return None
     add = f"; add {', '.join(rest)} (tasks.py upnext add)" if rest else ""

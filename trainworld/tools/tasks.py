@@ -13,7 +13,7 @@ speed run and a landing hold nothing and are refused. {waits:Anita} is set by --
 The board watch's idle line (tools/startlist.py) names every Up next task that can start into a free slot, with its command. An agent whose
 run ended, or that reported its code written and has logged nothing since, takes no slot.
 add: files a new task with an id the brief gave you, from anywhere (an agent's tree too): written into the main tree's TASKS.md, beside the
-line's other open tasks or under --section. Without a neighbour, P4 goes at the end of Someday and P1-P3 follow the line's area.
+line's other open tasks or under --section. Without a neighbour it follows the line's area.
 Builds the head line and fields in the format docs/orchestrator/tasks.md gives and refuses,
 changing nothing, over the word limits, a title that breaks the rules, an id already open or archived, or a line not in LINES.md. --need adds
 {waits:Anita}. --after takes open task ids, open ask ids and future releases in one tag. Priority defaults to P3.
@@ -382,7 +382,7 @@ def chain_first(ids, heads):
 def start_candidates(r, ends=None):
     """(agents, upnext, others, titles) for the board watch, the one place that says what can be
     started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue and others the rest of
-    the ready tasks, both in chain_first order (ties: queue order; priority then file order); titles id -> plain title. Ready: P1-P3, not
+    the ready tasks, both in chain_first order (ties: queue order; priority then file order); titles id -> plain title. Ready: not
     taken, no blocker, no agent already on it, not already built (built_tasks)."""
     try:
         live = r.board()
@@ -396,7 +396,7 @@ def start_candidates(r, ends=None):
     ranked = []
     for tid, rest in heads.items():
         pr, _, tail = rest.partition(" ")
-        if pr in ("P1", "P2", "P3") and "(taking" not in tail and tid not in onboard and not blocker(tid, tail, ends):
+        if "(taking" not in tail and tid not in onboard and not blocker(tid, tail, ends):
             ranked.append((pr, len(ranked), tid))
     built = built_tasks(r, {t for _, _, t in ranked})
     ranked = [x for x in ranked if x[2] not in built]
@@ -1222,27 +1222,22 @@ def rewrite_open(lines, tid, title, context, goal):
 
 
 def section_bounds(lines):
-    """Heading, start, end without trailing blanks, and whether the heading is in Someday."""
-    heads = [(i, len(m.group(1)), m.group(2).strip()) for i, l in enumerate(lines) if (m := re.match(r"^(##+) (.*)$", l))]
-    out, someday = [], False
-    for n, (i, depth, name) in enumerate(heads):
-        if depth == 2:
-            someday = name.lower() == "someday"
+    """Heading, start, and end without trailing blanks."""
+    heads = [(i, m.group(2).strip()) for i, l in enumerate(lines) if (m := re.match(r"^(##+) (.*)$", l))]
+    out = []
+    for n, (i, name) in enumerate(heads):
         end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
         while end > i + 1 and not lines[end - 1].strip():
             end -= 1
-        out.append((name, i, end, someday))
+        out.append((name, i, end))
     return out
 
 
 def automatic_position(lines, bounds, areas, a):
-    parked = a.priority == "P4"
     neighbour = best = None
     most = 0
     fallback = len(lines)
-    for _, start, end, someday in bounds or [("", -1, len(lines), False)]:
-        if someday != parked:
-            continue
+    for _, start, end in bounds or [("", -1, len(lines))]:
         fallback = end
         count = 0
         for i in range(start + 1, end):
@@ -1251,7 +1246,7 @@ def automatic_position(lines, bounds, areas, a):
                     neighbour = block_end(lines, i)
                 if areas[a.line] and areas.get(tag[1]) == areas[a.line]:
                     count += 1
-        if count > most and not parked:
+        if count > most:
             best, most = end, count
     return neighbour or best or fallback
 
@@ -1319,9 +1314,7 @@ def build_task(lines, bounds, ltext, atexts, a, tw=None):
         hit = [b for b in bounds if b[0].lower() == want] or [b for b in bounds if b[0].lower().startswith(want)]
         if not hit or len({b[0].lower() for b in hit}) > 1:
             return None, None, f"{tid}: --section '{a.section}' matches {len(hit)} headings; headings: " + "; ".join(b[0] for b in bounds)
-        name, s, e, someday = hit[0]
-        if someday and a.priority != "P4":
-            return None, None, f"{tid}: Someday holds P4 tasks only"
+        name, s, e = hit[0]
         return e, block, f"{tid}: using first '{name}' heading at line {s + 1}" if len(hit) > 1 else None
     return automatic_position(lines, bounds, areas, a), block, None
 
@@ -1808,7 +1801,7 @@ def cmd_check(r, a):
                 goals.validate(catalog, ids)
             except ValueError as exc:
                 problems.append(f"{where}: {exc}")
-        if pri in goals.OPEN and lm and slugs.get(lm[1]) == "track" and not ids:
+        if lm and slugs.get(lm[1]) == "track" and not ids:
             print(f"{where}: open track task without a goal tag")
         plain = plain_title(rest)
         if title_problem(plain):

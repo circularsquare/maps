@@ -219,9 +219,10 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
 
 The world-data orchestrator skips this section.
 
-- **Up next** holds at least `UPNEXT_MIN` ready tasks, each planned and checked (`tasks.py upnext`; `--trivial "<why>"` for one too simple to
-  plan). Only a task `brief.py` would start now counts; the others show what they wait for. Refill it on every sweep; the head of the longest chain always has a plan. Tasks waiting on her or on a running task don't
-  excuse a short queue. If it can't be filled, tell her why.
+- **Up next** holds at least `UPNEXT_MIN` ready tasks, each planned and checked (`tasks.py upnext`; `--trivial` if simple).
+  Only a task `brief.py` would start now counts. Refill it on every sweep. Nothing excuses a short queue: not tasks waiting on her
+  or a running task, a near release, running tests, full cores or "after the release". Go down to P4 and start planners. If it
+  can't be filled, tell her why.
 - **Player waits**: restoring a game (`restore_game.py --yes`), any reply to a player, and closing a pull request each wait for her OK. A pull
   request is never closed without a comment: the reason, thankful rather than apologetic, in normal capitalization.
 - **Test asks say how complete the fix is**: "partly fixed", and what still shows. A check on a player's save is an agent's to run; ask her

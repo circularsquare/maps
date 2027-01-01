@@ -79,7 +79,7 @@ def read(path):
 
 
 def parse_tasks(text, ends=None):
-    """Every task line: id, priority, tags, the text without tags, its section, Someday or not."""
+    """Every task line: id, priority, tags, the text without tags, its section."""
     tasks, heads = [], {}
     for raw in text.splitlines():
         f = FIELD_RE.match(raw)
@@ -120,7 +120,6 @@ def parse_tasks(text, ends=None):
         section = " / ".join(heads[k] for k in sorted(heads))
         tasks.append({
             "id": tid, "pri": pri, "text": body, "section": section,
-            "someday": heads.get(2, "").strip().lower() == "someday",
             "lines": lines, "waits": waits, "after": after,
             "taking": bool(mark), "taken": mark.group(1).strip() if mark else None,
             "taker": mark.group(2).strip() if mark else None,
@@ -831,8 +830,6 @@ def main():
             continue
         seen.add(t["id"])
         t["status"] = task_status(t, busy, ends, built_ids)
-        # a P4 task nobody is on and nobody waits on is parked: it is left out of the open counts
-        t["p4"] = t["pri"] == "P4" and t["status"] in ("ready", "after")
         t["agent"] = busy.get(t["id"]) or t["taker"]
         if t["status"] == "waiting":
             t["stage"], t["stage_label"] = task_stage.get(t["id"], ("waiting", "Waiting"))
@@ -863,8 +860,7 @@ def main():
     for ln in list(by_slug.values()) + ([unsorted] if unsorted["tasks"] else []):
         counts = {k: 0 for k, _ in COLUMNS}
         for tid in ln["tasks"]:
-            if not task_out[tid]["p4"]:       # P4 (Someday) is not open; the page counts it back in on request
-                counts[task_out[tid]["status"]] += 1
+            counts[task_out[tid]["status"]] += 1
         ln["counts"] = counts
         ln["open"] = sum(counts.values())
         ln["done_recent"] = recent(ln["done"], now)

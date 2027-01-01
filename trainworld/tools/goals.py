@@ -8,9 +8,6 @@ from typing import NamedTuple
 
 import twpaths
 
-OPEN = ("P1", "P2", "P3")
-
-
 class Goal(NamedTuple):
     section: str
     sentence: str
@@ -76,9 +73,8 @@ def serving(tw):
     path = Path(tw) / "TASKS.md"
     if path.exists():
         for tid, head in tasks.heads_of(path.read_text(encoding="utf-8")).items():
-            if head.partition(" ")[0] in OPEN:
-                for gid in goal_ids(head):
-                    holders[gid].append(tid)
+            for gid in goal_ids(head):
+                holders[gid].append(tid)
     return holders
 
 
