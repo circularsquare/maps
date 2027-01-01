@@ -18,7 +18,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
-  - Context: Missing: Tottori Sand Dunes, Amanohashidate (a player in Japan), Wat Pho; dunes, sandbars and gorges aren't counted. Wat Arun is in, but low. In though nobody can visit: Syonan Jinja 411,000 visits a year, Jurong Bird Park 684,000, The Istana 1.04M. OSM matches a third of the rows, so a place drops only on a positive sign.
+  - Context: The data run, after 0.6's release branch and Anita's yes (a-2027-01-01-10), then attractions.json, the doc counts and the changelog item. Delete data/work/t2667/cells.npz first: it is old and never remakes itself.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:Anita: figures OK first (a-2027-01-01-11)} Driving in the hills inside a zone is too fast
   - Context: Planned 01-01: main roads and highways slow by the slope round both ends of a drive, buses too. Two flat valleys with a range between stay as they are. No commute solves. Figures are with Anita. The sim half is the trainworld orchestrator's; the data goes with the light pass after 0.6. notes/T-7723-plan.md
@@ -27,13 +27,10 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
   - Context: Done 12-29 and 12-30 and checked on disk: 227 of 228 US zones, all 114 in China and North Korea, and the five airports. Left: Onslow County in North Carolina, whose two small colleges stopped the step before T-8259's own rule let it through. One zone, a few minutes, with the first data run after 0.6.
   - Goal: Onslow County's students come from the official counts, as in the other 227 zones.
-- T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line
-  - Context: rebuildq.py why_not starts a job only when no core claim waits, so on a busy day it never starts: on 12-29 the US run gave way for 45 minutes and more to every newer check. Its courtesy is right for big runs at night, wrong for a one-hour job.
-  - Goal: A ready job files a waiting claim like everyone else and starts in its turn; jobs marked for the night still give way; a unit test covers both.
 - T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites
   - Context: About 20 pipeline and tool scripts each have their own User-Agent, and most say trainworld. Requests should name neither Anita nor her projects. One shared, neutral line that every script reads; the game's own server calls may keep theirs. T-7201 changes attractions_json.py's.
   - Goal: No data script tells an outside site which project it is for.
-- T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
+- T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go (taking, 2027-01-01, agent t8634)
   - Context: Ha Long Bay, Uluru, the Grand Canyon and Yosemite have no sight in the game at all. You, 01-01: 'we might wanna disperse them to nearby tourist sites if thats possible', Fuji 'should probably not be one attraction', Uluru maybe; research it and tell you. Words and figures: notes/T-7201-nature.md. After T-7201.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -241,7 +238,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8625 [P4] {L:map-look} The isochrone picture is made in a worker
+- T-8625 [P4] {L:map-look} The isochrone picture is made in a worker (taking, 2027-01-01, agent t8625)
   - Context: Plan: notes/T-8625-plan.md. After a pin or a pan the page stops for up to 0.16 s here and 0.5 s at phone speed while the picture is made, longer in a dense view. A thin worker makes it and the page only shows it. After 0.6.
   - Goal: No task of the isochrone picture over 50 ms on the page, and the same picture
 - T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
@@ -444,7 +441,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-8576 [P3] {L:cleanup} The old saves check watches every running line
-  - Context: notes/heldsaves-2026-12-31.md: the reference lacks lines that were stopped when it was made and run now (Polska L29, Helsinki 75 and 77 L23, New York day 1 L1), so held-saves didn't see Polska L29 stop. It names such lines, and a pin adds them.
+  - Context: Nothing left, close it: the full run on 42 saves named ten running lines with no entry (game-day-324 L48, L132; Korea day 1737 L9, L125, L151, L152; Helsinki day 75 and 77 L23; New York day 1 L1, both copies). Each runs on master's build too, and all are pinned on 2027-01-01.
   - Goal: No line in an old save can stop on opening without the check saying so
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
