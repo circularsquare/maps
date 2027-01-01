@@ -352,7 +352,7 @@ export interface ClockLine {
   stops: number[];
   /** `edge << 1 | direction`, first stop to last, of `stops` */
   path: number[];
-  /** T-4811: each run's track as the sim runs it, and where trains carry on forward at a run's end (`TrackApi.line_run_rows`, `map/runRows.ts`); absent for a bus, a ferry or a line not running */
+  /** T-4811: each run's track as the sim runs it, and where trains carry on forward at a run's end (`TrackApi.line_run_rows`, `map/runRows.ts`); absent for a bus, a ferry or a line not running; only the way back while its timetable is owed (`withWayBack`) */
   runRows?: RunRows;
   /** T-3348: the return run's stations, first stop to last, where one is a platform beside the
    * line's own stop on the return run's track */

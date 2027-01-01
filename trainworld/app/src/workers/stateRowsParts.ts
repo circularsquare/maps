@@ -9,7 +9,7 @@ import type { DailyTrains, OuterGroup } from "../game/types";
 import { hexOf } from "../game/palette";
 import { nameSource } from "../game/complexLead";
 import { trainTypeOf } from "../game/trainTypes";
-import { runRowsOf, type RunRows } from "../map/runRows";
+import { runRowsOf, withWayBack, type RunRows } from "../map/runRows";
 import type { Taken } from "./regions";
 import { sameBytes, sameNumbers } from "../same";
 import { EDGE_COL, LINE_COL, NODE_COL } from "./infoRows";
@@ -725,7 +725,8 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean, runRows?: Float6
     outer: [...a.line_group_outer(id)].map((group, k) => ({ group, name: a.line_group_outer_name(id, k), symbol: a.line_group_outer_symbol(id, k), colour: ((c) => (c < 0 ? "" : hexOf(c)))(a.line_group_outer_colour(id, k)) })),
     backStops: [...a.line_back_stops(id)],
     backRun: a.line_exact_asymmetric(id) ? [...a.line_back_run_stops(id)] : undefined,
-    runRows: runRowsOf(runRows ?? a.line_run_rows(id)),
+    // (none are named while the line's timetable is owed on track an edit took apart: its way back is the network's)
+    runRows: runRowsOf(runRows ?? a.line_run_rows(id)) ?? (ok ? withWayBack(undefined, a.line_back_path(id)) : undefined),
     fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
     stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],
     stretchSpeeds: ok ? [...a.line_stretch_speeds(id)] : [],

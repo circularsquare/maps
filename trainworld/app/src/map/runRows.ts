@@ -100,6 +100,15 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   };
 }
 
+/** `rr` with the way back `back` (`app_path` entries, `TrackApi.line_back_path`): what a line owed its timetable is known
+ * to run, in the page's patch and in the rows state alike. Alternate ways and walks of the old way back go. */
+export function withWayBack(rr: RunRows | undefined, back: ArrayLike<number>): RunRows | undefined {
+  if (!rr && !back.length) return undefined;
+  const rows = Array.from(back).flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]);
+  return rr ? { ...rr, back: rows, alt: rr.alt.filter((w) => w.run !== 1), walks: rr.walks.filter((w) => w.run !== 1) }
+    : { mirror: false, runsOn: [false, false], places: [[], []], own: [], back: rows, throat: [0, 0], alt: [], walks: [] };
+}
+
 export type Against = Map<number, Map<number, number[]>>;
 
 export function againstTracks(lines: Iterable<{ runRows?: RunRows }>): Against {

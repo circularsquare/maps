@@ -2,6 +2,8 @@
 // that landed with no state read after it (every node's flags moved) doesn't hold back the rows the next edits touch.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/stateRows.test.ts
 import init, { TrackApi } from "../wasm/track/sim";
+import { backPathOf } from "../map/runRows";
+import { movedPaths } from "./clockPatchLines";
 import { PlatformLines } from "./platformLines";
 import type { ClockEdge, ClockNode } from "./protocol";
 import { StateRows } from "./stateRows";
@@ -216,4 +218,55 @@ console.log("stateRows: edits after a water mask keep their quick reply; ok");
   assert(kept && whole, "line row present");
   assert(JSON.stringify(kept) === JSON.stringify(whole), `kept line row equals whole read:\nkept:  ${JSON.stringify(kept)}\nwhole: ${JSON.stringify(whole)}`);
   console.log("stateRows: nearby station keeps line row in sync with whole read; ok");
+}
+
+// The rows sent right after an edit carry a line's way back as the page was patched (`movedPaths`), though its
+// timetable, on track the edit took apart, is still owed: the last waypoint past a last stop taken off.
+{
+  const a = new TrackApi(LON, LAT, true);
+  a.set_cash(1e12);
+  const r = new StateRows(), p = new PlatformLines();
+  const e: RowEnv = { ...env, platformLine: (w, id, x, y, platform) => p.of(w, id, x, y, platform, 1), platformLineNow: (w, id, x, y, platform, changed) => p.peekOf(w, id, x, y, platform, 1, changed) };
+  const readRows = () => {
+    r.bind(a, "frame");
+    r.begin(a);
+    const edges = r.edges(a);
+    p.sync(edges);
+    const nodes = r.nodes(a, e);
+    const lines = r.lines(a, e, nodes);
+    p.setLines(lines);
+    return { edges, nodes, lines };
+  };
+  assert(a.add_route(Float64Array.of(0, 0, 0, 0, 0, 0, 0, 6000, 0, 0), new Float64Array(), 2, false) === 0, "double track");
+  /** the piece under `x`, and how far along it */
+  const at = (x: number) => {
+    const { edges, nodes } = readRows(), xs = new Map(nodes.map((n) => [n.id, n.x]));
+    const edge = edges.find((d) => (xs.get(d.a)! - x) * (xs.get(d.b)! - x) < 0)!;
+    return { edge: edge.id, at: (x - xs.get(edge.a)!) / (xs.get(edge.b)! - xs.get(edge.a)!) };
+  };
+  const stops = [300, 1500, 2700].map((x) => {
+    assert(a.add_station(2, at(x).edge, x, 0, 120, `S${x}`) === 0, `station at ${x}`);
+    return a.last_stations()[0];
+  });
+  const line = a.new_line_id();
+  assert(a.set_line_with_trains(line, Uint32Array.from(stops), 4, 2, 0, 0, 0, "L") === 0, "line");
+  const via = at(4200);
+  assert(a.add_line_via(line, via.edge, 0, via.at) === 0, `waypoint: ${a.issue_kinds()}`);
+  assert(a.construct_all() === 0, "build");
+  a.settle_owed();
+  const before = readRows().lines;
+  a.set_answer_first(true);
+  // (a waypoint's place on the line is the fourth of its six numbers)
+  assert(a.take_place(line, a.line_vias(line)[3]) === 0 && !a.line_vias(line).length, `the waypoint off: ${a.issue_kinds()}`);
+  assert(a.owes(), "its services are owed");
+  const moved = movedPaths(a, new Map(before.map((l) => [l.id, l])));
+  assert(typeof moved !== "string" && moved.lines[0]?.back?.length, `patched with a way back: ${JSON.stringify(moved)}`);
+  const row = readRows().lines.find((l) => l.id === line)!;
+  assert(a.owes() && !a.line_run_rows(line).length, "premise: the sim names no run rows yet");
+  const back = JSON.stringify(moved.lines[0].back);
+  assert(JSON.stringify(backPathOf(row.runRows)) === back, `the row's way back: ${backPathOf(row.runRows)} for ${back}`);
+  a.settle_owed();
+  const settled = readRows().lines.find((l) => l.id === line)!;
+  assert(JSON.stringify(backPathOf(settled.runRows)) === back && settled.runRows!.own.length, "and keeps it once settled");
+  console.log("stateRows: a line owed its timetable keeps its way back; ok");
 }
