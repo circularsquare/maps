@@ -1,60 +1,60 @@
-# T-8641: a track belongs to the lines the map shows on it
-For after 0.6, with the next rebuild of the real networks. About 40 lines in four pipeline files. No graph file the game loads changes, and no network changes until it is rebuilt.
-**Worth doing with that rebuild, not on its own:** tried on all 63 networks, PATH gets its own track, London's Tube gains 2 trains an hour, and no line anywhere is planned with over 5% fewer.
+# T-8641: spare track belongs to the railway it runs beside
+
+For after 0.6, with the next rebuild of the real networks. About 25 lines in one pipeline file. No graph is cut again, no file format changes, and no network changes until it is rebuilt.
+**Worth doing with that rebuild, not on its own.** Tried on all 63 networks: PATH gets its own track, London changes in 10 hops, the other 61 not at all, and no line is planned with fewer trains.
 
 ## Cause (`route_hops` in `realcorridors.py`)
-Each hop is routed twice. The second time a track costs three times more for a line when most trains on it, the first time round, were another company's or kind's. First PATH lands on the subway's
-express tracks, and those then cost more. The subway's local tracks were used by nobody in the first round, so they belong to nobody, cost nothing extra and lie a few metres nearer than PATH's own.
+Each hop is routed twice. The second time a track costs three times more for a line when most trains on it, the first time round, were another company's or kind's. First PATH lands on the
+subway's express tracks, and those then cost more. The subway's local tracks were used by nobody in the first round, so they belong to nobody, cost nothing extra and lie a few metres nearer than PATH's own.
 ## The rule
-**A track also costs three times more for a line when the map shows lines of this network on it and none of them is its own kind and company.** Added to today's rule, not in its place.
-- "Its own" needs no names: a mapped line is ours when it runs on at least half the km one of our lines was routed on the first time. PATH's three patterns find PATH's mapped lines that way.
-- Real sharing is untouched: a track mapped for both the Piccadilly and the Metropolitan belongs to both. A track with no mapped line, or only lines this network doesn't have, goes by today's rule.
+**A track no line took the first time belongs to whoever has the used track it runs beside and is joined to, and costs three times more for lines of another agency.**
+- "Runs beside and is joined to" is what `track_groups` already asks of two tracks: within `NEAR` for `MIN_RUN`, same family, both in tunnel or both not, joined within `CONNECT_M`. PATH is joined to no subway track.
+  Where used tracks of several owners qualify, the one beside it for the longest stretch counts.
+- "Another agency" is the line's `feed`, the timetable it came from. Only New York (5 feeds), Toronto (3) and London (2) have more than one, so the rule can't act in the other 60 networks.
+- Used tracks go by today's rule, unchanged.
 
-## Tried on all 63 (routing only, from the kept files in `scratch/real63/out`, master's `route_hops`)
-Scripts, logs: `artifacts/trainworld/scratch/plan-dakhla/` (`cut.py`, `own.py` form U, `own2.log`, `plan1-U.log`; New York's plan in `plan1-R.log`, the same three hops). Plans are master's, without T-8573. 55 networks: no hop changes. The other 8:
+## Three forms tried, routing only, on all 63
+From the kept files in `scratch/real63/out`, with master's `route_hops`. Mended or broken: whether more or less of the hop runs on track the map shows for a line of that name, so the check doesn't lean on any of the rules.
+Scripts and logs: `artifacts/trainworld/scratch/plan-dakhla/` (`trial.py` and `trial.log`, `judge.py`, `k.log`, `plan2-F.log`).
 
-| | Hops that change | Km on a track mapped only for others | Trains an hour the plan holds |
+| | This plan | The same without the agency test | The map's own lines on each track (a new graph format) |
 |---|---|---|---|
-| New York | 3 of 1,640, all PATH's | 2.4 > 0 | the same; the 1 km shared by PATH and subway is gone, no double track added |
-| London | 59 of 2,224 (District 17, Metropolitan 14, Northern 6, Bakerloo 5) | 92 > 2 | Tube 233 > 235, six lines hold over 5% more, none less |
-| Berlin | 84 of 2,379 (S-Bahn) | 175 > 1 | the same, 6 km less double track |
-| Tokyo | 9 | 10 > 8 | the same |
-| Seoul; Paris; Toronto; Hiroshima | 5; 4; 1; 1 | 4.0, 0.7, 0.1, 0.5 > 0.2, 0, 0, 0 | the same |
+| PATH's 3 hops | mended | mended | mended |
+| Networks that change | 2 | 11 | 8 |
+| London | 10 hops, none broken | 98: 26 mended, **19 broken** | 59: 47 mended, none broken |
+| Berlin | 0 | 133: 36 mended, **28 broken** | 84: 80 mended, none broken |
+| Hops with no track to follow | as today everywhere | as today | as today |
+| Trains an hour planned | New York and London as today | not planned | Tube 233 > 235, the rest as today |
 
-**Not taken**
-- **The map alone wherever it names a line, today's rule elsewhere.** Simpler to say, but 13 networks change, and London's District, Circle and Metropolitan then share as in reality: 9 lines hold about 15% fewer trains.
-- **The map only for tracks no line used the first time.** Same PATH and London result; leaves 14 km of London on others' track and needs one more condition.
+- **The agency test can't go.** Without it an S-Bahn track nobody took is given to the regional trains beside it, and the S-Bahn is pushed off its own track. T-8573's first plan met the same at King's Cross.
+- **London's 10 hops here:** c2c's 4, Fenchurch Street to Limehouse, leave the DLR's track for their own. Chiltern's 6, Marylebone to Great Missenden, stay on track mapped for its Marylebone trains. North of Chorleywood they now share
+  the Metropolitan's double track, as the map shows, so London needs 8 km less double track and holds the same trains.
+- **The ten longest of the map form, in each city: all mended.** London: the Metropolitan leaves the Jubilee's track from Baker Street to Wembley Park (five patterns, two hops each). Berlin: S2, S8 and S46 leave the
+  main line for the S-Bahn's own track, and RB25 leaves the S-Bahn's.
+- **Why not that form:** it is better in London and Berlin, but there it moves lines some metres sideways for two Tube trains an hour, at the price of a format, a second number (half a line's km) and 39 graphs cut again.
+  If someone ever minds the Metropolitan or the S-Bahn, it is ready as a task of its own.
+- **The number three** (`OTHER_CLASS`, already there): with 2 or 5 PATH's hops come out the same, and London and Berlin change in 1 to 7 hops, by today's rule and not by this one. It stays 3.
 ## Changes
-1. `realgraph.py` `build`, `write_graph`, `read`: the lines graph keeps, per piece of track, the mapped lines over it (numbers from `ways.json`; each piece is cut from one way). Two arrays at the end, version 3, only
-   in `data/work/realgraph-lines`. Files for the game stay version 2, byte for byte. `build` keeps each way's id beside its row; the layout comment says what version 3 adds.
-2. `realroute.py` `Graph.__init__`: `mapped`, the lines of each piece it keeps (class default empty, so the tests' small graphs work).
-3. `realcorridors.py` `route_hops`: after the first round, which mapped lines are whose; the rule joins the set `other`. The docstring says it.
-4. `realnet.py` `line_graph`: a version 2 lines graph stops with the message a missing one gives (cut it again). No silent fallback.
-5. `docs/architecture.md` "Real networks", after "each hop routed over the real-network graph": a line keeps off track mapped only for other companies or kinds where it has its own.
-Readers of the lines graph: `realroute.Graph` only (`realgraph.check` reads the game's). **Deletes:** none. **Derived state, edit time, track rule rows, goals:** none; the game never runs this.
-## Cutting the graphs again
-- **Cost:** about 6 minutes for all 29 regions on one core (`--lines-only`), up to 60 s each; the folder's other 10 regions, which none of the 63 uses, are cut with them. Nothing to download, upload or publish: these files are not world data that players load.
-- 26 regions come out byte-equal to the graphs in use. **China, India and Türkiye don't:** their map extracts are newer (December 19 and 29). In their 22 networks 319 hops then run another way, and hops with no
-  track to follow fall from 335 to 142 (Xi'an 115 > 0, Tianjin 21 > 0). Good, but a change of its own: look at those cities by `realcompare.py` in the same rebuild, apart from this rule.
+1. `realcorridors.py`: the pair test inside `track_groups` becomes a helper both use. A new function gives each unused track beside a used one its owner. `route_hops` adds those to `other` for lines whose feed is not among the
+   owner's. With one feed it is skipped, which saves the search. The groups of used tracks stay as they are: unused tracks must not join two of them. The docstring of `route_hops` says the rule.
+2. `docs/architecture.md` "Real networks", after "each hop routed over the real-network graph": a line keeps off another agency's track, used or spare, where it has its own.
+
+`owner` is read only in `route_hops`, `track_groups` is called only there. **Deletes:** none. **Derived state, edit time, track rule rows, goals:** none; the game never runs this.
 ## Order, and where it meets others
-After T-8573 (same file; it edits `build` and the head comment, not `route_hops`) and T-8571 (`realnet.py`, `realcorridors.py#build`). T-8572, T-8574 and T-8593: no shared function. Then the one rebuild.
-T-8572 blames PATH's 33 St crossing for PATH Hoboken's 5.3 trains against 8.7 shipped. With all three patterns on one track it should go; not built here.
+After T-8573 (same file, but `build` and the head comment). T-8571, T-8572, T-8574 and T-8593 don't touch `realcorridors.py`. Then the one rebuild.
+T-8572 blames PATH's crossing at 23 St for PATH Hoboken's 5.3 trains an hour against 8.7 shipped. With all three patterns on one track it should go; that was not built here.
 ## Proof
-- Tests: in `test_realcorridors.py`, two tunnels side by side, the nearer mapped for another company and unused: the line takes its own; with both companies mapped on the nearer one it stays there. New `test_realgraph.py`:
-  a tiny graph written and read back gives each piece its way's lines, and the game's file has the same bytes with or without them.
-- Without a build: New York's three PATH hops on PATH's mapped track and no other hop changed; London, Berlin and one of the 55 as in the table.
-- In the rebuild: New York on one core first. PATH 33 St - Hoboken runs at least the shipped 8.7 trains an hour, no other New York line falls.
+- Tests in `test_realcorridors.py`, on `_fake_graph`: a used track with a spare one joined to it, and another agency's own track a little farther off. The other agency's line takes its own track; a line of the same agency may take the spare one;
+  a spare track that is joined to nothing stays free.
+- Without a build: New York's three PATH hops on PATH's mapped track and no other hop changed; London's ten as above; Toronto and Berlin unchanged.
+- In the rebuild, New York first: PATH 33 St - Hoboken runs at least the shipped 8.7 trains an hour, and no other New York line falls.
+
 ## What the player will see
-In a New York started after the rebuild, PATH has its own two tracks under Sixth Avenue from 33 St to 23 St, and the B, F and M have theirs to themselves. In London and Berlin some Tube and S-Bahn stretches move a few metres, onto the
-right tracks. Saves that exist keep their track.
+In a New York started after the rebuild, PATH has its own two tracks from 33 St to 23 St, and the F and M have theirs to themselves, as does the B. In London c2c has its own track out of Fenchurch Street. Existing saves keep their track.
 
 ## Production files
-- trainworld/pipeline/realgraph.py
-- trainworld/pipeline/realroute.py
 - trainworld/pipeline/realcorridors.py
-- trainworld/pipeline/realnet.py
 - trainworld/pipeline/test_realcorridors.py
-- trainworld/pipeline/test_realgraph.py
 - trainworld/docs/architecture.md
 ## Estimate
-45 minutes for Sonnet, 6 of them cutting; New York's build about 10 more.
+30 minutes for Sonnet; New York's build about 10 more.
