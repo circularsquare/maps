@@ -443,7 +443,8 @@ export function buildMarks(
   const oneWay: number[] = [];
   for (const l of allLines) {
     const c = linesSeen.get(l.id);
-    if (!c || l.bus || !l.oneWay || !l.loopKind) continue;
+    // (a line whose trains are owed has no `sampleStrokeBase` yet)
+    if (!c || !l.ok || l.bus || !l.oneWay || !l.loopKind) continue;
     const uses = new Map<number, number>();
     for (const p of l.path) uses.set(p >> 1, (uses.get(p >> 1) ?? 0) + 1);
     const at = l.stops.map((id) => nodeWorld.get(id)).filter((p) => p !== undefined);

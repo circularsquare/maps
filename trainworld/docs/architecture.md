@@ -264,7 +264,8 @@ isn't a patch on the one drawn, or that replaces more than 40,000 segments: that
   When train work can move running trains, only a follow-up with a stop click posts the network without trips first.
   Station and delete clicks show their map patches and wait for train work before the full update.
   Patches and rows share each owed line's stored stop service for that click. The stop list, directions, loop and path reflect
-  the edit. Stop times stay blank while the old trains and round trip remain visible. Only a state with trips requires
+  the edit. A rail line with a route and no service yet is drawn from its path until the work is done (`drawnLine`), all of
+  it faded where a track of the route, way back included, or a station it stops at isn't built (`routeBuilt`, for the strokes drawn ahead too). Stop times stay blank while the old trains and round trip remain visible. Only a state with trips requires
   services to be ready (`?patch=check`). The follow-up works them out in four pieces
   (`settle_owed_step`: the weekdays' services rebuilt, their weekend copy, the settle and placing, the timing), so a click
   can come between them, with the run keeping the pre-run line pointers, moves and flat rate tables and reading old

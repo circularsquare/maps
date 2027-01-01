@@ -7,13 +7,9 @@ import { strokesFromRows } from "./trackStrokes";
 import { hideEdge, patchEdges, setAheadSink, setCashSource, setOpGuess, setUndoSource, type Composed } from "../game/pending";
 import { liveMoney, moneyState } from "../game/money";
 import { editGuess } from "../game/editGuess";
-import { undoAhead, type AheadLook, type AheadModel } from "./lineAhead";
+import { edgesById } from "../game/stops";
+import { aheadLook, undoAhead, type AheadModel } from "./lineAhead";
 import { live } from "./live";
-
-function lookOf(line: number): AheadLook {
-  const st = world.peek()?.lineStats[String(line)];
-  return { running: st?.status === "running", type: st?.type };
-}
 
 /** setNetwork builds against its own points while renderer.net still holds the previous ones. */
 function draw(c: Composed, incoming?: NetworkBuffers) {
@@ -21,7 +17,7 @@ function draw(c: Composed, incoming?: NetworkBuffers) {
   if (!o) return;
   // (the bus layer takes its routes from the world: they are drawn whether or not a network is about to come)
   if (o.renderer.buses.setAhead(c.buses.size ? c.buses : null)) o.invalidate();
-  const stats = world.peek()?.lineStats;
+  const w = world.peek(), stats = w?.lineStats;
   const m: AheadModel = { ...c, lines: new Map() };
   const net = incoming ?? o.renderer.net;
   const pieces = [];
@@ -34,8 +30,12 @@ function draw(c: Composed, incoming?: NetworkBuffers) {
     pieces.push(piece);
   }
   if (pieces.length) m.track = [...c.track, strokesFromRows(pieces)];
+  const planned = () => (w?.save.stations ?? []).filter((s) => !s.built).map((s) => ({ node: s.num, anchor: w?.nodes.get(s.num)?.anchor }));
   // (a bus or ferry line has no strokes)
-  for (const [l, edges] of c.lines) if (!stats?.[String(l)]?.bus) m.lines.set(l, { edges, look: lookOf(l) });
+  for (const [l, edges] of c.lines) {
+    const st = stats?.[String(l)];
+    if (!st?.bus) m.lines.set(l, { edges, look: aheadLook(st, edges, (e) => w ? edgesById(w).get(e) : undefined, planned) });
+  }
   o.renderer.setAhead(m, !incoming);
   o.invalidate();
 }

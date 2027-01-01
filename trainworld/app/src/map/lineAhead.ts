@@ -15,9 +15,22 @@ import { fractionAlong } from "./stationSnap";
 import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_BLUEPRINT, ST_ONE, ST_ONE_NEG } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
 import type { TrainType } from "../game/trainTypes";
+import type { LineStats, TrackEdge } from "../game/types";
+import { routeBuilt } from "../workers/clockPatchLines";
 
 /** what a line's strokes show of it: whether its trains run, and their type */
 export interface AheadLook { running: boolean; type: TrainType | undefined }
+
+/** The look of a line drawn on `edges` (null: it is gone), its state in the world `st`. A copy the world doesn't hold yet
+ * owes its trains too, and looks running only where its route is all built. Its stops aren't known here, so each of the
+ * `planned` stations along the route counts as one. */
+export function aheadLook(st: Pick<LineStats, "status" | "type"> | undefined, edges: ReadonlySet<number> | null, pieceOf: (id: number) => Pick<TrackEdge, "a" | "b" | "built" | "plannedSlots"> | undefined, planned: () => readonly { node: number; anchor?: number }[]): AheadLook {
+  if (st && st.status !== "owed") return { running: st.status === "running", type: st.type };
+  const pieces = [...edges ?? []], ends = new Set(pieces.flatMap((e) => { const p = pieceOf(e); return p ? [p.a, p.b] : []; }));
+  const stops = planned().filter((s) => ends.has(s.node) || (s.anchor !== undefined && edges?.has(s.anchor))).map(() => false);
+  return { running: routeBuilt(pieces, pieceOf, stops), type: st?.type };
+}
+
 /** `edges`: the edges its strokes draw now, null when the line is gone; `armed`: the worker sent them, so the next
  * network set holds the edit (a guess is kept through networks until then); `at`: when, for a guess never answered */
 export interface Ahead { edges: Set<number> | null; look: AheadLook }

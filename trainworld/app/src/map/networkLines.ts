@@ -4,6 +4,7 @@
 import { isTram } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import { LineKind } from "../workers/lineKind";
+import { drawnLine, routeBuilt } from "../workers/clockPatchLines";
 import { CAR_M, accountCars } from "../game/boarding";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
@@ -59,7 +60,7 @@ const edgesOfRow = new WeakMap<object, number[]>();
 export function lineCounts(lines: readonly ClockState["lines"][number][], was?: Map<number, number>) {
   const on = new Map<number, number>();
   for (const l of lines) {
-    if (!l.ok) continue;
+    if (!drawnLine(l)) continue;
     let v = edgesOfRow.get(l);
     if (!v) edgesOfRow.set(l, (v = [...new Set(l.path.map((p) => p >> 1))]));
     for (const e of v) on.set(e, (on.get(e) ?? 0) + 1);
@@ -126,8 +127,8 @@ export function countsOf(kept: LineCounts | null, lines: readonly LineRow[]): Li
   const dc = new Map<number, number>(), ds = new Map<number, number>();
   const bump = (m: Map<number, number>, k: number, d: number) => m.set(k, (m.get(k) ?? 0) + d);
   for (const [w, n] of lineChanges(kept.rows, lines)) {
-    if (w?.ok) for (const e of rowEdgesOnce(w)) bump(dc, e, -1);
-    if (n?.ok) for (const e of rowEdgesOnce(n)) bump(dc, e, 1);
+    if (w && drawnLine(w)) for (const e of rowEdgesOnce(w)) bump(dc, e, -1);
+    if (n && drawnLine(n)) for (const e of rowEdgesOnce(n)) bump(dc, e, 1);
     if (w) for (const x of rowStops(w)) bump(ds, x, -1);
     if (n) for (const x of rowStops(n)) bump(ds, x, 1);
   }
@@ -466,7 +467,8 @@ export interface LineEntry {
   keys: readonly number[];
   backKeys: readonly number[];
   stops: number[];
-  running: boolean;
+  /** whether it is faded as a whole: no trains run it, or while they are owed, a piece of its route isn't built */
+  faded: boolean;
   /** only a high-speed line is drawn in the high-speed look (T-1494), and only a tram line in the tram's */
   type: ClockLine["type"];
   strokes: LineStrokes;
@@ -751,6 +753,8 @@ export function buildLines(
   const drawn: ReadonlyMap<number, LanePoints<Float64Array>> = edgesSeen;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
+  let stations: Map<number, boolean> | undefined;
+  const stationBuilt = (id: number) => (stations ??= new Map(s.nodes.map((n) => [n.id, n.stationBuilt]))).get(id);
   const offEdge = { has: (id: number) => !!edgeEnds.get(id)?.off };
   /** whether the track `key` of piece `id` is high-speed; with no track named, whether the piece is */
   const hsrTrack = (id: number, key: number) => {
@@ -873,14 +877,16 @@ export function buildLines(
    * the branches its trains take off them): a routed row the sim draws by itself, and (T-6004, track-rules E19) each stroke
    * row, which draws every row of the line over its stretch of track. Per entry of each run's path (`runPathOf`,
    * `backPathOf`), the strokes its rows made. */
-  const rowStrokes = (l: LineRow, lr: LineRails, runPath: readonly number[], back: readonly number[]) => {
+  const rowStrokes = (l: LineRow, lr: LineRails, runPath: readonly number[], back: readonly number[], faded: boolean) => {
     const plan = planOf(l, lr);
+    // (the sim flags every row of a line whose trains are owed as faded)
+    const fadedRow = (q: DrawnLineRow) => (l.ok ? (q.flags & LINE_FADED) !== 0 : faded);
     const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
     const rowSegs = new Int32Array(2 * lr.rows.length).fill(-1);
     let d = 0, chain = NaN, next = 0;
     const laid = l.type === "monorail" ? new Map<DrawnLineRow, { first: number; end: number; from: number; length: number }>() : null;
     // (the way back on the other track of a piece, flagged `F_WAY_BACK` until the line has its places)
-    const unplaced = (q: DrawnLineRow) => !q.places && !(q.flags & LINE_FADED);
+    const unplaced = (q: DrawnLineRow) => !q.places && !fadedRow(q);
     const wayOut = new Map<number, DrawnLineRow[]>();
     for (const q of lr.rows) if (q.run === 0 && q.drawnBy < 0 && unplaced(q)) (wayOut.get(q.piece) ?? wayOut.set(q.piece, []).get(q.piece)!).push(q);
     const draw = (q: DrawnLineRow, k: number): EntryStroke => {
@@ -890,7 +896,7 @@ export function buildLines(
       if (q.run * 4096 + q.branch !== chain) (chain = q.run * 4096 + q.branch), (d = 0);
       // (only where the way out covers all of it: past a line's end a piece may hold the way back alone)
       const beside = q.run === 1 && q.drawnBy < 0 && unplaced(q) && !!wayOut.get(q.piece)?.some((o) => o.key !== q.key && o.from <= q.from + 0.5 && o.to >= q.to - 0.5);
-      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0, q.key) | (beside ? F_WAY_BACK : 0) | (q.flags & LINE_ROUND ? F_PAIR_XO : 0), first = lines.count, from = d;
+      const flags = strokeFlags(l, e, fadedRow(q), (q.flags & LINE_BLUEPRINT) !== 0, q.key) | (beside ? F_WAY_BACK : 0) | (q.flags & LINE_ROUND ? F_PAIR_XO : 0), first = lines.count, from = d;
       d = lines.add(q.pts, l.id, e, flags, s.rev, d, s.stretch, q.lane, undefined, q.across, q.places);
       laid?.set(q, { first, end: lines.count, from, length: d - from });
       return { first, end: lines.count, from: s.w0, to: s.w1, rev: s.rev };
@@ -924,7 +930,7 @@ export function buildLines(
       for (const { row, flip } of list) {
         const e = row.piece;
         if (!edgesSeen.has(e)) continue;
-        const flags = strokeFlags(l, e, (row.flags & LINE_FADED) !== 0, (row.flags & LINE_BLUEPRINT) !== 0, row.key) | F_PAIR_XO;
+        const flags = strokeFlags(l, e, fadedRow(row), (row.flags & LINE_BLUEPRINT) !== 0, row.key) | F_PAIR_XO;
         // Carry the pair's lane pitch in `a_lane` so widened pairs open the crossover in step with their middle.
         const pairLane = samplePairLane(row.pts, pair.pts, pair.lane, flip);
         lines.add(row.pts, l.id, e, flags, s.rev !== flip, 0, s.stretch, pairLane, undefined, row.across, row.places);
@@ -978,7 +984,7 @@ export function buildLines(
   };
   /** a line with no drawn rows (a bus, a ferry, a rail line whose plan the sim cannot draw) on whole pieces, its stretches
    * counted at its entries' ends */
-  const pieceStrokes = (l: LineRow) => {
+  const pieceStrokes = (l: LineRow, faded: boolean) => {
     const plan = planOf(l, undefined);
     const lines = new StrokeBuilder(true, MIN_SEG_M, false, true), strokeOf: EntryStroke[] = l.path.map(() => null);
     let d = 0;
@@ -986,34 +992,37 @@ export function buildLines(
       const e = p >> 1, ec = edgesSeen.get(e), s = plan[k];
       if (!ec || s === NO_STROKE) return;
       const first = lines.count;
-      d = lines.add(ec.lpts, l.id, e, strokeFlags(l, e, !l.running, !builtEdge.get(e)), s.rev, d, s.stretch, ec.lane, undefined, ec.across);
+      d = lines.add(ec.lpts, l.id, e, strokeFlags(l, e, faded, !builtEdge.get(e)), s.rev, d, s.stretch, ec.lane, undefined, ec.across);
       strokeOf[k] = { first, end: lines.count, from: 0, to: 1, rev: s.rev };
     });
     const none = l.path.map(() => null);
     return { strokes: lines.keepLine(), rowSegs: new Int32Array(), strokeOf, keys: l.path.map(() => -1), cuts: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
   };
   for (const l of lineDrawOrder(allLines)) {
-    if (!l.ok) continue;
+    if (!drawnLine(l)) continue;
     const drawId = l.id;
     if (drawId === l.id) lineIds.push(String(l.id));
     let c = cache.lines.get(l.id);
     // T-5854: a rail line is drawn from the rows the sim draws it with (`ClockRender.lineRails`)
     const lr = railsOf(l);
     const runPath = lr ? runPathOf(l) : l.path, backPath = backPathOf(l.runRows);
+    const faded = l.ok ? !l.running : !routeBuilt([...l.path, ...backPath].map((p) => p >> 1), (e) => edgeEnds.get(e), [...l.stops, ...(l.backStops ?? []), ...(l.backRun ?? [])].map(stationBuilt), lr?.rows);
     const previous = cache.edgeRows.get(l.id)?.row, sameRow = previous === l;
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, is as it was)
-    if (!c || c.colour !== drawId || c.rails !== lr || (!sameRow && (c.running !== l.running || c.type !== l.type ||
+    if (!c || c.colour !== drawId || c.rails !== lr || c.faded !== faded || (!sameRow && (c.type !== l.type ||
         !sameNumbers(c.path, l.path) || !sameNumbers(c.runPath, runPath) || !sameNumbers(c.backPath, backPath) || !sameNumbers(c.stops, l.stops) ||
         !sameDrawing(previous?.runRows?.drawing, l.runRows?.drawing))) ||
         (!loopSame && !lineKept(l) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : l.path.every((p) => keptEdge(p >> 1))))) {
       netWork.lines++;
-      const made = lr ? rowStrokes(l, lr, runPath, backPath) : pieceStrokes(l);
-      c = { ...made, path: l.path.slice(), runPath, backPath, rails: lr, stops: l.stops.slice(), running: l.running, type: l.type, colour: drawId };
+      const made = lr ? rowStrokes(l, lr, runPath, backPath, faded) : pieceStrokes(l, faded);
+      c = { ...made, path: l.path.slice(), runPath, backPath, rails: lr, stops: l.stops.slice(), faded, type: l.type, colour: drawId };
     }
     linesSeen.set(l.id, c);
     lineParts.push(c);
     const base = lineCount;
     lineCount += c.strokes.count;
+    // (owed trains have no samples, and a new line's id can be past the line table's end)
+    if (!l.ok) continue;
     // each train sample's stroke segment (run 0 resampled every `step` m) and lane, per line (T-1029);
     // and a return run's own samples, where it takes its own way back (T-3250, `backSlot`)
     // (T-4153: a line on no edge that changed, by the last build's rows, which are its own)

@@ -1,9 +1,9 @@
 // T-5816: a removal's stretches drawn ahead (`aheadParts` with `EdgeLook.spans`) and joined across edits (`mergeLook`).
 // Run with: npx vite-node src/map/lineAhead.test.ts (or imported in the game page through Vite)
-import { LANE_ONE } from "./networkTypes";
+import { F_BLUEPRINT, F_FADED, LANE_ONE } from "./networkTypes";
 import { mergeLook } from "../game/pending";
 import { newBand } from "./bandConstants";
-import { aheadParts, keepBrought, keepReplaced, noAhead, noneReplaced, undoAhead } from "./lineAhead";
+import { aheadLook, aheadParts, aheadStrokes, keepBrought, keepReplaced, noAhead, noneReplaced, undoAhead } from "./lineAhead";
 import { strokeRuns } from "./networkEval";
 import { planStrokes, StrokeSender, type StrokeKind, type StrokePiece } from "./strokePost";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
@@ -32,6 +32,23 @@ const xs = (s: Strokes | null) => (s ? Array.from({ length: s.count }, (_, k) =>
   assert(JSON.stringify(xs(p.lines)) === JSON.stringify(kept), `line strokes: ${xs(p.lines)}`);
   const lanes = xs(p.track).map((_, k) => p.track!.lane![2 * k]);
   assert(JSON.stringify(lanes) === JSON.stringify([LANE_ONE, LANE_ONE, LANE_ONE, 0, 0, LANE_ONE, LANE_ONE]), `lanes: ${lanes}`);
+}
+
+// a copy the world doesn't hold yet: solid where its route is all built, faded as a whole where a piece of it isn't
+{
+  const two = strokes(0);
+  two.edge.fill(2, 5);
+  const track = (unbuilt: boolean) => ({ lines: strokes(7), track: { ...two, flags: two.flags.map((_, k) => (unbuilt && k >= 5 ? F_BLUEPRINT : 0)) } }) as unknown as NetworkBuffers;
+  const copy = (second: { built: boolean; plannedSlots?: number[] } | undefined, planned: { node: number; anchor?: number }[] = []) => {
+    const edges = new Set([1, 2]), look = aheadLook(undefined, edges, (e) => (e === 1 ? { a: 0, b: 1, built: true } : second && { a: 1, b: 2, ...second }), () => planned);
+    const s = aheadStrokes(track(!second?.built), new Map([[9, { edges, look }]]));
+    assert(s.count === 10, `strokes: ${s.count}`);
+    return Array.from(s.flags, (f) => (f & F_FADED) !== 0);
+  };
+  assert(copy({ built: true }).every((f) => !f), "all built: solid");
+  for (const second of [{ built: false }, { built: true, plannedSlots: [1] }, undefined]) assert(copy(second).every((f) => f), `faded: ${JSON.stringify(second)}`);
+  for (const station of [{ node: 2 }, { node: 8, anchor: 2 }]) assert(copy({ built: true }, [station]).every((f) => f), `faded, a planned station on its way: ${JSON.stringify(station)}`);
+  assert(copy({ built: true }, [{ node: 8, anchor: 3 }]).every((f) => !f), "a planned station elsewhere leaves it solid");
 }
 
 // mergeLook: stretches of two edits join (the later winning where they overlap); a later look with none drops them

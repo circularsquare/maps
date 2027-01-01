@@ -4,8 +4,9 @@
 import type { TrackApi } from "../wasm/track/sim";
 import type { LineStatus } from "../game/types";
 import { backPathOf, withWayBack } from "../map/runRows";
-import type { ClockLine, PatchLine } from "./protocol";
+import type { ClockEdge, ClockLine, DrawnLineRow, PatchLine } from "./protocol";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
+import { LINE_BLUEPRINT } from "./railPolylines";
 
 const ALL = 0xffffffff;
 
@@ -15,6 +16,21 @@ export function lineStatus(l: ClockLine): LineStatus {
   if (l.inactive) return "inactive";
   if (l.broken) return "broken";
   return l.ok || l.stops.length < 2 ? "planned" : "owed";
+}
+
+/** Whether the map draws the line: one with a service, or a rail line whose route is known while its trains are owed. */
+export const drawnLine = (l: ClockLine) => l.ok || (!l.bus && l.path.length > 0 && lineStatus(l) === "owed");
+
+/** Whether a line can run on its route as it stands, for one whose trains are owed: every piece of it, way back included,
+ * is built (`pieces` by id), every station it stops at (`stops`, whether each is) and every track `rows` draw it on.
+ * Before its rows are known, a piece with any planned track counts as unbuilt: the line may be on that one. */
+export function routeBuilt(pieces: Iterable<number>, pieceOf: (id: number) => Pick<ClockEdge, "built" | "plannedSlots"> | undefined, stops: readonly (boolean | undefined)[], rows?: readonly Pick<DrawnLineRow, "flags">[]): boolean {
+  if (!stops.every(Boolean)) return false;
+  for (const id of pieces) {
+    const e = pieceOf(id);
+    if (!e?.built || (!rows && e.plannedSlots?.length)) return false;
+  }
+  return !rows?.some((q) => q.flags & LINE_BLUEPRINT);
 }
 
 /** Returned by `movedPaths` when owed services must settle before patching a mended, partly-built, or return-run line. */

@@ -3,7 +3,7 @@
 // Run with: npm run test:ts --prefix trainworld/app src/workers/stateRows.test.ts
 import init, { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
-import { movedPaths } from "./clockPatchLines";
+import { drawnLine, movedPaths } from "./clockPatchLines";
 import { PlatformLines } from "./platformLines";
 import type { ClockEdge, ClockNode } from "./protocol";
 import { StateRows } from "./stateRows";
@@ -269,4 +269,14 @@ console.log("stateRows: edits after a water mask keep their quick reply; ok");
   const settled = readRows().lines.find((l) => l.id === line)!;
   assert(JSON.stringify(backPathOf(settled.runRows)) === back && settled.runRows!.own.length, "and keeps it once settled");
   console.log("stateRows: a line owed its timetable keeps its way back; ok");
+
+  // a new line's second stop: its route is in the row while its trains are owed, which is what the map draws
+  const fresh = a.new_line_id();
+  assert(a.set_line_with_trains(fresh, Uint32Array.of(stops[0]), 4, 2, 0, 0, 0, "N") === 0, "one stop");
+  a.settle_owed();
+  readRows();
+  assert(a.toggle_stop(fresh, stops[1]) === 0 && a.owes(), `second stop: ${a.issue_kinds()}`);
+  const second = readRows().lines.find((l) => l.id === fresh)!;
+  assert(a.owes() && !second.ok && second.path.length && drawnLine(second), `its route is in the row: ${JSON.stringify(second)}`);
+  console.log("stateRows: a new line's route is in its row at its second stop; ok");
 }
