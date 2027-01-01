@@ -50,7 +50,7 @@ lose a train it has now, where that train goes to a smaller line; the city compa
 
 ## Proof
 - A new unit test: three lines on one track with room for the sum but not for each rounded up, one of them with two trains. Today it gets one;
-  then it keeps two, and a second run gives the same counts. No place ends over `TARGET` in any row, unless every line there is at its one-train floor.
+  then it keeps two, and a second run gives the same counts. No place ends over `TARGET` in any row, unless a line there was lifted by the one-train floor. (Accepted by the orchestrator, 01-01: several such lines on one overfull place can leave a second place they also use a little over the target, `T-8657-check.md`. The target is 90%, not full, and no extra pass is built for it. The builder prints how many places that is in the proof cities; over 1.0 anywhere is a stop.)
 - The existing merge test passes unchanged. Full Rust tests.
 - City builds before and after: Berlin, Melbourne, London, Tokyo, and Bucharest (`bue`), which must come out identical. Done when no place is
   over 90% (but for that floor), no line falls below 60% of what it ran, and `t8657.py` finds room for a whole train on no line that
