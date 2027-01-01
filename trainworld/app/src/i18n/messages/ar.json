@@ -2947,8 +2947,6 @@
   "stationInspector.tramUpkeepRiders": "تكلّف محطات توقف الترام {price} يومياً و{rider} في كل مرة يصعد فيها راكب أو ينزل.",
   "stationInspector.updateLegacy": "إعادة رسم تخطيط محطة v0.4",
   "stationInspector.upgradesUpkeep": "تضيف الترقيات {amount} يومياً.",
-  "stationInspector.useAlight": "نزول فقط",
-  "stationInspector.useBoard": "صعود فقط",
   "stationInspector.waiting": "المنتظرون",
   "stationInspector.waitingNow": "ينتظرون الآن",
   "stationInspector.wholeComplex": "عرض المجمع بالكامل",

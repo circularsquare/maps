@@ -774,11 +774,11 @@ function RailLineInspector({ id }: { id: string }) {
     }
     const dot = calls ? null : dotClick(i, row);
     const only = st.stopOnly?.[s] ?? 0;
-    const runs = st.stopRuns?.[s] ?? 3;
+    const runs = extra ? 1 << extra.visit.run : st.stopRuns?.[s] ?? 3;
     const right = stationSide(w.nodes.get(Number(s)), edgesById(w), rightHand.value);
     const oneWay = extra ? runSide(extra.visit.run === 1 ? 1 : 0, flip, right) : oneWaySide(st, s, flip, right);
     // while stops are edited a click on the dot takes the stop out instead
-    const canSplit = !extra && !editingStops && runs !== 0;
+    const canSplit = !editingStops && runs !== 0;
     const pickIdx = row ? row.occ.find((k) => stopPicks?.byIndex[k]) ?? i : i;
     const picks = !calls && stopPicks && stopPicks.line === l.num && stopPicks.stops[pickIdx] === s ? stopPicks.byIndex[pickIdx] : undefined;
     const chipName = (m: string) => name.get(m) ?? "";

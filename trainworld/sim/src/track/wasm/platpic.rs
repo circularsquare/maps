@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, face_plan, face_planned, with_face_plan, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 
 pub(crate) const PICTURE_ROW: usize = 11;
 
@@ -21,7 +21,7 @@ struct Row {
     y: f64,
     /// Across the picture, m, up positive.
     lat: f64,
-    /// T-3977: its platform's edges, `edge_state` of the one above the track plus 4 times the one below; 0 for none.
+    /// T-3977: its platform's edges, 1 for one above the track plus 4 for one below; 0 for none.
     /// T-4829: as Construct will leave them, plus 16 where the edge above is held until Construct (to be laid or taken
     /// away), 32 the one below.
     edges: u8,
@@ -31,9 +31,8 @@ struct Row {
     lines: Vec<u32>,
 }
 
-/// T-3977: a platform edge in the picture: 0 none, 1 riders board and disembark, 2 only board, 3 only disembark.
-fn edge_state(face: u16, right: bool) -> u8 {
-    if face & if right { FACE_RIGHT } else { FACE_LEFT } == 0 { 0 } else { 1 + face_use(face, right) }
+fn has_edge(face: u16, right: bool) -> bool {
+    face & if right { FACE_RIGHT } else { FACE_LEFT } != 0
 }
 
 pub(super) fn right_of(h: f64) -> f64 {
@@ -44,17 +43,10 @@ fn up_is_piece_left(net: &Network, piece: u32, mid: f64, right: f64) -> bool {
     net.up_is_piece_left(piece, mid, right)
 }
 
-/// Convert `up`/`down` edge states from the picture's `right` frame into a piece-axis face mask.
+/// Convert the `up`/`down` edges (0 none, 1 one) from the picture's `right` frame into a piece-axis face mask.
 fn face_from_picture(net: &Network, piece: u32, mid: f64, right: f64, up: u8, down: u8) -> u16 {
     let (left, right_edge) = if up_is_piece_left(net, piece, mid, right) { (up, down) } else { (down, up) };
-    let mut new = 0;
-    for (right_side, state) in [(false, left), (true, right_edge)] {
-        if state > 0 {
-            new |= if right_side { FACE_RIGHT } else { FACE_LEFT };
-            new = with_face_use(new, right_side, state - 1);
-        }
-    }
-    new
+    (if left > 0 { FACE_LEFT } else { 0 }) | (if right_edge > 0 { FACE_RIGHT } else { 0 })
 }
 
 /// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
@@ -77,8 +69,8 @@ impl TrackApi {
     /// `id`, 2 on piece `id`), `id`, what a constructed one-track station pays for its second
     /// platform (US$M, `station_tracks_cost`; 0 for a blueprint or any other), row count, then per
     /// track (up first): piece, track key, way (1 right, 2 left, 3 both), platform id (-1 none), x, y (world), across
-    /// (m, up positive), line count, its platform's edges (T-3977: the one above the track's state, 0 none, 1 both
-    /// ways, 2 boarding only, 3 disembarking only, plus 4 times the one below's; T-4829: as Construct will leave them, plus
+    /// (m, up positive), line count, its platform's edges (T-3977: 1 for one above the track, plus 4 for one
+    /// below; T-4829: as Construct will leave them, plus
     /// 16 where the one above is held until Construct, 32 the one below), the additional spread price (US$M, T-4998)
     /// Construct will charge on a built station when the missing edge on this track is added (0 for none), the track
     /// slot for direction edits, and the lines stopping beside it. A station on single track with a passing loop
@@ -130,9 +122,8 @@ impl TrackApi {
         }
         out
     }
-    /// T-3977: what the edges of platform `platform` of stop node `node` are, as the station panel's picture has it (`right`,
-    /// its first number): `up` and `down` each 0 for no edge on that side of its track, 1 riders board and disembark,
-    /// 2 only board, 3 only disembark (the Spanish solution: one side to get off, the other to get on). Both 0 removes
+    /// T-3977: the edges of platform `platform` of stop node `node`, as the station panel's picture has it (`right`,
+    /// its first number): `up` and `down` each 1 for an edge on that side of its track, 0 for none. Both 0 removes
     /// the platform when the station has another (adjusting stopping lines, T-5249 / T-5295), and is refused on a
     /// station's last platform, on a platform not on a piece, or on a single-track passing loop. A home-end station's
     /// platform (`Where::End`) has no edges, so only both 0 (removing it) is taken there.
@@ -141,7 +132,6 @@ impl TrackApi {
     /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room).
     /// T-4829: on a constructed station a change of sides moves built track, so it is held until Construct (`face_plan`),
     /// which lays it and charges its spread; sides set back to those laid drop the plan. Always an undoable edit, uncharged.
-    /// Riders follow it (`face_only`).
     pub fn set_platform_edges(&mut self, node: u32, platform: u32, right: f64, up: u8, down: u8) -> u32 {
         self.edit_platform_edges(node, platform, None, right, up, down)
     }
@@ -172,7 +162,7 @@ impl TrackApi {
         let Some(old) = net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
-        if up > 3 || down > 3 || up + down == 0 {
+        if up > 1 || down > 1 || up + down == 0 {
             return self.refuse(Issue::NoSuchNode { node });
         }
         if let Some((piece, w)) = net.home_of(node) {
@@ -189,7 +179,7 @@ impl TrackApi {
                 Where::Mid(mid) => {
                     let new = face_from_picture(net, piece, mid, right, up, down);
                     if old.built {
-                        with_face_plan(FACE_BLUEPRINT | (new & !FACE_SIDES), new & FACE_SIDES)
+                        with_face_plan(FACE_BLUEPRINT, new)
                     } else {
                         new
                     }
@@ -216,7 +206,7 @@ impl TrackApi {
         let (Some(old), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(id).filter(|p| p.node == node)) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
-        if up > 3 || down > 3 {
+        if up > 1 || down > 1 {
             return self.refuse(Issue::NoSuchNode { node });
         }
         let removing = target_key.is_none() && up + down == 0;
@@ -274,20 +264,12 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchNode { node });
         }
         let new = face_from_picture(net, piece, along.s(net.edge_len[piece as usize]), right, up, down);
-        let hold = |laid: u16| {
-            let uses = [false, true].iter().fold(laid, |f, &r| {
-                let bit = if r { FACE_RIGHT } else { FACE_LEFT };
-                with_face_use(f, r, if new & bit != 0 { face_use(new, r) } else { 0 })
-            });
-            with_face_plan(uses, new & FACE_SIDES)
-        };
-        // T-5066: a blueprint platform on a constructed station keeps FACE_BLUEPRINT until Construct, updating its plan and uses.
-        // T-4829: a constructed station keeps the sides laid now until Construct, each edge laid now or planned with the use asked
-        // for. T-5024: a platform from before faces keeps laid = 0 on a use-only change
-        // (free, moves no track, even beside another piece or on a blueprint) and while held on a built station so built track
-        // never shifts before Construct; back to its drawn side drops any plan.
+        // T-5066: a blueprint platform on a constructed station keeps FACE_BLUEPRINT until Construct, updating its plan.
+        // T-4829: a constructed station keeps the sides laid now until Construct. T-5024: a platform from before faces keeps
+        // laid = 0 while held on a built station so built track never shifts before Construct; back to its drawn side drops
+        // any plan.
         let new = if face_blueprint(face) {
-            hold(FACE_BLUEPRINT | if moved_track { 0 } else { face & FACE_SIDES })
+            with_face_plan(FACE_BLUEPRINT | if moved_track { 0 } else { face & FACE_SIDES }, new)
         } else if moved_track {
             new
         } else {
@@ -300,10 +282,10 @@ impl TrackApi {
                 };
                 d
             };
-            if !had_sides && new & FACE_SIDES == drawn {
-                new & !FACE_SIDES
-            } else if old.built && new & FACE_SIDES != drawn {
-                hold(face & FACE_SIDES)
+            if !had_sides && new == drawn {
+                0
+            } else if old.built && new != drawn {
+                with_face_plan(face & FACE_SIDES, new)
             } else {
                 new
             }
@@ -517,15 +499,15 @@ impl TrackApi {
                         face
                     } else {
                         let Some(d) = drawn_face(net, piece, key, mid, right) else { continue };
-                        d | (face & 0x3c)
+                        d
                     };
                     // T-4829: drawn as Construct will leave it, each edge to be laid or taken away then marked
                     let f = if face_plan(face) != 0 { face_planned(face) } else { laid };
                     let up_is_left = up_is_piece_left(net, piece, mid, right);
                     let held = |right_side: bool| {
-                        face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
+                        face_plan(face) != 0 && has_edge(f, right_side) != has_edge(laid, right_side)
                     };
-                    r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
+                    r.edges = has_edge(f, !up_is_left) as u8 + 4 * has_edge(f, up_is_left) as u8 + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
                     if net.station_built(n) && (f & FACE_SIDES) != FACE_SIDES {
                         r.edge_price = net.edge_add_price(n, piece, key);
                     }

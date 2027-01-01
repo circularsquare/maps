@@ -262,11 +262,11 @@ impl Spreads {
     }
 }
 
-/// A face's left and right swapped (the other way along its track), each edge keeping its use (T-3977), its planned
-/// sides too (T-4829), and its blueprint flag (T-5066).
+/// A face's left and right swapped (the other way along its track), its planned sides too (T-4829); it keeps its
+/// blueprint flag (T-5066).
 pub fn swap_face(f: u16) -> u16 {
     let sides = |s: u16| ((s & FACE_LEFT) << 1) | ((s & FACE_RIGHT) >> 1);
-    with_face_plan(sides(f & FACE_SIDES) | (u16::from(face_use(f, false)) << 4) | (u16::from(face_use(f, true)) << 2) | (f & FACE_BLUEPRINT), sides(face_plan(f)))
+    with_face_plan(sides(f & FACE_SIDES) | (f & FACE_BLUEPRINT), sides(face_plan(f)))
 }
 
 /// T-4941: whether any platform in `plats` faces into a gap between two tracks of `lanes` (making a strip).

@@ -4303,8 +4303,6 @@
   "stationInspector.scheduledMode": "{station}今日时刻表：{mode, select, train {{n, plural, other {#班列车}}} metro {{n, plural, other {#班地铁列车}}} intercity {{n, plural, other {#班城际列车}}} hsr {{n, plural, other {#班高速列车}}} tram {{n, plural, other {#班有轨电车}}} monorail {{n, plural, other {#班单轨列车}}} rubberTyred {{n, plural, other {#班胶轮地铁列车}}} maglev {{n, plural, other {#班磁悬浮列车}}} cable {{n, plural, other {#班吊厢}}} bus {{n, plural, other {#班公交}}} other {{n, plural, other {#班渡轮}}}}",
   "stationInspector.platformPicture": "站台",
   "stationInspector.needsPlatform": "车站至少需要一座站台。",
-  "stationInspector.useBoard": "仅上车",
-  "stationInspector.useAlight": "仅下车",
   "stationInspector.dragEdge": "拖动到另一侧或另一条轨道以移动",
   "stationInspector.dragWrongGap": "站台只能移动到高亮显示的空位。",
   "stationInspector.heldEdge": "开工后生效",

@@ -421,8 +421,16 @@ impl TrackRemap {
             if changed {
                 ops.push(Op::Station { node: m, data: Some(d) });
             }
+            ops.extend(self.marks_op(net, m));
         }
         ops
+    }
+
+    /// `Op::Marks` for stop node `m` where this moves a platform an older save marked.
+    pub(crate) fn marks_op(&self, net: &Network, m: u32) -> Option<Op> {
+        let mut marks = net.load_table.marks.get(&m)?.clone();
+        let changed = marks.iter_mut().fold(false, |any, (at, _)| self.platform(at) | any);
+        changed.then_some(Op::Marks { node: m, marks })
     }
 
     /// `station_ops` over every station carried by a `Join`.

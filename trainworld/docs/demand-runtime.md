@@ -236,10 +236,8 @@ would leave. Assignment, distances and the explorer follow that forced hop.
 in the boarding account's local-time shape on a repeating day. Round the share to hundredths,
 omitting the array for unrestricted full service. Apply M127 alongside the wait for room.
 Recompute on pattern or stop-time changes, including changed spans in period invalidation and
-cache keys. The shared `stop_span` decodes −1 for passing the wrong side of a platform or
-conflicting restrictions, −2 for disembarking only and 2 plus share for boarding only.
-Respect each run's line setting and restrictions common to all usable platform edges, including
-alternate end platforms. No disembarking also bars walking off. No boarding removes the departure.
+cache keys. The shared `stop_span` decodes −1 for passing the wrong side of a platform, −2 for disembarking only and 2 plus share for boarding only.
+Respect each run's line setting. No disembarking also bars walking off. No boarding removes the departure.
 Neither restriction by itself removes dwell. Planned first waits and the tolerance exception for longer
 trips are in [Between cities](demand-rules.md#between-cities) M202–M203.
 

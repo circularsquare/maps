@@ -475,7 +475,7 @@ impl Network {
         extend_short(&mut self.line_daily, line_daily, lines, None);
         extend_short(&mut self.line_end_k, line_end_k, lines, [None; SLOTS]);
 
-        let LoadTable { lines: mut saved, vias, stations: slots } = load_table;
+        let LoadTable { lines: mut saved, vias, stations: slots, marks } = load_table;
         saved.iter_mut().for_each(|s| by.saved_stops(s));
         extend_short(&mut self.load_table.lines, saved, lines, SavedStops::default());
         self.load_table.vias.extend(vias.into_iter().map(|(l, mut vias)| {
@@ -483,6 +483,10 @@ impl Network {
             (l + by.lines, vias)
         }));
         self.load_table.stations.extend(slots.into_iter().map(|(n, slots)| (n + by.nodes, slots)));
+        self.load_table.marks.extend(marks.into_iter().map(|(n, mut marks)| {
+            for (PlatformAt::On { piece, .. }, _) in &mut marks { by.edge(piece); }
+            (n + by.nodes, marks)
+        }));
 
         let MovePlan { nodes: moved_nodes, edges: moved_edges, anchors, off } = move_plan;
         self.move_plan.nodes.extend(moved_nodes.into_iter().map(|(n, to)| (n + by.nodes, to)));

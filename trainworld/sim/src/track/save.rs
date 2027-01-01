@@ -183,8 +183,8 @@ use decode::decode_read_at;
 /// piece). A line's one-way stops, stand-ins and platform picks are in `LRS1`.
 /// A trailing `LFC1` block (T-3976, level 55, after `LXS1`) gives the platforms' faces (`PlatformAt::On`): count, then
 /// per stop node with a platform that has one its node index, its count and per such platform its track's slot on the
-/// anchor's piece and its faces; without it no platform has one (every platform from before takes no room). Level 57 (T-3977)
-/// gives the byte's bits 2 to 5 a meaning, what each edge is for (`face_use`); the block's bytes are as before.
+/// anchor's piece and its faces; without it no platform has one (every platform from before takes no room). From level
+/// 57 (T-3977) until `T-8689.level`, bits 2 to 5 said what each edge is for (`blocks::mid::OLD_USES`).
 /// A trailing `LSS1` block (T-5170, after `LTW2`) gives each station's stored spread pushes (`Station::spread`): written
 /// whenever spreads are known and at least one live station is faced or has pushes (even with count 0, so a Side
 /// station with track later drawn beside it stays unspread across reload); without it, older saves auto-compute

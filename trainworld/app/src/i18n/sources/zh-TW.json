@@ -4303,8 +4303,6 @@
   "stationInspector.scheduledMode": "{station} has {mode, select, train {{n, plural, one {# scheduled train} other {# scheduled trains}}} metro {{n, plural, one {# scheduled metro train} other {# scheduled metro trains}}} intercity {{n, plural, one {# scheduled intercity train} other {# scheduled intercity trains}}} hsr {{n, plural, one {# scheduled high-speed train} other {# scheduled high-speed trains}}} tram {{n, plural, one {# scheduled tram} other {# scheduled trams}}} monorail {{n, plural, one {# scheduled monorail} other {# scheduled monorails}}} rubberTyred {{n, plural, one {# scheduled rubber-tired metro train} other {# scheduled rubber-tired metro trains}}} maglev {{n, plural, one {# scheduled maglev} other {# scheduled maglevs}}} cable {{n, plural, one {# scheduled cabin} other {# scheduled cabins}}} bus {{n, plural, one {# scheduled bus} other {# scheduled buses}}} other {{n, plural, one {# scheduled ferry} other {# scheduled ferries}}}} today",
   "stationInspector.platformPicture": "Platforms",
   "stationInspector.needsPlatform": "A station needs one platform.",
-  "stationInspector.useBoard": "Boarding only",
-  "stationInspector.useAlight": "Disembarking only",
   "stationInspector.dragEdge": "Drag to another side or track to move it",
   "stationInspector.dragWrongGap": "A platform can only move to a highlighted gap.",
   "stationInspector.heldEdge": "Changes when constructed",

@@ -4466,9 +4466,9 @@ fn t7197_a_blueprint_platform_between_new_tracks_pushes_the_outer_one() {
         assert_rails_kept("block 3 across construct", &a.w.net, &all_before_construct, 1.0);
     }
 
-    // 4. Editing a laid blueprint platform: use-only edit, no-op check, piece-only Construct, and failed re-lay.
+    // 4. Editing a laid blueprint platform: no-op check, piece-only Construct, and failed re-lay.
     {
-        use crate::track::net::{face_blueprint, face_plan, face_use, BOARD_ONLY, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+        use crate::track::net::{face_blueprint, face_plan, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
         let (mut a, e, m) = setup();
         let (right, rows) = picture_rows(&a, m);
         let k_inner = rows[2].0;
@@ -4488,24 +4488,19 @@ fn t7197_a_blueprint_platform_between_new_tracks_pushes_the_outer_one() {
         assert_eq!(face_of(&a) & FACE_SIDES, FACE_RIGHT);
         assert_eq!(face_plan(face_of(&a)), FACE_RIGHT);
 
-        // Use-only edit on a laid blueprint: keeps laid sides and rails, updates use, free.
-        let before_use = a.save();
-        let rails_before_use = snapshot_rails(&a.w.net, 10.0);
-        assert_eq!(a.set_platform_edges(m, pid, right, 0, 2), 0, "{}", a.issues());
+        // No-op edit on a laid blueprint keeps laid sides and rails, is free, and pushes nothing to the undo stack.
+        let added = a.save();
+        let rails_before = snapshot_rails(&a.w.net, 10.0);
+        assert_eq!(a.set_platform_edges(m, pid, right, 0, 1), 0, "{}", a.issues());
         assert!((a.cash() - cash_before).abs() < 1e-9);
         assert_eq!(face_of(&a) & FACE_SIDES, FACE_RIGHT);
         assert_eq!(face_plan(face_of(&a)), FACE_RIGHT);
-        assert_eq!(face_use(face_of(&a), true), BOARD_ONLY);
-        assert_rails_kept("block 4 use-only edit", &a.w.net, &rails_before_use, 1.0);
-        let after_use = a.save();
-
-        // No-op edit on a laid blueprint pushes nothing to the undo stack.
-        assert_eq!(a.set_platform_edges(m, pid, right, 0, 2), 0, "{}", a.issues());
-        assert_eq!(a.save(), after_use);
+        assert_rails_kept("block 4 no-op edit", &a.w.net, &rails_before, 1.0);
+        assert_eq!(a.save(), added);
         assert_eq!(a.undo(), 0);
-        assert_eq!(a.save(), before_use, "no-op must not have pushed an undo entry");
+        assert!(!a.w.net.has_blueprint_platforms(m), "no-op must not have pushed an undo entry");
         assert_eq!(a.redo(), 0);
-        assert_eq!(a.save(), after_use);
+        assert_eq!(a.save(), added);
 
         // Piece-only Construct while the laid blueprint holds a push: rails stay put; the push's price is charged
         // with the piece because the outer track is now built with its stored push, leaving 0 for the platform later.

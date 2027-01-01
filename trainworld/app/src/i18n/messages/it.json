@@ -2825,8 +2825,6 @@
   "stationInspector.today": "Oggi",
   "stationInspector.tramUpkeepRiders": "Le fermate dei tram costano {price} al giorno e {rider} ogni volta che un passeggero sale o scende.",
   "stationInspector.upgradesUpkeep": "I potenziamenti aggiungono {amount} al giorno.",
-  "stationInspector.useAlight": "Solo discesa",
-  "stationInspector.useBoard": "Solo salita",
   "stationInspector.waiting": "In attesa",
   "stationInspector.waitingNow": "In attesa ora",
   "stationInspector.wholeComplex": "Mostra l'intero complesso",

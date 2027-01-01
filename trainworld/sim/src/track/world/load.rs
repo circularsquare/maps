@@ -476,6 +476,7 @@ impl TrackWorld {
         self.svc_rest = None;
         step("service");
         self.svc.update_all(&self.net);
+        self.give_marks_to_lines();
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.settle_train_counts(!self.net.rates_from_save);
         let stale = if std::mem::take(&mut self.weekend_as_saved) { self.stale_weekend_lines() } else { vec![] };

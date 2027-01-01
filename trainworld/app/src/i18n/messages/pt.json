@@ -4303,8 +4303,6 @@
   "stationInspector.scheduledMode": "{station} tem {mode, select, train {{n, plural, one {# trem no horário} other {# trens no horário}}} metro {{n, plural, one {# trem de metrô no horário} other {# trens de metrô no horário}}} intercity {{n, plural, one {# trem interurbano no horário} other {# trens interurbanos no horário}}} hsr {{n, plural, one {# trem de alta velocidade no horário} other {# trens de alta velocidade no horário}}} tram {{n, plural, one {# bonde no horário} other {# bondes no horário}}} monorail {{n, plural, one {# monotrilho no horário} other {# monotrilhos no horário}}} rubberTyred {{n, plural, one {# metrô sobre pneus no horário} other {# metrôs sobre pneus no horário}}} maglev {{n, plural, one {# maglev no horário} other {# trens maglev no horário}}} cable {{n, plural, one {# cabine no horário} other {# cabines no horário}}} bus {{n, plural, one {# ônibus no horário} other {# ônibus no horário}}} other {{n, plural, one {# balsa no horário} other {# balsas no horário}}}} hoje",
   "stationInspector.platformPicture": "Plataformas",
   "stationInspector.needsPlatform": "Uma estação precisa de pelo menos uma plataforma.",
-  "stationInspector.useBoard": "Somente embarque",
-  "stationInspector.useAlight": "Somente desembarque",
   "stationInspector.dragEdge": "Arraste para outro lado ou via para mover",
   "stationInspector.dragWrongGap": "Uma plataforma só pode ser movida para um espaço destacado.",
   "stationInspector.heldEdge": "Muda ao construir",

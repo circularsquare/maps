@@ -2827,8 +2827,6 @@
   "stationInspector.today": "Dzisiaj",
   "stationInspector.tramUpkeepRiders": "Przystanki tramwajowe kosztują {price} dziennie i {rider} za każdym razem, gdy pasażer wsiada lub wysiada.",
   "stationInspector.upgradesUpkeep": "Ulepszenia dodają {amount} dziennie.",
-  "stationInspector.useAlight": "Tylko wysiadanie",
-  "stationInspector.useBoard": "Tylko wsiadanie",
   "stationInspector.waiting": "Czekający",
   "stationInspector.waitingNow": "Czekają teraz",
   "stationInspector.wholeComplex": "Pokaż cały kompleks",
