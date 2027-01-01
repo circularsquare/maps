@@ -85,6 +85,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8663 [P2] {L:small-fixes} The real network picker opens on the city picked (taking, 2027-01-01, agent pickerview)
   - Context: Phone screen, New game, Sandbox, start city London, Berlin or Vienna, Real world network: the picker's map opens on Asia with no European city in view. Seen twice on 8800 (9e1e21a3d), 390 x 844; picture artifacts/trainworld/review/pt0101b-g3-picker-london.png. Not checked on a computer.
   - Goal: The picker's map opens with the chosen city, or its region, in view, on a phone as on a computer.
+- T-8664 [P2] {L:small-fixes} A port on an island takes the island's name (taking, 2027-01-01, agent portname)
+  - Context: On 8800 (9e1e21a3d) a new ferry port on Alcatraz is named Fisherman's Wharf: a new port takes the nearest street name within 400 m, then the nearest small neighborhood, here 2 km away. Islands are never looked at. Not for ports beside a named sight: the Ferry Building's would become Vaillancourt Fountain.
+  - Goal: A new port within 400 m of an island's label on the map is named after the island, if that name is free.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -352,6 +355,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8652 [P3] {L:passing-tracks} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
+- T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one
+  - Context: Opus review of T-8651, finding 4 (artifacts/trainworld/review/t8651-T-8651-final-20270101073826579866-opus.md). passing_waits in timing.rs times every line before installing any waits, so the slowest line sees the middle one on its average waits and can leave ahead of it. Time the lines fastest first, installing each before the next. After T-8652.
+  - Goal: Where three speeds share a track, no train leaves a passing station ahead of a faster one it then holds up.
+- T-8666 [P3] {L:passing-tracks} Trains an hour in the line panel match the map
+  - Context: Same review, finding 7. A train that waits long for faster ones misses its next departure, but the panel's trains an hour and headway count it as run; map and timetables don't. Big save on master: 2.6 percent of such trips, worst line 11 of 87. Count again after T-8652. Show only, never fed back into the rate.
+  - Goal: Trains an hour and headway in the line panel count only trips that run.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
