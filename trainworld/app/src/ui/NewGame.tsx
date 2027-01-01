@@ -24,12 +24,10 @@ import { patientFetch } from "../workers/patientFetch";
 import { FetchLine } from "../workers/fetchLine";
 import { startRightHand } from "../game/runningSide";
 import { homeCountry } from "../game/flags";
+import { startCities } from "../game/startCities";
 import { readMod, modEntries, type ModSettings } from "../game/modSettings";
 import { composing } from "../game/keys";
 
-/** The suggested starts (T-728), easy starts (T-2690); Guangzhou for Toronto, for a start outside the West with
- * many cities near it (Anita, 2026-11-06). */
-const START_CITIES = ["nyc", "lon", "par", "gua", "tyo"];
 const MAX_HITS = 8;
 
 function countryOf(c: City): string {
@@ -194,15 +192,16 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
 }) {
   const mod = draft.mod.value, busy = draft.busy.value, error = draft.error.value;
   const [mode, setMode] = useState<GameMode>("normal");
+  // T-3367: the player's own country (browser time zone): its biggest cities are suggested, and a start with no
+  // country of its own takes its running side
+  const [home] = useState(homeCountry);
+  const [suggested] = useState(() => startCities(home));
   // T-2123: New York is lit to begin with (the first suggestion); Choose on map is the world start
-  const [start, setStart] = useState<string | null>(START_CITIES[0]);
+  const [start, setStart] = useState<string | null>(suggested[0]);
   const [text, setText] = useState("");
   const [cursor, setCursor] = useState(0);
   const [regions, setRegions] = useState<CityId[]>([]);
   const [showNetworks, setShowNetworks] = useState(false);
-  // T-3367: the player's own country (browser time zone), for the running side of a start with no country of its own
-  const [home, setHome] = useState("");
-  useEffect(() => { void homeCountry().then(setHome); }, []);
   // T-1132: the start from the player's location, the browser asking for it; a refusal or no answer only marks the button
   const [here, setHere] = useState<"idle" | "asking" | "failed">("idle");
   const [located, setLocated] = useState<{ zone: string | null; at: [number, number] } | null>(null);
@@ -226,7 +225,7 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
     setRegions(next);
     setStart(id);
     setLocated(null);
-    setText(id && !countryAlone(next) && !START_CITIES.includes(id) ? shown(cityById(id)) : "");
+    setText(id && !countryAlone(next) && !suggested.includes(id) ? shown(cityById(id)) : "");
     setCursor(0);
     draft.error.value = null;
   };
@@ -295,7 +294,7 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
         <div class="new-game-where">
           <span class="start-head">{t("newGame.startIn")}</span>
           <div class="new-game-cities">
-            {START_CITIES.map((id) => (
+            {suggested.map((id) => (
               <button class={"btn text" + (selectedCity === id ? " on" : "")} aria-pressed={selectedCity === id} data-city={id} onClick={() => pick(id)}>{shown(cityById(id))}</button>
             ))}
             {CAN_LOCATE && <button class={"btn text new-game-here" + (located ? " on" : "") + (here === "failed" ? " muted" : "")} aria-pressed={!!located} data-state={located ? "located" : here} disabled={here === "asking"} onClick={locate}>
@@ -304,7 +303,7 @@ export function NewGameSheet({ onStart, onBack, heading = true, draft, children 
           </div>
           <span class="new-game-or muted small">{t("newGame.or")}</span>
           <FindInput type="text" class="new-game-find" onClear={() => pick(null)} aria-label={t("newGame.findCity")} placeholder={t("newGame.findCity")} value={text} maxLength={60}
-            onInput={(e) => { setText((e.target as HTMLInputElement).value); setCursor(0); setRegions([]); if (start && !START_CITIES.includes(start)) setStart(null); setLocated(null); }}
+            onInput={(e) => { setText((e.target as HTMLInputElement).value); setCursor(0); setRegions([]); if (start && !suggested.includes(start)) setStart(null); setLocated(null); }}
             onKeyDown={(e) => {
               if (composing(e)) return;
               if (e.key === "ArrowDown" && hits.length) { e.preventDefault(); setCursor((cursor + 1) % hits.length); }

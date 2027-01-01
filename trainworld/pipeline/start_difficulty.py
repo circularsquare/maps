@@ -41,8 +41,6 @@ OUT = ROOT / "app/src/game/start-difficulty.json"
 WORK = checkout.MAPS / "artifacts/trainworld/t2690"
 RADII_KM = [5.0, 10.0, 15.0]
 RADIUS_KM = 10.0
-# the suggested starts (ui/NewGame.tsx START_CITIES)
-QUICK = ["nyc", "lon", "par", "tyo", "tor"]
 # a zone (kind "zone") counts as well known with this many people in the circle
 NOTABLE_ZONE_POP = 1_500_000
 CENTRE_REACH_KM = 40
@@ -204,10 +202,10 @@ def scores(reg, lines_path):
 
 
 def notable(reg, sums, r):
-    """The well-known starts: the suggested ones, every metro built as a city, and zones with
-    NOTABLE_ZONE_POP people in the circle."""
+    """The well-known starts: every metro built as a city, and zones with NOTABLE_ZONE_POP people in the
+    circle."""
     return [c["id"] for c in reg["cities"]
-            if c["id"] in QUICK or c.get("kind") != "zone" or sums[c["id"]][r][4] >= NOTABLE_ZONE_POP]
+            if c.get("kind") != "zone" or sums[c["id"]][r][4] >= NOTABLE_ZONE_POP]
 
 
 def tiers(reg, sums, centres):

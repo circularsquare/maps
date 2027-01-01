@@ -335,9 +335,11 @@ then removed from the address bar; other URL parameters are untouched.
   means. A sandbox is the normal game with nothing refused for money and the cash hidden; demand,
   fares, running costs, line money, the Money tab, points and stars are worked out as in normal, but for the
   border multipliers a sandbox can change in the country view.
-- **Start in**, three ways separated by a small muted "or". First New York, London, Paris,
-  Guangzhou and Tokyo (`START_CITIES`, a fixed list of easy starts) and Current location, one lit at most; New York
-  is lit to begin with. A click on a lit city keeps it
+- **Start in**, three ways separated by a small muted "or". First five suggested cities (`startCities`,
+  `game/startCities.ts`) and Current location, one lit at most; New York is lit to begin with. The five are New
+  York, London and Tokyo, then the two biggest cities of the player's country (`homeCountry`, below) that aren't
+  among those, then Paris and Guangzhou as needed to make five. The two are written down for the countries in
+  `NAMED`; any other country's are its biggest by the size the search ranks by. A click on a lit city keeps it
   (Choose on map is the way to no city); a second click on Current location unlights it. Current location shows only where the browser can
   give a location (a secure
   page with geolocation); the browser asks the player itself. While it waits the button says

@@ -85,13 +85,12 @@ type Item = { code: string; gap?: boolean };
 function FlagPicker({ anchor, current, onPick, onClose }: { anchor: { current: HTMLElement | null }; current: string; onPick: (code: string) => void; onClose: () => void }) {
   const [text, setText] = useState("");
   const [cursor, setCursor] = useState(0);
-  const [home, setHome] = useState("");
+  const [home] = useState(homeCountry);
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number; height: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { void homeCountry().then(setHome); }, []);
   useLayoutEffect(() => {
     const place = () => {
       const a = anchor.current;
