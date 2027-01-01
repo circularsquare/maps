@@ -475,7 +475,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8654 [P3] {L:checks} The riders tool gives each sight to one zone
   - Context: demand_mem gives an attraction to every open zone within reach, the game only to the zone whose boundary it is in. With the reach now 3 km, 20 sights count twice on the typical save, and riders differ from the game's by 376 of 10.2 million. Found by the landing agent in T-8614's checks.
   - Goal: demand_mem's riders equal the game's on both players' saves
-- T-8658 [P2] {L:memory} The phone crash count says when a game died
+- T-8658 [P2] {L:memory} {waits:Anita: two additions to the privacy page, ask a-2027-01-01-20} The phone crash count says when a game died
   - Context: Reports of a page that ran out of memory carry no step and not whether it was loading or playing, and a game that reopens lighter is not counted at all. So 0.6 cannot be compared with 0.5.2 on phones. notes/phone-memory-2027-01-01.md section 5.
   - Goal: Each such report names the step and loading or playing, and every lighter reopening sends one.
 
