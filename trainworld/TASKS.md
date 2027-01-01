@@ -34,7 +34,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: Built 01-01 in tree t8722, 771 pipeline tests pass; in review, lands in the gap of India's run. Then the list is made once, with T-7201's, T-8634's and T-8642's data step, when Anita has downloaded the page view file.
   - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
   - Other: notes/T-7201.md, notes/T-8634.md
-- T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures (taking, 2027-01-01, agent qlever)
+- T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures
   - Context: 01-01: query.wikidata.org refuses our scripts (403), so zones with a university not asked about before fail. QLever's public copy, which attractions_json.py already asks, gave the same student counts for 399 of 400 universities. Plan: notes/T-8749-plan.md.
   - Goal: A zone build gets student and airport figures without asking Wikidata's own server, before batch 6
   - Other: tier0.py, enrich_airports.py, netget.py
@@ -425,7 +425,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
   - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
   - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
-- T-8704 [P2] {L:passing-tracks} {waits:T-8665 on master (timing.rs)} Gaps at line ends lose the fewest trips
+- T-8704 [P2] {L:passing-tracks} {waits:the track lead works in its check, and T-8665 on master (timing.rs)} Gaps at line ends lose the fewest trips
   - Context: From T-8683's review, findings 3 and 4: the cap of 1 in 10 lets a line of 20 trains run 18 where 19 ran 19, lines still miss up to 13% of departures, and a new search can jump from two gaps to none.
   - Goal: The game picks the number of empty gaps that loses the fewest trips, counting standing trains and missed departures, and adding a train never lowers the trips.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
@@ -571,7 +571,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: The code is in and the line file is proven equal. Left, world data's: bfb's missing unit, the map file links, India's batch 5 run with the added zones, then check.py after (notes/T-7722.md).
   - Goal: Every town in Nepal and Bhutan belongs to its own country
   - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
-- T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone
+- T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone (taking, 2027-01-01, agent gaps50)
   - Context: Samarkand's southwest: 98,750 people in no zone (report 1797256029). Gaps between zones are filled only up to 50 km2 (PIECE_MAX_KM2 in zone_borders.py), and a unit's leftover is kept only from 10% or 200 km2. Isfahan's north edge (141 km2) and Formosa in Argentina look the same, untested. Table: scratch/batchready/ready.md.
   - Goal: People between two zones belong to one of them, before Uzbekistan's turn in batch 6
   - Other: zone_borders.py, osm_units.py
