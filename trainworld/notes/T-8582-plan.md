@@ -1,5 +1,7 @@
 # T-8582 plan: phone leftovers
 
+**Now (orchestrator, 2026-12-31 19:15): landing B1**, in tree t8582b: only "Modes" under "Landing B: the two layouts" (Anita 19:09: "scrolling sideways fne"), plus three tutorial texts for phones (Anita 19:09: "sure why not"), made like `guide.splitTouch` in `app/src/game/guide.ts`: "Tap a red bubble to see where its trips go", "Tap one of its destinations to see that trip", "Tap Destinations to see where trips end". The bottom panel (landing B2) still waits for a-2026-12-31-42: leave it out.
+
 **Plan check 12-31: PASS WITH FIXES (T-8582-check.md). These calls stand above the text below (orch14):**
 - Item 2 goes in `buildAbove` in `app/src/main.ts` (`touchInput.peek() ||`), the one owner, not in demandHover.ts.
 - Landing A is for 0.6. Landing B waits for Anita (a-2026-12-31-42, -43); with it: hide `.pane-resize` and `#inspector` when empty, and both phone-split mentions in ui-panels.md.
@@ -111,7 +113,7 @@ Controls: none new. Strings: none new or changed.
 - **Modes on a phone:** keep scrolling sideways with four whole columns in view where there are three now, or stack it into 8 tables with no
   sideways scrolling? I'd keep the scrolling.
 
-## Production files
+## Landing A's files (landed)
 
 Landing A:
 - `trainworld/app/src/map/regionMap.ts#regionMap#resize`
@@ -119,7 +121,15 @@ Landing A:
 - `trainworld/app/src/ui/achievements.css`
 - `trainworld/app/src/ui/style-inspector.css`
 
-## Landing B's files
+## Production files
+
+Landing B1:
+- `trainworld/app/src/ui/style-screens.css`
+- `trainworld/app/src/game/guide.ts`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
+
+## Landing B2's files
 
 - `trainworld/app/src/ui/style-screens.css`
 - `trainworld/app/src/ui/style.css`

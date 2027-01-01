@@ -64,41 +64,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-31-43",
-    "title": "Phone: Modes window scrolls sideways or stacks?",
-    "text": "The Modes window on a phone has up to 13 columns. Keep scrolling sideways, with four whole columns in view (three now), or stack it into 8 small tables with no sideways scrolling? I'd keep scrolling, since columns are for comparing modes.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-45",
-    "title": "on phones, should the tutorial also say \"Tap",
-    "text": "Ask Anita: on phones, should the tutorial also say \"Tap a red bubble to see where its trips go\", \"Tap one of its destinations to see that trip\" and \"Tap Destinations to see where trips end\"? (from r-ee8455df T-8587, report)",
-    "since": "2026-12-31",
-    "by": "t8587",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-46",
-    "title": "Hover on maglev's running cost",
-    "text": "Is this hover on maglev's running cost in the Modes window good: 'Only half scales with country's income'? It replaces 'The same in every country', since half of the cost now follows the country's income.",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-31-49",
     "title": "Hover after clicking the arrow at a terminal",
     "text": "After you click the arrow the hover says 'Trains reverse at the end of the track'. They now turn at a crossover close behind the station, so it says 'Trains reverse past the station' (trams: 'Trams reverse past the station'). OK?",
-    "since": "2026-12-31",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-31-51",
-    "title": "Deleting a station that a bus line uses: near, not at",
-    "text": "Deleting a station that a bus line stops at adds a sentence to the question: 'Bus 1 will stop on the street near Central.' It says near because the new stop can be up to about 200 m away. OK?",
     "since": "2026-12-31",
     "by": "orch14",
     "role": "main"

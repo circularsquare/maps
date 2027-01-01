@@ -3902,3 +3902,7 @@
 {"event": "answer", "at": "2026-12-31T23:59:35Z", "id": "a-2026-12-31-44", "title": "Deleting a station that a bus line uses", "note": "Replaced: the new stop can be about 200 m away, so the sentence says near.", "by": "orch14"}
 {"event": "add", "at": "2026-12-31T23:59:44Z", "id": "a-2026-12-31-51", "title": "Deleting a station that a bus line uses: near, not at", "text": "Deleting a station that a bus line stops at adds a sentence to the question: 'Bus 1 will stop on the street near Central.' It says near because the new stop can be up to about 200 m away. OK?", "since": "2026-12-31", "by": "orch14", "role": "main"}
 {"event": "answer", "at": "2027-01-01T00:09:09Z", "id": "a-2026-12-31-50", "title": "when a station with a bus line is", "note": "Duplicate of -51, which stays open.", "by": "orch14"}
+{"event": "answer", "at": "2027-01-01T00:14:01Z", "id": "a-2026-12-31-46", "title": "Hover on maglev's running cost", "note": "yes (board, 12-31 19:09)", "by": "Anita"}
+{"event": "answer", "at": "2027-01-01T00:14:01Z", "id": "a-2026-12-31-45", "title": "on phones, should the tutorial also say \"Tap", "note": "sure why not (board, 12-31 19:09)", "by": "Anita"}
+{"event": "answer", "at": "2027-01-01T00:14:01Z", "id": "a-2026-12-31-43", "title": "Phone: Modes window scrolls sideways or stacks?", "note": "scrolling sideways fne (board, 12-31 19:09)", "by": "Anita"}
+{"event": "answer", "at": "2027-01-01T00:14:01Z", "id": "a-2026-12-31-51", "title": "Deleting a station that a bus line uses: near, not at", "note": "fine (board, 12-31 19:10)", "by": "Anita"}
