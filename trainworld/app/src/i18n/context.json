@@ -38,7 +38,7 @@
   "modesSheet.vehicle": "Modes window, short table heading. Vehicle",
   "modesSheet.running": "Modes window, short table heading. Running cost",
   "modesSheet.breakEven": "Modes window, short heading over two columns. The average load, as a percent of the room on board, at which fares pay for running a mode.",
-  "modesSheet.breakEvenTip": "Modes window, hover on the Load to break even heading. {country} is the name of the country the figures are for and {cc} its two-letter code, \"none\" with no country. English puts \"the\" before some names; handle the article and case as your language needs.",
+  "modesSheet.breakEvenTip": "Modes window, hover on the Load to break even heading. {country} is the name of the country the figures are for and {cc} its two-letter code, \"none\" with no country. English puts \"the\" before some names; handle the article and case as your language needs. {distance} is the longer of the two trips in the column headings, such as \"100 km\" or \"60 mi\"; the base fare is the part of a fare that doesn't grow with distance.",
   "modesSheet.trips": "Modes window, short column heading under Load to break even. {distance} is a trip length with its unit, e.g. 10 km or 6 mi.",
   "modesSheet.halfScales": "Hover on maglev's running cost in Modes. Half of this cost follows the country's income, as other trains' costs do; the other half is the same in every country.",
   "modesSheet.perRiders": "Modes window, short table heading. per {unit}, 100 riders",

@@ -131,9 +131,10 @@ export function modeFigures(m: MoneyState, at: { country: string | undefined; no
     groupTip: station ? t("modesSheet.stationTip", { length: shortLength(PLATFORM_M) }) : t("toolBar.doubleTrack"),
     level, better: "low", read: r => construction(r, station, level, i),
   }));
+  const trip = (d: number) => tNumber(d) + " " + system;
   const breakEven: Column[] = BREAK_EVEN_TRIPS[system].map(d => ({
-    group: t("modesSheet.breakEven"), groupTip: t("modesSheet.breakEvenTip", { cc: at.country || "none", country: at.country ? tCountry(at.country) : "" }), better: "low",
-    title: t("modesSheet.trips", { distance: tNumber(d) + " " + system }),
+    group: t("modesSheet.breakEven"), groupTip: t("modesSheet.breakEvenTip", { cc: at.country || "none", country: at.country ? tCountry(at.country) : "", distance: trip(BREAK_EVEN_TRIPS[system][1]) }), better: "low",
+    title: t("modesSheet.trips", { distance: trip(d) }),
     read: r => {
       const running = r.running * lineRunFactorOf(r.type, [[at.country ?? "", 1]], c => c);
       const load = breakEvenLoad(at.nodes, r.fare, d * unitMetres() / 1000, running, r.cars * r.room.rated);
