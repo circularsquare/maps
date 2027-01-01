@@ -1,5 +1,7 @@
 # T-8713 plan: a picked platform stays picked when Exact stops goes on and off
 
+**Anita's answer (01-01, 13:38): yes, platforms clicked while Exact stops is on stay picked after it is turned off.** It replaces the call of 2026-12-03 in DECISIONS.md; the landing rewrites that line.
+
 Plan, 2027-01-01, read on master 94ddf5989 and tree `linemarks` (T-8689, lands first). Nothing was run. [R] = read in the code, [E] = estimate.
 T-8689 changes only `edit_stop_only` in `wasm/lines.rs`, so nothing here overlaps it; only the save level number comes after its own.
 

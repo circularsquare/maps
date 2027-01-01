@@ -103,3 +103,5 @@ Rules of thumb from this one:
 **0.5.2 (12-26):** branch cut 13:00, final build 14:03, rebuilt for the privacy page's date 15:11, upload 15:11 to 15:23, website push 15:24, live 15:35.
 
 **Hotfix 0.5.2.1 (12-27):** her yes 17:31, live and verified 17:36: 5 min, since no data went up (`--skip-data --data-prefix v0.5.2`); push 17:33, Pages 2 min 20 s. The final build and its checks were done before the ask. Branch to final build: 14:35 to 16:45.
+
+**0.6 (01-01):** branch cut 12:35, build 12:56 to 13:11 (the converter compiled from scratch on a full computer), smoke 5 min, her yes 13:06, server 13:07, upload 13:16 to 13:31 (packing 10, sending 4), page rebuilt and smoked again beside it because Friends was held back (13:20 to 13:29, no time lost), website push 13:32, live and verified 13:35: 29 min after the yes. The page was rewritten with `--skip-data` after putting the website's `trainsworld/` back to its last commit, so the files of the version before it stayed.

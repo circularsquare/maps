@@ -1656,15 +1656,16 @@
       "id": "c120",
       "text": "you can add friends in Community and see the networks they share",
       "edited": null,
-      "hidden": false,
+      "hidden": true,
       "task": "T-3850",
       "by": "t3850",
       "at": "2026-12-28T19:10:32Z",
-      "rev": 2,
+      "rev": 3,
       "area": "community",
       "fix": false,
       "changed": "2026-12-31T16:58:13Z",
-      "reviewedRev": 2
+      "reviewedRev": 2,
+      "note": "Anita 01-01: Friends held back until shared maps; show it in that update"
     },
     {
       "id": "c353",

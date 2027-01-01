@@ -88,7 +88,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8712 [P1] {L:small-fixes} {waits:in on tw/rel06, closes when 0.6's branch is merged back} 0.6's last small fixes on the release branch
   - Context: From notes/release-review-0.6.md, second half: mend 1, can wait 2, 3 and 6; the satellite credit as EOX asks; one sentence on the privacy page (Anita's yes 01-01).
   - Goal: The Navigation window's Intercity chart is readable on a phone, and the other four are in 0.6.
-- T-8713 [P2] {L:small-fixes} {waits:Anita: keep picks when Exact stops goes off (asked); T-8689 on master} Picked Terminal platforms stay held after Exact stops off
+- T-8713 [P2] {L:small-fixes} {waits:T-8689 on master; Anita said yes: picked platforms stay} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
 - T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review (taking, 2027-01-01, agent smallfix)
@@ -212,29 +212,29 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3413 [P3] {L:community} {waits:a plan for the server part, after 0.6's deploy} Save lineage, original author and copies
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
-- T-3850 [P3] {L:community} {waits:built; the switch waits for the release and Anita's yes} Friend requests and messages
+- T-3850 [P3] {L:community} {waits:friends comes on with shared maps, T-8719} Friend requests and messages
   - Context: The game side and the server part are in, and stay hidden until the server switches friends on. Left: the server switch at release (Anita's yes), the translations, and private messages later.
 - T-5138 [P3] {L:community} Shared maps with friends, taking turns
   - Context: Anita 12-30: 'maybe work on collaborative maps with friends … one of the msot requested forms of multiplayer'; 'taking turns fine for first version'. Design notes/T-5138-design.md: 8 tasks, on top of Friends (switched off, goes out with 0.6). Her 12-30: the score is the owner's only, and whoever has the turn may do everything. Next: A5 landings 3 and 4, then A6, A7.
   - Goal: An owner shares a map with friends; one builds at a time, the others watch, and nobody loses work
-- T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
-  - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
-  - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-8575 [P3] {L:community} {waits:0.6's server deploy} Remove the daily update's delete of a mistaken share
+- T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share (taking, 2027-01-01, agent sharedelete)
   - Context: From T-8557: dailyShare.ts deletes a share the server made under another id (DailyDeps.remove, its line in lookDaily, its test). Since shonei-server 6c9e89f the server refuses such an update instead. After 0.6's server deploy. Players see no difference.
   - Goal: One rule for which share a daily update replaces, held by the server
 - T-8717 [P3] {L:community} Small fixes in Friends after its first pictures
   - Context: Seen 01-01 (review/friends-*.png): signing in from the Friends tab leaves the Account window open; a sent request shows twice after a search and can't be taken back; Turn off friends sits tight under the list.
   - Goal: Signing in lands back on Friends, a sent request shows once and can be taken back, and the button has room.
-- T-8718 [P1] {L:community} Friends buttons go behind a dots menu and into Settings (taking, 2027-01-01, agent friendsmenu)
+- T-8718 [P1] {L:community} Friends buttons go behind a dots menu and into Settings
   - Context: Anita 01-01: block, report and remove so prominent is not good; hide them in a little three gray vertical dots button next to the friend. Turn off friends goes in Settings so nobody clicks it by accident, with a confirm (it has one).
   - Goal: A friend's row has the name, the shared networks and gray dots; Turn off friends is only in Settings and asks first.
 - T-8719 [P1] {L:community} {waits:T-5138: taking turns works end to end} Friends comes back together with shared maps
   - Context: Anita 01-01: hold friends back, turn it on once there is a useful feature with it (shared maps, T-5138, next update). Server has SHONEI_FRIENDS=0 since 13:19. Changelog item c120 is hidden; it goes in that update's list.
   - Goal: The update that has shared maps turns friends on, with its changelog line and the dots menu (T-8718).
-- T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over
+- T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over (taking, 2027-01-01, agent takingturns)
   - Context: Landing 3 of part A5 of T-5138 (notes/T-5138-A5-plan.md, sections 1 to 6 and the calls below its file list). Landings 1 and 2 are on master. Anita 01-01: next update, and friends comes back with it.
   - Goal: With two browsers and a local server, one friend builds while the other watches, hands over, and no edit is lost; players see nothing until the switch.
+- T-8721 [P3] {L:community} Take back a sent friend request
+  - Context: From T-8718's builder: the server's DELETE (twFriendDrop, shonei-server trainworld_friends.go) refuses a person you asked, so a request sent by mistake stays 30 days. Goes with the next server deploy.
+  - Goal: A Request sent row can be taken back.
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -289,7 +289,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} {waits:0.6's release branch, then its first step} Mod support beyond forks
+- T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
@@ -486,9 +486,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Her yes 12-28; deleting is on since 12-28 19:52 (setting before it: /root/shonei.env.before-expire). The count: 35,573 backups of 17,505 games, 2.65 GB, about three days of growth, so the bigger disk is needed too (T-3821-plan.md): bring Anita the exact price and steps before about January 5.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
-- T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
-  - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
-  - Goal: Long games keep saving to the account
 - T-7697 [P3] {L:cleanup} {waits:T-8438 and T-8651 on master, same docs} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file

@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit (2027-01-01): Live with 0.6: account saves may be 6 MB, and accounts may upload 2 GB a day.
+- T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden (2027-01-01): Live with 0.6: the server keeps modded scores, marked and hidden.
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (2027-01-01): 0.6's new texts are in all 15 languages, on the release branch.
 - T-8659 [P3] {L:accounts-server} Who builds on a shared map, decided by one rule (2027-01-01): Done: turn.ts decides, cloud.ts and saveFile.ts have its calls, switched off. Close check (Neon): done.
 - T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel (2027-01-01): Done: share, stop, leave and the shared list, off for players until friends can take turns. Close check (Neon): done.
