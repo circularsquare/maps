@@ -1265,8 +1265,10 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   never shows it. The map card shows the percentage under the bar on the left (the count instead during conversion)
   and in the bar's hover ("42% loaded"). Until the main menu opens or a game starts loading, the page shows only
   the menu logo, "is loading..." under it as plain text, on white in light mode or on the saved dark background. Startup
-  errors take the line's place. The window size sets the logo's position
-  on the opening screen and throughout the start menu, so changing sheets leaves the logo in place. The sheet scrolls
+  errors take the line's place. While loading, the window's height sets the logo's
+  position, near the middle. With a saved game to list, logo and box move up to 16 px from the top over 0.3 s once
+  the menu knows of one, and stay there on every sheet, even after the last save is deleted; with none they stay where
+  they are. The saves list or sheet scrolls
   between the logo and the footer. On short screens the whole menu can scroll too, with the footer below the sheet.
   The card has no Cancel (a reload does the same). While
   loading the game and city data it takes no input but the bar's hover (a press elsewhere pans the map beneath). Once the map

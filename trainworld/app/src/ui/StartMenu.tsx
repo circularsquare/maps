@@ -227,7 +227,10 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   });
   // T-728: the new game sheet; its game gets a slot of its own named after its start, so no saved game is replaced
   // T-1567: the logo stays mounted over both, so its trains run on when the sheet opens
-  return <div class="start-menu" role="dialog" aria-modal="true" aria-labelledby={sheet ? "start-title" : undefined} aria-label={sheet ? undefined : "trainsworld"}>
+  // latched: saves read late move the menu up then, and deleting the last one moves nothing back
+  const risen = useRef(false);
+  risen.current ||= groups.length + otherSlots.length + otherAccount.length > 0;
+  return <div class={"start-menu" + (risen.current ? " has-saves" : "")} role="dialog" aria-modal="true" aria-labelledby={sheet ? "start-title" : undefined} aria-label={sheet ? undefined : "trainsworld"}>
     <StartLogo />
     {/* T-2753, T-3630: the language is in the foot, the same place on the menu and the sheet */}
     {sheet ? <div class="start-box new-game-box">

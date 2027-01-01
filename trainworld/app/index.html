@@ -31,7 +31,8 @@
         position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 101;
         overflow: auto; scrollbar-gutter: stable both-edges; text-align: center; background: var(--bg); color: var(--text);
       }
-      /* Center the logo and a default New game sheet as one block, independent of the menu contents. */
+      /* Where the logo stands while loading: centred with a default New game sheet's room under it. The menu
+         starts here, and moves up if there are saved games (style-main.css start-rise). */
       :root { --start-top: max(16px, calc((100dvh - 600px) / 2)); }
       #page-status { padding: var(--start-top) 16px 16px; }
       #page-status svg { display: block; margin: auto; max-width: 100%; height: auto; stroke-linecap: butt; }
