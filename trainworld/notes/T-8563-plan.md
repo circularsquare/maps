@@ -43,7 +43,7 @@ It is the game's own holiday label (M180, the Demand window's Holidays row), cou
 - Reused from `CountryArcs.tsx`: the projection and `frameOf` (given a box), the key, the tag, `picked`, the buttons. Hit test: `inOutline`. The region drawing goes in its own file.
 ## Production files
 - `trainworld/pipeline/country_arcs.py#table#write`
-- `trainworld/pipeline/freeze.py` (the call of `country_arcs.write`)
+- `trainworld/pipeline/freeze.py` (where it writes the arcs file)
 - `trainworld/pipeline/test_freeze_carry.py` (a root with no hotel file)
 - `trainworld/app/src/game/countryArcs.ts#Table#open`
 - `trainworld/app/src/game/marketRule.ts#holidayShare#countryVisitors` (the second is new)
