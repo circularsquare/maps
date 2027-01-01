@@ -1,60 +1,60 @@
 # T-8633: a waypoint's dot and click use the track as shown while a move waits
 
-Planned January 1 from the code, on top of T-8366 as it stands in `.tw-trees/t8366` (read only, uncommitted). Nothing was run.
-**Worth building, after 0.6.** Small to medium. No player has reported it, and nothing is stored wrong for long, so it is not urgent.
+Rewritten January 1 after Neon's check (`T-8633-check.md`), which is right on both faults; read again in the code, nothing run. On top of T-8366 in `.tw-trees/t8366`.
+**Recommendation: leave it open until a player meets it.** It is now medium, not small: the click needs a new save block. The dot alone would mislead, so it can't go first.
+If it is built: after 0.6, one landing, Opus.
 
-**What a player sees.** They edit a line that waits for Construct, on track with a move waiting. The line and its stops are drawn where Construct will put them
-(T-8183). Its waypoints are not:
-- *Built track that moves:* the dot stays on the old track, off its own line by the whole move. A click on the line where it is drawn misses, because
-  waypoints look for track where it is laid today. **The task's Context leaves this out, and it is the easier one to notice.**
-- *Planned track joined to it:* the dot is on the right track but slid along it. With one end moved sideways it is off by about f · L · sin²θ
-  (f its share, L the length, θ the turn): about 43 m for 1 km, 300 m sideways, halfway. A corner drag that lengthens the piece can slide it much further.
-  A waypoint clicked there lands that far from the click at Construct, and can come out on the other side of a station beside it.
+**What a player sees.** They edit a line that waits for Construct, on track with a move waiting. The line and its stops are drawn where Construct will put them.
+- *Built track that moves:* the waypoint's dot stays on the old track, off its line by the whole move, and a click on the drawn line misses.
+- *Planned track joined to it:* the dot slides along the track, and a waypoint clicked there goes somewhere else at Construct (about 43 m on 1 km with one end moved 300 m sideways,
+  hundreds of metres where a corner drag made it longer).
 
-**Cause** [read]. `line_vias` (`wasm/vias.rs:155`) gives the share of the laid piece. `placeVias` (`stopMarkers.ts:1094`) puts that share on `renderer.net`'s points:
-today's for built track, the planned ones for planned track. Stops have a rule for this (`placeOf`, `stopMarkers.ts:782`); `notes/T-8183.md` left the dots to T-8366,
-whose plan left them to this task.
+**Cause** [read]. `line_vias` gives a share of the laid piece; `placeVias` (`stopMarkers.ts:1094`) puts it on the points drawn now, and `trackPoint` picks on the same. Stops have `placeOf`.
 
-**The rule, the one stops have.** For a line that waits for Construct, a waypoint is shown where Construct puts it, and a click on the track as shown
-puts it there. A running line's waypoints stay on today's track. No row in `track-rules.md` covers it and none is needed: nothing about the track or the route changes.
+**The rule, the one stops have.** While a line waits for Construct, its waypoint is shown where Construct puts it, and one clicked on the track as shown goes there.
+No row in `track-rules.md` changes.
+**What was wrong in the first plan**
+- *Halving over the laid length:* a straight piece made 1.6 km from 1 km has no laid point that Construct carries past 1 km, so a click at 1.3 km has no answer. On curves the nearest
+  point can also jump. No stored laid place can hold every click: the planned place itself has to be kept.
+- *Planned places in `this.vias`:* deleting or dragging sends that list as what the player saw, and `placeNow` (`exactRows.ts:98`) looks for the same share (within 0.01) in the line's row,
+  which is laid. A moved one isn't found and the click fails.
+
+**Why not the dot alone:** on moved built track the dot would sit on the drawn line but could only be dropped on the old track. On planned track a click or drop would jump away at once.
+Today's picture is wrong but at least agrees with the click.
 
 ## Change
-1. **The dot.** `in_move_layout` already builds the network as Construct leaves it, and with T-8366 its waypoints are in their places there. So `move_plan_rows`
-   (`wasm/move_plan.rs:648`) adds one part: for each waiting line with a waypoint on a piece the plan changes, its `line_vias` read on that network. Move the body of
-   `line_vias` to a function of `Network` so both use one copy. The part needs its own length, before the boxes, which run to the end of the rows.
-2. **The page.** `parseMovePlan` (`movePlan.ts:18`) reads it into `MovePlanView.vias`. In `stopMarkers.ts` the line's vias come from there when it has them, else from its
-   row (lines 438 and 1216), and `placeVias` takes the points from `plannedMap` (`clickMap.ts:107`) for a waiting line.
-   Not through the line's own row: a second drag changes the plan without changing the line, and the row would stay old.
-3. **The click.** `trackPoint` for a waypoint (`lineTool.ts:156`) picks on `plannedMap` when the line waits. In `put_via_in` (`wasm/vias.rs:33`) `at` is then a share of the
-   planned shape: turn it into the laid distance that Construct carries to that point, by halving over the laid length with T-8366's own nearest-point step.
-   **Trap:** the nearest laid point to the click is not that distance. It misses by about the same sin²θ as today's share, so it would fix nothing.
+1. **Kept places.** `MovePlan` gets `vias`: (line, the waypoint's laid `TrackSpot`) -> metres along the piece as planned. Written only by a click or drop on a piece the plan changes.
+   It is in the plan, as `anchors` is, so undo, discard, switched-off groups and a partial Construct can carry it with its piece. Unlike a station a waypoint has no id, so:
+   - its laid place is the nearest laid point to the click (less the step of a piece moved whole), on the same side of the same stations, and never one that line already uses there;
+   - `groups_where`, `prune`, `carry_moves` and `net/append.rs` must handle it. An entry whose waypoint is gone is dropped. A cut or join of its piece drops it too, and the
+     waypoint then goes by T-8366's rule: never past its stations, but not exactly where clicked.
+2. **Construct.** T-8366's `waypoints_stay` takes the kept place where there is one, else the nearest point as now, with the same clearances.
+3. **A second drag before Construct.** `merge_op_into_plan` carries a kept place to the nearest point of the newer planned shape, as it does for stations.
+4. **The dot.** `move_plan_rows` adds a part read in `in_move_layout`: line, place on the line (`n`), x, y for each waypoint of a waiting line on a changed piece. Find lines by
+   the pieces of their waypoints, not by `lines_over`, which misses a line with no route; such a line counts as waiting when that piece isn't built.
+   `this.vias` stays laid. `placeVias` alone puts the dot at (x, y), as `placeOf` does for stops. After a drop, show the drop's place until the next rows.
+5. **The click.** Waypoint picking alone uses `plannedMap` for a waiting line; `trackPoint` is shared with `trackReach.ts:40`, so pass the map in. `platformTrack` (`stopMarkers.ts:1281`)
+   sends the station's planned share then, not its laid one. The edit says which shape `at` is along, so the sim never guesses.
 
-The sim and the page must agree on which shape `at` is measured along: planned when the piece is in the plan and the line waits or the piece isn't built, else laid.
-One function in `net/move_plan.rs` says so, and the hover (`click_path.rs`) goes through the same `put_via_in`.
+**Save format: yes, it changes.** `LMP1` has no room at its end, so this is a new block with its own `sim/save-levels/T-8633.level`. Written only when there are kept places, but the level
+goes up for every save, and an older build refuses a save from a newer one. So it goes in an ordinary release, never a hotfix someone may roll back.
+**Old saves:** they load the same; a waypoint stored before by share has no kept place and goes by T-8366's rule.
 
-**Cases:** a move switched off (drawn like the others: follow `move_plan_rows`); blueprints hidden; a piece moved whole (on built track the share is right and the place isn't);
-a second drag before Construct; the dot dragged along; a waypoint on track outside the move (unchanged); Construct, then undo; a line with no route.
+**Cases:** lengthened piece clicked past its laid length; two waypoints past it; a piece moved whole; group off; discard, then another move; Construct of one group; delete and drag of a moved dot;
+a double click; line deleted while waiting; no route; blueprints hidden; undo and redo over each.
 
-**What else could move:** only these dots and where a new waypoint is stored on track in a move. No route, figure or drawing of a line. `move_plan_rows` is read once per edit
-while a move waits; the added part is a few numbers.
-**Old saves:** nothing stored changes. Waypoints already stored by share stay where they are. **Stops** already do this.
+**What else could move:** nothing for a running line, a route or a figure. Without a waiting move, `vias` is empty and no code runs.
 
 ## Check
-- One test in `wasm/vias_tests.rs`: built track with planned track joined to it, a waiting line over both with a waypoint on each, the joint moved 300 m. The places in
-  `move_plan_rows` equal `line_vias` after Construct. Then a waypoint put at a share of the shown piece is at that point (1 m) after Construct.
-- The parse reads the new part, and the boxes after it still. Typecheck, module tests, WASM, gates, one game look: the same scene, a screenshot with the dots on the drawn line. No edit speed run unless more than the rows changed.
-- Strings: none. Changelog: one line, or folded into T-8366's if both are in one update. No changed expected results are approved.
+- `vias_tests.rs`: a 1 km piece made 1.6 km, clicked at 1.3 km, is at 1.3 km after Construct (1 m), and again after save and load, and after a second drag at the nearest point. Discard leaves no entry.
+- `exactRows`/`placeNow` unchanged; one game run: drag the dot on the drawn line, delete it, screenshot. Save checks (`held-saves`), typecheck, WASM, gates.
+- Strings: none. Changelog: one line. No changed expected results are approved.
 
-**Order and release:** after T-8366 lands (same functions). Wait for after 0.6: it touches click picking and the plan's rows, for something nobody has met. Sonnet can build
-steps 1 and 2; step 3 needs care, so Opus if one agent does all. If it runs late, steps 1 and 2 are right alone.
+**Smaller choice, if only the picture matters:** none found that holds. Searching for the laid place that lands nearest the click needs no save change, but clicks on lengthened track still snap back.
 
 ## Production files
-- trainworld/sim/src/track/net/move_plan.rs: small
-- trainworld/sim/src/track/vias.rs: small
-- trainworld/sim/src/track/wasm/vias.rs: small
-- trainworld/sim/src/track/wasm/move_plan.rs: small
-- trainworld/sim/src/track/wasm/vias_tests.rs: one test
-- trainworld/app/src/game/types.ts: one field
-- trainworld/app/src/map/movePlan.ts: small
-- trainworld/app/src/map/stopMarkers.ts: small
-- trainworld/app/src/map/lineTool.ts: small
+- trainworld/sim/src/track/net/move_plan.rs, trainworld/sim/src/track/net/append.rs
+- trainworld/sim/src/track/wasm/move_plan.rs, trainworld/sim/src/track/wasm/vias.rs, trainworld/sim/src/track/wasm/vias_tests.rs
+- trainworld/sim/src/track/save.rs, trainworld/sim/src/track/save/blocks/late.rs, trainworld/sim/save-levels/T-8633.level
+- trainworld/app/src/game/types.ts, trainworld/app/src/workers/protocolEdits.ts, trainworld/app/src/workers/clockEdits.ts
+- trainworld/app/src/map/movePlan.ts, trainworld/app/src/map/stopMarkers.ts, trainworld/app/src/map/lineTool.ts
