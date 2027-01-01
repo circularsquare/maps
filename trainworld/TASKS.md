@@ -49,7 +49,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8531 [P2] {L:releases} {waits:her word on the website push} The credits name every source and its right licence
   - Context: NOTICE.md is right on master and the about page is corrected in the website folder, not committed: it goes out on her word (a-2026-12-31-3), with the CBS line copied again from cbs.gov.il first. Left in the game: the satellite credit in app/src/map/basemap.ts still has EOX's old address and wording (now EOxCloudless, https://cloudless.eox.at, CC BY-NC-SA 4.0).
   - Goal: Every credit row in that file marked missing or wrong is right on the about page and in NOTICE.md
-- T-8632 [P3] {L:workflow} Three tooling tests fail on master (taking, 2027-01-01, agent t8632)
+- T-8632 [P3] {L:workflow} Three tooling tests fail on master
   - Context: From T-8630: test_brief expects gpt-6.3-astra and a logic budget; test_snap_wasm finds line-letter.tsv missing from the snapshot's INPUTS, so a change to that table alone wouldn't rebuild 8800's sim.
   - Goal: The tooling tests pass, and a change to that table rebuilds the snapshot.
 
@@ -253,7 +253,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
   - Context: draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed (T-8615's measurements, notes/T-8615.md).
   - Goal: No task over 50 ms on this PC after a pin or a pan, and the same picture.
-- T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening (taking, 2027-01-01, agent t8626)
+- T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
   - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
@@ -285,10 +285,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8266 [P3] {L:track-drawing} {waits:T-4248 on master, then the track lead counts again} Drawing track over 180 adds an end on each side
   - Context: Anita 12-29: ideally players just draw a track across and it builds this setup by itself. Always at 180, an end and a station on each side; none of T-4248-auto-gap.md's moving gap. The track lead counts it anew once T-4248 and T-8368 are in.
   - Goal: Track drawn over 180 in one piece gets a station on each side by itself
-- T-8297 [P4] {L:track-drawing} A line swells where its two tracks close in
-  - Context: Was T-7855, closed 12-27 as one place, 7 px. Boston Blue Line east of Washington draws too thick near zoom 16.3. A fix changes how bundles are found and could move other lines.
-  - Goal: The line keeps one width there at every zoom
-  - Other: notes/T-7855-plan.md
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -435,17 +431,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform
   - Context: Was T-7669, folded into T-8065 and taken out again 12-28, since it changes where trains stop. No player report. Section 5 of notes/T-8065-plan.md has what was tried, notes/T-7661-check.md point 6 the gaps. First put the lap right in edited_stops_in, where a loop against a one-sided platform comes out several laps long. Needs a plan by the track lead
   - Goal: One rule says where each lap of a loop stops, and no loop comes out longer than drawn
-- T-8285 [P4] {L:track-rework} {goal:S1} One old line still stops after converting
-  - Context: Was T-7554, closed 12-26 as named on the update card and slowing every load. C06 L415 needs a longer route search. The other line's naming is done (T-7469).
-  - Goal: C06 L415 runs after loading if that costs other saves nothing
-  - Other: notes/T-7554-plan.md landing 2; check the save first
 - T-8304 [P4] {L:track-rework} {goal:T4} {waits:Anita: a new rule needs her OK} Branch from a station whose platform splits over a fork
   - Context: Was T-7418, closed 12-26 as unreported; drawing from the arm works. Drawing a branch from the marker or trunk is refused. Anita kept a nearby refusal (a-2026-12-20-21); a new rule needs her OK.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
   - Other: notes/T-7222.md
 - T-8633 [P4] {L:track-rework} A waypoint's dot stays right while a track move waits
-  - Context: From T-8366's plan: the dot is drawn by its share of the piece's length, so it can slide until Construct, and a waypoint clicked then can land off the click. Build after T-8366.
-  - Goal: The dot and the click use the track as shown.
+  - Context: Plan: notes/T-8633-plan.md. When built track moves, a waiting line and its stops are drawn at the new place, its waypoint's dot stays on the old track, and a click on the line there misses. On planned track the dot slides along. After T-8366; the dot can land without the click.
+  - Goal: A waiting line's waypoint is shown and clicked where Construct puts it
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -481,7 +473,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: Plan: notes/T-8463-plan.md, rewritten January 1 after its check: each place's price over new crossovers is kept for one click, direct trips are searched as today. By counts on the big save a waypoint's hover and the click after do 67 to 73% less work. After T-8366.
   - Goal: Each place is priced over new crossovers once a click
-- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
+- T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening (taking, 2027-01-01, agent t8292)
   - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: smaller search entries (144 to 80 and 40 to 24 bytes), same answers, about 470 MB less at the peak. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
@@ -489,11 +481,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Plan: part B of notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows. Answer first, as stop edits do. About 600 test calls make lines the old way, which is its size; joined settings must skip the cash check, and the next click waits for the one before.
   - Goal: Construct and New line show up at the click on big saves
   - Other: notes/T-6567-plan.md landing 12b
-- T-8303 [P4] {L:edit-speed} One-way platform lines are rebuilt only by edits near them
-  - Context: Was T-7792, closed 12-27 as unmeasured with whole edits at 0.1-0.3 s. By reading, every edit anywhere rebuilds each line stopping at a one-way platform. Measure on a save with many first.
-  - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
-  - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
-- T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
+- T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains (taking, 2027-01-01, agent t8637)
   - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
   - Goal: The line's type follows the route the click just made, from the first two stops.
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown (taking, 2027-01-01, agent t8620)

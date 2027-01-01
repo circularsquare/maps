@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8297 [P4] {L:track-drawing} A line swells where its two tracks close in (2027-01-01): Closed again: one place, 7 px too thick for 130 px, no player report, and the fix could pull together any line whose two tracks part and meet again. notes/T-8297-plan.md.
+- T-8303 [P4] {L:edit-speed} One-way platform lines are rebuilt only by edits near them (2027-01-01): Closed without code, measured: an edit 200 km away rebuilds 0 of 50 lines on the typical save and at most 3 of 336 on the big one, whole edit 3 and 8 ms. notes/T-8303-plan.md.
+- T-8285 [P4] {L:track-rework} {goal:S1} One old line still stops after converting (2027-01-01): Already fixed: C06 L415 runs on master (264 km, 4 trains) and none of the save's 433 lines is broken; probably T-7618's higher search limit, not traced. notes/T-8285-plan.md.
 - T-8635 [P1] {L:open-source} 0.6 goes out without the Load a mod button (2027-01-01): The Load a mod button is off for 0.6 (MODS_SHOWN in NewGame.tsx) and its changelog line c223 is hidden; games that carry a mod still open. 4423e24f9. Rest: T-3377.
 - T-8627 [P2] {L:map-look} Save the network diagram as SVG (2027-01-01): The network diagram saves as SVG too, drawn by the same painters as the PNG. Close check (Neon): done.
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again (2027-01-01): One rule for the sweep and a run's own clean-up; T-5933's leftover guard and move script are gone. Close check (Neon): done.
