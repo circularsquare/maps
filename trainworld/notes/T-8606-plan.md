@@ -126,7 +126,6 @@ If time runs short, split: first steps 1-3, their tests, docs and wiki (needs th
 - `trainworld/sim/src/track/tests.rs`
 - `trainworld/sim/src/track/wasm/limits_tests.rs`
 - `trainworld/sim/src/track/wasm/t1071_tests.rs`
-- `trainworld/sim/src/track/wasm/balloon_tests.rs`
 - `trainworld/sim/src/track/wasm/tests/blueprint_tests.rs`
 - `trainworld/sim/src/track/wasm/tests/ground_tests.rs`
 - `trainworld/app/src/ui/inspector/LineTopSpeed.tsx`
@@ -139,6 +138,8 @@ If time runs short, split: first steps 1-3, their tests, docs and wiki (needs th
 - `trainworld/SPEC.md`
 - `trainworld/wiki/train-speed.md`
 - `trainworld/wiki/train-length-and-cars.md`
+(The balloon test's file is held by T-8580; its comparison is adjusted, if needed, after that lands.)
+
 ## Risks
 - The percent is an average, so a line can show Top speed 140 km/h and still 6%. The hover doesn't explain that; the wiki does.
 - Removing the second limits list touches the speeds every line runs at. The full Rust run and the landing's figure diff must show no change in run times.
