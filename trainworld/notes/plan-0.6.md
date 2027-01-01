@@ -28,7 +28,7 @@ out but at a high level start thinking". What misses it is decided when release 
 - Achievements, the hat shop, mods, name settings, Taiwan as one real network, 61 real cities rebuilt with right names and stop order.
 - Friends: game and server parts written, off (T-3850).
 
-## Where it stands (01-01 04:40)
+## Where it stands (01-01 05:50)
 
 **No feature freeze** (Anita, 12-31 17:50: "dont hold back on putting things into 0.6, we did not feature freeze. if its an improvement (and not like a completely independent new feature) thheres no reason to not put it"; 17:40: "we still have like ~30 hrs til release"). What is finished and tested at the cut goes in.
 On master (19:10): everything planned before today and the evening's ten landings: T-8581 (both parts), T-8558, T-8587, T-8585, T-8582 landing A, T-8579 landing A, T-8584, T-8586. Data: **freeze 20261231-152131**, kept, publishable. 8800 is 59553fa05 on it. Trial release build of d168fd135: artifacts/trainworld/publish/20261231-152131-trial (61 starts, 2,226 of 2,226 lines run; leaks pass).
@@ -37,17 +37,18 @@ The 12 terminal steps of the playtest list were played on 8800: one fault (T-858
 
 On master since 8800's 53eb28e4a, in 8800 (9b58e0ef2): T-8596, T-8599 to T-8601, T-8589, T-8591, T-8597, T-8610, T-8611, T-8613, T-8605, T-8608, T-8614 landing 1, T-8615 (both), T-8617 to T-8619, T-8621 to T-8624, T-8627 (SVG export), T-8628, T-8635 (mod button hidden), T-6436. On master after it: T-8590 (15 languages), T-8625 (the isochrone map no longer stops the page). **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
 
-| Task | For players | State (04:40) |
+| Task | For players | State (05:50) |
 |---|---|---|
 | T-8626, T-8620 | Dakhla's stations no longer hold up a big save; the schedule marks the train you picked | on master |
 | T-8366 | A waypoint stays put when you reshape its track | on master |
 | T-8637 | New lines on high-speed track get high-speed trains at once | on master |
 | T-8308 | Trains on loop lines show all their riders | on master |
-| T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | three reviews passed; last round running |
+| T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | held: sights near a zone border lost the neighbours' visitors; that rule comes out, then riders again |
+| T-8640 | Quick clicks on a new line answer in 0.2-0.3 s on a big save (was over 3) | reviewed, one fix, then its last checks |
 | T-8292 part 1 | Less memory on big saves | on master |
 | T-8636 | Trip panel counts no home parking where nobody lives | on master |
 | T-8643 | Signing out clears that account's games, shares and rank from the page | on master |
-| T-8463 | A waypoint a train can't reach answers sooner | last round running |
+| T-8463 | A waypoint a train can't reach answers sooner | on master |
 | T-8294 | A new line shows 0.4 s after its second stop on a big save (was about 4) | on master |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.
