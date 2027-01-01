@@ -42,9 +42,10 @@ On master since 8800's 53eb28e4a, in 8800 (9b58e0ef2): T-8596, T-8599 to T-8601,
 | T-8626, T-8620 | Dakhla's stations no longer hold up a big save; the schedule marks the train you picked | sim round under way |
 | T-8366 | A waypoint stays put when you reshape its track | in the running sim round |
 | T-8637 | New lines on high-speed track get high-speed trains at once | in the running sim round |
-| T-8308 | Trains on loop lines show all their riders | building; Opus review after |
+| T-8308 | Trains on loop lines show all their riders | finished (100% of demand's riders on four loop lines), Opus review |
 | T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | building, report by 11:00 |
 | T-8292 part 1 | Less memory on big saves | ready, next sim round |
+| T-8625 | The isochrone map no longer stops the page for a moment | reviewed, lands beside the round |
 | T-8636 | Trip panel counts no home parking where nobody lives | reviewed, two fixes to the walking share |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.

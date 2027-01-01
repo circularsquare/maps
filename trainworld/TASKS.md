@@ -27,9 +27,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
   - Context: Done 12-29 and 12-30 and checked on disk: 227 of 228 US zones, all 114 in China and North Korea, and the five airports. Left: Onslow County in North Carolina, whose two small colleges stopped the step before T-8259's own rule let it through. One zone, a few minutes, with the first data run after 0.6.
   - Goal: Onslow County's students come from the official counts, as in the other 227 zones.
-- T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites
-  - Context: About 20 pipeline and tool scripts each have their own User-Agent, and most say trainworld. Requests should name neither Anita nor her projects. One shared, neutral line that every script reads; the game's own server calls may keep theirs. T-7201 changes attractions_json.py's.
-  - Goal: No data script tells an outside site which project it is for.
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go (taking, 2027-01-01, agent t8634)
   - Context: Ha Long Bay, Uluru, the Grand Canyon and Yosemite have no sight in the game at all. You, 01-01: 'we might wanna disperse them to nearby tourist sites if thats possible', Fuji 'should probably not be one attraction', Uluru maybe; research it and tell you. Words and figures: notes/T-7201-nature.md. After T-7201.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
@@ -457,7 +454,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: smaller search entries (144 to 80 and 40 to 24 bytes), same answers, about 470 MB less at the peak. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
-- T-8294 [P4] {L:edit-speed} New line shows up at the click
+- T-8294 [P4] {L:edit-speed} New line shows up at the click (taking, 2027-01-01, agent t8294)
   - Context: Plan: notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows. First the map draws a line whose trains are still being worked out (app only), then the sim answers first, with type, headways and weekend share in the same edit.
   - Goal: Construct and New line show up at the click on big saves
   - Other: notes/T-6567-plan.md landing 12b
