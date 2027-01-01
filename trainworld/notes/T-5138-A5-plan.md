@@ -1,4 +1,10 @@
 # T-5138 A5 plan: taking turns, in the game
+
+**Calls after landing 1's review (01-01; artifacts/trainworld/review/t8646-T-8646-final-20270101034456795962-opus.md):**
+- `markEdited` does nothing only while `watching`. While `handing` the slot is still written, so a station's name that comes in then counts as unsaved and is saved and sent with the last write.
+- The gate is asked twice in `dispatch`: on arrival, and again right before the message is handled, since a panic's repair can run in between.
+- A panic's replay isn't gated: it only lays edits that were taken before.
+- Landings 2 and 3: `cloudFlush`, its retry and `openOnAccount` don't read `saves.turn`; guard them before anything sets a turn. A refused side switch must not empty the page's list of sites (SideSwitch.tsx).
 2027-01-01, by reading maps master `26b69b04e` and `tw-shared-maps` `1171fe8` plus its uncommitted lists step. Nothing built or run. `T-5138-A5-check.md` is worked in. **Release order**: a release with A5 to A7 in and `sharingOn` open, the server's switch still off; the switch one release later, on Anita's word.
 **Invariant: a page changes a shared map only while it has the turn, on the newest version. A change that isn't on the server when the turn is gone becomes a game of that player's own, at once, before anything replaces it.**
 One worker variable (`saves.turn`) says what the turn is to this page; the edit gate, autosave, upload and the page's texts all read it. Nothing simpler holds: the turn alone lets a page save over a version it never loaded, the version number alone lets edits pile up with nowhere to go.
