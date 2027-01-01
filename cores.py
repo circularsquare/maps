@@ -536,7 +536,7 @@ def queue_place(w):
 def ahead(claims, others, name, first):
     """(cores, {pool: cores}) to leave for the claims waiting ahead of `name`; `others` are all claims but its own."""
     rows = load_waiting()
-    was = my_waiting(rows, name) or load_gave_up().get(name)
+    was = min((w for w in rows if w["name"] == name), key=queue_place, default=None) or load_gave_up().get(name)
     place = not first, was["t"] if was else float("inf"), os.getpid()
     total, pools = 0, {}
     for w in sorted(rows, key=queue_place):
