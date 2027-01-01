@@ -38,7 +38,8 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
 
 **Rules for any data run** (moved here from trainworld/CLAUDE.md, 2026-11-11):
 - A task that uses, finds or rules out a source updates that country's cell in `docs/data-register.md`.
-- A build, join or solve is a rebuild queue job (`tools/rebuildq.py`). Start any other long run detached (a `.cmd` or
+- A build, join or solve is a rebuild queue job (`tools/rebuildq.py`). The top ready job waits its turn for cores in
+  `cores.py`'s line; a big run meant for the night is marked `"gives_way": true` and starts only when nobody waits. Start any other long run detached (a `.cmd` or
   `start` that outlives the session, log to a file) and write its batch id,
   log path, liveness check and restart command into the task's notes before waiting. Before it, check the
   copy's `data`/`app` junctions and the paths it will write; after it, report `status`'s shipped and parked

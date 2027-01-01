@@ -7,6 +7,7 @@ Run from the maps root:
 import json
 import os
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -340,6 +341,111 @@ class WorldAllowance(unittest.TestCase):
         for job, want in ((ok, 0), (bad_min, 1), (bad_cores, 1)):
             rebuildq.QUEUE.write_text(json.dumps({"world_cores": 6, "jobs": [job]}), encoding="utf-8")
             self.assertEqual(rebuildq.check(), want)
+
+
+class Line(unittest.TestCase):
+    """docs/world-run.md "Rules for any data run": the top ready job waits its turn for cores; a gives_way job gives way."""
+
+    def setUp(self):
+        from unittest import mock
+        import collections
+        self.root = testroot.make(self)
+        rebuildq.STATE_DIR.mkdir(parents=True)
+        (self.root / "x.py").write_text("", encoding="utf-8")
+        rebuildq.first_stood.clear()
+        usage = collections.namedtuple("usage", "total used free")
+        for obj, name, kw in ((rebuildq.shutil, "disk_usage", dict(return_value=usage(0, 0, 200e9))),
+                              (rebuildq.inbox, "send", {}), (rebuildq.subprocess, "Popen", {})):
+            p = mock.patch.object(obj, name, **kw)
+            self.popen = p.start()
+            self.addCleanup(p.stop)
+        self.other = os.getppid()       # a live process that isn't the runner
+        self.queue()
+        self.room(4)
+
+    def queue(self, **fields):
+        job = {"id": "j", "task": "T-1", "what": "x", "cmd": ["{py}", str(self.root / "x.py")], "cores": 4, **fields}
+        rebuildq.QUEUE.write_text(json.dumps({"world_cores": 6, "jobs": [job]}), encoding="utf-8")
+
+    def room(self, free):
+        claims = [{"name": "busy", "cores": 14 - free, "pid": os.getpid(), "born": rebuildq.ledger.born(os.getpid()), "t": 1}]
+        rebuildq.ledger.ledger_path().write_text(json.dumps({"cap": 14, "claims": claims}), encoding="utf-8")
+
+    def waits(self, name, t, **keys):
+        ledger = rebuildq.ledger
+        row = {"name": name, "cores": 4, "pid": self.other, "born": ledger.born(self.other), "t": t, **keys}
+        ledger.save_waiting([w for w in ledger.load_waiting_file() if w["name"] != name] + [row])
+
+    def mark(self):
+        return next((w for w in rebuildq.ledger.load_waiting() if w["name"] == "rq-j"), None)
+
+    def test_a_job_starts_ahead_of_a_younger_claim(self):
+        self.waits("check", time.time() + 60)
+        self.assertEqual(rebuildq.tick(), "started j")
+        self.popen.assert_called_once()
+
+    def test_a_job_stands_behind_an_older_claim(self):
+        self.waits("check", 100)
+        self.assertIn("in line for 4 cores", rebuildq.tick())
+        self.popen.assert_not_called()
+        mark = self.mark()
+        self.assertEqual((mark["cores"], mark["pool"], mark["pid"]), (4, "world", os.getpid()))
+        self.assertGreater(mark["t"], 100)
+        self.room(14)       # room for both, but not in the world pool
+        self.waits("check", 100, pool="world")
+        self.assertIn("world pool uses 0 of 6, 4 kept for claims waiting longer", rebuildq.tick())
+
+    def test_every_process_sees_the_runners_place(self):
+        self.waits("check", 200)
+        self.waits("rq-j", 100)
+        self.assertEqual(rebuildq.status_data()["jobs"][0]["why"], "starts at the next tick")
+        self.waits("rq-j", 300)
+        self.assertIn("in line for 4 cores", rebuildq.status_data()["jobs"][0]["why"])
+
+    def test_a_job_that_gives_way_starts_only_when_nobody_waits(self):
+        self.queue(gives_way=True)
+        self.waits("check", time.time() + 60)
+        self.assertIn("a claim is waiting: check (4)", rebuildq.tick())
+        self.popen.assert_not_called()
+        self.assertIsNone(self.mark())
+        rebuildq.ledger.save_waiting([])
+        self.assertEqual(rebuildq.tick(), "started j")
+        self.assertIsNone(self.mark())
+        self.queue(gives_way=False)
+        self.assertIn("j: gives_way is true or absent", rebuildq.problems())
+
+    def test_a_pause_or_landing_takes_it_out_and_it_returns_to_its_place(self):
+        from unittest import mock
+        self.room(0)
+        rebuildq.tick()
+        place = self.mark()["t"]
+        rebuildq.STOP.write_text("paused", encoding="utf-8")
+        self.assertIn("STOP", rebuildq.tick())
+        self.assertIsNone(self.mark())
+        rebuildq.STOP.unlink()
+        rebuildq.tick()
+        self.assertEqual(self.mark()["t"], place)
+        with mock.patch.object(rebuildq.shared_lock, "lock_file_live", return_value=True):
+            self.assertIn("landing", rebuildq.tick())
+        self.assertIsNone(self.mark())
+        self.waits("check", place + 0.001)
+        self.room(4)
+        self.assertEqual(rebuildq.tick(), "started j")
+
+    def test_the_execs_claim_has_the_runners_place(self):
+        import contextlib
+        import io
+        from unittest import mock
+        self.waits("check", time.time() + 60)
+        self.assertEqual(rebuildq.tick(), "started j")
+        with mock.patch.object(os, "getpid", return_value=self.other), contextlib.redirect_stdout(io.StringIO()) as out, \
+                mock.patch.object(rebuildq.ledger, "ancestors", return_value=[]):
+            rebuildq.ledger.cmd_claim(4, "rq-j", None, "", 4, 0, pool="world")
+        self.assertEqual(out.getvalue().split(), ["4"])
+        rebuildq.change_state(lambda st: st["jobs"].update(j={"status": "running", "pid": os.getpid()}))
+        self.assertEqual(rebuildq.tick(), "nothing ready")
+        self.assertIsNone(self.mark())
+        self.assertEqual(rebuildq.first_stood, {})
 
 
 class WorldCores(unittest.TestCase):

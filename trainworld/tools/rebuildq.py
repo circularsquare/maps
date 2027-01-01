@@ -1,11 +1,11 @@
 """T-4655: the rebuild queue. Jobs that wait for spare cores (rebuilds that need no agent, checks over the data),
-started one at a time when the core ledger has room, so free compute does queued work.
+started one at a time in their turn for cores, so free compute does queued work.
 
     venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
     venv\Scripts\python.exe trainworld/tools/rebuildq.py busy              refuse a landing while job code is in use (one path per stdin line)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py tables            world outputs outside the compiled simulation
     venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now (hand tick does not reap spawn faults or .err files; use run)
-    venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute (every 10 seconds while in line for cores) until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py pause             the runner starts nothing more and ends (a job running finishes)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id> [--why W]
                                                                            retry a job still in the queue
@@ -45,6 +45,8 @@ Only rebuildq.py edits notes/rebuildq.json in the main tree, top job first:
       "again_after": "other-id",         builds the same rows again after other-id (in after chain, different task id)
       "rows": ["abc", "def"],            required on unreadable packs writers (build_city.py, .ps1/.cmd); refused on readable commands
       "not_before": "2026-11-29T09:00",  local time
+      "gives_way": true,                 true or absent: stands in no line for cores and starts only when nobody waits for
+                                         any (a big run at night)
       "hold": {"until": ["T-1"], "why": "..."}, or {"her": {"on": "2026-12-15", "words": "..."}}
       "need_gb": 3,                      disk the job takes before it ends (a rebuild's backup); it starts only when free disk
                                          stays at or above MIN_FREE_GB (40; FLOOR_GB, 5, for a job that writes no packs) after it
@@ -58,13 +60,15 @@ TASKS.md (an agent is still on the task's code: a job run before that code is in
 A job starts only when all of these hold (status prints the first that doesn't):
   - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, held until its commit is in; the
     main tree's WASM rebuild after it doesn't stop a job, whose gates wait for it themselves)
-  - no claim is waiting in cores.py (cores-waiting.json): claims coming in stop new starts; a running job finishes
   - the disk keeps MIN_FREE_GB free beyond the job's need_gb, a packs writer's room to rewrite packs; FLOOR_GB for any
     other job (REBUILDQ_MIN_FREE_GB overrides MIN_FREE_GB, for tests)
-  - the job's cores fit inside the world pool (cores.py POOLS["world"]) and there is room to start it (cores.py refusal)
+  - the job's cores fit inside the world pool (cores.py POOLS["world"])
   - a packs writer: no world run owns data/packs (no batch-*, gate-* or packs lock held) and 8800 isn't building
     (data/work/snapbuild.lock, snap8800.py)
   - nothing running shares one of its writes tags
+  - last, its turn for cores: once the rest holds, the runner stands in cores.py's line for it under its claim's name, and
+    it starts when there is room beside every claim that has waited longer. Any other refusal takes it out of the line, so
+    it keeps no cores idle; back in, it has the place it had. A gives_way job starts only when no claim waits at all
 Only the top job that is ready (not held, its after jobs done, past any not_before, no overlap) is considered; if it doesn't fit
 the cores, nothing starts, so a big job isn't starved by small ones below it.
 
@@ -104,6 +108,7 @@ _maps = HERE.parents[1]
 CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree's ledger
 ROOT_PATHS = ("MAPS", "TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS", "PY")
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
+LINE_S = min(TICK_S, 10)        # between looks while in line: cores are kept for the job until the next one
 WORLD_POOL = "world"            # pool name in cores.py POOLS
 DEFAULT_MIN = 4                 # default minimum cores for a {cores} job sized by world_cores
 MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 40))
@@ -115,7 +120,8 @@ KINDS = ("rebuild", "check", "country")
 ENDED = ("done", "failed", "not frozen")
 FINISHED = (*ENDED, "fit held", "stopped")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "after",
-          "not_before", "hold", "est_min", "need_gb", "note", "asked", "folded_into", "again_after", "rows"}
+          "not_before", "hold", "est_min", "need_gb", "note", "asked", "folded_into", "again_after", "rows",
+          "gives_way"}
 NO_WINDOW = 0x08000000
 
 sys.path.insert(0, str(HERE.parent / "pipeline"))
@@ -509,8 +515,12 @@ def pause_reason(q):
         return None
 
 
-def why_not(job, rows, world_cores=None):
-    """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
+def claim_name(jid):
+    return f"rq-{jid}"
+
+
+def blocked_but_for_cores(job, rows, world_cores=None):
+    """The first rule that stops the job whatever its turn for cores, or None."""
     q = paths()
     if (reason := pause_reason(q)) is not None:
         return "STOP file: " + reason
@@ -520,9 +530,6 @@ def why_not(job, rows, world_cores=None):
     keep = MIN_FREE_GB if writes_packs(job) else FLOOR_GB
     if free_gb - job.get("need_gb", 0) < keep:
         return f"{free_gb:.0f} GB of disk free; it needs {job.get('need_gb', 0):g} and {keep:g} stay free"
-    waiting = ledger.load_waiting()
-    if waiting:
-        return "a claim is waiting: " + ", ".join(f"{w['name']} ({w['cores']})" for w in waiting)
     for j, s, _ in rows:
         if s == "running" and overlaps(j, job):
             return f"{j['id']} is running and writes the same"
@@ -532,16 +539,65 @@ def why_not(job, rows, world_cores=None):
             return f"a run owns data/packs: {owner}"
         if shared_lock.lock_file_live(q.WORK / "snapbuild.lock"):
             return "8800 is building (snapbuild.lock)"
-    cap, claims = ledger.load()
-    claims, _ = ledger.prune(claims)
-    pool_cap = ledger.POOLS[WORLD_POOL]
-    pool_held = ledger.claimed(claims, WORLD_POOL)
     _, need = job_cores(job, world_cores)
     if need is None:
         return f"{job['id']} has no cores and world_cores is not set"
+    claims, _ = ledger.prune(ledger.load()[1])
+    pool_cap, pool_held = ledger.POOLS[WORLD_POOL], ledger.claimed(claims, WORLD_POOL)
     if need > pool_cap - pool_held:
         return f"{WORLD_POOL} pool uses {pool_held} of {pool_cap}; it needs {need}"
-    return ledger.refusal(cap, claims, need, ledger.reading())
+    return None
+
+
+def waits_for_cores(job, world_cores=None):
+    """Why it isn't the job's turn for cores, or None."""
+    name, waiting = claim_name(job["id"]), ledger.load_waiting()
+    _, need = job_cores(job, world_cores)
+    cap, claims = ledger.load()
+    claims, _ = ledger.prune(claims)
+    if job.get("gives_way"):
+        if waiting:
+            return "a claim is waiting: " + ", ".join(f"{w['name']} ({w['cores']})" for w in waiting)
+        return ledger.refusal(cap, claims, need, ledger.reading())
+    others = [c for c in claims if c["name"] != name]
+    kept, kept_pools = ledger.ahead(claims, others, name, False)
+    why = ledger.refusal(cap, others, need, ledger.reading(), kept)
+    pool_cap, pool_held = ledger.POOLS[WORLD_POOL], ledger.claimed(others, WORLD_POOL)
+    pool_kept = kept_pools.get(WORLD_POOL, 0)
+    if why is None and need > pool_cap - pool_held - pool_kept:
+        why = (f"waiting for {need} cores: {WORLD_POOL} pool uses {pool_held} of {pool_cap}, "
+               f"{pool_kept} kept for claims waiting longer")
+    if why and any(w["name"] == name for w in waiting):
+        why = why.replace("waiting for", "in line for", 1)
+    return why
+
+
+def why_not(job, rows, world_cores=None):
+    """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
+    return blocked_but_for_cores(job, rows, world_cores) or waits_for_cores(job, world_cores)
+
+
+first_stood = {}        # claim name: when this process first stood in line for that job
+
+
+def standing():
+    """This process's rows in cores.py's line."""
+    return [w for w in ledger.load_waiting() if w["pid"] == os.getpid()]
+
+
+def stand_in_line(job):
+    """Hold this process's one place in cores.py's line for `job`, or none. The row outlives the start until the next
+    tick, so the exec's claim, which has the same name, has its place."""
+    name = job and claim_name(job["id"])
+    if not name and not standing():
+        return
+    with ledger.Locked():
+        for w in standing():
+            if w["name"] != name:
+                ledger.set_waiting(w["name"], 0, False)
+        if name:
+            since = first_stood.setdefault(name, round(time.time(), 3))
+            ledger.set_waiting(name, job_cores(job)[1], True, pool=WORLD_POOL, t=since)
 
 
 def top_ready(rows):
@@ -679,7 +735,12 @@ def tick(spawned=None):
         reap_spawned(spawned)
     sweep_dead()
     rows, st = snapshot()
+    ready = {claim_name(j["id"]) for j, s, _ in rows if s == "ready"}
+    for name in first_stood.keys() - ready:
+        del first_stood[name]
     job = top_ready(rows)
+    in_line = job and not job.get("gives_way") and not blocked_but_for_cores(job, rows)
+    stand_in_line(job if in_line else None)
     if job is None:
         return "nothing ready"
     why = why_not(job, rows)
@@ -687,6 +748,7 @@ def tick(spawned=None):
         return f"{job['id']} waits: {why}"
     bad = problems()
     if bad:
+        stand_in_line(None)
         q = paths()
         q.STATE_DIR.mkdir(parents=True, exist_ok=True)
         first = _clip_reason(bad[0])
@@ -746,7 +808,7 @@ def run(why=None):
                     reason = "nothing left to start"
                     print(stamp(), "nothing left to start")
                     return 0
-                time.sleep(TICK_S)
+                time.sleep(LINE_S if standing() else TICK_S)
     except BaseException as e:
         reason = f"raised: {type(e).__name__}: {e}"
         raise
@@ -884,7 +946,7 @@ def exec_job(jid, spawn=None):
 
     def unstart(st):
         st["jobs"].pop(jid, None)
-    name = f"rq-{jid}"
+    name = claim_name(jid)
     pool_env = {**os.environ, ledger.POOL_ENV: WORLD_POOL}
     r = subprocess.run([sys.executable, str(CORES), "claim", str(want), name, "--pid", str(os.getpid()),
                         "--min", str(low), "--timeout", "0", f"rebuildq {jid}: {job['what']}"[:120]],
@@ -1285,6 +1347,8 @@ def problems(zone_counts=None, *, data=None, st=None, view=None):
             bad.append(f"{jid}: cmd is a list of arguments")
         else:
             bad.extend(check_command(jid, j["cmd"]))
+        if j.get("gives_way", True) is not True:
+            bad.append(f"{jid}: gives_way is true or absent")
         if "asked" in j and not her_words(j["asked"]):
             bad.append(f"{jid}: asked is {{\"on\": \"YYYY-MM-DD\", \"words\": \"her words\"}}")
         want, low = job_cores(j, wc)
