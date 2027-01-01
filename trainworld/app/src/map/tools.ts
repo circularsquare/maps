@@ -59,7 +59,7 @@ import { BuildingDraw } from "./buildingDraw";
 import type { DrawTool } from "./drawTool";
 import { startBuildingFloors } from "./buildingFloors";
 import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from "./toolParts";
-import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
+import { nearTouch, touchConfirm, touchStation, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
 import { checkGhost, nameAhead, stationClick, stationRings, layout } from "./stationTool";
 import { onLegsReady } from "./cellLegs";
@@ -164,8 +164,6 @@ export class Tools {
   /** T-1260, on touch: the tap whose preview waits to be confirmed (the track's end, a station's
    * spot, what the delete tool would remove) */
   touchAt: LngLatish | null = null;
-  /** a station just placed by touch: no ghost at that point until the finger moves or taps elsewhere (T-1756) */
-  ghostSpent = false;
   /** the touch control bar's host (ui/TouchBar.tsx draws into it), and the drag handle on `touchAt` */
   readonly touchHost: HTMLDivElement;
   handle: HTMLDivElement;
@@ -328,15 +326,17 @@ export class Tools {
     effect(() => {
       tool.value;
       touchInput.value;
-      this.touchAt = null;
-      this.ghostSpent = false;
-      if (tool.value !== "delete") clearDelHover(this);
-      if (tool.value !== "point" || touchInput.peek()) this.pointSpot = null;
-      if (tool.value !== "line") {
-        clearXoHover(this);
-        hoverPath(null);
-      }
-      this.place();
+      // untracked: what drawing the marks reads (the realms shown change with a station placed) must not run this again
+      untracked(() => {
+        this.touchAt = null;
+        if (tool.value !== "delete") clearDelHover(this);
+        if (tool.value !== "point" || touchInput.peek()) this.pointSpot = null;
+        if (tool.value !== "line") {
+          clearXoHover(this);
+          hoverPath(null);
+        }
+        this.place();
+      });
     });
     // T-1039: a run ends with the track tool however it is left (a game loaded sets the tool directly)
     effect(() => { if (tool.value !== "track" && this.start) setTimeout(() => tool.peek() !== "track" && this.start && this.reset()); });
@@ -567,7 +567,6 @@ export class Tools {
       zoom: this.map.getZoom(), pitch: this.map.getPitch(), bearing: this.map.getBearing(),
     };
     if (t === "track" && reachOn.peek()) return reachPointer(this, e.point, false);
-    this.ghostSpent = false;
     if (t === "point") {
       this.pointSpot = pointHover(this, e.point.x, e.point.y);
       return schedulePaint(this, false);
@@ -649,7 +648,7 @@ export class Tools {
       const k = stationKind.peek();
       if (!k || !STATION_TRACKS[k].track || freeStarted() || this.hover?.kind === "free") {
         this.touchAt = null;
-        this.carrying(stationClick(this, e));
+        this.carrying(touchStation(this, e));
         return;
       }
       this.touchAt = ll;

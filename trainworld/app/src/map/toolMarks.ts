@@ -123,7 +123,7 @@ function stationKey(tk: Tools, real: string | null) {
   if (tk.overlay.cam?.globe !== null || freeStarted()) return null;
   const s = tk.overlay.renderer.stationStyle;
   return [
-    tk.hover, tk.verdict(), tk.ghostSpent, real, clickWaiting(tk),
+    tk.hover, tk.verdict(), real, clickWaiting(tk),
     clickWorld(), tk.pickNet, legsRevision(), tk.lastPlaced, unitMetres(), stationKind.peek(),
     tk.map.getZoom(), tk.map.getBearing(),
     s.ringPx, s.linePx, s.halfPitchPx, s.trackHalfPx, s.doubleOuterPx,
@@ -275,7 +275,7 @@ export function placeMarks(tk: Tools) {
     tk.ring.style.display = "none";
     tk.shown = null;
     const p = tk.pointer;
-    if (!p || !tk.hover || tk.ghostSpent) return void (tk.tag.style.display = "none");
+    if (!p || !tk.hover) return void (tk.tag.style.display = "none");
     const b = brtSpot(tk, p.lng, p.lat, brtRoads()), here: Snap = { kind: "free", lx: 0, ly: 0 };
     if (b) {
       // T-4989: refused where the sim would refuse the click's edit
@@ -306,7 +306,7 @@ export function placeMarks(tk: Tools) {
     return;
   }
   if (t === "station") checkGhost(tk);
-  const h = t === "station" ? (tk.ghostSpent ? null : tk.stationSpot()) : tk.hover;
+  const h = t === "station" ? tk.stationSpot() : tk.hover;
   const v = t === "station" ? tk.verdict() : null;
   if (t === "station") tk.shown = h && h.kind !== "free" ? v : null;
   if (t === "station" && h?.kind === "free") {
@@ -340,7 +340,7 @@ export function placeMarks(tk: Tools) {
   } else if (hb) {
     tk.ring.style.display = "";
     put(tk.ring, hb.lx, hb.ly);
-  } else if (t === "track" && tk.real.ringAt) {
+  } else if (t === "track" && h && tk.real.ringAt) {
     tk.ring.style.display = "";
     put(tk.ring, ...toLocal(...tk.real.ringAt));
   } else if (t === "track" && !tk.start && h?.kind === "free" && tk.street.ringAt) {

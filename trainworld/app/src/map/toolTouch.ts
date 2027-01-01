@@ -22,6 +22,22 @@ export function evAt(tk: Tools, ll: LngLatish): MapMouseEvent {
   return { point: p, lngLat: tk.map.unproject(p), originalEvent: { detail: 1, shiftKey: false } } as unknown as MapMouseEvent;
 }
 
+/** After a placement made by touch nothing is under the finger: no ghost, ring or tag until the next tap (T-1756). */
+function dropHover(tk: Tools) {
+  tk.hover = tk.hoverBeside = null;
+  tk.place();
+}
+
+/** The station tool's click made by touch: the confirm, or a tap that places at once. */
+export async function touchStation(tk: Tools, e: MapMouseEvent) {
+  const placed = stationClick(tk, e);
+  // (a first end on open ground places nothing yet: its ring and tag stay)
+  if (freeStarted()) tk.place();
+  else dropHover(tk);
+  await placed;
+  tk.place();
+}
+
 /** The bar's confirm, or a second tap on the point: what a click there does. */
 export async function touchConfirm(tk: Tools) {
   const t = tool.peek(), at = tk.touchAt, d = tk.drawTool(t);
@@ -32,20 +48,18 @@ export async function touchConfirm(tk: Tools) {
     tk.touchAt = null;
     const ev = evAt(tk, at);
     await tk.segmentClick(ev, tk.hover ?? tk.snap(ev.point.x, ev.point.y, ev.lngLat));
+    // (a tap made meanwhile has a preview of its own)
+    if (tk.touchAt) return;
     // refused: the end stays, to be moved or confirmed again
-    if (tk.start === from && !tk.touchAt) {
+    if (tk.start === from) {
       tk.touchAt = at;
       tk.place();
-    }
+    } else dropHover(tk);
   } else if (t === "station") {
     if (at) {
       tk.touchAt = null;
       tk.place();
-      tk.ghostSpent = true;
-      const placed = stationClick(tk, evAt(tk, at));
-      tk.place();
-      await placed;
-      tk.place();
+      await touchStation(tk, evAt(tk, at));
     }
   } else if (t === "delete" && at) {
     tk.touchAt = null;
