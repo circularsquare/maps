@@ -1,90 +1,78 @@
-# T-8640 plan: a new line's stop click and its train type are one edit
+# T-8640 plan: a new line's train type is worked out where its route is stored
 
-January 1, by reading only; nothing was run. Read on t8637 (`line_fast_share`) and t8294 as if landed. Build after both. One landing. Third version, after notes/T-8640-check.md.
+January 1, by reading only (t8637, with t8294 as if landed); nothing was run. Replaces the earlier plan (a scope round each commit). T-8639 is folded in. Start once t8637 and t8294 are on master. One landing. Neon checks this once.
 
-**Worth building, for two waits.** (1) The one in the task. (2) One that T-8637 brings: on high-speed track the second stop now changes the type, and `withAutoFast` then takes the click back, sets the type and clicks again as a joined edit. `run_answered` sends joined edits the whole way (`edits.rs:185`), so that click answers only after all its train work. T-8294's 4.1 to 0.4 s was measured on just such a click (1810 to 1576, over HSR1), without T-8637; with both landed it is about 4 s again.
+**Two waits on a big save.** A stop clicked right after another on a new line waits for all train work of the first (`withAutoFast` settles first). And on high-speed track the second stop changes the type, which is made today by taking the click back and making it again as a joined edit, the whole way: about 4 s.
 
 ## Rule
-**A stop click on a new line carries its train type: one edit, one undo, answered at the click. Trains are bought once, when the train work of all the clicks owed is done, for the types the lines have then.** What taking a first try back buys is put back: cash, cars and the ledger's rows together. Nothing simpler works: only deleting `settleOwedNow()` fixes the first wait, but keeps the second, and the cash put back could then undo a purchase for an earlier click. Track rule rows: 0 added, 0 removed.
+**While a line is being drawn, its type follows its route, in the same edit that stores the route: more than half its km on high-speed track gives high-speed trains, else a high-speed line becomes ordinary.** One edit, one undo, answered at the click; its cars are bought once, when the owed train work is done.
+`store_type` (`net/edit.rs:219`) already makes a line a tram line this way. Track rule rows: 0 added, 0 removed.
 
-## 1. What is finished early today, and why
-`withAutoFast` is used by `setStops`, `toggleStop`, `toggleStops`, `oneWayStop` and `platformStop`, only with `autoFast`. It settles so that the cash and cars it notes include what earlier clicks owe. If the click were answered first and the rest left as it is:
+## How the sim knows
+- **Being drawn** is the page's `newLine`, as now: from New line until Edit stops closes. Only then does a stop click carry `autoFast`. `apply` passes the line to the sim (`auto_type(line)`, stored as `net.auto_type: Option<u32>`) and clears it in its `finally`, beside `join_edit(false)`. No save field.
+- **An existing line** sends no `autoFast`, so `store_type` does for it exactly what it does now. Other lines moved by the same edit have another id, so they aren't touched either.
+- **Picked by hand:** the train buttons in the line's panel clear `newLine` for that line as they send the pick (`LineInspector.tsx`), so a click made before the answer comes keeps the pick too. Today the page guesses a hand pick by comparing the type with the one it last noted, which is what T-8639 trips over. Two small differences: undoing the pick, or a refused pick, no longer brings the automatic type back.
+- **Undo and redo (T-8639):** both put the line back word for word (`put_line_with_service`), type included, without `store_type`. With nothing noted on the page, the next stop on high-speed track gives high-speed trains again.
 
-| | What would go wrong today | After this plan |
-|---|---|---|
-| cash, cars | type change: earlier clicks' trains are paid in between (`set_line_type` pays first), then the old cash and cars are put back: trains in the ledger, none in the fleet | all three are put back, and only what the tries bought |
-| train type | nothing: T-8637 reads the route, not the service | same |
-| undo | nothing: two joined edits | one edit |
-| a loop's other way | nothing: `line_fast_share` adds `back_path`, there at the click | same |
-| buses, ferries | never here: share 0, and their stops have their own edits | same |
+## The change
+- **`store_type`:** after the type it works out now, if `auto_type` is this line, the type is no tram, and the route goes both ways (`d.path` not empty, and `d.back` unless `line_runs_once`): `fast_share(d) > 0.5` and not high speed: `HighSpeed`; not, and high speed: `Train`. Metro and intercity stay on ordinary track, as today. It runs before the edit compares old and new service, so schedules, owed work and the inverse follow by themselves.
+- **`fast_share(d)`** in `net/edit.rs`: T-8637's sum over both runs, with the stretch really run (`travelled`), on the line data in hand, as the line isn't stored yet.
+- **The search is not run again** with the new type. Track is timed by its own limit, not the train's; the type only changes stands (30 or 60 s) and acceleration where a train reverses or stands on the way. The next click searches with the new type. This is the one approximation.
 
-So only a type change needed the settle. For every other click it is pure waiting: the click first calls off the running settle (`signForEdit`), then `settleOwedNow` starts it again and runs it whole.
+## Deleted
+| Where | What |
+|---|---|
+| `clockEdits.ts` | `withAutoFast` whole: the settle, the cash and cars put back, the take-back, the joined second edit, the summed charges; the `set` closures of five cases; `addLine`'s own `set_line_type` step (it passes its new id instead) |
+| `wasm/runrows.rs` | `line_fast_share`, T-8637's second look; its sum moves to `fast_share` and its tests call that |
+| `lineTool.ts`, `tools.ts` | `noteFast` and its call, the type compare in `autoFast`; the `type` field of `newLine` (`ui.ts`, `lineActions.ts`) |
+| `clockPanic.ts` | the `autoFast` exception in `replayable`: the click is one plain edit now, made again through `apply` |
 
-## 2. The change
-**Sim.** `set_auto_type(on)`, a switch beside `join_edit`. `typed(id, edit)` in `wasm/edits.rs` takes the switch (so an entry point called inside another is plain); off, it is just `edit`. On:
-1. `edit` for real. Refused, no route, broken, or the type fits `line_fast_share`: done, at no extra cost.
-2. Else note `cash`, `fleet`, `trains_bought` and `bought_fleets`, and `unrefused(take_back)`, so that too little cash can't refuse it. The click is the newest owed one, so it leaves at once (`take_back_local`): no train work, nothing bought. (A loop click: below.)
-3. `with_type(id, new, edit)`: the same click with the new type set. Refused: `edit` as the line is, as today.
-4. Put the four noted values back. The last try is answered and still owes its trains, and `fill_fleet` buys by what all lines need in the end, so an earlier click's trains are bought then, once, if they are still needed. Assert `owes()`.
+## Every kind of click
+All end in `Op::Line`, which is stored through `store_type`.
+- **Add, platform, one-way stop, a group of clicks, set stops:** one edit with the type in it.
+- **Closing or opening a loop:** the same. Nothing is taken back to judge the type, so it doesn't wait.
+- **Removal:** the type follows what is left. With under two stops or no route the type stays, so a try that ends without a route and is taken back costs no train work.
+- **Crossovers laid by the click:** the batch stores the line again after them, and lines moved later in the edit are `Op::Line` too (`reroute.rs:454`, `495`). Each time the type is worked out again; the last route counts. Trials and sketches during the click see the same rule.
+- **Trams:** decided first, left alone. **Buses, ferries:** never reach `store_type`.
+- **Waypoints and stops removed in the panel:** no `autoFast`, so unchanged; the next stop click sets the type.
 
-- **What the app must still read.** Each try overwrites `last`, and with it any settle it took in. `keep_last()` merges `last`'s dirty into `owed_pending`, which the next edit's result takes in. Call it before `take_back` (the free way never reads `owed_pending`) and after it (the whole way takes it into its own result).
-- **Clicks that change the loop.** Closing or opening a loop, or turning it one way, changes the line's service, so `takes_back` refuses and `take_back` finishes all owed train work first. Step 4 keeps the money right without a second rule: no question before the try, no old way kept for these clicks. They wait as today (4 to 5 s on big), but only when the same click also changes the type: the closing stretch has to tip the line over half high-speed track. An open line has no loop kind, so adding stops never waits. I expect most lines never to meet it, and at most one click each time a loop is closed or opened. A loop click that leaves the type alone is answered at once.
-- **Why step 1 is no trial.** Step 1 is the click itself: a trial skips `quickest_runs`, so it could judge the type on another order of stops than the click makes, and it would cost every click that changes nothing.
+## What the player sees when a click changes the type (big save)
+1. At the click, about 0.4 s: the stop, the route and the train button, all at once. Cash and cars haven't moved.
+2. About 4 s after the last click: trains and figures. Cash falls once, for the new type's cars. Ordinary trains still owed from an earlier click are never bought; ones already bought stay as spares, as today.
+3. Too little cash: cash goes below zero at step 2, as for every stop click (Anita 11-25 and 12-20, a-2026-12-20-23). Today the type change alone is refused.
+4. Undo of that click: the old route and type; it finishes the owed train work first, so the cars are bought and stay as spares (T-6567), as today.
+5. Still slow: a player with own default headways waits about 4 s on a click that changes the type (`withKindHeadways` joins a second edit). Not fixed here.
 
-**`with_type`, the scope** (a closure, like `unrefused`; a drop guard would hold `self`). New field `trying: Option<(line, TrainType)>`, the type the line really has while `net.line_pick` holds the one tried. It swaps them in, runs `edit`, and always writes back what `trying` holds. Every `LineData` and every search in between then has the new type.
-**`as_stored(f)`** takes `trying`, swaps the real type in, runs `f`, and swaps back with whatever the type is then. Used round the body of `run_answered` after its dry check, and round `take_back` outside a trial. So `pay_owed`, the snapshot, the inverse (`set_line_with_service`) and the rates see the old type, and `Op::Line` brings the new one. What can happen in between:
-- **Refused, paused (`HOVER_PAUSED`), called off, or an early return:** nothing was committed, so the old type is written back. `with_type` then also clears `stop_memo` and `hover`: their keys have no type in them.
-- **More than one commit in a click:** a refused try then another (`finish_line_edit`, crossovers then bare), or a removal committed without a route, taken back and tried again (`platforms.rs:1416`, `1452`). Putting the type back once "just before the commit" would leave the later tries on the old type; the swap back keeps it. Taking back a commit that changed the type finishes the train work first (T-6567): a wait as today, only for such a removal; step 4 puts back what it bought.
-- **Sketches and trials inside:** each inverse holds the type tried and puts that back. Cars don't change: neither type has `new_cars`.
-- **`row_back`:** off while `trying` is set, as it is for a joined edit today.
-- **A panic:** the app reopens the crash copy, so a type half set is never saved.
-- **Another commit point:** `commit` gets a `debug_assert!(self.trying.is_none())` after its dry check. Stop clicks reach it only through `run_answered` (`Priced` is for lines not yet there).
+## Proof
+1. **First, failing:** `auto_type` in place but ignored by `store_type`. Fixture `one_stop_line(true, None)`; stop 2 by `set_stops`, not settled. Expected: high speed, work owed, cash, cars and `take_trains_bought` untouched. Then settle: only high-speed cars rose, paid once.
+2. Two stops, undo, click again: high speed again (T-8639). Redo: high speed. One undo takes back stop and type.
+3. Ordinary stop 2, high-speed stop 3, no settle between: no ordinary car bought. And the reverse.
+4. `auto_type` off, or naming another line: the type and the save are the plain click's.
+5. A click that lays crossovers, a closed loop, a removal that leaves no route, a tram line: type as the rules above, before any settle.
+Cases go into `t6567_line_delete_and_new_are_answered` (R102), so the number of tests stays.
 
-Call `typed` in `set_stops`, `toggle_stop`, `toggle_stops`, `one_way_stop` and `platform_stop`, round the whole body, so the hover's answer and the click's tier work as now. The edit can run three times, so it is a `Fn`.
-**App** (`clockEdits.ts`): `apply` sets the switch from `op.autoFast` and clears it in its `finally`, beside `join_edit(false)`. The cases call their edit plainly. `clockPanic.ts`: only the comment on `replayable` changes; its `autoFast` exclusion stays.
-`addLine` keeps its own type step: it works on unused track, buys no trains (a new line starts at none) and takes 0.26 to 0.83 s (T-8294.md in the t8294 tree).
-
-## 3. What the player sees, in time order (big save)
-- **Three stops, quickly.** Each stop and the line show within about a second of its click, the line solid in its colour. Trains and figures come once, about 4 s after the last click. Cars are bought then, once.
-- **The type changes** (either way). The type and route show at the click, the cars after. If ordinary trains were still owed from the click before, they are never bought. If they were already bought, they stay as spares, as today.
-- **Undo in between.** A click that left the type alone leaves the owed work at once, and nothing is bought for it. Undoing a click that changed the type finishes the train work first (`takes_back`, T-6567), as today: cars of that type are then bought and stay as spares. So does clicking the same stop off again at once (`row_back`), as on every line.
-- **Not enough cash.** The click goes ahead and cash goes below zero when the trains are bought, as for every stop click (Anita 11-25, and 12-20 for new lines, a-2026-12-20-23). Today a type change is refused alone and the line stays ordinary on high-speed track; that refusal goes.
-- **A player with default headways for new lines:** a click that changes the type also changes the headways, and that joined edit still works out all trains before the answer (`applyModeDefault`). No worse, not fixed.
-- At worst a click waits for one round of the settle (2.3 of 34 G instructions on big, notes/T-7966.md) or, once the timing has begun, for its rest (up to 5.6 G, about 1 s).
-
-## 4. Waypoints, moved and deleted stops
-Unchanged: they never go through `withAutoFast`, so they answer at once already, and they don't set the type. A waypoint that takes a new line onto high-speed track changes it at the next stop click.
-
-## 5. Saves and figures
-No format change; a save settles first, so it never holds an owed click. Quick clicks are worked out as one edit, as on any other line since T-4442. Held saves and the landing's figure check make no stop clicks with the switch on, so both must come out unchanged.
-
-## 6. Proof
-Rust: cases called from `t6567_line_delete_and_new_are_answered` (R102), so the number of tests stays. Fixture: `one_stop_line` (`runrows_tests.rs`), with more stations. The twin runs with `set_answer_first(false)` and the switch off; its type is picked by hand just before the click:
-1. **Order of events.** Stop 2 on high-speed track: type high-speed, route there, still owed, cash, cars and `take_trains_bought` untouched. Stop 3 before any settle: same owed run. Settle: only high-speed cars rose, cash fell by their price, once. After one click, save, cash and cars equal the twin's.
-2. Ordinary stop 2, high-speed stop 3, no settle between: no ordinary car is bought. And the reverse.
-3. Undo and redo of each click, owed and settled: one step each; undo brings the old type back.
-4. Too little cash: made, high-speed, cash below zero after the settle.
-5. **The scope.** `with_type` round a click that is refused, and round one that returns early: type and save as before, `stop_memo` empty. Round a removal that is taken back and tried again: the twin's save.
-6. **A loop click that changes the type** (bug 1), with another line's click still owed and too little cash: closing the loop leaves cash, cars and `take_trains_bought` as before it. After the settle the cars that rose are this line's high-speed ones and the other line's own, each paid once. Apart from cash and cars the save equals the twin's (the twin also bought trains for the open line). Undo opens the loop again with the old type.
-7. **The result** (bug 2): another line's click, its work finished by a quote (`line_types_cars`, which leaves it in `owed_pending`), then a click that changes the type: `dirty_lines` names the other line. The same in case 6 for what its take-back settled.
-8. Switch off, or a type that fits: the plain click's save. `STOP_SPLIT` comes back as it is. A platform click that changes the type keeps its tier. Auto-build crossovers on and off.
-
-Counts: `edit-work.mjs <tree> --saves typical`, then `--saves big`: no step above master's (none uses the switch). It can't show the gain, so one scratch script (copy `scratch/t8292p/busy.mjs`) counts on big, old call order against new: a third stop with the second's work owed, and a second stop over HSR1. Done when the new answers hold no `services_begin` and no `settle_counts`. Look: big save, new line over HSR1, three quick stops, one undo; type, cash and cars before and after.
-
-**Gain, estimated** from T-8294.md (answer 0.4 s, trains in at 3.8 to 4.7 s), big save: a third stop a second after the second, about 4 to 5 s today, then 0.5 to 1 s (80 to 90% of that click's wait). A second stop on high-speed track, about 4 s with T-8637, then 0.6 to 0.9 s, as the click is made twice (about 80%). Typical save: under 0.1 s.
-
-Risk: a commit that misses `as_stored` would store the new type as the old one, and undo would keep it; the assert and tests 3 and 5 are for that. After a loop click that changed the type, the ledger may book the trains to no line (`by_rise` compares with the line as settled); the sum is right. No cache, no scan in a loop. Deletes `withAutoFast` whole.
-Docs: `docs/ui-building.md` "Markers and clicks" ("The type is set before the stops and both undo together" becomes one edit). Changelog: one line, big saves. Strings: none. T-8639 stands unchanged.
-75 minutes, one worker (Gemini Neon), Opus review for the money and the scope. Done: `agent_cargo.py test --full`, typecheck, WASM, gates, the counts and the look above.
+Counts on the big save: `edit-work.mjs` on typical, then big: no step above master's. One scratch script counts a third stop with the second's work owed, and a second stop over HSR1, before and after: the new answers hold no `services_begin` and no `settle_counts`. Look: big save, new line over HSR1, three quick stops, one undo, one more stop, then a type picked by hand and a last stop, which keeps it; button, cash and cars each time.
+**Gain, estimated:** third quick stop from 4 to 5 s to 0.5 to 1 s; second stop on high-speed track from about 4 s to about 0.4 s. Typical save: under 0.1 s.
+Done: `agent_cargo.py test --full`, typecheck, WASM, gates, the counts and the look. Docs: `ui-building.md` "Markers and clicks" (one edit), `architecture.md` (the `autoFast` exception). Changelog: one line. Strings: none.
 
 ## Production files
-- trainworld/sim/src/track/wasm.rs
+- trainworld/sim/src/track/net.rs
+- trainworld/sim/src/track/net/edit.rs
+- trainworld/sim/src/track/net/store.rs
+- trainworld/sim/src/track/net/append.rs
+- trainworld/sim/src/track/net/service.rs
 - trainworld/sim/src/track/wasm/edits.rs
-- trainworld/sim/src/track/wasm/platforms.rs
-- trainworld/sim/src/track/wasm/lines.rs
-- trainworld/sim/src/track/wasm/tests/answer_tests.rs
+- trainworld/sim/src/track/wasm/runrows.rs
 - trainworld/sim/src/track/wasm/runrows_tests.rs
+- trainworld/sim/src/track/wasm/turns_tests.rs
+- trainworld/sim/src/track/wasm/tests/answer_tests.rs
 - trainworld/app/src/workers/clockEdits.ts
 - trainworld/app/src/workers/clockPanic.ts
+- trainworld/app/src/map/lineTool.ts
+- trainworld/app/src/map/tools.ts
+- trainworld/app/src/game/ui.ts
+- trainworld/app/src/game/lineActions.ts
+- trainworld/app/src/ui/inspector/LineInspector.tsx
 - trainworld/docs/ui-building.md
+- trainworld/docs/architecture.md
 - trainworld/changelog/next.json
