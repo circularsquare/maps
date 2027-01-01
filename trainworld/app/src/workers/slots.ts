@@ -116,7 +116,28 @@ export const saves = {
   /** T-2614: when the game in hand, whose change did not reach the account, is sent again (0: nothing
    * owed). Autosave sends it too while the game runs; this covers a paused game. */
   cloudRetryAt: 0,
+  /** the turn on a shared map, as this page has it; null: it may build (a game that isn't shared). Moved by `setTurn` */
+  turn: null as Turn | null,
 };
+
+/** `handing`: the turn is being handed over, so nothing more changes the map and its slot is still written;
+ * `watching`: someone else may build, and nothing here is saved */
+type Turn = "handing" | "watching";
+/** whether a change to the map is refused now (`changesMap`) */
+export const gateShut = () => saves.turn !== null;
+let letGoEdit: (() => void) | null = null;
+export function setTurn(turn: Turn | null) {
+  saves.turn = turn;
+  if (gateShut()) letGoEdit?.();
+}
+/** For the edit at the head of the queue, which may wait for a download: `letGo` resolves once the gate shuts, and `gone`
+ * stays true from then on, also when the gate opens again before that download ends. */
+export function holdEdit(): { letGo: Promise<void>; gone: () => boolean } {
+  let gone = false;
+  const letGo = new Promise<void>((r) => (letGoEdit = () => { gone = true; r(); }));
+  if (gateShut()) letGoEdit!();
+  return { letGo, gone: () => gone };
+}
 
 export function hold(lease: SlotLease | null) {
   saves.activeLease = lease;
@@ -167,8 +188,10 @@ export function heldNew() {
   saves.editAt = Date.now();
   saves.seenEdit = 0;
 }
-/** Mark the active game dirty/edited now, so autosave and cloud sync pick up the change. */
+/** Mark the active game dirty/edited now, so autosave and cloud sync pick up the change. Not while watching, when
+ * nothing here is saved; while the turn is handed over the last write still takes in the name of a station just built. */
 export function markEdited() {
+  if (saves.turn === "watching") return;
   saves.dirty = saves.edited = true;
   saves.editAt = Date.now();
 }
@@ -176,8 +199,9 @@ export function markEdited() {
 /** T-3734: why the game in hand may not be written to its slot now, first match in the order the saves panel names
  * it; null if it may. `attempting`: for a write about to be tried, which is itself the retry of a failed write or
  * of missing storage, so those two do not block it. */
-type WriteBlock = "failed" | "storage" | "otherDevice" | "viewing" | "testPage" | "otherTab" | "noLease" | "switching";
+type WriteBlock = "watching" | "failed" | "storage" |"otherDevice" |"viewing" | "testPage" | "otherTab" | "noLease" | "switching";
 function writeBlock(attempting = false): WriteBlock | null {
+  if (saves.turn === "watching") return "watching";
   if (!attempting && saves.saveFailure) return "failed";
   if (!attempting && !saves.storageReady) return "storage";
   if (saves.activeSlot && saves.cloudTaken === saves.activeSlot) return "otherDevice";
@@ -187,9 +211,9 @@ function writeBlock(attempting = false): WriteBlock | null {
   return null;
 }
 /** the slot is someone else's to write, or nobody's: leaving loses only a player's change */
-const NOT_MINE: ReadonlySet<WriteBlock | null> = new Set(["otherDevice", "viewing", "testPage", "otherTab", "noLease"]);
+const NOT_MINE: ReadonlySet<WriteBlock | null> = new Set(["watching", "otherDevice", "viewing", "testPage", "otherTab", "noLease"]);
 const BLOCK_REASON: Record<Exclude<WriteBlock, "failed" | "switching">, MessageKey> = {
-  storage: "clockWorker.noStorage", otherDevice: "clockWorker.otherDevice", viewing: "clockWorker.viewing",
+  watching: "clockWorker.watching", storage: "clockWorker.noStorage", otherDevice: "clockWorker.otherDevice", viewing: "clockWorker.viewing",
   testPage: "clockWorker.testPage", otherTab: "clockWorker.otherTabSaved", noLease: "clockWorker.otherTabOpened",
 };
 /** a swap lasts a moment and the slot stays this page's, so the page is told it is writable meanwhile */
@@ -497,6 +521,8 @@ async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boole
     // T-3478: a game still opening has nothing changed to save (its edits wait behind the load), and
     // its model may hold an empty network between steps, so it is let go as it is in storage
     if (msg.inactive) {
+      // (asked here, as a leave can come ahead of the queue)
+      if (gateShut()) throw new Error(BLOCK_REASON.watching);
       const failed = "clockWorker.couldNotSaveLeaving" satisfies MessageKey;
       if (opening || panicState.modelDown) throw new Error(failed);
       while (saves.saveInFlight) await saves.saveInFlight; // that one is of the game as it is
@@ -698,6 +724,7 @@ async function keepOtherTabs(key: string) {
  * the tab holding it, whose autosave then stops; an empty new game is written too. */
 async function saveByHand() {
   try {
+    if (writeBlock(true) === "watching") throw new Error(BLOCK_REASON.watching);
     if (saves.viewing !== null) return await saveView();
     if (saves.testPage || !saves.activeSlot) throw new Error("This test page keeps no saved game. Make a copy to keep it.");
     if (!saves.activeLease) {
@@ -746,6 +773,7 @@ async function saveCopy(name?: string) {
     saves.activeLease?.release();
     saves.activeSlot = key;
     hold(lease);
+    setTurn(null); // the copy is the player's own
     saves.viewing = saves.viewCard = null;
     saves.saveFailure = undefined;
     saves.dirty = true;

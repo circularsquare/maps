@@ -578,19 +578,20 @@ function blueprintGroundLeft(need: BlueprintGround): number {
   return missingTerrain(need) + roadFeed.missing(need.roads);
 }
 
-export function groundForBlueprint(op: EditOp): Promise<string | null> | undefined {
+/** `gone`: the edit was let go, so the wait ends (the downloads go on). */
+export function groundForBlueprint(op: EditOp, gone: () => boolean): Promise<string | null> | undefined {
   const a = cs.api!;
   switch (op.op) {
-    case "constructAll": return waitForGround(a.blueprint_ground());
-    case "construct": return waitForGround(a.selection_ground(Uint32Array.from(op.edges), Uint32Array.from(op.stations)));
-    case "constructLine": return waitForGround(a.line_ground(op.line));
-    case "constructMoveGroup": return waitForGround(a.move_group_ground(op.root));
-    case "rebuild": return waitForGround(a.rebuild_ground(...rebuildArgs(op)));
+    case "constructAll": return waitForGround(a.blueprint_ground(), gone);
+    case "construct": return waitForGround(a.selection_ground(Uint32Array.from(op.edges), Uint32Array.from(op.stations)), gone);
+    case "constructLine": return waitForGround(a.line_ground(op.line), gone);
+    case "constructMoveGroup": return waitForGround(a.move_group_ground(op.root), gone);
+    case "rebuild": return waitForGround(a.rebuild_ground(...rebuildArgs(op)), gone);
     default: return undefined;
   }
 }
 
-async function waitForGround(data: Float64Array): Promise<string | null> {
+async function waitForGround(data: Float64Array, gone: () => boolean): Promise<string | null> {
   const need = blueprintGroundNeed(data);
   if (!need) return null;
   let left = blueprintGroundLeft(need);
@@ -602,7 +603,7 @@ async function waitForGround(data: Float64Array): Promise<string | null> {
   void done.then(() => { settled = true; }, () => { settled = true; });
   let seen = key();
   let idleSince = performance.now();
-  while (!settled && left > 0) {
+  while (!settled && left > 0 && !gone()) {
     const waitLeft = GROUND_WAIT_MS - (performance.now() - idleSince);
     if (waitLeft <= 0) break;
     await within(done, performance.now() + Math.min(GROUND_CHECK_MS, waitLeft));
@@ -717,13 +718,13 @@ export let wakeStale: (() => void) | null = null;
 export let masksComplete = false;
 
 /** Work out a preview; while its geometry meets zones whose masks are not in, install them and work it
- * out again. Returns the last result, or null once preview `seq` is no longer wanted (the masks
- * still come in). */
-export async function withMasks(run: () => Float64Array, points: (out: Float64Array) => number[], seq?: number): Promise<Float64Array | null> {
+ * out again. Returns the last result, or null once preview `seq`, or the edit it is for (`gone`), is no longer wanted
+ * (the masks still come in). */
+export async function withMasks(run: () => Float64Array, points: (out: Float64Array) => number[], seq?: number, gone = () => false): Promise<Float64Array | null> {
   masksComplete = false;
   const model = cs.api;
   await worldWaterIntoModel();
-  while (model && cs.api === model) {
+  while (model && cs.api === model && !gone()) {
     const out = run();
     const need = zonesOfPoints(points(out)).filter((id) => !masksIn.has(id));
     if (!need.length) {
@@ -732,10 +733,11 @@ export async function withMasks(run: () => Float64Array, points: (out: Float64Ar
     }
     if (seq === undefined) await ensureMasks(need);
     else {
-      const gone = await Promise.race([ensureMasks(need).then(() => false), new Promise<boolean>((r) => (wakeStale = () => stale(seq) && r(true)))]);
+      const off = await Promise.race([ensureMasks(need).then(() => false), new Promise<boolean>((r) => (wakeStale = () => stale(seq) && r(true)))]);
       wakeStale = null;
-      if (gone) return null;
+      if (off) return null;
     }
+    if (gone()) return null;
     // a mask that could not be fetched (reported) leaves the edit as it was without it
     if (cs.api === model && need.every((id) => !masksIn.has(id))) return run();
   }

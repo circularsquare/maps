@@ -755,6 +755,7 @@
   "clockClient.leaveViewNo": "Button on that question: stays on the viewed network.",
   "clockWorker.newer": "Shown when a game saved by a newer version of the game is opened (it does not open in this version), and as why a game did not reach the player's account when the account holds a copy from a newer version.",
   "clockWorker.noStorage": "Reason shown in the saves list and save menu when autosave is off because the browser gives no storage.",
+  "clockWorker.watching": "On a map shared with friends, where one player builds at a time: notice when the player tries to build, save or pick inactive cities while a friend is building. Also the reason shown in the saves list and save menu that the map isn't saved here.",
   "clockWorker.otherDevice": "Reason shown in the saves list and save menu when autosave is off because the signed-in account opened the game on another device.",
   "clockWorker.testPage": "Reason shown in the saves list and save menu on a developer test page, where autosave is off.",
   "clockWorker.viewing": "Reason autosave is off while the player views a network from Community, which is kept nowhere until they save it.",

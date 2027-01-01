@@ -114,6 +114,29 @@ export function clockMsgClass(m: ToClock, env?: ClockMsgEnv): ClockMsgClass {
   return typeof entry === "function" ? entry(m, env) : entry;
 }
 
+type MapChange = "change" | "free";
+/** Which messages change the map, so are refused while someone else has the turn on a shared one (`gateShut` in slots.ts).
+ * `free`: the player's own view, demand's results, a name owed by an edit already taken, questions, saves and the page's own
+ * upkeep. Exhaustive as `CLOCK_MSG_CLASS` is. */
+const MAP_CHANGE: { readonly [K in ToClock["kind"]]: MapChange | ((m: Extract<ToClock, { kind: K }>) => MapChange) } = {
+  edit: "change", drawings: "change", shop: "change", sandbox: "change", flipSide: "change", lineShape: "change", newHeadway: "change",
+  // (with `inactive` it saves the cities picked)
+  leave: (m) => m.inactive ? "change" : "free",
+
+  currency: "free", hideLines: "free", listOrder: "free", home: "free", diagram: "free", diagramCut: "free", guide: "free",
+  buildSettings: "free", clearCrossoverOffer: "free", legacyAsked: "free", typesAsked: "free", opened: "free",
+  riders: "free", transfers: "free", trafficWidths: "free", demandFeed: "free", demandFine: "free", demandCosts: "free",
+  achieve: "free", lineNotes: "free", chargeShares: "free", stationName: "free", busStopNames: "free",
+  preview: "free", previewEdge: "free", previewNode: "free", previewNodes: "free", previewStation: "free", previewStale: "free", query: "free",
+  init: "free", stay: "free", flush: "free", saveSlot: "free", import: "free", export: "free", copyTo: "free", account: "free",
+  clock: "free", epoch: "free", anchor: "free", view: "free", shade: "free", wholeState: "free", outlines: "free", roadTiles: "free",
+  retryGround: "free", roomMade: "free", moneyFrozen: "free", modded: "free", freezeTrace: "free", debugPanic: "free", debugCash: "free",
+};
+export function changesMap(m: ToClock): boolean {
+  const entry = MAP_CHANGE[m.kind] as MapChange | ((msg: ToClock) => MapChange);
+  return (typeof entry === "function" ? entry(m) : entry) === "change";
+}
+
 /** How long after a follow-up's first edit later edits may still go ahead of it, wall ms: half a game hour, so the renderer
  * never runs past its buffered trips (this game hour's and the next's). A paused clock, or one slower than 1x (60 game s/s),
  * counts as 1x, so an unbroken run of edits holds at most 30 s of them. */

@@ -162,6 +162,14 @@ Web first, so it can be shared as a link.
   riders are dropped). Trips from a timer go after their state (`whenNoneWaits`). A new hour normally waits too.
   An epoch at least two hours ahead runs the follow-up first and replaces waiting epochs. Each edit's answer names the blocks run
   whole since the edit before it and what ran each (`ms["forced:…"]`).
+- **A map someone else is building on refuses changes** (`saves.turn`, `setTurn` in slots.ts; nothing sets it yet, as taking turns
+  on a shared map is still to come): a table beside the message table says which kinds change the map (`changesMap`). While the turn
+  isn't this page's those are refused as they are taken from the queue, before a waiting follow-up is touched. The gate is asked again
+  right before the message is handled, as a panic's repair can run in between, and for an edit after its downloads. An edit waiting for a download is let go at once (`holdEdit`): the queue moves on and nothing of it runs when the
+  download ends. What the page has drawn already (drawings, a line's shape, new lines' headways) is sent back as it was. The player's
+  own view, ghosts, questions, trains and the clock go on. While the turn is handed over (`handing`) the slot is still written, so the
+  name of a station built before counts as unsaved; while `watching` nothing is written or counts as edited. Crossovers built on leaving or hiding are left out too; a panic's replay isn't,
+  since it only repeats edits accepted before.
 - **An edit goes ahead**: after the first network, a same-game edit that changes no service and needs neither its own
   state nor tidy-up can come before or between the pieces of a follow-up that
   builds the network (`goesAhead`, `standAside`). An edit in that follow-up still waiting for a world

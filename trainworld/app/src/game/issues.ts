@@ -139,6 +139,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   TerrainMissing: () => t("issues.terrainMissing"),
   RoadsMissing: () => t("issues.roadsMissing"),
   Internal: () => t("issues.internal"),
+  NotYourTurn: () => t("clockWorker.watching"),
   BuildingCorners: () => t("issues.buildingCorners"),
   BuildingEdgesCross: () => t("issues.buildingEdgesCross"),
   BuildingTooWide: () => t("issues.buildingTooWide", { distance: roughDistance(1000) }),

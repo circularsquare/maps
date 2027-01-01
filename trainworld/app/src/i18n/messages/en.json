@@ -744,6 +744,7 @@
   "clockClient.leaveViewNo": "Stay",
   "clockWorker.newer": "This game was saved on a newer game version. Reload the page to update.",
   "clockWorker.noStorage": "Browser storage is unavailable. Download this game as a file to keep it.",
+  "clockWorker.watching": "Someone else is building. You're watching.",
   "clockWorker.otherDevice": "Autosave is off here because this game was opened on another device.",
   "clockWorker.testPage": "Autosave is off in this test page. Make a copy to keep the game.",
   "clockWorker.viewing": "This network isn't saved. You can save it to keep it.",

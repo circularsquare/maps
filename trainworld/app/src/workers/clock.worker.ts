@@ -30,10 +30,10 @@ import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, rea
 import type { EditOp, PreviewBox, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, gateShut, holdEdit, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
 import { setChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
-import { answerAt } from "./clockFollowUpOrder";
+import { answerAt, changesMap } from "./clockFollowUpOrder";
 import { TRAITS } from "./editTraits";
 import { applyColours } from "./protocolState";
 import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
@@ -420,6 +420,7 @@ async function dispatch(msg: ToClock) {
     return;
   }
   await ready;
+  if (gateShut() && changesMap(msg)) return refuse(msg);
   if (msg.kind === "saveSlot" && msg.action === "earned") return manageSlot(msg);
   if (followUp && msg.kind === "edit" && TRAITS[msg.op.op].tidyUp) await waitForState();
   if (!cs.api) await repairPending();
@@ -470,6 +471,8 @@ async function dispatch(msg: ToClock) {
   if (changes) todayState.todayGen++;
   cs.handling = changes;
   try {
+    // (asked again: a panic's repair above can take seconds)
+    if (gateShut() && changesMap(msg)) return refuse(msg);
     if (msg.kind === "edit") panicState.lastEdit = msg.op.op;
     if (msg.kind === "saveSlot") return await manageSlot(msg);
     if (msg.kind === "import" || msg.kind === "export") return await whole(msg);
@@ -503,6 +506,20 @@ function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ign
   if (isPreview(msg)) send({ kind: "preview", seq: msg.seq, ok: false, cost: 0, lengthM: 0, mult: 0, issues, verts: new Float64Array(0), pts: new Float32Array(0) });
   if (msg.kind === "query") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0), failed: true });
   if (msg.kind === "flipSide") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0) });
+}
+
+/** A change to a shared map while someone else has the turn. What the page has drawn already is sent back as it was. */
+function refuse(msg: ToClock) {
+  if (msg.kind === "leave") return leave(msg);
+  if (msg.kind === "drawings") return send({ kind: "drawings", lines: cs.drawings });
+  if (msg.kind === "lineShape") return send({ kind: "lineShapes", shapes: Object.fromEntries(cs.lineShapes) });
+  if (msg.kind === "newHeadway") return send({ kind: "newHeadway", seconds: cs.newLineHeadway });
+  if (msg.kind === "edit") {
+    refusedLast = msg.seq;
+    if (msg.op.op === "route") routeEnded(msg.seq, undefined);
+  }
+  // (the page sends a line's tidy-up by itself, so its refusal has nothing to say)
+  failAnswer(msg, msg.kind === "edit" && TRAITS[msg.op.op].tidyUp ? [] : ["NotYourTurn"]); // i18n-ignore
 }
 
 /** Once a wall second: autosave when due. */
@@ -555,14 +572,15 @@ panicState.replayEdit = async (op, at) => {
 const REPLAY_MASK_MS = 20_000;
 
 /** Before an edit that makes new track: the masks its geometry needs (worked out as its preview). `fresh`: on a model
- * the last preview was not made on (a panic replay), so its masks are not taken as in. */
-async function masksFor(op: EditOp, fresh = false) {
+ * the last preview was not made on (a panic replay), so its masks are not taken as in. `gone`: the edit was let go. */
+async function masksFor(op: EditOp, fresh = false, gone?: () => boolean) {
   const a = cs.api!;
+  const masked = (run: () => Float64Array, points: typeof routePoints) => withMasks(run, points, undefined, gone);
   if (op.op === "route" && !fresh && maskedRoute === routeKey(op)) return;
-  if (op.op === "route") await withMasks(() => a.preview_route(...routeArgs(a, op)), routePoints);
-  else if (op.op === "edgePis") await withMasks(() => (reshapeFor(a, op), a.preview_edge(op.edge, cornersArr(op.pis))), routePoints);
-  else if (op.op === "moveNode") await withMasks(() => (reshapeFor(a, op), a.preview_move_node(op.node, op.x, op.y)), nodePoints);
-  else if (op.op === "moveNodes") await withMasks(() => (reshapeFor(a, op), a.preview_move_nodes(new Uint32Array(op.nodes), op.dx, op.dy)), nodePoints);
+  if (op.op === "route") await masked(() => a.preview_route(...routeArgs(a, op)), routePoints);
+  else if (op.op === "edgePis") await masked(() => (reshapeFor(a, op), a.preview_edge(op.edge, cornersArr(op.pis))), routePoints);
+  else if (op.op === "moveNode") await masked(() => (reshapeFor(a, op), a.preview_move_node(op.node, op.x, op.y)), nodePoints);
+  else if (op.op === "moveNodes") await masked(() => (reshapeFor(a, op), a.preview_move_nodes(new Uint32Array(op.nodes), op.dx, op.dy)), nodePoints);
   // T-1577: a bus is timed from the street speeds of the zones it crosses
   else if (op.op === "addBusLine" || op.op === "busRoute") await ensureStreets(zonesOfPoints(op.route, 3));
 }
@@ -648,7 +666,7 @@ function settingEdit(seq: number, op: EditOp) {
 
 /** T-5049: finalize temporary auto-placed blueprint crossovers on `line` before writing a save on leave/reload/close. */
 function finalizeBeforeSave(line: number | undefined) {
-  if (line === undefined || !cs.api || panicState.modelDown) return;
+  if (line === undefined || !cs.api || panicState.modelDown || gateShut()) return;
   cs.edited = true;
   const res = cs.api.finalize_line_crossovers(line);
   bookTrains(cs.api.take_trains_bought());
@@ -672,6 +690,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     }
     msg.op = r;
   }
+  const { letGo, gone } = holdEdit();
+  // (raced inside, so an edit let go leaves nothing parked)
+  const waitFor = <T>(p: Promise<T>) => parkedOn(Promise.race([p, letGo]));
   // T-1447: a clip is read before its edit, only in the tab that saves the game, and the masks under it are in first
   if (msg.op.op === "pasteClip") {
     const c = await readClip(msg.op.key);
@@ -679,15 +700,13 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     const conv = isMercTrack(c.bytes) ? c.bytes : TrackApi.convert_save_frame(c.bytes, MERC_FRAME_KIND);
     const clip = conv.length ? { ...c, bytes: conv } : c;
     holdClip(clip);
-    await parkedOn(masksForClip(clip.bytes));
+    await waitFor(masksForClip(clip.bytes));
   }
-  await parkedOn(worldWaterIntoModel());
-  await parkedOn(masksFor(msg.op));
-  const ground = groundForBlueprint(msg.op);
-  if (ground) {
-    const missing = await parkedOn(ground);
-    if (missing) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [missing], charge: 0 });
-  }
+  await waitFor(worldWaterIntoModel());
+  await waitFor(masksFor(msg.op, false, gone));
+  const ground = gone() ? undefined : groundForBlueprint(msg.op, gone), missing = ground && await waitFor(ground);
+  if (gone()) return refuse(msg);
+  if (missing) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [missing], charge: 0 });
   const a = cs.api!;
   const waited = waitedFor(msg.sent, msgBegan), tA = performance.now(), forced = takeForced();
   // T-2763: blueprint track taken out carries no train, as a segment put in (T-1780)
