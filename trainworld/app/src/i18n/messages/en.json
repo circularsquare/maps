@@ -40,7 +40,7 @@
   "modesSheet.breakEven": "Load to break even",
   "modesSheet.breakEvenTip": "How full it has to be on average for fares to cover running costs. Doesn't include track and station upkeep.",
   "modesSheet.trips": "{distance} trips",
-  "modesSheet.worldPrices": "The same in every country",
+  "modesSheet.halfScales": "Only half scales with country's income",
   "modesSheet.perRiders": "per {unit}, 100 riders",
   "modesSheet.trackUpkeep": "Track upkeep",
   "modesSheet.perDistanceDay": "per {unit} per day",

@@ -36,7 +36,7 @@ So a four-car train of the Train type runs at US${{sim/src/track/params.rs:TRAIN
 
 You can lower running costs with a [[train-speed|speed limit]] on the line.
 
-Running costs are mostly wages, so a poorer country pays less: the US figure times the square root of the country's income per head over the US's. Maglev is the exception: it costs the same everywhere. Each km a train runs also adds to [[upkeep]].
+Running costs are mostly wages, so a poorer country pays less: the US figure times the square root of the country's income per head over the US's. Maglev is the exception: only half its cost goes down this way, and the other half is the same everywhere. Each km a train runs also adds to [[upkeep]].
 
 Exact rule: `docs/track-and-service.md` "Train length" and "Trains" under money.
 In the code: **main** `sim/src/track/wasm/lines.rs` `set_line_cars`, `sim/src/shared/mod.rs` `RATED_PER_CAR`, `CRUSH_PER_CAR`, `SEATS_PER_CAR`, also `sim/src/track/params.rs` `CAR_LEN`, `CAR_PRICE`, `HS_CAR_PRICE`, `TRAM_CAR_PRICE`, `MONORAIL_CAR_PRICE`, `RUBBER_CAR_PRICE`, `MAGLEV_CAR_PRICE`, `CABIN_PRICE`, `TRAIN`, `METRO`, `INTERCITY`, `HIGH_SPEED`, `TRAM`, `MONORAIL`, `RUBBER_TYRED`, `MAGLEV`, `CABIN` `app/src/workers/saveFile.ts` `NEW_LINE_CARS` `app/src/game/income.ts` `runScale`

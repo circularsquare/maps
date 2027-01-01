@@ -1681,7 +1681,6 @@
   "modesSheet.vehicle": "Транспорт",
   "modesSheet.vehicleTip": "Один вагон, секция трамвая, автобус или судно",
   "modesSheet.water": "Вода",
-  "modesSheet.worldPrices": "Одинаково во всех странах",
   "moneyHistory.allCities": "все города",
   "moneyHistory.construction": "Строительство {amount}",
   "moneyHistory.expenses": "расходы",

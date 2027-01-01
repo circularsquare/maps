@@ -2939,16 +2939,17 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   times 4 + 2.50 x cars: a 4-car train US$14 a train-km, 9 cars US$26.50, 12 cars US$34; under real
   figures so fares can cover it, T-805, T-807, T-8182, real figures in research/running-costs.md;
   each train type's in `TRAIN_TYPES`; high-speed trains US$5 a train-km plus US$3.50 a car-km,
-  T-817, T-867; monorails US$2 a train-km plus US$2.50 a car-km, T-8506). Maglev trains pay US$10 per train-km plus US$5 per car-km worldwide. Their distance fare above the base starts at 1.25 times the usual fare, as high speed's does.
+  T-817, T-867; monorails US$2 a train-km plus US$2.50 a car-km, T-8506). Maglev trains pay US$10 per train-km plus US$5 per car-km. Their distance fare above the base starts at 1.25 times the usual fare, as high speed's does.
   **Line speed limits** (T-8489) reduce both rates on weekdays and weekends. Between each pair of stops,
   compare the limit with the highest speed the train would reach without it, keeping track restrictions
   and ignoring waits for other trains. The saving grows linearly from zero at that speed to 10% at 70%
   of it and stays at 10% below that. A stretch with no speed or distance saves nothing. Average by distance
   over the runs carrying trains. Limits on pieces of track earn no saving of their own.
-  **Other running costs follow the country** (T-2669, Anita 2026-11-06,
+  **Running costs follow the country** (T-2669, Anita 2026-11-06,
   notes/T-2668.md option N): these are US prices; a country's are them times (its GDP per head over
   the US's)^0.5 to a hundredth (`runScale`, game/income.ts: Mexico 0.39x, India 0.17x, Japan 0.63x;
-  1 outside every zone), since running trains is mostly wages. A line pays the mean of its km's
+  1 outside every zone), since running trains is mostly wages. Half of maglev's follows (`run_fixed`,
+  params.rs): China 0.70x, India 0.59x. A line pays the mean of its km's
   countries, each stretch between stops half to each stop's (its `run` shares, the same split as the
   region ledgers; `lineRunFactorOf`, `lineRunFactor` in game/regionMoney.ts), and so does a bus or ferry
   line. The track model gives each line's running cost an hour in each period, on weekdays and on

@@ -1681,7 +1681,6 @@
   "modesSheet.vehicle": "차량",
   "modesSheet.vehicleTip": "열차 1량, 트램 1칸, 버스 1대 또는 선박 1척",
   "modesSheet.water": "수상",
-  "modesSheet.worldPrices": "모든 국가에서 동일",
   "moneyHistory.allCities": "모든 도시",
   "moneyHistory.construction": "건설 {amount}",
   "moneyHistory.expenses": "지출",

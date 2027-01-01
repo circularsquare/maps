@@ -41,8 +41,8 @@ const hundredth = (v: number) => Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.ro
 
 /** T-2669 (T-2668 option N): a country's train running costs over the world price list (the US's),
  * (its GDP per head over the US's)^`RUN_E`, to a hundredth; 1 outside every zone or for a country
- * without a figure. Mostly wages, so they follow income, as upkeep does (`upkeepScale`); construction and trains stay at
- * world prices. */
+ * without a figure. Mostly wages, so they follow income, as upkeep does (`upkeepScale`), all but a type's `runFixed`
+ * share (half of maglev's); construction and trains stay at world prices. */
 export const RUN_E = 0.5;
 export const runScale = (country: string | null | undefined): number => {
   const g = country ? GDP[country] : undefined;
@@ -61,8 +61,11 @@ export function runFactorOf(shares: readonly [string, number][] | undefined, cou
   return t > 0 ? f / t : 1;
 }
 
+/** A line's running cost over the world price list: its type's `runFixed` share at that price, the rest at
+ * its countries' (`runFactorOf`). */
 export function lineRunFactorOf(type: TrainType | undefined, shares: Parameters<typeof runFactorOf>[0], countryOf: Parameters<typeof runFactorOf>[1]): number {
-  return type && TRAIN_TYPES[type].runWorldPrices ? 1 : runFactorOf(shares, countryOf);
+  const fixed = type ? TRAIN_TYPES[type].runFixed : 0;
+  return fixed + (1 - fixed) * runFactorOf(shares, countryOf);
 }
 
 // T-4199: JS `**` gives other last bits in other engines (Chrome and Node differ on a few hundred market rows),

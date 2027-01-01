@@ -236,7 +236,7 @@ for (const [name, want] of Object.entries(kindRates)) [0, 1, -1, -2].forEach((le
   // docs/track-and-service.md "Blueprint, trains and running costs"
   const { lineRunFactorOf, runFactorOf } = await import("./income");
   const shares: [string, number][] = [[india, 1]], country = () => "IN";
-  assert(lineRunFactorOf("maglev", shares, country) === 1, "maglev uses world prices");
+  assert(Math.abs(lineRunFactorOf("maglev", shares, country) - 0.585) < 1e-9,"half of maglev's running cost uses local prices");
   assert(lineRunFactorOf("train", shares, country) === runFactorOf(shares, country), "ordinary trains use local prices");
   // trains of 8 cars at $4 a km and $2.50 a car-km, day money, by the hour
   const km = 100 * 10, anHour = km * (4 + 2.5 * 8) * 100 / 24;

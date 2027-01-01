@@ -24,7 +24,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   train if shorter. Cabins use their minimum spacing for the hourly limit. Bus and ferry rows have no hourly limit.
   Bus on a busway uses BRT stops. A new BRT route includes
   the cost of the route and the lanes. Prices are before country factors, with a globe over columns that scale with
-  local income. Maglev's running cost stays the same worldwide. Fares show the player's kind multipliers. **Load to break even**
+  local income. Half of maglev's running cost does; the other half is the same worldwide. Fares show the player's kind multipliers. **Load to break even**
   (`breakEvenLoad`, game/fareCurve.ts) is the average load, in percent of rated room, at which fares on trips of 10 and
   100 km (6 and 60 mi) pay the row's running cost: the fare curve and running prices of the country the Money tab
   shows, no upkeep or wear. Over 150% is shaded as bad; a free fare shows a dash. Station

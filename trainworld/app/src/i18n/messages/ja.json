@@ -1681,7 +1681,6 @@
   "modesSheet.vehicle": "車両",
   "modesSheet.vehicleTip": "列車1両、路面電車1車体、バス1台または船1隻",
   "modesSheet.water": "水上",
-  "modesSheet.worldPrices": "どの国でも同じ",
   "moneyHistory.allCities": "全都市",
   "moneyHistory.construction": "建設費：{amount}",
   "moneyHistory.expenses": "支出",

@@ -874,7 +874,8 @@ pub struct TrainSpec {
     /// 4-car one 14. Under real figures so fares can cover it at 100x (research/running-costs.md).
     pub run_train_km: f64,
     pub run_car_km: f64,
-    pub run_world_prices: bool,
+    /// The share of that running cost that is the same in every country; the rest follows the country's income.
+    pub run_fixed: f64,
     /// What it pays towards the track's upkeep per train-km, real US$, worked out by the app from the line's running cost
     /// (`wearShare`, app/src/game/runningCost.ts).
     pub wear_train_km: f64,
@@ -897,7 +898,7 @@ const TRAIN: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.5,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.5,
     fleet: 0,
 };
@@ -915,7 +916,7 @@ const HIGH_SPEED: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 5.0,
     run_car_km: 3.5,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.5,
     fleet: 1,
 };
@@ -933,7 +934,7 @@ const TRAM: TrainSpec = TrainSpec {
     new_cars: Some(2),
     run_train_km: 4.0,
     run_car_km: 2.5,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.25,
     fleet: 4,
 };
@@ -951,7 +952,7 @@ const MONORAIL: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 2.0,
     run_car_km: 2.5,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.5,
     fleet: 8,
 };
@@ -969,7 +970,7 @@ const METRO: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 3.0,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.5,
     fleet: 0,
 };
@@ -987,7 +988,7 @@ const INTERCITY: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 2.5,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.5,
     fleet: 0,
 };
@@ -1005,7 +1006,7 @@ const RUBBER_TYRED: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 4.0,
     run_car_km: 4.0,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.5,
     fleet: 9,
 };
@@ -1024,7 +1025,7 @@ const CABIN: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 0.3,
     run_car_km: 0.0,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.0,
     fleet: 10,
 };
@@ -1044,7 +1045,7 @@ const SMALL_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 30.0,
     run_car_km: 0.0,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.0,
     fleet: 5,
 };
@@ -1062,7 +1063,7 @@ const MEDIUM_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 30.0,
     run_car_km: 0.0,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.0,
     fleet: 3,
 };
@@ -1080,13 +1081,13 @@ const LARGE_BOAT: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 75.0,
     run_car_km: 0.0,
-    run_world_prices: false,
+    run_fixed: 0.0,
     wear_train_km: 0.0,
     fleet: 6,
 };
 
 /// Every type of train and boat, in `TrainType`'s order.
-// Apart from speed, dwell and world prices these are guesses.
+// Apart from speed and dwell these are guesses.
 const MAGLEV: TrainSpec = TrainSpec {
     top_kmh: 600.0,
     accel: 1.4,
@@ -1101,7 +1102,7 @@ const MAGLEV: TrainSpec = TrainSpec {
     new_cars: None,
     run_train_km: 10.0,
     run_car_km: 5.0,
-    run_world_prices: true,
+    run_fixed: 0.5,
     wear_train_km: 0.1,
     fleet: 11,
 };

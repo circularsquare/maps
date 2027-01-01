@@ -52,7 +52,7 @@ function trainRow(m: MoneyState, line: LineTypeSpec, type: TrainType) {
     averages: [s.averageKmh], hourly: s.perHour,
     longest: ferry ? boatsText(1) : t(tram ? "modesSheet.sections" : "inspector.cars", { count: s.maxCars }),
     routeM: 0, station: track, stationM: m.portPrice, vehicle: fleetStock(m, trainFleet(type)).price,
-    running: s.runTrainKm + n * s.runCarKm, runWorldPrices: s.runWorldPrices, routeRate: 0, wear: wearRate(type, m),
+    running: s.runTrainKm + n * s.runCarKm, runFixed: s.runFixed,routeRate: 0, wear: wearRate(type, m),
     stationRate: nodeUpkeepOf(m, station), rider: riderRate(m, station, false),
     fare: lineFareMul({ id: "", railFare: railFareOf(type), ferry, boat }, m.fares),
   };
@@ -67,7 +67,7 @@ function busRow(m: MoneyState, line: LineTypeSpec, { name, size, route, runs }: 
     averages: s.averageKmh, hourly: null, longest: busesText(1),
     routeM: m.busRouteKm + (brt ? m.brtRouteKm : 0), station: brt ? TRACK_SPECS.busway : undefined, stationM: 0,
     vehicle: fleetStock(m, busFleet(size)).price, running: size ? m.runCostArtBusKm : m.runCostBusKm,
-    runWorldPrices: false, routeRate: brt ? m.upkeepBrtKm : m.upkeepBusKm, wear: "",
+    runFixed: 0, routeRate: brt ? m.upkeepBrtKm : m.upkeepBusKm, wear: "",
     stationRate: brt ? nodeUpkeepOf(m, { level: 0, brt }) : 0, rider: riderRate(m, { brt: brt || undefined }, true),
     fare: lineFareMul({ id: "", bus: true, brt }, m.fares),
   };
@@ -174,7 +174,7 @@ export function modeFigures(m: MoneyState, at: { country: string | undefined; no
       { title: t("modesSheet.vehicle"), tip: t("modesSheet.vehicleTip"), better: "low", read: r => cost(r.vehicle) },
       { title: t("modesSheet.running"), sub: t("modesSheet.perRiders", { unit }), country: true, better: "low", read: r => {
         const rate = perDistance(r.running * 100 / (r.cars * r.room.rated));
-        return { ...number(rate, price(rate)), tip: r.runWorldPrices ? t("modesSheet.worldPrices") : undefined };
+        return { ...number(rate, price(rate)), tip: r.runFixed > 0 ? t("modesSheet.halfScales") : undefined };
       } },
       { title: t("modesSheet.trackUpkeep"), sub: t("modesSheet.perDistanceDay", { unit }), country: true, better: "low", read: r => trackUpkeep(r, m) },
       { title: t("modesSheet.stationUpkeep"), sub: t("days.perDay"), country: true, better: "low", read: r => stationUpkeep(r, m) },
