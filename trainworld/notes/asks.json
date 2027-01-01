@@ -86,5 +86,13 @@
     "since": "2027-01-01",
     "by": "world",
     "role": "world"
+  },
+  {
+    "id": "a-2027-01-01-15",
+    "title": "Suburban lines with no known frequency share the track",
+    "text": "In the real starting networks, 465 suburban lines in 32 cities have no frequency on the map, so each gets about 7 trains an hour. Where many share one double track that is too many, and about 580 km of extra track gets laid that doesn't exist. Should they share what the real tracks can carry, but never under a train every 30 minutes? I'd say yes. What it costs: Saint Petersburg's 11 Vitebsky station lines go from a train every 8 minutes to one every 30. Other cities change less, and 22 don't change. Counts: C:\\Users\\anita\\projects\\maps\\trainworld\\notes\\T-8638-counts.md",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
   }
 ]
