@@ -1,3 +1,1 @@
 # Release findings: lower findings left for the release review, one line each (task id, the line, what breaks); cleared after each publish
-- T-7316 (12-21, review/t7316-opus-review2.md, four small ones, none visible): RunSnap::swap_into can miss a new table without an error; same_rates repeats LineRates by hand; the train key loop is written twice in service/eras.rs; two stale comments. Take with T-7313 or T-7343.
-- T-7360 (12-21, its report): the test t7286_laying_oneway_single_links_to_carrying_track (wasm/conns_tests.rs) gives add_station_as a piece id where it takes a node, so its E station is probably not on the single.
