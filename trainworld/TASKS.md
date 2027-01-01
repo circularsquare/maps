@@ -237,9 +237,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
-  - Context: Landing 1 is on master: the world behind a pin by car and plane, and the light contour lines. Left: landing 2, the darker contour line, in tree t8615 (notes/T-8615-plan.md).
-  - Goal: With a pin, travel times spread out until the world is covered
 - T-803 [P4] {L:map-look} {waits:Anita: an idea, not asked for} More station faces by time of day
   - Context: Your idea.
   - Goal: More faces by time of day.
@@ -476,6 +473,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8639 [P4] {L:edit-speed} Undoing a stop keeps the line's own choice of trains
   - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
   - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
+- T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait
+  - Context: From T-8294's plan: withAutoFast finishes all owed train work before each stop click, to put cash and cars back if the train type changes, so a stop clicked right after New line waits out the rest of 5 to 7 s on a big save. No small safe fix found by reading. After T-8294.
+  - Goal: A stop clicked right after another answers at once, and no trains of the wrong type are bought
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
