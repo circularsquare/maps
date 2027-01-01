@@ -418,23 +418,26 @@ def coverage(points):
 
 def osm_places(wikidata_ids, wikidata_points):
     """The OSM places that count, are near a pack and are not a Wikidata one: [{key, name, lon, lat, cc, pack, kind,
-    langs, wd}]. wikidata_ids are the Q-ids of every Wikidata candidate (kept or not); wikidata_points their (lon, lat)."""
+    langs, wd}], how many were dropped and why, and the Q-ids of the places tagged as a government office. wikidata_ids
+    are the Q-ids of every Wikidata candidate (kept or not); wikidata_points their (lon, lat)."""
     missing = [e for e in extracts() if not places_path(e).exists()]
     if missing:
         raise SystemExit(f"{len(missing)} extracts have no places file (first: {missing[0]}): run "
                          "`venv/Scripts/python.exe -I trainworld/pipeline/attractions_osm.py run`; nothing was written")
     cells = pack_cells()
-    seen, rows, dropped = set(), [], {"tags": 0, "wikidata": 0, "far": 0, "wd_near": 0, "twin": 0}
+    seen, rows, offices, dropped = set(), [], set(), {"tags": 0, "wikidata": 0, "far": 0, "wd_near": 0, "twin": 0}
     for e in sorted(extracts()):
         for p in read_places(e):
             k = (p["t"], p["id"])
             if k in seen:
                 continue
             seen.add(k)
+            wd = p["tags"].get("wikidata")
+            if wd and p["tags"].get("office") == "government":
+                offices.add(wd)
             if not counts(p):
                 dropped["tags"] += 1
                 continue
-            wd = p["tags"].get("wikidata")
             if wd in wikidata_ids:
                 dropped["wikidata"] += 1
                 continue
@@ -464,7 +467,7 @@ def osm_places(wikidata_ids, wikidata_points):
         p["kind"] = t.get("tourism") or t.get("historic")
         p["cc"] = str(cells["country"][p["pack"]])
         out.append(p)
-    return out, dropped
+    return out, dropped, offices
 
 
 def main():

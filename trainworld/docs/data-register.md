@@ -518,12 +518,19 @@ N UN Tourism's domestic trips by country, not used (the budget takes one a resid
 **Which places are attractions** (one world file, `app/src/game/attractions.json`; `pipeline/attractions_json.py` and
 `attractions_osm.py` hold the kinds, the constants and each one's reason; the rules are M31 to M36 of [demand-rules.md](demand-rules.md)).
 Museums, zoos, aquariums, amusement and water parks, botanical gardens, planetariums, places of worship, castles, palaces, forts,
-observation towers, monuments, archaeological sites, waterfalls, caves, hot springs, opera houses, Ferris wheels, casinos and what Wikidata
-calls a tourist attraction outright, with a visitor figure or 5 Wikipedia editions. A tower, skyscraper, presidential palace or headquarters
+observation towers, monuments, archaeological sites, waterfalls, caves, hot springs, dunes, canyons, geysers, natural arches, rock
+formations, sandbars, opera houses, Ferris wheels, casinos and what Wikidata
+calls a tourist attraction outright, with a visitor figure or 5 Wikipedia editions. A sandbar (Wikidata's shoal, spit or tombolo) that is nothing else counts only
+within 2 km of a pack's homes or jobs, since most are banks out at sea. A tower, skyscraper, presidential palace or headquarters
 counts only with a figure. A park or lake counts only when it is also one of these. A visitor figure is the latest one, 2020 and
 2021 only where there is no other; one above 25M is a whole institution's or a slip, and the place is estimated. Mecca's and Medina's
-mosques are set by hand from their authority's monthly worshipper counts, halved since each prayer is counted. A place demolished or closed is left out
-(T-6986), as is the smaller of two within 100 m, or within 500 m where one is part of the other. The estimate's factors for China and South
+mosques are set by hand from their authority's monthly worshipper counts, halved since each prayer is counted. A place is left out when
+Wikidata or OSM says nobody can visit it: demolished, or only proposed; ended or officially closed by date, or of the class "destroyed
+building", or, for a business (museum, zoo, aquarium, amusement, theme or water park, planetarium, casino, opera house, Ferris wheel,
+observation tower), closed, abandoned or out of service,
+unless it is a ruin, heritage listed or has a visitor figure from after it closed; or OSM's `office=government`, unless it is a museum. The
+smaller of two within 100 m is left out too, or within 500 m where one is part of the other. The file in the game was made on 2026-12-18,
+before dunes to sandbars, Thai temples filed only as a wat, and the signs past "demolished" and the end date (T-7201). The estimate's factors for China and South
 Korea leave out observation towers, Ferris wheels and opera houses. Hong Kong and Macau have tourists of their own; San Marino shares
 Italy's and Monaco France's. An OSM place Wikidata lacks (none within 300 m) stands for 4,000 page views a year for each language it is named
 in, up to 4, and shares the residents' visits only. The Japan packs and a few hand-built ones have no extract in the world plan and add no OSM places.
