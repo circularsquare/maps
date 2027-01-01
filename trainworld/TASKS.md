@@ -478,7 +478,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains (taking, 2027-01-01, agent t8637)
   - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
   - Goal: The line's type follows the route the click just made, from the first two stops.
-- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown (taking, 2027-01-01, agent t8620)
+- T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
