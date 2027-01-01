@@ -180,6 +180,8 @@ export function setBubbleColours(s: BubbleScheme, from: string, to: string) {
   // the shade is in the key under either scheme: the Not traveling grey (T-2215) follows it
   const key = (purposeOn ? "purpose-" : "") + (ramp ? `ramp${from}${to}` : "mode") + (lightMap ? "-light" : "");
   modeScheme.value = cbOn ? "colorblind" : ramp ? "ramp" : "mode";
+  // for the colors style.css picks; none in a worker or a Node test
+  globalThis.document?.documentElement.toggleAttribute?.("data-colorblind", cbOn);
   if (key === schemeKey) return;
   schemeKey = key;
   rampLut = ramp ? buildRamp(HEX.test(from) ? from : DEFAULT_RAMP.from, HEX.test(to) ? to : DEFAULT_RAMP.to) : null;

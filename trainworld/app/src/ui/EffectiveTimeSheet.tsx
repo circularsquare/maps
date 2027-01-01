@@ -6,7 +6,7 @@ import { signal } from "@preact/signals";
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { COUNTS } from "../game/effectiveTable";
-import { exampleTrips, farHalf, KINDS, longShare, nearHalf, ratioShare, type ExampleTrip, type Half, type Kind, type Part, type PartId, type TripRow, type Way } from "../game/effectiveTime";
+import { exampleTrips, farHalf, KINDS, longShare, nearHalf, ratioShare, WAY_FARE, type ExampleTrip, type Half, type Kind, type Part, type PartId, type TripRow, type Way } from "../game/effectiveTime";
 import { bigDistance, distUnit, metresFromShown, price, wholeDistance } from "../game/format";
 import { fareWeight, LONG_TRIP_MONEY } from "../game/income";
 import { LINE_TYPE_BY_ID } from "../game/modes";
@@ -78,6 +78,12 @@ function wayLook(way: Way): { name: string; colour: string; Glyph: () => JSX.Ele
   if (way === "plane") return { name: modeName("plane"), colour: c.other, Glyph: PlaneIcon };
   const l = LINE_TYPE_BY_ID[way];
   return { name: t(l.name), colour: l.colour, Glyph: Icon[l.icon] };
+}
+
+/** The way's name on a chart's line, with its fare multiple where that isn't the ordinary one. */
+function chartName(way: Way, name: string): string {
+  const mul = WAY_FARE[way] ?? 1;
+  return mul === 1 ? name : t("effectiveTime.wayFare", { name, fare: tNumber(mul) });
 }
 
 const minutes = (n: string) => t("inspector.min", { n });
@@ -153,7 +159,7 @@ function Trips({ width, narrow }: { width: number; narrow: boolean }) {
 type Ticks = { v: number; narrow: boolean }[];
 const ticks = (all: number[], narrow: number[]): Ticks => all.map((v) => ({ v, narrow: narrow.includes(v) }));
 const NEAR = { half: nearHalf, lo: 9, hi: 170, mins: [10, 20, 50, 100], km: ticks([0.5, 1, 2, 5, 10, 25], [0.5, 2, 5, 10, 25]), mi: ticks([0.25, 0.5, 1, 2, 5, 15], [0.25, 1, 5, 15]) };
-const FAR = { half: farHalf, lo: 62, hi: 2250, mins: [100, 200, 500, 1000, 2000], km: ticks([50, 100, 200, 500, 1000, 2000], [50, 200, 500, 2000]), mi: ticks([30, 60, 125, 250, 500, 1000], [30, 125, 1000]) };
+const FAR = { half: farHalf, lo: 62, hi: 2250, mins: [100, 200, 500, 1000, 2000], km: ticks([50, 100, 200, 500, 1000, 2000], [50, 200, 2000]), mi: ticks([30, 60, 125, 250, 500, 1000], [30, 125, 1000]) };
 
 const pt = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 
@@ -161,7 +167,7 @@ function PlotHalf({ spec, title, width, narrow, note }: { spec: typeof NEAR; tit
   const unit = distUnit(), marks = spec[metresFromShown(1) === 1000 ? "km" : "mi"];
   const from = metresFromShown(marks[0].v) / 1000, to = metresFromShown(marks[marks.length - 1].v) / 1000;
   const { km, cost, share }: Half = useMemo(() => spec.half(from, to), [spec, from, to]);
-  const ways = Object.keys(cost) as Way[], looks = Object.fromEntries(ways.map((w) => [w, wayLook(w)])) as Record<Way, ReturnType<typeof wayLook>>;
+  const ways = Object.keys(cost) as Way[], looks = Object.fromEntries(ways.map((w) => { const l = wayLook(w); return [w, { ...l, name: chartName(w, l.name) }]; })) as Record<Way, ReturnType<typeof wayLook>>;
   const minLabels = spec.mins.map(wholeMin), shareLabel = t("effectiveTime.share");
   const x0 = Math.ceil(Math.max(...[...minLabels, shareLabel].map((s) => textWidth(s, 11)))) + 8;
   const x1 = Math.floor(width - 14 - Math.max(...ways.map((w) => textWidth(looks[w].name, 12, 700))));

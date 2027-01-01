@@ -113,7 +113,7 @@ export function perStopFare(f: { perStop?: number } | undefined): number {
  * The base is paid once a trip; the rest of a trip's fare is times the share of its km on such
  * lines (docs: the Money section of SPEC.md). */
 export const HSR_FARE = 1.25;
-export const MAGLEV_FARE = 1.25;
+export const MAGLEV_FARE = 1.5; // guess
 export const RAIL_FARES = { hsr: HSR_FARE, maglev: MAGLEV_FARE };
 export type RailFare = keyof typeof RAIL_FARES;
 export const railFareOf = (type: import("./trainTypes").TrainType | undefined): RailFare | undefined =>

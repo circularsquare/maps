@@ -2949,7 +2949,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   times 4 + 2.50 x cars: a 4-car train US$14 a train-km, 9 cars US$26.50, 12 cars US$34; under real
   figures so fares can cover it, T-805, T-807, T-8182, real figures in research/running-costs.md;
   each train type's in `TRAIN_TYPES`; high-speed trains US$5 a train-km plus US$3.50 a car-km,
-  T-817, T-867; monorails US$2 a train-km plus US$2.50 a car-km, T-8506). Maglev trains pay US$10 per train-km plus US$5 per car-km. Their distance fare above the base starts at 1.25 times the usual fare, as high speed's does.
+  T-817, T-867; monorails US$2 a train-km plus US$2.50 a car-km, T-8506). Maglev trains pay US$10 per train-km plus US$5 per car-km. Their distance fare above the base starts at 1.5 times the usual fare.
   **Line speed limits** (T-8489) reduce both rates on weekdays and weekends. Between each pair of stops,
   compare the limit with the highest speed the train would reach without it, keeping track restrictions
   and ignoring waits for other trains. The saving grows linearly from zero at that speed to 10% at 70%

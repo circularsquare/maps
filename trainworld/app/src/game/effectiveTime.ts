@@ -3,7 +3,7 @@
 // between cities from income.ts, fareDefault.ts, fareCurve.ts and marketRule.ts. Only the situations are set here:
 // a home near Yonge and Eglinton in Toronto, a new game's fares, and walks and waits that depend on what is built.
 
-import { BUS_FARE, fareAt, railFare } from "./fareCurve";
+import { BUS_FARE, fareAt, RAIL_FARES } from "./fareCurve";
 import { startNodes } from "./fareDefault";
 import { BUS_MIN_PER_KM, BUS_STOP_MIN, CHOICE, COUNTS, DRIVES, FAR_DETOUR, FAR_KM, FAR_RIDE_MIN, NEAR_DRIVE_MIN, NEAR_KM, RIDES, ROAD_DETOUR, WALK_MIN_PER_KM } from "./effectiveTable";
 import { carUsdPerKm, fareWeight } from "./income";
@@ -33,6 +33,9 @@ export interface ExampleTrip {
 const sum = (v: readonly number[]) => v.reduce((a, b) => a + b, 0);
 
 // ---- what each thing costs
+
+/** The ways whose lines charge their own multiple of the distance fare. */
+export const WAY_FARE: Partial<Record<Way, number>> = { bus: BUS_FARE, ...RAIL_FARES };
 
 /** A new game's fare for `km`, US$, the part above the base times `mul`. */
 function fareUsd(km: number, mul = 1): number {
@@ -126,7 +129,7 @@ function townTrip(id: "errand" | "commute" | "friends", lines: [Way, Part[]][], 
 const metroRide = () => [wait(METRO_WAIT), boarding(), move("ride", RIDES.metro.min)];
 const bus = (km: number): Part[] => {
   const min = busMin(km, Math.round(km / BUS_STOP_KM) - 1);
-  return [walk("walkToStop", BUS_WALKS[0]), wait(BUS_WAIT), move("ride", min, COUNTS.bus), money("fare", fareUsd(km, BUS_FARE), fareWeight(COUNTRY)), walk("walkFromStop", BUS_WALKS[1])];
+  return [walk("walkToStop", BUS_WALKS[0]), wait(BUS_WAIT), move("ride", min, COUNTS.bus), money("fare", fareUsd(km, WAY_FARE.bus), fareWeight(COUNTRY)), walk("walkFromStop", BUS_WALKS[1])];
 };
 /** A change to a line, `min` of walking to its platform. */
 const change = (min: number): Part[] => [hassle("changing", COUNTS.changing), { id: "walkBetween", kind: "walk", min: min * COUNTS.walkBetween, real: min }];
@@ -159,7 +162,7 @@ const flightMin = (km: number) => (km / AIR_KMH) * 60 + AIR_FIXED_MIN, flightUsd
 function weekend(): ExampleTrip {
   const km = WEEKEND_KM, base = fareUsd(0), metro = RIDES.metro.km, rail = RIDES.hsr.km;
   // the metro's km at the plain rate, the rest at high speed's
-  const railUsd = base + ((fareUsd(metro + rail) - base) * (metro + rail * railFare("hsr", undefined))) / (metro + rail);
+  const railUsd = base + ((fareUsd(metro + rail) - base) * (metro + rail * RAIL_FARES.hsr)) / (metro + rail);
   const rowsAt = (w: number) => {
     const c = farCar(km, WEEKEND_ROAD, w);
     return [
@@ -200,7 +203,7 @@ export function nearCosts(km: number): Partial<Record<Way, number>> & { car: num
   const ride = (k: "tram" | "metro" | "train") => (line * RIDES[k].min) / RIDES[k].km + fareUsd(line) * w;
   return {
     walk: walkWhole(km),
-    bus: 6 * COUNTS.walk + BUS_WAIT + busMin(line, line / BUS_STOP_KM - 1) * COUNTS.bus + fareUsd(line, BUS_FARE) * w,
+    bus: 6 * COUNTS.walk + BUS_WAIT + busMin(line, line / BUS_STOP_KM - 1) * COUNTS.bus + fareUsd(line, WAY_FARE.bus) * w,
     tram: 8 * COUNTS.walk + 3 + ride("tram"),
     metro: 10 * COUNTS.walk + METRO_WAIT + ends + ride("metro"),
     ...(km >= TRAIN_FROM_KM ? { train: 12 * COUNTS.walk + 7.5 + ends + ride("train") } : {}),
@@ -215,7 +218,7 @@ export function farCosts(km: number): Partial<Record<Way, number>> & { car: numb
   const rail = (k: keyof typeof FAR_RIDE_MIN, mul: number) => ends + tableAt(FAR_RIDE_MIN[k], FAR_KM, km) + fareUsd(line, mul) * w;
   return {
     car: farCar(km, RULE_DRIVE, w).total,
-    intercity: rail("intercity", 1), hsr: rail("hsr", railFare("hsr", undefined)), maglev: rail("maglev", railFare("maglev", undefined)),
+    intercity: rail("intercity", 1), hsr: rail("hsr", RAIL_FARES.hsr), maglev: rail("maglev", RAIL_FARES.maglev),
     ...(km >= AIR_FROM_KM ? { plane: TO_AIRPORT + FROM_AIRPORT + AIR_TERMINAL_MIN + AIR_WAIT_MIN + flightMin(km) + flightUsd(km) * w } : {}),
   };
 }

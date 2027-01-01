@@ -1,4 +1,4 @@
-import { t, tNumber, type MessageKey } from "../i18n";
+import { t, tCountry, tNumber, type MessageKey } from "../i18n";
 import { capacity, vehicleRoom } from "./boarding";
 import { BOATS, type Boat } from "./boats";
 import { BUSES, type BusSize } from "./buses";
@@ -132,7 +132,7 @@ export function modeFigures(m: MoneyState, at: { country: string | undefined; no
     level, better: "low", read: r => construction(r, station, level, i),
   }));
   const breakEven: Column[] = BREAK_EVEN_TRIPS[system].map(d => ({
-    group: t("modesSheet.breakEven"), groupTip: t("modesSheet.breakEvenTip"), better: "low",
+    group: t("modesSheet.breakEven"), groupTip: t("modesSheet.breakEvenTip", { cc: at.country || "none", country: at.country ? tCountry(at.country) : "" }), better: "low",
     title: t("modesSheet.trips", { distance: tNumber(d) + " " + system }),
     read: r => {
       const running = r.running * lineRunFactorOf(r.type, [[at.country ?? "", 1]], c => c);

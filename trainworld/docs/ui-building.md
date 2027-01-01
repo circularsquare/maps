@@ -19,7 +19,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   a gray plus after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
   type pop-up on a phone) opens it. Three tables (with no visible titles; each keeps its accessible name) compare speed and capacity, cost and track limits for every mode,
   including unticked modes. Each table scrolls sideways with the names held in place when narrower than its columns. The cost table puts Track per km and Station on the same line as the other column names, with level chips on the unit line beneath; Trains per hour is abbreviated tph, with the full name in its hover. Shading ranks the distinct displayed values
-  in each column from orange (worst) to teal (best) so red-green color blind players can tell them apart, using the low end of a range and the flat part of upkeep.
+  in each column from red (worst) to green (best), or orange to blue with the demand bubbles on Color blind, using the low end of a range and the flat part of upkeep.
   Speeds between stops include one dwell. Hourly capacity each way and running cost use ten cars or the longest
   train if shorter. Cabins use their minimum spacing for the hourly limit. Bus and ferry rows have no hourly limit.
   Bus on a busway uses BRT stops. A new BRT route includes
@@ -27,7 +27,8 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   local income. Half of maglev's running cost does; the other half is the same worldwide. Fares show the player's kind multipliers. **Load to break even**
   (`breakEvenLoad`, game/fareCurve.ts) is the average load, in percent of rated room, at which fares on trips of 10 and
   100 km (6 and 60 mi) pay the row's running cost: the fare curve and running prices of the country the Money tab
-  shows, no upkeep or wear. Over 150% is shaded as bad; a free fare shows a dash. Station
+  shows (the player's edits and kind multipliers included; not the per-stop or transfer fare), no upkeep or wear. The hover
+  names the country. Over 150% is shaded as bad; a free fare shows a dash. Station
   prices use 200 m platforms or
   the longest if shorter. The speed table has a box for each mode under Trains, Own track, Streets and Water except
   Train. All but Monorail, Rubber-tired metro, Maglev and Cable car are ticked by

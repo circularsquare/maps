@@ -659,7 +659,8 @@ with the trip left selected behind it: why a rider takes the train, the car or a
 - **Four trips**, a bar for each way of making them, quickest first, the most used in bold. The bar's minutes are whole and add
   up to its total. Every part has a hover with its name and what it counts as, since the narrow ones have no room for a name.
 - **Two charts by distance**, each on its own scale, for trips to the city center and between cities: the lowest line is twice as
-  thick, and the strip under each has the shares if all of it were built. Distances are round km or round miles.
+  thick, and the strip under each has the shares if all of it were built. Distances are round km or round miles. A mode
+  whose distance fare isn't 1x says so beside its name ("Maglev, 1.5x fare").
 - **The share curve** has the example trips' dots, and the selected trip's, filled, as the trip panel gives its two times. A trip
   between cities has none, and one past the axis stands at its end.
 - **On a narrow window** the real time is left out, and the charts and lists stand under each other.

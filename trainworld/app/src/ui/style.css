@@ -24,9 +24,11 @@
 /* T-2273: the ferry tool's leg from the active port to the pointer, over light or dark water */
 :root { --ferry-ghost: #1d4f91; }
 :root[data-shade="dark"] { --ferry-ghost: #9cc2ee; }
-/* T-8478: the Modes window's orange-to-teal scale (worst to best), distinct for red-green colour blindness */
-:root { --mode-worst: #d55e00; --mode-best: #0d8299; }
-:root[data-shade="dark"] { --mode-worst: #ec8432; --mode-best: #3dc0cf; }
+/* an orange-to-blue scale (worst to best), distinct for red-green colour blindness; the Modes window's is red to
+   green unless the demand bubbles are Color blind (`data-colorblind`, game/palette.ts) */
+:root { --cb-worst: #d55e00; --cb-best: #0d8299; --mode-worst: var(--bad); --mode-best: var(--good); }
+:root[data-shade="dark"] { --cb-worst: #ec8432; --cb-best: #3dc0cf; }
+:root[data-colorblind] { --mode-worst: var(--cb-worst); --mode-best: var(--cb-best); }
 
 :root, .opening {
   --shade: color-mix(in srgb, var(--text) 6%, var(--bg));

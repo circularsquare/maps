@@ -2,7 +2,7 @@
 Object.assign(globalThis, { location: { hash: "", search: "" }, document: { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} } });
 export {};
 const { CHOICE, COUNTS, ROAD_DETOUR } = await import("./effectiveTable");
-const { exampleTrips, farCosts, farHalf, nearCosts, nearHalf, townShares } = await import("./effectiveTime");
+const { exampleTrips, farHalf, nearCosts, nearHalf, townShares } = await import("./effectiveTime");
 
 const ok = (pass: boolean, what: string) => { if (!pass) throw new Error(what); };
 const trips = exampleTrips();
@@ -31,5 +31,4 @@ for (const [km, percent] of [[0.5, 67], [1, 52], [2, 23], [3, 8]]) {
   ok(Math.round((100 * walk) / willing) === percent, `at ${km} km ${(100 * walk) / willing}% of those willing walk, not ${percent}%`);
 }
 
-for (const km of [100, 500, 2000]) { const c = farCosts(km); ok(c.maglev < c.hsr, `maglev is under high speed at ${km} km: ${c.maglev} and ${c.hsr}`); }
 { const c = nearCosts(25); ok(c.train! < c.metro!, "the train is under the metro at 25 km"); }

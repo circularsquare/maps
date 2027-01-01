@@ -38,7 +38,7 @@ const widthOf = (trips: number) => Math.max(0.6, WIDEST * Math.sqrt(trips / WIDE
 /** Log scale from a fifth to five times the trips of no border. */
 function colourOf(multiplier: number): string {
   const f = Math.max(-1, Math.min(1, Math.log(Math.max(multiplier, 1e-3)) / Math.log(5)));
-  return `color-mix(in srgb, var(${f < 0 ? "--mode-worst" : "--mode-best"}) ${Math.round(100 * Math.abs(f) ** 0.8)}%, var(--arc-mid))`;
+  return `color-mix(in srgb, var(${f < 0 ? "--cb-worst" : "--cb-best"}) ${Math.round(100 * Math.abs(f) ** 0.8)}%, var(--arc-mid))`;
 }
 
 /** An arc's curve each way round that is on the view, [x0, y0, control x, control y, x1, y1]. */
