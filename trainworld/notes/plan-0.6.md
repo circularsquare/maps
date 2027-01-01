@@ -28,25 +28,25 @@ out but at a high level start thinking". What misses it is decided when release 
 - Achievements, the hat shop, mods, name settings, Taiwan as one real network, 61 real cities rebuilt with right names and stop order.
 - Friends: game and server parts written, off (T-3850).
 
-## Where it stands (12-31 21:50)
+## Where it stands (01-01 01:50)
 
 **No feature freeze** (Anita, 12-31 17:50: "dont hold back on putting things into 0.6, we did not feature freeze. if its an improvement (and not like a completely independent new feature) thheres no reason to not put it"; 17:40: "we still have like ~30 hrs til release"). What is finished and tested at the cut goes in.
 On master (19:10): everything planned before today and the evening's ten landings: T-8581 (both parts), T-8558, T-8587, T-8585, T-8582 landing A, T-8579 landing A, T-8584, T-8586. Data: **freeze 20261231-152131**, kept, publishable. 8800 is 59553fa05 on it. Trial release build of d168fd135: artifacts/trainworld/publish/20261231-152131-trial (61 starts, 2,226 of 2,226 lines run; leaks pass).
 **Speed against 0.5.2.1** (typical, 3 pairs, scratch/bench06/compare.txt): every wait and memory the same within the range; processor time while loading 12% more (range 7%).
 The 12 terminal steps of the playtest list were played on 8800: one fault (T-8584).
 
-On master and in the 8800 being built (53eb28e4a): T-8583, T-8590, T-8594, T-8484 landing 4, T-8609, T-8603, T-8602, T-8604, T-8580. On master after it: T-8610, T-8611, T-8605, T-8608, T-8613. **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
+On master since 8800's 53eb28e4a, in the build running now (9b58e0ef2): T-8596, T-8599 to T-8601, T-8589, T-8591, T-8597, T-8610, T-8611, T-8613, T-8605, T-8608, T-8614 landing 1, T-8615 (both), T-8617 to T-8619, T-8621 to T-8624, T-8627 (SVG export), T-8628, T-8635 (mod button hidden), T-6436. On master after it: T-8590 (15 languages). **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
 
-| Task | For players | State (21:50) |
+| Task | For players | State (01:50) |
 |---|---|---|
-| T-8596 | Table headings in other languages | five review fixes (t8596b), app only |
-| T-8599, T-8600, T-8601 | Shifting a marked train, the jumping panel, stop time at the ends | built; last checks and an Opus review; second sim round |
-| T-8591, T-8589 | Waypoints stay put when a crossover cuts the track; exact stops and one lit sign | building (Opus), second sim round |
-| T-8614 | Every attraction gets a spot of its own; islands by ferry or cable car | landing 1 reviewed, one fix and counts under way; then landing 2; each lands alone |
-| T-8617 | Riders at stations say many more things | building, app only; she may reword |
-| T-8618, T-8619, T-8621 | Help: a Track window; Effective time becomes Navigation; the Demand window has one row for long trips | done, with the landing agent |
-| T-8615 | The isochrone map fills the world when pinned, with contour lines | building landing 1; the darker line is landing 2 |
-| T-8623 | Done builds every crossover of a taken offer | starts when T-8591 is in |
+| T-8626, T-8620 | Dakhla's stations no longer hold up a big save; the schedule marks the train you picked | sim round under way |
+| T-8366 | A waypoint stays put when you reshape its track | ready, next sim round |
+| T-8637 | New lines on high-speed track get high-speed trains at once | review's finding fixed, tests running |
+| T-8308 | Trains on loop lines show all their riders | building; Opus review after |
+| T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | building, report by 11:00 |
+| T-8292 part 1 | Less memory on big saves | Opus PASS; old saves compared byte for byte |
+| T-8636 | Trip panel counts no home parking where nobody lives | building |
+| T-8294 landing 1 | A line shows on the map while its trains are worked out | plan only; its planner says whether it is safe for 0.6 |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.
 Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (never ask again), arrow's hover "Trains reverse past the station", today's finger snap stays (only its credit changes, CC0 by banan_), no bus change in 0.6.

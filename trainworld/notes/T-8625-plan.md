@@ -51,6 +51,12 @@ Log the longest task of each, and compare one finished picture's pixels with mas
 
 **Worth it:** yes, but small: a short stop, in a view that a player opens now and then. Opus builds or reviews, for the waiting in `draw`. Nothing needs Anita. Docs: who draws the picture in `ui-demand-views.md`, and the worker in `code-map.md`.
 
+## From the second check (all to be built in)
+- The worker may import nothing that reads a page signal or the translations. `travelIndex` (demandProtocol.ts) brings in periods.ts and i18n: move the one line to a pure module. `mercLat` comes from terrainBlocks.ts, never terrain.ts.
+- `level()` waits for its first `draw()`, or `busy` clears during the draw and the next hover cancels the picture.
+- The page side settles every call also when `postMessage` throws and on `onmessageerror`, both by drawing on the page, and ignores replies from a worker it has ended.
+- `areas` is copied to the worker, never handed over, since hovering reads it on the page. The worker starts at the first draw, not when the map opens.
+
 ## Production files
 - trainworld/app/src/workers/travelDraw.worker.ts (new), trainworld/app/src/map/travelDraw.ts (new), trainworld/app/src/map/travelColours.ts (new, moved code)
 - trainworld/app/src/map/travelTime.ts, trainworld/app/src/map/travelPicture.ts, trainworld/app/src/map/travelContours.ts
