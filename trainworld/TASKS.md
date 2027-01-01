@@ -46,9 +46,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 
 ## Demand
 
-- T-4074 [P4] {L:loading} Spain blocks the game during football matches
-  - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
-  - Other: notes/T-4071.md group 3
 - T-8581 [P1] {L:loading} {waits:0.6's release branch; then how it starts on an iPhone (Anita has an Android)} The first visit no longer freezes before the menu
   - Context: a look on a real phone, and the first start of a built game timed
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
@@ -91,6 +88,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8675 [P3] {L:small-fixes} {waits:0.6's release branch (built and reviewed, tree phonetools)} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
+- T-8712 [P1] {L:small-fixes} 0.6's last small fixes on the release branch (taking, 2027-01-01, agent relfix)
+  - Context: From notes/release-review-0.6.md, second half: mend 1, can wait 2, 3 and 6; the satellite credit as EOX asks; one sentence on the privacy page (Anita's yes 01-01).
+  - Goal: The Navigation window's Intercity chart is readable on a phone, and the other four are in 0.6.
+- T-8713 [P2] {L:small-fixes} Picked Terminal platforms stay held after Exact stops off
+  - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
+  - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
+- T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review
+  - Context: notes/release-review-0.6.md, second half, can wait 4, 5, 7, 8, 9, 10, 11, each with its place and smallest fix.
+  - Goal: Each is mended or closed with a reason.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -244,13 +250,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6's release branch, and her yes to putting country-arcs.json back (tree regionsmap, reviewed)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding
-  - Context: Anita, 01-01: 'maybe we also include a little module about how trains take 2 min to board, transfers are 2 min, cross platform transfers are instant, etc. and like maybe show crowding as a curve for different modes and how that works.' Design first, with a picture to her.
-  - Goal: The Navigation window says what boarding and each kind of transfer costs, and draws how a crowded ride feels longer by mode.
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2027-01-01, agent words06)
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
+- T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once (taking, 2027-01-01, agent shares)
   - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events

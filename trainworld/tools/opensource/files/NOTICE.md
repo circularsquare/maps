@@ -10,8 +10,10 @@ License version 3, see `LICENSE`. Copyright (c) 2026 Anita Chen.
 The licence covers the code. It does not cover:
 
 - the name "trainsworld" and the logo and preview picture (`trainworld/app/public/favicon.svg`, `preview.png`)
-- the six sounds. Four are Pixabay Content Licence files, one is CC0 (by Jaymanbeats on Freesound) and one was made
-  from that one. They are not in this repository. The game plays without them.
+- the six sounds. Three are Pixabay Content Licence files: cork pop by Universfield, wood knock by rohhsadotcom and
+  magazine insert by freesounds-4u. Two are CC0: "Finger snap (recording)" by banan_ on Freesound
+  (https://freesound.org/people/banan_/sounds/387082/) and one by Jaymanbeats on Freesound. The sixth was made from
+  the one by Jaymanbeats. They are not in this repository. The game plays without them.
 - the privacy page, the terms page, the Ko-fi and Discord links and the credits links. They name the site and its
   owner. If you host a fork, replace them with your own.
 
@@ -72,8 +74,8 @@ All data was adapted for this game. Credits as shown on the game's about page:
   India 2011. Shanghai Municipal Statistics Bureau.
 - Fuente: INEGI, Censo de Poblacion y Vivienda 2020, Marco Geoestadistico 2020 and DENUE 2026.
 - Fuente: Departamento Administrativo Nacional de Estadistica: www.dane.gov.co
-- The Central Bureau of Statistics (CBS), Selected Data by Localities and Statistical Areas, 2022 Census, 7
-  September 2026, available online: https://data.gov.il/dataset/3bd97fde-6cc3-456d-ab63-1caad16b2b6a,
+- The Central Bureau of Statistics (CBS), Selected Data by Localities and Statistical Areas, 2022 Census
+  (7 September 2026), available online: https://data.gov.il/dataset/3bd97fde-6cc3-456d-ab63-1caad16b2b6a,
   according to the CBS license at the website https://www.cbs.gov.il/en/Pages/Enduser-license.aspx
 - Palestinian Central Bureau of Statistics, 2025 population estimates (CC BY 4.0).
 - Hong Kong jobs from the 2021-based Territorial Population and Employment Data Matrix, by the Planning Department
@@ -94,6 +96,10 @@ All data was adapted for this game. Credits as shown on the game's about page:
   (Thailand), the Statistics Agency of Uzbekistan (www.stat.uz) and the General Statistics Office (Vietnam).
 - World Bank (CC BY 4.0), ILO modelled estimates (CC BY 4.0), Maddison Project Database 2023 (CC BY 4.0), Eurostat,
   Wikidata (CC0) and OurAirports.
+- Trips between countries from the Global Transnational Mobility Dataset 2.0 by Grohmann, Recchi and Bernasconi
+  (European University Institute, 2026), https://doi.org/10.5281/zenodo.18496028 (CC BY 4.0), Eurostat
+  (tour_dem_ttw, 2019), Statistics Canada (table 24-10-0053-01, 2019), INEGI (Encuestas de Viajeros
+  Internacionales, 2019) and national tourism counts for 35 pairs of countries.
 - Regional incomes in `trainworld/pipeline/place_income.csv` were processed into place averages and trip factors
   from the World Bank Subnational Poverty and Inequality Database (CC BY 4.0), Eurostat (nama_10r_2hhinc, 2022),
   UK Office for National Statistics (2024, Open Government Licence v3.0), US Bureau of Economic Analysis (CAINC1, 2025),
