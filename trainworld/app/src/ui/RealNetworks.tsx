@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { cityById, type CityId } from "../game/cities";
-import { allRegions, clickRegion, pickNames, REAL_REGIONS, widerNetwork } from "../game/realStarts";
+import { clickRegion,pickNames, REAL_REGIONS, widerNetwork } from "../game/realStarts";
 import { shade, theme } from "../game/ui";
 import { language, t, tCountry } from "../i18n";
 import { tPlace } from "../i18n/places";
@@ -50,13 +50,12 @@ export function RealNetworks({ regions, start, onPick, onClose }: {
     if (!box.contains(document.activeElement)) box.querySelector<HTMLElement>("[autofocus]")!.focus();
   }, [regions]);
 
-  return <Modal open onClose={onClose} title={t("newGame.realNetwork")} cls="real-networks">
+  return <Modal open onClose={onClose} title={t("newGame.realNetwork")} cls="real-networks" done>
     <div class="real-picks">
       <div class="real-actions">
         {wider && <button class="btn text" data-network={wider.id} onClick={() => onPick([...new Set([...regions, ...wider.regions])])}>
           {t("newGame.realWhole", { country: tCountry(wider.country!) })}
         </button>}
-        {regions.length < available.size && <button class="btn text" data-all onClick={() => onPick(allRegions(regions, start))}>{t("newGame.realAll")}</button>}
         {!!regions.length && <button class="btn text" onClick={() => onPick([])}>{t("newGame.realClear")}</button>}
       </div>
       <div class="real-list">

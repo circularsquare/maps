@@ -15,11 +15,6 @@ export function clickRegion(regions: CityId[], id: CityId) {
   return regions.includes(id) ? regions.filter(other => other !== id) : [...regions, id];
 }
 
-/** Every built region: the picked ones keep their places, since the first is the start, then the sheet's own start. */
-export function allRegions(regions: CityId[], start: CityId | null) {
-  return [...new Set([...regions, ...REAL_REGIONS.filter(id => id === start), ...REAL_REGIONS])];
-}
-
 export function widerNetwork(regions: CityId[]) {
   return countries.find(row => row.regions.some(id => regions.includes(id)) && row.regions.some(id => !regions.includes(id)));
 }

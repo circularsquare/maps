@@ -2053,7 +2053,6 @@
   "newGame.modWarning": "이 게임은 리더보드에 오르지 않아요.",
   "newGame.normal": "일반",
   "newGame.or": "또는",
-  "newGame.realAll": "모두 선택",
   "newGame.realClear": "지우기",
   "newGame.realNetwork": "실제 노선망",
   "newGame.realPicked": "실제 철도망: {name}",

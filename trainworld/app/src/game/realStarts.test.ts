@@ -1,6 +1,6 @@
 // docs/ui-windows.md "A new game" — The new game sheet
 (globalThis as { location?: unknown }).location ??= { search: "", hash: "", href: "http://localhost/" };
-const { allRegions, clickRegion, countryAlone, partsOf, pickNames, REAL_REGIONS, REAL_STARTS, widerNetwork } = await import("./realStarts");
+const { clickRegion,countryAlone, partsOf, pickNames, REAL_REGIONS, REAL_STARTS, widerNetwork } = await import("./realStarts");
 
 function check(ok: boolean, claim: string) {
   if (!ok) throw new Error(claim);
@@ -32,8 +32,4 @@ check(widerNetwork(["lon", "tac"]) === tw && !widerNetwork(["lon"]), "the rest o
 const part = ["kao", "tai"];
 check(pickNames(part).map(row => row.regions[0]).join() === part.join(), "partial country stays in click order");
 
-const every = allRegions(["tac", "lon"], "tyo");
-check(every.length === REAL_REGIONS.length && new Set(every).size === every.length, "Select all picks every built region once");
-check(every.slice(0, 4).join() === "tac,lon,tyo,nyc", "the picked ones first, then the start, then the list's order");
-check(allRegions([], "mars").join() === REAL_REGIONS.join() && allRegions([], null).join() === REAL_REGIONS.join(), "a start with no network adds none");
 export {};

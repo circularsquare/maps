@@ -357,8 +357,9 @@ then removed from the address bar; other URL parameters are untouched.
   is picked: the game starts on the world map (its tutorial card begins with zooming into a city) with Homes on and every realm shown
   (zones.md "Realms"), so the zones' zoomed-out bubbles show and take a click as anywhere (ui-demand-views.md
   "Zoomed far out").
-- **Real world network** (a sandbox only) opens a map of the shipped networks. Drag to pan and use the
-  wheel or pinch to zoom in to individual cities. The background shows land and water as on the region
+- **Real world network** (a sandbox only) opens a map of the shipped networks. On a computer its window is
+  60% of the region goals window's width and height (at least 560 × 420 px); on a phone it fills the
+  screen. Drag to pan and use the wheel or pinch to zoom in to individual cities. The background shows land and water as on the region
   goals map. It opens on the world or fits the picked regions when reopened. In a window taller than it is wide
   the world view fills the height, centred on the middle marker. Regions with
   a network have a marker, filled when picked, whose name has the room before an unpicked neighbour's. Tab visits
@@ -367,11 +368,10 @@ then removed from the address bar; other URL parameters are untouched.
   and the sea leave the pick alone.
   The pick is a list of regions in the order clicked, with no limit. A click adds a region, and a second click on it
   or its cross in the list above the map takes it out. **All of Taiwan**, shown while part of the country is picked,
-  adds the rest of it. **Select all** adds every region with a network: after those already picked comes the sheet's
-  start city if it has one. **Clear** empties the pick and keeps the start city. The three stand before the list,
-  outside its scrolling box. The first picked region is the start: the game opens there and is named after it. When the
-  focused button disappears, focus returns to the close
-  button. Escape, the close button or a click outside closes just the picker and keeps the pick.
+  adds the rest of it. **Clear** empties the pick and keeps the start city. The two stand before the list,
+  outside its scrolling box. The first picked region is the start: the game opens there and is named after it.
+  **Done**, at the window's top right, has the focus on opening and takes it back when the focused button
+  disappears. Done, Escape or a click outside closes just the picker and keeps the pick.
   When a whole country and nothing else is picked, the list, Start button
   and slot use the country name and the city search stays blank.
   Picking another place clears the pick. Switching to Normal from a whole country

@@ -8,6 +8,13 @@
   width: min(1320px, calc(var(--win-w) - 40px)); height: calc(var(--win-h) - 60px);
   --region-land: #e3e3e0; --region-water: #d1dde2;
 }
+/* a picker over the new game sheet, so 60% of that size each way; a phone, either way up, keeps the whole screen */
+@media (min-width: 601px) and (min-height: 560px) {
+  .saves-panel.real-networks {
+    width: min(max(560px, .6 * min(1320px, var(--win-w) - 40px)), var(--win-w) - 40px);
+    height: min(max(420px, .6 * (var(--win-h) - 60px)), var(--win-h) - 60px);
+  }
+}
 :root[data-shade="dark"] :is(.region-goals, .real-networks) {
   --region-land: #3b3d42; --region-water: #455463;
 }

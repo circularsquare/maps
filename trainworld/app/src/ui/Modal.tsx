@@ -53,15 +53,17 @@ type ModalProps = {
   headCls?: string;
   onEscape?: () => void;
   onKey?: (e: KeyboardEvent) => void;
+  done?: boolean;
   children: ComponentChildren;
-} & ({ title: string; label?: string } | { title: ComponentChildren; label: string });
+} &({ title: string; label?: string } | { title: ComponentChildren; label: string });
 
 /** A centred modal: Esc, the close button or a click outside its box closes it. Keys stop at the
  * dialog, since the map clears its selection on Esc. A box being typed in keeps its own Esc, so it
  * never gets here. `cls` adds to the panel's classes and `headCls` to the heading row's; `head` goes
  * before the close button; `label` names the dialog for screen readers where `title` is more than
- * text; `onEscape` is what Esc does in place of closing; `onKey` gets every other key. */
-export function Modal({ open, onClose, title, label, cls = "", head, headCls, onEscape = onClose, onKey, children }: ModalProps) {
+ * text; `onEscape` is what Esc does in place of closing; `onKey` gets every other key; `done` words
+ * the close button "Done", for a window where picking is the whole job and the way out must be plain. */
+export function Modal({ open, onClose, title, label, cls = "", head, headCls, onEscape = onClose, onKey, done, children }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, open);
   const outsideClose = useOutsideClose(onClose);
@@ -79,7 +81,9 @@ export function Modal({ open, onClose, title, label, cls = "", head, headCls, on
       <div class={"saves-head" + (headCls ? " " + headCls : "")}>
         <h2>{title}</h2>
         {head}
-        <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={onClose}><Icon.cross /></button>
+        {done
+          ? <button class="btn text" autofocus onClick={onClose}>{t("toolNotes.done")}</button>
+          : <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={onClose}><Icon.cross /></button>}
       </div>
       {children}
     </div>
