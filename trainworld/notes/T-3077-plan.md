@@ -60,6 +60,14 @@ The T-3074 and T-3658 "leave the row out" branch in `tag()`, and `noPairs` (inte
 - light_pass.py has no corridors step today, so that one is new there too. It needs the demand WASM: wait for a rebuild under way, as drives() does (wait_app).
 - The code may land before 0.6's release branch. `zones.py --inter` and the freeze run after it, with the new attractions list.
 
+## From the check (notes/T-3077-check.md; all to be built in)
+- corridorFigures.ts:47-56 already puts open neighbours' outings into an unopened city's totals: `outsideTrips` takes those (`pairsIn.everyday[3*z]`) out again and drops their train and walk shares for an unopened city; the same in CityInspector.tsx:70-76.
+- The tool reads the packs of the cities in the registry, never every *.market.json in the folder.
+- The world map redraws when trips between cities are switched off or on: `marketOff()` is missing from `inputs`, and `display.value.intercityTrips` / `marketRun.value` from the effect (intercityView.ts).
+- "Open" means `cityDemandViews.has(city.id)`, so a city just opened doesn't dip before its first result. `pairsIn` still gates the mode bar, not the row.
+- A missing `interTrips` falls back to today's figure after a solve, never to 0.
+- A sandbox's own border multipliers don't scale the stored figures: note it in the docs, nothing more.
+
 ## Production files
 trainworld/tools/inter_trips.mjs (new)
 trainworld/pipeline/zones.py

@@ -235,9 +235,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8625 [P4] {L:map-look} The isochrone picture is made in a worker
-  - Context: Plan: notes/T-8625-plan.md. After a pin or a pan the page stops for up to 0.16 s here and 0.5 s at phone speed while the picture is made, longer in a dense view. A thin worker makes it and the page only shows it. After 0.6.
-  - Goal: No task of the isochrone picture over 50 ms on the page, and the same picture
 - T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
   - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
   - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
@@ -447,16 +444,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
+- T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach (taking, 2027-01-01, agent t8463)
   - Context: Plan: notes/T-8463-plan.md, rewritten January 1 after its check: each place's price over new crossovers is kept for one click, direct trips are searched as today. By counts on the big save a waypoint's hover and the click after do 67 to 73% less work. After T-8366.
   - Goal: Each place is priced over new crossovers once a click
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
   - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: smaller search entries (144 to 80 and 40 to 24 bytes), same answers, about 470 MB less at the peak. Part 2, after: bound the optional line repairs, which can change routes in old saves.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
-- T-8294 [P4] {L:edit-speed} New line shows up at the click (taking, 2027-01-01, agent t8294)
-  - Context: Plan: notes/T-8294-plan.md. New line from a busy track on the big save works 5 to 7 s before anything shows. First the map draws a line whose trains are still being worked out (app only), then the sim answers first, with type, headways and weekend share in the same edit.
-  - Goal: Construct and New line show up at the click on big saves
+- T-8294 [P4] {L:edit-speed} A new line's second stop shows up at once (taking, 2027-01-01, agent t8294)
+  - Context: Plan: notes/T-8294-plan.md. An empty line's second stop on the big save shows on the map only after 5.5 s, though it is answered at 0.6 s. New line isn't offered on a track that has lines, so landing 2 (the sim answers first) waits for a count of New line where the button shows.
+  - Goal: The line is on the map within a second of the click, without fading or flickering
   - Other: notes/T-6567-plan.md landing 12b
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains
   - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
@@ -557,7 +554,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Visitors from far away already arrive at hotels (T-7840); their trip to the sight is left: Mount Rushmore draws 0.3M a year of 2.4M, also Jiuzhaigou, Chichen Itza. Locals' half: a shorter decay, by tourist share. Not urgent, her 12-25. Sim change plus one data column.
   - Goal: Tourists come from hotels near the sights, locals from across town, and remote sights like Mount Rushmore and Jiuzhaigou come near their real visitor numbers.
-- T-8246 [P3] {L:world-rebuild} Drives with no road path come out 7% too long
+- T-8246 [P3] {L:world-rebuild} Drives with no road path come out 7% too long (taking, 2027-01-01, agent t8246)
   - Context: pipeline/routes.py stores 1.3 for a pair with no road path and the sim multiplies again, so about 1.40. Few pairs: 0.1% of near ones, 1.1% of far. Storing 1.210 mends each zone at its next route build. No light pass can: on disk it looks like a real 1.30 (notes/T-7723-plan.md).
   - Goal: A pair without a road path is driven at 1.3 times the straight line.
 - T-6742 [P4] {L:world-rebuild} {waits:Anita: design OK first} Fewer long trips from isolated places
