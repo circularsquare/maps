@@ -314,7 +314,7 @@ function cloudRun(f: () => Promise<unknown>): Promise<unknown> {
   saves.cloudQueue = saves.cloudQueue.then(f).catch(() => {});
   return saves.cloudQueue;
 }
-onTokenGone(() => send({ kind: "accountGone" }));
+onTokenGone((token) => send({ kind: "accountGone", token }));
 
 /** After slot `key` was written: up now (`force`, a save by hand), or once the gap since its last
  * upload has passed. `fresh`: the slot's first write, which ties it to the account signed in. */

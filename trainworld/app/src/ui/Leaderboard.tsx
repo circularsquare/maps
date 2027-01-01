@@ -13,7 +13,7 @@ import { findStart } from "./NewGame";
 import { CITIES, cityById, zoneCountry } from "../game/cities";
 import { ALL_COUNTRIES, REGION_REALMS, isRegionRealm, realmName, regionOf } from "../game/realms";
 import { CONTINENT_IDS, continentEnglishName, continentId, continentIdLabel, continentOf, type ContinentId } from "../game/continents";
-import { accountConfig, accountOpen, accountState, boardSetting, boards, boardsOpen, fetchBoards, scoresRefused, session, setBoard, type BoardRow } from "../game/account";
+import { accountConfig, accountId, accountOpen,accountState, boardSetting, boards, boardsOpen, fetchBoards, scoresRefused, session, setBoard, type BoardRow } from "../game/account";
 import { BETA_BUILD } from "../game/trackBuild";
 import { exact, money, moneyExact } from "../game/format";
 import { language, t, tCountry } from "../i18n";
@@ -213,7 +213,7 @@ function Boards() {
 export function Leaderboard() {
   const open = boardsOpen.value;
   return <Modal open={open} onClose={() => (boardsOpen.value = false)} title={t("leaderboard.title")} cls="acct-panel lb-panel" head={<CommunityButton />}>
-    {open && <Boards />}
+    {open && <Boards key={accountId.value} />}
   </Modal>;
 }
 

@@ -17,7 +17,7 @@
 // T-988: the games themselves go on the account too (workers/cloud.ts, game/accountGames.ts); this
 // file gives the clock worker the account (`cloudContext`) on every change.
 
-import { effect, signal } from "@preact/signals";
+import { computed, effect, signal } from "@preact/signals";
 import { incomeByDay, moneyState } from "./money";
 import { world } from "./world";
 import { dayProfit, dayProfitByRegion } from "./profitEstimate";
@@ -132,6 +132,9 @@ export const accountState = signal<"off" | "checking" | "on" | "unavailable">(BA
 export const accountConfig = signal<AccountConfig | null>(null);
 const readSession = (): Session | null => { const s = lsGet<Session>(AUTH_KEY); return s?.token ? s : null; };
 export const session = signal<Session | null>(readSession());
+/** Who is signed in, "" for nobody. Unlike `session` it stands still when a session is renewed: what the page holds
+ * for an account is emptied when this moves, and an answer asked for under another value is dropped. */
+export const accountId = computed(() => session.value?.account.id ?? "");
 /** The leaderboard setting, from `/trainworld/me`; null until it answers. */
 export const boardSetting = signal<BoardSetting | null>(null);
 type FriendsState = { on: boolean; requests: number };
@@ -141,19 +144,22 @@ export const boardsOpen = signal(false);
 
 export class ApiError extends Error { constructor(msg: string, readonly status: number, readonly code = "", /** the rest of an error answer, e.g. `played` seconds on a "too-new" */ readonly extra: Record<string, unknown> | null = null) { super(msg); } }
 
-export async function api<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; keep401?: boolean; headers?: Record<string, string>; form?: FormData } = {}): Promise<T> {
+/** A signed-in request answered after `accountId` moved is refused with code "moved" and no message, so nothing asked
+ * for one account reaches the next one's page and no error shows for it. `anyAccount`: the answer only says the
+ * server did something, which stands whoever is signed in by now. */
+export async function api<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; keep401?: boolean; anyAccount?: boolean; headers?: Record<string, string>; form?: FormData } = {}): Promise<T> {
   const headers: Record<string, string> = { ...opts.headers };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const s = session.peek();
   if (opts.auth !== false && s) headers.Authorization = "Bearer " + s.token; // i18n-ignore
-  let r: Response;
+  let r: Response | null = null;
   try {
     r = await patientFetch(BASE + path, { method, headers, body: opts.form ?? (body === undefined ? undefined : JSON.stringify(body)) }, CLOUD_STALL_MS);
-  } catch {
-    throw new ApiError(t("account.unreachable"), 0);
-  }
+  } catch { /* unreachable */ }
   let j: any = null;
-  if (r.status !== 204) { try { j = await r.json(); } catch { /* no body */ } }
+  if (r && r.status !== 204) { try { j = await r.json(); } catch { /* no body */ } }
+  if (opts.auth !== false && !opts.anyAccount && s && s.account.id !== accountId.peek()) throw new ApiError("", 0, "moved");
+  if (!r) throw new ApiError(t("account.unreachable"), 0);
   if (!r.ok) {
     // a dead token means signed out; a wrong current password (keep401) does not
     if (r.status === 401 && opts.auth !== false && !opts.keep401 && s && s === session.peek()) tokenGone();
@@ -197,7 +203,7 @@ export async function sendFeedback(f: { name: string; message: string; context: 
   const threads = cfg?.trainworldFeedbackThreads === true;
   if (threads && !session.peek() && !readFeedbackKey()) makeFeedbackKey();
   await api("POST", "trainworld/feedback", { kind: threads && f.kind ? f.kind : "feedback", message: f.message, name: f.name, context: f.context, ...(threads && f.images?.length ? { images: f.images } : {}) },
-    { headers: threads ? keyHeaders() : undefined });
+    { headers: threads ? keyHeaders() : undefined, anyAccount: true });
 }
 
 // ---------------------------------------------------------------- feedback threads (T-2853)
@@ -254,7 +260,7 @@ async function claimFeedbackKey() {
   if (!k || !session.peek() || claiming) return;
   claiming = true;
   try {
-    await api("POST", "trainworld/feedback/claim", {}, { headers: { "X-Feedback-Key": k } });
+    await api("POST", "trainworld/feedback/claim", {}, { headers: { "X-Feedback-Key": k }, anyAccount: true });
     try { localStorage.removeItem(FB_KEY); } catch { /* blocked */ }
   } catch { /* the next check tries again */ } finally { claiming = false; }
 }
@@ -285,11 +291,11 @@ export function storeSession(j: { token: string; account: AccountView }) {
 }
 function tokenGone() {
   session.value = null;
-  boardSetting.value = null;
-  friendsState.value = null;
   lsSet(AUTH_KEY, null);
 }
 export function signOut() { tokenGone(); }
+/** A 401 from the cloud calls (either thread): only the token still in use can be found dead. */
+function deadToken(token: string) { if (session.peek()?.token === token) tokenGone(); }
 
 /** Sign in, register or log in: the answer is a session. */
 export async function signIn(path: "signin" | "login" | "register", body: unknown) {
@@ -302,8 +308,8 @@ export const SITE = "?site=trainsworld";
 /** Deleting asks again: the password, or a fresh Google credential for an account with none (shonei-server's checkReauth). */
 export async function deleteAccount(proof: { password: string } | { credential: string } = { password: "" }) {
   const acct = session.peek()?.account.id;
-  await api("DELETE", "noritetsu/account", proof);
-  tokenGone();
+  await api("DELETE", "noritetsu/account", proof, { anyAccount: true });
+  if (accountId.peek() === acct) tokenGone();
   lsSet(GAMES_KEY, null);
   // T-988: the games stay in this browser, tied to no account
   for (const s of await listSlots().catch(() => [])) if (acct && s.cloud?.acct === acct) await writeSync(s.key, null);
@@ -392,12 +398,23 @@ export async function fetchBoards(key = boards.peek().key) {
     ]);
     boards.value = { list: list.boards ?? {}, data, key, at: Date.now(), error: "" };
   } catch (e) {
-    boards.value = { ...boards.peek(), at: Date.now(), error: (e as Error).message };
+    const { code, message } = e as ApiError;
+    boards.value = { ...boards.peek(), at: code === "moved" ? 0 : Date.now(), error: message };
   } finally {
     fetching = false;
-    if (wanted !== null && wanted !== key) void fetchBoards(wanted);
+    // also the board in hand: a panel remounted for another account asks for it while the old one's is under way
+    if (wanted !== null) void fetchBoards(wanted);
   }
 }
+
+// `data.me` is the account's own name and rank
+effect(() => {
+  void accountId.value;
+  boardSetting.value = null;
+  friendsState.value = null;
+  boards.value = { ...boards.peek(), data: null, at: 0, error: "" };
+  feedbackUnread.value = 0;
+});
 
 // ---------------------------------------------------------------- scores
 
@@ -551,7 +568,8 @@ export async function sendScores(now = false): Promise<void> {
     let needsNotice = !submit;
     if (submit) {
       try {
-        await api("PUT", path, { mode, build: BUILD, ...f });
+        // `anyAccount` here and on the notice: the server has stored it, and the entry below is under `acct`
+        await api("PUT", path, { mode, build: BUILD, ...f }, { anyAccount: true });
         e.sent = submit;
         e.at = Date.now();
         if (mode === "normal") delete e.sandbox;
@@ -571,7 +589,7 @@ export async function sendScores(now = false): Promise<void> {
         }
       }
     }
-    if (needsNotice) await api("PUT", path, latch(m));
+    if (needsNotice) await api("PUT", path, latch(m), { anyAccount: true });
     if (mode !== "normal") e.sandbox = true;
     // a share made while this went up (gameForShare) is kept: its mark takes the share down with the game
     const all = games(), current = all[slot];
@@ -692,8 +710,8 @@ export function startAccount() {
   if (started || !BASE) return;
   started = true;
   // T-988: the clock worker gets the account on every change; a dead token found there signs out
-  onTokenGone(tokenGone);
-  onAccountGone(tokenGone);
+  onTokenGone(deadToken);
+  onAccountGone(deadToken);
   let posted = "";
   effect(() => {
     void session.value; void accountState.value; void accountConfig.value;
@@ -749,8 +767,6 @@ export function startAccount() {
   addEventListener("storage", (e) => {
     if (e.key !== AUTH_KEY) return;
     session.value = readSession();
-    boardSetting.value = null;
-    friendsState.value = null;
     void loadBoardSetting();
   });
 }

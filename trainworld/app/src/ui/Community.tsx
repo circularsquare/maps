@@ -12,9 +12,9 @@ import { CITIES, zoneCountry } from "../game/cities";
 import { ALL_COUNTRIES, REGION_REALMS, realmName, regionOf } from "../game/realms";
 import { Friends } from "./Friends";
 import { friendError, friendsOn, friendsView } from "../game/friends";
-import { accountOpen, friendsState, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
+import { accountId, accountOpen, friendsState,accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
 import { endSaveRun, loadingSave, runSave, SaveSays } from "./saveRun";
-import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, shareJob, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
+import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShares, linkedShare, takeLinkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, shareJob, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
 import { dailyOn, setDaily } from "../game/dailyShare";
 import { shareCopyTip } from "../game/lineageTip";
 import { saveSlotsState } from "../workers/clockClient";
@@ -301,15 +301,9 @@ function Browse() {
   const [picked, setPicked] = useState<ShareRow | null>(null);
   // T-3115: a `?share=` link opens on its share; one that is not there says so above the Random page
   const [linkError, setLinkError] = useState("");
-  const [linkWait, setLinkWait] = useState(false);
   const linked = linkedShare.value;
-  useEffect(() => {
-    if (!linked) return;
-    linkedShare.value = null;
-    setLinkWait(true);
-    fetchShare(linked).then(setPicked, (e) => setLinkError((e as Error).message)).finally(() => setLinkWait(false));
-  }, [linked]);
   const signedIn = session.value?.account.id ?? "";
+  useEffect(() => takeLinkedShare(setPicked, setLinkError), [linked, signedIn]);
   const friends = view === "friends", filtered = !friends && view !== "bookmarked";
   const people = friends ? friendsView.value : null;
   const ids = people?.on ? people.friends.map((p) => p.id).sort().join() : "";
@@ -352,7 +346,7 @@ function Browse() {
   const lands = [...new Set(mine.map((id) => zoneCountry(id)?.toLowerCase() ?? "").filter(Boolean))];
   const areas = [...new Set(mine.map(regionOf).filter((r): r is string => !!r))];
   const change = (r: ShareRow) => { setPicked(r); setRows((all) => all && all.map((x) => (x.id === r.id ? r : x))); };
-  if (!picked && (linked || linkWait)) return <p class="small muted">{t("leaderboard.loading")}</p>;
+  if (!picked && linked) return <p class="small muted">{t("leaderboard.loading")}</p>;
   const list = rows ?? [], total = paged ? count : list.length, pages = Math.max(1, Math.ceil(total / PAGE)), shown = paged ? list : list.slice(page * PAGE, (page + 1) * PAGE);
   const views: [ShareView, string][] = [["random", t("community.random")], ...(communityNewestOn() ? [["newest", t("community.newest")] as [ShareView, string]] : []), ["top", t("community.biggest")], ["liked", t("community.mostLiked")], ...(bookmarks.value.length || view === "bookmarked" ? [["bookmarked", t("community.bookmarked")] as [ShareView, string]] : [])];
   if (friendsOn()) views.push(["friends", t("friends.tab")]);
@@ -510,6 +504,6 @@ function ShareAsk() {
 export function ShareDialog() {
   const open = shareAsk.value && communityOn();
   return <Modal open={open} onClose={() => (shareAsk.value = false)} title={t("community.share")} cls="acct-panel cm-ask">
-    {open && <ShareAsk />}
+    {open && <ShareAsk key={accountId.value} />}
   </Modal>;
 }

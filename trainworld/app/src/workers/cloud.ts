@@ -97,8 +97,8 @@ export function whySentence(why: string): string {
 }
 
 /** Called on a 401: the session is dead (the main thread drops the token). */
-let tokenGone: () => void = () => {};
-export function onTokenGone(f: () => void) { tokenGone = f; }
+let tokenGone: (token: string) => void = () => {};
+export function onTokenGone(f: (token: string) => void) { tokenGone = f; }
 
 /** A slot tied to this account and synced (not kept here only). */
 export const tiedTo = (rec: SyncRecord | null | undefined, ctx: CloudContext): rec is SyncRecord => !!rec && rec.acct === ctx.acct && !rec.local;
@@ -123,7 +123,7 @@ async function call(ctx: CloudContext, method: string, path: string, body?: Body
   } catch {
     return { status: 0 };
   }
-  if (r.status === 401) tokenGone();
+  if (r.status === 401) tokenGone(ctx.token);
   const out: Answer = { status: r.status, headers: r.headers };
   try {
     if (r.ok && want === "bytes") out.bytes = new Uint8Array(await r.arrayBuffer());

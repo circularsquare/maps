@@ -141,9 +141,9 @@ const PREVIEW_CALC_MAX_MS = 250;
 export function postAccount(ctx: CloudContext | null, settle = false) {
   current?.post({ kind: "account", ctx, settle });
 }
-let accountGone = () => {};
+let accountGone: (token: string) => void = () => {};
 /** T-988: what to do when the worker's upload finds the session's token dead */
-export function onAccountGone(f: () => void) { accountGone = f; }
+export function onAccountGone(f: (token: string) => void) { accountGone = f; }
 /** A game has been picked, including while the worker's files download. */
 export const clockRunning = () => !!current?.running;
 
@@ -1366,7 +1366,7 @@ export class ClockClient {
         lastSaved.value = msg.at;
         break;
       case "accountGone":
-        accountGone();
+        accountGone(msg.token);
         break;
       case "savedByHand":
         // a refusal is said with the saveSlots message that follows it

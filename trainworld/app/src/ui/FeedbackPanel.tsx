@@ -12,7 +12,7 @@ import { effect, signal } from "@preact/signals";
 import { h, render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
-  ApiError, canListFeedback, deleteFeedback, feedbackImagesMax, feedbackThreadsOn, feedbackUnread, getFeedbackThread, listFeedback, markFeedbackRead,
+  accountId, ApiError, canListFeedback, deleteFeedback, feedbackImagesMax, feedbackThreadsOn, feedbackUnread, getFeedbackThread, listFeedback, markFeedbackRead,
   replyFeedback, sendFeedback, session, startAccount, type FeedbackRow, type FeedbackThread,
 } from "../game/account";
 import { acceptedType, dropImage, imageField, ImageTooBig, MAX_IMAGES, prepareImage, type FeedbackImage } from "../game/feedbackImages";
@@ -237,7 +237,7 @@ function FeedbackPanel() {
       </div>
       {msg && <p class="acct-msg">{msg}</p>}
     </form>
-    {feedbackOpen.value && <Earlier />}
+    {feedbackOpen.value && <Earlier key={accountId.value} />}
   </Modal>;
 }
 
@@ -261,7 +261,7 @@ function Earlier() {
     let live = true;
     listFeedback().then((r) => { if (live) setRows(r); }).catch((e) => { if (live && !(e instanceof ApiError && e.status === 404)) setFailed(true); });
     return () => { live = false; };
-  }, [signedIn]);
+  }, []);
 
   const recount = (rs: FeedbackRow[]) => { feedbackUnread.value = rs.filter((x) => x.unread > 0).length; };
   const patch = (id: string, f: (r: FeedbackRow) => FeedbackRow) => setRows((rs) => {

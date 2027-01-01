@@ -1,6 +1,6 @@
 // T-8264. SPEC.md "11. Saves and accounts" covers which games may rank.
 // Run with npm run test:ts --prefix trainworld/app src/game/account.test.ts
-import { signal, effect } from "@preact/signals";
+import { computed, signal, effect } from "@preact/signals";
 import { rolldown } from "rolldown";
 
 // Isolate the page's module state and replace all imports so no worker or account connection starts.
@@ -15,7 +15,7 @@ async function isolated(name: string, extra = "") {
   return new Function("require", "exports", "module", "localStorage", "location", "Date", "setTimeout",
     output[0].code + "\nreturn module.exports;");
 }
-const account = await isolated("account", "\nexport { dropOnce };");
+const account = await isolated("account", "\nexport { dropOnce, deadToken };");
 const achievements = await isolated("achievementCounts");
 
 function equal(actual: unknown, expected: unknown) {
@@ -34,9 +34,10 @@ function page(status = 200, beta = false) {
   const pointsPerDay = signal(new Map([["x", [100]]]));
   let now = 1_000_000, timers = 0;
   const mocks = {
-    signal, effect, moneyState, scoreSettled, pointsPerDay, saveSlotsState: signal(slots),
+    computed, signal, effect, moneyState, scoreSettled, pointsPerDay, saveSlotsState: signal(slots),
     incomeByDay: signal([{}]), world: signal({}), dayProfit: () => 80, dayProfitByRegion: () => new Map([["x", 70]]),
     BETA_BUILD: beta, BUILD: "test", newGameId: () => "g", quiet: () => false, browserId: () => "browser", t: () => "error",
+    listSlots: async () => [],
     async patientFetch(url: string, init: { method: string; body?: string }) {
       const body = init.body && JSON.parse(init.body);
       calls.push([init.method, url.split("/").at(-1), body ?? null]);
@@ -47,7 +48,7 @@ function page(status = 200, beta = false) {
   const exports = {};
   const args = [() => mocks, exports, { exports }, storage, { hostname: "localhost", search: "?acct=local" },
     { now: () => now }, () => ++timers];
-  const api = account(...args) as typeof import("./account") & { dropOnce(): Promise<void> };
+  const api = account(...args) as typeof import("./account") & { dropOnce(): Promise<void>; deadToken(token: string): void };
   api.accountState.value = "on";
   api.accountConfig.value = { trainworldProfit: true } as import("./account").AccountConfig;
   function signIn(id: string) {
@@ -159,4 +160,131 @@ for (const path of ["send", "share", "share copy"]) {
   p.scoreSettled.value = "idle";
   await p.tick();
   equal(p.calls, path === "share" ? [full(), full()] : [full(), notice, full()]);
+}
+
+// T-8643: an answer asked for one account is refused once another, or nobody, is signed in.
+const settled = () => new Promise((done) => setTimeout(done));
+const refusal = (asked: Promise<unknown>) => asked.then(() => "answered", (e) => [e.code, e.message]);
+{
+  const p = page();
+  for (const next of ["second", ""]) {
+    p.signIn("first");
+    const asked = refusal(p.api.api("GET", "x")), told = p.api.api("DELETE", "x", undefined, { anyAccount: true });
+    if (next) p.signIn(next);
+    else p.api.signOut();
+    equal(await asked, ["moved", ""]);
+    await told;
+  }
+  // a renewed session is the same account
+  p.signIn("first");
+  const asked = refusal(p.api.api("GET", "x"));
+  p.api.session.value = { ...p.api.session.value!, token: "renewed" };
+  equal(await asked, "answered");
+
+  // deleting goes through whoever is signed in by the answer, and signs out only the deleted account
+  for (const next of ["first", "second"]) {
+    p.signIn("first");
+    const deleting = p.api.deleteAccount();
+    p.signIn(next);
+    await deleting;
+    equal(p.api.accountId.value, next === "first" ? "" : next);
+  }
+
+  // the boards: a panel remounted for the next account asks while the last one's request is under way
+  p.signIn("first");
+  p.calls.length = 0;
+  void p.api.fetchBoards();
+  p.signIn("second");
+  void p.api.fetchBoards();
+  equal(p.api.boards.value.data, null);
+  await settled();
+  await settled();
+  equal([p.calls.length, !!p.api.boards.value.data, p.api.boards.value.error], [4, true, ""]);
+}
+
+// a score or notice the server stored is kept, though the account moved while it was sent
+for (const [mode, kept] of [["normal", "sent"], ["sandbox", "sandbox"]]) {
+  const p = page();
+  p.change({ mode });
+  const sending = p.tick();
+  p.api.signOut();
+  await sending;
+  equal([p.entry().acct, !!p.entry()[kept]], ["first", true]);
+}
+// a 401 signs out only for the token in use
+{
+  const p = page();
+  p.api.deadToken("an earlier token");
+  equal(p.api.accountId.value, "first");
+  p.api.deadToken("first");
+  equal(p.api.accountId.value, "");
+}
+
+// T-8643: a share still being drawn when the account changes is never sent, and its job is dropped.
+const community = await isolated("community");
+for (const next of ["first", "second", ""]) {
+  const session = signal<{ account: { id: string } } | null>({ account: { id: "first" } });
+  const sent: string[] = [];
+  let drawn = () => {};
+  const drawing = new Promise<void>((done) => { drawn = done; });
+  const mocks = {
+    computed, signal, effect, session, accountId: computed(() => session.value?.account.id ?? ""),
+    accountState: signal("on"), accountConfig: signal(null), BETA_BUILD: false, ApiError: class extends Error {},
+    api: async (method: string) => { sent.push(method); return { id: "share" }; },
+    t: (key: string) => key, saveSlotsState: signal({ slots: [], active: "" }), gameForShare: async () => "game",
+    queryClock: async () => [1], runningRelease: () => "test", setDaily: () => {}, loadBoardSetting: async () => {},
+    diagramForShare: async () => { await drawing; return { d: {}, names: {} }; }, packShared: async () => new Blob(["d"]),
+  };
+  const exports = {};
+  community(() => mocks, exports, { exports }, { getItem: () => null }, { search: "" }, Date, setTimeout);
+  const api = exports as typeof import("./community");
+  const sharing = api.shareGame({ name: "Typed", copy: false, title: "Title", daily: false });
+  await settled();
+  session.value = next ? { account: { id: next } } : null;
+  drawn();
+  await sharing;
+  equal([sent, api.shareJob.value?.end?.text ?? null], next === "first" ? [["POST"], "community.shared"] : [[], null]);
+}
+
+// a community page whose `api` refuses as account.ts does once the account has moved; `during` runs while it is under way
+function communityPage(during: () => void) {
+  const session = signal<{ account: { id: string } } | null>({ account: { id: "first" } });
+  const accountId = computed(() => session.value?.account.id ?? "");
+  const ticked: unknown[] = [];
+  const mocks = {
+    computed, signal, effect, session, accountId, accountState: signal("on"), accountConfig: signal(null), BETA_BUILD: false,
+    ApiError: class extends Error {},
+    api: async (_method: string, _path: string, _body?: unknown, opts: { anyAccount?: boolean } = {}) => {
+      const who = accountId.peek();
+      during();
+      during = () => {};
+      if (who && who !== accountId.peek() && !opts.anyAccount) throw Object.assign(new Error(""), { code: "moved", status: 0 });
+      return { id: "share" };
+    },
+    t: (key: string) => key, saveSlotsState: signal({ slots: [], active: "" }), gameForShare: async () => "game",
+    queryClock: async () => [1], runningRelease: () => "test", setDaily: (...a: unknown[]) => ticked.push(a),
+    loadBoardSetting: async () => {}, diagramForShare: async () => ({ d: {}, names: {} }), packShared: async () => new Blob(["d"]),
+  };
+  const exports = {};
+  community(() => mocks, exports, { exports }, { getItem: () => null }, { search: "" }, Date, setTimeout);
+  return { api: exports as typeof import("./community"), session, ticked };
+}
+
+// a share the server took keeps its daily tick, though the account moved during the upload
+{
+  const p = communityPage(() => { p.session.value = null; });
+  await p.api.shareGame({ name: "", copy: false, title: "", daily: true });
+  equal(p.ticked, [["game", { share: "share", edit: 1 }]]);
+}
+
+// a linked share refused as the page's expired session signs out is still wanted, and the next ask gets it
+{
+  const p = communityPage(() => { p.session.value = null; });
+  p.api.linkedShare.value = "abcdefgh";
+  const got: string[] = [], failed: string[] = [];
+  const ask = async () => { p.api.takeLinkedShare((r) => got.push(r.id), (why) => failed.push(why)); await settled(); };
+  await ask();
+  equal([got, failed, p.api.linkedShare.value], [[], [], "abcdefgh"]);
+  await ask();
+  equal([got, failed, p.api.linkedShare.value], [["share"], [], null]);
 }

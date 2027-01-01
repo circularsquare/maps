@@ -7,7 +7,7 @@
 // game of their own (game/sharedSave.ts checks it both ways).
 
 import { effect, signal } from "@preact/signals";
-import { accountConfig, accountState, api, ApiError, fetchBytes, gameForShare, loadBoardSetting, playingGameId, renameRefused, session, slotOfGame } from "./account";
+import { accountConfig, accountId, accountState, api,ApiError, fetchBytes, gameForShare, loadBoardSetting, playingGameId, renameRefused, session, slotOfGame } from "./account";
 import { diagramForShare } from "../diagram/view";
 import { decodeShared, packShared, type DecodedShare, type SharedDrawing } from "../diagram/shared";
 import { prepareView } from "../workers/clockSaves";
@@ -123,7 +123,9 @@ effect(() => {
   const id = viewedShare.value?.id, live = communityOn(), who = session.value;
   if (!id || !live) { viewedRow.value = null; return; }
   void who;
-  fetchShare(id).then((r) => { if (viewedShare.peek()?.id === id) viewedRow.value = r; }, () => { viewedRow.value = null; });
+  let current = true; // a later run's answer stands, and an earlier one's refusal must not clear it
+  fetchShare(id).then((r) => { if (current) viewedRow.value = r; }, () => { if (current) viewedRow.value = null; });
+  return () => { current = false; };
 });
 
 /** A share's link, and in preview the flag that shows Community. On anita.garden it is its own path, `s/<id>` beside the
@@ -139,6 +141,19 @@ export function shareLink(id: string): string {
 export async function fetchShare(id: string): Promise<ShareRow> {
   try { return await api<ShareRow>("GET", `trainworld/community/${encodeURIComponent(id)}`); }
   catch (e) { throw plain(e, "share"); }
+}
+
+/** Asks for the linked share's card. `linkedShare` stays until an answer is accepted: `api` refuses one the account
+ * moved under (no message), as an expired session's sign-out on page load does, so ask again on a change of account.
+ * Returns the cancel. */
+export function takeLinkedShare(got: (r: ShareRow) => void, failed: (why: string) => void): () => void {
+  const id = linkedShare.peek();
+  let current = true;
+  if (id) fetchShare(id).then(
+    (r) => { if (current) { got(r); linkedShare.value = null; } },
+    (e: Error) => { if (current && e.message) { failed(e.message); linkedShare.value = null; } },
+  );
+  return () => { current = false; };
 }
 
 /** T-3851: whether View calculates the network's trips (the tick beside it), remembered in this browser; off by
@@ -217,6 +232,15 @@ export function plain(e: unknown, act: "share" | "like" | "report" | "friends"):
   return new Error(err.message);
 }
 
+// the shares, the viewed share's like, and the Share job with what its dialog's fields held are one account's
+effect(() => {
+  void accountId.value;
+  myShares.value = [];
+  sharesLeft.value = null;
+  viewedRow.value = null;
+  shareJob.value = null;
+});
+
 /** True when the list was read now. */
 export async function refreshMyShares(): Promise<boolean> {
   if (!on() || !session.peek()) { myShares.value = []; return false; }
@@ -277,19 +301,21 @@ effect(() => {
 let dailyUpload: Promise<unknown> = Promise.resolve();
 const jobRunning = () => { const j = shareJob.peek(); return !!j && !j.end; };
 
-async function runShareJob(f: () => Promise<void>, done: string, typed?: ShareTyped): Promise<void> {
+/** `wanted` throws once another account is signed in: `f` asks it before anything goes up, and the job is dropped. */
+async function runShareJob(f: (wanted: () => void) => Promise<void>, done: string, typed?: ShareTyped): Promise<void> {
   if (jobRunning()) return;
+  const who = accountId.peek(), wanted = () => { if (accountId.peek() !== who) throw new Error("not wanted"); }; // i18n-ignore: never shown
   shareJob.value = { phase: "", typed };
   let end: ShareJob["end"];
-  try { await dailyUpload; await f(); end = { text: done, bad: false, told: false }; }
+  try { await dailyUpload; wanted(); await f(wanted); end = { text: done, bad: false, told: false }; }
   catch (e) { end = { text: (e as Error).message, bad: true, code: (e as { code?: string }).code, told: false }; }
-  shareJob.value = { phase: "", typed, end };
+  if (accountId.peek() === who) shareJob.value = { phase: "", typed, end };
 }
 const setPhase = (phase: ShareJob["phase"]) => { shareJob.value = { ...shareJob.peek(), phase }; };
 
 /** Share or Share again on the playing game, `name` when the account has none, with its save when `copy` (Let others
  * open a copy), under `title` (the game's name when blank). `shareJob` has how it goes. */
-export const shareGame = (typed: ShareTyped) => runShareJob(() => sendShare(typed), t("community.shared"), typed);
+export const shareGame = (typed: ShareTyped) => runShareJob((wanted) => sendShare(typed, wanted), t("community.shared"), typed);
 export const stopSharing = (id: string) => runShareJob(() => takeDown(id), t("community.stopped"));
 
 const playingSlotCard = () => { const st = saveSlotsState.peek(); return st.slots.find((s) => s.key === st.active); };
@@ -325,16 +351,19 @@ async function makeShare(game: string, { name, copy, title }: Omit<ShareTyped, "
   return form;
 }
 
-const postShare = async (form: FormData) => (await api<{ id: string }>("POST", "trainworld/community", undefined, { form })).id;
+// `anyAccount`: the share is up, so its id is taken whoever is signed in by now (the daily tick is kept by game)
+const postShare = async (form: FormData) => (await api<{ id: string }>("POST", "trainworld/community", undefined, { form, anyAccount: true })).id;
 
-async function sendShare({ name, copy, title, daily }: ShareTyped): Promise<void> {
+async function sendShare({ name, copy, title, daily }: ShareTyped, wanted: () => void): Promise<void> {
   try {
     const game = await gameForShare();
+    wanted();
     if (!game) throw new Error(t("community.errNoGame"));
     setPhase("drawing");
     const edit = await editedAt();
     // T-3144: the title is the game's name unless the player typed another
-    const form = await makeShare(game, { name, copy, title: (title.trim() || playingSlotCard()?.name || "").slice(0, TITLE_MAX) });
+    const form = await makeShare(game, { name, copy, title: (title.trim() || playingSlotCard()?.name || "").slice(0, TITLE_MAX) }, wanted);
+    wanted();
     setPhase("sending");
     const id = await postShare(form);
     setDaily(game, daily ? { share: id, edit: edit ?? 0 } : null);
