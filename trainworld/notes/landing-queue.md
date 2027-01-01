@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-31 21:50)
+# Trees waiting to land (landing agent, 12-31 23:15)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,10 +16,10 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in (12-31, newest first): T-8610 with T-8611 (e4e3dc7bd), T-8580 (53eb28e4a, tonight's 8800 is built from it), T-8604 with T-8529 (437f82e28), T-8602 (0907a849f), T-8603 (3808a8468), T-8609 (e57dbaa8d), T-8484 landing 4 (8a2564b68), T-8594 (14dc1db0f), all closed; T-8590 (57419fc2c, open for its last round). Still open from before: T-8582 (B2), T-8581 (a phone look and a timed start).
-Running: the full set on T-8606 (in its own tree t8606, sim/ fc886555d).
-For the last translation round: troubleList.below, blueprint.wholeTypeTip and blueprint.someTracksTip are missing in the 15 languages; lineInspector.limitSavingTip goes stale with T-8606.
-**Held saves:** the 46 differences are in the reference (12-31 14:55, notes/heldsaves-2026-12-31.md). The whole set on sim/ 6009e5d66 (53eb28e4a, master's now): 42 saves, 1,899 running lines, 0 failures. Compare with zero again.
+Last in (12-31, newest first): T-8615 landing 1 (de4556766, open for landing 2, the darker line; its tree t8615 stays), T-8591 (814806fb6), T-8599 with T-8600 and T-8601 (2731c5dcc), the Load to break even hover (60c62c08f), the Track window's text cuts (99c42acb4), T-8621 (cbae63a40), T-8618 with T-8619 (8e622467e), T-8606 (9dbf1e5e6), T-8617 (341574a74), T-8596 (a1391a530), T-8616 (3962b2285), T-8605 with T-8608 and T-8613 (47393f438), all closed. Still open from before: T-8590 (its last round), T-8582 (B2), T-8581 (a phone look and a timed start).
+Running: the full set on T-8589 (in its own tree t8589, sim/ f6171328).
+For the last translation round: new or changed are trackSheet.*, effectiveTime.*, helpTopic.timeTitle, demandSheet.*, modesSheet.breakEvenTip, schedulePanel.endStop, endStopRange and endStopWhy, travel.byOther, troubleList.below, blueprint.wholeTypeTip and blueprint.someTracksTip; lineInspector.limitSavingTip is stale.
+**Held saves:** the 46 differences are in the reference (12-31 14:55, notes/heldsaves-2026-12-31.md). The whole set on sim/ 31a024bd (814806fb6): 42 saves, 1,899 running lines, 0 failures. Compare with zero again.
 **World data:** the real networks are at save level 138. A fix for the networks held back for too few trains may still come as its own landing.
 
 - One finish item closes several tasks with `--task T-1,T-2`; a second `--task` replaces the first.
@@ -30,14 +30,16 @@ For the last translation round: troubleList.below, blueprint.wholeTypeTip and bl
 - A close check that ends in "no close check result" can be a brief git clash in the tree (t8466, `git add` exit 128): look at its log, then run `finish` for that tree again.
 - The main tree's `app/src/wasm/.sim-tree` isn't rewritten by a landing, so an old stamp there says nothing: compare the date of the .wasm files.
 - After a rebase, compare the tree's changelog with master's: t8461 brought back five items that had landed under c-numbers (taken out 12-30).
+- A small change to a task that is already archived lands with `--no-task` and the task's id in the sentence: `--left` refuses an archived one.
 - **held-saves.mjs**: when a tree changes the width of the line rows (LINE_INFO_STRIDE), run that tree's own copy of the check. Master's copy reads the old width, calls every line stopped and saves that verdict, which the next run and `finish` reuse: take the file out of held-saves/verdicts.
 - The landing's checks run inside one `cores.py claim --first`: a claim made under it is granted at once, `finish` included.
 - Trees that touch line ends or turning (t6660, t8476): compare trains per hour before and after with tph.mjs all the same.
 
 ## Next, in this order
 
-- **T-8606** (tree t8606, running cost by the speed trains reach): money only, so a changed rider figure or train an hour stops it. Closes the task; t8606-1 supersedes c307.
-- **T-8599 with T-8600 and T-8601** (tree t8599, a little sim/): once reviewed.
+- **T-8589** (tree t8589, the arrow at a terminal with exact stops): read, no findings. Riders, trains an hour and held saves must be equal.
+- **T-8614** alone, once its builder has reported and rebased.
+- **T-8623** and **T-8624**, if they are ready before the cut on 01-01, and **T-8615's landing 2**.
 - **T-8595** (tree tbus): held. Anita, 12-31: all the bus changes go out together. Reviewed, no findings; keep the tree.
 - T-8438 goes after 0.6.
 - An app tree made before a sim/ landing fails the typecheck on missing TrackApi functions: run its own `agent_cargo.py wasm` first.
@@ -51,7 +53,7 @@ For the last translation round: troubleList.below, blueprint.wholeTypeTip and bl
   After t8418 the two meet in `route_faults`: keep from T-8438 `against`, the gap search over every hop and the one `one_way` answer after the loop; from T-8418 the budget wrapper, `missing_return`, `reach` before "can't turn back", `late` and reason 7; and
   `self.turnbacks_enabled()` becomes `self.w.net.turnbacks_enabled()`. Never T-8418's loop whole. Later here: the ten save tests, held saves, edit-work typical and big, a game run.
 
-t8565 has an open builder session.
+t8565 has an open builder session: remove the tree only once that has ended.
 
 - **claude/t-8414**: don't land it. The new plan of T-8438 replaces it.
 - Folder `.tw-trees/t8551` is half removed (its work is on master); `remove` refuses it.
