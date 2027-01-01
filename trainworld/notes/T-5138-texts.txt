@@ -1,0 +1,37 @@
+Shared maps: every new text, after a text check (Neon, January 1). Nothing of it is switched on yet.
+{name} and {names} are filled in by the game. Words on buttons are in [brackets].
+This file has the final wording; the plans T-5138-A4 and T-5138-A5 say where each goes.
+
+SHARING A GAME (window on a saved game)
+  Icon's hover and the window's title:  Share with friends
+  Once it is shared, icon's hover:      Shared with {names}
+  If everyone left:                     Shared with nobody right now
+  In the window:                        Friends can build in this game, one person at a time.
+                                        They get the whole game, including drawings and money history, and can make a copy.
+  Only if it's on Community daily:      This game updates on Community once a day, with everyone's changes.
+  Under the list of friends:            Up to 5 friends
+  Button, the first time:               [Share]
+  Taking someone off:                   Remove {names} from this game? They can't open it anymore.  [Remove] [Cancel]
+  Stopping:                             Stop sharing this game? No one else can open it anymore.  [Stop sharing] [Cancel]
+  Deleting a shared game, added line:   Anyone you share it with loses it too.
+  Someone picked isn't a friend now:    Someone here isn't your friend anymore. Check the list and try again.
+  A friend is already on 20 games:      A friend you picked can't be added right now.
+
+IN YOUR FRIEND'S LIST OF GAMES
+  Heading:                              Shared with me
+  On the game's row:                    From {name}  [Leave]
+  Dot's hover:                          New shared game
+  Leaving:                              Leave "{game}"? You can't open it unless it's shared with you again.  [Leave] [Cancel]
+
+WHILE SOMEONE ELSE HAS THE TURN
+  You try to build or save:             {name} is building. You're watching.
+  The same, if they have no name:       Someone else is building. You're watching.
+  The same, if nobody is building:      You're watching. Ask for a turn to build.
+  While the newest version loads:       Loading the newest version
+
+WHEN SOMETHING GOES WRONG
+  No connection:                        Can't reach the server. If someone else builds before you're back, your changes go into your own copy.
+  Someone built before you could save:  {name} built here before your changes were saved. You're in your own copy now, with your changes.
+  The same, if they have no name:       Someone else built here before your changes were saved. You're in your own copy now, with your changes.
+  You were taken off the game:          This game isn't shared with you anymore.
+  The same, if you had changes:         Your changes are in your own copy.

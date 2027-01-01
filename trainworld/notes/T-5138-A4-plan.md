@@ -28,6 +28,8 @@
 
 **Names of friends of friends.** In A4 a friend only ever sees the owner's name, so nothing waits on her answer. The server already sends an empty name for a stranger; A6 prints "another player" for it. **A yes changes**: `turnPerson` on the server gives every name on the map, `withMe` rows get `people`, the row could read "From Alice, with Cleo", and the window tells the owner that everyone sees each other's names. About 20 lines.
 ## 2. New text (all new unless marked; keys `withFriends.*`)
+**Final wording: notes/T-5138-texts.txt** (text check 01-01); the table below says where each goes. In the window, `Shared with {names}` shows only when the ticked list isn't there.
+
 | Where | Text |
 |---|---|
 | Icon's hover, window title | Share with friends |
