@@ -80,6 +80,8 @@ In a new game after the rebuild, trains on these lines run all the way round and
 - Without a track build: the network step over the 63 changes exactly the lines in the table. **Stop and report** otherwise.
 - At the rebuild (`tyo mad wuh sin hij ist lis mel mos sha xia zhe`): each ring is a loop with one station where it closes, and no line stops running. Cities with a line fewer need `--accept` with the reason.
 
+**From the check (01-01, "simplest"):** a route of fewer than three stops never closes (the trial script had it, the text above leaves it out), and the rule on the longest hop refuses; the trial only logged it. Any line closed beyond the table of 11 is a fault. The line graphs of all 39 countries are in data/work/realgraph-lines again, so Lisbon can be laid.
+
 ## Production files
 - `trainworld/pipeline/realnet.py#load_osm#nearest_drawing#closes`
 - `trainworld/pipeline/calib_tyo.py#paths#cmd_trips`
