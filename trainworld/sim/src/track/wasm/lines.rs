@@ -129,7 +129,8 @@ impl TrackApi {
         self.w.net.line_ok(id) && self.w.net.line_exact[id as usize]
     }
     /// Switching off keeps the runs but may change ridership when both ways now share one stop list. An end's list of
-    /// platforms stays either way, but for one whose trains turn past the station: on, it would turn them there.
+    /// platforms stays either way, but for one whose trains turn past the station: on, it would turn them there. Off, an end
+    /// at a Terminal without a list is given one, as every automatic end there has.
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if !self.w.net.line_holds_track(id) {
@@ -157,6 +158,17 @@ impl TrackApi {
         }
         if d.path.is_empty() {
             return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
+        }
+        if !on {
+            for r in 0..2 {
+                // (a list of one is the player's choice)
+                if d.circuit.runs()[r].last().is_none_or(|s| s.lit != 0) {
+                    continue;
+                }
+                if let Some(keys) = self.second_platform(id, r, false) {
+                    d.circuit.change_stop(r, d.circuit.runs()[r].len() - 1, |s| s.light(keys));
+                }
+            }
         }
         d.sync_stops(&self.w.net);
         self.run(Op::Line { id, data: Some(d) })

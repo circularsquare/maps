@@ -133,7 +133,7 @@ export const TRAITS: Record<OpName, Traits> = {
   dropStop: STOP,
   endLineAt: LINE_STOPS,
   stopPassed: LINE_STOPS,
-  lineExact: { lineStops: true, demand: "neutral" },
+  lineExact: LINE_STOPS,
   finalizeLineCrossovers: { ...BUILD, tidyUp: true },
   acceptCrossoverOffer: TRAINS,
   dropCrossover: LINE_STOPS,

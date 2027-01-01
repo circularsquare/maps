@@ -1469,7 +1469,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   counted quicker than 240 s, so no turnaround setting beats 30). Each turn carries its own platform
   set (E30, T-7000/T-7005): a run end takes its arrival platform track from `LineSvc::ends` (`Network::end_turn`),
   plus, at a terminal, the other platforms in the end stop's list (`RunStop::lit`) that trains have a way in to
-  and a way out of. Clicks on the platforms set the list (R93); without one it uses its own alone. A new end, and an automatic one whose station gets a terminal, is given its list by the game ("Platform picks"); a partway reversal stands on its arrival platform track alone.
+  and a way out of. Clicks on the platforms set the list (R93); without one it uses its own alone. A new end, an automatic one whose station gets a terminal, and one without a list that becomes automatic when exact stops are turned off, is given its list by the game ("Platform picks"); a partway reversal stands on its arrival platform track alone.
   `Network::turn_ways` finds the ways: from the platform outward on the side trains arrive, over the
   fewest crossovers, then the shortest, to where the track meets the line's own run in and its run out, up to 450 m
   or as far as the crossover the line itself turns over. A crossover the player placed counts like any other.
@@ -1973,7 +1973,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   and its number, below). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path or train (an end keeps its list of platforms). Switching back keeps the runs
-  but can change the line's ridership when demand counts both ways on one list with a passed stop.
+  but can change the line's ridership when demand counts both ways on one list with a passed stop, or when an end at a
+  terminal that has no list is given one (above).
   On switching back, an intermediate stop served in only one direction keeps that direction through later edits
   where the player can set it one way and the track does not force it. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line

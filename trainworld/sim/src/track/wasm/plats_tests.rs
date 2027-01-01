@@ -1190,10 +1190,47 @@ fn an_arrow_at_a_terminal_is_a_stop_like_any() {
         a.w.settle_owed();
         let on = lit_at(&a, l, east);
         assert!(runs(&a, l) && on.contains(&arrow) && on.len() == 2, "{} lit, a stop past the end: {:?}", lit.len(), a.w.net.line_runs(l));
+        // Exact stops off with the arrow still lit: the line runs the way it did, and gets no signs where it turns past East.
+        let way = a.stored_paths(l).map(|p| p.to_vec());
+        assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert!(runs(&a, l) && a.stored_paths(l).map(|p| p.to_vec()) == way, "{}", a.issues());
+        if lit.len() == 2 {
+            assert_eq!(lit_at(&a, l, east), on);
+        }
+        assert_eq!(a.undo(), 0);
+        a.w.settle_owed();
+        assert!(a.line_exact(l) && lit_at(&a, l, east) == on);
         assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
         a.w.settle_owed();
         assert!(runs(&a, l) && !lit_at(&a, l, east).contains(&arrow));
         assert_eq!(signs_at(&a, l, east).len(), 2, "taken off, the signs are back");
+
+        // Exact stops off lights both signs again where the arrow took the end's list, and leaves a chosen one alone.
+        let look = |a: &TrackApi| {
+            let net = &a.w.net;
+            let crossovers = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.is_crossover_single(e)).count();
+            (a.cash(), crossovers)
+        };
+        let (was, held) = (look(&a), lit_at(&a, l, east));
+        assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
+        stands_at_east(&mut a, (l, east), true, lit, &format!("{} lit, Exact stops off", lit.len()));
+        assert_eq!(look(&a), was, "nothing laid or paid");
+        assert_eq!(a.undo(), 0);
+        a.w.settle_owed();
+        assert!(a.line_exact(l) && runs(&a, l) && lit_at(&a, l, east) == held, "one undo is back in Exact stops");
+    }
+
+    // A chosen sign, and the arrow, stay the only one lit through Exact stops on and off.
+    for (button, turns) in [(signs[0], true), (signs[1], true), (arrow, false)] {
+        let (mut a, l, east, ..) = terminal_with_track_past();
+        let other = signs.iter().find(|&&s| s != button).unwrap();
+        // (a lit sign clicked goes out, which leaves the other)
+        let click = if turns { *other } else { button };
+        assert_eq!(a.platform_stop(l, east, click.0, click.1), 0, "{}", a.issues());
+        stands_at_east(&mut a, (l, east), turns, &[button], "chosen");
+        assert_eq!((a.set_line_exact(l, true), a.set_line_exact(l, false)), (0, 0), "{}", a.issues());
+        stands_at_east(&mut a, (l, east), turns, &[button], "chosen, Exact stops on and off");
     }
 }
 

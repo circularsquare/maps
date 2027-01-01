@@ -254,7 +254,7 @@ export type EditOp =
   | { op: "dropStop"; line: number; station: NodeId }
   | { op: "endLineAt"; line: number; index: number }
   | { op: "stopPassed"; line: number; station: NodeId }
-  /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */
+  /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no route moves */
   | { op: "lineExact"; line: number; on: boolean }
   | PlaceOut | PlaceStop | PlaceVia
   /** T-5049: finalize auto-placed blueprint crossovers on exiting Edit stops (promotes built-host crossovers and cleans up stale blueprints) */

@@ -103,7 +103,8 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
     case "endLineAt":
     case "turnEnd":
     case "openLoop":
-    case "stopPassed": {
+    case "stopPassed":
+    case "lineExact": {
       const l = w.save.lines.find((x) => x.num === op.line);
       if (!l) return false;
       const st = w.lineStats[l.id];

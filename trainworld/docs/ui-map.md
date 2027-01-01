@@ -1158,7 +1158,7 @@ on a click, its hover the line's name over its before and after.
   below) the estimate is the note and goes after 8 s [T-2682]. The line panel and the Lines
   tab keep their "calculating..." figures.
 - **Which edits**: all edits except those marked neutral in `workers/editTraits.ts` (line look,
-  group changes, `lineExact`, `fareRef` and loans). That includes trains, headways, stops, lines,
+  group changes, `fareRef` and loans). That includes trains, headways, stops, lines,
   cars, high speed, track, stations, construction, fares, undo and redo. Edits made while demand settles from earlier
   ones add up: the note is the change since the last settled state.
 - **Settled**: the day shown's demand result is final, demand is not updating, no city is loading,

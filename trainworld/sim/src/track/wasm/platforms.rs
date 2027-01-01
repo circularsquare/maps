@@ -921,13 +921,19 @@ impl TrackApi {
                 if !self.w.net.line_runs(l)[r].last().is_some_and(auto) {
                     continue;
                 }
-                if let Some((keys, ..)) = self.free_platforms(l, r, self.turnbacks_enabled()).and_then(|all| all.into_iter().find(|x| x.1)) {
+                if let Some(keys) = self.second_platform(l, r, self.turnbacks_enabled()) {
                     self.light_end(l, r, keys, &mut laid);
                 }
             }
         }
         self.unsketch_laid(&mut laid);
         laid.ops
+    }
+
+    /// The platform the end of line `l`'s run `r` has at a Terminal and the one beside it that fewest other lines use, as
+    /// keys. `lays` as in `free_platforms`.
+    pub(super) fn second_platform(&self, l: u32, r: usize, lays: bool) -> Option<u16> {
+        self.free_platforms(l, r, lays)?.into_iter().find(|x| x.1).map(|x| x.0).filter(|keys| keys.count_ones() > 1)
     }
 
     /// `move_end` once the crossovers that let trains out of the platforms `keys` are laid. None stays where it can't.
