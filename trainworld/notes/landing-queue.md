@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 01-01 02:10)
+# Trees waiting to land (landing agent, 01-01 07:30)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,8 +16,18 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Last in (01-01 and 12-31, newest first): T-7201 step 1 (1af347bd0, open for the data run), T-8576 (fdae92c47, the orchestrator closes it; ten lines pinned), T-8332 (69be371bf, root cores.py in c5797e628), T-8590 round two (fdd1b4937, open for the 0.6 changelog), T-8615 landing 2 (9b58e0ef2), T-8614 landing 1 (54fd39f6e, open for landing 2; tree kept), T-8632 (0107844c8), T-8635 (4423e24f9), T-8627 (113b3030a), T-6436 (d870d8228), T-8622 (f5e078563), T-8623 (88baadf90), T-8630 (9bb14124f and 952a7552e, open for TASKS.md), T-8597 (b5bddb452), T-8628 (4d32eb2d2), T-8589 (c44739298), T-8624 (4434a0c14), T-8615 landing 1 (de4556766, open for landing 2, the darker line; its tree t8615 stays), T-8591 (814806fb6), T-8599 with T-8600 and T-8601 (2731c5dcc), the Load to break even hover (60c62c08f), the Track window's text cuts (99c42acb4), T-8621 (cbae63a40), T-8618 with T-8619 (8e622467e), T-8606 (9dbf1e5e6), T-8617 (341574a74), T-8596 (a1391a530), T-8616 (3962b2285), T-8605 with T-8608 and T-8613 (47393f438), all closed. Still open from before: T-8590 (its last round), T-8582 (B2), T-8581 (a phone look and a timed start).
-Running: the joint round of T-8626, T-8620, T-8366 and T-8637 in stack164: full Rust, WASM, app tests, held saves, trains an hour, edit work, riders on the typical and the big save. All figures must be equal to master's. Master's riders: 10,159,434.303 on the typical save's 50 lines.
+Last in (01-01, newest first): T-8463 (1d60ab8bd), T-8294 (249459fad), T-8308 (57c1ff865), T-8636 (efa408065), T-8292 (a8141a84d, open: part 2 after 0.6), T-8626 (46adfa2be), T-8643 (1d10ac5fe), T-8637 (472db8a87), T-8366 (26d0fca89), T-8620 (7f58b5761), T-8634 step 1 (6e5229d71, open for the data run), T-8246 with T-8228 (1aace2a80), T-8625 (420ba8fa4), T-8631 (2c2acb981), T-7201 step 1 (1af347bd0, open for the data run), T-8576 (fdae92c47), T-8614 landing 1 (54fd39f6e).
+Running: one `finish` of T-8649, T-8648, T-8574 and T-8571.
+**Riders bases**: `figures --player` gives a sight to every open zone within reach, the game only to the zone whose boundary it is. From T-8614's landing 2 on, riders of `figures` can't be compared with earlier ones; compare old and new on the sights both give to the same zones, and the built game for the rest.
+**Memory of the trip workers' WASM** (MB a worker, `perf_bench run`, 01-01; the sizes seem to grow in steps of about 32):
+
+| | Typical | Sum | Big | Sum |
+|---|---|---|---|---|
+| 0.5.2 | 161, 129, 161, 33 | 484 | 673, 801, 769, 33 | 2,276 |
+| master 249459fad | 161, 129, 193, 65 | 548 | 705, 865, 801, 33 | 2,404 |
+| with T-8463, T-8614 landing 2, T-8648 | 161, 129, 193, 65 | 548 | 705, 865, 801, 33 | 2,404 |
+
+Settled in all: typical 1,803 in 0.5.2, 1,786 on master; big 5,114 and 5,136.
 **Held saves:** ten running lines that had no entry were pinned on 01-01 (T-8576). On master's WASM of 9b58e0ef2: 42 saves, 1,899 running lines, no other failure. Compare with zero.
 **World data:** the real networks are at save level 138. A fix for the networks held back for too few trains may still come as its own landing.
 
@@ -38,9 +48,9 @@ Running: the joint round of T-8626, T-8620, T-8366 and T-8637 in stack164: full 
 
 ## Next, in this order
 
-- **T-8626, T-8620, T-8366, T-8637** (trees t8626, t8620, t8366, t8637): read, no findings. In one `finish --and` once stack164's round is clean; each task closes. T-8463 waits for T-8366, T-8294 and T-8639 for T-8637.
-- **t8292, t8308, t8636**: the next sim round, each after its review. T-8308 changes four lines' trains, no trips.
-- **T-8614** landing 2 (tree t8614): islands by ferry or cable car.
+- **T-8614** landing 2 (tree t8614): held. All checks pass, but in the game 188 of the big save's 331 lines move, 15 over 1%, X1 Tel Aviv-Ramla-Jerusalem by -18%: sights near a zone border now count for one zone. Its builder looks whether visitors still reach them. Keep stack166 and perfbench/dist/landing-base and landing-166 for it.
+- **T-8642** (tree t8642): read, no findings. Right after T-8614's landing 2; both change M36 in demand-rules.md, keep t8614's. Stays open for the data run.
+- After the release branch is made: t8646, t8650, t3077 (shared maps, switched off). Later: t8573.
 - **T-8595** (tree tbus): held. Anita, 12-31: all the bus changes go out together. Reviewed, no findings; keep the tree.
 - T-8438 goes after 0.6.
 - An app tree made before a sim/ landing fails the typecheck on missing TrackApi functions: run its own `agent_cargo.py wasm` first.
