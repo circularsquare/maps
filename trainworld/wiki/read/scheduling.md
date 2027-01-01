@@ -2,9 +2,9 @@
 
 You tell a line how many trains to run, and the game works out the timetable.
 
-**Three levels.** A line has a train count for high, medium and low demand. High runs in the morning peak, midday and evening peak, medium in the evening and low at night ([rush hours](rush-hours.md)), every day, at the hours in the schedule window. A new line starts at none at every level, so you set each one. A line given trains at high alone stops running when high ends.
+**Three levels.** A line has a train count for high, medium and low demand. High runs in the morning peak, midday and evening peak, medium in the evening and low at night ([rush hours](rush-hours.md)), every day, at the hours in the schedule window. A new train or cable car line starts at none at every level, so you set each one, unless you've saved default headways for its mode in the schedule window. Bus and ferry lines start with some already running. A line given trains at high alone stops running when high ends.
 
-**Counts or headways.** A count is a whole number of trains on the whole line, both directions together. The game turns it into a gap between trains from the round trip: running time, dwell at the stops, the turnaround at the ends and any waiting. A line in headway mode keeps a gap instead, from one minute up to 4 hours, and the game works out how many trains that takes. Zero means no trains.
+**Counts or headways.** A count is a whole number of trains on the whole line, both directions together. The game turns it into a gap between trains from the round trip: running time, dwell at the stops, the turnaround at the ends and any waiting. A line in headway mode keeps a gap instead, up to 4 hours, and the game works out how many trains that takes. Zero means no trains.
 
 If the round trip leaves time over, the extra trains wait at the ends, half at each. If the line asks for more trains than its track can carry, the extras wait at the ends too and the panel warns ([line capacity](line-capacity.md)). Congestion lengthens the round trip, so the same count gives wider gaps.
 
@@ -19,6 +19,8 @@ If the round trip leaves time over, the extra trains wait at the ends, half at e
 **Nudging.** In a rail line's schedule window you can move a weekday row's departures earlier or later, up to half a gap either way. The game then keeps that row where you put it, and other lines are set around it. A line timed just behind it moves with it. Weekends follow the weekdays. Back at zero, the game sets the row again at the line's next change. Where lines share track and stops, their trains' spacing sets the wait there ([waiting and changing](waiting-and-changing.md)), so a nudge that changes that wait by more than 5 seconds calculates trips.
 
 **Moving one train.** Click a train in the schedule window's timetable or chart, then use the arrows over its column to run it earlier or later, a minute a click. It can move as far as its train still makes its next departure with its own waits for faster trains, and stays a minute or more from the line's other trains. Earlier, it can go only as far as its train has arrived. A train starting or ending its day can move hours. A train can't be moved past midnight. Weekdays and weekends are moved apart. A train timed behind or ahead of it moves with it. "Reset" puts the moved trains back.
+
+**Exact.** The schedule window can switch any line from Simple to Exact, except bus, ferry and cable car lines. There each direction has its own number of trains a day, and you can click the timetable or chart to place a departure.
 
 **Stop time.** In Exact, choose a station above the departures board. The window usually opens at a station with Stop time boxes. You can give each visit a longer stop of up to an hour in either direction. It applies all week. Enter the normal time to clear it. Trains may wait longer to let another train pass. At an end where trains turn back you can't set it: the window says how long they stand there, which follows from the other stop times and the departures. Switching to Simple clears the times you set.
 

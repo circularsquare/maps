@@ -208,6 +208,11 @@ pub const WATER_COST: f64 = 2.0;
 pub const STATION_FIXED_200: f64 = 50.0;
 pub const STATION_LEVEL_200: [f64; LEVELS] = [175.0, 150.0, 125.0, 100.0, 75.0, 25.0, 40.0, 55.0, 70.0, 85.0, 100.0];
 pub const SINGLE_TRACK_STATION: f64 = 0.7;
+/// The share of a station's price that is the same whatever its length; the rest is in proportion to it, whole at 200 m.
+pub const STATION_LENGTH_FIXED: f64 = 0.4;
+/// A tram stop's price on the ground, US$M, and off it the share of a train station's by level.
+pub const TRAM_STOP_COST: f64 = 4.0;
+pub const TRAM_STOP_SHARE: f64 = 0.2;
 pub const JUNCTION_KM: f64 = 0.25;
 pub const FLYOVER_KM: f64 = 0.6;
 pub const FLAT_CROSSING_KM: f64 = 0.1;
@@ -579,7 +584,7 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_price: StationPrice::RailShare { ground: 4.0, share: 0.2 },
+    station_price: StationPrice::RailShare { ground: TRAM_STOP_COST, share: TRAM_STOP_SHARE },
     station_rate: StationRate::Stop,
     quote_rows: (STREET_TRAM_ROW, STREET_TRAM_ROW + SINGLE_ROW_OFFSET),
 };
@@ -605,7 +610,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     conflict_s: 45.0,
     platform_margin_s: 60.0,
     platform: (20, 80),
-    station_price: StationPrice::RailShare { ground: 4.0, share: 0.2 },
+    station_price: StationPrice::RailShare { ground: TRAM_STOP_COST, share: TRAM_STOP_SHARE },
     station_rate: StationRate::Stop,
     quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
 };
@@ -669,6 +674,8 @@ const RUBBER_TRACK: TrackSpec = TrackSpec {
 
 /// A cable's price a km at any height, US$M, towers included.
 pub const CABLE_COST_KM: f64 = 10.0;
+/// A cable car station's price, US$M, at any height, over water too.
+pub const CABLE_STATION_COST: f64 = 10.0;
 
 /// One price anywhere: only its towers touch the ground. It runs straight and turns at a tower or a station's end, on a corner
 /// that leaves its inner track 1 m; the smallest curve is half a metre under that, as places are kept to the millimetre. The
@@ -681,7 +688,7 @@ const CABLE_TRACK: TrackSpec = TrackSpec {
     min_radius: 2.5,
     corner_radius: Some(3.0),
     ring: true,
-    station_price: StationPrice::Flat(10.0),
+    station_price: StationPrice::Flat(CABLE_STATION_COST),
     station_rate: StationRate::Cable,
     upkeep: 0.2,
     level_mult: [CABLE_COST_KM / BASE_COST_PER_KM; LEVELS],

@@ -297,7 +297,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A station costs US$10M at any level, even over water. It has two 20 m side platforms and takes neither Terminal nor Passing tracks.
   At a middle station you can start or end another cable on the nearest free level. Place a separate station
   on it and give it its own line. The new end station stands 13 m along its cable from the old station's middle.
-  Riders can change between them under the usual 100 m rule.
+  The two stations count as one for riders, as any within 100 m do (demand-rules.md M98).
   Each vehicle has one cabin. The line uses Simple schedules and automatic stops only.
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere). (Anita, 2026-10-08; not individually
@@ -1454,8 +1454,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   and junction moves 45 s
 - single-track section between passing points (every station with two tracks: held from the stop of
   the loop station at each end, as while loops were only drawn, `loop_reach`: where the run's entry next to the section is
-  directed track from a station within its platform's reach, `loop_run_out` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, halved by T-4662), each pass on its own unless the train is off the section no longer than that margin, counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone): a headway each way of
-  about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that every
+  directed track from a station within its platform's reach, `loop_run_out` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, halved by T-4662), each pass on its own unless the train is off the section no longer than that margin, counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone); single track that every
   running train uses one way (whatever its set way: her 12-10), or set one way, or one way by its
   run's joins (6.1) takes the track-section rule above, per direction
 - platform track: each train holds the platform track it arrives on, dwell + 60 s per stopping train, 40 s per passing

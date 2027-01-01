@@ -759,10 +759,10 @@ fn track_cost_parts_span(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrai
 }
 
 /// Station cost, US$M: the 200 m price for its level (a fixed part and a part by level) scaled by
-/// `0.4 + 0.6 x length / 200`.
+/// `STATION_LENGTH_FIXED` of that whatever the length, the rest times length / 200.
 pub fn station_cost(level: Lv, platform: u16, tracks: u8, wet: bool) -> f64 {
     let base = STATION_FIXED_200 + level.blend(|l| at_level(&STATION_LEVEL_200, l));
-    base * (0.4 + 0.6 * platform as f64 / 200.0)
+    base * (STATION_LENGTH_FIXED + (1.0 - STATION_LENGTH_FIXED) * platform as f64 / 200.0)
         * if tracks == 1 { SINGLE_TRACK_STATION } else { 1.0 }
         * if wet { WATER_COST } else { 1.0 }
 }

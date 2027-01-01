@@ -2,9 +2,9 @@
 
 A cable car line is a cable with little cabins going round all day, one every few seconds. Nobody checks a timetable. The wait is half the gap between cabins.
 
-**Building it.** Tick Cable car in the Modes window, then draw it like track. It is always two cables, one each way, up in the air. Towers stand at the ends and bends, and in between so that no two are more than {{sim/src/track/params.rs:TOWER_GAP_M|0}} m apart. A km costs US${{sim/src/track/params.rs:CABLE_COST_KM}}M over flat ground, hills and water alike, towers included. It goes over roads, buildings and other track at another level. A station has two short platforms and costs the same at any height, even over water.
+**Building it.** Tick Cable car in the Modes window, then draw it like track. It is always two cables, one each way, up in the air. Towers stand at the ends and bends, and in between so that no two are more than {{sim/src/track/params.rs:TOWER_GAP_M|0}} m apart. A km costs US${{sim/src/track/params.rs:CABLE_COST_KM}}M over flat ground, hills and water alike, towers included. It goes over roads, buildings and other track at another level. A station has two short platforms and costs US${{sim/src/track/params.rs:CABLE_STATION_COST}}M at any height, even over water.
 
-**One line a cable.** No branches, no second line on it, and it only joins other cable. At the end of a line the cabins go round to the other cable.
+**One line a cable.** No branches, no second line on it, and it only joins other cable. At the end of a line the cabins go round to the other cable. A new cable car line starts with no cabins, so set how often they come on its panel.
 
 **Slow, and that's fine.** Cabins go {{sim/src/track/params.rs:CABIN.top_kmh|1}} km/h and stop for {{sim/src/track/params.rs:CABIN.dwell_s|0}} seconds at each station. Hills and water add nothing to the price, so a short hop up a slope or over a river suits a cable well.
 

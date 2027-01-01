@@ -21,7 +21,7 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 
 ## What track costs
 
-- [levels and tunnels](levels-and-tunnels.md): What does a km cost at each height, and when does a viaduct beat the ground?
+- [levels and tunnels](levels-and-tunnels.md): What do a km of track and a station cost at each height, and when does a viaduct beat the ground?
 - [terrain](terrain.md): How much do hills add, and where don't they count?
 - [water](water.md): How do bridges get made, what do they cost, and how long can they be?
 - [upkeep](upkeep.md): What does built track cost every day?

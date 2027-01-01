@@ -36,7 +36,25 @@ High-speed track is 1.5 times the price of train track. For train, high-speed, t
 
 **Single track to double, and back.** To add a second track beside single track, select it and press the + above or below the selection bar's picture of the tracks. The new track goes in as a blueprint beside the existing one and runs past stations without a platform ([tracks](tracks.md)). To take double track back to single, use the Delete tool's One track mode: it removes one track out to the next station or junction, leaving stations with their two tracks so trains can still pass there.
 
+**Stations** are paid for on top of the track. A train, high-speed, monorail, rubber-tired metro or maglev station costs this much, in US$ millions, by level and platform length:
+
+| Level | 100 m | 200 m | 400 m |
+|---|---|---|---|
+| Viaduct | 63.0 | 90.0 | 144.0 |
+| Ground | 52.5 | 75.0 | 120.0 |
+| Cut and cover | 87.5 | 125.0 | 200.0 |
+| Bored tunnel | 105.0 | 150.0 | 240.0 |
+| Deep tunnel | 122.5 | 175.0 | 280.0 |
+
+Platforms run from 60 to 400 m on train track, and other modes have their own limits. A station with one track, or on a passing loop, costs 70% of that. A station over water costs 2 times as much.
+
+- A tram stop is US$4M on the ground whatever its length. Off the ground it is 20% of a 200 m train station at that level.
+- A [cable car](cable-cars.md) station is US$10M anywhere.
+- A [port](ferries.md) is US$10M and a [bus station](brt.md) US$2M. A bus stop on the street is free.
+
+What you can add to a station is in [station upgrades](station-upgrades.md).
+
 What the ground is like adds more: see [terrain](terrain.md). Water does too: see [water](water.md). Then the track costs money every day: see [upkeep](upkeep.md).
 
 Exact rule: `docs/track-and-service.md` "Construction prices", and "Placing stations, curve speed and levels" for how levels and ramps fit, and "Rebuilding constructed track" for changing built track.
-In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, `tracks_share`, also `track_upkeep` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`
+In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, `tracks_share`, also `station_cost`, `station_cost_k`, `track_upkeep` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`

@@ -36,7 +36,25 @@ High-speed track is {{sim/src/track/params.rs:HSR_COST}} times the price of trai
 
 **Single track to double, and back.** To add a second track beside single track, select it and press the + above or below the selection bar's picture of the tracks. The new track goes in as a blueprint beside the existing one and runs past stations without a platform ([[tracks]]). To take double track back to single, use the Delete tool's One track mode: it removes one track out to the next station or junction, leaving stations with their two tracks so trains can still pass there.
 
+**Stations** are paid for on top of the track. A train, high-speed, monorail, rubber-tired metro or maglev station costs this much, in US$ millions, by level and platform length:
+
+| Level | {{sim/src/track/params.rs:PLATFORM_MAX / 4|0}} m | {{sim/src/track/params.rs:PLATFORM_MAX / 2|0}} m | {{sim/src/track/params.rs:PLATFORM_MAX|0}} m |
+|---|---|---|---|
+| Viaduct | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[6]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 4 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[6]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 2 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[6]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 200)|1}} |
+| Ground | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[5]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 4 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[5]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 2 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[5]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 200)|1}} |
+| Cut and cover | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[4]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 4 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[4]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 2 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[4]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 200)|1}} |
+| Bored tunnel | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[3]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 4 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[3]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 2 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[3]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 200)|1}} |
+| Deep tunnel | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[2]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 4 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[2]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 2 / 200)|1}} | {{sim/src/track/params.rs:(STATION_FIXED_200 + STATION_LEVEL_200[2]) * (STATION_LENGTH_FIXED + (1 - STATION_LENGTH_FIXED) * PLATFORM_MAX / 200)|1}} |
+
+Platforms run from {{sim/src/track/params.rs:PLATFORM_MIN}} to {{sim/src/track/params.rs:PLATFORM_MAX}} m on train track, and other modes have their own limits. A station with one track, or on a passing loop, costs {{sim/src/track/params.rs:SINGLE_TRACK_STATION * 100|0}}% of that. A station over water costs {{sim/src/track/params.rs:WATER_COST}} times as much.
+
+- A tram stop is US${{sim/src/track/params.rs:TRAM_STOP_COST}}M on the ground whatever its length. Off the ground it is {{sim/src/track/params.rs:TRAM_STOP_SHARE * 100|0}}% of a {{sim/src/track/params.rs:PLATFORM_MAX / 2|0}} m train station at that level.
+- A [[cable-cars|cable car]] station is US${{sim/src/track/params.rs:CABLE_STATION_COST}}M anywhere.
+- A [[ferries|port]] is US${{sim/src/track/params.rs:PORT_COST}}M and a [[brt|bus station]] US${{sim/src/track/params.rs:BRT_STATION_COST}}M. A bus stop on the street is free.
+
+What you can add to a station is in [[station-upgrades]].
+
 What the ground is like adds more: see [[terrain]]. Water does too: see [[water]]. Then the track costs money every day: see [[upkeep]].
 
 Exact rule: `docs/track-and-service.md` "Construction prices", and "Placing stations, curve speed and levels" for how levels and ramps fit, and "Rebuilding constructed track" for changing built track.
-In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, `tracks_share`, also `track_upkeep` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`
+In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, `tracks_share`, also `station_cost`, `station_cost_k`, `track_upkeep` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`
