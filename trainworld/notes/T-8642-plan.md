@@ -12,6 +12,8 @@ Planner, 2027-01-01, read only. Scripts and answers: `artifacts/trainworld/scrat
 
 7. From the plan check, all taken. (a) The shipwreck class and its subclasses come from one more named query in `fetch_gone` through `ask_kept`, so the saved Wikidata answer isn't fetched again; the builder asks it live once into its scratch. (b) The wreck rule sits in `build`, where closed places leave, with a unit test: a wreck over 600 m out leaves, one within 600 m stays, one with a visitor figure stays, a subclass counts as a wreck. (c) Lookups and the count on the captured data run from scripts in the builder's scratch folder; nothing is written to `trainworld/data`. (d) The report line for lakes reads `classes` and `kinds`, and famous nature's rows too, so Qiandao Lake can't slip past it.
 
+8. World data, 01-01: the sim takes sights up to 3 km from the nearest homes or jobs (`ATTRACTION_REACH_M`, was 2 km; T-8614's second landing), and the list follows. `aosm.REACH_M` (3,000 m) says which sights are listed or stand too far out at sea, sandbars included; `aosm.AROUND_M` (2,000 m) counts the people and jobs around a place and weighs famous nature's hotel towns, which were fitted with it. The wreck rule keeps its 600 m.
+
 ## Say first
 - **The task's premise is out of date. Goat Island and Belle Isle are not cut off once landing 2 of T-8614 gives each sight to one zone.** Their own zones, Buffalo and Detroit,
   have the bridges in the walking raster, and the land there holds cells of the main land part. They looked cut off only from the Canadian neighbors' packs (St. Catharines, Windsor), which were built without US roads.

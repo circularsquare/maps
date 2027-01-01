@@ -13,7 +13,8 @@ spite of its nature class. Kept at
 `MIN_VISITORS` or more. Where one attraction lies inside another
 (P276 location or P361 part of: the Louvre Museum in the Louvre Palace) or two sit within `SAME_M`
 of each other, only the larger is kept: they draw the same visitors. A place that Wikidata or OSM says is gone,
-shut, never built or a government office is left out (`gone_ids`), and so is a bank out at sea (`SHOALS`).
+shut, never built or a government office is left out (`gone_ids`), and so is a bank or an uncounted wreck out
+at sea (`out_at_sea`). A place whose Wikidata point is out in the water is moved to where its visitors go (`SPOTS`).
 Famous mountains, lakes, parks and the like come from a rule of their own (`famous_nature`), on top of the rest.
 Output: {"rows": [[qid, name, lon, lat, visitors a year, source, icon], ...]}, source 0 a visitor
 figure, 1 the estimate, 2 an OSM place; icon one of `ICONS`; rows with a figure first, each part by visitors,
@@ -62,6 +63,17 @@ PANDEMIC = {2020, 2021}
 # A place that is nothing else counts only within aosm.REACH_M of a pack's homes or jobs: most are banks out at sea (Dogger Bank), which would
 # take a share of their country's tourists and draw nobody.
 SHOALS = {"Q28337": "shoal", "Q217101": "spit", "Q498274": "tombolo"}
+# With its subclasses (fetch_gone). Only divers go to a wreck this far from every home and job.
+SHIPWRECK = "Q852190"
+# Wrecks that stay: aground and seen from the shore.
+ASHORE = {
+    "Q3841717": "MV Panagiotis, on Navagio beach",
+    "Q117086872": "Demetrios II, at Paphos",
+    "Q5277621": "the Dimitrios, at Gytheio",
+    "Q2877353": "SS Oakburn and Bos 400, near Cape Town",
+}
+# Further than this from every home and job is out in the water.
+OFFSHORE_M = 600.0
 # With their subclasses.
 KINDS = {
     "Q33506": "museum", "Q43501": "zoo", "Q2281788": "aquarium", "Q194195": "amusement park",
@@ -133,11 +145,22 @@ LEFT_OUT = {
     "Q2008622": "Oatlands Palace: demolished in the 1650s",
     "Q812569": "Baynard's Castle: burnt in 1666; its remains are underground",
     "Q7662965": "Syonan Jinja, Singapore: destroyed in 1945",
+    "Q940892": "Guaira Falls: under the Itaipu reservoir",
+    "Q28059934": "Shiv Smarak: not built, the state halted the work in January 2019 and no opening date is set",
     # famous nature (T-8634)
     "Q216894": "Mount Arafat: its pilgrims are in the mosques' counts",
     "Q970717": "Kathmandu Valley: a region people live in",
     "Q2361576": "Kashmir Valley: a region people live in",
     "Q1137542": "Fuji-Hakone-Izu National Park: Mount Fuji is a row of its own, and this one's point is about 80 km from it, in Izu",
+}
+# Wikidata's point is out in the water: where visitors go instead, (lon, lat, the sight).
+SPOTS = {
+    "Q4921017": (120.68029, 31.31143, "Jinji Lake, Suzhou: its scenic area's park on the west shore"),
+    "Q2470528": (119.0333, 29.6020, "Qiandao Lake: the lake town"),
+    "Q3595346": (79.84188, 10.81825, "Nagore Dargah: the shrine itself"),
+    "Q12603151": (128.87855, 35.23527, "Suro Tomb: in Gimhae"),
+    "Q839287": (117.27015, 34.68471, "Nansi Lake: the Weishan Lake visitor centre at the boat pier"),
+    "Q835789": (124.42243, 45.20767, "Chagan Lake: the fishing museum in its tourist area"),
 }
 # A figure above this is a whole institution's (the Smithsonian's 30M) or a slip (281M for the
 # Royal Ontario Museum): the place is sized by the budget instead, which stops here too. The largest
@@ -343,6 +366,7 @@ def fetch_gone(fresh):
     return ask_kept(GONE_CACHE, PATTERN, fresh, [
         ("dissolved", f"SELECT DISTINCT ?s ?t WHERE {{ {PATTERN} ?s wdt:P576|wdt:P3999 ?t }}"),
         ("state", f'SELECT DISTINCT ?s ?u ?l WHERE {{ {PATTERN} ?s wdt:P5817 ?u OPTIONAL {{ ?u rdfs:label ?l FILTER(LANG(?l) = "en") }} }}'),
+        ("wrecks", f"SELECT ?s WHERE {{ ?s wdt:P279* wd:{SHIPWRECK} }}"),
         ("standing", f"""SELECT DISTINCT ?s WHERE {{ {PATTERN}
   {{ ?s wdt:P576|wdt:P3999 ?t }} UNION {{ ?s wdt:P31 wd:{DESTROYED} }} UNION {{ VALUES ?u {{ {" ".join("wd:" + u for u in CLOSED_STATES)} }} ?s wdt:P5817 ?u }}
   {{ ?s wdt:P31/wdt:P279* wd:{RUINS} }} UNION {{ ?s wdt:P1435 ?h }} }}"""),
@@ -846,7 +870,7 @@ FAR_HOTEL = 0.02
 ROOM_VISITS = 2000.0
 # Hotel rooms a resident, for a country whose hotels were not read (hotel_rooms.rates).
 USUAL_ROOMS = 0.01
-# People and jobs within REACH_M of a sight that takes visitors: the Grand Canyon's would land at Phantom Ranch on the
+# People and jobs within aosm.AROUND_M of a sight that takes visitors: the Grand Canyon's would land at Phantom Ranch on the
 # canyon floor, and Fuji's on the summit.
 SIGHT_PEOPLE = 100
 
@@ -926,7 +950,7 @@ def famous_nature(nature, listed, todo, hotels, usual, cells):
                 if w > 0:
                     give(h, it, it["lon"], it["lat"], float(w / weight.sum()))
         else:
-            town = int(np.argmax([weight[q].sum() for q in aosm.tree_of(at).query_ball_point(at, aosm.REACH_M)]))
+            town = int(np.argmax([weight[q].sum() for q in aosm.tree_of(at).query_ball_point(at, aosm.AROUND_M)]))
             give(h, h, float(near[town, 0]), float(near[town, 1]), 1.0)
     return list(rows.values()), heads
 
@@ -939,7 +963,7 @@ def places_of(raw):
         if s not in by:
             if not (at := point(r["g"])):
                 continue
-            lon, lat = at
+            lon, lat = SPOTS.get(s, at)[:2]
             by[s] = {"id": s, "lon": lon, "lat": lat, "sl": int(r["sl"]), "kinds": set(), "classes": set(), "figs": [], "labels": {}, "links": set(), "cc": ""}
         by[s]["kinds"].add(qid(r["k"]))
     for key, field in (("classes", "c"), ("links", "o")):
@@ -971,6 +995,17 @@ def rank(it):
     return it["src"], -it["v"]
 
 
+def out_at_sea(it, v, wrecks, cells):
+    """Whether a place is a bank, or a wreck with no visitor figure `v`, too far from homes and jobs to be visited."""
+    if it["kinds"] <= SHOALS.keys():
+        reach = aosm.REACH_M
+    elif v is None and it["classes"] & wrecks and it["id"] not in ASHORE:
+        reach = OFFSHORE_M
+    else:
+        return False
+    return aosm.nearest(cells, it["lon"], it["lat"])[1] > reach
+
+
 def build(raw, gone_raw, nature_raw):
     import numpy as np
 
@@ -985,6 +1020,7 @@ def build(raw, gone_raw, nature_raw):
         osm_places, osm_dropped, offices = aosm.osm_places(set(by), [(it["lon"], it["lat"]) for it in by.values()])
     no_more = gone_ids(gone_raw, by, offices)
     cells = aosm.pack_cells()
+    wrecks = {qid(r["s"]) for r in gone_raw["wrecks"]}
     for it in by.values():
         v, year = counted(it)
         museum = bool(it["classes"] & museums)
@@ -1011,7 +1047,7 @@ def build(raw, gone_raw, nature_raw):
             it["sign"] = no_more[it["id"]]
             dropped["gone"].append(it)
             continue
-        if it["kinds"] <= SHOALS.keys() and aosm.nearest(cells, it["lon"], it["lat"])[1] > aosm.REACH_M:
+        if out_at_sea(it, v, wrecks, cells):
             dropped["sea"].append(it)
             continue
         if v is None and (it["kinds"] <= NEEDS_FIGURE or it["classes"] & RESTRICTED.keys()):
@@ -1125,10 +1161,20 @@ def main():
     out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{len(wikidata)} Wikidata attractions ({sum(1 for it in wikidata if it['src'] == 0)} by visitor figure; {len(rows)} before famous nature) and {len(osm)} OSM ones, {out_path.stat().st_size / 1e6:.2f} MB")
     print(f"OSM: {osm_seen} places left after {osm_dropped}, {len(osm)} at {MIN_VISITORS:,} or more")
-    print(f"dropped: {len(dropped['not'])} of a class never counted, {len(dropped['gone'])} gone, shut or an office, {len(dropped['sea'])} shoals away from homes and jobs, {dropped['figure']} towers with no figure, {dropped['small']} under {MIN_VISITORS:,}, {dropped['unnamed']} unnamed; {len(merged)} inside or beside a larger one; {len(dropped['limited'])} under {MIN_VISITORS:,} after the area limit")
+    print(f"dropped: {len(dropped['not'])} of a class never counted, {len(dropped['gone'])} gone, shut or an office, {len(dropped['sea'])} shoals and wrecks away from homes and jobs, {dropped['figure']} towers with no figure, {dropped['small']} under {MIN_VISITORS:,}, {dropped['unnamed']} unnamed; {len(merged)} inside or beside a larger one; {len(dropped['limited'])} under {MIN_VISITORS:,} after the area limit")
     if "--report" in sys.argv:
         report(rows, dropped, merged)
         nature_report(rows, *dropped["nature"])
+
+
+LAKES = {"Q23397", "Q131681"}  # lake, reservoir
+# A lake with this many visits a day whose point is out in the water is named by the report, for SPOTS.
+LAKE_LOOK_UP = 1000
+
+
+def offshore_lakes(places, cells):
+    return [it for it in places if (it["kinds"] | it["classes"]) & LAKES and it["v"] >= 365 * LAKE_LOOK_UP
+            and it["id"] not in SPOTS and aosm.nearest(cells, it["lon"], it["lat"])[1] > OFFSHORE_M]
 
 
 # A group the report asks to look up: uncounted, over this many visits with under this many hotel rooms within HOTEL_KM.
@@ -1298,9 +1344,11 @@ def report(rows, dropped, merged):
     signs = {}
     for it in dropped["gone"]:
         signs.setdefault(it["sign"], []).append(it)
-    for sign, some in {**signs, "shoal away from homes and jobs": dropped["sea"]}.items():
+    for sign, some in {**signs, "shoal or wreck away from homes and jobs": dropped["sea"]}.items():
         some = sorted(some, key=lambda it: -it["sl"])
         print(f"  {sign}: {len(some)}; " + ", ".join(f"{name_of(it['labels'])} ({it['id']})" for it in some[:30]))
+    print(f"\nlakes with {LAKE_LOOK_UP:,} or more visits a day out in the water (look up, for SPOTS): "
+          + ", ".join(f"{it['name']} ({it['id']})" for it in offshore_lakes(dropped["nature"][0], aosm.pack_cells())))
     print("\nlargest dropped by class:")
     for it in sorted(dropped["not"], key=lambda it: -it["sl"])[:25]:
         print(f"  {it['id']:>11} sl {it['sl']:4} {name_of(it['labels'])} {sorted(NOT[c] for c in it['not'])}")

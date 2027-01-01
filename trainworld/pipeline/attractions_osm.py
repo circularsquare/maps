@@ -258,9 +258,10 @@ NOT_TAG = {
 PARK_TAG = {("leisure", "park"), ("leisure", "garden"), ("leisure", "nature_reserve"), ("leisure", "common"),
             ("boundary", "national_park"), ("boundary", "protected_area")}
 # A ruined or reconstructed castle is a sight; a "ruins=yes" hotel is not (kept: nothing to do).
-CELL_BUCKET = 0.01  # degrees; a place is near a pack when a bucket within BUCKET_REACH of its own holds a cell
-BUCKET_REACH = 2  # 2 buckets, 2.2 km: the demand layer's own reach (trip.rs ATTRACTION_REACH_M) is 2 km
-REACH_M = 2000.0  # as sim/src/demand/trip.rs ATTRACTION_REACH_M
+CELL_BUCKET = 0.01  # degrees
+# As sim/src/demand/trip.rs ATTRACTION_REACH_M: a place farther than this from every pack's homes and jobs is not listed.
+REACH_M = 3000.0
+AROUND_M = 2000.0  # the people and jobs around a place; the hotel towns were fitted with it
 SAME_WIKIDATA_M = 300.0  # an OSM place this close to a Wikidata one (kept or not) is that place or part of it
 SAME_OSM_M = 100.0
 
@@ -337,30 +338,25 @@ class Grid:
 BUCKET_M = CELL_BUCKET * M_LAT
 BUCKETS = columns(BUCKET_M)
 bucket = lambda lon, lat: cell_of(lon, lat, BUCKET_M)
+# Rows of buckets either side of a point's own that hold every cell within REACH_M; the columns are reach()'s, since
+# a bucket narrows away from the equator.
+BUCKET_REACH = math.ceil(REACH_M / BUCKET_M)
 
 
 def near_cells(cells, points):
-    """For each (lon, lat) in points, the index of the pack whose cell is nearest within about 2 km, else -1."""
+    """For each (lon, lat) in points, whether a cell may lie within REACH_M; nearest() says how far."""
     bx, by = bucket(cells["lon"], cells["lat"])
-    key = (bx + 20000) * 100000 + (by + 10000)
-    order = np.argsort(key, kind="stable")
-    skey, spack = key[order], cells["pack"][order]
+    keys = np.unique((bx + 20000) * 100000 + (by + 10000))
     px, py = bucket(points[:, 0], points[:, 1])
-    best = np.full(len(points), -1, np.int64)
-    bestd = np.full(len(points), 1e9)
-    for dx in range(-BUCKET_REACH, BUCKET_REACH + 1):
+    columns_out = reach(points[:, 1], BUCKET_M, REACH_M)
+    out = np.zeros(len(points), bool)
+    widest = int(columns_out.max(initial=0))
+    for dx in range(-widest, widest + 1):
+        at = np.flatnonzero((abs(dx) <= columns_out) & ~out)
         for dy in range(-BUCKET_REACH, BUCKET_REACH + 1):
-            if dx * dx + dy * dy > BUCKET_REACH * BUCKET_REACH + 1:
-                continue
-            k = ((px + dx) % BUCKETS + 20000) * 100000 + (py + dy + 10000)
-            at = np.searchsorted(skey, k)
-            ok = (at < len(skey)) & (skey[np.minimum(at, len(skey) - 1)] == k)
-            d = dx * dx + dy * dy
-            take = ok & (d < bestd)
-            best[take] = spack[at[take]]
-            bestd[take] = d
-    return best
-
+            k = ((px[at] + dx) % BUCKETS + 20000) * 100000 + (py[at] + dy + 10000)
+            out[at] |= keys[np.minimum(np.searchsorted(keys, k), len(keys) - 1)] == k
+    return out
 
 
 _index = {}
@@ -376,20 +372,21 @@ def _cell_index(cells):
 
 
 def nearest(cells, lon, lat):
-    """(pack index, metres) of the cell nearest a point within about 2.2 km (the buckets round it), else (-1, inf)."""
+    """(pack index, metres) of the nearest cell in the buckets round a point, which hold every cell within REACH_M,
+    else (-1, inf)."""
     ix = _cell_index(cells)
     bx, by = (int(v) for v in bucket(lon, lat))
     kx = M_LON * math.cos(math.radians(lat))
     best, bestd = -1, math.inf
-    for dx in range(-BUCKET_REACH, BUCKET_REACH + 1):
-        for dy in range(-BUCKET_REACH, BUCKET_REACH + 1):
-            k = ((bx + dx) % BUCKETS + 20000) * 100000 + by + dy + 10000
-            lo, hi = np.searchsorted(ix["k"], k, "left"), np.searchsorted(ix["k"], k, "right")
-            if hi > lo:
-                d = np.hypot(((ix["lon"][lo:hi] - lon + 180) % 360 - 180) * kx, (ix["lat"][lo:hi] - lat) * M_LAT)
-                j = int(np.argmin(d))
-                if d[j] < bestd:
-                    best, bestd = int(ix["pack"][lo + j]), float(d[j])
+    columns_out = int(reach(lat, BUCKET_M, REACH_M))
+    for dx in range(-columns_out, columns_out + 1):
+        k = ((bx + dx) % BUCKETS + 20000) * 100000 + by + 10000  # a column's rows are one run of keys
+        lo, hi = np.searchsorted(ix["k"], (k - BUCKET_REACH, k + BUCKET_REACH + 1))
+        if hi > lo:
+            d = np.hypot(((ix["lon"][lo:hi] - lon + 180) % 360 - 180) * kx, (ix["lat"][lo:hi] - lat) * M_LAT)
+            j = int(np.argmin(d))
+            if d[j] < bestd:
+                best, bestd = int(ix["pack"][lo + j]), float(d[j])
     return best, bestd
 
 
@@ -406,13 +403,13 @@ def tree_of(xyz):
 
 
 def people_near(cells, lon, lat):
-    """People and jobs within REACH_M of each point."""
+    """People and jobs within AROUND_M of each point."""
     tree = tree_of(metres_xyz(cells["lon"], cells["lat"]))
     weight = cells["pop"] + cells["jobs"]
     xyz = metres_xyz(lon, lat)
     out = np.zeros(len(xyz))
     for at in range(0, len(xyz), 10_000):  # a city's points hold long neighbour lists
-        out[at:at + 10_000] = [weight[near].sum() for near in tree.query_ball_point(xyz[at:at + 10_000], REACH_M)]
+        out[at:at + 10_000] = [weight[near].sum() for near in tree.query_ball_point(xyz[at:at + 10_000], AROUND_M)]
     return out
 
 
@@ -458,12 +455,10 @@ def osm_places(wikidata_ids, wikidata_points):
                 continue
             rows.append(p)
     pts = np.array([[p["lon"], p["lat"]] for p in rows]) if rows else np.zeros((0, 2))
-    pack = near_cells(cells, pts) if len(rows) else np.zeros(0, np.int64)
     kept = []
-    for p, pk in zip(rows, pack):
-        if pk >= 0:
-            pk, d = nearest(cells, p["lon"], p["lat"])
-        if pk < 0 or d > REACH_M:
+    for p, close in zip(rows, near_cells(cells, pts)):
+        pk, d = nearest(cells, p["lon"], p["lat"]) if close else (-1, math.inf)
+        if d > REACH_M:
             dropped["far"] += 1
             continue
         p["pack"] = int(pk)

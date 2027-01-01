@@ -1,5 +1,6 @@
 """Which attractions are left out as gone, shut or an office, and what spares one; and where famous nature's visitors go
 (docs/data-register.md "Which places are attractions")."""
+import pathlib
 import time
 import unittest
 from unittest.mock import patch
@@ -52,6 +53,48 @@ class GoneIds(unittest.TestCase):
 
     def test_a_listing_spares_nothing_only_proposed(self):
         self.assertIn("x", self.gone({"x": place(ZOO)}, state={"x": PROPOSED}, standing=["x"]))
+
+
+class Places(unittest.TestCase):
+    def test_a_spot_replaces_wikidatas_point(self):
+        moved = next(iter(aj.SPOTS))
+        raw = {"items": [{"s": s, "g": "Point(1 2)", "sl": "9", "k": ZOO} for s in (moved, "other")],
+               "figures": [], "countries": [], "labels": []}
+        got = {s: (it["lon"], it["lat"]) for s, it in aj.places_of(raw).items()}
+        self.assertEqual(got, {moved: aj.SPOTS[moved][:2], "other": (1.0, 2.0)})
+
+    def test_a_wreck_out_at_sea_with_no_figure_is_left_out(self):
+        wrecks = {aj.SHIPWRECK, "sunk submarine"}
+        wreck, submarine = ({**place("Q839954", c), "id": "x", "lon": 0.0, "lat": 0.0} for c in (aj.SHIPWRECK, "sunk submarine"))
+        aground = {**wreck, "id": next(iter(aj.ASHORE))}
+        for it, figure, metres, out in ((wreck, None, 700, True), (submarine, None, 700, True),
+                                        (wreck, None, 500, False), (wreck, 5000, 700, False),
+                                        (aground, None, 700, False)):
+            with patch.object(aj.aosm, "nearest", lambda *a: (0, metres)):
+                self.assertEqual(aj.out_at_sea(it, figure, wrecks, None), out, (figure, metres))
+
+
+class Reach(unittest.TestCase):
+    """At 60 degrees north, where a bucket is half as wide as at the equator."""
+    EAST_M = 1 / (aj.aosm.M_LON * 0.5)  # degrees of longitude a metre there
+
+    def cells(self, metres_east=0):
+        one = np.array([1.0])
+        return {"lon": one * (10 + metres_east * self.EAST_M), "lat": one * 60, "pop": one * 600, "jobs": one * 400,
+                "pack": np.array([0]), "country": np.array(["X"])}
+
+    def test_the_list_reaches_3_km(self):
+        places = [{"t": "n", "id": m, "lon": 10 + m * self.EAST_M, "lat": 60.0, "tags": {"tourism": "museum", "name": str(m)}}
+                  for m in (2500, 3200)]
+        with patch.object(aj.aosm, "pack_cells", self.cells), patch.dict(aj.aosm._index, clear=True), \
+                patch.object(aj.aosm, "extracts", lambda: {"x": 0}), patch.object(aj.aosm, "read_places", lambda e: places), \
+                patch.object(aj.aosm, "places_path", lambda e: pathlib.Path(__file__)):
+            kept, dropped, _ = aj.aosm.osm_places(set(), [])
+        self.assertEqual(([p["id"] for p in kept], dropped["far"]), ([2500], 1))
+
+    def test_people_around_a_place_stop_at_2_km(self):
+        for metres, people in ((1900, 1000), (2100, 0)):
+            self.assertEqual(list(aj.aosm.people_near(self.cells(metres), [10.0], [60.0])), [people], metres)
 
 
 LAKE = "Q23397"

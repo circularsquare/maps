@@ -509,7 +509,7 @@ U Wikipedia page views (Wikimedia's monthly pageview dump, September 2026, CC0; 
 country's editions; the per-article APIs allow a client naming no contact 10 requests a minute) and
 U the World Bank's international arrivals (ST.INT.ARVL) and population, 2019 (CC BY 4.0; Taiwan's
 from UNWTO and its Ministry of the Interior), T-1766, cached in `data/built/attractions/views/`; the OSM places read from the extracts live in `data/built/attractions/osm/`; N national
-tourism boards' visitor tables, never looked for. U OSM `tourism=*` and `historic=*` places from the packs' Geofabrik extracts where Wikidata has none (ODbL; `pipeline/attractions_osm.py`, T-2667; 16,800 places of 100,000 visits or more, nameless ones left out; the Wikidata-or-not call is the `wikidata` tag and 300 m).
+tourism boards' visitor tables, never looked for. U OSM `tourism=*` and `historic=*` places from the packs' Geofabrik extracts where Wikidata has none, within 3 km of a pack's homes or jobs (ODbL; `pipeline/attractions_osm.py`, T-2667; 16,800 places of 100,000 visits or more, nameless ones left out; the Wikidata-or-not call is the `wikidata` tag and 300 m).
 U OSM `tourism=hotel` and `guest_house` (nodes and ways, named or not, ODbL), read in the attractions sweep, including Japan's eight regional extracts, for estimated hotel rooms (`pipeline/hotel_rooms.py`, T-6846).
 N UN Tourism's domestic trips by country, not used (the budget takes one a resident). ? Overture Places as a second place source where c is under 0.3
 (Brazil, China, India, Nigeria), T-508. Tier 0 alone covers any input marked tier 0 above; its rules are in
@@ -521,8 +521,9 @@ Museums, zoos, aquariums, amusement and water parks, botanical gardens, planetar
 observation towers, monuments, archaeological sites, waterfalls, caves, hot springs, dunes, canyons, geysers, natural arches, rock
 formations, sandbars, opera houses, Ferris wheels, casinos and what Wikidata
 calls a tourist attraction outright, with a visitor figure or 5 Wikipedia editions. A sandbar (Wikidata's shoal, spit or tombolo) that is nothing else counts only
-within 2 km of a pack's homes or jobs, since most are banks out at sea. A tower, skyscraper, presidential palace or headquarters
-counts only with a figure. A park or lake counts only when it is also one of these or famous nature.
+within 3 km of a pack's homes or jobs, since most are banks out at sea. A tower, skyscraper, presidential palace or headquarters
+counts only with a figure. A shipwreck with no visitor figure, unless it lies aground in sight of the shore (`ASHORE`), counts only within 600 m of a pack's homes or jobs, and the
+few sights whose Wikidata point is out in the water stand where their visitors go (`SPOTS`). A park or lake counts only when it is also one of these or famous nature.
 Famous nature (M31a) is a mountain, national park, lake, canyon, valley, glacier, beach or rock with 20 or more Wikipedia editions, or a bay or
 fjord that is a World Heritage Site. An island, town, port or building is none, nor is a mountain range, desert or forest unless Wikidata also calls it a mountain;
 a national park always is one. An archaeological site
@@ -540,7 +541,7 @@ building", or, for a business (museum, zoo, aquarium, amusement, theme or water 
 observation tower), closed, abandoned or out of service,
 unless it is a ruin, heritage listed or has a visitor figure from after it closed; or OSM's `office=government`, unless it is a museum. The
 smaller of two within 100 m is left out too, or within 500 m where one is part of the other. The file in the game was made on 2026-12-18,
-before dunes to sandbars, Thai temples filed only as a wat, the signs past "demolished" and the end date (T-7201), and famous nature (T-8634). The estimate's factors for China and South
+before dunes to sandbars, Thai temples filed only as a wat, the signs past "demolished" and the end date (T-7201), famous nature (T-8634), and the moved points and wrecks (T-8642). The estimate's factors for China and South
 Korea leave out observation towers, Ferris wheels and opera houses. Hong Kong and Macau have tourists of their own; San Marino shares
 Italy's and Monaco France's. An OSM place Wikidata lacks (none within 300 m) stands for 4,000 page views a year for each language it is named
 in, up to 4, and shares the residents' visits only. The Japan packs and a few hand-built ones have no extract in the world plan and add no OSM places.
