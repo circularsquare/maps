@@ -762,11 +762,11 @@ impl TrackApi {
     }
 
 
-    /// Keeps every station on a relaid piece where it is on the ground, at the nearest point of the new track, its stored
+    /// Keeps every station and waypoint on a relaid piece where it is on the ground, at the nearest point of the new track, its stored
     /// distance along updated (`anchor_moved_op`). A built one stays within 0.5 m and on its level at its middle and
     /// both ends across all relaid pieces: `None` if one would not, so the caller stages a `MovePlan` instead. A planned
     /// one keeps its platform clear of the ends that stop it (`clamp_anchor_on_piece`), and rides on a piece that moves
-    /// whole (`rigid`).
+    /// whole (`rigid`). Waypoints then go beside the stations (`waypoints_stay`).
     fn stations_stay(&self, op: Op, rigid: &[u32]) -> Option<Op> {
         let Op::Batch(mut ops) = op else { return Some(op) };
         let net = &self.w.net;
@@ -803,23 +803,17 @@ impl TrackApi {
         let stays = |id: u32, n: u32| !rigid.contains(&id) && !slid.contains(&n) && net.anchor_of(n).is_some_and(|(e, _)| e == id);
         if !any_built {
             // (a built platform may come to stand on any of them)
-            relaid.retain(|(id, _, plats)| plats.iter().any(|p| stays(*id, p.node)));
+            let held = net.waypoint_pieces();
+            relaid.retain(|(id, _, plats)| held.contains(id) && !rigid.contains(id) || plats.iter().any(|p| stays(*id, p.node)));
             if relaid.is_empty() {
                 return Some(Op::Batch(ops));
             }
         }
-        let fits: Vec<(u32, geom::Fit, f64)> = relaid
-            .iter()
-            .map(|&(id, d, _)| {
-                let fit = net.fit_line(&line_of(net, d, &moved));
-                let ax = fit.pieces.first().map_or(0.0, |p| p.x0);
-                (id, fit, ax)
-            })
-            .collect();
+        let fits: Vec<(u32, geom::Fit)> = relaid.iter().map(|&(id, d, _)| (id, net.fit_line(&line_of(net, d, &moved)))).collect();
         let nearest = |ox: f64, oy: f64| -> (f64, f64) {
             let mut best = (f64::INFINITY, 0.0);
-            for (_, fit, ax) in &fits {
-                let (s, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+            for (_, fit) in &fits {
+                let (s, dist) = geom::nearest(&fit.pieces, ox, oy);
                 if dist < best.0 {
                     best = (dist, geom::height_at(&fit.vert, s));
                 }
@@ -827,7 +821,7 @@ impl TrackApi {
             best
         };
         let mut extra = vec![];
-        for ((id, _, plats), (_, fit, ax)) in relaid.iter().zip(&fits) {
+        for ((id, _, plats), (_, fit)) in relaid.iter().zip(&fits) {
             let id = *id;
             let old_len = net.edge_len[id as usize];
             let old_pieces = net.edge_pieces(id);
@@ -841,7 +835,7 @@ impl TrackApi {
                 if !net.station_built(p.node) {
                     if stays(id, p.node) {
                         let (ox, oy, _) = geom::pos_at(old_pieces, mid);
-                        let (s_new, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+                        let (s_new, dist) = geom::nearest(&fit.pieces, ox, oy);
                         let s_new = clamp_anchor_on_piece(net, p.node, id, s_new, fit.len);
                         let s = (s_new * 1000.0).round() / 1000.0;
                         if (s - p.mid).abs() >= 1e-6 || dist > 0.05 {
@@ -858,7 +852,7 @@ impl TrackApi {
                     let (ox, oy, _) = geom::pos_at(old_pieces, s_old);
                     let old_z = geom::height_at(old_vert, s_old);
                     let (dist, new_z) = if home && k == 1 {
-                        let (s_new, dist) = geom::project(&fit.pieces, crate::track::frame::near_x(ox, *ax), oy);
+                        let (s_new, dist) = geom::nearest(&fit.pieces, ox, oy);
                         s_mid = s_new;
                         dist_mid = dist;
                         (dist, geom::height_at(&fit.vert, s_new))
@@ -880,6 +874,8 @@ impl TrackApi {
             }
         }
         ops.extend(extra);
+        let shapes: Vec<_> = fits.iter().filter(|f| !rigid.contains(&f.0)).map(|(id, fit)| (*id, fit, (0.0, 0.0))).collect();
+        ops.extend(net.waypoints_stay(&ops, &shapes));
         Some(Op::Batch(ops))
     }
 
@@ -1737,21 +1733,19 @@ struct Way<'a> {
     pieces: &'a [geom::Piece],
     vert: &'a [[f64; 2]],
     len: f64,
-    /// the x of its a end, for the copy of a point nearest it (T-4248)
-    ax: f64,
 }
 
 impl<'a> Way<'a> {
     fn of(net: &'a crate::track::net::Network, e: u32, fits: &'a [(u32, geom::Fit)]) -> Self {
         match fits.iter().find(|f| f.0 == e) {
-            Some((_, f)) => Way { pieces: &f.pieces, vert: &f.vert, len: f.len, ax: f.pieces.first().map_or(0.0, |p| p.x0) },
-            None => Way { pieces: net.edge_pieces(e), vert: net.edge_vert(e), len: net.edge_len[e as usize], ax: net.node_x[net.end_node(e, 0) as usize] },
+            Some((_, f)) => Way { pieces: &f.pieces, vert: &f.vert, len: f.len },
+            None => Way { pieces: net.edge_pieces(e), vert: net.edge_vert(e), len: net.edge_len[e as usize] },
         }
     }
 
     /// How far along it the point nearest (x, y) is, m.
     fn project(&self, x: f64, y: f64) -> f64 {
-        geom::project(self.pieces, crate::track::frame::near_x(x, self.ax), y).0
+        geom::nearest(self.pieces, x, y).0
     }
 }
 

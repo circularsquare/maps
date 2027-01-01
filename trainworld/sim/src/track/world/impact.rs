@@ -309,7 +309,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
 }
 
 /// Whether `d` only carries live line `l` along with the track under it (remaps, joins): its path changed only on `pieces` the op lays or removes, its stops' sides and platforms only at stations
-/// the op sets or that stand on those pieces (`at`), so a platform the player picks is their edit.
+/// the op sets or that stand on those pieces (`at`), so a platform the player picks is their edit, and its waypoints moved only along those pieces.
 fn follows(net: &Network, l: u32, d: &LineData, pieces: &[u32], at: &[u32]) -> bool {
     if pieces.is_empty() && at.is_empty() { return false; }
     let Some(now) = net.line_ok(l).then(|| net.line_data(l)).flatten() else { return false };
@@ -317,6 +317,7 @@ fn follows(net: &Network, l: u32, d: &LineData, pieces: &[u32], at: &[u32]) -> b
     let bare = |x: &LineData| {
         let mut b = LineData { path: vec![], back: None, ..x.clone() };
         b.circuit.each_stop(|s| if at.contains(&s.node) { s.put(s.node, 0, None) });
+        b.circuit.each_spot(|v| if pieces.contains(&v.piece) { v.s = 0.0 });
         b
     };
     kept(&now.path) == kept(&d.path) && bare(&now) == bare(d)

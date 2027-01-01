@@ -450,7 +450,7 @@ impl TrackApi {
         }
         let roots: Vec<u32> = applying.groups(net).into_iter().map(|g| g.root).collect();
         let remaining = net.move_plan.without_roots(net, &roots);
-        let mut ops = net.move_plan_ops(&applying, false);
+        let mut ops = net.move_plan_built(&applying);
         if include_group_faces {
             let mut touched: Vec<u32> = Vec::new();
             for &n in applying.nodes.keys().chain(applying.anchors.keys()) {

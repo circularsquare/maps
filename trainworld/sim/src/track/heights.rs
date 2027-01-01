@@ -375,13 +375,15 @@ fn place(want: &[(f64, f64, Lv)], len: f64) -> Vec<LaidRamp> {
 /// The ramps of a piece whose shape went from `was` to `now` (straights and curves): each keeps its length, its middle at the point of the new
 /// line nearest to where it was.
 pub fn keep_on_ground(ramps: &[LaidRamp], was: &[Piece], now: &Fit) -> Vec<LaidRamp> {
-    let Some(first) = now.pieces.first() else { return ramps.to_vec() };
+    if now.pieces.is_empty() {
+        return ramps.to_vec();
+    }
     let want: Vec<_> = ramps
         .iter()
         .map(|r| {
             let (x, y, _) = geom::pos_at(was, r.mid());
             let (a, b) = r.span();
-            (geom::project(&now.pieces, super::frame::near_x(x, first.x0), y).0, b - a, r.to)
+            (geom::nearest(&now.pieces, x, y).0, b - a, r.to)
         })
         .collect();
     place(&want, now.len)

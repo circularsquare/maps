@@ -432,7 +432,7 @@ impl TrackApi {
     pub(super) fn construct_ops_with_moves(&self, edges: HashSet<u32>, stops: Vec<u32>, buses: &[u32], applying: MovePlan, remaining: MovePlan) -> Vec<Op> {
         let net = &self.w.net;
         // What the move changes, then what is built on top of it: one record per piece and station.
-        let mut ops = net.move_plan_ops(&applying, false);
+        let mut ops = net.move_plan_built(&applying);
         let mut moved_edges: std::collections::BTreeMap<u32, usize> = Default::default();
         let mut moved_stops: std::collections::BTreeMap<u32, usize> = Default::default();
         for (i, op) in ops.iter().enumerate() {

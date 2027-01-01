@@ -14,7 +14,7 @@
 //! on `1 / k` over its ends and middle (centimetres on a 10 km curve), mapped linearly. In the
 //! unscaled frames `g` is exactly 1 and every result is bit-identical to before.
 
-use super::frame::merc_k;
+use super::frame::{merc_k, near_x};
 pub use super::lv::Lv;
 use super::params::*;
 use std::f64::consts::PI;
@@ -910,6 +910,11 @@ pub fn project(pieces: &[Piece], x: f64, y: f64) -> (f64, f64) {
         }
     }
     best
+}
+
+/// `project` for a point that may be given a world's width away: its copy nearest the alignment's start (T-4248).
+pub fn nearest(pieces: &[Piece], x: f64, y: f64) -> (f64, f64) {
+    project(pieces, pieces.first().map_or(x, |p| near_x(x, p.x0)), y)
 }
 
 /// Points along the alignment for drawing: piece ends, and arcs split so no step is longer than
