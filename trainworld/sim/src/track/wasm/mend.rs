@@ -191,7 +191,7 @@ impl TrackApi {
         let net = &self.w.net;
         self.rail_lines().filter(|&l| {
             !net.line_broken[l as usize] && CycleInput::line(net, l, View::of_built(net.line_constructed(l)))
-                .is_some_and(|inp| !net.far_end_turns(&inp.runs(), self.stored_paths(l)).is_empty())
+                .is_some_and(|inp| net.far_end_turns(&inp.runs(), self.stored_paths(l), false).iter().any(|end| end.is_far()))
         }).collect()
     }
 

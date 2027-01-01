@@ -76,7 +76,18 @@ impl TrackApi {
         let first = match slot {
             None => return self.refuse(Issue::LinePath { line: id }),
             Some(ViaSlot::WrongWay) => return self.refuse(Issue::OneWayReach { line: id }),
-            Some(ViaSlot::Unrouted(place)) => return self.commit_unrouted(id, &with_via(&d, place), vec![], Add),
+            Some(ViaSlot::Unrouted { place, past_end }) => {
+                for at in past_end {
+                    let res = self.lay_for_via(id, &with_via(&d, at), at.spot, &from);
+                    if self.w.net.hover.called_off() {
+                        return HOVER_PAUSED;
+                    }
+                    if let Some(code) = res.filter(|&r| self.place_stands(&Ok(r))) {
+                        return code;
+                    }
+                }
+                return self.commit_unrouted(id, &with_via(&d, place), vec![], Add);
+            }
             Some(ViaSlot::Trip(pick)) => pick,
         };
         let more = !net.line_path(id).is_empty();
@@ -101,8 +112,6 @@ impl TrackApi {
         if self.refuse_place() {
             return Err(PlatReach::NoRoute);
         }
-        let via = pick.place.spot;
-        let xy = self.w.net.via_xy(&via);
         let on_track = |a: &mut Self, d: &mut LineData, runs: &[Vec<PathEntry>; 2]| {
             d.back = CycleInput::apply_runs(&a.w.net, d, runs.clone());
             let r = a.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d.clone(), vec![], false, crossovers::EditKind::Add, None));
@@ -112,8 +121,7 @@ impl TrackApi {
         if let Some(r) = pick.runs.as_ref().and_then(|runs| on_track(self, &mut d, runs)) {
             return Ok(r);
         }
-        let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d.clone(), via, xy }, from.clone());
-        if let Some(r) = self.finish_placer(id, outcome) {
+        if let Some(r) = self.lay_for_via(id, &d, pick.place.spot, from) {
             return Ok(r);
         }
         // A pick over new crossovers says only that no trip on existing track is near, where they may be laid.
@@ -122,6 +130,13 @@ impl TrackApi {
                 .filter(|cy| via_trip_ok(&self.w.net, id, &d, pick.place.run, &cy.runs))
         }).flatten();
         far.and_then(|cy| on_track(self, &mut d, &cy.runs)).ok_or(PlatReach::NoRoute)
+    }
+
+    /// Line `d`, which has the waypoint `via`, over the crossovers it needs: `finish_placer`'s answer.
+    fn lay_for_via(&mut self, id: u32, d: &LineData, via: TrackSpot, from: &EditFrom) -> Option<u32> {
+        let xy = self.w.net.via_xy(&via);
+        let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d.clone(), via, xy }, from.clone());
+        self.finish_placer(id, outcome)
     }
 
     /// The stop or waypoint at place `n` of line `id` (`Circuit::nth`) taken out. One undoable edit.
@@ -225,7 +240,9 @@ pub(in crate::track) struct ViaPlace {
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::track) enum ViaSlot {
     WrongWay,
-    Unrouted(ViaPlace),
+    /// `past_end`: the places where a running line may lack only a crossover past the end beside it, which no search proposes
+    /// (`lay_past_ends`), in the order to ask for one.
+    Unrouted { place: ViaPlace, past_end: Vec<ViaPlace> },
     Trip(ViaPick),
 }
 
@@ -295,15 +312,17 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
     let mut ranked: Vec<_> = places.into_iter().map(|p| (added(&p), p)).collect();
     ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
     let (least, first) = ranked[0];
+    let other = ranked.iter().find(|(m, p)| *m == least && p.run != first.run).map(|x| x.1);
+    let mut tied = vec![first];
+    tied.extend(other);
     if stopped && joined {
-        let other = ranked.iter().find(|(m, p)| *m == least && p.run != first.run).map(|x| x.1);
         // Every place through the last rejected trip has already been searched.
         let start = match left_out.last() {
             None => 0,
             Some(last) if *last == first => 1,
             Some(_) => return None,
         };
-        for place in std::iter::once(first).chain(other).skip(start) {
+        for &place in tied.iter().skip(start) {
             let trip = net.hover.step(|| (place, auto_xo), || {
                 let cand = with_via(d, place);
                 let input = CycleInput::of(net, id, &cand, from.see(net, &cand))?;
@@ -318,7 +337,10 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
             }
         }
     }
-    left_out.is_empty().then_some(ViaSlot::Unrouted(first))
+    left_out.is_empty().then_some(ViaSlot::Unrouted {
+        place: first,
+        past_end: tied.into_iter().filter(|p| joined && !stopped && !closed(&d.stops) && crossovers::turns::beside_end(p.hop, &own[p.run])).collect(),
+    })
 }
 
 fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, slot: Option<usize>, left_out: &[ViaPlace]) -> Vec<ViaPlace> {

@@ -19,6 +19,9 @@ use crate::track::shunt::{FarTurn, WalkAction, XoStretch};
 use crate::track::stubturn::Passed;
 use crate::track::throat::{BRANCH_CLEAR, THROAT_MAX_M};
 use crate::track::world::TrackRemap;
+#[path = "far_ends.rs"]
+mod far_ends;
+pub(in crate::track::wasm) use far_ends::beside_end;
 
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// `(edge, end0)`, single, preview and spec.
@@ -199,24 +202,25 @@ fn reverses(p: PathEntry, q: PathEntry) -> bool {
 
 /// Index in cycle entries `all` where the train crosses candidate `c`.
 pub(super) fn crossing_at(net: &Network, all: &[PathEntry], c: Candidate) -> Option<usize> {
-    let join = c.at_node(net);
-    (0..all.len()).find(|&i| {
-        let (p, q) = (all[i], all[(i + 1) % all.len()]);
-        match c.place {
-            Place::PastStop(n) => reverses(p, q) && net.path_nodes(p).1 == n,
-            Place::AtNode(n) => {
-                let on = [p, q].map(|x| path_edge(x) == c.piece);
-                // (without the last test, a train running straight on along the piece's track would match)
-                net.path_nodes(p).1 == n && on[0] != on[1]
-                    && join.is_some_and(|(_, _, keys)| path_key(if on[0] { p } else { q }) == keys[1])
-                    && !net.move_ok(p, q)
-            }
-            Place::OnPart => path_edge(p) == c.piece && path_edge(q) == c.piece && path_part(p) == c.part && path_part(q) == c.part && {
-                let k = [path_key(p), path_key(q)];
-                k == [c.a_key, c.b_key] || k == [c.b_key, c.a_key]
-            },
+    (0..all.len()).find(|&i| steps_over(net, all[i], all[(i + 1) % all.len()], c))
+}
+
+/// Whether a train going from `p` to `q`, next to each other on its way, crosses candidate `c`.
+fn steps_over(net: &Network, p: PathEntry, q: PathEntry, c: Candidate) -> bool {
+    match c.place {
+        Place::PastStop(n) => reverses(p, q) && net.path_nodes(p).1 == n,
+        Place::AtNode(n) => {
+            let on = [p, q].map(|x| path_edge(x) == c.piece);
+            // (without the last test, a train running straight on along the piece's track would match)
+            net.path_nodes(p).1 == n && on[0] != on[1]
+                && c.at_node(net).is_some_and(|(_, _, keys)| path_key(if on[0] { p } else { q }) == keys[1])
+                && !net.move_ok(p, q)
         }
-    })
+        Place::OnPart => path_edge(p) == c.piece && path_edge(q) == c.piece && path_part(p) == c.part && path_part(q) == c.part && {
+            let k = [path_key(p), path_key(q)];
+            k == [c.a_key, c.b_key] || k == [c.b_key, c.a_key]
+        },
+    }
 }
 
 /// What a proposal asks for, so that it is known again once laying another crossover has split its piece.
@@ -616,7 +620,7 @@ impl TrackApi {
                     }
                     ok
                 } else {
-                    self.lay_on_part(p, q, [sp, sq], None, built, out)
+                    self.lay_on_part(p, q, [sp, sq], None, 0.0, built, out)
                 }
             }
             _ => false,
@@ -624,21 +628,26 @@ impl TrackApi {
         laid.then_some(()).ok_or_else(|| no_room_stops(&self.w.net, runs.runs, &all, i))
     }
 
-    /// T-6932: relax the proposer's room gate (`any_room`) over `cands` and return the station pair (`no_room_stops`)
-    /// at the first crossover that was short of room.
-    fn name_short(&self, runs: &CycleRuns, cands: &Candidates) -> Option<(u32, u32)> {
-        let mut off = Candidates { any_room: true, ..cands.clone() };
-        let prop = self.w.net.propose_cycle(runs, &mut off)?;
+    /// T-6932: the trip a line without one would make if crossovers over `cands` needed no room (`any_room`).
+    fn short_trip(&self, runs: &CycleRuns, cands: Candidates) -> Option<Proposal> {
+        self.w.net.propose_cycle(runs, &mut Candidates { any_room: true, ..cands })
+    }
+
+    /// The station pair (`no_room_stops`) at the first crossover of `short_trip` that was short of room.
+    fn name_short(&self, runs: &CycleRuns, prop: &Proposal) -> Option<(u32, u32)> {
         let c = prop.laid.iter().copied().find(|c| c.short)?;
         let all: Vec<PathEntry> = prop.cycle.runs.iter().flatten().copied().collect();
         let i = crossing_at(&self.w.net, &all, c)?;
         Some(no_room_stops(&self.w.net, runs.runs, &all, i))
     }
 
-    fn lay_on_part(&mut self, p: PathEntry, q: PathEntry, slots: [usize; 2], shunt: Option<FarTurn<'_>>, built: bool, out: &mut Laid) -> bool {
+    /// Lay a crossover where the trip changes track from `p` to `q`, none of it in the first `near` m of `p`.
+    #[allow(clippy::too_many_arguments)]
+    fn lay_on_part(&mut self, p: PathEntry, q: PathEntry, slots: [usize; 2], shunt: Option<FarTurn<'_>>, near: f64, built: bool, out: &mut Laid) -> bool {
         let net = &self.w.net;
         let e = path_edge(p);
         let Some((w0, w1, _)) = net.entry_d(p).map(|d| net.d_window(d)) else { return false };
+        let (w0, w1) = if path_dir(p) == 0 { (w0 + near, w1) } else { (w0, w1 - near) };
         let turn = path_dir(p) != path_dir(q);
         // On the approach the platform is at the exit of p. Past it the platform is at the entrance.
         let near_hi = (path_dir(p) == 1) ^ (turn && shunt.is_none());
@@ -699,61 +708,6 @@ impl TrackApi {
             self.unlay_to(out, mark);
         }
         ok
-    }
-
-    /// One crossover nearer an end where the train turns further off, where it saves `least` seconds.
-    fn lay_far_end(&mut self, inp: &CycleInput, cycle: &Cycle, built: bool, least: f64, out: &mut Laid) -> Option<Cycle> {
-        let runs = inp.runs();
-        let read_at = out.ops.len();
-        let paths = cycle.runs.each_ref().map(Vec::as_slice);
-        let before = self.w.net.laid_rank(&runs, cycle);
-        for end in self.w.net.far_end_turns(&runs, paths) {
-            let net = &self.w.net;
-            let mut back = std::collections::HashMap::new();
-            for &q in end.returning {
-                back.entry((path_edge(q), path_part(q), 1 - path_dir(q))).or_insert_with(Vec::new).push(q);
-            }
-            let mut pieces = Vec::new();
-            let far = FarTurn { shunt_m: net.shunt_m(&runs.runs), tram: runs.tram, mirror: &[] };
-            for (side, shunt) in [(end.past, Some(far)), (end.approach, None)] {
-                let mut distance = -end.reach;
-                for i in 0..side.len() {
-                    let p = side[if shunt.is_some() { i } else { side.len() - 1 - i }];
-                    if let Some(matches) = back.get(&(path_edge(p), path_part(p), path_dir(p))) {
-                        for &q in matches {
-                            if path_key(p) != path_key(q) {
-                                pieces.push((distance, p, q, shunt));
-                            }
-                        }
-                    }
-                    distance += net.entry_len(p);
-                }
-            }
-            pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
-            // From a farther spot on the same side a train runs all of the nearer one's way and more, so where the nearest
-            // that fits saves too little, no other can do better.
-            let mut judged = [false; 2];
-            for (_, p, q, shunt) in pieces {
-                let side = usize::from(shunt.is_some());
-                if judged[side] { continue; }
-                let recs = &self.w.net.edge_recs[path_edge(p) as usize];
-                let [Some(a), Some(b)] = [p, q].map(|x| recs.slot_of(path_key(x))) else { continue };
-                let mark = out.mark();
-                if !self.lay_on_part(p, q, [a as usize, b as usize], shunt, built, out) { continue; }
-                if !self.on_dropped(inp.line_id(), &out.singles[mark[5]..]) {
-                    judged[side] = true;
-                    #[cfg(test)]
-                    FAR_ENDS_JUDGED.with_borrow_mut(|n| n.push(side));
-                    let net = &self.w.net;
-                    let cut = inp.past_splits(&out.ops[read_at..]);
-                    if let Some(after) = net.route_cycle(&out.runs(&cut)).filter(|c| net.laid_rank(&cut.runs(), c).better_than(before, least)) {
-                        return Some(after);
-                    }
-                }
-                self.unlay_to(out, mark);
-            }
-        }
-        None
     }
 
     /// Where a far-flavour turn for `need` starts past the platform: `(edge, start_s, fwd, slots)` as `arrival_start`.
@@ -863,7 +817,8 @@ impl TrackApi {
     /// (`lay_rest`). The other modes search after each, since what they may lay changes once a cycle closes. Mid-run
     /// lane-change candidates as `mid` allows. Err with the stops either side of a candidate no room was found for when no
     /// cycle closes without it. Until an edit's line has a trip, only a near one stops it from laying (`existing_near`),
-    /// and it is refused only once the whole search has found none either.
+    /// and it is refused only once the whole search has found none either, nor one over crossovers just past the ends the player
+    /// sends its trains past (`lay_past_ends`), where the search has no candidates.
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
         // A crossover laid at a track end for one line of an old save moves the lines mended after it, so a load lays one
         // there only for a line nothing else could mend.
@@ -875,6 +830,9 @@ impl TrackApi {
         let mut mark_closed = out.mark();
         // (each request laid for, with the index in `out.singles` of the first single laid for it; dropped once that is unlaid)
         let mut laid_for: Vec<(Asked, usize)> = vec![];
+        let mut ask_ends = mid == MidRun::Lay && far_ends::may_pass_end(&inp.runs());
+        // (what the line was short of before crossovers were laid past its ends, once they were)
+        let mut past_ends: Option<Option<(u32, u32)>> = None;
         // The seconds `n` more crossovers must save on closed cycle `b` to stay.
         let must_save = |b: RouteCost, n: usize| if mid == MidRun::LastTry { ((LAST_TRY_SAVES.0 * b.secs).min(LAST_TRY_SAVES.1) * n as f64).max(1e-3) } else { 1e-3 };
         for _ in 0..LAY_ROUNDS {
@@ -911,10 +869,26 @@ impl TrackApi {
                 if self.end_trip(&now, best_closed.is_some(), mark_closed, out, known) {
                     return Ok(());
                 }
-                if refused.is_none() && refuse {
-                    return self.name_short(&out.runs(&now), &cands).map_or(Ok(()), |(a, b)| Err(LayErr::Short(a, b)));
-                }
-                return refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)));
+                let short = if let Some(short) = past_ends {
+                    // (they gave no trip, and the planner reads what is laid)
+                    self.unlay_to(out, mark_closed);
+                    short
+                } else {
+                    let (runs, ask) = (out.runs(&now), std::mem::take(&mut ask_ends));
+                    let disabled = if refused.is_none() { cands.disabled.clone() } else { vec![] };
+                    let base = if ask || refuse && refused.is_none() { self.short_trip(&runs, Candidates { disabled, ..cands.clone() }) } else { None };
+                    let short = base.as_ref().and_then(|base| self.name_short(&runs, base));
+                    if ask && base.is_some_and(|base| self.lay_past_ends(read, read_at, base, built, out)) {
+                        past_ends = Some(short);
+                        continue;
+                    }
+                    short
+                };
+                return match (refused, short) {
+                    (Some((a, b)), _) => Err(LayErr::Refused(a, b)),
+                    (None, Some((a, b))) if refuse => Err(LayErr::Short(a, b)),
+                    _ => Ok(()),
+                };
             };
             let Some(&c) = p.laid.first() else {
                 // (not by `p`, which looks on built track first: the line runs its quickest trip on all it may use)
@@ -923,7 +897,7 @@ impl TrackApi {
                 now = read.past_splits(&out.ops[read_at..]);
                 let existing = self.existing_cycle(&now, out, known);
                 let least = best_closed.map_or(0.0, |b| must_save(b, 1)).max(crate::track::params::XO_TIE_S);
-                if let Some(after) = existing.and_then(|ex| self.lay_far_end(&now, &ex, built, least, out)) {
+                if let Some(after) = existing.and_then(|ex| self.lay_far_end(&now, &ex, built, least, mid == MidRun::Lay, out)) {
                     now = read.past_splits(&out.ops[read_at..]);
                     best_closed = Some(self.w.net.laid_rank(&now.runs(), &after));
                     mark_closed = out.mark();

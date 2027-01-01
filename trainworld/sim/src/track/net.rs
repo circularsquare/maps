@@ -1912,6 +1912,7 @@ mod edit;
 mod derive;
 pub(crate) use derive::{end_side, LineChecks, RANK_D};
 mod validate;
+pub(crate) use validate::FarEnd;
 mod costs;
 pub(crate) use costs::ConstructionBill;
 mod paths;

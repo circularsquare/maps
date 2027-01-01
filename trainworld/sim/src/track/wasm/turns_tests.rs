@@ -95,6 +95,233 @@ fn t7639_the_nearest_spot_on_each_side_decides() {
             assert!((0..2).all(|side| judged.iter().filter(|&&s| s == side).count() <= 1), "{seen}");
         }
     }
+    trains_sent_past_an_end_turn_close_behind_it();
+    a_line_nobody_edits_turns_where_it_did();
+    for more in [vec![], vec![6000.0]] {
+        waypoints_past_an_end(9000.0, &more);
+    }
+    waypoints_past_an_end(7000.0, &[6930.0]);
+    a_waypoint_no_trip_reaches();
+    an_end_with_a_crossover_gets_no_second();
+}
+
+/// West (1000), Mid (3000) and East (5000), a Terminal where `terminal`, on a built double `len` m long, with a station at each of `more`: line 0
+/// over the three, from East where `from_east`.
+fn past_east(auto: bool, len: f64, more: &[f64], from_east: bool, kind: TrackKind, terminal: bool, drawn: &[[f64; 4]]) -> (TrackApi, [u32; 3]) {
+    let all: Vec<(f64, &str)> = [(1000.0, "West"), (3000.0, "Mid"), (5000.0, "East")].into_iter().chain(more.iter().map(|&x| (x, "Far"))).collect();
+    let mut a = api();
+    a.set_route_kind(kind as u8);
+    let mut a = scenes::straight_on(a, 2, len, &[]).a;
+    // (a tram stop's platforms are shorter)
+    let platform = if kind == TrackKind::Tram { 60 } else { 120 };
+    let stations: Vec<u32> = all.iter().map(|&(x, name)| {
+        assert_eq!(a.add_station(2, edge_at(&a, x), x, 0.0, platform, name.into()), 0, "{name}: {}", a.issues());
+        a.last_stations()[0]
+    }).collect();
+    for &[x0, y0, x1, y1] in drawn {
+        draw_xo(&mut a, x0, y0, x1, y1);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_auto_crossovers(auto);
+    a.auto_turnbacks = auto;
+    let mut stops = [stations[0], stations[1], stations[2]];
+    if from_east { stops.reverse(); }
+    assert_eq!(a.set_line_with_trains(0, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if terminal {
+        assert_eq!(a.set_station_upgrade(&[stations[2]], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    }
+    a.settle_owed();
+    (a, [stations[0], stations[1], stations[2]])
+}
+
+/// Clicks the arrow at East of trains coming back from past it.
+fn click_arrow(a: &mut TrackApi, east: u32) -> u32 {
+    // (trains to East come in by its side 0)
+    let place = a.w.net.side_places(east, 1)[0] as u32;
+    let r = a.platform_stop(0, east, 1, place);
+    a.settle_owed();
+    r
+}
+
+/// The spans of the crossovers past East, west to east.
+fn xos_past_east(a: &TrackApi) -> Vec<[f64; 2]> {
+    let n = &a.w.net;
+    let mut out: Vec<[f64; 2]> = singles(a).into_iter().filter(|&s| mid_x(a, s) > 5000.0).map(|s| {
+        let [p, q] = [n.edge_a[s as usize], n.edge_b[s as usize]].map(|k| n.node_x[k as usize].round());
+        [p.min(q), p.max(q)]
+    }).collect();
+    out.sort_by(|p, q| p[0].total_cmp(&q[0]));
+    out
+}
+
+/// T-8583 (R80): where trains go on past a last stop before they turn, or on to a waypoint past it, the edit lays the nearest
+/// crossover that fits past what they have to pass, whether or not a station stands farther on.
+fn trains_sent_past_an_end_turn_close_behind_it() {
+    let runs = |a: &TrackApi, what: &str| assert!(!a.line_broken(0) && a.runs_join(0), "{what}: {}", a.issues());
+    let turns_past = |a: &TrackApi, east: u32| {
+        let net = &a.w.net;
+        net.line_runs(0).iter().all(|r| r.iter().filter(|s| s.node == east).all(|s| s.side == 1))
+    };
+    let scenes = [(7000.0, vec![]), (7000.0, vec![6930.0]), (9000.0, vec![6000.0]), (9000.0, vec![5600.0])];
+    let mut spots = vec![];
+    for (len, more) in &scenes {
+        for (from_east, kind) in [(false, TrackKind::Regular), (true, TrackKind::Regular), (false, TrackKind::Tram)] {
+            let what = format!("track to {len}, stations at {more:?}, from East {from_east}, {kind:?}");
+            let (mut a, [_, _, east]) = past_east(true, *len, more, from_east, kind, true, &[]);
+            assert_eq!(a.line_tram(0), kind == TrackKind::Tram, "premise");
+            assert!(xos_past_east(&a).is_empty(), "premise");
+            assert_eq!(click_arrow(&mut a, east), 0, "{what}: {}", a.issues());
+            runs(&a, &what);
+            assert!(turns_past(&a, east), "{what}: {:?}", a.w.net.line_runs(0));
+            let xos = xos_past_east(&a);
+            assert!(matches!(xos[..], [[_, end]] if end <= 5060.0 + THROAT_MAX_M), "{what}: {xos:?}");
+            assert!(a.line_detours(0).is_empty(), "{what}: a detour warning");
+            spots.push((xos, route_secs(&a, 0).round()));
+        }
+    }
+    assert!(spots.chunks(3).all(|at| at == &spots[..3]), "a station farther on changes nothing: {spots:?}");
+
+    // What the near crossover saves on the one at the track's end.
+    let far = [[1200.0, 2.0, 1350.0, -2.0], [6550.0, 2.0, 6700.0, -2.0]];
+    let (mut a, [_, _, east]) = past_east(false, 7000.0, &[], false, TrackKind::Regular, true, &far);
+    assert_eq!(click_arrow(&mut a, east), 0, "{}", a.issues());
+    assert!(turns_past(&a, east));
+    let saved = route_secs(&a, 0) - spots[0].1;
+    assert!(saved > crate::track::params::XO_TIE_S, "{saved} s, {spots:?}");
+
+    // A line without a crossover at either end.
+    let far = [[1200.0, 2.0, 1350.0, -2.0], [6000.0, 2.0, 6150.0, -2.0]];
+    let (mut a, [_, mid, east]) = past_east(false, 7000.0, &[6930.0], false, TrackKind::Regular, true, &far);
+    a.set_auto_crossovers(true);
+    assert_eq!(click_arrow(&mut a, east), 0, "{}", a.issues());
+    a.set_auto_crossovers(false);
+    while let Some(&x) = singles(&a).first() {
+        assert_eq!(a.delete_edge(x), 0, "{}", a.issues());
+    }
+    a.settle_owed();
+    assert!(a.line_broken(0) && turns_past(&a, east), "premise");
+    a.set_auto_crossovers(true);
+    assert_eq!(a.take_stop(0, mid), 0, "{}", a.issues());
+    a.settle_owed();
+    runs(&a, "no crossover before");
+    assert!(singles(&a).iter().any(|&s| mid_x(&a, s) < 3000.0), "one at West");
+    let xos = xos_past_east(&a);
+    assert!(matches!(xos[..], [[_, end]] if end <= 5060.0 + THROAT_MAX_M), "{xos:?}");
+
+    // Too little track before a station at its end.
+    let (mut a, [_, _, east]) = past_east(true, 5260.0, &[5190.0], false, TrackKind::Regular, true, &[]);
+    let was = (a.w.net.line_runs(0).clone(), singles(&a));
+    assert_ne!(click_arrow(&mut a, east), 0);
+    assert_eq!(a.issue_kinds(), format!("NoRoomForCrossovers:0:{east}:{east}"));
+    assert_eq!((a.w.net.line_runs(0).clone(), singles(&a)), was);
+}
+
+/// T-8583: a waypoint past East, on either track: the nearest crossover from which trains reach it, before it or just past.
+fn waypoints_past_an_end(len: f64, more: &[f64]) {
+    for (slot, d) in (0..2).flat_map(|slot| [250.0, 300.0, 500.0, 1500.0].map(|d| (slot, d))) {
+        let what = format!("track to {len}, stations at {more:?}, a waypoint {d} m past on track {slot}");
+        let (mut a, [_, _, east]) = past_east(true, len, more, false, TrackKind::Regular, false, &[]);
+        assert_eq!(a.set_line_exact(0, true), 0, "{}", a.issues());
+        let e = edge_at(&a, 5000.0 + d);
+        let at = a.w.net.project(e, 5000.0 + d, 0.0).0 / a.w.net.edge_len[e as usize];
+        let by = a.line_visits(0).chunks(7).find(|v| v[2] == east as f64).unwrap()[3] as u32;
+        assert_eq!(a.put_via(0, e, slot, at, None, Some(by), false), 0, "{what}: {}", a.issues());
+        a.settle_owed();
+        assert!(!a.line_broken(0) && a.runs_join(0), "{what}: the line stops");
+        assert_eq!(a.w.net.line_vias(0).len(), 1, "{what}");
+        let xos = xos_past_east(&a);
+        // Trains that turn over a crossover right behind East (at 5123) go a train and 40 m on, 160 m, on the track they leave by.
+        // Where the line had no trip, no spot can be judged by one: past the waypoint, about 20 s longer.
+        let near = slot == 0 && d == 250.0 && len > 7000.0;
+        let spot = if near { 5060.0..5000.0 + d } else { 5000.0 + d..5020.0 + d };
+        assert!(matches!(xos[..], [[start, _]] if spot.contains(&start)), "{what}: {xos:?}, not in {spot:?}");
+    }
+}
+
+/// T-8583: a click on a waypoint past East that no trip reaches lays the crossover its hover showed. Where that can't be, the
+/// line stops as it did, with no crossover and nothing to pay.
+fn a_waypoint_no_trip_reaches() {
+    use crate::track::wasm::lines::tail_rows;
+    for (len, far, x, exact, runs) in [(7000.0, 6930.0, 5500.0, false, true), (7000.0, 6930.0, 5500.0, true, true), (5260.0, 5190.0, 5100.0, false, false)] {
+        let what = format!("track to {len}, a waypoint at {x}, exact stops {exact}");
+        let (mut a, _) = past_east(true, len, &[far], false, TrackKind::Regular, false, &[]);
+        if exact {
+            assert_eq!(a.set_line_exact(0, true), 0, "{what}: {}", a.issues());
+            a.settle_owed();
+        }
+        let e = edge_at(&a, x);
+        let at = a.w.net.project(e, x, 0.0).0 / a.w.net.edge_len[e as usize];
+        let was = (singles(&a), a.blueprint_cost());
+        let hover = a.via_path(0, e, 0, at);
+        assert_eq!((singles(&a), a.blueprint_cost()), was, "{what}: the hover changed the game");
+        assert_eq!(a.add_line_via(0, e, 0, at), 0, "{what}: {}", a.issues());
+        a.settle_owed();
+        assert_eq!(tail_rows(&hover, 3), a.line_polylines_of(&[0]).as_slice(), "{what}: the hover isn't the click");
+        assert_eq!(a.w.net.line_vias(0).len(), 1, "{what}");
+        assert_eq!((a.line_broken(0), xos_past_east(&a).len()), (!runs, usize::from(runs)), "{what}");
+        if !runs {
+            assert_eq!((singles(&a), a.blueprint_cost()), was, "{what}");
+        }
+        assert_eq!(a.undo(), 0);
+        a.settle_owed();
+        assert!(!a.line_broken(0) && (singles(&a), a.blueprint_cost()) == was, "{what}: undone");
+    }
+
+    // With automatic crossovers off the click offers the crossover, as the arrow does.
+    for arrow in [true, false] {
+        let what = format!("off, the arrow {arrow}");
+        let (mut a, [_, _, east]) = past_east(true, 7000.0, &[6930.0], false, TrackKind::Regular, arrow, &[]);
+        a.set_auto_crossovers(false);
+        a.auto_turnbacks = false;
+        let was = (singles(&a), a.blueprint_cost());
+        let e = edge_at(&a, 5500.0);
+        let at = a.w.net.project(e, 5500.0, 0.0).0 / a.w.net.edge_len[e as usize];
+        assert_ne!(if arrow { click_arrow(&mut a, east) } else { a.add_line_via(0, e, 0, at) }, 0, "{what}");
+        assert_eq!(a.issue_kinds(), "NeedCrossovers:0", "{what}");
+        assert!(!a.line_broken(0) && (singles(&a), a.blueprint_cost()) == was, "{what}: nothing is laid yet");
+        assert_eq!(a.apply_crossover_offer(), 0, "{what}: {}", a.issues());
+        a.settle_owed();
+        assert!(!a.line_broken(0) && xos_past_east(&a).len() == 1, "{what}: {:?}", xos_past_east(&a));
+    }
+}
+
+/// T-8583: at West trains already turn over a crossover drawn 300 m past it. The arrow at East, with a station at the track's
+/// end, lays one there and none at West.
+fn an_end_with_a_crossover_gets_no_second() {
+    let (mut a, [west, _, east]) = past_east(true, 7000.0, &[6930.0], false, TrackKind::Regular, true, &[[550.0, 2.0, 700.0, -2.0]]);
+    assert_eq!(a.set_station_upgrade(&[west], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let place = a.w.net.side_places(west, 0)[0] as u32;
+    assert_eq!(a.platform_stop(0, west, 0, place), 0, "{}", a.issues());
+    a.settle_owed();
+    let past_west = |a: &TrackApi| singles(a).into_iter().map(|s| mid_x(a, s)).filter(|&x| x < 1000.0).collect::<Vec<_>>();
+    let was = past_west(&a);
+    assert_eq!(was.len(), 1, "premise: only the drawn one, {was:?}");
+    assert_eq!(click_arrow(&mut a, east), 0, "{}", a.issues());
+    assert!(!a.line_broken(0) && xos_past_east(&a).len() == 1, "{:?}", xos_past_east(&a));
+    assert_eq!(past_west(&a), was, "none more at West");
+}
+
+/// T-8583: a line that turns far past a stop on the way out keeps its way until the player edits it.
+fn a_line_nobody_edits_turns_where_it_did() {
+    let far = [[1200.0, 2.0, 1350.0, -2.0], [6550.0, 2.0, 6700.0, -2.0]];
+    let (mut a, [_, mid, east]) = past_east(false, 7000.0, &[], false, TrackKind::Regular, true, &far);
+    assert_eq!(click_arrow(&mut a, east), 0, "{}", a.issues());
+    let bytes = a.save();
+    let look = |a: &TrackApi| (a.stored_paths(0).map(<[PathEntry]>::to_vec), singles(a));
+    for level in [crate::track::save::OLD_CYCLES, crate::track::save::LEVEL] {
+        let mut b = api();
+        b.set_auto_crossovers(true);
+        b.auto_turnbacks = true;
+        b.set_load_level(level);
+        assert!(b.load(&bytes));
+        b.set_cash(1e9);
+        b.settle_owed();
+        assert_eq!(look(&b), look(&a), "level {level}");
+        assert_eq!(b.take_stop(0, mid), 0, "{}", b.issues());
+        b.settle_owed();
+        let xos = xos_past_east(&b);
+        assert!(xos.len() == 2 && xos[0][1] <= 5060.0 + THROAT_MAX_M && !b.line_broken(0), "level {level}: {xos:?}");
+    }
 }
 
 fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
@@ -2633,17 +2860,10 @@ fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
             continue;
         }
         assert!(lines::hover_pieces(&a.via_path(0, e, slot, at)).next().is_none(), "{what}: the hover shows no way");
-        if beyond.is_some() {
-            assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
-            assert!(a.line_broken(0) && a.w.net.line_vias(0).len() == 1);
-            assert_eq!(a.undo(), 0);
-            a.settle_owed();
-        } else {
-            assert_ne!(a.add_line_via(0, e, slot, at), 0, "{what}: no train gets there");
-        }
-        assert_eq!(state(&a), before, "{what}: after undo or refusal");
+        assert_ne!(a.add_line_via(0, e, slot, at), 0, "{what}: no train gets there");
+        assert_eq!(state(&a), before, "{what}: after the refusal");
         // D1: with automatic crossovers the game lays one past it, and trains go there.
-        if beyond.is_none() && !second {
+        if !second {
             a.set_auto_crossovers(true);
             assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
             a.settle_owed();

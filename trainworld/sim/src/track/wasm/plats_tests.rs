@@ -855,6 +855,32 @@ fn t6543_exact_end_uses_all_turning_room() {
     // (only the platform on the track trains arrive on has a way on past the station)
     let past = [0, 1].map(the_last_sign_holds_trains);
     assert_eq!(past.iter().filter(|&&p| p).count(), 1, "only a sign keeps trains from turning past East: {past:?}");
+    an_arrow_with_a_station_farther_on();
+}
+
+/// T-8583: the arrow sends trains past a Terminal with another station at the end of the track. The click plans one crossover
+/// close behind the Terminal, and one undo takes it and its price back.
+fn an_arrow_with_a_station_farther_on() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 7000.0, &[(1000.0, "West"), (5000.0, "East"), (6930.0, "Far")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (l, east) = (line(&mut a, &stations[..2]), stations[1]);
+    assert_eq!(a.set_station_upgrade(&[east], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let xos = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.is_crossover_single(e)).collect::<Vec<_>>();
+    let look = |a: &TrackApi| (xos(a), a.blueprint_cost(), a.stored_paths(l).map(|p| p.to_vec()), lit_at(a, l, east));
+    let was = look(&a);
+    let back = 1 - was.3[0].0;
+    let arrow = a.w.net.side_places(east, back as u8)[0] as u32;
+    assert_eq!(a.platform_reach_at(l, east, back as u8, arrow, false)[2], 1.0, "the hover offers it");
+    assert_eq!(a.platform_stop(l, east, back, arrow), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(runs(&a, l) && lit_at(&a, l, east) == [(back, arrow)]);
+    let now = look(&a);
+    let past: Vec<f64> = now.0.iter().map(|&x| a.crossover_spot(x)[0]).filter(|&x| x > 5000.0).collect();
+    assert!(matches!(past[..], [x] if x < 5510.0), "{past:?}");
+    assert_eq!(a.undo(), 0);
+    a.w.settle_owed();
+    assert_eq!(look(&a), was);
 }
 
 /// With one turn back sign left of the two, trains turn back at that platform and never past the station, where they could,

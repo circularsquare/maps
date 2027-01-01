@@ -66,7 +66,7 @@ impl Candidate {
     }
 
     /// This candidate once `cut` has cut its piece; None where the cut falls inside its span.
-    fn past_cut(self, cut: &TrackRemap) -> Option<Self> {
+    pub(crate) fn past_cut(self, cut: &TrackRemap) -> Option<Self> {
         let TrackRemap::Split { edge, new_edge, len1, c, .. } = *cut else { return None };
         let at = (len1 * 10.0).round() as i32;
         if self.piece != edge || self.s1_dm <= at {

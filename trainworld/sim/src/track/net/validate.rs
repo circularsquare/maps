@@ -2,9 +2,10 @@
 
 use super::*;
 use crate::track::derived::DEntry;
-use crate::track::runs::{both_stands, run_visits, serve_walk, stand_list, Stand, Visits};
+use crate::track::runs::{both_stands, hop_targets, run_visits, serve_walk, stand_list, Stand, Visits};
 use crate::track::shunt::Reversal;
 use crate::track::tracks::LineOff;
+use crate::track::vias::HopVia;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
@@ -35,11 +36,27 @@ pub(super) type Placed = (Vec<usize>, Vec<bool>);
 /// One way of a line for `missed_stops`.
 pub(super) type Way<'a> = (&'a [u32], &'a [PathEntry], &'a Placed);
 
+/// An end of an open line whose trains turn beyond its last stop: the way up to the stop, on from it to the turn, and back.
 pub(crate) struct FarEnd<'a> {
+    /// Empty where a turn before the stop would not do: trains go on past it before they stop, or have a waypoint to pass.
     pub approach: &'a [PathEntry],
     pub past: &'a [PathEntry],
     pub returning: &'a [PathEntry],
+    /// The turn itself: the last of `past`, a shunt's legs, the first of `returning`.
+    pub turn: &'a [PathEntry],
     pub reach: f64,
+    /// Trains turn before they stop, not after.
+    pub passed: bool,
+    /// How far along `past` the last waypoint lies that they have to pass there, m; 0 without one.
+    pub from: f64,
+    past_m: f64,
+}
+
+impl FarEnd<'_> {
+    /// Whether they turn over 450 m past the last thing they have to pass.
+    pub fn is_far(&self) -> bool {
+        self.past_m - self.from.max(self.reach) > crate::track::throat::THROAT_MAX_M
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1102,16 +1119,9 @@ impl Network {
         for r in 0..2 {
             let d = 1 - r;
             turned[r] |= first[d].is_some();
-            let Some(end) = paths[r].last().map(|&p| self.path_nodes(p).1) else { continue };
-            let after = first[d].is_some_and(|i| {
-                let back = paths[d].iter().position(|&p| self.path_nodes(p).1 == end);
-                back.is_some_and(|b| turns[d][i].0 <= b && self.turn_beyond(c.runs[d], &paths[d][..=b]))
-            });
-            let out = paths[r].iter().rposition(|&p| self.path_nodes(p).0 == end);
-            let before = out.filter(|&o| !after && self.turn_beyond(c.runs[r], &paths[r][o..]))
-                .and_then(|o| turns[r].iter().rposition(|&(k, turn)| k > o && turn == Turn::Bare));
+            let Some((end, _, own)) = self.turn_before_stop(c, paths, &turns, first[d], r) else { continue };
             // (a `turnless` end lends its turnaround by its own rule)
-            let Some(own) = before.filter(|_| !self.turnless(end)) else { continue };
+            if self.turnless(end) { continue }
             turns[r][own].1 = Turn::RunEnd;
             if let Some(i) = first[d] { turns[d][i].1 = Turn::Bare; }
             turned[r] = true;
@@ -1119,39 +1129,79 @@ impl Network {
         (turns.each_ref().map(|t| covered_turns(t)), turned)
     }
 
-    pub(crate) fn far_end_turns<'a>(&self, c: &CycleRuns, paths: [&'a [PathEntry]; 2]) -> Vec<FarEnd<'a>> {
+    /// Where the end run `r` arrives at has its turn before the stop: the end's station, the entry `r` last leaves it on, and
+    /// the turn's index in `turns[r]`. `first`: the index of the other run's `RunEnd` turn.
+    fn turn_before_stop(&self, c: &CycleRuns, paths: [&[PathEntry]; 2], turns: &[Vec<(usize, Turn)>; 2], first: Option<usize>, r: usize) -> Option<(u32, usize, usize)> {
+        let d = 1 - r;
+        let end = self.path_nodes(*paths[r].last()?).1;
+        let after = first.is_some_and(|i| {
+            let back = paths[d].iter().position(|&p| self.path_nodes(p).1 == end);
+            back.is_some_and(|b| turns[d][i].0 <= b && self.turn_beyond(c.runs[d], &paths[d][..=b]))
+        });
+        let out = paths[r].iter().rposition(|&p| self.path_nodes(p).0 == end)?;
+        if after || !self.turn_beyond(c.runs[r], &paths[r][out..]) {
+            return None;
+        }
+        turns[r].iter().rposition(|&(k, turn)| k > out && turn == Turn::Bare).map(|i| (end, out, i))
+    }
+
+    /// The ends of an open line whose trains turn beyond the last stop. Only an edit of the line (`edit`) asks for turns before
+    /// the stop and for waypoints: a line nobody edits keeps the way it has.
+    pub(crate) fn far_end_turns<'a>(&self, c: &CycleRuns, paths: [&'a [PathEntry]; 2], edit: bool) -> Vec<FarEnd<'a>> {
         use crate::track::runs::stops_closed;
-        use crate::track::throat::THROAT_MAX_M;
 
         if c.one_way || stops_closed(c.runs[0]) {
             return vec![];
         }
         let visits = [0, 1].map(|r| run_visits(self, c, r, paths[r]));
         let turns = self.open_end_turns(c, paths, [&visits[0], &visits[1]]);
+        let first = turns.each_ref().map(|t| t.iter().position(|x| x.1 == Turn::RunEnd));
         let mut ends = Vec::new();
-        for (r, run) in turns.iter().enumerate() {
-            let Some(&(k, _)) = run.iter().find(|(_, t)| *t == Turn::RunEnd) else { continue };
-            let path = paths[r];
-            // Shunt legs retrace one track. Only the distance to the switch counts.
-            let span = match self.reversal(self.shunt_m(&c.runs), c.runs[r], path, k) {
-                Reversal::Shunt { span, .. } => span,
-                _ => 0,
-            };
-            let past = &path[..k - span];
-            let reach = self.platform_reach(c.runs[r][0]);
-            if past.iter().map(|&p| self.entry_len(p)).sum::<f64>() - reach > THROAT_MAX_M {
+        for (r, path) in paths.into_iter().enumerate() {
+            let next = visits[r].entries().nth(1).map_or(path.len(), |i| i as usize);
+            let after = first[r].map(|i| (c.runs[r][0], 0, i, next));
+            let before = if edit { self.turn_before_stop(c, paths, &turns, first[1 - r], r) } else { None };
+            for (passed, (end, out, turn, back)) in [(false, after), (true, before.map(|(end, out, i)| (end, out, i, path.len())))].into_iter().filter_map(|(b, x)| Some((b, x?))) {
+                let k = turns[r][turn].0;
+                // Shunt legs retrace one track. Only the distance to the switch counts.
+                let span = match self.reversal(self.shunt_m(&c.runs), c.runs[r], path, k) {
+                    Reversal::Shunt { span, .. } => span,
+                    _ => 0,
+                };
+                if k <= out + span { continue }
+                let (past, returning) = (&path[out..k - span], &path[(k + span).min(back)..back]);
+                let hop = if passed { c.runs[r].len() - 2 } else { 0 };
+                let from = if edit { self.last_via_along(c.vias[r], hop, past, returning) } else { 0.0 };
                 let previous = visits[1 - r].entries().map(|i| i as usize)
                     .take_while(|&i| i < paths[1 - r].len()).last().unwrap_or(0);
-                let next = visits[r].entries().nth(1).map_or(path.len(), |i| i as usize);
                 ends.push(FarEnd {
-                    approach: &paths[1 - r][previous..],
-                    past,
-                    returning: &path[(k + span).min(next)..next],
-                    reach,
+                    approach: if passed || from > 0.0 { &[] } else { &paths[1 - r][previous..] },
+                    past, returning, passed, from,
+                    turn: &path[k - span - 1..(k + span + 1).min(path.len())],
+                    reach: self.platform_reach(end),
+                    past_m: past.iter().map(|&p| self.entry_len(p)).sum(),
                 });
             }
         }
         ends
+    }
+
+    /// How far along `past` the last waypoint of hop `hop` lies, m, on the track of `past` there or the one `returning` takes; 0
+    /// without one.
+    fn last_via_along(&self, vias: &[(usize, HopVia)], hop: usize, past: &[PathEntry], returning: &[PathEntry]) -> f64 {
+        let (mut at, mut last) = (0.0, 0.0f64);
+        for &p in past {
+            for (piece, key, dm) in hop_targets(self, vias, hop).filter(|v| v.0 == path_edge(p)) {
+                let s = (dm as f64 / 10.0).min(self.edge_len[piece as usize]);
+                let over = |x: PathEntry| self.path_window(x).filter(|&(a, b)| a <= s && s <= b);
+                let mut there = std::iter::once(&p).chain(returning).filter(|&&x| path_edge(x) == piece && path_key(x) == key);
+                if let Some((a, b)) = over(p).filter(|_| there.any(|&x| over(x).is_some())) {
+                    last = last.max(at + if path_dir(p) == 0 { s - a } else { b - s });
+                }
+            }
+            at += self.entry_len(p);
+        }
+        last
     }
 
     /// Changes of ends in the closed cycle formed by the non-empty `laps` in order, beyond `ends`
