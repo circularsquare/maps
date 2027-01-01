@@ -14,5 +14,13 @@
     "since": "2027-01-01",
     "by": "endcap: T-8683",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-46",
+    "title": "(her text drafts are in the plan's \"Player",
+    "text": "Ask Anita** (her text drafts are in the plan's \"Player text\" table) (from r-650b7e1f T-3377, report)",
+    "since": "2027-01-01",
+    "by": "Plan mods, first step (T-3377)",
+    "role": "main"
   }
 ]

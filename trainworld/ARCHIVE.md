@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8712 [P1] {L:small-fixes} 0.6's last small fixes on the release branch (2027-01-01): The release branch's last small fixes went out with 0.6 and are on master; the retry of the attractions list comes with T-8614. Rest: T-8614.
+- T-8708 [P4] {L:timetables} Boarding only can be changed at a return-only stop (2027-01-01): Done: one place for the setting, old marks converted on loading; an Exact line's return-only stop can be edited. Close check (Neon): done.
+- T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted (2027-01-01): Done: one place for the setting, old marks converted on loading; an Exact line's return-only stop can be edited. Close check (Neon): done.
 - T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit (2027-01-01): Live with 0.6: account saves may be 6 MB, and accounts may upload 2 GB a day.
 - T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden (2027-01-01): Live with 0.6: the server keeps modded scores, marked and hidden.
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (2027-01-01): 0.6's new texts are in all 15 languages, on the release branch.
