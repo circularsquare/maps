@@ -32,6 +32,8 @@ import { Icon } from "./widgets";
 import { startAtPicked } from "./locate";
 import { Modal } from "./Modal";
 import { CommunityButton, ShareButton } from "./Community";
+import { SharedWithMe, ShareWithButton, ShareWithWindow, sharingIds } from "./WithFriends";
+import { gameIds, sharedAs } from "../game/withFriends";
 import { refreshMyShares } from "../game/community";
 import { slotCopyTip } from "../game/lineageTip";
 import { Money } from "./MoneyText";
@@ -58,7 +60,7 @@ function savedWhen(at: number, now: number, auto = false): string {
 }
 
 /** "New York", "New York and Newark", "New York, Philadelphia and 2 more". */
-function cityList(ids: string[]): string {
+export function cityList(ids: string[]): string {
   const names = ids.filter(isCity).map((id) => tPlace(id, cityById(id).name));
   if (names.length <= 3) return tList(names);
   return t("savesPanel.citiesMore", { first: names[0], second: names[1], count: names.length - 2 });
@@ -205,17 +207,19 @@ function panelOpen(id: string, source: Source, stations?: number) {
 const openLabel = () => t(!choosing.value && saveSlotsState.value.writable ? "savesPanel.saveAndOpen" : "savesPanel.open");
 
 /** A saved game's buttons, the foot of its card at the right (in line with its other versions). */
-function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { slot: SaveSlot; playing: boolean; writable: boolean; copying: boolean; onCopy: () => void; onDelete: () => void }) {
+function SlotActions({ group, slot, playing, writable, copying, onCopy, onDelete }: { group: GameGroup; slot: SaveSlot; playing: boolean; writable: boolean; copying: boolean; onCopy: () => void; onDelete: () => void }) {
   const saveTip = writable ? t("savesPanel.saveTip") : /another device/.test(saveSlotsState.value.reason ?? "") ? t("savesPanel.saveOtherDevice") : t("savesPanel.saveOtherTab");
   return (
     <div class="save-actions">
       {playing ? <>
         <ShareButton />
+        <ShareWithButton group={group} />
         <button class="btn icon save-copy" data-tip={t("savesPanel.copyTip")} aria-label={t("savesPanel.copy")} disabled={copying} onClick={onCopy}><Icon.copy /></button>
         <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")} onClick={exportGame}><Icon.download /></button>
         <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
         <button class="btn text save-now" data-tip={tipKeys(saveTip)} onClick={() => manageSaveSlot("save")}>{t("savesPanel.save")}</button>
       </> : <>
+        <ShareWithButton group={group} />
         <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
           disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot)}><Icon.download /></button>
         <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
@@ -378,11 +382,15 @@ export function DeleteAsk({ group, playing = false, yesLabel, keepLabel, yesClas
   useAccountCounted();
   return <>
     <p>{deleteGroupQuestion(group, playing)}</p>
+    <DeleteTooLine copies={groupHeads(group)} />
     {gate && <label class="delete-type"><span>{t(group.others.length || group.top.backups.length ? "savesPanel.typeToDeleteBiggest" : "savesPanel.typeToDelete", { count: stations })}</span>
       <input type="text" inputMode="numeric" value={typed} autocomplete="off" onInput={(e) => setTyped((e.target as HTMLInputElement).value)} /></label>}
     <div class="pane-foot"><button class={"btn text danger " + yesClass} disabled={!ok} onClick={onYes}>{yesLabel}</button><button class="btn text" onClick={onKeep}>{keepLabel}</button></div>
   </>;
 }
+
+/** Under a delete question, for a game shared with friends. */
+const DeleteTooLine = ({ copies }: { copies: Copy[] }) => sharedAs(gameIds(copies)) ? <p>{t("withFriends.deleteToo")}</p> : null;
 
 /** The account's games listed again as a delete is asked about, so the question counts the backups there now. */
 const useAccountCounted = () => useEffect(() => void refreshAccountGames(), []);
@@ -402,6 +410,7 @@ function VersionDeleteAsk({ copy, onYes, onKeep }: { copy: Copy; onYes: () => vo
   useAccountCounted();
   return <div class="callout bad">
     <p>{count || !known ? t("savesPanel.deleteVersionBackupsQuestion", { backups: t("savesPanel.itsBackups", { known, count }), where }) : t("savesPanel.deleteVersionQuestion", { where })}</p>
+    <DeleteTooLine copies={[copy]} />
     {gate && <label class="delete-type"><span>{t("savesPanel.typeToDeleteVersion", { count: stations })}</span>
       <input type="text" inputMode="numeric" value={typed} autocomplete="off" onInput={(e) => setTyped((e.target as HTMLInputElement).value)} /></label>}
     <div class="pane-foot"><button class="btn text danger" disabled={!ok} onClick={onYes}>{t("savesPanel.deleteVersion")}</button><button class="btn text" onClick={onKeep}>{t("savesPanel.keepIt")}</button></div>
@@ -545,8 +554,8 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
             {playing && <ActiveMods />}
             <VersionsLine group={g} now={shownNow} act={actions(g)}>
               {top.kind === "slot"
-                ? <SlotActions slot={slot} playing={playing} writable={saves.writable} copying={copyFrom !== null} onCopy={copy} onDelete={() => setRemoving(g.origin)} />
-                : <AccountActions game={top.game} slot={slot} onDelete={() => setRemoving(g.origin)} />}
+                ? <SlotActions group={g} slot={slot} playing={playing} writable={saves.writable} copying={copyFrom !== null} onCopy={copy} onDelete={() => setRemoving(g.origin)} />
+                : <AccountActions group={g} game={top.game} slot={slot} onDelete={() => setRemoving(g.origin)} />}
             </VersionsLine>
             <SaveSays id={slot.key} />
             {removing === g.origin && <div class="callout bad">
@@ -555,6 +564,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
           </li>;
         })}
       </ul>
+      <SharedWithMe />
       {(otherSlots.length > 0 || otherAccount.length > 0) && <>
         <h3 class="save-other-head">{t("beta.copyFrom04")}</h3>
         <ul class="save-slots save-other-slots">
@@ -598,9 +608,10 @@ function AccountCard({ slot, now }: { slot: SaveSlot; now: number }) {
   );
 }
 
-function AccountActions({ slot, game, onDelete }: { slot: SaveSlot; game: AccountGame; onDelete: () => void }) {
+function AccountActions({ group, slot, game, onDelete }: { group: GameGroup; slot: SaveSlot; game: AccountGame; onDelete: () => void }) {
   return (
     <div class="save-actions">
+      <ShareWithButton group={group} />
       {/* T-4126: also a copy that does not open (damaged, or from a newer version), to send in */}
       <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
         disabled={loadingSave(slot.key)} onClick={() => void download(slot.key, slot, game)}><Icon.download /></button>
@@ -677,13 +688,16 @@ export function SavesPanel() {
   const [sheet, setSheet] = useState(false);
   // T-1447: the Copy button opens the panel as the copy mode
   const copyMode = copying.value !== null;
-  useEffect(() => { if (!open) { setSheet(false); copying.value = null; } }, [open]);
+  useEffect(() => { if (!open) { setSheet(false); copying.value = null; sharingIds.value = null; } }, [open]);
   useEffect(() => { if (open) { manageSaveSlot("refresh"); void refreshAccountGames(); void refreshMyShares(); } }, [open]);
   return (
-    <Modal open={open} onClose={() => { endSaveRun(); savesOpen.value = false; }} title={copyMode ? t("copyPanel.title") : sheet ? t("savesPanel.newGame") : t("savesPanel.title")} head={sheet || copyMode ? null : <><CommunityButton /><HeadMark /></>}>
-      {copyMode ? <CopyTo /> : sheet
-        ? <NewGame onBack={() => setSheet(false)} />
-        : <Saves onNewGame={() => { endSaveRun(); setSheet(true); }} />}
-    </Modal>
+    <>
+      <Modal open={open} onClose={() => { endSaveRun(); savesOpen.value = false; }} title={copyMode ? t("copyPanel.title") : sheet ? t("savesPanel.newGame") : t("savesPanel.title")} head={sheet || copyMode ? null : <><CommunityButton /><HeadMark /></>}>
+        {copyMode ? <CopyTo /> : sheet
+          ? <NewGame onBack={() => setSheet(false)} />
+          : <Saves onNewGame={() => { endSaveRun(); setSheet(true); }} />}
+      </Modal>
+      <ShareWithWindow />
+    </>
   );
 }

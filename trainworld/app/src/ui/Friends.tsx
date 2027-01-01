@@ -9,9 +9,9 @@ import { Named } from "./Flag";
 import { useModalDialog } from "./Modal";
 
 type Action = () => Promise<void>;
-type Question = { title: string; yes: string; no: string; action: Action };
+export type Question = { title: string; yes: string; no: string; action: Action };
 
-function Confirm({ question, cancel, submit }: { question: Question; cancel: () => void; submit: () => void }) {
+export function Confirm({ question, cancel, submit }: { question: Question; cancel: () => void; submit: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, true);
   return <dialog class="confirmation" ref={dialog} aria-labelledby="friend-title"

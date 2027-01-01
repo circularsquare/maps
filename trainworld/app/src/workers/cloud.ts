@@ -38,7 +38,7 @@ export interface GameFacts {
 export const LEGACY_04_LEVEL = 41;
 /** T-5215: an account game of another channel, kept out of this one's games. A beta owns only the games it marked, and
  * offers a copy of the rest; the main game owns the unmarked ones and those of the beta it has taken in (T-7482). */
-export function isOtherChannelGame(g: AccountGame): boolean {
+export function isOtherChannelGame(g: Pick<AccountGame, "facts">): boolean {
   const channel = g.facts?.channel;
   return isBetaChannel() ? channel !== BETA_CHANNEL : !!channel && channel !== MERGED_BETA;
 }
@@ -53,8 +53,17 @@ export interface AccountGame {
   /** T-4014 (a server that records it): the save level of the build that sent the current rev */
   level?: number;
 }
+export interface SharedPerson { id: string; name: string; at: number }
+/** One of the account's games as shared; `people` are only those who can open it now, so it can be empty. */
+export interface SharedMine { map: string; game: string; people: SharedPerson[] }
+/** A friend's game shared with this account. `facts` come from another player's page: check each before use. */
+export interface SharedWithMe { map: string; name: string; facts?: Partial<GameFacts>; rev: number; savedAt: number; at: number; owner: { id: string; name: string } }
+/** T-5138: who shares what with me, both ways. */
+export interface SharedLists { mine: SharedMine[]; withMe: SharedWithMe[] }
 export interface AccountList {
   games: AccountGame[];
+  /** left out by the server when nothing is shared either way */
+  shared?: SharedLists;
   tombstones: { id: string; at: number }[];
   used: number;
   limit: number;

@@ -59,6 +59,8 @@ export interface AccountConfig {
   trainworldAchievements?: boolean;
   trainworldCommunity?: boolean;
   trainworldFriends?: boolean;
+  /** T-5138: shared maps; false while the server's record of them can't be read */
+  trainworldShared?: boolean;
   trainworldCommunityPreview?: boolean;
   trainworldCommunitySearch?: boolean;
   trainworldCommunityPages?: boolean;
@@ -115,6 +117,8 @@ function apiChoice(): "live" | "local" | null {
 }
 
 const CHOICE = apiChoice();
+/** The page talks to a test server on this computer. */
+export const localServer = CHOICE === "local";
 const BASE = CHOICE === "live" ? "https://market.anita.garden/" : CHOICE === "local" ? "http://127.0.0.1:8083/" : "";
 // noritetsu's key where noritetsu talks to the same server (the live site, or local with local), so
 // a sign-in is shared; a localhost page on the live server keeps its own, so it never signs a
@@ -137,7 +141,8 @@ export const session = signal<Session | null>(readSession());
 export const accountId = computed(() => session.value?.account.id ?? "");
 /** The leaderboard setting, from `/trainworld/me`; null until it answers. */
 export const boardSetting = signal<BoardSetting | null>(null);
-type FriendsState = { on: boolean; requests: number };
+/** `shared`: the newest `at` of a game shared with me */
+type FriendsState = { on: boolean; requests: number; shared?: number };
 export const friendsState = signal<FriendsState | null>(null);
 export const accountOpen = signal(false);
 export const boardsOpen = signal(false);

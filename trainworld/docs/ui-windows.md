@@ -529,6 +529,16 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   Reports on an incoming request or friend go privately to the Community inbox for review and expire after 90 days.
   A dot on Community and Friends marks incoming requests. The count comes with account settings at sign-in and load,
   on opening Community and hourly while visible if opted in, and with each full Friends response.
+- **Sharing a game with friends** [T-5138, `game/withFriends.ts`, `ui/WithFriends.tsx`, server `trainworld_shared.go`]:
+  off except against a local test server until friends can take turns. Needs friends and `trainworldShared`. Who shares
+  what with whom comes with the account's games (`shared`) and is replaced whole by each answer.
+  A card of a game on the account has a button (a person and a plus, pink once shared, its hover who has it). Its
+  window asks for the games as it opens: two lines on what friends get, up to 5 friends to tick, Share or Save, Stop
+  sharing. With friends off or none yet it holds the Friends tab's content. Taking someone off, stopping and leaving
+  each ask first. **Shared with me** (Saved games and the start menu) lists friends' games with Leave and no Open yet,
+  this build's channel only. A dot on the Saved games button and on the row marks one newly shared, per account in this
+  browser. Deleting a shared game adds a line to the question, and a shared game never says it is open on another
+  device.
 - **Share again from Community**: an opened share of the player's own has Share again. For the game being played
   it opens the Share dialog; for another game in this browser it opens that game, then the dialog once it plays
   (the wish rides the reload in sessionStorage); for one not in this browser it says to open it in Saved games.

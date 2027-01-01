@@ -5,7 +5,7 @@
 
 import { effect, signal } from "@preact/signals";
 import { accountId, accountOpen, accountState, cloudContext, deviceId, session } from "./account";
-import { answerMerge, damagedGames, writeFetched, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, isOtherChannelGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList } from "../workers/cloud";
+import { answerMerge, damagedGames, writeFetched, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, isOtherChannelGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList, type SharedLists, type SharedMine } from "../workers/cloud";
 import { betaSavesMoved, leaseSlot, listSlots, writeClonedSlot, type BetaLeft, type SaveSlot } from "../workers/saveFile";
 import type { Version } from "../workers/versions";
 import { t } from "../i18n";
@@ -57,10 +57,14 @@ export function accountOtherOnly(otherSlots: SaveSlot[]): AccountGame[] {
   return (accountList.value?.games ?? []).filter((g) => isOtherChannelGame(g) && !here.has(g.id));
 }
 
+/** The sharing of whichever of these account games is shared. */
+export const mineOf = (ids: string[]): SharedMine | undefined => accountList.value?.shared?.mine.find((m) => ids.includes(m.game));
+
 /** When another device opened or saved slot's game in the last ten minutes: that time, else 0. */
 export function elsewhereAt(slot: SaveSlot): number {
   const ctx = cloudContext(), g = ctx && tiedTo(slot.cloud, ctx) ? accountList.value?.games.find((x) => x.id === slot.cloud!.id) : undefined;
-  if (!g || g.writer === deviceId()) return 0;
+  // (a shared game's other writer is a friend or the sharing itself, never only another device)
+  if (!g || g.writer === deviceId() || g.writer === "friend" || g.writer === "shared" || mineOf([g.id])) return 0;
   const at = g.writerAt * 1000;
   return Date.now() - at < ELSEWHERE_MS ? at : 0;
 }
@@ -78,9 +82,9 @@ export function cardOf(g: AccountGame): SaveSlot {
 /** What a failed download of account game `id` says: damaged (T-3395), or `fallback`. */
 export const downloadFailure = (id: string, fallback: string) => damagedAccount.peek().has(id) ? t("clockWorker.saveDamaged") : fallback;
 
-async function pictures(list: AccountList, slots: SaveSlot[]) {
-  const ctx = cloudContext();
-  if (!ctx) return;
+async function pictures(slots: SaveSlot[]) {
+  const ctx = cloudContext(), list = accountList.peek();
+  if (!ctx || !list) return;
   // what this run found, merged at the end: a run for another account may be writing too
   const found: Record<string, string> = {}, tried: Record<string, true> = {};
   const here = new Set(slots.map((s) => s.cloud?.id).filter(Boolean));
@@ -99,16 +103,48 @@ async function pictures(list: AccountList, slots: SaveSlot[]) {
   }
 }
 
-let listing: Promise<void> | null = null;
-/** List the account's games again (the saves panel opening, after a change), with their pictures. */
-export function refreshAccountGames(): Promise<void> {
+/** One run of pictures after another, so none is fetched twice. A run reads the list and the account when it
+ * starts; those still waiting when the account changes are dropped with their queue. */
+let queue = { tail: Promise.resolve() };
+function queuePictures(slots: () => SaveSlot[] | Promise<SaveSlot[]>): Promise<void> {
+  const mine = queue;
+  return mine.tail = mine.tail.then(async () => {
+    const here = await slots();
+    if (mine === queue) await pictures(here);
+  }).catch(() => {});
+}
+
+/** Counts the sharing changes answered, so a list asked before one keeps the newer `shared`. */
+let shareChanges = 0;
+function putList(list: AccountList, asked: number) {
+  const had = accountList.peek();
+  accountList.value = asked === shareChanges || !had ? list : { ...list, shared: had.shared };
+}
+let changesAsked = 0;
+/** Asks for a change of sharing; its answer is the lists as they are now, dropped if another account has signed in or a
+ * newer change was asked meanwhile. */
+export async function changeShared(ask: () => Promise<SharedLists>) {
+  const acct = accountId.peek(), mine = ++changesAsked;
+  const shared = await ask();
+  if (acct !== accountId.peek() || mine !== changesAsked) return;
+  shareChanges++;
+  const list = accountList.peek();
+  if (list) accountList.value = { ...list, shared };
+}
+
+let listing: Promise<boolean> | null = null;
+/** List the account's games again (the saves panel opening, after a change). Ends when the list is in, true if it came;
+ * the pictures follow. */
+export function refreshAccountGames(): Promise<boolean> {
   const ctx = cloudContext();
-  if (!ctx?.on) { accountList.value = null; return Promise.resolve(); }
+  if (!ctx?.on) { accountList.value = null; return Promise.resolve(false); }
   if (listing) return listing;
-  const mine: Promise<void> = listing = listGames(ctx).then(async (list) => {
-    if (!list || accountId.peek() !== ctx.acct) return;
-    accountList.value = list;
-    await pictures(list, saveSlotsState.peek().slots);
+  const asked = shareChanges;
+  const mine: Promise<boolean> = listing = listGames(ctx).then((list) => {
+    if (!list || accountId.peek() !== ctx.acct) return false;
+    putList(list, asked);
+    void queuePictures(() => saveSlotsState.peek().slots);
+    return true;
   }).finally(() => { if (listing === mine) listing = null; });
   return mine;
 }
@@ -141,6 +177,7 @@ async function settleNow(): Promise<void> {
   if (!ctx?.on || picked) return;
   // once a game is picked no other slot is locked here, so the clock worker can take the picked one
   const gone = () => accountId.peek() !== ctx.acct;
+  const asked = shareChanges;
   const list = await settle(ctx, "", () => picked || gone()).catch(() => null);
   // T-2738: a game deleted here (the one played, say, as the page left it) still on the account
   const owed = (await owedDeletes(ctx)).length > 0;
@@ -149,8 +186,8 @@ async function settleNow(): Promise<void> {
   if (gone()) return;
   deleteOwed.value = owed;
   if (!list) return;
-  accountList.value = list;
-  await pictures(list, await listSlots().catch(() => []));
+  putList(list, asked);
+  await queuePictures(() => listSlots().catch(() => []));
 }
 
 // nothing listed for one account, or under way for it, serves the next
@@ -159,6 +196,7 @@ effect(() => {
   accountList.value = null;
   deleteOwed.value = false;
   listing = settling = null;
+  queue = { tail: Promise.resolve() };
 });
 
 export async function fetchAccountGame(g: AccountGame) {

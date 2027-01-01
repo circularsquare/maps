@@ -29,6 +29,8 @@ import { DeleteAsk, pickSaveFile, SlotFacts, SlotThumb, SlotTitle, useBackups, V
 import { Icon } from "./widgets";
 import { Changelog } from "./Changelog";
 import { CommunityButton } from "./Community";
+import { SharedWithMe } from "./WithFriends";
+import { sharedRows } from "../game/withFriends";
 import { dismissUpdate, updateToShow } from "./updates";
 import { accountHeld, accountOnly, accountOtherOnly, betaLeft, cardOf, damagedAccount, deleteOwed, deleteVersions, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
 import { t } from "../i18n";
@@ -196,9 +198,9 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
     void listOtherSlots(true).then((s) => { if (live) setOtherSlots(s); });
     return () => { live = false; };
   }, [changed]);
-  const account = accountOnly(slots), otherAccount = accountOtherOnly(otherSlots), left = betaLeft.value ?? [];
+  const account = accountOnly(slots), otherAccount = accountOtherOnly(otherSlots), left = betaLeft.value ?? [], shared = sharedRows().length;
   // games found after the first render take the sheet a first visit opened on away, unless the player opened it
-  const found = slots.length + account.length + otherSlots.length + otherAccount.length + left.length > 0;
+  const found = slots.length + account.length + otherSlots.length + otherAccount.length + left.length + shared > 0;
   useEffect(() => { if (found && !manualSheet.current && sheet) closeSheet(); }, [found]);
   const [died] = useState(diedSlot);
   const open = (id: string, source: Source, stations?: number) => runSave(id, async () => {
@@ -229,7 +231,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   // T-1567: the logo stays mounted over both, so its trains run on when the sheet opens
   // latched: saves read late move the menu up then, and deleting the last one moves nothing back
   const risen = useRef(false);
-  risen.current ||= groups.length + otherSlots.length + otherAccount.length > 0;
+  risen.current ||= groups.length + otherSlots.length + otherAccount.length + shared > 0;
   return <div class={"start-menu" + (risen.current ? " has-saves" : "")} role="dialog" aria-modal="true" aria-labelledby={sheet ? "start-title" : undefined} aria-label={sheet ? undefined : "trainsworld"}>
     <StartLogo />
     {/* T-2753, T-3630: the language is in the foot, the same place on the menu and the sheet */}
@@ -274,6 +276,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
           })}
         </ul>
       </>}
+      <SharedWithMe start />
       {(otherSlots.length > 0 || otherAccount.length > 0) && <>
         <h2 class="start-head">{t("beta.copyFrom04")}</h2>
         <ul class="start-saves start-other-saves">

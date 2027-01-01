@@ -232,6 +232,8 @@ export const Icon = {
   // T-2124: the achievements, a medal on its ribbon
   medal: () => <svg viewBox="0 0 16 16"><path d="M4.5 1.5h7L9.3 6.6M4.5 1.5l2.2 5.1" /><circle cx="8" cy="10.3" r="3.9" /><circle class="solid" cx="8" cy="10.3" r="1.4" /></svg>,
   trophy: () => <svg viewBox="0 0 16 16"><path d="M4.5 2.5h7v3.5a3.5 3.5 0 01-7 0zM4.5 3.8H2.5c0 2 .8 3.2 2.3 3.4M11.5 3.8h2c0 2-.8 3.2-2.3 3.4M8 9.5v2.5M5.5 13.5h5" /></svg>,
+  /** T-5138: share a game with friends */
+  personPlus: () => <svg viewBox="0 0 16 16"><circle cx="6" cy="5.4" r="2.4" /><path d="M1.5 13.5c.4-2.7 2.2-4.2 4.5-4.2s4.1 1.5 4.5 4.2M12.5 4v4M10.5 6h4" /></svg>,
   people: () => <svg viewBox="0 0 16 16"><circle cx="5.8" cy="5.4" r="2.4" /><path d="M1.5 13.5c.4-2.7 2.1-4.2 4.3-4.2s3.9 1.5 4.3 4.2M10.4 3.2a2.4 2.4 0 010 4.4M11.9 9.6c1.4.6 2.3 1.9 2.6 3.9" /></svg>,
   share: () => <svg viewBox="0 0 16 16"><path d="M8 10V2.5M4.8 5.5L8 2.3l3.2 3.2M3 8.5v5h10v-5" /></svg>,
   // T-3115: a share's link, two links of a chain

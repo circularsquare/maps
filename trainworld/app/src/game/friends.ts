@@ -38,7 +38,7 @@ export async function friendError(e: unknown, asking = false): Promise<void> {
       case "banned":
         banned.value = true;
         friendsView.value = null;
-        friendsState.value = { on: false, requests: 0 };
+        friendsState.value = { ...friendsState.peek(), on: false, requests: 0 };
         return;
       case "off": return loadFriends();
       case "gone":
@@ -63,7 +63,7 @@ async function call(method: string, suffix = "", body?: unknown, asking = false)
     if (current !== revision) return;
     banned.value = false;
     friendsView.value = view;
-    friendsState.value = { on: view.on, requests: view.on ? view.requests.length : 0 };
+    friendsState.value = { ...friendsState.peek(), on: view.on, requests: view.on ? view.requests.length : 0 };
   } catch (e) {
     if (current === revision) await friendError(e, asking);
   }

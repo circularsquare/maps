@@ -13,13 +13,17 @@ const signIn = (id: string, token = id) => { session.value = id ? { token, accou
 let playing = false;
 /** list requests not answered yet, oldest first */
 const asked: { acct: string; answer: () => void }[] = [];
+/** a list's games carry a picture only where a case below asks for one */
+let pictureRev = 0;
 const ask = (ctx: { acct: string }) => new Promise((done) =>
-  asked.push({ acct: ctx.acct, answer: () => done({ games: [{ id: "game of " + ctx.acct }] }) }));
+  asked.push({ acct: ctx.acct, answer: () => done({ games: [{ id: "game of " + ctx.acct, pictureRev }] }) }));
+const pictured: { acct: string; answer: () => void }[] = [];
+const gamePicture = (ctx: { acct: string }) => new Promise((done) => pictured.push({ acct: ctx.acct, answer: () => done(undefined) }));
 const mocks = {
   signal, effect, computed, session, accountId: computed(() => session.value?.account.id ?? ""),
   accountState: signal("on"), saveSlotsState: signal({ slots: [] }),
   cloudContext: () => session.peek() && { acct: session.peek()!.account.id, on: true },
-  listGames: ask, settle: ask, owedDeletes: async () => [], listSlots: async () => [], onDamagedGame: () => {},
+  listGames: ask, settle: ask, gamePicture, owedDeletes: async () => [], listSlots: async () => [], onDamagedGame: () => {},
   betaSavesMoved: async () => ({ moved: false, left: [] }),
   clockRunning: () => playing, accountOpen: signal(false), untied: () => [],
 };
@@ -75,3 +79,39 @@ signIn("second");
 listed(null);
 await answer("second");
 listed("second");
+
+// the list ends a call, so a second one asks again while a picture is still coming; the run it queues waits, and
+// asks for nothing once the account has changed
+pictureRev = 1;
+signIn("third");
+for (let k = 0; k < 2; k++) {
+  void api.refreshAccountGames();
+  await answer("third");
+}
+if (pictured.length !== 1) throw new Error(`Expected one picture on its way, got ${pictured.length}`);
+signIn("fourth");
+pictured[0].answer();
+await tick();
+if (pictured.length !== 1) throw new Error(`Expected no picture asked for after the change, got ${pictured.length - 1}`);
+
+// an answer to a change of sharing is dropped once a newer change was asked, or another account signed in
+pictureRev = 0;
+const answers: ((map: string) => void)[] = [];
+const change = () => api.changeShared(() => new Promise((done) =>
+  answers.push((map) => done({ mine: [{ map, game: "g", people: [] }], withMe: [] }))));
+const map = () => api.accountList.value?.shared?.mine[0].map;
+void api.refreshAccountGames();
+await answer("fourth");
+const older = change(), newer = change();
+answers[1]("newer");
+await newer;
+answers[0]("older");
+await older;
+if (map() !== "newer") throw new Error(`Expected the newer answer, got ${map()}`);
+const before = change();
+signIn("fifth");
+void api.refreshAccountGames();
+await answer("fifth");
+answers[2]("of the account before");
+await before;
+if (map() !== undefined) throw new Error(`Expected nothing shared for the new account, got ${map()}`);

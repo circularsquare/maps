@@ -19,6 +19,7 @@ import { LinesTab } from "./LinesTab";
 import { MoneyTab } from "./MoneyTab";
 import { StationsTab } from "./StationsTab";
 import { SavesPanel, savesOpen } from "./SavesPanel";
+import { sharedDot } from "../game/withFriends";
 import { SettingsTab } from "./SettingsTab";
 import { NewReplyDot, replyTip } from "./FeedbackPanel";
 import { HelpPanel } from "./HelpPanel";
@@ -95,6 +96,7 @@ export function Dock() {
   const lay = dockLayout.value;
   // T-4712: a phone always has the inspector beside the tab area; on a wide screen the Settings choice does
   const wide = display.value.sideBySide;
+  const shared = sharedDot();
   const ref = useRef<HTMLElement>(null);
   const [phone, setPhone] = useState(PHONE.matches);
   useEffect(() => {
@@ -155,8 +157,9 @@ export function Dock() {
           </button>
         ))}
         {/* T-251: the saved games open in their own panel, not as a tab */}
-        <button class="tab gear save" data-tip={t("dock.saves")} aria-label={t("dock.saves")} onClick={() => (savesOpen.value = true)}>
+        <button class="tab gear save" data-tip={[t("dock.saves"), shared && t("withFriends.dot")].filter(Boolean).join("\n")} aria-label={t("dock.saves")} onClick={() => (savesOpen.value = true)}>
           <Icon.save />
+          {shared && <span class="fb-dot" role="img" aria-label={t("withFriends.dot")} />}
         </button>
         <button class={"tab gear" + (cur === "settings" ? " on" : "")} data-tip={[t("dock.settings"), replyTip()].filter(Boolean).join("\n")} aria-label={t("dock.settings")} aria-pressed={cur === "settings"} onClick={() => (tab.value = "settings")}>
           <Icon.gear />
