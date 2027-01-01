@@ -37,20 +37,24 @@ The 12 terminal steps of the playtest list were played on 8800: one fault (T-858
 
 On master since 8800's 53eb28e4a, in 8800 (9b58e0ef2): T-8596, T-8599 to T-8601, T-8589, T-8591, T-8597, T-8610, T-8611, T-8613, T-8605, T-8608, T-8614 landing 1, T-8615 (both), T-8617 to T-8619, T-8621 to T-8624, T-8627 (SVG export), T-8628, T-8635 (mod button hidden), T-6436. On master after it: T-8590 (15 languages), T-8625 (the isochrone map no longer stops the page). **T-8595 is out of 0.6** (hers 20:38: all bus changes at once, in the bus update; tree tbus kept).
 
-| Task | For players | State (07:45) |
+| Task | For players | State (01-01 09:50) |
 |---|---|---|
 | T-8626, T-8620 | Dakhla's stations no longer hold up a big save; the schedule marks the train you picked | on master |
 | T-8366 | A waypoint stays put when you reshape its track | on master |
 | T-8637 | New lines on high-speed track get high-speed trains at once | on master |
 | T-8308 | Trains on loop lines show all their riders | on master |
 | T-8614 landing 2 | Attractions on islands get riders by ferry or cable car | on master, on 8800 since 06:59 |
-| T-8658 | The phone crash count says when a game died | built and reviewed, waits for Anita's yes on the privacy page |
+| T-8658 | The phone crash count says when a game died | landing; Anita OKed the privacy text |
 | T-8660 | The picked train stays bold while another is hovered | on master |
 | T-8663 | Phone: the real network picker opens on the city picked | on master, in the 08:05 build |
 | T-8664 | A new port on an island takes the island's name | out: the map has no name for Alcatraz, needs our own island names (data run after 0.6) |
-| T-8668 | Track continued through a station starts at its far end | written, in review; in if clean |
-| T-8645 | Dakhla's stations again: 2,188 of them searched 204 million map squares, now 12 | finished, reviewed; lands with the next sim round |
-| T-8581 | The first visit stands still about 6 s before the menu | planned for the update after 0.6 (changes the start in every browser, needs a phone and Firefox first) |
+| T-8668 | Track continued through a station starts at its far end | on master |
+| T-8645 | Dakhla's stations again: 2,188 of them searched 204 million map squares, now 12 | on master |
+| T-8581 | The first visit stands still about 6 s before the menu | written, after 0.6: no beta (Anita 01-01), and no iPhone to try it on |
+| T-8565 | A new game gets its own save card beside another game's old versions | on master |
+| T-8674 | On a phone no red ghost stays after placing | reviewed, landing |
+| T-8669 | Cable joins stations placed first, from either side | being built, app only |
+| T-8677 | Boarding only is set in the line's panel alone | being looked into; what fits today goes in |
 | T-8640 | Quick clicks on a new line answer in 0.2-0.3 s on a big save (was over 3) | on master, on 8800 |
 | T-8292 part 1 | Less memory on big saves | on master |
 | T-8636 | Trip panel counts no home parking where nobody lives | on master |

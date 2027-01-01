@@ -88,21 +88,21 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8667 [P3] {L:small-fixes} The map's drawing programs take a third less to prepare (taking, 2027-01-01, agent fastprograms)
   - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
   - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
-- T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end
-  - Context: Shift+click on a station, then on past it: the next leg starts at the near end and lies over the platforms. The station is lost in route_op_as (wasm/route.rs), which keeps only the near junction. In 0.5.2.1 too, by the code. Cause and fix: notes/diag-track-chain-2027-01-01.md. For 0.6 if it is clean by the cut.
-  - Goal: A leg that goes on from a station starts as a click on that station does, in both directions.
 - T-8669 [P4] {L:small-fixes} Cable joins stations placed first, from either side
   - Context: Three lone cable stations in a line, tried in the game 01-01: one drag between two of them is refused in half the directions, Shift+click through the middle one both ways. The page swaps a clicked station for its nearer loose end, and a lone station's ends are equally far, so rounding picks the side. Plan in tree chainstation, notes/T-8669-plan.md.
   - Goal: Two cable stations can be joined in either direction, and a cable goes on through a station.
 - T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
-- T-8674 [P1] {L:small-fixes} On a phone, a placed station's ghost goes away (taking, 2027-01-01, agent phoneghost)
+- T-8674 [P1] {L:small-fixes} On a phone, a placed station's ghost goes away
   - Context: Phone, 01-01: after the tick that places a station, the ghost stays on it in red with 'These tracks have a platform here already.', cut off at the screen's edge, 3.5 s later still. It looks refused though it was added. Picture: artifacts/trainworld/review/phone-0101-track-4-station-placed.png.
   - Goal: After placing by touch no ghost is left until the next tap, for stations and every tool that works the same.
 - T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
+- T-8679 [P2] {L:small-fixes} Before and after 0.6, measured on real players' saves
+  - Context: Anita, 01-01: what share more trains does a line need now they are slower, worst case; and 'for the maintenance changes we might wanna take a real save and show a before/after 0.6 profit map mode screenshot for communicating what changed.' Old figures (12-27, T-7581-short-of-cars.md): at most 14 percent more cars for a game.
+  - Goal: Anita has the worst case by line and by game on 0.6's final numbers, and two matching profit maps to post.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -394,7 +394,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8641 [P4] {L:real-networks} PATH trains don't run on subway track in Manhattan
   - Context: From T-8573's plan: between 33 St and 23 St PATH shares 1 km of subway track. realgraph.py has to keep which mapped lines run on each track (ways.json has it), and the graphs are cut again.
   - Goal: PATH has its own track from 33 St, as on the map
-- T-8653 [P4] {L:real-networks} Rings mapped one way run one way
+- T-8653 [P4] {L:real-networks} {waits:0.6's release branch, as it changes sim/ (built, reviewed, ready)} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
 - T-8657 [P4] {L:real-networks} {waits:T-8653 and T-8661 on master; the newest plan is in tree t8572's notes} Real lines get the train that still fits
@@ -403,9 +403,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8661 [P2] {L:real-networks} {waits:T-8573 and T-8653 on master, same file; plan and check are done} No two real lines run the same stops
   - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
   - Goal: No two lines in a real network have the same stops, and Rome loses no trains to doubles.
-- T-8670 [P2] {L:real-networks} {waits:T-8638, T-8657, T-8661 on master, then the rebuild} Osaka and Moscow judged again before the networks are rebuilt
+- T-8670 [P2] {L:real-networks} {waits:T-8638, T-8657, T-8661, T-8678, then the rebuild} Osaka and Moscow judged again before the networks are rebuilt
   - Context: From T-8573's six builds (notes/T-8573-proof.md, scratch/t8573/build): Osaka - Takatsuki falls from 7.9 to 5.4 trains an hour, Kansai Airport - Tennoji takes 128 minutes (was 91), 18 of 92 Osaka lines lie off their planned track, and Moscow's Paveletsky lines get 53 trains an hour of 59. Too many trains asked may be the cause (T-8638).
   - Goal: Both networks ship with no line more than 20 percent below what players have, or with the reason written down.
+- T-8678 [P2] {L:real-networks} {waits:T-8653 on master, same rule} The track planner counts a ring's one-way trains once
+  - Context: From T-8653: a ring whose lines each run one way is still counted as running both ways (realcorridors.trim_lines and the track counts). Berlin: S41 gets 14.7 trains an hour and S42 16.0, the map asks 18.25; each way had 24.9 with both lines before. Player: the Ring has about 40 percent fewer trains than on the old build.
+  - Goal: Berlin's ring gets the trains the map asks for, and rings get no track they don't need.
 - T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -470,9 +473,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Counted 01-01: move_stops in passing.rs searches without a limit, then refuses any trip that isn't the stored one's way. On game-day-324 that is 35.5 of 49.9 million labels, memory 469 to 1,109 MB. A probe limited to twice the stored trip's time peaked at 476, same saves. The plan's two bullets save nothing. Notes in tree loadmem2.
   - Goal: Converting game-day-324 stays under 608 MB, and every held save converts the same.
   - Other: notes/T-7925.md
-- T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
-  - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
-  - Goal: No one city takes more than a few seconds of a save's opening
 - T-8655 [P4] {L:edit-speed} {waits:T-8438 on master, same files} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
