@@ -47,7 +47,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8732 [P2] {L:releases} {after:T-8720} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
-- T-8743 [P3] {L:releases} Each release keeps what its error lines need
+- T-8743 [P3] {L:releases} {waits:a plan, being written} Each release keeps what its error lines need
   - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
   - Goal: An error line from a live version leads to the line of code
 
@@ -123,7 +123,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
-- T-8741 [P3] {L:steam} Satellite pictures a download may include
+- T-8741 [P3] {L:steam} {waits:the second look at older years is running} Satellite pictures a download may include
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
   - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
   - Goal: Places come with openly licensed satellite pictures that look as good as today's
@@ -442,9 +442,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8715 [P2] {L:real-networks} {waits:T-8653 (ringway) on master; plan written} Track planner counts a one-way ring's trains on one track
   - Context: From T-8653: the planner still counts the trains of a ring that runs one way per line on both tracks. Berlin's S41 runs 14.7 trains an hour and S42 16.0, the map asks 18.25.
   - Goal: Berlin's ring lines get within one train an hour of the map's figure, before the networks are rebuilt.
-- T-8744 [P2] {L:real-networks} {waits:a diagnosis and plan, being written} Real networks miss stations outside the city's region
-  - Context: 0.6, Discord 01-01 14:35 to 15:07, three players: in Toronto and Chicago nearly every station outside the region's border is missing from the real network, tracks run on. Also Chicago track shown as quad that isn't, Toronto's College and Spadina tram crossing wrong.
-  - Goal: A line that runs past the region's border keeps its stations, or stops at the border
+- T-8744 [P2] {L:real-networks} {waits:T-8653, T-8715 and T-8661 on master first, same file} Real networks miss stations outside the city's region
+  - Context: Diagnosed 01-01 (notes/T-8744-plan.md): realnet.py keeps only stations within 1 km of the region, in 47 of 61 networks. Lines that leave and come back pass about 35 missing stations. Replacement buses in Toronto's timetable became trams (College and Spadina). Chicago's extra track belongs to T-8638, to be widened to metro and trams after counts.
+  - Goal: A line keeps every station it passes, and runs to its real end if Anita says yes
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
