@@ -226,10 +226,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2026-12-31, agent t8590)
-  - Context: About 320 texts have no translation and 21 have an older English behind them, in each language. Started before the cut; what Anita rewords afterwards is redone alone (i18n.mjs --stale lists it).
+- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
+  - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
-- T-8596 [P3] {L:translations} Table headings fit in every language
+- T-8596 [P3] {L:translations} Table headings fit in every language (taking, 2026-12-31, agent t8596b)
   - Context: From T-8590's look: the Modes window scrolls sideways in all 15 languages, as headings never wrap (Russian 1334 px, room 1039; picture artifacts/trainworld/fit-modes-ru.png). Indonesian line list: Jarak and Penumpang overlap, Uang and Armada too (fit-line-id.png). Likely: headings wrap to two lines.
   - Goal: No heading overlaps or pushes a table wider than its window, in any language
 
@@ -362,15 +362,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8580 [P2] {L:track-rework} A waypoint past a Terminal turns its sign off (taking, 2026-12-31, agent t8580)
   - Context: With Exact stops at a Terminal, a waypoint past the last stop can't be reached because the turn back sign holds the trains; the refusal wrongly blames one-way track. Without a Terminal it works. Found by T-8371 landing 2.
   - Goal: Trains stop on the way out and turn at the waypoint; one undo brings the sign back.
-- T-8583 [P1] {L:track-rework} Trains sent past a terminal turn close behind it
-  - Context: The arrow is refused when a station stands farther along the track, 1.3 km of free track or not: a new crossover is only offered where trains arrive at a stop or a track end, never just past a stop they pass. Older than the arrow. notes/T-8371.md.
-  - Goal: The arrow lays a crossover within 450 m past the station and trains turn there; no detour warning for a way the player chose.
 - T-8589 [P3] {L:track-rework} The arrow after one chosen sign runs the line twice
   - Context: Exact stops on, only the sign on the platform whose track runs back lit, then the arrow: trains run the line twice, 1,704 s against 1,041. Plan notes/T-8589-plan.md, checked. After T-8580, whose code it uses. For 0.6.
   - Goal: The arrow never makes a line run twice, whichever signs were lit
 - T-8591 [P2] {L:track-rework} Waypoints keep their place when a crossover cuts the track
   - Context: Automatic crossovers off, one waypoint past a stop, another platform clicked there: no offer, and the running line stops. Also a waypoint moves 787 m when a crossover is taken. Plan notes/T-8591-plan.md, checked. After T-8583. For 0.6.
   - Goal: Every waypoint on a cut piece stays where it was put.
+- T-8598 [P3] {L:track-rework} {waits:after 0.6} A waypoint past a ring line's end goes past it
+  - Context: From T-8580's tests (its notes): on a ring line with an end at C, Shift+click 600 m past C puts the waypoint at B, the ring's other end, so C keeps its signs. By either click trains go 10.7 km farther and don't turn close behind C, as the ring offers another trip.
+  - Goal: Shift+click just past a ring line's end sends trains past that end and back
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -399,9 +399,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8594 [P3] {L:checks} play-calls' reload test passes again
-  - Context: checks/play-calls.test.mjs, 'fresh reload restarts only the hosted Vite between pages with the same claim', fails with 'closeBrowser is not a function' on master 608cea20e, before T-8588. T-8588's builder saw 29 of 29 pass in its own tree, so look at what differs first.
-  - Goal: node --test on play-calls and play-invariants passes on master
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
