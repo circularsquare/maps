@@ -101,7 +101,21 @@ const ferry = (km: number, n: number): Crossing => ({ kind: "ferry", usd: n * FE
  * minutes and road km as ratios, and the ferries over open water. */
 export interface Drive { rt: number; rk: number; ferryKm: number; ferries: number }
 export const RULE_DRIVE: Drive = { rt: 1, rk: 1, ferryKm: 0, ferries: 0 };
-let drives: Map<number, Drive> | null = null;
+/** The table in use: its own bytes, searched in place (millions of decoded pairs ran phones out of memory). */
+interface DriveTable {
+  bytes: Uint8Array;
+  /** by place, its zone's number in the table; -1 where the table doesn't list it */
+  zoneAt: Int32Array;
+  /** by zone number, and one past the last: its first pair, counted from the byte `at`. A pair is 4 bytes: the
+   * other zone's number (u16, above this one's, ascending), then `rt` and `rk` */
+  first: Int32Array;
+  at: number;
+  /** [km, ferries] by `pairKey` of the two zones' numbers */
+  ferries: Map<number, [number, number]>;
+}
+let drives: DriveTable | null = null;
+/** a ratio by its byte in the table, a signed 64th of its natural log */
+const RATIOS = Float32Array.from({ length: 256 }, (_, q) => Math.exp(Math.fround(((q << 24) >> 24) / 64)));
 /** by place, the least `rt` of its drives, at most 1 */
 let leastRt = new Float32Array();
 /** No drive to or from a place takes less than this part of the rule's minutes. */
@@ -147,34 +161,75 @@ export function setMarketDrives(bytes: Uint8Array | null) {
   leastRt = new Float32Array(CITIES.reduce((n, c) => Math.max(n, c.place + 1), 0)).fill(1);
   const head = bytes && drivesHead(bytes);
   if (!bytes || !head) return;
-  const { v, counts } = head, n = counts.length;
+  const { v, counts, at } = head, n = counts.length;
   const placeOf = new Map(CITIES.map((c) => [c.id as string, c.place]));
-  const ids = head.ids.map((id) => placeOf.get(id));
-  let p = head.at;
-  const out = new Map<number, Drive>(), keys: (number | null)[] = [];
-  const ratio = (q: number) => Math.fround(Math.exp(Math.fround(q / 64)));
-  for (let a = 0; a < n; a++)
-    for (let k = 0; k < counts[a]; k++, p += 4) {
-      const pa = ids[a], pb = ids[v.getUint16(p, true)];
-      const key = pa !== undefined && pb !== undefined && pa !== pb ? pairKey(pa, pb) : null;
-      keys.push(key);
-      if (key === null || out.has(key)) continue;
-      const rt = ratio(v.getInt8(p + 2));
-      if (rt < leastRt[pa!]) leastRt[pa!] = rt;
-      if (rt < leastRt[pb!]) leastRt[pb!] = rt;
-      out.set(key, { rt, rk: ratio(v.getInt8(p + 3)), ferryKm: 0, ferries: 0 });
-    }
+  const places = head.ids.map((id) => placeOf.get(id));
+  const zoneAt = new Int32Array(leastRt.length).fill(-1);
+  places.forEach((place, z) => { if (place !== undefined) zoneAt[place] = z; });
+  const first = new Int32Array(n + 1);
+  counts.forEach((c, z) => { first[z + 1] = first[z] + c; });
+
+  // a ferry names its pair by that pair's number in the file, so these are read before any list is sorted
+  const ferries: DriveTable["ferries"] = new Map();
+  let p = at + 4 * first[n];
   const nf = v.getUint32(p, true);
   p += 4;
   for (let i = 0; i < nf; i++, p += 7) {
-    const key = keys[v.getUint32(p, true)];
-    const d = key != null ? out.get(key) : undefined;
-    if (d) { d.ferryKm = v.getUint16(p + 4, true); d.ferries = bytes[p + 6]; }
+    const pair = v.getUint32(p, true);
+    if (pair >= first[n]) continue;
+    let z = 0, above = n;
+    while (above - z > 1) {
+      const mid = (z + above) >> 1;
+      if (first[mid] <= pair) z = mid;
+      else above = mid;
+    }
+    ferries.set(pairKey(z, v.getUint16(at + 4 * pair, true)), [v.getUint16(p + 4, true), bytes[p + 6]]);
   }
-  drives = out;
+
+  // The search needs each list ascending, which the pipeline writes only because its rows come in order: a list
+  // that isn't is sorted, in a copy that leaves the caller's bytes as the sim reads them.
+  let own = bytes;
+  for (let z = 0; z < n; z++) {
+    const from = at + 4 * first[z], to = at + 4 * first[z + 1], pa = places[z];
+    let last = z, sorted = true;
+    for (let q = from; q < to; q += 4) {
+      const other = own[q] | (own[q + 1] << 8);
+      if (other <= z) throw new Error("invalid market drives");
+      if (other <= last) sorted = false;
+      last = other;
+      const pb = places[other];
+      if (pa === undefined || pb === undefined) continue;
+      const rt = RATIOS[own[q + 2]];
+      if (rt < leastRt[pa]) leastRt[pa] = rt;
+      if (rt < leastRt[pb]) leastRt[pb] = rt;
+    }
+    if (sorted) continue;
+    if (own === bytes) own = bytes.slice();
+    const list = own.subarray(from, to);
+    Array.from({ length: counts[z] }, (_, k) => list.slice(4 * k, 4 * k + 4))
+      .sort((a, b) => a[0] + 256 * a[1] - b[0] - 256 * b[1])
+      .forEach((pair, k) => list.set(pair, 4 * k));
+  }
+  drives = { bytes: own, zoneAt, first, at, ferries };
 }
 /** Places a and b's drive: the table's, else the rule's. */
-export const driveOf = (a: number, b: number): Drive => (a === b ? undefined : drives?.get(pairKey(a, b))) ?? RULE_DRIVE;
+export function driveOf(a: number, b: number): Drive {
+  if (!drives || a === b) return RULE_DRIVE;
+  const { bytes, zoneAt, first, at, ferries } = drives;
+  const x = zoneAt[a] ?? -1, y = zoneAt[b] ?? -1;
+  if (x < 0 || y < 0) return RULE_DRIVE;
+  const zone = Math.min(x, y), other = Math.max(x, y);
+  const otherAt = (pair: number) => bytes[at + 4 * pair] | (bytes[at + 4 * pair + 1] << 8);
+  let lo = first[zone], hi = first[zone + 1];
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (otherAt(mid) < other) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo === first[zone + 1] || otherAt(lo) !== other) return RULE_DRIVE;
+  const [ferryKm, count] = ferries.get(pairKey(x, y)) ?? [0, 0];
+  return { rt: RATIOS[bytes[at + 4 * lo + 2]], rk: RATIOS[bytes[at + 4 * lo + 3]], ferryKm, ferries: count };
+}
 
 /** Longer trips' period shares on a weekday, and a Saturday's and a Sunday's trips per weekday's
  * with their own shares. */
@@ -268,7 +323,8 @@ export function loadMarketRows(): Promise<boolean> {
   return (loading ??= Promise.all([
     patientFetch(new URL("./market-rows.json", import.meta.url).href).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`market rows: ${r.status}`)))),
     fetchMarketDrives(),
-  ]).then(([j, d]) => (setMarketDrives(d), setMarketRows(j), true), (err) => { console.error(err); loading = null; return false; }));
+  ]).then(([j, d]) => (setMarketDrives(d), setMarketRows(j), true))
+    .catch((err) => { console.error(err); loading = null; return false; }));
 }
 export const marketRow = (place: number): MarketRow | undefined => rows?.get(place);
 
