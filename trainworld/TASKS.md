@@ -157,6 +157,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips
   - Context: T-8677, played 01-01: with a stop disembarking only both ways, 30,178 of the city's 159,628 rail trips were commutes whose way home doesn't exist. A commute counts as rail if the way to work does. Moves trip figures: say by how much on the typical save.
   - Goal: A commute counts as rail only if there is a way home.
+- T-8700 [P3] {L:demand-ideas} Trips home in the evening look at trains going home
+  - Context: From T-8687's plan, by reading: evening trips home are chosen on the evening's trains to work, so a line with only outbound evening trains (possible in Exact) carries nobody home, and one with only inbound ones carries them anyway.
+  - Goal: An evening trip home uses the trains that run home at that hour.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -246,7 +249,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P2] {L:map-look} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8696 [P1] {L:map-look} Trains keep their shape when zoomed far out (taking, 2027-01-01, agent trainbend)
+- T-8696 [P1] {L:map-look} Trains keep their shape when zoomed far out
   - Context: Anita, 01-01, pictures south of Katowice on her Poland save: trains are 'always aggressively curved even on pretty straight track', and 'oscillate back and forth curve direction each frame'. Fine zoomed in; it starts zoomed out, just before the zoom where trains no longer show.
   - Goal: At every zoom where trains show, a train lies along its track and doesn't change shape from frame to frame.
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
@@ -393,6 +396,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8694 [P3] {L:passing-tracks} Trips count a changed train length from the sim
   - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. Needs the Rust tests.
   - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
+- T-8699 [P2] {L:passing-tracks} Passing is set per line, not per stop
+  - Context: Anita, 01-01, after 0.6: 'local trains wait up to 4 minutes at any station to let expresses pass', or up to 10 at one station, or a line with highest priority, 'and have it automatically go rather than setting each stop manually'. Today it is automatic, without a setting and hardly shown. Design first, to her with a picture.
+  - Goal: A player sees where a line waits for faster trains and sets how long it may wait, in one place.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
