@@ -81,4 +81,5 @@ trainworld/docs/zones.md
 trainworld/docs/architecture.md
 trainworld/docs/world-run.md
 
-One landing, about 75 minutes (a guess, not from landings.jsonl), Sonnet or Neon; then world data runs `zones.py --inter` and freezes. VERDICT: simplest
+## Size
+One landing; then world data runs `zones.py --inter` and freezes.
